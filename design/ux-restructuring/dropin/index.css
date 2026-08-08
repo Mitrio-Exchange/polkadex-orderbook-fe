@@ -1,0 +1,81 @@
+/* ============================================================
+   DexiFi — drop-in replacement for src/index.css
+   Keeps the functional color system (dark surfaces, up/down P&L,
+   green-up/red-up toggle). Replaces ONLY the brand layer:
+   the purple accent + gradient become a single flat electric blue,
+   and Inter is swapped for IBM Plex Sans / IBM Plex Mono.
+   ============================================================ */
+
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* functional layer — unchanged (trading convention, not brand) */
+  --bg: #0b0c0f;
+  --surface: #15171c;
+  --surface-2: #1c1f26;
+  --border: #262a33;
+  --text: #e8eaf0;
+  --muted: #8b909c;
+  --up: #2ebd85;
+  --down: #f6465d;
+
+  /* brand layer — DexiFi electric blue (flat, no gradient) */
+  --accent: #2d6bff;
+  --accent-2: #5b8cff; /* lighter step for hover / secondary, NOT a gradient stop */
+}
+[data-theme="light"] {
+  --bg: #f4f5f8;
+  --surface: #ffffff;
+  --surface-2: #f0f1f5;
+  --border: #e2e4ea;
+  --text: #15171c;
+  --muted: #6b7180;
+  --accent: #2d6bff;
+  --accent-2: #1f57e6;
+}
+[data-updown="redup"] {
+  --up: #f6465d;
+  --down: #2ebd85;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* utilities */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.spinner {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 4px solid var(--surface-2);
+  border-top-color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.mono {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}

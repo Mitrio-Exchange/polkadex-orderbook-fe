@@ -162,6 +162,35 @@ with gas handled.*
 - **E9-S5** Stealth-to-launch runbook: DNS cutover, access gate removal,
   Reown/analytics go-live, rollback plan. — M
 
+## E11 - First-run walk-through (added 2026-08-07, from the UX bundle)
+
+*As someone who has never used a DEX, I understand what this asks of me before
+it asks.*
+
+Grounded in `docs/UX-PATTERNS.md`. Note what the nine prototypes contained: no
+walk-through of any kind. This is new design, and the bundle's contribution is
+the vocabulary plus one clear warning - both consumer files render a help strip
+gated on nothing, which would greet a user on their four-hundredth visit with no
+way to dismiss it.
+
+- **E11-S1** ✅ DONE 2026-08-07. Tour decision logic (`src/lib/onboarding/tour.ts`)
+  - which step, whether to show, progress - import-free and tested. — S
+- **E11-S2** The card itself: three steps, dismissible, a "Look around first"
+  exit on every step (from Polkadex's "Explore trading", never Mitra's
+  "Later"). — M
+  AC: dismissal persists; a returning user resumes at the right step; nothing
+  blocks the app.
+- **E11-S3** Wire `TourFacts` to real state - wallet, proxy, balance, first
+  trade. Steps complete when the CHAIN says so, not when a button is clicked. — M
+- **E11-S4** Activity in plain language, grouped by day ("Bought 200 PDEX"),
+  with Polkadex's status vocabulary so a bridging transfer reads `Processing`
+  rather than a hardcoded `Done`. — M
+- **E11-S5** First-order confirmation as review → pending → success, not the pro
+  terminal's bare toast. Toast is right for a trader's tenth order that day and
+  wrong for anyone's first. — M
+- **E11-S6** Bottom sheets with a drag handle, and back affordances on pushed
+  screens - both from the mobile prototype, both carried to desktop. — M
+
 ## E10 - Inherited debt (added 2026-08-07, post-fork)
 
 *As a developer I am not paying interest on decisions made for a different app.*
