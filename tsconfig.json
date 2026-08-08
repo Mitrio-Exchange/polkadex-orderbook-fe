@@ -32,6 +32,9 @@
     "noUnusedParameters": false,
     "allowJs": true,
     "esModuleInterop": true,
+    // vitest provides describe/it/expect/beforeEach as globals (globals: true).
+    // Without this, tsc does not know they exist and setup.ts fails to compile.
+    "types": ["vite/client", "vitest/globals"],
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],

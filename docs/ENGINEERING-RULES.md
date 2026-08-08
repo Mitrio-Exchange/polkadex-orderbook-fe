@@ -10,16 +10,25 @@ on reviewer memory is a rule with a half-life.
 
 ---
 
-## 1. Never hand-edit vendored code
+## 1. Own the data layer, and pay for it deliberately
 
-`src/core`, `src/format` and `src/lib/hyperbridge/rpcTransport.ts` are
-vendored from OFE by `scripts/sync-core.sh`. Fix bugs in OFE and re-sync.
+`src/core`, `src/format` and `src/lib/hyperbridge` were vendored from OFE and
+were forbidden to edit. **That rule is retired as of the 2026-08-07 fork**
+(FORK.md). They are ordinary MM source now: edit, delete, rewrite.
 
-*Why:* MM and OFE share a backend. A fix applied to one copy and not the other
-becomes a divergence nobody can see until the two behave differently against
-identical data.
+*What replaces it:* upstream is no longer a safety net. While OFE remains the
+live testnet lab, a backend-contract change may still be discovered there
+first, and nothing carries it here automatically. Run
+`scripts/check-upstream.sh` at the start of a sprint during the overlap, read
+what moved, and apply it deliberately. Do not bulk-copy - that is the coupling
+we just removed.
 
-*Enforced by:* `scripts/sync-core.sh --check` in CI.
+*The durable protection is behavioural, not textual:* the trading loop and its
+kill-test catch a broken contract by what the app does, and they keep working
+after OFE is gone.
+
+*And:* forking did not remove the debt, only the prohibition on fixing it. See
+`docs/INHERITED-DEBT.md`.
 
 ## 2. Never render a raw number
 

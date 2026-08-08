@@ -19,10 +19,11 @@ to re-check by hand.
 Everything Sprint 1 verified was verified by hand or under node's type
 stripper. That was defensible for one sprint and is not a habit.
 
-- jest for `src/core` + `src/format`, running the vendored suites **unmodified**
-  (they pass in OFE: they must pass here or the vendoring is wrong)
-- vitest for `src/lib` + `src/features` + `src/config`
-- `yarn test` runs both plus `tsc --noEmit`
+- **vitest only.** The fork made the 11 inherited test files MM's own, so the
+  two-runner problem is gone. They use `describe/it/expect`, which vitest
+  provides under `globals: true`.
+- jsdom environment for anything touching the DOM; node environment elsewhere
+- `yarn test` runs vitest plus `tsc --noEmit`
 
 *Done when:* one command, green on a clean checkout, and `envKeys.test.ts` runs
 in it rather than through the workaround.
@@ -91,10 +92,16 @@ itself.
 
 ## Risks
 
-**The harness may not be quick.** MM is Vite/vitest while the vendored suites
-are jest, so two runners have to coexist. The alternative - porting the vendored
-tests to vitest - is worse: it would edit the vendored tree, which rule 1
-forbids, and the tests would stop being a check that the copy is faithful.
+**The harness got simpler, not harder.** This risk assumed two runners had to
+coexist because the vendored suites were jest and untouchable. The fork removes
+that: the 11 inherited test files are MM's own now, so there is ONE runner
+(vitest) and no jest at all. They are written against `describe/it/expect`,
+which vitest provides under `globals: true`, so most should run unmodified.
+
+**The real risk moved upstream.** Nothing now carries an OFE backend fix into
+MM automatically, and OFE is the live lab until the testnet programme ends.
+`check-upstream.sh` is a prompt to look; the loop test is the actual
+protection.
 
 **The loop depends on a shared lab.** OFE deploys against the same testnet
 backend continuously, so a red loop is not automatically an MM defect.

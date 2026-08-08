@@ -1,0 +1,89 @@
+# Inherited debt
+
+Forking did not remove any of this. It removed the rule that forbade fixing it.
+
+Measured on the forked trees at the fork point (OFE `cf154e03`, 2026-08-07), so
+these are counts rather than impressions. Ordered by what they cost, not by how
+annoying they are.
+
+## 1. `process.env` inside `src/core` - 18 distinct keys
+
+The single most expensive inheritance. `process.env` is a Node and Next-ism;
+there is no such object in a browser. Every one of those 18 keys survives only
+because `vite.config.ts` textually substitutes it at build time, which means:
+
+- adding a key to core requires editing the Vite config, and forgetting to
+  leaves `undefined` splicing into the bundle
+- the values are frozen at build time, so a config change needs a rebuild, not
+  a restart - the exact trap that cost hours in OFE
+
+**Fix:** core reads from an injected config object, passed in once at startup.
+The env layer already exists (`src/config/envKeys.ts`); this is about who reads
+it. Do this before the bridge registry, which will add many more keys.
+
+**Size:** M. Mechanical but touches many files.
+
+## 2. `appsync/` - 15 files named after a service we do not use
+
+`src/core/utils/orderbookService/appsync/` talks to a Rust GraphQL server. AWS
+AppSync was retired months ago. The name is not cosmetic: it is why a
+`JSON.parse` on an engine reply looked reasonable to whoever wrote it, and that
+produced a live defect where successful orders reported as failures.
+
+**Fix:** rename to `engine/`. Purely mechanical now that the vendoring rule is
+gone.
+
+**Size:** S.
+
+## 3. Six files over 400 lines
+
+Rewrite candidates, not reformat candidates. The tested modules that have
+actually caught defects are all small, pure and import-free - that is why they
+were testable. The large files are where the untested logic hides.
+
+**Fix:** extract decision logic as those modules get touched. Do not schedule a
+big-bang refactor; do refuse to add to them.
+
+**Size:** L, and best paid incrementally.
+
+## 4. `next/navigation` shim - 2 files
+
+Core imports a Next.js router in an app that has no Next.js. The shim works,
+and it is a tell: this code still assumes it lives in the app it came from.
+
+**Fix:** have core take navigation as a callback, or use react-router directly.
+Delete `src/shims/`.
+
+**Size:** S.
+
+## 5. `MAINTENACE_MODE` and `UNDER_MAINTENACE` - misspelled, 2 files
+
+Trivial, but it propagates: it is in the env file, the allowlist and the code,
+and every new reader has to learn the typo.
+
+**Fix:** rename with a fallback for one release, then drop the fallback.
+
+**Size:** S. Good first task for someone new.
+
+## 6. 35 `: any` annotations in the forked trees
+
+Each one is a place the compiler was asked to stop looking. The `declare module`
+episode is the cautionary tale: blanket `any` over core hid a real defect where
+a double-click sent a second order.
+
+**Fix:** as each file is touched. Never add one.
+
+**Size:** M, incremental.
+
+---
+
+## How to use this list
+
+Do not schedule a debt sprint. Every item above is cheapest when paid while
+already inside the file for another reason, and a dedicated refactor sprint
+produces the largest untested diff in the project's history.
+
+Two exceptions worth scheduling deliberately, both because they get more
+expensive with every week of new code written against them: **item 1** (before
+the bridge registry) and **item 2** (before anyone writes new modules into a
+directory named after the wrong backend).
