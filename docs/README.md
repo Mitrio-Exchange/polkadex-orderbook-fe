@@ -79,8 +79,8 @@ a broken feature rather than a config problem.
 3. **The mainnet runtime upgrade** to the Hyperbridge pallets. Root dependency
    for launch; does not block Sprints 1 or 2.
 
-## Documents that are stale and should not be trusted
+## Root documents - current as of 2026-08-07
 
-`README.md`, `GETTING_STARTED.md` and `CLOUDFLARE_DEPLOY.md` at the repo root
-predate the rebrand and still describe "Polkadex Nova" and "DexiFi". They are
-scheduled for rewrite in Sprint 1 (E0). Until then, `docs/` is authoritative.
+`README.md` and `GETTING_STARTED.md` have been rewritten for MM.
+`CLOUDFLARE_DEPLOY.md` is deleted: MM deploys to a VPS (AD-14), and a second,
+wrong deploy document is worse than none.

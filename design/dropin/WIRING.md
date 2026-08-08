@@ -1,8 +1,8 @@
-# Wiring the DexiFi UI to the existing backend (`@orderbook/core`)
+# Wiring the Mitra Markets UI to the existing backend (`@orderbook/core`)
 
-**Principle:** don't fork any business logic. Every DexiFi screen is a *view* over
+**Principle:** don't fork any business logic. Every Mitra Markets screen is a *view* over
 the same hooks/providers the production app already uses. The mockups
-(`DexiFi App.dc.html`, `DexiFi Trade.dc.html`) are plain HTML for design review;
+(`Mitra Markets App.dc.html`, `Mitra Markets Trade.dc.html`) are plain HTML for design review;
 when you rebuild them as React in `polkadex-nova`, each piece of sample data maps
 to a real hook below. (`polkadex-nova` already consumes `@orderbook/core` as
 source via Vite aliases — see its README — so these imports work today.)
@@ -40,7 +40,7 @@ The community pain is the **funding-account vs. trading-account** split. Keep it
 - Market: `useMarkets()` + `getCurrentMarket(list, id)`.
 - Order book / trades / open orders: `useOrderbook(marketId)`, `useRecentTrades(marketId)`, `useOpenOrders(marketId)`.
 - Place order: `useCreateOrder().mutateAsync({ symbol:[base.id, quote.id], side:"Bid"|"Ask", price, orderType:"LIMIT"|"MARKET", amount, market })`.
-- **Simple mode** = the same `useCreateOrder` call, but the UI collects only "amount to spend" and derives price from the book (market order) — no order-book/precision controls. **Pro mode** = the full terminal (`DexiFi Trade.dc.html`). One data layer, two views.
+- **Simple mode** = the same `useCreateOrder` call, but the UI collects only "amount to spend" and derives price from the book (market order) — no order-book/precision controls. **Pro mode** = the full terminal (`Mitra Markets Trade.dc.html`). One data layer, two views.
 - ⚠️ Loading flag: `useCreateOrder` exposes `isLoading`; `useDeposit/useWithdraw` expose `loading` (`status === "loading"`). Read the right one per hook — they differ.
 
 ### Add money (Deposit / Withdraw / receive address)

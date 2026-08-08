@@ -1,6 +1,6 @@
-# DexiFi rebrand — drop-in guide
+# Mitra Markets rebrand — drop-in guide
 
-Rebrands `polkadex-nova` from the Polkadex purple/Inter look to **DexiFi**:
+Rebrands `polkadex-nova` from the Polkadex purple/Inter look to **Mitra Markets**:
 a single flat **electric-blue** accent (`#2D6BFF`), no gradients, and an
 **IBM Plex Sans / IBM Plex Mono** type system.
 
@@ -64,9 +64,9 @@ the `@import`.)
 
 ## 5. Rename the product strings
 Brand only — do **not** rename the `@orderbook/core` data layer.
-- `index.html` `<title>` → `DexiFi — Order-book DEX`
-- `package.json` `"name"` → `dexifi`
-- Any user-facing "Polkadex" copy in `Landing.tsx` / `README.md` → "DexiFi"
+- `index.html` `<title>` → `Mitra Markets — Order-book DEX`
+- `package.json` `"name"` → `mitra`
+- Any user-facing "Polkadex" copy in `Landing.tsx` / `README.md` → "Mitra Markets"
   (keep "Polkadex" only where it names the underlying network/chain).
 
 ---
@@ -74,6 +74,6 @@ Brand only — do **not** rename the `@orderbook/core` data layer.
 ## Accent options
 `#2D6BFF` (electric blue) is the recommendation — it reads as a serious trading
 terminal and stays clear of the green/red P&L colors. The mockup
-(`DexiFi Trade.dc.html`) exposes the accent as a tweak so you can also preview
+(`Mitra Markets Trade.dc.html`) exposes the accent as a tweak so you can also preview
 `#F59E0B` (amber) and `#6366F1` (indigo) in context before committing. Whatever
 you pick, keep it off green/red so the brand never competes with P&L semantics.

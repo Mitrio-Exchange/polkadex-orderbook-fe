@@ -105,7 +105,7 @@ src/
                     registration, gas seed) with resumable state machine
   features/    ← page-level flows: connect, simple-trade, pro-terminal,
                  add-money, activity, advanced
-  ui/          ← Mitra component kit (tokens from design/DexiFi Brand Guide,
+  ui/          ← Mitra component kit (tokens from design/Mitra Markets Brand Guide,
                  re-skinned to Mitra brand)
   pages/       ← thin route shells only
   config/      ← env access in ONE module; Vite define allowlist

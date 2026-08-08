@@ -123,7 +123,7 @@ your funds" not "trading account withdrawal"); logic identical.
 ## 4. UI kit and branding
 
 - `src/ui` is 1 file today; build the Mitra kit as tokens-first:
-  `tokens.css` (from `design/DexiFi Brand Guide.dc.html`, re-colored for
+  `tokens.css` (from `design/Mitra Markets Brand Guide.dc.html`, re-colored for
   Mitra), then ~15 primitives (Button, Card, Input, Segmented, Tabs, Modal,
   Toast via sonner, Table, Stat, Skeleton, EmptyState...). Functional trading
   colors (`--up`/`--down`) are never brand-recolored.

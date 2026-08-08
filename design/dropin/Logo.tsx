@@ -1,13 +1,13 @@
 import { cn } from "@/ui";
 
 /**
- * DexiFi brand mark + wordmark.
+ * Mitra Markets brand mark + wordmark.
  *
  * The mark is an ascending "market depth" motif (three rounded bars) — built
  * from plain rects, recolors with the brand --accent token, and works on any
  * dark/light surface. Replaces the old gradient placeholder square.
  *
- *   <Logo />                       full lockup (mark + "DexiFi")
+ *   <Logo />                       full lockup (mark + "Mitra Markets")
  *   <Logo withWordmark={false} />  mark only (favicon / collapsed nav)
  */
 export function Logo({

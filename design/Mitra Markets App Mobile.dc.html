@@ -53,7 +53,7 @@
       <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
         <div style="padding:18px 16px 28px;">
           <div style="background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:22px;">
-            <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">Your money on DexiFi</div>
+            <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">Your money on Mitra Markets</div>
             <div style="font-size:38px; font-weight:700; letter-spacing:-0.02em; font-family:'IBM Plex Mono',monospace; line-height:1;">$4,324.30</div>
             <div style="font-size:13.5px; font-weight:600; color:var(--up); margin-top:8px;">▲ $174.20 today</div>
             <div style="display:flex; gap:9px; margin-top:20px;">
@@ -213,7 +213,7 @@
       <!-- ===== ADD MONEY ===== -->
       <sc-if value="{{ isAdd }}" hint-placeholder-val="{{ false }}">
         <div style="padding:18px 16px 28px;">
-          <div style="font-size:13.5px; color:var(--muted); margin-bottom:16px;">Move funds into DexiFi so you can trade. It arrives ready to use.</div>
+          <div style="font-size:13.5px; color:var(--muted); margin-bottom:16px;">Move funds into Mitra Markets so you can trade. It arrives ready to use.</div>
           <div style="position:relative; display:flex; padding:4px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; margin-bottom:16px;">
             <div style="position:absolute; top:4px; bottom:4px; width:calc(50% - 4px); border-radius:9px; background:var(--accent); left:{{ pillLeft }}; transition:left .18s;"></div>
             <button onClick="{{ onFromWallet }}" style="position:relative; z-index:1; flex:1; padding:11px 0; font-size:13.5px; font-weight:600; border:none; background:transparent; color:var(--text); cursor:pointer; font-family:inherit;">From my wallet</button>
@@ -246,7 +246,7 @@
           </div>
           <div style="display:{{ elseDisplay }};">
             <div style="background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:18px;">
-              <div style="font-size:13.5px; color:var(--text); margin-bottom:4px; font-weight:600;">Send to your DexiFi address</div>
+              <div style="font-size:13.5px; color:var(--text); margin-bottom:4px; font-weight:600;">Send to your Mitra Markets address</div>
               <div style="font-size:12.5px; color:var(--muted); margin-bottom:18px;">Send Polkadex-network coins to this address. They'll show up automatically.</div>
               <div style="display:flex; justify-content:center; margin-bottom:18px;">
                 <div style="padding:12px; background:#fff; border-radius:14px;">{{ qr }}</div>
@@ -641,7 +641,7 @@ class Component extends DCLogic {
       connectStepPick: st.connectStep === "pick",
       connectStepSetup: st.connectStep === "setup",
       connectStepDone: st.connectStep === "done",
-      connectTitle: st.connectStep === "done" ? "Welcome to DexiFi" : "Connect your wallet",
+      connectTitle: st.connectStep === "done" ? "Welcome to Mitra Markets" : "Connect your wallet",
       wallets: this.data.wallets.map((w) => ({
         ...w,
         onClick: () => {

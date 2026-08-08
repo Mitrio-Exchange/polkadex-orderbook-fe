@@ -1,5 +1,5 @@
 /* ============================================================
-   DexiFi — drop-in replacement for src/index.css
+   Mitra Markets — drop-in replacement for src/index.css
    Keeps the functional color system (dark surfaces, up/down P&L,
    green-up/red-up toggle). Replaces ONLY the brand layer:
    the purple accent + gradient become a single flat electric blue,
@@ -23,7 +23,7 @@
   --up: #2ebd85;
   --down: #f6465d;
 
-  /* brand layer — DexiFi electric blue (flat, no gradient) */
+  /* brand layer — Mitra Markets electric blue (flat, no gradient) */
   --accent: #2d6bff;
   --accent-2: #5b8cff; /* lighter step for hover / secondary, NOT a gradient stop */
 }

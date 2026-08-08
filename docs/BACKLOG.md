@@ -128,7 +128,7 @@ with gas handled.*
   toasts + inbox list. — M
 
 ## E7 - Brand, kit, polish
-- **E7-S1** Mitra tokens from brand guide (rename DexiFi→Mitra Markets
+- **E7-S1** Mitra tokens from brand guide (rename Mitra Markets→Mitra Markets
   everywhere incl. package name); functional colors untouched. — M
 - **E7-S2** Component kit build-out (~15 primitives) + replace ad-hoc UI. — L
 - **E7-S3** Landing page (pre-rendered), nav audit - no dead links (design

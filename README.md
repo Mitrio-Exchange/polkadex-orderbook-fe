@@ -1,4 +1,4 @@
-# Polkadex Nova — redesigned Orderbook UI
+# Mitra Markets - redesigned Orderbook UI
 
 A fresh, independently-runnable front end for the Polkadex Orderbook, rebuilt around a
 **one-account, Hyperliquid-class UX** (see `../orderbook-ux-redesign/RECOMMENDATIONS.md`).
@@ -6,7 +6,7 @@ A fresh, independently-runnable front end for the Polkadex Orderbook, rebuilt ar
 It is a **Vite + React + TypeScript + Tailwind** app with its own component kit, and it is
 **wired to the real Polkadex backend** by reusing the existing `@orderbook/core` providers
 and hooks (on-chain via `@aksumite/chain-api`, off-chain order engine via AWS AppSync).
-No business logic is forked — the new UI calls the same data layer the production app uses.
+No business logic is forked - the new UI calls the same data layer the production app uses.
 
 ---
 
@@ -17,12 +17,12 @@ all the providers, hooks and chain/engine clients. This app consumes that packag
 TypeScript source** via Vite path aliases, so every screen runs against the real
 implementation. Two small adapters make a non-Next.js app able to host it:
 
-- **`src/shims/next-navigation.tsx`** — the only Next.js coupling inside core is
+- **`src/shims/next-navigation.tsx`** - the only Next.js coupling inside core is
   `next/navigation` (`usePathname`, `useRouter`). The shim re-implements them on
   `react-router`, mapped via a Vite alias.
-- **`vite-plugin-node-polyfills`** — `@polkadot/*` and `aws-amplify` expect Node globals
+- **`vite-plugin-node-polyfills`** - `@polkadot/*` and `aws-amplify` expect Node globals
   (`Buffer`, `process`, `global`) in the browser.
-- **`process.env` → Vite `define`** — `@orderbook/core/config` reads `process.env.*` at load;
+- **`process.env` → Vite `define`** - `@orderbook/core/config` reads `process.env.*` at load;
   `vite.config.ts` maps each one from your `VITE_*` env (with the same fallbacks core ships).
 
 > Because the live data path reuses `@orderbook/core`, this app expects the sibling
@@ -34,7 +34,7 @@ implementation. Two small adapters make a non-Next.js app able to host it:
 ## Quick start
 
 ```bash
-cd polkadex-nova
+cd mitra-markets-fe
 
 # 1. Install. The Polkadot/Polkadex dependency tree needs legacy peer resolution.
 npm install --legacy-peer-deps
@@ -61,7 +61,7 @@ flows render). Live market data, balances and order placement light up once
 
 | # | Feedback | In this build |
 |---|---|---|
-| 1 | Onboarding/connect too complex | `features/connect/ConnectWallet.tsx`: one path — pick wallet → pick account → trading key auto-created in one tap. Seed/file import demoted to "Advanced". |
+| 1 | Onboarding/connect too complex | `features/connect/ConnectWallet.tsx`: one path - pick wallet → pick account → trading key auto-created in one tap. Seed/file import demoted to "Advanced". |
 | 2 | Deposits confusing, address hard to find | `pages/Deposit.tsx`: CEX-style asset + amount, deposits land in the tradable balance; your receive address shown with copy. |
 | 3 | Needs a rethink, proven patterns | Single account abstraction; familiar trade/deposit/markets layouts. |
 | 4 | Swap-only path to get PDEX | `pages/Swap.tsx`: first-class Buy/Swap PDEX (Hyperbridge), reachable from the hero and nav. |
@@ -74,7 +74,7 @@ flows render). Live market data, balances and order placement light up once
 
 ```
 src/
-  main.tsx                 entry — Amplify.configure + Router + Providers
+  main.tsx                 entry - Amplify.configure + Router + Providers
   App.tsx                  routes
   providers/Providers.tsx  real backend provider tree (mirrors hestia's DynamicProviders)
   shims/next-navigation    react-router adapter for core
@@ -95,10 +95,10 @@ History (`useOrderHistory`, `useTradeHistory`, `useTransactions`), wallet connec
 (`connectWalletProvider`), settings/profile providers.
 
 **Rougher / illustrative (UI complete, deeper integration is a follow-up):**
-- **Trade chart** — placeholder surface; production embeds the TradingView charting library
+- **Trade chart** - placeholder surface; production embeds the TradingView charting library
   (license-gated). Drop in a `lightweight-charts` datafeed (dep already included).
-- **Swap** — quote/route is simulated; wire to the real Hyperbridge routing+quote API.
-- **Bridge** — Thea form with config-seeded chains; hand off to the Thea pallet flow.
+- **Swap** - quote/route is simulated; wire to the real Hyperbridge routing+quote API.
+- **Bridge** - Thea form with config-seeded chains; hand off to the Thea pallet flow.
 
 ## Troubleshooting
 
@@ -107,8 +107,8 @@ History (`useOrderHistory`, `useTradeHistory`, `useTransactions`), wallet connec
 `@orderbook/core` is imported from the sibling monorepo source, so Vite walks *that* folder's
 `node_modules` for core's bare imports. Two things make it resolve against **this** app instead:
 - every package core needs is declared in this app's `package.json`, and
-- `resolve.dedupe` (in `vite.config.ts`) forces those packages — and singletons like `react`,
-  `@tanstack/react-query`, `@aksumite/react-providers` — to resolve from this app's
+- `resolve.dedupe` (in `vite.config.ts`) forces those packages - and singletons like `react`,
+  `@tanstack/react-query`, `@aksumite/react-providers` - to resolve from this app's
   `node_modules` as single instances (avoids duplicate-context bugs).
 
 If you hit this error, you're likely on an older install: re-run

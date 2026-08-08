@@ -11,10 +11,10 @@ There are **two** layers of "previous UI." Treat them very differently.
   kit are the old UI. Once `polkadex-nova` reaches feature parity, archive the old
   app (keep it on a branch / tag) rather than hard-deleting — you may still want it
   as a reference for edge cases (Thea bridge, LMP rewards, Google-Drive backup).
-  Retire it only screen-by-screen as each DexiFi screen ships.
+  Retire it only screen-by-screen as each Mitra Markets screen ships.
 
 ## B. Inside `polkadex-nova` (the rebrand target)
-Apply the rebrand (see `REBRAND.md`), then reconcile pages to the simpler DexiFi
+Apply the rebrand (see `REBRAND.md`), then reconcile pages to the simpler Mitra Markets
 information architecture. Recommended dispositions:
 
 **Keep & restyle**

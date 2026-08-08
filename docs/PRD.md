@@ -5,7 +5,7 @@ v0.1 · 2026-08-06 · Owner: Ajeesh · Status: draft for execution starting 2026
 ## 1. What and why
 
 Mitra Markets (MM, domain **mitra.exchange**) is the consumer rebrand of the
-DexiFi orderbook frontend. It runs on the **same backend infrastructure as the
+Mitra Markets orderbook frontend. It runs on the **same backend infrastructure as the
 Polkadex Orderbook Frontend (OFE)**: the Rust GraphQL server
 (orderbook-api-test.polkadex.ee), the Polkadex solochain, the Hyperbridge
 cross-chain route, and the UDF datafeed gateway.

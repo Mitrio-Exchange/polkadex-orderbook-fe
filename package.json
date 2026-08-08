@@ -1,9 +1,9 @@
 {
-  "name": "dexifi-orderbook",
+  "name": "mitra-markets-fe",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "DexiFi \u2014 non-custodial, cross-chain order-book DEX for the Polkadex blockchain (Hyperliquid-class UX). Vite/React app with a vendored @orderbook/core data layer.",
+  "description": "Mitra Markets - non-custodial, cross-chain order-book DEX for the Polkadex blockchain (Hyperliquid-class UX). Vite/React app with a vendored @orderbook/core data layer.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

@@ -133,7 +133,8 @@ typecheck and the typecheck took the sprint.
   verified by hand or under node's type stripper. Until `yarn test` exists,
   rule 9 is aspirational.
 - E0-S5 Sentry, E0-S6 doc hygiene (root `README`, `GETTING_STARTED` and
-  `CLOUDFLARE_DEPLOY` still describe DexiFi and Polkadex Nova).
+  `CLOUDFLARE_DEPLOY` still describe DexiFi and Polkadex Nova). **Both docs
+  rewritten and the Cloudflare one deleted on 2026-08-07, in Sprint 2.**
 - E1-S2d vendored suites passing inside MM - blocked on the harness.
 - E1-S4 the loop and its kill-test.
 

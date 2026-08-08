@@ -1,7 +1,7 @@
 # Mitra Markets vs OFE - Feature Parity Matrix
 
 Compiled 2026-08-06 from a full read of `mitra-markets-fe` (formerly
-`dexifi-orderbook`) against `Orderbook-Frontend/apps/hestia` (OFE) as deployed to
+`mitra-markets-fe`) against `Orderbook-Frontend/apps/hestia` (OFE) as deployed to
 testnet.polkadex.ee today. Every status cites the file it was judged from.
 
 **Legend:** DONE = works against today's backend · PARTIAL = UI exists, wiring

@@ -132,8 +132,11 @@ undone. It also removes the rebuild-not-restart trap.
 
 Its own project or at minimum its own environment, per AD-12 - a shared DSN
 merges MM and OFE issues and destroys attribution. Carry over OFE's
-`ignoreErrors` noise filter. Then rewrite the three root documents that still
-describe DexiFi and Polkadex Nova.
+`ignoreErrors` noise filter. **Doc hygiene DONE 2026-08-07:** `README` and
+`GETTING_STARTED` rewritten for MM, `CLOUDFLARE_DEPLOY` deleted as obsolete
+under AD-14, and the design assets renamed. History in DECISIONS, the brand
+guard's pattern and the rules doc deliberately keeps the old name - a guard
+that forgets what it is looking for stops looking.
 
 ## Out of scope
 

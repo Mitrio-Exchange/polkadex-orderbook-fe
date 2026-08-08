@@ -1,10 +1,10 @@
-# Polkadex / DexiFi — UX Restructuring Project Context
+# Polkadex / Mitra Markets — UX Restructuring Project Context
 
 Design mockups (HTML Design Components) for the Polkadex order-book DEX UX restructuring.
 Deliverables in this project:
 - `Polkadex Orderbook.dc.html` — consumer app, Polkadex pink brand (`#e6007a`)
-- `DexiFi App.dc.html` — consumer app, DexiFi electric-blue rebrand (`#2D6BFF`)
-- `DexiFi Trade.dc.html` — pro trading terminal, DexiFi blue
+- `Mitra Markets App.dc.html` — consumer app, Mitra Markets electric-blue rebrand (`#2D6BFF`)
+- `Mitra Markets Trade.dc.html` — pro trading terminal, Mitra Markets blue
 
 The reference codebases are mounted under `mainnet/` (read-only): `Polkadex-Orderbook-Frontend`
 (the `hestia` Next.js app + `@orderbook/core` data layer + `@polkadex/ux` kit), `orderbook`
