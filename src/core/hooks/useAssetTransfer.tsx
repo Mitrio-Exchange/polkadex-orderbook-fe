@@ -9,7 +9,7 @@ import {
 import { SubmittableExtrinsic } from "@polkadot/api/types";
 
 import { useSettingsProvider } from "../providers/public/settings";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { handleTransaction } from "../helpers";
 
 interface AssetTransferParams {
@@ -43,7 +43,7 @@ export const useAssetTransfer = (onRefetch: () => Promise<void>) => {
         .multipliedBy(UNIT_BN)
         .toString();
 
-      const signedExtrinsic = (await appsyncOrderbookService.operation.transfer(
+      const signedExtrinsic = (await engineOrderbookService.operation.transfer(
         {
           api,
           account,

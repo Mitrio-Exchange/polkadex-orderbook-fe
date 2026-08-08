@@ -4,7 +4,7 @@ import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { QUERY_KEYS, TRADE_HISTORY_PER_PAGE_LIMIT } from "../constants";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { useSessionProvider } from "../providers/user/sessionProvider";
 
 export function useTradeHistory(
@@ -41,7 +41,7 @@ export function useTradeHistory(
     ),
     enabled: shouldFetchTradeHistory,
     queryFn: async ({ pageParam }) => {
-      return await appsyncOrderbookService.query.getTradeHistory({
+      return await engineOrderbookService.query.getTradeHistory({
         address,
         from: dateFrom?.toISOString(),
         to: dateTo?.toISOString(),

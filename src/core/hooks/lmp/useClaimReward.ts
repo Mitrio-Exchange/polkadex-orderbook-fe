@@ -3,7 +3,7 @@ import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { appsyncOrderbookService } from "@orderbook/core/utils/orderbookService";
+import { engineOrderbookService } from "@orderbook/core/utils/orderbookService";
 
 import { ClaimRewardArgs, NOTIFICATIONS, QUERY_KEYS } from "../..";
 
@@ -33,7 +33,7 @@ export const useClaimReward = () => {
       const signer = getSigner(mainAddress);
       if (!signer) throw new Error("Signer not defined");
 
-      await appsyncOrderbookService.operation.claimReward({
+      await engineOrderbookService.operation.claimReward({
         api,
         address: mainAddress,
         epoch,

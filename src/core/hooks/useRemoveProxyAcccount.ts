@@ -12,7 +12,7 @@ import { ACTIVE_ACCOUNT_KEY } from "@orderbook/core/providers/user/profile/const
 import { KeyringPair } from "@polkadot/keyring/types";
 import { SubmittableExtrinsic } from "@polkadot/api/types";
 
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { NOTIFICATIONS } from "../constants";
 import { useSettingsProvider } from "../providers/public/settings";
 
@@ -50,7 +50,7 @@ export function useRemoveProxyAccount({
       if (!selectedWallet) throw new Error("seletedWallet is not defined");
 
       const signedExtrinsic =
-        (await appsyncOrderbookService.operation.removeAccount({
+        (await engineOrderbookService.operation.removeAccount({
           api,
           account: selectedWallet,
           proxyAddress: proxy,
@@ -99,7 +99,7 @@ const isTradingAccountRemovedFromDb = async (
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const proxies =
-        await appsyncOrderbookService.query.getTradingAddresses(mainAddress);
+        await engineOrderbookService.query.getTradingAddresses(mainAddress);
       if (!proxies.includes(tradeAddress)) {
         break;
       }

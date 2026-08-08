@@ -7,7 +7,7 @@ import {
 } from "@orderbook/core/helpers";
 import { Codec } from "@polkadot/types/types";
 
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { useSettingsProvider } from "../providers/public/settings";
 import { useProfile } from "../providers/user/profile";
 import { useNativeApi } from "../providers/public/nativeApi";
@@ -65,7 +65,7 @@ export const useCancelAllOrders = () => {
       const payload = JSON.stringify({
         CancelAll: [signingPayload, signature],
       });
-      await appsyncOrderbookService.operation.cancelAll({
+      await engineOrderbookService.operation.cancelAll({
         payload,
         token: tradeAddress,
       });

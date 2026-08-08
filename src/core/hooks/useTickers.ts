@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { QUERY_KEYS, defaultTicker } from "../constants";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { decimalPlaces, getCurrentMarket } from "../helpers";
 
 import { useRecentTrades } from "./useRecentTrades";
@@ -21,7 +21,7 @@ export function useTickers(defaultMarket?: string) {
     enabled: shouldFetchTickers,
     queryFn: async () => {
       const tickersPromises = markets.map(({ id }) =>
-        appsyncOrderbookService.query.getTicker(id)
+        engineOrderbookService.query.getTicker(id)
       );
       const tickersData = await Promise.all(tickersPromises);
 

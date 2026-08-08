@@ -4,7 +4,7 @@ import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { QUERY_KEYS } from "../constants";
 import {
-  appsyncOrderbookService,
+  engineOrderbookService,
   MaybePaginated,
   Transaction,
 } from "../utils/orderbookService";
@@ -31,7 +31,7 @@ export function useTransactions() {
     queryFn: async () => {
       const fromDate = subtractMonthsFromDateOrNow(3);
       const toDate = new Date();
-      return await appsyncOrderbookService.query.getTransactions({
+      return await engineOrderbookService.query.getTransactions({
         address: mainAddress,
         limit: 100000,
         from: fromDate.getTime().toString(),
@@ -49,7 +49,7 @@ export function useTransactions() {
       queryFn: async () => {
         const fromDate = subtractMonthsFromDateOrNow(3);
         const toDate = new Date();
-        return await appsyncOrderbookService.query.getTransactions({
+        return await engineOrderbookService.query.getTransactions({
           address: mainAddress,
           limit: 100000,
           from: fromDate.getTime().toString(),

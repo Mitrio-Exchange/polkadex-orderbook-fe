@@ -4,7 +4,7 @@ import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 
 import { QUERY_KEYS } from "../constants";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { fetchOnChainBalance } from "../helpers";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
 
@@ -35,7 +35,7 @@ export function useFunds() {
   } = useQuery({
     queryKey: QUERY_KEYS.tradingBalances(mainAddress),
     queryFn: async () =>
-      await appsyncOrderbookService.query.getBalance(mainAddress),
+      await engineOrderbookService.query.getBalance(mainAddress),
     enabled: shouldFetchTradingBalance,
   });
 

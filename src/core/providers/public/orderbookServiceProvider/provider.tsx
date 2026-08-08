@@ -1,5 +1,5 @@
 import { FC, PropsWithChildren, useEffect, useState } from "react";
-import { appsyncOrderbookService } from "@orderbook/core/utils/orderbookService";
+import { engineOrderbookService } from "@orderbook/core/utils/orderbookService";
 
 import * as T from "./types";
 import { initialState, Provider } from "./context";
@@ -11,17 +11,17 @@ export const OrderbookServiceProvider: FC<
 > = ({ children }) => {
   const [state, setState] = useState<T.OrderbookServiceState>(initialState);
   const enable = async () => {
-    if (!appsyncOrderbookService.isReady()) {
-      await appsyncOrderbookService.init();
+    if (!engineOrderbookService.isReady()) {
+      await engineOrderbookService.init();
     }
     // Markets and Assets are cached, so promise will not take much time
     const [markets, assets] = await Promise.all([
-      appsyncOrderbookService.query.getMarkets(),
-      appsyncOrderbookService.query.getAssets(),
+      engineOrderbookService.query.getMarkets(),
+      engineOrderbookService.query.getAssets(),
     ]);
 
     setState({
-      service: appsyncOrderbookService,
+      service: engineOrderbookService,
       markets,
       assets,
     });
@@ -31,7 +31,7 @@ export const OrderbookServiceProvider: FC<
   }, []);
   return (
     <Provider
-      value={{ ...state, enable, isReady: appsyncOrderbookService?.isReady() }}
+      value={{ ...state, enable, isReady: engineOrderbookService?.isReady() }}
     >
       {children}
     </Provider>

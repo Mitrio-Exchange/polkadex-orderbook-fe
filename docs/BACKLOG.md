@@ -162,6 +162,56 @@ with gas handled.*
 - **E9-S5** Stealth-to-launch runbook: DNS cutover, access gate removal,
   Reown/analytics go-live, rollback plan. — M
 
+## E10 - Inherited debt (added 2026-08-07, post-fork)
+
+*As a developer I am not paying interest on decisions made for a different app.*
+
+Measured at the fork point, not estimated - counts are in
+`docs/INHERITED-DEBT.md`. **Do not schedule a debt sprint.** Every item is
+cheapest paid while already inside the file for another reason, and a dedicated
+refactor produces the largest untested diff in the project's history.
+
+Two exceptions are scheduled deliberately, because both get more expensive with
+every week of new code written against them. They are the only two here with a
+sprint attached.
+
+- **E10-S1** Remove `process.env` from `src/core` (18 distinct keys). Core reads
+  an injected config object, passed once at startup; `envKeys.ts` stays the
+  source, this changes who reads it. — M, **Sprint 2**
+  AC: zero `process.env` references under `src/core`; `vite.config.ts` no longer
+  needs a define per core key; a config change takes effect on restart rather
+  than requiring a rebuild.
+  *Why now:* the bridge registry (E5-S1) will add many more keys. Every one
+  added first has to be undone here.
+
+- **E10-S2** Rename `utils/orderbookService/appsync/` to `engine/` (15 files).
+  — S, **Sprint 2**
+  AC: no path or identifier named `appsync`; `tsc` clean; tests pass.
+  *Why now:* not cosmetic. That name is why `JSON.parse` on an engine reply
+  looked reasonable to whoever wrote it, and that shipped as a defect where
+  successful orders reported as failures. Rename before anyone writes new
+  modules into a directory named after a retired AWS service.
+
+- **E10-S0** ✅ DONE 2026-08-07. Removed `@ts-nocheck` from
+  `engine/helpers.ts` and fixed the five errors it hid, one of which was a live
+  rule-3 violation (`fetchListFromEngine` returning `undefined` for a null
+  field, which the caller renders as an empty list). — S
+
+Paid opportunistically, never scheduled:
+
+- **E10-S7** Remove the 9 remaining `@ts-ignore` comments, on contact. Each is
+  a scoped version of the same bet that E10-S0 lost. — S each
+
+- **E10-S3** Six files over 400 lines: extract decision logic into pure,
+  import-free modules AS THEY ARE TOUCHED. Refuse to add to them. — L
+- **E10-S4** 35 `: any` in the forked trees: remove per file on contact. Never
+  add one. — M
+- **E10-S5** `next/navigation` shim: have core take navigation as a callback,
+  delete `src/shims/`. — S
+- **E10-S6** `MAINTENACE_MODE` / `UNDER_MAINTENACE` misspelling: rename with a
+  one-release fallback, then drop it. — S, good first task
+
+
 ---
 
 ## Dependency spine

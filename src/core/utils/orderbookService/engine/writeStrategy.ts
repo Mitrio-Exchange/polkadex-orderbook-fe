@@ -18,7 +18,7 @@ import * as mutation from "../../../graphql/mutations";
 // GraphQLResponse aliased to GraphQLResult so the usages below read unchanged;
 // same GraphQL envelope, declared locally now that Amplify is gone.
 import {
-  sendQueryToAppSync,
+  sendEngineQuery,
   GraphQLResponse as GraphQLResult,
 } from "./helpers";
 import { describeWriteError } from "./writeError";
@@ -35,7 +35,7 @@ import {
   WithdrawArgs,
 } from "./../interfaces";
 
-class AppsyncV1Operations implements OrderbookOperationStrategy {
+class EngineOperations implements OrderbookOperationStrategy {
   init(): Promise<void> {
     return Promise.resolve(undefined);
   }
@@ -47,7 +47,7 @@ class AppsyncV1Operations implements OrderbookOperationStrategy {
   async cancelOrder(data: ExecuteArgs): Promise<void> {
     try {
       // INFO: Temporary fix => It's actually a backend issue
-      const result = await sendQueryToAppSync<GraphQLResult<any>>({
+      const result = await sendEngineQuery<GraphQLResult<any>>({
         query: mutation.place_order,
         variables: { input: { payload: data.payload } },
         token: data.token,
@@ -83,7 +83,7 @@ class AppsyncV1Operations implements OrderbookOperationStrategy {
 
   async placeOrder(data: ExecuteArgs): Promise<void> {
     try {
-      const result = await sendQueryToAppSync<
+      const result = await sendEngineQuery<
         GraphQLResult<Place_orderMutation>
       >({
         query: mutation.place_order,
@@ -122,7 +122,7 @@ class AppsyncV1Operations implements OrderbookOperationStrategy {
   async withdraw(data: WithdrawArgs): Promise<void> {
     try {
       const payload = JSON.stringify({ Withdraw: data.payload });
-      const result = await sendQueryToAppSync<GraphQLResult<WithdrawMutation>>({
+      const result = await sendEngineQuery<GraphQLResult<WithdrawMutation>>({
         query: mutation.withdraw,
         variables: { input: { payload } },
         token: data.address,
@@ -157,7 +157,7 @@ class AppsyncV1Operations implements OrderbookOperationStrategy {
 
   async cancelAll({ payload, token }: ExecuteArgs): Promise<void> {
     try {
-      const result = await sendQueryToAppSync<
+      const result = await sendEngineQuery<
         GraphQLResult<Cancel_allMutation>
       >({
         query: mutation.cancel_all,
@@ -328,4 +328,4 @@ class AppsyncV1Operations implements OrderbookOperationStrategy {
   }
 }
 
-export const appsyncOperations = new AppsyncV1Operations();
+export const engineOperations = new EngineOperations();

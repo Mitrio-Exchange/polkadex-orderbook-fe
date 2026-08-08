@@ -1,4 +1,4 @@
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 
 import {
   getAbsoluteResolution,
@@ -21,7 +21,7 @@ export const fetchCandles = async ({
 }: GetCandleProps) => {
   const resolution = getAbsoluteResolution(r);
   const resolutioninMs = getResolutionInMilliSeconds(resolution);
-  const data = await appsyncOrderbookService.query.getCandles({
+  const data = await engineOrderbookService.query.getCandles({
     market,
     interval: resolution,
     from,

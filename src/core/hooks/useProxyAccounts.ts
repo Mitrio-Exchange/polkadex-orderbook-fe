@@ -3,7 +3,7 @@ import { ExtensionAccount } from "@aksumite/react-providers";
 
 import { UserAddressTuple } from "../providers/user/profile";
 import { QUERY_KEYS } from "../constants";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 
 export const useProxyAccounts = (extensionAccounts: ExtensionAccount[]) => {
   const {
@@ -21,7 +21,7 @@ export const useProxyAccounts = (extensionAccounts: ExtensionAccount[]) => {
       const accounts: UserAddressTuple[] = [];
       extensionAccounts.forEach(async ({ address: mainAddress }) => {
         const proxies =
-          await appsyncOrderbookService.query.getTradingAddresses(mainAddress);
+          await engineOrderbookService.query.getTradingAddresses(mainAddress);
 
         proxies.forEach((proxy) => {
           accounts.push({

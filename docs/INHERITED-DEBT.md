@@ -6,6 +6,27 @@ Measured on the forked trees at the fork point (OFE `cf154e03`, 2026-08-07), so
 these are counts rather than impressions. Ordered by what they cost, not by how
 annoying they are.
 
+## 0. Compiler exemptions - FOUND AND FIXED 2026-08-07
+
+`src/core/utils/orderbookService/engine/helpers.ts` carried `// @ts-nocheck`.
+That is a blanket exemption on the single most-called module in the data layer:
+every read and every write goes through `sendEngineQuery`.
+
+It was found by rule 10, not by reading. A planted type error in that file was
+NOT caught by `tsc`, which is the entire argument for proving a harness instead
+of trusting it. "0 errors" had been true and incomplete all day.
+
+It hid five things: two circular-inference `TS7022`s (the usual shape - the
+comment was added to get past something small and outlived its reason), and
+three null-safety errors in `fetchListFromEngine`, which read
+`res.data[key]?.items` and returned `undefined` when the field was null. The
+caller renders that as an empty list. **That is rule 3 - a failed read is never
+an empty state - and it was live.** It now goes through `readGqlPage`, the
+module built to raise the server's own error instead.
+
+**Still outstanding: 9 `@ts-ignore` comments.** Each is a smaller version of the
+same bet. Remove on contact; never add one.
+
 ## 1. `process.env` inside `src/core` - 18 distinct keys
 
 The single most expensive inheritance. `process.env` is a Node and Next-ism;

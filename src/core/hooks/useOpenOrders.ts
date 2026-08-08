@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { sortOrdersDescendingTime } from "../helpers";
 import { useProfile } from "../providers/user/profile";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { QUERY_KEYS } from "../constants";
 import { Ifilters } from "../providers/types";
 
@@ -32,7 +32,7 @@ export const useOpenOrders = (
     queryKey: QUERY_KEYS.openOrders(address, basedOnFundingAccount),
     enabled: shouldFetchOpenOrders,
     queryFn: async () => {
-      return await appsyncOrderbookService.query.getOpenOrders({
+      return await engineOrderbookService.query.getOpenOrders({
         address,
         basedOnFundingAccount,
       });

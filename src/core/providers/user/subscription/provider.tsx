@@ -5,7 +5,7 @@ import { useCallback, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import {
   PublicTrade,
-  appsyncOrderbookService,
+  engineOrderbookService,
   Order,
   MaybePaginated,
   PriceLevel,
@@ -37,7 +37,7 @@ import {
 import {
   removeOrderFromList,
   replaceOrPushOrder,
-} from "@orderbook/core/utils/orderbookService/appsync/helpers";
+} from "@orderbook/core/utils/orderbookService/engine/helpers";
 import { useExtensionAccounts } from "@aksumite/react-providers";
 
 import { UserAddressTuple, useProfile } from "../profile";
@@ -494,7 +494,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
 
       const interval = getAbsoluteResolution(i);
 
-      appsyncOrderbookService.subscriber.subscribeKLines(
+      engineOrderbookService.subscriber.subscribeKLines(
         market,
         interval.toLowerCase(),
         (data) => {
@@ -511,7 +511,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
     if (!isReady || !market) return;
 
     const subscription =
-      appsyncOrderbookService.subscriber.subscribeLatestTrades(
+      engineOrderbookService.subscriber.subscribeLatestTrades(
         market,
         onRecentTradeUpdates
       );
@@ -523,7 +523,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   useEffect(() => {
     if (!market || !isReady) return;
 
-    const subscription = appsyncOrderbookService.subscriber.subscribeOrderbook(
+    const subscription = engineOrderbookService.subscriber.subscribeOrderbook(
       market,
       onOrderbookUpdates
     );
@@ -533,7 +533,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   // Open Orders & Order history subscription (For tradeAddress)
   useEffect(() => {
     if (tradeAddress?.length && isReady) {
-      const subscription = appsyncOrderbookService.subscriber.subscribeOrders(
+      const subscription = engineOrderbookService.subscriber.subscribeOrders(
         tradeAddress,
         onOrderUpdates
       );
@@ -545,7 +545,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   // Open Orders & Order history subscription (For mainAddress)
   useEffect(() => {
     if (mainAddress?.length && isReady) {
-      const subscription = appsyncOrderbookService.subscriber.subscribeOrders(
+      const subscription = engineOrderbookService.subscriber.subscribeOrders(
         mainAddress,
         (e) => onOrderUpdates(e, true)
       );
@@ -558,7 +558,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   useEffect(() => {
     if (tradeAddress?.length && isReady) {
       const subscription =
-        appsyncOrderbookService.subscriber.subscribeUserTrades(
+        engineOrderbookService.subscriber.subscribeUserTrades(
           tradeAddress,
           onUserTradeUpdate
         );
@@ -572,7 +572,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   useEffect(() => {
     if (mainAddress && isReady) {
       const subscription =
-        appsyncOrderbookService.subscriber.subscribeTransactions(
+        engineOrderbookService.subscriber.subscribeTransactions(
           mainAddress,
           onTransactionsUpdate
         );
@@ -587,7 +587,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   useEffect(() => {
     if (!market || !isReady) return;
 
-    const subscription = appsyncOrderbookService.subscriber.subscribeTicker(
+    const subscription = engineOrderbookService.subscriber.subscribeTicker(
       market,
       onTickerUpdates
     );
@@ -598,7 +598,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   // Balances subscription
   useEffect(() => {
     if (mainAddress && isReady) {
-      const subscription = appsyncOrderbookService.subscriber.subscribeBalances(
+      const subscription = engineOrderbookService.subscriber.subscribeBalances(
         mainAddress,
         onBalanceUpdate
       );
@@ -612,7 +612,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   useEffect(() => {
     if (mainAddress && isReady) {
       const subscription =
-        appsyncOrderbookService.subscriber.subscribeAccountUpdate(
+        engineOrderbookService.subscriber.subscribeAccountUpdate(
           mainAddress,
           onAccountsUpdate
         );

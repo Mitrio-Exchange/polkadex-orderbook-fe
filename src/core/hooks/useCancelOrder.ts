@@ -6,7 +6,7 @@ import {
   signPayload,
 } from "@orderbook/core/helpers";
 
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { useSettingsProvider } from "../providers/public/settings";
 import { useProfile } from "../providers/user/profile";
 import { useNativeApi } from "../providers/public/nativeApi";
@@ -72,7 +72,7 @@ export const useCancelOrder = () => {
         CancelOrder: [orderId, mainAddress, tradeAddress, pair, signature],
       });
 
-      await appsyncOrderbookService.operation.cancelOrder({
+      await engineOrderbookService.operation.cancelOrder({
         payload,
         token: tradeAddress,
       });

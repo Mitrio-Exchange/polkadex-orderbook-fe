@@ -7,7 +7,7 @@ import { SubmittableExtrinsic } from "@polkadot/api/types";
 
 import { useSettingsProvider } from "../providers/public/settings";
 import { useNativeApi } from "../providers/public/nativeApi";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
 import { handleTransaction } from "../helpers";
 
@@ -36,7 +36,7 @@ export const useDeposit = () => {
 
       onHandleInfo?.("Processing Deposit...");
 
-      const signedExtrinsic = (await appsyncOrderbookService.operation.deposit({
+      const signedExtrinsic = (await engineOrderbookService.operation.deposit({
         api,
         account,
         asset,

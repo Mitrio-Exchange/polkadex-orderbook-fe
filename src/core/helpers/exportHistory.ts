@@ -1,11 +1,11 @@
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 
 export const exportOrderHistory = async (
   mainAddress: string,
   from: Date,
   to: Date
 ) => {
-  const data = await appsyncOrderbookService.query.getAllOrderHistory({
+  const data = await engineOrderbookService.query.getAllOrderHistory({
     address: mainAddress,
     from,
     to,
@@ -18,7 +18,7 @@ export const exportTradeHistory = async (
   from: Date,
   to: Date
 ) => {
-  const data = await appsyncOrderbookService.query.getAllTradeHistory({
+  const data = await engineOrderbookService.query.getAllTradeHistory({
     address: mainAddress,
     from,
     to,

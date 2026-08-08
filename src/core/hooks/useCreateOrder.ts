@@ -13,7 +13,7 @@ import {
   OrderSide,
   OrderType,
   Market,
-  appsyncOrderbookService,
+  engineOrderbookService,
 } from "../utils/orderbookService";
 import { useSettingsProvider } from "../providers/public/settings";
 import { useProfile } from "../providers/user/profile";
@@ -87,7 +87,7 @@ export const useCreateOrder = () => {
       const payload = JSON.stringify({
         PlaceOrder: [signingPayload, signature],
       });
-      await appsyncOrderbookService.operation.placeOrder({
+      await engineOrderbookService.operation.placeOrder({
         payload,
         token: tradeAddress,
       });

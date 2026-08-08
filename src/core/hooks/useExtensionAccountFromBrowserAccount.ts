@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { QUERY_KEYS } from "../constants";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 
 export const useExtensionAccountFromBrowserAccount = (
   address: string,
@@ -10,7 +10,7 @@ export const useExtensionAccountFromBrowserAccount = (
   const { isLoading, isSuccess, data, isError, isFetching } = useQuery({
     queryKey: QUERY_KEYS.extensionAccountFromBrowserAccount(address),
     queryFn: async () =>
-      await appsyncOrderbookService.query.getFundingAddress(address),
+      await engineOrderbookService.query.getFundingAddress(address),
     enabled: !!address && enabled,
   });
 

@@ -6,7 +6,7 @@ import { sortOrdersDescendingTime } from "../helpers";
 import { QUERY_KEYS } from "../constants";
 import { useProfile } from "../providers/user/profile";
 import { useSessionProvider } from "../providers/user/sessionProvider";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 
 export const useOrderHistory = (
   rowsPerPage: number,
@@ -42,7 +42,7 @@ export const useOrderHistory = (
     ),
     enabled: shouldFetchOrderHistory,
     queryFn: async ({ pageParam }) => {
-      return await appsyncOrderbookService.query.getOrderHistory({
+      return await engineOrderbookService.query.getOrderHistory({
         address,
         from: dateFrom.getTime().toString(),
         to: dateTo.getTime().toString(),

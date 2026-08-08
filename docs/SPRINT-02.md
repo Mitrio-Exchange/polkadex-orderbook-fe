@@ -65,7 +65,21 @@ what proves rule 3 holds. Port OFE's `listState` resolution with its tests.
 Use the known-good pairs - 4-6, 5-6, 3-PDEX, PDEX-2. Five of ten testnet pairs
 are misconfigured chain-side and are not MM's bug.
 
-### 5. Sentry and doc hygiene (E0-S5, E0-S6)
+### 5. The two scheduled debt items (E10-S1, E10-S2)
+
+Both are in this sprint because they compound. Everything else in
+`docs/INHERITED-DEBT.md` is paid on contact, not scheduled.
+
+**E10-S2 first** - rename `appsync/` to `engine/`. Fifteen files, mechanical,
+and it must land before anyone writes a new module into a directory named after
+a retired AWS service.
+
+**E10-S1 next** - lift the 18 `process.env` reads out of `src/core`. Core takes
+an injected config object at startup instead. This has to precede the bridge
+registry, which will otherwise add a pile of new keys that then have to be
+undone. It also removes the rebuild-not-restart trap.
+
+### 6. Sentry and doc hygiene (E0-S5, E0-S6)
 
 Its own project or at minimum its own environment, per AD-12 - a shared DSN
 merges MM and OFE issues and destroys attribution. Carry over OFE's

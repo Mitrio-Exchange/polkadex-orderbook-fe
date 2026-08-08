@@ -1,5 +1,5 @@
-import { appsyncOperations } from "./writeStrategy";
-import { appsyncReader } from "./readStrategy";
+import { engineOperations } from "./writeStrategy";
+import { engineReader } from "./readStrategy";
 import { GraphQLWebSocketSubscriptions } from "./newSubscriptionStrategy";
 import {
   OrderbookOperationStrategy,
@@ -17,7 +17,7 @@ export { GraphQLWebSocketSubscriptions } from "./newSubscriptionStrategy";
 // backend. The factory that chose between this and AppSync's MQTT/`/realtime`
 // protocol is gone along with the USE_NEW_BACKEND flag that drove it.
 export const orderbookSubscriptions = new GraphQLWebSocketSubscriptions(
-  appsyncReader
+  engineReader
 );
 
 type ConstructorArgs = {
@@ -26,7 +26,7 @@ type ConstructorArgs = {
   subscriber: OrderbookSubscriptionStrategy;
 };
 
-class AppsyncV1 implements OrderbookService {
+class EngineOrderbookServiceImpl implements OrderbookService {
   private _isReady: boolean;
   operation: OrderbookOperationStrategy;
   query: OrderbookReadStrategy;
@@ -51,8 +51,8 @@ class AppsyncV1 implements OrderbookService {
   }
 }
 
-export const appsyncOrderbookService = new AppsyncV1({
-  operation: appsyncOperations,
-  query: appsyncReader,
+export const engineOrderbookService = new EngineOrderbookServiceImpl({
+  operation: engineOperations,
+  query: engineReader,
   subscriber: orderbookSubscriptions,
 });

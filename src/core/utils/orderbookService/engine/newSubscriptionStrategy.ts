@@ -2,7 +2,7 @@
  * New GraphQL WebSocket Subscriptions
  *
  * Replaces AppSync MQTT subscriptions with standard GraphQL WebSocket protocol.
- * Maintains same interface as AppsyncV1Subscriptions for compatibility.
+ * Maintains same interface as EngineOrderbookServiceImplSubscriptions for compatibility.
  */
 
 import { READ_ONLY_TOKEN, USER_EVENTS } from "@orderbook/core/constants";

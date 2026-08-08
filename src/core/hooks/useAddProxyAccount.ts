@@ -12,7 +12,7 @@ import {
 import { MutateHookProps } from "@orderbook/core/hooks/types";
 import { KeyringPair$Json } from "@polkadot/keyring/types";
 
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 import { NOTIFICATIONS } from "../constants";
 import { useSettingsProvider } from "../providers/public/settings";
 
@@ -58,7 +58,7 @@ export function useAddProxyAccount({
       if (!selectedWallet) throw new Error("Funding account not selected");
 
       const registeredProxies =
-        await appsyncOrderbookService.query.getTradingAddresses(
+        await engineOrderbookService.query.getTradingAddresses(
           selectedWallet.address
         );
 
@@ -70,7 +70,7 @@ export function useAddProxyAccount({
           );
 
         const signedExtrinsic =
-          await appsyncOrderbookService.operation.createProxyAcccount({
+          await engineOrderbookService.operation.createProxyAcccount({
             api,
             account: selectedWallet,
             proxyAddress: selectedWallet.address,
@@ -89,7 +89,7 @@ export function useAddProxyAccount({
       const proxy = getAddressFromMnemonic(mnemonic);
 
       const signedExtrinsic =
-        await appsyncOrderbookService.operation.createProxyAcccount({
+        await engineOrderbookService.operation.createProxyAcccount({
           api,
           account: selectedWallet,
           proxyAddress: proxy,

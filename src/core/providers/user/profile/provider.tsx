@@ -6,7 +6,7 @@ import {
 } from "@aksumite/react-providers";
 import { useProxyAccounts } from "@orderbook/core/hooks";
 import { ExtensionsArray } from "@polkadot-cloud/assets/extensions";
-import { appsyncOrderbookService } from "@orderbook/core/utils/orderbookService";
+import { engineOrderbookService } from "@orderbook/core/utils/orderbookService";
 
 import * as LOCAL_STORE from "./localstore";
 import { Provider } from "./context";
@@ -54,7 +54,7 @@ export const ProfileProvider: T.ProfileComponent = ({ children }) => {
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         const mainAddress =
-          await appsyncOrderbookService.query.getFundingAddress(tradeAddress);
+          await engineOrderbookService.query.getFundingAddress(tradeAddress);
         if (!mainAddress)
           // TODO: move error to translation
           throw new Error("No main account linked to this trade address");
@@ -84,7 +84,7 @@ export const ProfileProvider: T.ProfileComponent = ({ children }) => {
     }
     // Get proxies for mainAddress
     const proxies =
-      await appsyncOrderbookService.query.getTradingAddresses(mainAddress);
+      await engineOrderbookService.query.getTradingAddresses(mainAddress);
     const isExtensionProxy = proxies.includes(mainAccount.address);
     const tradeAddress = isExtensionProxy ? mainAccount.address : "";
 

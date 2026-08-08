@@ -1,4 +1,4 @@
-import { unknownAsset } from "@orderbook/core/utils/orderbookService/appsync/constants";
+import { unknownAsset } from "@orderbook/core/utils/orderbookService/engine/constants";
 import {
   DEFAULT_BATCH_LIMIT,
   RECENT_TRADES_LIMIT,
@@ -45,9 +45,9 @@ import {
   OpenOrdersProps,
 } from "./../types";
 import {
-  fetchBatchFromAppSync,
-  fetchFullListFromAppSync,
-  sendQueryToAppSync,
+  fetchBatchFromEngine,
+  fetchFullListFromEngine,
+  sendEngineQuery,
   toNullableNumber,
   // Aliased so the ~8 usages below read unchanged: same two-field GraphQL
   // envelope, declared locally now that Amplify is gone.
@@ -55,7 +55,7 @@ import {
 } from "./helpers";
 import { splitByKnownMarket, describeSkippedMarkets } from "./knownMarkets";
 
-class AppsyncV1Reader implements OrderbookReadStrategy {
+class EngineReader implements OrderbookReadStrategy {
   ready = false;
   _assetsList: Asset[] = [];
   _marketList: Market[] = [];
@@ -73,7 +73,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
     if (this.isReady()) {
       return this._assetsList;
     }
-    const allAssets = await sendQueryToAppSync<
+    const allAssets = await sendEngineQuery<
       GraphQLResult<GetAllAssetsQuery>
     >({
       query: QUERIES.getAllAssets,
@@ -94,7 +94,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
     if (!this.isReady()) {
       await this.init();
     }
-    const balancesQueryResult = await sendQueryToAppSync<
+    const balancesQueryResult = await sendEngineQuery<
       GraphQLResult<GetAllBalancesByMainAccountQuery>
     >({
       query: QUERIES.getAllBalancesByMainAccount,
@@ -123,7 +123,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
   }
 
   async getCandles(args: KlineHistoryProps): Promise<Kline[]> {
-    const candlesQueryResult = await sendQueryToAppSync<
+    const candlesQueryResult = await sendEngineQuery<
       GraphQLResult<GetKlinesByMarketIntervalQuery>
     >({
       query: QUERIES.getKlinesByMarketInterval,
@@ -156,7 +156,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
       return this._marketList;
     }
     const assetList = await this.getAssets();
-    const marketsQueryResult = await sendQueryToAppSync<
+    const marketsQueryResult = await sendEngineQuery<
       GraphQLResult<GetAllMarketsQuery>
     >({
       query: QUERIES.getAllMarkets,
@@ -211,7 +211,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
         args.address,
     };
 
-    const openOrderQueryResult = await fetchFullListFromAppSync<APIOrder>(
+    const openOrderQueryResult = await fetchFullListFromEngine<APIOrder>(
       QUERIES[queryKey],
       variables,
       queryKey
@@ -263,7 +263,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
       nextToken: args.pageParams,
     };
 
-    const orderHistoryQueryResult = await fetchBatchFromAppSync<APIOrder>(
+    const orderHistoryQueryResult = await fetchBatchFromEngine<APIOrder>(
       QUERIES[queryKey],
       variables,
       queryKey,
@@ -286,7 +286,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
   }
 
   async getOrderbook(market: string): Promise<Orderbook> {
-    const queryResult = await fetchFullListFromAppSync<PriceLevel | null>(
+    const queryResult = await fetchFullListFromEngine<PriceLevel | null>(
       QUERIES.getOrderbook,
       {
         market,
@@ -321,7 +321,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
     const to = new Date();
     // subtract 1 day
     const from = new Date(new Date().setDate(new Date().getDate() - 1));
-    const tickersQueryResult = await sendQueryToAppSync<
+    const tickersQueryResult = await sendEngineQuery<
       GraphQLResult<GetMarketTickersQuery>
     >({
       query: QUERIES.getMarketTickers,
@@ -360,7 +360,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
       nextToken: args.pageParams,
     };
 
-    const queryResult = await fetchBatchFromAppSync<UserTrade>(
+    const queryResult = await fetchBatchFromEngine<UserTrade>(
       QUERIES[queryKey],
       variables,
       queryKey,
@@ -394,7 +394,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
   async getLatestTradesForMarket(
     args: LatestTradesPropsForMarket
   ): Promise<PublicTrade[]> {
-    const queryResult = await fetchBatchFromAppSync<APITrade>(
+    const queryResult = await fetchBatchFromEngine<APITrade>(
       QUERIES.listRecentTrades,
       {
         m: args.market,
@@ -417,7 +417,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
   }
 
   async getTradingAddresses(fundingAddress: string): Promise<string[]> {
-    const queryResult = await sendQueryToAppSync<
+    const queryResult = await sendEngineQuery<
       GraphQLResult<FindUserByMainAccountQuery>
     >({
       query: QUERIES.findUserByMainAccount,
@@ -435,7 +435,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
     if (!this.isReady()) {
       await this.init();
     }
-    const queryResult = await fetchBatchFromAppSync<APITransaction>(
+    const queryResult = await fetchBatchFromEngine<APITransaction>(
       QUERIES.listTransactionsByMainAccount,
       {
         main_account: args.address,
@@ -477,7 +477,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
   async getFundingAddress(
     tradeAddress: string
   ): Promise<string | null | undefined> {
-    const queryResult = await sendQueryToAppSync<
+    const queryResult = await sendEngineQuery<
       GraphQLResult<FindUserByTradeAccountQuery>
     >({
       query: QUERIES.findUserByTradeAccount,
@@ -493,7 +493,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
     if (!this.isReady()) {
       await this.init();
     }
-    const orderHistoryQueryResult = await fetchFullListFromAppSync<APIOrder>(
+    const orderHistoryQueryResult = await fetchFullListFromEngine<APIOrder>(
       QUERIES.listOrderHistoryByMainAccount,
       {
         main_account: args.address,
@@ -518,7 +518,7 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
     if (!this.isReady()) {
       await this.init();
     }
-    const queryResult = await fetchFullListFromAppSync<UserTrade>(
+    const queryResult = await fetchFullListFromEngine<UserTrade>(
       QUERIES.listTradesByMainAccount,
       {
         main_account: args.address,
@@ -581,4 +581,4 @@ class AppsyncV1Reader implements OrderbookReadStrategy {
   }
 }
 
-export const appsyncReader = new AppsyncV1Reader();
+export const engineReader = new EngineReader();

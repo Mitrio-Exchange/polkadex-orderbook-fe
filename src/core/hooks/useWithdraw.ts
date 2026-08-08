@@ -11,7 +11,7 @@ import { useUserAccounts } from "@aksumite/react-providers";
 import { KeyringPair } from "@polkadot/keyring/types";
 import { Codec } from "@polkadot/types/types";
 
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 
 type WithdrawArgs = {
   asset: string;
@@ -72,7 +72,7 @@ export const useWithdraw = () => {
         );
       }
       const proxy = isSignedByExtension ? mainAddress : tradeAddress;
-      await appsyncOrderbookService.operation.withdraw({
+      await engineOrderbookService.operation.withdraw({
         address: proxy,
         payload: [
           mainAddress,

@@ -13,7 +13,7 @@ import {
 import { useRecentTrades, useTickers } from "@orderbook/core/hooks";
 
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
-import { appsyncOrderbookService } from "../utils/orderbookService";
+import { engineOrderbookService } from "../utils/orderbookService";
 
 export type DecimalSize = { size: number; length: number };
 
@@ -44,7 +44,7 @@ export function useOrderbook(defaultMarket: string) {
     queryKey: QUERY_KEYS.orderBook(defaultMarket),
     queryFn: async () => {
       const orderbook =
-        await appsyncOrderbookService.query.getOrderbook(defaultMarket);
+        await engineOrderbookService.query.getOrderbook(defaultMarket);
 
       const bids = orderbook.bids.map((bid) => {
         return [String(bid.price), String(bid.qty)];

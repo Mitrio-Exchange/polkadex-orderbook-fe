@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   PublicTrade,
-  appsyncOrderbookService,
+  engineOrderbookService,
 } from "@orderbook/core/utils/orderbookService";
 
 import { QUERY_KEYS, RECENT_TRADES_LIMIT } from "../constants";
@@ -13,7 +13,7 @@ export function useRecentTrades(market: string) {
     queryKey: QUERY_KEYS.recentTrades(market),
     enabled: Boolean(market?.length > 0),
     queryFn: async () =>
-      await appsyncOrderbookService.query.getLatestTradesForMarket({
+      await engineOrderbookService.query.getLatestTradesForMarket({
         market,
         limit: RECENT_TRADES_LIMIT,
       }),
