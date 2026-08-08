@@ -171,3 +171,49 @@ protection.
 
 **The loop depends on a shared lab.** OFE deploys against the same testnet
 backend continuously, so a red loop is not automatically an MM defect.
+
+
+---
+
+# Sprint 2 close - 2026-08-07
+
+**Goal was: MM places a real order on testnet, every claim defended by one
+command, and it deploys. Closes MOSTLY MET.**
+
+## Met
+
+| Story | Evidence |
+|-------|----------|
+| E0-S3 harness | 16 files, 186 tests, one command. Seen to fail on a real red. |
+| E0-S4 guards | Four guards, each proven by planting a violation, wired into CI and `yarn preflight`. |
+| E10-S2 | `appsync/` is `engine/`, identifiers included. |
+| E10-S1 | 21 `process.env` reads out of core; a guard stops them returning. |
+| E10-S0 (unplanned) | A `@ts-nocheck` on the most-called module in the data layer, hiding a live rule-3 violation. |
+| E0-S5/S6 | Sentry on MM's own project with `dataCollection` off; docs rewritten, `CLOUDFLARE_DEPLOY` deleted. |
+| E11 (unplanned) | The walk-through: logic, storage, card, wired to chain state. |
+| AD-15 (unplanned) | Landing page dropped; `/` is the product. |
+
+## Not met
+
+- **E1-S4 the loop and its kill-test.** Carried to Sprint 3, where cancel makes
+  it a round trip rather than a one-way street.
+- **E0-S2 the VPS deploy.** nginx config written, never run.
+
+## What this sprint taught
+
+**Two defects I shipped and caught the same day**, both found by running the
+thing rather than reading it. The empty-config bug rendered the whole shell over
+no data and looked like a backend outage; the stale count assertion failed for
+arithmetic reasons while the property it guarded still held. Both are now
+guarded by tests that assert intent rather than totals.
+
+**The sandbox cannot run vitest** - `node_modules` carries the macOS rollup
+binary. Everything verified here under node's type stripper needs a real
+`yarn test` before it counts, and twice this sprint that gap is exactly where a
+defect got through.
+
+**Parity was remembered rather than measured.** The re-measurement at the end of
+this sprint found MM can place an order and cannot cancel one. That should have
+been known on day one, and the reason it was not is that `PARITY-MATRIX.md` was
+written from a reading of the code rather than from a list of what a user can
+do.

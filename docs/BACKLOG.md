@@ -162,6 +162,46 @@ with gas handled.*
 - **E9-S5** Stealth-to-launch runbook: DNS cutover, access gate removal,
   Reown/analytics go-live, rollback plan. — M
 
+## E12 - OFE parity gaps (measured 2026-08-07)
+
+*As a trader I can do everything OFE lets me do, or MM is not a replacement.*
+
+Measured, not remembered - see `docs/PARITY-MATRIX.md` for the method. A hook
+existing in `src/core` does NOT count as parity; MM vendored the whole data
+layer, so almost everything is present and unreachable.
+
+**Blocking - MM is not usable without these**
+
+- **E12-S1** Cancel order, single and all. — M
+  *The only item where MM's current state is worse than having no feature: it
+  lets a user create an obligation and gives them no way to retract it.*
+- **E12-S2** Trading-account unlock (passcode). Gates cancel, withdraw, export
+  as it does in OFE. — M
+  *Without it a locked account fails writes with no way to unlock.*
+- **E12-S3** Proxy / trading-account management: add, remove, the max-3 rule. — L
+  *This is how a user acquires a trading account at all.*
+- **E12-S4** Account export and import - JSON and mnemonic. — M
+  *The custody escape hatch. Non-negotiable for a self-custodial exchange.*
+- **E12-S5** Faucet. — M
+  *MM develops against testnet; without it there is no way to get funds in-app.*
+- **E12-S6** Chart on the UDF datafeed gateway. — L
+  *Large and visible, but blocks nobody - deliberately after the four above.*
+
+**Significant**
+
+- **E12-S7** Notifications centre. — M
+- **E12-S8** Funding-to-trading transfer + ready-to-claim withdrawals. — M
+- **E12-S9** Limit orders (MM has Market only). — M
+- **E12-S10** Order-book click-to-fill, and move-and-trade auto top-up. — M
+- **E12-S11** CSV export on history tabs. — S
+- **E12-S12** Favourites that persist (MM's star is read-only). — S
+- **E12-S13** Rewards claim (`useClaimReward` has no caller). — M
+- **E12-S14** Legal pages, maintenance mode, geoblock page. — M
+
+**Explicitly NOT pursued** (reasons in the parity matrix): marketing landing
+page, cexOnRamp, stop-limit, portfolio fiat valuation, the native-chart toggle,
+the Hyperbridge iframe embed.
+
 ## E11 - First-run walk-through (added 2026-08-07, from the UX bundle)
 
 *As someone who has never used a DEX, I understand what this asks of me before
