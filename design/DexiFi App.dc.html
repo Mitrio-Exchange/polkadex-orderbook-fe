@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #07080b; }
+  @keyframes dexipulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes dexispin { to { transform: rotate(360deg); } }
+  @keyframes dexifade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+</style>
+</helmet>
+<div ref="{{ setRoot }}" style="--bg:#121212; --surface:#1e1e1e; --surface-2:#2a2a2a; --surface-3:#333333; --border:#333333; --text:#f5f7fa; --muted:#999999; --accent:#5B6CFF; --accent-soft:rgba(91,108,255,.14); --up:#2ebd85; --down:#f6465d; width:100%; min-height:860px; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font-family:'IBM Plex Sans',sans-serif; -webkit-font-smoothing:antialiased; position:relative;">
+
+  <!-- ===== Header ===== -->
+  <header style="display:flex; align-items:center; justify-content:space-between; gap:16px; height:58px; padding:0 20px; border-bottom:1px solid var(--border); flex-shrink:0;">
+    <div style="display:flex; align-items:center; gap:28px;">
+      <div style="display:flex; align-items:center; gap:9px; cursor:pointer;" onClick="{{ goHome }}">
+        <svg width="25" height="25" viewBox="0 0 28 28" style="display:block;">
+          <rect x="2" y="16" width="6" height="10" rx="2" fill="var(--accent)" opacity="0.4"></rect>
+          <rect x="11" y="9" width="6" height="17" rx="2" fill="var(--accent)" opacity="0.7"></rect>
+          <rect x="20" y="2" width="6" height="24" rx="2" fill="var(--accent)"></rect>
+        </svg>
+        <span style="font-weight:700; font-size:17px; letter-spacing:-0.02em;">Dexi<span style="color:var(--accent);">Fi</span></span>
+      </div>
+      <nav style="display:flex; align-items:center; gap:3px;">
+        <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="4">
+          <button onClick="{{ n.onClick }}" style="{{ n.style }}">{{ n.label }}</button>
+        </sc-for>
+      </nav>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button onClick="{{ goBuy }}" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--text); background:transparent; border:1px solid var(--border); border-radius:9px; cursor:pointer; font-family:inherit;" style-hover="border-color:var(--accent);">Get PDEX</button>
+      <button onClick="{{ goAdd }}" style="padding:8px 15px; font-size:13px; font-weight:600; color:#fff; background:var(--accent); border:none; border-radius:9px; cursor:pointer; font-family:inherit;" style-hover="filter:brightness(1.08);">+ Add money</button>
+      <div onClick="{{ openSettings }}" style="display:flex; align-items:center; gap:8px; padding:6px 11px 6px 7px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border); cursor:pointer;">
+        <span style="width:20px; height:20px; border-radius:50%; background:var(--accent);"></span>
+        <span style="font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:500;">5Grw…utQY</span>
+        <span style="color:var(--muted); font-size:11px;">▾</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== Screen container ===== -->
+  <div style="flex:1; overflow-y:auto; min-height:0;">
+
+    <!-- ============ HOME ============ -->
+    <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+      <div style="max-width:920px; margin:0 auto; padding:28px 20px 60px;">
+        <!-- balance hero -->
+        <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:26px 28px; margin-bottom:14px;">
+          <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">Your money on DexiFi</div>
+          <div style="display:flex; align-items:flex-end; gap:12px;">
+            <span style="font-size:42px; font-weight:700; letter-spacing:-0.02em; font-family:'IBM Plex Mono',monospace;">$4,324.30</span>
+            <span style="font-size:14px; font-weight:600; color:var(--up); padding-bottom:9px;">▲ $174.20 today</span>
+          </div>
+          <div style="display:flex; gap:10px; margin-top:22px;">
+            <button onClick="{{ goAdd }}" style="flex:1; padding:14px; font-size:14px; font-weight:600; color:#fff; background:var(--accent); border:none; border-radius:11px; cursor:pointer; font-family:inherit; display:flex; align-items:center; justify-content:center; gap:8px;" style-hover="filter:brightness(1.08);"><span style="font-size:17px;">+</span> Add money</button>
+            <button onClick="{{ goTrade }}" style="flex:1; padding:14px; font-size:14px; font-weight:600; color:var(--text); background:var(--surface-2); border:1px solid var(--border); border-radius:11px; cursor:pointer; font-family:inherit;" style-hover="border-color:var(--accent);">Trade</button>
+            <button onClick="{{ goBuy }}" style="flex:1; padding:14px; font-size:14px; font-weight:600; color:var(--text); background:var(--surface-2); border:1px solid var(--border); border-radius:11px; cursor:pointer; font-family:inherit;" style-hover="border-color:var(--accent);">Get PDEX</button>
+          </div>
+        </div>
+
+        <!-- holdings -->
+        <div style="font-size:15px; font-weight:600; margin:22px 4px 12px;">What you own</div>
+        <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden;">
+          <sc-for list="{{ holdings }}" as="h" hint-placeholder-count="3">
+            <div onClick="{{ goTrade }}" style="display:flex; align-items:center; gap:14px; padding:15px 18px; border-bottom:1px solid rgba(255,255,255,0.04); cursor:pointer;" style-hover="background:var(--surface-2);">
+              <span style="width:38px; height:38px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; color:var(--accent);">{{ h.tick }}</span>
+              <div style="flex:1;">
+                <div style="font-weight:600; font-size:14px;">{{ h.name }}</div>
+                <div style="font-size:12.5px; color:var(--muted); font-family:'IBM Plex Mono',monospace;">{{ h.amt }} {{ h.sym }}</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-weight:600; font-size:14px; font-family:'IBM Plex Mono',monospace;">{{ h.value }}</div>
+                <div style="font-size:12.5px; font-weight:600; color:{{ h.color }};">{{ h.chg }}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+
+        <!-- help strip -->
+        <div style="display:flex; align-items:center; gap:12px; margin-top:18px; padding:16px 18px; background:var(--accent-soft); border:1px solid rgba(91,108,255,0.25); border-radius:12px;">
+          <span style="width:34px; height:34px; border-radius:9px; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700;">?</span>
+          <div style="flex:1; font-size:13.5px; color:var(--text);">New to this? You connect once, add money, and trade. <span style="color:var(--muted);">No seed phrases or pop-ups every order — we handle that for you.</span></div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ============ MARKETS ============ -->
+    <sc-if value="{{ isMarkets }}" hint-placeholder-val="{{ false }}">
+      <div style="max-width:920px; margin:0 auto; padding:28px 20px 60px;">
+        <div style="font-size:22px; font-weight:700; letter-spacing:-0.01em; margin-bottom:16px;">Markets</div>
+        <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:0 14px; margin-bottom:18px;">
+          <span style="color:var(--muted);">⌕</span>
+          <input placeholder="Search coins" style="flex:1; background:transparent; border:none; outline:none; color:var(--text); font-size:14px; padding:12px 0; font-family:inherit;">
+        </div>
+        <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden;">
+          <div style="display:grid; grid-template-columns:2fr 1.2fr 1fr 90px; gap:10px; padding:11px 18px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.03em; border-bottom:1px solid var(--border);">
+            <span>Coin</span><span style="text-align:right;">Price</span><span style="text-align:right;">24h</span><span></span>
+          </div>
+          <sc-for list="{{ markets }}" as="m" hint-placeholder-count="6">
+            <div style="display:grid; grid-template-columns:2fr 1.2fr 1fr 90px; gap:10px; align-items:center; padding:14px 18px; border-bottom:1px solid rgba(255,255,255,0.04);">
+              <div style="display:flex; align-items:center; gap:12px;">
+                <span style="width:34px; height:34px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; color:var(--accent);">{{ m.tick }}</span>
+                <div>
+                  <div style="font-weight:600; font-size:14px;">{{ m.pair }}</div>
+                  <div style="font-size:12px; color:var(--muted);">{{ m.name }}</div>
+                </div>
+              </div>
+              <span style="text-align:right; font-family:'IBM Plex Mono',monospace; font-weight:500; font-size:14px;">{{ m.price }}</span>
+              <span style="text-align:right; font-weight:600; font-size:13.5px; color:{{ m.color }};">{{ m.chg }}</span>
+              <button onClick="{{ goTrade }}" style="padding:8px 0; font-size:13px; font-weight:600; color:var(--accent); background:var(--accent-soft); border:1px solid rgba(91,108,255,0.3); border-radius:8px; cursor:pointer; font-family:inherit;">Trade</button>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ============ TRADE (simple) ============ -->
+    <sc-if value="{{ isTrade }}" hint-placeholder-val="{{ false }}">
+      <div style="max-width:560px; margin:0 auto; padding:28px 20px 60px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
+          <div>
+            <div style="font-size:22px; font-weight:700; letter-spacing:-0.01em;">Trade PDEX</div>
+            <div style="font-size:13px; color:var(--muted);">Buy or sell in a few taps.</div>
+          </div>
+          <button style="padding:8px 13px; font-size:12.5px; font-weight:600; color:var(--muted); background:transparent; border:1px solid var(--border); border-radius:9px; cursor:pointer; font-family:inherit;" style-hover="color:var(--text); border-color:var(--accent);">Pro view ↗</button>
+        </div>
+
+        <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px;">
+          <!-- pair + price -->
+          <div style="display:flex; align-items:center; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--border); margin-bottom:18px;">
+            <span style="width:40px; height:40px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; color:var(--accent);">PD</span>
+            <div style="flex:1;">
+              <div style="font-weight:600; font-size:15px;">Polkadex · PDEX</div>
+              <div style="font-size:12.5px; color:var(--up); font-weight:600;">+4.21% today</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:18px;">$2.8472</div>
+              <div style="font-size:11.5px; color:var(--muted);">per PDEX</div>
+            </div>
+          </div>
+
+          <!-- buy/sell -->
+          <div style="display:flex; gap:6px; padding:4px; background:var(--surface-2); border-radius:11px; margin-bottom:18px;">
+            <button onClick="{{ onBuy }}" style="{{ buyTabStyle }}">Buy</button>
+            <button onClick="{{ onSell }}" style="{{ sellTabStyle }}">Sell</button>
+          </div>
+
+          <!-- amount to spend -->
+          <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">{{ spendLabel }}</div>
+          <div style="display:flex; align-items:center; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:4px 16px;">
+            <span style="font-size:24px; font-weight:600; color:var(--muted);">{{ spendPrefix }}</span>
+            <input value="{{ spend }}" onInput="{{ onSpend }}" inputmode="decimal" placeholder="0" style="flex:1; background:transparent; border:none; outline:none; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:600; padding:14px 6px;">
+            <span style="font-size:13px; color:var(--muted); font-weight:600;">{{ spendUnit }}</span>
+          </div>
+          <div style="display:flex; gap:6px; margin-top:10px;">
+            <sc-for list="{{ pctBtns }}" as="p" hint-placeholder-count="4">
+              <button onClick="{{ p.onClick }}" style="{{ p.style }}">{{ p.label }}</button>
+            </sc-for>
+          </div>
+
+          <!-- you get -->
+          <div style="display:flex; align-items:center; justify-content:space-between; margin:18px 2px 4px;">
+            <span style="font-size:13px; color:var(--muted);">{{ getLabel }}</span>
+            <span style="font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:16px;">≈ {{ getAmount }}</span>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin:0 2px 18px;">
+            <span style="font-size:12px; color:var(--muted);">Fee · 0.10%</span>
+            <span style="font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--muted);">{{ fee }}</span>
+          </div>
+
+          <button style="{{ submitStyle }}">{{ submitLabel }}</button>
+          <div style="display:flex; align-items:center; gap:6px; justify-content:center; font-size:11.5px; color:var(--muted); margin-top:12px;">
+            <span style="width:5px; height:5px; border-radius:50%; background:var(--accent);"></span>
+            Confirmed instantly · no wallet pop-up
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ============ BUY / SWAP PDEX ============ -->
+    <sc-if value="{{ isBuy }}" hint-placeholder-val="{{ false }}">
+      <div style="max-width:520px; margin:0 auto; padding:28px 20px 60px;">
+        <div style="font-size:22px; font-weight:700; letter-spacing:-0.01em; margin-bottom:4px;">Get PDEX</div>
+        <div style="font-size:13.5px; color:var(--muted); margin-bottom:18px;">Turn any coin into PDEX. No exchange account needed.</div>
+        <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px;">
+          <div style="display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:600; color:var(--accent); background:var(--accent-soft); border:1px solid rgba(91,108,255,0.3); border-radius:999px; padding:5px 11px; margin-bottom:16px; white-space:nowrap;">⚡ Powered by Hyperbridge</div>
+
+          <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">From</div>
+          <div style="display:flex; align-items:center; gap:9px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:9px 13px; margin-bottom:14px; cursor:pointer;">
+            <span style="width:24px; height:24px; border-radius:7px; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:8px; font-weight:700; color:var(--accent);">ETH</span>
+            <span style="font-weight:600; font-size:13.5px;">Ethereum</span>
+            <span style="flex:1; font-size:11.5px; color:var(--muted);">or Polkadot, Arbitrum, Base…</span>
+            <span style="color:var(--muted); font-size:11px;">▾</span>
+          </div>
+
+          <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">You pay</div>
+          <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:6px 14px;">
+            <input value="100" inputmode="decimal" style="flex:1; background:transparent; border:none; outline:none; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:600; padding:12px 0;">
+            <div style="display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:7px 12px; font-weight:600; font-size:14px; cursor:pointer;">
+              <span style="width:22px; height:22px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--accent); font-weight:700;">$</span>
+              USDC <span style="color:var(--muted); font-size:11px;">▾</span>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:center; margin:-8px 0;">
+            <div style="width:36px; height:36px; border-radius:10px; background:var(--surface); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; color:var(--accent); position:relative; z-index:1;">↓</div>
+          </div>
+
+          <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">You get</div>
+          <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:6px 14px;">
+            <span style="flex:1; font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:600; padding:12px 0;">35.12</span>
+            <div style="display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:7px 12px; font-weight:600; font-size:14px;">
+              <span style="width:22px; height:22px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:9px; color:var(--accent); font-weight:700;">PD</span>
+              PDEX
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted); margin:16px 2px 12px;">
+            <span>Rate</span><span style="font-family:'IBM Plex Mono',monospace;">1 PDEX ≈ 2.85 USDC</span>
+          </div>
+          <div style="display:flex; gap:8px; padding:11px 12px; background:var(--accent-soft); border:1px solid rgba(91,108,255,0.25); border-radius:11px; margin-bottom:14px;">
+            <span style="color:var(--accent); font-size:13px;">⚡</span>
+            <span style="font-size:11.5px; color:var(--text); line-height:1.45;">Arrives as one spendable balance, gas included — nothing to transfer.</span>
+          </div>
+          <button style="width:100%; padding:15px; font-size:15px; font-weight:700; color:#fff; background:var(--accent); border:none; border-radius:12px; cursor:pointer; font-family:inherit;" style-hover="filter:brightness(1.08);">Get PDEX</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ============ ADD MONEY ============ -->
+    <sc-if value="{{ isAdd }}" hint-placeholder-val="{{ false }}">
+      <div style="max-width:520px; margin:0 auto; padding:28px 20px 60px;">
+        <div style="font-size:22px; font-weight:700; letter-spacing:-0.01em; margin-bottom:4px;">Add money</div>
+        <div style="font-size:13.5px; color:var(--muted); margin-bottom:18px;">Move funds into DexiFi so you can trade. It arrives ready to use.</div>
+
+        <div style="position:relative; display:flex; padding:4px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; margin-bottom:16px;">
+          <div style="position:absolute; top:4px; bottom:4px; width:calc(50% - 4px); border-radius:9px; background:var(--accent); left:{{ pillLeft }};"></div>
+          <button onClick="{{ onFromWallet }}" style="position:relative; z-index:1; flex:1; padding:11px 0; font-size:14px; font-weight:600; border:none; background:transparent; color:var(--text); cursor:pointer; font-family:inherit;">From my wallet</button>
+          <button onClick="{{ onFromElse }}" style="position:relative; z-index:1; flex:1; padding:11px 0; font-size:14px; font-weight:600; border:none; background:transparent; color:var(--text); cursor:pointer; font-family:inherit;">From elsewhere</button>
+        </div>
+
+        <div style="display:{{ walletDisplay }};">
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px;">
+            <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">From</div>
+            <div style="display:flex; align-items:center; gap:9px; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:10px 13px; margin-bottom:14px; cursor:pointer;">
+              <span style="width:24px; height:24px; border-radius:7px; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:8px; font-weight:700; color:var(--accent);">ETH</span>
+              <span style="flex:1; font-weight:600; font-size:13.5px;">Ethereum</span>
+              <span style="display:inline-flex; align-items:center; gap:4px; font-size:10.5px; font-weight:600; color:var(--accent); background:var(--accent-soft); border-radius:999px; padding:3px 8px;">⚡ Hyperbridge</span>
+              <span style="color:var(--muted); font-size:11px;">▾</span>
+            </div>
+            <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">Coin</div>
+            <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:11px 14px; margin-bottom:16px; cursor:pointer;">
+              <span style="width:26px; height:26px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--accent); font-weight:700;">$</span>
+              <span style="flex:1; font-weight:600; font-size:14px;">USDT</span>
+              <span style="font-size:12px; color:var(--muted);">In wallet: <span style="font-family:'IBM Plex Mono',monospace; color:var(--text);">820.00</span></span>
+              <span style="color:var(--muted); font-size:11px;">▾</span>
+            </div>
+            <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">Amount</div>
+            <div style="display:flex; align-items:center; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:4px 14px; margin-bottom:18px;">
+              <input value="500" inputmode="decimal" style="flex:1; background:transparent; border:none; outline:none; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:20px; font-weight:600; padding:11px 0;">
+              <span style="font-size:13px; color:var(--accent); font-weight:600; cursor:pointer;">MAX</span>
+            </div>
+            <button style="width:100%; padding:15px; font-size:15px; font-weight:700; color:#fff; background:var(--accent); border:none; border-radius:12px; cursor:pointer; font-family:inherit;" style-hover="filter:brightness(1.08);">Add 500 USDT</button>
+            <div style="font-size:11.5px; color:var(--muted); text-align:center; margin-top:11px;">Comes from your connected wallet via Hyperbridge. A little auto-swaps to PDEX for gas — ready to trade right away.</div>
+          </div>
+        </div>
+
+        <div style="display:{{ elseDisplay }};">
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px;">
+            <div style="font-size:13.5px; color:var(--text); margin-bottom:4px; font-weight:600;">Send to your DexiFi address</div>
+            <div style="font-size:12.5px; color:var(--muted); margin-bottom:18px;">Send Polkadex-network coins to this address. They'll show up here automatically.</div>
+            <div style="display:flex; justify-content:center; margin-bottom:18px;">
+              <div style="padding:12px; background:#fff; border-radius:14px;">{{ qr }}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:13px 14px;">
+              <span style="flex:1; font-family:'IBM Plex Mono',monospace; font-size:12.5px; word-break:break-all;">5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY</span>
+              <button style="padding:7px 12px; font-size:12px; font-weight:600; color:var(--accent); background:var(--accent-soft); border:1px solid rgba(91,108,255,0.3); border-radius:8px; cursor:pointer; font-family:inherit;">Copy</button>
+            </div>
+            <div style="display:flex; gap:9px; margin-top:14px; padding:13px 14px; background:rgba(246,70,93,0.08); border:1px solid rgba(246,70,93,0.25); border-radius:11px;">
+              <span style="color:var(--down);">!</span>
+              <span style="font-size:12px; color:var(--text);">Only send <strong>Polkadex-network</strong> coins to this address. Other networks will be lost.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ============ ACTIVITY ============ -->
+    <sc-if value="{{ isActivity }}" hint-placeholder-val="{{ false }}">
+      <div style="max-width:640px; margin:0 auto; padding:28px 20px 60px;">
+        <div style="font-size:22px; font-weight:700; letter-spacing:-0.01em; margin-bottom:18px;">Activity</div>
+        <sc-for list="{{ activityGroups }}" as="g" hint-placeholder-count="2">
+          <div style="font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; margin:14px 4px 10px; font-weight:600;">{{ g.label }}</div>
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden;">
+            <sc-for list="{{ g.items }}" as="a" hint-placeholder-count="2">
+              <div style="display:flex; align-items:center; gap:14px; padding:15px 18px; border-bottom:1px solid rgba(255,255,255,0.04);">
+                <span style="width:36px; height:36px; border-radius:10px; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:15px; color:{{ a.color }};">{{ a.icon }}</span>
+                <div style="flex:1;">
+                  <div style="font-weight:600; font-size:14px;">{{ a.title }}</div>
+                  <div style="font-size:12.5px; color:var(--muted);">{{ a.time }}</div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-weight:600; font-size:14px; font-family:'IBM Plex Mono',monospace; color:{{ a.amtColor }};">{{ a.amount }}</div>
+                  <div style="font-size:12px; color:var(--up);">✓ Done</div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+  </div>
+
+  <!-- ============ CONNECT MODAL ============ -->
+  <sc-if value="{{ connectOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeConnect }}" style="position:absolute; inset:0; z-index:50; background:rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; padding:20px;">
+      <div onClick="{{ stop }}" style="width:100%; max-width:400px; background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:0 20px 60px rgba(0,0,0,0.5); overflow:hidden;">
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:18px 20px; border-bottom:1px solid var(--border);">
+          <span style="font-weight:700; font-size:16px;">{{ connectTitle }}</span>
+          <span onClick="{{ closeConnect }}" style="color:var(--muted); cursor:pointer; font-size:18px;">✕</span>
+        </div>
+        <div style="padding:20px;">
+          <sc-if value="{{ connectStepPick }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size:13.5px; color:var(--muted); margin-bottom:16px;">Pick your wallet. We set up your trading account automatically — nothing else to do.</div>
+            <div style="display:flex; flex-direction:column; gap:9px;">
+              <sc-for list="{{ wallets }}" as="w" hint-placeholder-count="4">
+                <button onClick="{{ w.onClick }}" style="display:flex; align-items:center; gap:13px; padding:14px; background:transparent; border:1px solid var(--border); border-radius:12px; cursor:pointer; text-align:left; font-family:inherit;" style-hover="border-color:var(--accent); background:var(--surface-2);">
+                  <span style="width:36px; height:36px; border-radius:9px; background:var(--surface-2); display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--accent);">{{ w.glyph }}</span>
+                  <div style="flex:1;">
+                    <div style="font-weight:600; font-size:14px; color:var(--text);">{{ w.name }}</div>
+                    <div style="font-size:12px; color:var(--muted);">{{ w.status }}</div>
+                  </div>
+                  <span style="color:var(--muted);">›</span>
+                </button>
+              </sc-for>
+            </div>
+            <div style="text-align:center; margin-top:16px;"><span style="font-size:12px; color:var(--accent); cursor:pointer; font-weight:600;">Advanced: import with recovery phrase</span></div>
+          </sc-if>
+
+          <sc-if value="{{ connectStepSetup }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex; flex-direction:column; align-items:center; text-align:center; padding:18px 0; gap:14px;">
+              <div style="width:42px; height:42px; border-radius:50%; border:4px solid var(--surface-2); border-top-color:var(--accent); animation:dexispin .9s linear infinite;"></div>
+              <div style="font-weight:600; font-size:15px;">Setting up your account…</div>
+              <div style="font-size:13px; color:var(--muted); max-width:260px;">Creating a secure key so you can trade without pop-ups. No action needed.</div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ connectStepDone }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex; flex-direction:column; align-items:center; text-align:center; padding:10px 0; gap:13px;">
+              <div style="width:54px; height:54px; border-radius:50%; background:var(--up); color:#06140d; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700;">✓</div>
+              <div style="font-weight:700; font-size:18px;">You're all set!</div>
+              <div style="font-size:13.5px; color:var(--muted); max-width:280px;">Your trading account is ready. Add money to make your first trade.</div>
+              <div style="display:flex; gap:10px; width:100%; margin-top:6px;">
+                <button onClick="{{ closeConnect }}" style="flex:1; padding:13px; font-size:14px; font-weight:600; color:var(--text); background:var(--surface-2); border:1px solid var(--border); border-radius:11px; cursor:pointer; font-family:inherit;">Later</button>
+                <button onClick="{{ finishConnect }}" style="flex:1; padding:13px; font-size:14px; font-weight:700; color:#fff; background:var(--accent); border:none; border-radius:11px; cursor:pointer; font-family:inherit;">Add money</button>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ SETTINGS DRAWER ============ -->
+  <sc-if value="{{ settingsOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeSettings }}" style="position:absolute; inset:0; z-index:50; background:rgba(0,0,0,0.5); display:flex; justify-content:flex-end;">
+      <div onClick="{{ stop }}" style="width:340px; height:100%; background:var(--surface); border-left:1px solid var(--border); padding:20px; display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+          <span style="font-weight:700; font-size:16px;">Settings</span>
+          <span onClick="{{ closeSettings }}" style="color:var(--muted); cursor:pointer; font-size:18px;">✕</span>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--border);">
+          <span style="font-size:14px; font-weight:500;">Appearance</span>
+          <div style="display:flex; gap:4px; padding:3px; background:var(--surface-2); border:1px solid var(--border); border-radius:9px;">
+            <button onClick="{{ onDark }}" style="{{ darkStyle }}">Dark</button>
+            <button onClick="{{ onLight }}" style="{{ lightStyle }}">Light</button>
+            <button onClick="{{ onSystem }}" style="{{ systemStyle }}">System</button>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--border);">
+          <span style="font-size:14px; font-weight:500;">Up / Down colors</span>
+          <div style="display:flex; gap:4px; padding:3px; background:var(--surface-2); border:1px solid var(--border); border-radius:9px;">
+            <button onClick="{{ onGreenUp }}" style="{{ greenUpStyle }}">Green up</button>
+            <button onClick="{{ onRedUp }}" style="{{ redUpStyle }}">Red up</button>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--border);">
+          <span style="font-size:14px; font-weight:500;">Language</span>
+          <span style="font-size:13px; color:var(--muted);">English ▾</span>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 0; border-bottom:1px solid var(--border);">
+          <div style="min-width:0;">
+            <div style="font-size:14px; font-weight:500;">Trading password</div>
+            <div style="font-size:11.5px; color:var(--muted); margin-top:3px; line-height:1.4;">{{ pwStatusText }}</div>
+          </div>
+          <button onClick="{{ openPw }}" style="flex-shrink:0; padding:7px 14px; font-size:12.5px; font-weight:600; color:var(--accent); background:var(--accent-soft); border:1px solid rgba(91,108,255,0.3); border-radius:8px; cursor:pointer; font-family:inherit;" style-hover="filter:brightness(1.1);">{{ pwBtnLabel }}</button>
+        </div>
+        <button onClick="{{ disconnect }}" style="margin-top:auto; padding:13px; font-size:13.5px; font-weight:600; color:var(--down); background:transparent; border:1px solid var(--border); border-radius:11px; cursor:pointer; font-family:inherit;">Disconnect</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ TRADING PASSWORD MODAL ============ -->
+  <sc-if value="{{ pwOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closePw }}" style="position:absolute; inset:0; z-index:60; background:rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; padding:20px;">
+      <div onClick="{{ stop }}" style="width:100%; max-width:400px; background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:0 20px 60px rgba(0,0,0,0.5); overflow:hidden;">
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:18px 20px; border-bottom:1px solid var(--border);">
+          <span style="font-weight:700; font-size:16px;">{{ pwTitle }}</span>
+          <span onClick="{{ closePw }}" style="color:var(--muted); cursor:pointer; font-size:18px;">✕</span>
+        </div>
+        <div style="padding:20px;">
+          <div style="font-size:13px; color:var(--muted); line-height:1.5; margin-bottom:18px;">Optional and off by default — trades normally confirm instantly. Turn it on and you'll enter a 5-digit PIN each time you place an order, for extra protection on shared devices.</div>
+
+          <sc-if value="{{ pinSet }}" hint-placeholder-val="{{ false }}">
+            <div style="font-size:12px; color:var(--muted); margin-bottom:7px;">Current PIN</div>
+            <input value="{{ pwCurrent }}" onInput="{{ onPwCurrent }}" inputmode="numeric" placeholder="• • • • •" style="width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:13px 16px; margin-bottom:16px; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:600; letter-spacing:0.35em; outline:none;" style-focus="border-color:var(--accent);">
+          </sc-if>
+
+          <div style="font-size:12px; color:var(--muted); margin-bottom:7px;">{{ newPinLabel }}</div>
+          <input value="{{ pwNew }}" onInput="{{ onPwNew }}" inputmode="numeric" placeholder="• • • • •" style="width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:13px 16px; margin-bottom:14px; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:600; letter-spacing:0.35em; outline:none;" style-focus="border-color:var(--accent);">
+
+          <div style="font-size:12px; color:var(--muted); margin-bottom:7px;">Confirm new PIN</div>
+          <input value="{{ pwConfirm }}" onInput="{{ onPwConfirm }}" inputmode="numeric" placeholder="• • • • •" style="width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:13px 16px; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:600; letter-spacing:0.35em; outline:none;" style-focus="border-color:var(--accent);">
+
+          <sc-if value="{{ pwError }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex; align-items:center; gap:7px; margin-top:11px; padding:10px 12px; background:rgba(246,70,93,0.08); border:1px solid rgba(246,70,93,0.25); border-radius:9px;">
+              <span style="color:var(--down); font-size:12px;">!</span>
+              <span style="font-size:12px; color:var(--text);">{{ pwError }}</span>
+            </div>
+          </sc-if>
+
+          <button onClick="{{ savePw }}" style="width:100%; margin-top:18px; padding:14px; font-size:14px; font-weight:700; color:#fff; background:var(--accent); border:none; border-radius:11px; cursor:pointer; font-family:inherit;" style-hover="filter:brightness(1.08);">{{ pwSaveLabel }}</button>
+
+          <sc-if value="{{ pinSet }}" hint-placeholder-val="{{ false }}">
+            <div onClick="{{ turnOffPw }}" style="text-align:center; margin-top:14px; font-size:12.5px; color:var(--down); cursor:pointer; font-weight:600;">Turn off trading password</div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1180,&quot;height&quot;:860},&quot;accent&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#5B6CFF&quot;,&quot;options&quot;:[&quot;#5B6CFF&quot;,&quot;#9AA4FF&quot;,&quot;#3B45D6&quot;],&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Brand&quot;}}">
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      screen: "home", side: "buy", spend: "100", pct: 0,
+      addTab: "wallet", connectOpen: false, connectStep: "pick",
+      settingsOpen: false, theme: "dark", updown: "greenup",
+      tradingPin: "", pwOpen: false, pwCurrent: "", pwNew: "", pwConfirm: "", pwError: "",
+    };
+    this.data = this.buildData();
+  }
+
+  setRoot = (el) => { if (el) { this._root = el; this.applyTheme(); } };
+  componentDidMount() {
+    this.applyTheme();
+    if (window.matchMedia) {
+      this._mq = window.matchMedia("(prefers-color-scheme: light)");
+      this._mqHandler = () => { if (this.state.theme === "system") this.applyTheme(); };
+      this._mq.addEventListener("change", this._mqHandler);
+    }
+  }
+  componentWillUnmount() {
+    if (this._mq && this._mqHandler) this._mq.removeEventListener("change", this._mqHandler);
+  }
+  componentDidUpdate() { this.applyTheme(); }
+
+  resolveLight() {
+    if (this.state.theme === "light") return true;
+    if (this.state.theme === "dark") return false;
+    return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
+  }
+
+  hexA(hex, a) {
+    const h = hex.replace("#", "");
+    const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+  applyTheme() {
+    if (!this._root) return;
+    const r = this._root.style;
+    const a = this.props.accent || "#5B6CFF";
+    r.setProperty("--accent", a);
+    r.setProperty("--accent-soft", this.hexA(a, 0.16));
+    const light = this.resolveLight();
+    const pal = light
+      ? { bg: "#f4f5f8", surface: "#ffffff", s2: "#f0f1f5", s3: "#e7e9f0", border: "#e2e4ea", text: "#15171c", muted: "#6b7180" }
+      : { bg: "#121212", surface: "#1e1e1e", s2: "#2a2a2a", s3: "#333333", border: "#333333", text: "#f5f7fa", muted: "#999999" };
+    r.setProperty("--bg", pal.bg); r.setProperty("--surface", pal.surface);
+    r.setProperty("--surface-2", pal.s2); r.setProperty("--surface-3", pal.s3);
+    r.setProperty("--border", pal.border); r.setProperty("--text", pal.text);
+    r.setProperty("--muted", pal.muted);
+    const greenUp = this.state.updown === "greenup";
+    r.setProperty("--up", greenUp ? "#2ebd85" : "#f6465d");
+    r.setProperty("--down", greenUp ? "#f6465d" : "#2ebd85");
+  }
+
+  buildData() {
+    const holdings = [
+      { tick: "PD", sym: "PDEX", name: "Polkadex", amt: "1,224.50", value: "$3,486.00", chg: "+4.21%", color: "var(--up)" },
+      { tick: "$", sym: "USDT", name: "Tether", amt: "540.00", value: "$540.00", chg: "0.00%", color: "var(--muted)" },
+      { tick: "DOT", sym: "DOT", name: "Polkadot", amt: "45.20", value: "$298.30", chg: "-1.12%", color: "var(--down)" },
+    ];
+    const markets = [
+      { tick: "PD", pair: "PDEX / USDT", name: "Polkadex", price: "2.8472", chg: "+4.21%", color: "var(--up)" },
+      { tick: "DOT", pair: "DOT / USDT", name: "Polkadot", price: "6.6010", chg: "-1.12%", color: "var(--down)" },
+      { tick: "$", pair: "USDC / USDT", name: "USD Coin", price: "1.0001", chg: "+0.01%", color: "var(--up)" },
+      { tick: "ET", pair: "ETH / USDT", name: "Ethereum", price: "3,420.50", chg: "+1.80%", color: "var(--up)" },
+      { tick: "BT", pair: "WBTC / USDT", name: "Wrapped BTC", price: "61,240.0", chg: "+0.92%", color: "var(--up)" },
+      { tick: "LK", pair: "LINK / USDT", name: "Chainlink", price: "14.8200", chg: "+2.40%", color: "var(--up)" },
+    ];
+    const activityGroups = [
+      { label: "Today", items: [
+        { icon: "↗", color: "var(--up)", title: "Bought 200 PDEX", time: "Today, 2:32 PM", amount: "-$569.40", amtColor: "var(--text)" },
+        { icon: "↓", color: "var(--accent)", title: "Added money", time: "Today, 11:04 AM", amount: "+$500.00", amtColor: "var(--up)" },
+      ]},
+      { label: "Yesterday", items: [
+        { icon: "↙", color: "var(--down)", title: "Sold 50 PDEX", time: "Yesterday, 6:18 PM", amount: "+$142.10", amtColor: "var(--up)" },
+        { icon: "⚡", color: "var(--accent)", title: "Got PDEX via Hyperbridge", time: "Yesterday, 9:50 AM", amount: "+120 PDEX", amtColor: "var(--text)" },
+      ]},
+    ];
+    const wallets = [
+      { name: "Talisman", glyph: "T", status: "Detected" },
+      { name: "SubWallet", glyph: "S", status: "Detected" },
+      { name: "Nova Wallet", glyph: "N", status: "Not installed" },
+      { name: "Polkadot.js", glyph: "P", status: "Detected" },
+    ];
+    return { holdings, markets, activityGroups, wallets };
+  }
+
+  buildQR() {
+    const N = 25, cell = 7, pad = 0, size = N * cell;
+    let s = 778899; const rng = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+    const els = [];
+    const finder = (ox, oy) => {
+      els.push(React.createElement("rect", { key: "f" + ox + oy, x: ox * cell, y: oy * cell, width: 7 * cell, height: 7 * cell, fill: "#000" }));
+      els.push(React.createElement("rect", { key: "fi" + ox + oy, x: (ox + 1) * cell, y: (oy + 1) * cell, width: 5 * cell, height: 5 * cell, fill: "#fff" }));
+      els.push(React.createElement("rect", { key: "fc" + ox + oy, x: (ox + 2) * cell, y: (oy + 2) * cell, width: 3 * cell, height: 3 * cell, fill: "#000" }));
+    };
+    const inFinder = (x, y) =>
+      (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++)
+        if (!inFinder(x, y) && rng() > 0.52)
+          els.push(React.createElement("rect", { key: "c" + x + "_" + y, x: x * cell, y: y * cell, width: cell, height: cell, fill: "#000" }));
+    finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
+    return React.createElement("svg", { width: 132, height: 132, viewBox: `0 0 ${size} ${size}`, style: { display: "block" } }, els);
+  }
+
+  navStyle(active) {
+    const base = "padding:7px 13px; font-size:13.5px; font-weight:600; border-radius:8px; cursor:pointer; border:none; font-family:inherit; transition:all .12s;";
+    return active ? base + " background:var(--surface-2); color:var(--text);" : base + " background:transparent; color:var(--muted);";
+  }
+  segStyle(active, kind) {
+    const base = "flex:1; padding:11px 0; font-size:14px; font-weight:600; border:none; border-radius:9px; cursor:pointer; transition:all .12s; font-family:inherit;";
+    if (!active) return base + " background:transparent; color:var(--muted);";
+    if (kind === "buy") return base + " background:var(--up); color:#06140d;";
+    if (kind === "sell") return base + " background:var(--down); color:#fff;";
+    return base + " background:var(--accent); color:#fff;";
+  }
+  pctStyle(active) {
+    const base = "flex:1; padding:7px 0; font-size:12px; font-weight:600; border-radius:8px; cursor:pointer; transition:all .12s; font-family:inherit; border:1px solid var(--border);";
+    return active ? base + " background:var(--accent-soft); color:var(--accent); border-color:var(--accent);" : base + " background:transparent; color:var(--muted);";
+  }
+  miniSeg(active) {
+    const base = "padding:5px 11px; font-size:12px; font-weight:600; border-radius:7px; cursor:pointer; border:none; font-family:inherit; transition:all .12s;";
+    return active ? base + " background:var(--accent); color:#fff;" : base + " background:transparent; color:var(--muted);";
+  }
+
+  renderVals() {
+    const st = this.state;
+    const go = (screen) => () => this.setState({ screen });
+    const buy = st.side === "buy";
+    const pinSet = !!st.tradingPin;
+    const pin = (v) => v.replace(/\D/g, "").slice(0, 5);
+    const navDefs = [
+      { key: "home", label: "Home" }, { key: "markets", label: "Markets" },
+      { key: "trade", label: "Trade" }, { key: "activity", label: "Activity" },
+    ];
+    const navItems = navDefs.map((n) => ({ label: n.label, style: this.navStyle(st.screen === n.key), onClick: go(n.key) }));
+
+    // trade simple math
+    const price = 2.8472;
+    const spendNum = parseFloat(st.spend || "0");
+    const getNum = buy ? spendNum / price : spendNum * price;
+    const fmt = (n, d) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const setPct = (p) => {
+      const avail = buy ? 540.0 : 1224.5;
+      this.setState({ pct: p, spend: ((avail * p) / 100).toFixed(2) });
+    };
+    const pctBtns = [25, 50, 75, 100].map((v) => ({ label: v + "%", style: this.pctStyle(st.pct === v), onClick: () => setPct(v) }));
+
+    return {
+      setRoot: this.setRoot,
+      navItems,
+      goHome: go("home"), goTrade: go("trade"), goBuy: go("buy"), goAdd: go("add"),
+      isHome: st.screen === "home", isMarkets: st.screen === "markets", isTrade: st.screen === "trade",
+      isBuy: st.screen === "buy", isAdd: st.screen === "add", isActivity: st.screen === "activity",
+
+      holdings: this.data.holdings,
+      markets: this.data.markets,
+      activityGroups: this.data.activityGroups,
+      qr: this.buildQR(),
+
+      // trade simple
+      onBuy: () => this.setState({ side: "buy", spend: "100", pct: 0 }),
+      onSell: () => this.setState({ side: "sell", spend: "50", pct: 0 }),
+      buyTabStyle: this.segStyle(buy, "buy"),
+      sellTabStyle: this.segStyle(!buy, "sell"),
+      spend: st.spend,
+      onSpend: (e) => this.setState({ spend: e.target.value, pct: 0 }),
+      spendLabel: buy ? "Amount to spend" : "Amount to sell",
+      spendPrefix: buy ? "$" : "",
+      spendUnit: buy ? "USDT" : "PDEX",
+      getLabel: buy ? "You'll get" : "You'll receive",
+      getAmount: buy ? fmt(getNum, 2) + " PDEX" : "$" + fmt(getNum, 2),
+      fee: "$" + fmt((buy ? spendNum : getNum) * 0.001, 2),
+      pctBtns,
+      submitStyle: "width:100%; padding:15px; font-size:15px; font-weight:700; border:none; border-radius:12px; cursor:pointer; font-family:inherit; color:" + (buy ? "#06140d" : "#fff") + "; background:" + (buy ? "var(--up)" : "var(--down)") + ";",
+      submitLabel: (buy ? "Buy" : "Sell") + " PDEX",
+
+      // add money
+      onFromWallet: () => this.setState({ addTab: "wallet" }),
+      onFromElse: () => this.setState({ addTab: "else" }),
+      pillLeft: st.addTab === "wallet" ? "4px" : "50%",
+      walletDisplay: st.addTab === "wallet" ? "block" : "none",
+      elseDisplay: st.addTab === "else" ? "block" : "none",
+
+      // connect modal
+      connectOpen: st.connectOpen,
+      closeConnect: () => this.setState({ connectOpen: false, connectStep: "pick" }),
+      connectStepPick: st.connectStep === "pick",
+      connectStepSetup: st.connectStep === "setup",
+      connectStepDone: st.connectStep === "done",
+      connectTitle: st.connectStep === "done" ? "Welcome to DexiFi" : "Connect your wallet",
+      wallets: this.data.wallets.map((w) => ({
+        ...w,
+        onClick: () => {
+          this.setState({ connectStep: "setup" });
+          setTimeout(() => this.setState({ connectStep: "done" }), 1500);
+        },
+      })),
+      finishConnect: () => this.setState({ connectOpen: false, connectStep: "pick", screen: "add" }),
+
+      // settings
+      openSettings: () => this.setState({ settingsOpen: true }),
+      closeSettings: () => this.setState({ settingsOpen: false }),
+      disconnect: () => this.setState({ settingsOpen: false, connectOpen: true, connectStep: "pick" }),
+      settingsOpen: st.settingsOpen,
+      onDark: () => this.setState({ theme: "dark" }),
+      onLight: () => this.setState({ theme: "light" }),
+      onSystem: () => this.setState({ theme: "system" }),
+      darkStyle: this.miniSeg(st.theme === "dark"),
+      lightStyle: this.miniSeg(st.theme === "light"),
+      systemStyle: this.miniSeg(st.theme === "system"),
+      onGreenUp: () => this.setState({ updown: "greenup" }),
+      onRedUp: () => this.setState({ updown: "redup" }),
+      greenUpStyle: this.miniSeg(st.updown === "greenup"),
+      redUpStyle: this.miniSeg(st.updown === "redup"),
+
+      // trading password
+      pinSet,
+      pwOpen: st.pwOpen,
+      pwStatusText: pinSet
+        ? "On · you'll enter a 5-digit PIN to trade"
+        : "Off · trades confirm instantly",
+      pwBtnLabel: pinSet ? "Change" : "Set",
+      pwTitle: pinSet ? "Change trading password" : "Set a trading password",
+      newPinLabel: pinSet ? "New PIN" : "Choose a 5-digit PIN",
+      pwSaveLabel: pinSet ? "Update PIN" : "Turn on password",
+      pwCurrent: st.pwCurrent,
+      pwNew: st.pwNew,
+      pwConfirm: st.pwConfirm,
+      pwError: st.pwError,
+      openPw: () => this.setState({ pwOpen: true, pwCurrent: "", pwNew: "", pwConfirm: "", pwError: "" }),
+      closePw: () => this.setState({ pwOpen: false }),
+      onPwCurrent: (e) => this.setState({ pwCurrent: pin(e.target.value), pwError: "" }),
+      onPwNew: (e) => this.setState({ pwNew: pin(e.target.value), pwError: "" }),
+      onPwConfirm: (e) => this.setState({ pwConfirm: pin(e.target.value), pwError: "" }),
+      savePw: () => {
+        const s = this.state;
+        if (s.tradingPin && s.pwCurrent !== s.tradingPin)
+          return this.setState({ pwError: "Current PIN is incorrect." });
+        if (s.pwNew.length !== 5)
+          return this.setState({ pwError: "Your PIN must be 5 digits." });
+        if (s.pwNew !== s.pwConfirm)
+          return this.setState({ pwError: "The two PINs don't match." });
+        this.setState({ tradingPin: s.pwNew, pwOpen: false, pwCurrent: "", pwNew: "", pwConfirm: "", pwError: "" });
+      },
+      turnOffPw: () => {
+        const s = this.state;
+        if (s.pwCurrent !== s.tradingPin)
+          return this.setState({ pwError: "Enter your current PIN to turn it off." });
+        this.setState({ tradingPin: "", pwOpen: false, pwCurrent: "", pwNew: "", pwConfirm: "", pwError: "" });
+      },
+
+      stop: (e) => e.stopPropagation(),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#07080b;display:flex;justify-content:center;padding:24px 0}
+  .mono{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+  @keyframes scrim{from{opacity:0}to{opacity:1}}
+  ::-webkit-scrollbar{width:0;height:0;display:none}
+  input{font-family:inherit}
+  input:focus{outline:none}
+  input::placeholder{color:#5b6068}
+</style>
+</helmet>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ isDark }}" hint-size="402px,874px">
+  <div ref="{{ rootRef }}" style="height:100%;display:flex;flex-direction:column;background:#060709;color:#fff;font-family:'Geist',-apple-system,sans-serif;-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.45;position:relative;overflow:hidden">
+
+    <!-- ===== Header ===== -->
+    <header style="flex-shrink:0;padding:56px 16px 12px;display:flex;align-items:center;gap:12px;background:rgba(8,9,12,.92);border-bottom:1px solid #16181d;position:relative;z-index:5">
+      <div onClick="{{ goPortfolio }}" style="display:flex;align-items:center;gap:9px;cursor:pointer;flex-shrink:0">
+        <div style="width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#e6007a,#ff4fa8);display:grid;place-items:center;box-shadow:0 0 0 1px #ffffff14,0 6px 16px #e6007a44">
+          <div style="width:9px;height:9px;border-radius:50%;background:#fff"></div>
+        </div>
+        <span style="font-weight:600;font-size:16px;letter-spacing:-.02em">Polkadex</span>
+      </div>
+      <div style="flex:1"></div>
+      <sc-if value="{{ connected }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;align-items:center;gap:9px">
+          <button onClick="{{ openDeposit }}" style="background:var(--accent,#e6007a);border:none;color:#fff;padding:8px 14px;border-radius:10px;font-size:12.5px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px #e6007a33">Deposit</button>
+          <div onClick="{{ openSettings }}" style="display:flex;align-items:center;gap:7px;background:#101216;border:1px solid #23262e;padding:5px 9px 5px 6px;border-radius:10px;cursor:pointer">
+            <div style="width:22px;height:22px;border-radius:7px;background:conic-gradient(from 140deg,#e6007a,#7916f3,#02b671,#e6007a)"></div>
+            <span class="mono" style="font-size:12px;color:#cfd2d8">5Gw…3Xy</span>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ notConnected }}" hint-placeholder-val="{{ true }}">
+        <button onClick="{{ openConnect }}" style="background:var(--accent,#e6007a);border:none;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 4px 16px #e6007a44">Connect</button>
+      </sc-if>
+    </header>
+
+    <!-- ===== Scroll area ===== -->
+    <div class="scrollarea" style="flex:1;overflow-y:auto;min-height:0">
+
+      <!-- ===== PORTFOLIO ===== -->
+      <sc-if value="{{ isPortfolio }}" hint-placeholder-val="{{ true }}">
+        <div style="padding:18px 16px 28px">
+          <div style="background:linear-gradient(135deg,#101218,#0c0d12);border:1px solid #1c1f26;border-radius:18px;padding:22px;position:relative;overflow:hidden">
+            <div style="position:absolute;right:-40px;top:-40px;width:200px;height:200px;background:radial-gradient(circle,#e6007a22,transparent 70%);pointer-events:none"></div>
+            <div style="font-size:12.5px;color:#8b909a;font-weight:500;margin-bottom:8px;display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+              Account balance
+              <span style="font-size:10px;color:#6b7078;background:#15171d;border:1px solid #23262e;padding:2px 7px;border-radius:6px">One balance · ready to trade</span>
+            </div>
+            <div class="mono" style="font-size:36px;font-weight:600;letter-spacing:-.02em;line-height:1">$<span>{{ totalUsd }}</span></div>
+            <div style="font-size:13px;margin-top:9px;display:flex;align-items:center;gap:8px">
+              <span class="mono" style="color:{{ pnlColor }};font-weight:500">{{ pnlText }}</span>
+              <span style="color:#6b7078">24h</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:20px">
+              <button onClick="{{ openDeposit }}" style="background:var(--accent,#e6007a);border:none;color:#fff;padding:12px;border-radius:11px;font-size:13.5px;font-weight:600;cursor:pointer">Deposit</button>
+              <button onClick="{{ openWithdraw }}" style="background:#181a20;border:1px solid #2a2e37;color:#fff;padding:12px;border-radius:11px;font-size:13.5px;font-weight:600;cursor:pointer">Withdraw</button>
+              <button onClick="{{ openSwap }}" style="background:#181a20;border:1px solid #2a2e37;color:#fff;padding:12px;border-radius:11px;font-size:13.5px;font-weight:600;cursor:pointer">Buy PDEX</button>
+              <button onClick="{{ goTrade }}" style="background:#181a20;border:1px solid #2a2e37;color:#fff;padding:12px;border-radius:11px;font-size:13.5px;font-weight:600;cursor:pointer">Trade</button>
+            </div>
+          </div>
+
+          <sc-if value="{{ notFunded }}" hint-placeholder-val="{{ true }}">
+            <div style="background:#0c0d12;border:1px dashed #2a2e37;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:13px;margin-top:14px">
+              <div style="font-weight:600;font-size:15px">Get started in one step</div>
+              <div onClick="{{ openDeposit }}" style="display:flex;align-items:center;gap:13px;padding:13px;border:1px solid #23262e;border-radius:12px;cursor:pointer;background:#101216">
+                <div style="width:34px;height:34px;border-radius:9px;background:#e6007a1a;display:grid;place-items:center;font-size:16px">↓</div>
+                <div><div style="font-weight:600;font-size:13.5px">Deposit from your wallet</div><div style="font-size:11.5px;color:#8b909a">MetaMask, Talisman — bridged in for you.</div></div>
+              </div>
+              <div onClick="{{ openSwap }}" style="display:flex;align-items:center;gap:13px;padding:13px;border:1px solid #23262e;border-radius:12px;cursor:pointer;background:#101216">
+                <div style="width:34px;height:34px;border-radius:9px;background:#7916f31a;display:grid;place-items:center;font-size:16px">⤢</div>
+                <div><div style="font-weight:600;font-size:13.5px">Buy PDEX with USDC</div><div style="font-size:11.5px;color:#8b909a">Bridge in via Hyperbridge</div></div>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isFunded }}" hint-placeholder-val="{{ false }}">
+            <div style="background:#0c0d12;border:1px solid #1c1f26;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:13px;margin-top:14px">
+              <div style="font-size:12.5px;color:#8b909a;font-weight:500">Allocation</div>
+              <div style="display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px">
+                <div style="flex:42;background:#e6007a"></div><div style="flex:38;background:#2775ca"></div><div style="flex:20;background:#7916f3"></div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:9px;font-size:12.5px">
+                <div style="display:flex;justify-content:space-between"><span style="display:flex;align-items:center;gap:7px"><span style="width:8px;height:8px;border-radius:50%;background:#e6007a"></span>PDEX</span><span class="mono" style="color:#8b909a">42%</span></div>
+                <div style="display:flex;justify-content:space-between"><span style="display:flex;align-items:center;gap:7px"><span style="width:8px;height:8px;border-radius:50%;background:#2775ca"></span>USDC</span><span class="mono" style="color:#8b909a">38%</span></div>
+                <div style="display:flex;justify-content:space-between"><span style="display:flex;align-items:center;gap:7px"><span style="width:8px;height:8px;border-radius:50%;background:#7916f3"></span>DOT</span><span class="mono" style="color:#8b909a">20%</span></div>
+              </div>
+            </div>
+          </sc-if>
+
+          <div style="font-size:14px;font-weight:600;margin:22px 4px 12px">Your assets</div>
+          <div style="background:#0a0b0f;border:1px solid #1a1d23;border-radius:16px;overflow:hidden">
+            <sc-for list="{{ assets }}" as="row" hint-placeholder-count="3">
+              <div style="display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid #131519">
+                <div style="width:36px;height:36px;border-radius:50%;background:{{ row.color }};display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0">{{ row.sym }}</div>
+                <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13.5px">{{ row.name }}</div><div style="font-size:11.5px;color:#6b7078">{{ row.ticker }}</div></div>
+                <div style="text-align:right"><div class="mono" style="font-size:13px">{{ row.bal }}</div><div class="mono" style="font-size:11.5px;color:#8b909a">{{ row.usd }}</div></div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ===== TRADE ===== -->
+      <sc-if value="{{ isTrade }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:16px 16px 28px">
+          <div style="display:flex;align-items:center;gap:12px;background:#0a0b0f;border:1px solid #1a1d23;border-radius:14px;padding:13px 16px;margin-bottom:12px">
+            <div style="display:flex;align-items:center"><div style="width:28px;height:28px;border-radius:50%;background:#e6007a;display:grid;place-items:center;font-size:11px;font-weight:700;z-index:2">P</div><div style="width:28px;height:28px;border-radius:50%;background:#2775ca;display:grid;place-items:center;font-size:10px;font-weight:700;margin-left:-9px">U</div></div>
+            <div style="flex:1"><div style="font-weight:600;font-size:15px">PDEX/USDC <span style="color:#6b7078;font-size:11px">▾</span></div><div style="font-size:11px;color:#6b7078">Polkadex</div></div>
+            <div style="text-align:right"><div class="mono" style="font-size:16px;font-weight:600;color:{{ lastCol }}">{{ lastPrice }}</div><div class="mono" style="font-size:12px;font-weight:500;color:{{ chgCol }}">{{ chg24 }}</div></div>
+          </div>
+
+          <div style="background:#0a0b0f;border:1px solid #1a1d23;border-radius:14px;padding:14px;margin-bottom:12px">
+            <div style="display:flex;gap:6px;margin-bottom:10px">
+              <span style="font-size:11px;color:#fff;background:#16181d;padding:4px 9px;border-radius:6px;font-weight:500">15m</span>
+              <span style="font-size:11px;color:#8b909a;padding:4px 9px">1H</span>
+              <span style="font-size:11px;color:#8b909a;padding:4px 9px">4H</span>
+              <span style="font-size:11px;color:#8b909a;padding:4px 9px">1D</span>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:2px;height:150px;position:relative">
+              <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent,#e6007a08);border-radius:8px"></div>
+              <sc-for list="{{ candles }}" as="c" hint-placeholder-count="40">
+                <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative;z-index:1">
+                  <div style="width:1px;background:{{ c.col }};height:{{ c.wick }}"></div>
+                  <div style="width:70%;background:{{ c.col }};height:{{ c.body }};border-radius:1px;margin-top:-1px;min-height:2px"></div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="background:#0a0b0f;border:1px solid #1a1d23;border-radius:14px;padding:12px 0;margin-bottom:12px">
+            <div style="padding:0 16px 8px;font-weight:600;font-size:13px;border-bottom:1px solid #16181d;display:flex;justify-content:space-between"><span>Order Book</span><span style="color:#6b7078;font-weight:400;font-size:11px">Spread {{ spread }}</span></div>
+            <div style="display:flex;flex-direction:column-reverse;padding:6px 8px 0">
+              <sc-for list="{{ asksTop }}" as="a" hint-placeholder-count="5">
+                <div style="position:relative;display:grid;grid-template-columns:1fr 1fr;padding:3px 8px;font-size:12px">
+                  <div style="position:absolute;right:8px;top:0;bottom:0;width:{{ a.width }};background:{{ a.col }};opacity:.10;border-radius:3px"></div>
+                  <div class="mono" style="color:{{ a.col }};z-index:1">{{ a.price }}</div>
+                  <div class="mono" style="text-align:right;color:#cfd2d8;z-index:1">{{ a.size }}</div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="padding:7px 16px;display:flex;align-items:center;gap:8px;border-top:1px solid #16181d;border-bottom:1px solid #16181d;margin:6px 0"><span class="mono" style="font-size:15px;font-weight:600;color:{{ lastCol }}">{{ lastPrice }}</span></div>
+            <div style="display:flex;flex-direction:column;padding:0 8px 6px">
+              <sc-for list="{{ bidsTop }}" as="b" hint-placeholder-count="5">
+                <div style="position:relative;display:grid;grid-template-columns:1fr 1fr;padding:3px 8px;font-size:12px">
+                  <div style="position:absolute;right:8px;top:0;bottom:0;width:{{ b.width }};background:{{ b.col }};opacity:.10;border-radius:3px"></div>
+                  <div class="mono" style="color:{{ b.col }};z-index:1">{{ b.price }}</div>
+                  <div class="mono" style="text-align:right;color:#cfd2d8;z-index:1">{{ b.size }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="background:#0a0b0f;border:1px solid #1a1d23;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:13px">
+            <div style="display:flex;background:#0e1014;border:1px solid #1c1f26;border-radius:11px;padding:3px">
+              <div onClick="{{ setBuy }}" style="flex:1;text-align:center;padding:10px;border-radius:8px;font-size:13.5px;font-weight:600;cursor:pointer;color:{{ buySideColor }};background:{{ buySideBg }}">Buy</div>
+              <div onClick="{{ setSell }}" style="flex:1;text-align:center;padding:10px;border-radius:8px;font-size:13.5px;font-weight:600;cursor:pointer;color:{{ sellSideColor }};background:{{ sellSideBg }}">Sell</div>
+            </div>
+            <div style="display:flex;gap:16px;font-size:12.5px">
+              <div onClick="{{ setLimit }}" style="cursor:pointer;padding-bottom:6px;font-weight:500;color:{{ limitColor }};border-bottom:2px solid {{ limitBg }}">Limit</div>
+              <div onClick="{{ setMarket }}" style="cursor:pointer;padding-bottom:6px;font-weight:500;color:{{ marketColor }};border-bottom:2px solid {{ marketBg }}">Market</div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:#6b7078;margin-bottom:5px">Price (USDC)</div>
+              <div style="display:flex;align-items:center;background:#0e1014;border:1px solid #1c1f26;border-radius:10px;padding:0 12px"><input value="2.842" class="mono" style="flex:1;background:transparent;border:none;color:#fff;padding:12px 0;font-size:13.5px;min-width:0" /><span style="font-size:11.5px;color:#6b7078">USDC</span></div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:#6b7078;margin-bottom:5px">Amount (PDEX)</div>
+              <div style="display:flex;align-items:center;background:#0e1014;border:1px solid #1c1f26;border-radius:10px;padding:0 12px"><input placeholder="0.00" class="mono" style="flex:1;background:transparent;border:none;color:#fff;padding:12px 0;font-size:13.5px;min-width:0" /><span style="font-size:11.5px;color:#6b7078">PDEX</span></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#8b909a"><span>Available</span><span class="mono" style="color:#cfd2d8">{{ availLabel }}</span></div>
+            <sc-if value="{{ connected }}" hint-placeholder-val="{{ false }}">
+              <button onClick="{{ placeOrder }}" style="background:{{ buyBtnBg }};border:none;color:#fff;padding:14px;border-radius:11px;font-size:14px;font-weight:600;cursor:pointer">{{ orderCta }}</button>
+              <div style="display:flex;align-items:center;gap:6px;justify-content:center;font-size:11px;color:#6b7078"><span style="color:var(--accent,#e6007a)">⚡</span>Orders sign instantly — no pop-ups</div>
+            </sc-if>
+            <sc-if value="{{ notConnected }}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{ tradeConnect }}" style="background:var(--accent,#e6007a);border:none;color:#fff;padding:14px;border-radius:11px;font-size:14px;font-weight:600;cursor:pointer">Connect to Trade</button>
+            </sc-if>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ===== HISTORY ===== -->
+      <sc-if value="{{ isHistory }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:18px 0 28px">
+          <div style="padding:0 16px"><div style="font-size:20px;font-weight:600;letter-spacing:-.02em">Transactions</div><div style="font-size:12.5px;color:#8b909a;margin-top:3px">Every deposit, withdrawal, swap and trade</div></div>
+          <div class="chips" style="display:flex;gap:7px;overflow-x:auto;padding:16px 16px 14px">
+            <sc-for list="{{ histFilters }}" as="f" hint-placeholder-count="5">
+              <div onClick="{{ f.pick }}" style="flex-shrink:0;padding:8px 14px;border-radius:9px;font-size:12.5px;font-weight:500;cursor:pointer;color:{{ f.col }};background:{{ f.bg }};border:1px solid #1c1f26">{{ f.label }}</div>
+            </sc-for>
+          </div>
+          <div style="padding:0 16px">
+            <div style="background:#0a0b0f;border:1px solid #1a1d23;border-radius:16px;overflow:hidden">
+              <sc-if value="{{ histEmpty }}" hint-placeholder-val="{{ false }}"><div style="padding:46px;text-align:center;color:#6b7078;font-size:13px">No transactions of this type yet.</div></sc-if>
+              <sc-for list="{{ hist }}" as="h" hint-placeholder-count="6">
+                <div style="display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid #131519">
+                  <div style="width:34px;height:34px;border-radius:10px;background:#15171d;border:1px solid #23262e;display:grid;place-items:center;font-size:15px;color:{{ h.col }};flex-shrink:0">{{ h.icon }}</div>
+                  <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px">{{ h.type }} · {{ h.asset }}</div><div style="font-size:11.5px;color:#6b7078">{{ h.net }} · {{ h.time }}</div></div>
+                  <div style="text-align:right"><div class="mono" style="font-size:13px;color:{{ h.col }}">{{ h.amount }}</div><div style="font-size:11px;color:{{ h.sc }}">{{ h.status }}</div></div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+
+    <!-- ===== Bottom nav ===== -->
+    <nav style="flex-shrink:0;display:flex;justify-content:space-around;padding:9px 6px 26px;background:rgba(8,9,12,.96);border-top:1px solid #16181d">
+      <div onClick="{{ goPortfolio }}" style="display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:{{ navPortfolioColor }};font-size:10.5px;font-weight:500;padding:4px 12px"><span style="font-size:18px">◧</span>Portfolio</div>
+      <div onClick="{{ goTrade }}" style="display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:{{ navTradeColor }};font-size:10.5px;font-weight:500;padding:4px 12px"><span style="font-size:18px">⇅</span>Trade</div>
+      <div onClick="{{ openSwap }}" style="display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:#8b909a;font-size:10.5px;font-weight:500;padding:4px 12px"><span style="font-size:18px">⤢</span>Buy</div>
+      <div onClick="{{ goHistory }}" style="display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:{{ navHistoryColor }};font-size:10.5px;font-weight:500;padding:4px 12px"><span style="font-size:18px">≣</span>Activity</div>
+    </nav>
+
+    <!-- ===== DEPOSIT SHEET ===== -->
+    <sc-if value="{{ showDeposit }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closeModal }}" style="position:absolute;inset:0;z-index:60;background:rgba(4,5,7,.72);display:flex;align-items:flex-end;animation:scrim .2s">
+        <div onClick="{{ stop }}" style="width:100%;max-height:90%;background:#0d0f14;border-top:1px solid #22262f;border-radius:22px 22px 0 0;overflow-y:auto;animation:sheetUp .3s cubic-bezier(.2,.7,.2,1)">
+          <div style="display:flex;justify-content:center;padding:10px 0 4px"><span style="width:36px;height:4px;border-radius:2px;background:#23262e"></span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 20px 16px;border-bottom:1px solid #1a1d24"><div style="font-size:16px;font-weight:600">Deposit</div><div onClick="{{ closeModal }}" style="cursor:pointer;color:#8b909a;font-size:20px">×</div></div>
+
+          <sc-if value="{{ depForm }}" hint-placeholder-val="{{ true }}">
+            <div style="padding:16px 20px 28px">
+              <div style="display:flex;gap:10px;background:#e6007a10;border:1px solid #e6007a2e;border-radius:12px;padding:12px;margin-bottom:16px;font-size:12px;color:#d8b3c6;line-height:1.5"><span style="color:var(--accent,#e6007a)">⚡</span><span>Deposit from the wallet you already use. Hyperbridge moves it to Polkadex — <b style="color:#fff">no separate Substrate wallet</b>.</span></div>
+              <div style="font-size:12px;color:#8b909a;margin-bottom:8px">From wallet</div>
+              <div onClick="{{ depPickSrc }}" style="display:flex;align-items:center;gap:12px;background:#0e1014;border:1px solid #1c1f26;border-radius:12px;padding:11px 13px;cursor:pointer;margin-bottom:16px">
+                <div style="width:34px;height:34px;border-radius:10px;background:{{ depSrcBg }};display:grid;place-items:center;font-size:17px">{{ depSrcIcon }}</div>
+                <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13.5px">{{ depSrcWallet }}</div><div class="mono" style="font-size:11px;color:#6b7078">{{ depSrcAddr }} · {{ depSrcKindLabel }}</div></div>
+                <span style="font-size:12px;color:var(--accent,#e6007a);font-weight:600">Change</span>
+              </div>
+              <div style="font-size:12px;color:#8b909a;margin-bottom:8px">Asset to deposit</div>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
+                <sc-for list="{{ depTokens }}" as="t" hint-placeholder-count="3">
+                  <div onClick="{{ t.pick }}" style="display:flex;align-items:center;gap:11px;padding:11px 13px;border:1px solid {{ t.bd }};border-radius:12px;background:{{ t.bg }};cursor:pointer">
+                    <div style="width:30px;height:30px;border-radius:50%;background:{{ t.color }};display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0">{{ t.glyph }}</div>
+                    <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px;display:flex;align-items:center;gap:7px">{{ t.sym }}<span style="font-size:10px;color:#8b909a;background:#16181d;border:1px solid #23262e;padding:1px 6px;border-radius:6px">{{ t.chain }}</span></div></div>
+                    <div class="mono" style="font-size:12.5px;color:#cfd2d8">{{ t.bal }}</div>
+                    <div style="width:18px;height:18px;border-radius:50%;border:2px solid {{ t.dot }};display:grid;place-items:center;flex-shrink:0"><div style="width:8px;height:8px;border-radius:50%;background:{{ t.dotFill }}"></div></div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="font-size:12px;color:#8b909a;margin-bottom:8px">Amount</div>
+              <div style="display:flex;align-items:center;background:#0e1014;border:1px solid #1c1f26;border-radius:12px;padding:0 14px;margin-bottom:7px"><input value="{{ depAmount }}" onInput="{{ depAmtInput }}" placeholder="0.00" class="mono" style="flex:1;background:transparent;border:none;color:#fff;padding:13px 0;font-size:18px;font-weight:600;min-width:0" /><span onClick="{{ depMax }}" style="font-size:12px;color:var(--accent,#e6007a);font-weight:600;cursor:pointer;margin-right:10px">MAX</span><span style="font-size:12.5px;color:#6b7078;font-weight:600">{{ depSym }}</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:#8b909a;margin-bottom:16px"><span>Available in wallet</span><span class="mono" style="color:#cfd2d8">{{ depBal }} {{ depSym }}</span></div>
+              <div style="background:#0e1014;border:1px solid #1c1f26;border-radius:13px;padding:13px;display:flex;flex-direction:column;gap:9px;font-size:12px;margin-bottom:16px">
+                <div style="display:flex;justify-content:space-between"><span style="color:#8b909a">Route</span><span style="font-weight:500">{{ depRoute }}</span></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:#8b909a">Arrives</span><span>~2–3 min · <span style="color:#02b671">ready to trade</span></span></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:#8b909a">Gas on Polkadex</span><span style="color:#02b671">Auto-swapped</span></div>
+              </div>
+              <button onClick="{{ depGo }}" style="width:100%;background:{{ depBtnBg }};border:none;color:#fff;padding:14px;border-radius:12px;font-size:14.5px;font-weight:600;cursor:pointer">{{ depCta }}</button>
+              <div onClick="{{ depUseAddr }}" style="text-align:center;margin-top:16px;padding-top:15px;border-top:1px solid #16181d;font-size:12px;color:#8b909a;cursor:pointer">From an exchange? <span style="color:#cfd2d8">Deposit to an address →</span></div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ depSrcPick }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:18px 20px 28px">
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><div onClick="{{ depBackForm }}" style="cursor:pointer;color:#8b909a;font-size:18px">‹</div><div style="font-size:16px;font-weight:600">Choose your wallet</div></div>
+              <div style="color:#8b909a;font-size:12px;margin-bottom:16px;padding-left:14px">Hyperbridge bridges from either ecosystem.</div>
+              <div style="font-size:11px;color:#6b7078;text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin-bottom:10px">EVM wallets</div>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:18px">
+                <sc-for list="{{ evmWalletList }}" as="w" hint-placeholder-count="4">
+                  <div onClick="{{ w.pick }}" style="display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid {{ w.bd }};border-radius:12px;background:{{ w.bg }};cursor:pointer"><div style="width:32px;height:32px;border-radius:10px;background:{{ w.iconBg }};display:grid;place-items:center;font-size:16px">{{ w.icon }}</div><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13.5px">{{ w.name }}</div><div style="font-size:11px;color:#6b7078">{{ w.note }}</div></div><span style="color:#4b5058">›</span></div>
+                </sc-for>
+              </div>
+              <div style="font-size:11px;color:#6b7078;text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin-bottom:10px">Polkadot wallets</div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <sc-for list="{{ dotWalletList }}" as="w" hint-placeholder-count="4">
+                  <div onClick="{{ w.pick }}" style="display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid {{ w.bd }};border-radius:12px;background:{{ w.bg }};cursor:pointer"><div style="width:32px;height:32px;border-radius:10px;background:{{ w.iconBg }};display:grid;place-items:center;font-size:16px">{{ w.icon }}</div><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13.5px">{{ w.name }}</div><div style="font-size:11px;color:#6b7078">{{ w.note }}</div></div><span style="color:#4b5058">›</span></div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ depAddrStep }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:16px 20px 28px">
+              <div onClick="{{ depBackForm }}" style="display:flex;align-items:center;gap:5px;cursor:pointer;color:#8b909a;font-size:13px;margin-bottom:14px">‹ Back to wallet deposit</div>
+              <div style="font-size:12px;color:#8b909a;margin-bottom:8px">Asset</div>
+              <div style="display:flex;gap:6px;background:#0e1014;border:1px solid #1c1f26;border-radius:11px;padding:4px;margin-bottom:14px">
+                <sc-for list="{{ depAssetTabs }}" as="t" hint-placeholder-count="4"><div onClick="{{ t.pick }}" style="flex:1;text-align:center;padding:9px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;color:{{ t.col }};background:{{ t.bg }}">{{ t.name }}</div></sc-for>
+              </div>
+              <div style="text-align:center">
+                <div style="background:#fff;width:158px;height:158px;border-radius:14px;padding:10px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center">{{ depQrEl }}</div>
+                <div style="display:flex;align-items:center;gap:10px;background:#0e1014;border:1px solid #1c1f26;border-radius:11px;padding:11px 13px;text-align:left"><span class="mono" style="flex:1;font-size:11px;word-break:break-all;color:#cfd2d8">{{ depAddr }}</span><button onClick="{{ copyAddr }}" style="background:#16181d;border:1px solid #262a33;color:#fff;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0">Copy</button></div>
+                <div style="display:flex;gap:10px;background:#eb57571a;border:1px solid #eb575740;border-radius:11px;padding:11px 13px;margin-top:12px;text-align:left;font-size:11.5px;color:#f0a0a0;line-height:1.5"><span>⚠</span><span>Send only <b>{{ depAsset }}</b> on <b>{{ depNet }}</b>. Funds auto-route to your trading balance.</span></div>
+                <button onClick="{{ depSentIt }}" style="width:100%;background:var(--accent,#e6007a);border:none;color:#fff;padding:13px;border-radius:12px;font-size:13.5px;font-weight:600;cursor:pointer;margin-top:14px">I've sent it</button>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ depPending }}" hint-placeholder-val="{{ false }}"><div style="padding:46px 30px;text-align:center"><div style="width:46px;height:46px;border-radius:50%;border:3px solid #1c1f26;border-top-color:var(--accent,#e6007a);margin:0 auto 22px;animation:spin .9s linear infinite"></div><div style="font-size:16px;font-weight:600">Bridging via Hyperbridge…</div><div style="color:#8b909a;font-size:13px;margin-top:8px">{{ depRoute }} · usually 2–3 minutes</div></div></sc-if>
+
+          <sc-if value="{{ depDone }}" hint-placeholder-val="{{ false }}"><div style="padding:36px 30px;text-align:center"><div style="width:58px;height:58px;border-radius:50%;background:#02b671;display:grid;place-items:center;font-size:28px;margin:0 auto 16px;color:#fff">✓</div><div style="font-size:19px;font-weight:600">Deposit credited</div><div class="mono" style="font-size:15px;color:#cfd2d8;margin-top:8px">{{ depCreditLabel }}</div><div style="color:#8b909a;font-size:13.5px;margin:6px 0 22px">In your Polkadex balance — ready to trade.</div><button onClick="{{ depFinish }}" style="width:100%;background:var(--accent,#e6007a);border:none;color:#fff;padding:13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer">Done</button></div></sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ===== WITHDRAW SHEET ===== -->
+    <sc-if value="{{ showWithdraw }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closeModal }}" style="position:absolute;inset:0;z-index:60;background:rgba(4,5,7,.72);display:flex;align-items:flex-end;animation:scrim .2s">
+        <div onClick="{{ stop }}" style="width:100%;max-height:90%;background:#0d0f14;border-top:1px solid #22262f;border-radius:22px 22px 0 0;overflow-y:auto;animation:sheetUp .3s cubic-bezier(.2,.7,.2,1)">
+          <div style="display:flex;justify-content:center;padding:10px 0 4px"><span style="width:36px;height:4px;border-radius:2px;background:#23262e"></span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 20px 16px;border-bottom:1px solid #1a1d24"><div style="font-size:16px;font-weight:600">Withdraw</div><div onClick="{{ closeModal }}" style="cursor:pointer;color:#8b909a;font-size:20px">×</div></div>
+          <sc-if value="{{ wdForm }}" hint-placeholder-val="{{ true }}">
+            <div style="padding:18px 20px 28px">
+              <div style="font-size:12px;color:#8b909a;margin-bottom:8px">Asset</div>
+              <div style="display:flex;gap:6px;background:#0e1014;border:1px solid #1c1f26;border-radius:11px;padding:4px;margin-bottom:16px">
+                <sc-for list="{{ wdAssetTabs }}" as="t" hint-placeholder-count="3"><div onClick="{{ t.pick }}" style="flex:1;text-align:center;padding:9px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;color:{{ t.col }};background:{{ t.bg }}">{{ t.name }}</div></sc-for>
+              </div>
+              <div style="font-size:12px;color:#8b909a;margin-bottom:8px">Destination address</div>
+              <input placeholder="Paste {{ wdAsset }} address" class="mono" style="width:100%;background:#0e1014;border:1px solid #1c1f26;border-radius:11px;padding:12px 14px;color:#fff;font-size:12.5px;margin-bottom:16px" />
+              <div style="font-size:12px;color:#8b909a;margin-bottom:8px">Amount</div>
+              <div style="display:flex;align-items:center;background:#0e1014;border:1px solid #1c1f26;border-radius:11px;padding:0 14px;margin-bottom:8px"><input placeholder="0.00" class="mono" style="flex:1;background:transparent;border:none;color:#fff;padding:12px 0;font-size:14px;min-width:0" /><span style="font-size:12px;color:var(--accent,#e6007a);font-weight:600;cursor:pointer">MAX</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:#8b909a;margin-bottom:18px"><span>Available</span><span class="mono" style="color:#cfd2d8">{{ wdAvail }}</span></div>
+              <button onClick="{{ wdSubmit }}" style="width:100%;background:var(--accent,#e6007a);border:none;color:#fff;padding:13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer">Withdraw {{ wdAsset }}</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ wdDone }}" hint-placeholder-val="{{ false }}"><div style="padding:36px 30px;text-align:center"><div style="width:58px;height:58px;border-radius:50%;background:#f08205;display:grid;place-items:center;font-size:26px;margin:0 auto 16px;color:#fff">↑</div><div style="font-size:19px;font-weight:600">Withdrawal submitted</div><div style="color:#8b909a;font-size:13.5px;margin:8px 0 22px;line-height:1.5">Processing on-chain. Track it under Transactions.</div><button onClick="{{ wdFinish }}" style="width:100%;background:var(--accent,#e6007a);border:none;color:#fff;padding:13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer">Done</button></div></sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ===== SWAP SHEET ===== -->
+    <sc-if value="{{ showSwap }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closeModal }}" style="position:absolute;inset:0;z-index:60;background:rgba(4,5,7,.72);display:flex;align-items:flex-end;animation:scrim .2s">
+        <div onClick="{{ stop }}" style="width:100%;max-height:90%;background:#0d0f14;border-top:1px solid #22262f;border-radius:22px 22px 0 0;overflow-y:auto;animation:sheetUp .3s cubic-bezier(.2,.7,.2,1)">
+          <div style="display:flex;justify-content:center;padding:10px 0 4px"><span style="width:36px;height:4px;border-radius:2px;background:#23262e"></span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 20px 16px;border-bottom:1px solid #1a1d24"><div style="font-size:16px;font-weight:600">Buy PDEX</div><div onClick="{{ closeModal }}" style="cursor:pointer;color:#8b909a;font-size:20px">×</div></div>
+          <sc-if value="{{ swapForm }}" hint-placeholder-val="{{ true }}">
+            <div style="padding:18px 20px 28px">
+              <div style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--accent,#e6007a);font-weight:600;background:#e6007a14;border:1px solid #e6007a33;border-radius:999px;padding:5px 11px;margin-bottom:16px">⚡ Powered by Hyperbridge</div>
+              <div style="background:#0e1014;border:1px solid #1c1f26;border-radius:13px;padding:14px;margin-bottom:6px">
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#6b7078;margin-bottom:8px"><span>You pay</span><span>Balance: 250 USDC</span></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><input value="{{ swapPay }}" onInput="{{ swapPayInput }}" class="mono" style="background:transparent;border:none;color:#fff;font-size:24px;font-weight:600;width:60%;min-width:0" /><div style="display:flex;align-items:center;gap:7px;background:#16181d;border:1px solid #262a33;border-radius:999px;padding:7px 13px;font-weight:600;font-size:13.5px"><span style="width:18px;height:18px;border-radius:50%;background:#2775ca;display:inline-grid;place-items:center;font-size:9px">U</span>USDC</div></div>
+              </div>
+              <div style="text-align:center;margin:-13px 0;position:relative;z-index:1"><div style="width:34px;height:34px;border-radius:10px;background:#16181d;border:1px solid #262a33;display:inline-grid;place-items:center;color:var(--accent,#e6007a);font-size:15px">↓</div></div>
+              <div style="background:#0e1014;border:1px solid #1c1f26;border-radius:13px;padding:14px;margin-top:6px">
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#6b7078;margin-bottom:8px"><span>You receive (est.)</span><span>1 PDEX ≈ 2.842 USDC</span></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="mono" style="font-size:24px;font-weight:600">{{ swapOut }}</div><div style="display:flex;align-items:center;gap:7px;background:#16181d;border:1px solid #262a33;border-radius:999px;padding:7px 13px;font-weight:600;font-size:13.5px"><span style="width:18px;height:18px;border-radius:50%;background:#e6007a;display:inline-grid;place-items:center;font-size:9px">P</span>PDEX</div></div>
+              </div>
+              <div style="margin:16px 0 18px;display:flex;flex-direction:column;gap:10px;font-size:12.5px">
+                <div style="display:flex;justify-content:space-between"><span style="color:#8b909a">Source chain</span><span>Ethereum</span></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:#8b909a">Route</span><span>Hyperbridge → Polkadex</span></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:#8b909a">Est. time</span><span>~45s</span></div>
+              </div>
+              <button onClick="{{ swapReview }}" style="width:100%;background:var(--accent,#e6007a);border:none;color:#fff;padding:13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer">Review swap</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ swapConfirm }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:20px">
+              <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px">
+                <div style="display:flex;justify-content:space-between;font-size:13.5px"><span style="color:#8b909a">You pay</span><span class="mono">{{ swapPay }} USDC</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:13.5px"><span style="color:#8b909a">You receive</span><span class="mono">{{ swapOut }} PDEX</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:13.5px"><span style="color:#8b909a">Bridge fee</span><span class="mono">~0.12 USDC</span></div>
+              </div>
+              <div style="display:flex;gap:10px"><button onClick="{{ swapBack }}" style="flex:1;background:#181a20;border:1px solid #2a2e37;color:#fff;padding:13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer">← Back</button><button onClick="{{ swapDoSwap }}" style="flex:1;background:var(--accent,#e6007a);border:none;color:#fff;padding:13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer">Confirm swap</button></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ swapPending }}" hint-placeholder-val="{{ false }}"><div style="padding:46px 30px;text-align:center"><div style="width:46px;height:46px;border-radius:50%;border:3px solid #1c1f26;border-top-color:var(--accent,#e6007a);margin:0 auto 22px;animation:spin .9s linear infinite"></div><div style="font-size:16px;font-weight:600">Bridging &amp; swapping…</div><div style="color:#8b909a;font-size:13px;margin-top:8px">Routing via Hyperbridge to Polkadex</div></div></sc-if>
+          <sc-if value="{{ swapDone }}" hint-placeholder-val="{{ false }}"><div style="padding:36px 30px;text-align:center"><div style="width:58px;height:58px;border-radius:50%;background:#02b671;display:grid;place-items:center;font-size:28px;margin:0 auto 16px;color:#fff">✓</div><div class="mono" style="font-size:20px;font-weight:600">{{ swapOut }} PDEX</div><div style="color:#8b909a;font-size:13.5px;margin:8px 0 22px;line-height:1.5">In your account and ready to trade — no CEX.</div><button onClick="{{ swapFinish }}" style="width:100%;background:var(--accent,#e6007a);border:none;color:#fff;padding:13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer">Done</button></div></sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ===== SETTINGS SHEET ===== -->
+    <sc-if value="{{ showSettings }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closeModal }}" style="position:absolute;inset:0;z-index:60;background:rgba(4,5,7,.72);display:flex;align-items:flex-end;animation:scrim .2s">
+        <div onClick="{{ stop }}" style="width:100%;max-height:92%;background:#0d0f14;border-top:1px solid #22262f;border-radius:22px 22px 0 0;overflow-y:auto;animation:sheetUp .3s cubic-bezier(.2,.7,.2,1)">
+          <div style="display:flex;justify-content:center;padding:10px 0 4px"><span style="width:36px;height:4px;border-radius:2px;background:#23262e"></span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 20px 16px;border-bottom:1px solid #1a1d24"><div style="font-size:16px;font-weight:600">Account</div><div onClick="{{ closeModal }}" style="cursor:pointer;color:#8b909a;font-size:20px">×</div></div>
+          <div style="padding:18px 20px 28px">
+            <div style="display:flex;align-items:center;gap:12px;background:#0e1014;border:1px solid #1c1f26;border-radius:13px;padding:14px;margin-bottom:20px"><div style="width:38px;height:38px;border-radius:11px;background:conic-gradient(from 140deg,#e6007a,#7916f3,#02b671,#e6007a)"></div><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">Account 1</div><div class="mono" style="font-size:12px;color:#6b7078">5Gw…3Xy</div></div><span style="font-size:11px;color:#02b671;background:#02b67114;border:1px solid #02b67133;padding:4px 9px;border-radius:999px;font-weight:600">Connected</span></div>
+            <div style="font-size:11px;color:#6b7078;text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin-bottom:8px">Preferences</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid #16181d"><span style="font-size:13.5px;font-weight:500">Up / Down colors</span><div style="display:flex;background:#0e1014;border:1px solid #1c1f26;border-radius:9px;padding:3px"><div onClick="{{ setGreenUp }}" style="padding:6px 11px;border-radius:6px;font-size:12px;cursor:pointer;color:{{ greenCol }};background:{{ greenBg }}">🟢 Up</div><div onClick="{{ setRedUp }}" style="padding:6px 11px;border-radius:6px;font-size:12px;cursor:pointer;color:{{ redCol }};background:{{ redBg }}">🔴 Up</div></div></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid #16181d"><span style="font-size:13.5px;font-weight:500">Appearance</span><div style="display:flex;background:#0e1014;border:1px solid #1c1f26;border-radius:9px;padding:3px"><div onClick="{{ setDark }}" style="padding:6px 11px;border-radius:6px;font-size:12px;cursor:pointer;color:{{ darkCol }};background:{{ darkBg }}">Dark</div><div onClick="{{ setDim }}" style="padding:6px 11px;border-radius:6px;font-size:12px;cursor:pointer;color:{{ dimCol }};background:{{ dimBg }}">Dim</div><div onClick="{{ setSystem }}" style="padding:6px 11px;border-radius:6px;font-size:12px;cursor:pointer;color:{{ sysCol }};background:{{ sysBg }}">System</div></div></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid #16181d"><span style="font-size:13.5px;font-weight:500">Language</span><span style="font-size:13px;color:#8b909a">English ▾</span></div>
+            <div style="font-size:11px;color:#6b7078;text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin:20px 0 8px">Advanced · Trading key</div>
+            <div style="display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid #16181d;cursor:pointer"><span style="font-size:15px">🔑</span><div style="flex:1"><div style="font-size:13px;font-weight:500">Backup seed phrase</div><div style="font-size:11px;color:#6b7078">Export your trading account</div></div><span style="color:#4b5058">›</span></div>
+            <div style="display:flex;align-items:center;gap:11px;padding:12px 0;cursor:pointer"><span style="font-size:15px">⚙️</span><div style="flex:1"><div style="font-size:13px;font-weight:500">Auto-route deposits</div><div style="font-size:11px;color:#6b7078">Skip manual funding→trading transfer</div></div><span style="color:#02b671;font-size:12px;font-weight:600">On</span></div>
+            <button onClick="{{ disconnect }}" style="width:100%;margin-top:20px;background:#eb57571a;border:1px solid #eb575740;color:#eb5757;padding:12px;border-radius:11px;font-size:13.5px;font-weight:600;cursor:pointer">Disconnect</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ===== CONNECT SHEET ===== -->
+    <sc-if value="{{ showConnect }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closeModal }}" style="position:absolute;inset:0;z-index:60;background:rgba(4,5,7,.72);display:flex;align-items:flex-end;animation:scrim .2s">
+        <div onClick="{{ stop }}" style="width:100%;max-height:92%;background:#0d0f14;border-top:1px solid #22262f;border-radius:22px 22px 0 0;overflow-y:auto;animation:sheetUp .3s cubic-bezier(.2,.7,.2,1)">
+          <div style="display:flex;justify-content:center;padding:10px 0 4px"><span style="width:36px;height:4px;border-radius:2px;background:#23262e"></span></div>
+          <sc-if value="{{ obIntro }}" hint-placeholder-val="{{ true }}">
+            <div style="padding:24px 26px 30px;text-align:center">
+              <div style="width:58px;height:58px;border-radius:18px;margin:0 auto 18px;background:linear-gradient(135deg,#e6007a,#ff4fa8);display:grid;place-items:center;font-size:26px;box-shadow:0 10px 30px #e6007a44">⚡</div>
+              <div style="font-size:21px;font-weight:600;letter-spacing:-.02em">Start trading in seconds</div>
+              <div style="color:#8b909a;font-size:13.5px;margin:10px 0 24px;line-height:1.55">Connect a wallet — that's all. Your trading account is created and secured automatically.</div>
+              <button onClick="{{ obToWallet }}" style="width:100%;background:var(--accent,#e6007a);border:none;color:#fff;padding:14px;border-radius:13px;font-size:14.5px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px #e6007a44">Connect Wallet</button>
+              <div style="margin-top:14px;font-size:12.5px;color:#8b909a">Import or recover an account ▾</div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ obWalletStep }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:8px 24px 30px">
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><div onClick="{{ obToIntro }}" style="cursor:pointer;color:#8b909a;font-size:18px">‹</div><div style="font-size:17px;font-weight:600">Choose a wallet</div></div>
+              <div style="color:#8b909a;font-size:13px;margin-bottom:16px;padding-left:14px">Select a Polkadot extension</div>
+              <div style="display:flex;flex-direction:column;gap:9px">
+                <sc-for list="{{ wallets }}" as="w" hint-placeholder-count="4"><div onClick="{{ w.pick }}" style="display:flex;align-items:center;gap:13px;padding:13px 14px;border:1px solid #23262e;border-radius:13px;background:#101216;cursor:pointer"><div style="width:34px;height:34px;border-radius:10px;background:{{ w.bg }};display:grid;place-items:center;font-size:17px">{{ w.icon }}</div><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">{{ w.name }}</div><div style="font-size:11.5px;color:#6b7078">{{ w.note }}</div></div><span style="color:#4b5058">›</span></div></sc-for>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ obAccountStep }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:8px 24px 30px">
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><div onClick="{{ obToWallet }}" style="cursor:pointer;color:#8b909a;font-size:18px">‹</div><div style="font-size:17px;font-weight:600">Select account</div></div>
+              <div style="color:#8b909a;font-size:13px;margin-bottom:16px;padding-left:14px">{{ obWalletName }}</div>
+              <div style="display:flex;flex-direction:column;gap:9px">
+                <div onClick="{{ obSetup }}" style="display:flex;align-items:center;gap:13px;padding:13px 14px;border:1px solid #23262e;border-radius:13px;background:#101216;cursor:pointer"><div style="width:34px;height:34px;border-radius:10px;background:conic-gradient(from 140deg,#e6007a,#7916f3,#02b671,#e6007a)"></div><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">Account 1</div><div class="mono" style="font-size:11.5px;color:#6b7078">5Gw…3Xy</div></div><span style="color:#4b5058">›</span></div>
+                <div onClick="{{ obSetup }}" style="display:flex;align-items:center;gap:13px;padding:13px 14px;border:1px solid #23262e;border-radius:13px;background:#101216;cursor:pointer"><div style="width:34px;height:34px;border-radius:10px;background:conic-gradient(from 40deg,#2775ca,#02b671,#e6007a,#2775ca)"></div><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">Account 2</div><div class="mono" style="font-size:11.5px;color:#6b7078">5Df…9Qa</div></div><span style="color:#4b5058">›</span></div>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ obSetupStep }}" hint-placeholder-val="{{ false }}"><div style="padding:46px 30px;text-align:center"><div style="width:46px;height:46px;border-radius:50%;border:3px solid #1c1f26;border-top-color:var(--accent,#e6007a);margin:0 auto 22px;animation:spin .9s linear infinite"></div><div style="font-size:17px;font-weight:600">Setting up your trading account</div><div style="color:#8b909a;font-size:13px;margin-top:8px;line-height:1.5">Generating a secure signing key. No action needed.</div></div></sc-if>
+          <sc-if value="{{ obDoneStep }}" hint-placeholder-val="{{ false }}"><div style="padding:36px 30px 30px;text-align:center"><div style="width:60px;height:60px;border-radius:50%;background:#02b671;display:grid;place-items:center;font-size:30px;margin:0 auto 18px;color:#fff">✓</div><div style="font-size:20px;font-weight:600;letter-spacing:-.02em">You're ready to trade</div><div style="color:#8b909a;font-size:13.5px;margin:9px 0 24px;line-height:1.55">Your account and trading key are set up. Add funds to place your first order.</div><div style="display:flex;gap:10px"><button onClick="{{ obFinishDeposit }}" style="flex:1;background:var(--accent,#e6007a);border:none;color:#fff;padding:13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer">Deposit funds</button><button onClick="{{ obFinishTrade }}" style="flex:1;background:#181a20;border:1px solid #2a2e37;color:#fff;padding:13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer">Explore</button></div></div></sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- toast -->
+    <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:90;background:#15171d;border:1px solid #2a2e37;border-radius:12px;padding:11px 16px;font-size:12.5px;font-weight:500;box-shadow:0 16px 40px rgba(0,0,0,.5);display:flex;align-items:center;gap:9px;white-space:nowrap"><span style="color:#02b671">●</span>{{ toast }}</div>
+    </sc-if>
+  </div>
+</x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:450,&quot;height&quot;:920},&quot;accent&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#e6007a&quot;,&quot;options&quot;:[&quot;#e6007a&quot;,&quot;#7916f3&quot;,&quot;#02b671&quot;,&quot;#f08205&quot;],&quot;tsType&quot;:&quot;string&quot;},&quot;startFunded&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;upIsGreen&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  state = {
+    connected: false, funded: false, route: 'portfolio', modal: null, toast: '',
+    ob: 'intro', obWallet: 'Talisman',
+    dep: 'form', depAsset: 'USDC', depNet: 'Ethereum',
+    depSrcKind: 'evm', depSrcWallet: 'MetaMask', depTokenIdx: 0, depAmount: '',
+    wd: 'form', wdAsset: 'PDEX',
+    swapStep: 'form', swapPay: 100,
+    upGreen: true, appearance: 'dark',
+    side: 'buy', otype: 'limit',
+    histFilter: 'All',
+  };
+
+  componentDidMount() {
+    if (this.props.upIsGreen === false) this.setState({ upGreen: false });
+    if (this.props.startFunded) this.setState({ connected: true, funded: true });
+    this.applyTheme();
+    if (window.matchMedia) {
+      this._mq = window.matchMedia('(prefers-color-scheme: light)');
+      this._mqHandler = () => { if (this.state.appearance === 'system') { this.applyTheme(); this.forceUpdate(); } };
+      this._mq.addEventListener('change', this._mqHandler);
+    }
+  }
+  componentWillUnmount() { if (this._mq && this._mqHandler) this._mq.removeEventListener('change', this._mqHandler); }
+  componentDidUpdate() { this.applyTheme(); }
+
+  resolveLight() {
+    if (this.state.appearance === 'system') return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+    return false;
+  }
+  applyTheme() {
+    const r = document.documentElement;
+    const accent = this.props.accent || '#e6007a';
+    r.style.setProperty('--accent', accent);
+    r.style.setProperty('--up', this.state.upGreen ? '#02b671' : '#eb5757');
+    r.style.setProperty('--down', this.state.upGreen ? '#eb5757' : '#02b671');
+    if (this.rootEl) {
+      const light = this.resolveLight();
+      this.rootEl.style.background = light ? '#f3f4f7' : (this.state.appearance === 'dim' ? '#0b0d12' : '#060709');
+      this.rootEl.style.color = light ? '#15171c' : '#fff';
+    }
+  }
+  flash(msg) { this.setState({ toast: msg }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: '' }), 2000); }
+  navColor(r) { return this.state.route === r ? '#fff' : '#8b909a'; }
+
+  renderVals() {
+    const s = this.state;
+    const up = s.upGreen;
+    const upHex = up ? '#02b671' : '#eb5757';
+    const downHex = up ? '#eb5757' : '#02b671';
+
+    const assets = s.funded ? [
+      { sym: 'P', name: 'Polkadex', ticker: 'PDEX', bal: '1,250.00', usd: '$3,552.50', color: '#e6007a' },
+      { sym: 'U', name: 'USD Coin', ticker: 'USDC', bal: '3,420.55', usd: '$3,420.55', color: '#2775ca' },
+      { sym: 'D', name: 'Polkadot', ticker: 'DOT', bal: '85.20', usd: '$1,789.20', color: '#7916f3' },
+    ] : [
+      { sym: 'P', name: 'Polkadex', ticker: 'PDEX', bal: '0.00', usd: '$0.00', color: '#e6007a' },
+      { sym: 'U', name: 'USD Coin', ticker: 'USDC', bal: '0.00', usd: '$0.00', color: '#2775ca' },
+      { sym: 'D', name: 'Polkadot', ticker: 'DOT', bal: '0.00', usd: '$0.00', color: '#7916f3' },
+    ];
+
+    const wallets = [
+      { name: 'Talisman', note: 'Browser extension', icon: '🦋', bg: '#1a1410' },
+      { name: 'Polkadot.js', note: 'Browser extension', icon: '🟠', bg: '#1a1014' },
+      { name: 'SubWallet', note: 'Browser extension', icon: '🟣', bg: '#140f1a' },
+      { name: 'Nova Wallet', note: 'Mobile · WalletConnect', icon: '✦', bg: '#0f1416' },
+    ].map(w => ({ ...w, pick: () => this.setState({ ob: 'account', obWallet: w.name }) }));
+
+    const asksRaw = [[2.857,890],[2.852,1240],[2.848,430],[2.845,1580],[2.843,760]];
+    const bidsRaw = [[2.841,920],[2.839,1340],[2.836,610],[2.833,1720],[2.829,480]];
+    const maxSz = 1720;
+    const asksTop = asksRaw.map(([p,sz]) => ({ price: p.toFixed(3), size: sz.toLocaleString(), width: Math.round(sz/maxSz*100) + '%', col: downHex }));
+    const bidsTop = bidsRaw.map(([p,sz]) => ({ price: p.toFixed(3), size: sz.toLocaleString(), width: Math.round(sz/maxSz*100) + '%', col: upHex }));
+    const candleH = [44,52,48,60,57,66,62,71,68,63,72,78,74,82,79,73,68,75,81,88,84,79,86,92,88,83,90,85,80,87,94,90,85,92,88,95,91,86,93,89];
+    const candles = candleH.map((h, i) => {
+      const prev = i === 0 ? h - 2 : candleH[i - 1];
+      const upC = h >= prev;
+      return { body: Math.max(8, Math.abs(h - prev) + 10) + '%', wick: (h * 0.5 + 8) + '%', col: upC ? upHex : downHex };
+    });
+
+    const depNets = { USDC: ['Ethereum', 'Arbitrum', 'Base'], USDT: ['Ethereum', 'Arbitrum'], DOT: ['Polkadot'], PDEX: ['Polkadex'] };
+    const depAddr = { USDC: '0x7a3F9bC2e41D8aE6cFb09D2c5e8A1f7B4d63E0aC', USDT: '0x1c9E4dA2f88B3eF07aD6c2b51E9fA3478Dc02BbE', DOT: '15oF4uVJwmo4TdGW7VfQxNLavjCXviqxT9S1MgGjMiMFHgZ', PDEX: '5Gwzabc7VfQxNLavjCXviqxT9S1MgGjMiMF3Xy' };
+    const qr = (seed) => {
+      let cells = ''; const sz = 7;
+      for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) {
+        const finder = (a, b) => x >= a && x < a + 7 && y >= b && y < b + 7;
+        const inF = finder(0, 0) || finder(14, 0) || finder(0, 14);
+        let on;
+        if (inF) { const lx = x % 14 < 7 ? x % 14 : x - 14, ly = y < 7 ? y : y - 14; on = lx === 0 || lx === 6 || ly === 0 || ly === 6 || (lx >= 2 && lx <= 4 && ly >= 2 && ly <= 4); }
+        else { on = ((x * 13 + y * 7 + seed * 17 + x * y) % 3) === 0; }
+        if (on) cells += '<rect x="' + (x * sz) + '" y="' + (y * sz) + '" width="' + sz + '" height="' + sz + '"/>';
+      }
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="147" height="147"><rect width="147" height="147" fill="#fff"/><g fill="#0a0b0f">' + cells + '</g></svg>');
+    };
+    const depSeed = { USDC: 3, USDT: 5, DOT: 7, PDEX: 9 };
+    const qrEl = (seed) => {
+      const N = 21, cell = 6, size = N * cell, els = [];
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const finder = (a, b) => x >= a && x < a + 7 && y >= b && y < b + 7;
+        const inF = finder(0, 0) || finder(14, 0) || finder(0, 14);
+        let on;
+        if (inF) { const lx = x % 14 < 7 ? x % 14 : x - 14, ly = y < 7 ? y : y - 14; on = lx === 0 || lx === 6 || ly === 0 || ly === 6 || (lx >= 2 && lx <= 4 && ly >= 2 && ly <= 4); }
+        else { on = ((x * 13 + y * 7 + seed * 17 + x * y) % 3) === 0; }
+        if (on) els.push(React.createElement("rect", { key: x + "_" + y, x: x * cell, y: y * cell, width: cell, height: cell, fill: "#0a0b0f" }));
+      }
+      return React.createElement("svg", { width: 138, height: 138, viewBox: "0 0 " + size + " " + size, style: { display: "block" } }, els);
+    };
+
+    const evmWalletsMeta = [
+      { name: 'MetaMask', note: 'Most-used EVM wallet', icon: '🦊', iconBg: '#2a1c08', addr: '0x9f4C…b2aC' },
+      { name: 'Rabby', note: 'Browser extension', icon: '🐰', iconBg: '#0f1620', addr: '0x9f4C…b2aC' },
+      { name: 'Coinbase Wallet', note: 'Mobile · extension', icon: '🔵', iconBg: '#0a1226', addr: '0x9f4C…b2aC' },
+      { name: 'WalletConnect', note: 'Scan with any mobile wallet', icon: '🔗', iconBg: '#0a1626', addr: '0x9f4C…b2aC' },
+    ];
+    const dotWalletsMeta = [
+      { name: 'Talisman', note: 'Browser extension', icon: '🦋', iconBg: '#1a1410', addr: '5Gw…3Xy' },
+      { name: 'SubWallet', note: 'Browser extension', icon: '🟣', iconBg: '#140f1a', addr: '5Gw…3Xy' },
+      { name: 'Polkadot.js', note: 'Browser extension', icon: '🟠', iconBg: '#1a1014', addr: '5Gw…3Xy' },
+      { name: 'Nova Wallet', note: 'Mobile · WalletConnect', icon: '✦', iconBg: '#0f1416', addr: '5Gw…3Xy' },
+    ];
+    const tokensByKind = {
+      evm: [
+        { sym: 'USDC', name: 'USD Coin', chain: 'Arbitrum', bal: '1,240.00', color: '#2775ca', glyph: '$' },
+        { sym: 'USDT', name: 'Tether USD', chain: 'Ethereum', bal: '860.00', color: '#26a17b', glyph: '₮' },
+        { sym: 'ETH', name: 'Ethereum', chain: 'Base', bal: '0.84', color: '#627eea', glyph: 'Ξ' },
+        { sym: 'WBTC', name: 'Wrapped Bitcoin', chain: 'Ethereum', bal: '0.085', color: '#f7931a', glyph: '₿' },
+      ],
+      dot: [ { sym: 'DOT', name: 'Polkadot', chain: 'Polkadot', bal: '120.50', color: '#7916f3', glyph: '●' } ],
+    };
+    const depTokensRaw = tokensByKind[s.depSrcKind] || tokensByKind.evm;
+    const depTokIdx = Math.min(s.depTokenIdx, depTokensRaw.length - 1);
+    const depTok = depTokensRaw[depTokIdx];
+    const depSrcMeta = (s.depSrcKind === 'evm' ? evmWalletsMeta : dotWalletsMeta).find(w => w.name === s.depSrcWallet) || (s.depSrcKind === 'evm' ? evmWalletsMeta[0] : dotWalletsMeta[0]);
+    const depRoute = depTok.chain + ' → Hyperbridge → Polkadex';
+    const depAmtNum = parseFloat((s.depAmount || '').toString().replace(/,/g, ''));
+    const depCanGo = depAmtNum > 0;
+
+    const rate = 2.842;
+    const swapOut = (s.swapPay / rate);
+
+    const allHist = [
+      { type: 'Deposit', asset: 'USDC', net: 'Ethereum · Hyperbridge', amount: '+2,000.00', col: upHex, status: 'Completed', sc: '#02b671', time: 'Today, 12:02' },
+      { type: 'Swap', asset: 'USDC → PDEX', net: 'Hyperbridge', amount: '+703.0 PDEX', col: upHex, status: 'Completed', sc: '#02b671', time: 'Today, 11:40' },
+      { type: 'Trade', asset: 'PDEX/USDC', net: 'Buy · Limit', amount: '+500.0 PDEX', col: upHex, status: 'Filled', sc: '#02b671', time: 'Yesterday, 18:21' },
+      { type: 'Withdraw', asset: 'DOT', net: 'Polkadot', amount: '−15.00', col: downHex, status: 'Processing', sc: '#f08205', time: 'Yesterday, 09:15' },
+      { type: 'Deposit', asset: 'DOT', net: 'Polkadot', amount: '+100.00', col: upHex, status: 'Completed', sc: '#02b671', time: 'Jun 24, 14:30' },
+      { type: 'Trade', asset: 'DOT/USDC', net: 'Sell · Market', amount: '−12.0 DOT', col: downHex, status: 'Filled', sc: '#02b671', time: 'Jun 23, 16:48' },
+    ];
+    const histIcon = { Deposit: '↓', Withdraw: '↑', Swap: '⤢', Trade: '⇅' };
+    const hist = (s.histFilter === 'All' ? allHist : allHist.filter(h => h.type === s.histFilter.replace(/s$/, ''))).map(h => ({ ...h, icon: histIcon[h.type] || '•' }));
+    const histFilters = ['All', 'Deposits', 'Withdrawals', 'Swaps', 'Trades'].map(f => ({ label: f, col: s.histFilter === f ? '#fff' : '#8b909a', bg: s.histFilter === f ? '#16181d' : 'transparent', pick: () => this.setState({ histFilter: f }) }));
+
+    return {
+      rootRef: (el) => { if (el) { this.rootEl = el; this.applyTheme(); } },
+      isDark: !this.resolveLight(),
+      connected: s.connected, notConnected: !s.connected,
+      isFunded: s.funded, notFunded: !s.funded,
+
+      isPortfolio: s.route === 'portfolio', isTrade: s.route === 'trade', isHistory: s.route === 'history',
+      goPortfolio: () => this.setState({ route: 'portfolio', modal: null }),
+      goTrade: () => this.setState({ route: 'trade', modal: null }),
+      goHistory: () => this.setState({ route: 'history', modal: null }),
+      navPortfolioColor: this.navColor('portfolio'), navTradeColor: this.navColor('trade'), navHistoryColor: this.navColor('history'),
+
+      totalUsd: s.funded ? '8,762.25' : '0.00',
+      pnlColor: s.funded ? upHex : '#6b7078',
+      pnlText: s.funded ? '+$142.80  (+1.66%)' : '—',
+      assets, wallets,
+
+      showConnect: s.modal === 'connect',
+      openConnect: () => this.setState({ modal: 'connect', ob: 'intro' }),
+      closeModal: () => this.setState({ modal: null }),
+      stop: (e) => { if (e && e.stopPropagation) e.stopPropagation(); },
+      openDeposit: () => this.setState({ modal: 'deposit', dep: 'form' }),
+      openWithdraw: () => this.setState({ modal: 'withdraw', wd: 'form' }),
+      openSwap: () => this.setState({ modal: 'swap', swapStep: 'form' }),
+      openSettings: () => this.setState({ modal: 'settings' }),
+
+      obIntro: s.modal === 'connect' && s.ob === 'intro',
+      obWalletStep: s.modal === 'connect' && s.ob === 'wallet',
+      obAccountStep: s.modal === 'connect' && s.ob === 'account',
+      obSetupStep: s.modal === 'connect' && s.ob === 'setup',
+      obDoneStep: s.modal === 'connect' && s.ob === 'done',
+      obWalletName: s.obWallet,
+      obToIntro: () => this.setState({ ob: 'intro' }),
+      obToWallet: () => this.setState({ ob: 'wallet' }),
+      obSetup: () => { this.setState({ ob: 'setup' }); setTimeout(() => this.setState({ ob: 'done', connected: true }), 1700); this.flash('Trading account created automatically'); },
+      obFinishDeposit: () => this.setState({ modal: 'deposit', dep: 'form' }),
+      obFinishTrade: () => this.setState({ modal: null, route: 'trade' }),
+      toast: s.toast,
+
+      candles, asksTop, bidsTop,
+      availLabel: s.funded ? (s.side === 'buy' ? '3,420.55 USDC' : '1,250.00 PDEX') : '0.00',
+      lastPrice: '2.842', lastCol: upHex, spread: '0.07%', chg24: '+3.24%', chgCol: upHex,
+      setBuy: () => this.setState({ side: 'buy' }), setSell: () => this.setState({ side: 'sell' }),
+      setLimit: () => this.setState({ otype: 'limit' }), setMarket: () => this.setState({ otype: 'market' }),
+      buyBtnBg: s.side === 'buy' ? upHex : downHex,
+      buySideColor: s.side === 'buy' ? '#fff' : '#8b909a', buySideBg: s.side === 'buy' ? upHex : 'transparent',
+      sellSideColor: s.side === 'sell' ? '#fff' : '#8b909a', sellSideBg: s.side === 'sell' ? downHex : 'transparent',
+      limitColor: s.otype === 'limit' ? '#fff' : '#8b909a', limitBg: s.otype === 'limit' ? '#16181d' : 'transparent',
+      marketColor: s.otype === 'market' ? '#fff' : '#8b909a', marketBg: s.otype === 'market' ? '#16181d' : 'transparent',
+      orderCta: (s.side === 'buy' ? 'Buy' : 'Sell') + ' PDEX',
+      placeOrder: () => { this.flash('Order placed — signed silently, no pop-up'); },
+      tradeConnect: () => this.setState({ modal: 'connect', ob: 'intro' }),
+
+      showDeposit: s.modal === 'deposit',
+      depForm: s.dep === 'form', depSrcPick: s.dep === 'srcpick', depAddrStep: s.dep === 'address', depPending: s.dep === 'pending', depDone: s.dep === 'done',
+      depSrcWallet: depSrcMeta.name, depSrcAddr: depSrcMeta.addr, depSrcIcon: depSrcMeta.icon, depSrcBg: depSrcMeta.iconBg, depSrcKindLabel: s.depSrcKind === 'evm' ? 'EVM' : 'Polkadot',
+      depPickSrc: () => this.setState({ dep: 'srcpick' }),
+      evmWalletList: evmWalletsMeta.map(w => ({ ...w, bd: (s.depSrcKind === 'evm' && w.name === s.depSrcWallet) ? 'var(--accent,#e6007a)' : '#23262e', bg: (s.depSrcKind === 'evm' && w.name === s.depSrcWallet) ? '#16181d' : '#101216', pick: () => this.setState({ depSrcKind: 'evm', depSrcWallet: w.name, depTokenIdx: 0, depAmount: '', dep: 'form' }) })),
+      dotWalletList: dotWalletsMeta.map(w => ({ ...w, bd: (s.depSrcKind === 'dot' && w.name === s.depSrcWallet) ? 'var(--accent,#e6007a)' : '#23262e', bg: (s.depSrcKind === 'dot' && w.name === s.depSrcWallet) ? '#16181d' : '#101216', pick: () => this.setState({ depSrcKind: 'dot', depSrcWallet: w.name, depTokenIdx: 0, depAmount: '', dep: 'form' }) })),
+      depTokens: depTokensRaw.map((t, i) => ({ ...t, bd: i === depTokIdx ? 'var(--accent,#e6007a)' : '#1c1f26', bg: i === depTokIdx ? '#15171d' : '#0e1014', dot: i === depTokIdx ? 'var(--accent,#e6007a)' : '#3a3f49', dotFill: i === depTokIdx ? 'var(--accent,#e6007a)' : 'transparent', pick: () => this.setState({ depTokenIdx: i, depAmount: '' }) })),
+      depSym: depTok.sym, depBal: depTok.bal, depAmount: s.depAmount,
+      depAmtInput: (e) => this.setState({ depAmount: e.target.value }),
+      depMax: () => this.setState({ depAmount: depTok.bal }),
+      depRoute,
+      depCta: depCanGo ? ('Deposit ' + s.depAmount + ' ' + depTok.sym) : 'Enter an amount',
+      depBtnBg: depCanGo ? 'var(--accent,#e6007a)' : '#23262e',
+      depCreditLabel: this._depCredit || '',
+      depGo: () => { if (!depCanGo) return; this._depCredit = depAmtNum.toLocaleString() + ' ' + depTok.sym; this.setState({ dep: 'pending' }); setTimeout(() => this.setState({ dep: 'done', funded: true }), 1900); },
+      depUseAddr: () => this.setState({ dep: 'address' }),
+      depAsset: s.depAsset, depNet: s.depNet,
+      depAssetTabs: ['PDEX', 'USDC', 'USDT', 'DOT'].map(a => ({ name: a, col: a === s.depAsset ? '#fff' : '#8b909a', bg: a === s.depAsset ? '#16181d' : 'transparent', pick: () => this.setState({ depAsset: a, depNet: (depNets[a] || [])[0] }) })),
+      depAddr: depAddr[s.depAsset],
+      depQrEl: qrEl(depSeed[s.depAsset] || 1),
+      depSentIt: () => { this._depCredit = 'Your ' + s.depAsset + ' deposit'; this.setState({ dep: 'pending' }); setTimeout(() => this.setState({ dep: 'done', funded: true }), 1800); },
+      depBackForm: () => this.setState({ dep: 'form' }),
+      depFinish: () => this.setState({ modal: null, route: 'portfolio' }),
+      copyAddr: () => this.flash('Address copied to clipboard'),
+
+      showWithdraw: s.modal === 'withdraw',
+      wdForm: s.wd === 'form', wdDone: s.wd === 'done', wdAsset: s.wdAsset,
+      wdAssetTabs: ['PDEX', 'USDC', 'DOT'].map(a => ({ name: a, col: a === s.wdAsset ? '#fff' : '#8b909a', bg: a === s.wdAsset ? '#16181d' : 'transparent', pick: () => this.setState({ wdAsset: a }) })),
+      wdAvail: ({ PDEX: '1,250.00 PDEX', USDC: '3,420.55 USDC', DOT: '85.20 DOT' })[s.wdAsset],
+      wdSubmit: () => { this.setState({ wd: 'done' }); },
+      wdFinish: () => this.setState({ modal: null }),
+
+      showSwap: s.modal === 'swap',
+      swapForm: s.swapStep === 'form', swapConfirm: s.swapStep === 'confirm', swapPending: s.swapStep === 'pending', swapDone: s.swapStep === 'done',
+      swapPay: s.swapPay, swapOut: swapOut.toFixed(2),
+      swapPayInput: (e) => this.setState({ swapPay: parseFloat(e.target.value) || 0 }),
+      swapReview: () => this.setState({ swapStep: 'confirm' }),
+      swapBack: () => this.setState({ swapStep: 'form' }),
+      swapDoSwap: () => { this.setState({ swapStep: 'pending' }); setTimeout(() => this.setState({ swapStep: 'done', funded: true }), 1900); },
+      swapFinish: () => this.setState({ modal: null, route: 'portfolio' }),
+
+      showSettings: s.modal === 'settings',
+      setGreenUp: () => this.setState({ upGreen: true }), setRedUp: () => this.setState({ upGreen: false }),
+      greenCol: s.upGreen ? '#fff' : '#8b909a', greenBg: s.upGreen ? '#16181d' : 'transparent',
+      redCol: !s.upGreen ? '#fff' : '#8b909a', redBg: !s.upGreen ? '#16181d' : 'transparent',
+      setDark: () => this.setState({ appearance: 'dark' }), setDim: () => this.setState({ appearance: 'dim' }), setSystem: () => this.setState({ appearance: 'system' }),
+      darkCol: s.appearance === 'dark' ? '#fff' : '#8b909a', darkBg: s.appearance === 'dark' ? '#16181d' : 'transparent',
+      dimCol: s.appearance === 'dim' ? '#fff' : '#8b909a', dimBg: s.appearance === 'dim' ? '#16181d' : 'transparent',
+      sysCol: s.appearance === 'system' ? '#fff' : '#8b909a', sysBg: s.appearance === 'system' ? '#16181d' : 'transparent',
+      disconnect: () => this.setState({ connected: false, funded: false, modal: null, route: 'portfolio' }),
+
+      hist, histFilters, histEmpty: hist.length === 0,
+    };
+  }
+}
+</script>
+</body>
+</html>

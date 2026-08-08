@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #07080b; display:flex; justify-content:center; padding:24px 0; }
+  @keyframes dexipulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes dexispin { to { transform: rotate(360deg); } }
+  @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+  ::-webkit-scrollbar { width: 0; height: 0; display: none; }
+  input:focus { outline: none; }
+</style>
+</helmet>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ isDark }}" hint-size="402px,874px">
+  <div ref="{{ setRoot }}" style="--bg:#121212; --surface:#1e1e1e; --surface-2:#2a2a2a; --surface-3:#333333; --border:#333333; --text:#f5f7fa; --muted:#999999; --accent:#5B6CFF; --accent-soft:rgba(91,108,255,.14); --up:#2ebd85; --down:#fb7185; height:100%; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased; position:relative; overflow:hidden;">
+
+    <!-- ===== Header ===== -->
+    <header style="flex-shrink:0; padding:56px 16px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:1px solid var(--border); background:var(--bg); position:relative; z-index:5;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <svg width="22" height="22" viewBox="0 0 28 28" style="display:block;">
+          <rect x="2" y="16" width="6" height="10" rx="2" fill="var(--accent)" opacity="0.4"></rect>
+          <rect x="11" y="9" width="6" height="17" rx="2" fill="var(--accent)" opacity="0.7"></rect>
+          <rect x="20" y="2" width="6" height="24" rx="2" fill="var(--accent)"></rect>
+        </svg>
+        <span style="font-weight:700; font-size:16px; letter-spacing:-0.02em;">Dexi<span style="color:var(--accent);">Fi</span></span>
+      </div>
+      <sc-if value="{{ notConnected }}" hint-placeholder-val="{{ true }}">
+        <button onClick="{{ openConnect }}" style="padding:9px 16px; font-size:13px; font-weight:700; color:#fff; background:var(--accent); border:none; border-radius:9px; cursor:pointer; font-family:inherit;">Connect wallet</button>
+      </sc-if>
+      <sc-if value="{{ connected }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div style="display:flex; align-items:center; gap:6px; padding:6px 11px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border);">
+            <span style="font-size:10.5px; color:var(--muted);">Bal</span>
+            <span style="font-family:'IBM Plex Mono',monospace; font-size:12.5px; font-weight:600;">$4,324</span>
+          </div>
+          <div onClick="{{ toggleAcct }}" style="display:flex; align-items:center; gap:6px; padding:5px 9px 5px 6px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border); cursor:pointer;">
+            <span style="width:20px; height:20px; border-radius:50%; background:var(--accent);"></span>
+            <span style="color:var(--muted); font-size:11px;">▾</span>
+          </div>
+        </div>
+      </sc-if>
+    </header>
+
+    <!-- ===== Scroll area ===== -->
+    <div style="flex:1; overflow-y:auto; min-height:0;">
+
+      <!-- ===== TRADE ===== -->
+      <sc-if value="{{ isTrade }}" hint-placeholder-val="{{ true }}">
+        <div style="padding:14px 14px 28px; display:flex; flex-direction:column; gap:10px;">
+          <!-- market bar -->
+          <div style="display:flex; align-items:center; gap:14px; overflow-x:auto; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 14px;">
+            <div style="flex-shrink:0;">
+              <div style="display:flex; align-items:center; gap:6px;"><span style="font-size:15px; font-weight:700;">PDEX / USDT</span><span style="color:var(--muted); font-size:11px;">▾</span></div>
+              <span style="font-size:11px; color:var(--muted);">Polkadex</span>
+            </div>
+            <div style="flex-shrink:0;"><div style="font-family:'IBM Plex Mono',monospace; font-size:16px; font-weight:600; color:var(--up); line-height:1.1;">{{ lastPrice }}</div><span style="font-size:10.5px; color:var(--up);">+4.21%</span></div>
+            <div style="flex-shrink:0; display:flex; flex-direction:column;"><span style="font-size:10px; color:var(--muted); text-transform:uppercase;">24h High</span><span style="font-family:'IBM Plex Mono',monospace; font-size:12.5px;">2.9012</span></div>
+            <div style="flex-shrink:0; display:flex; flex-direction:column;"><span style="font-size:10px; color:var(--muted); text-transform:uppercase;">24h Low</span><span style="font-family:'IBM Plex Mono',monospace; font-size:12.5px;">2.7140</span></div>
+            <div style="flex-shrink:0; display:flex; flex-direction:column;"><span style="font-size:10px; color:var(--muted); text-transform:uppercase;">Vol</span><span style="font-family:'IBM Plex Mono',monospace; font-size:12.5px;">1.28M</span></div>
+          </div>
+
+          <!-- chart -->
+          <div style="height:210px; background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; position:relative;">
+            <div style="position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:6px; padding:9px 12px; z-index:2;">
+              <span style="padding:4px 9px; font-size:11px; font-weight:600; background:var(--surface-2); border-radius:6px;">1H</span>
+              <span style="padding:4px 9px; font-size:11px; color:var(--muted);">4H</span>
+              <span style="padding:4px 9px; font-size:11px; color:var(--muted);">1D</span>
+              <span style="margin-left:auto; display:flex; align-items:center; gap:5px; font-size:11px; color:var(--muted);"><span style="width:6px; height:6px; border-radius:50%; background:var(--up); animation:dexipulse 1.8s ease-in-out infinite;"></span>Live</span>
+            </div>
+            <div style="position:absolute; inset:0; padding-top:34px;">{{ chart }}</div>
+          </div>
+
+          <!-- order form -->
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; gap:6px; padding:4px; background:var(--surface-2); border-radius:10px;">
+              <button onClick="{{ onBuy }}" style="{{ buyTabStyle }}">Buy</button>
+              <button onClick="{{ onSell }}" style="{{ sellTabStyle }}">Sell</button>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <button onClick="{{ onLimit }}" style="{{ limitStyle }}">Limit</button>
+              <button onClick="{{ onMarket }}" style="{{ marketStyle }}">Market</button>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px;"><span style="color:var(--muted);">Available</span><span style="font-family:'IBM Plex Mono',monospace; font-weight:500;">{{ available }}</span></div>
+            <sc-if value="{{ isLimit }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                <span style="font-size:11px; color:var(--muted);">Price (USDT)</span>
+                <div style="display:flex; align-items:center; background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:0 12px;"><input value="{{ price }}" onInput="{{ onPrice }}" inputmode="decimal" style="flex:1; background:transparent; border:none; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:14px; font-weight:500; padding:12px 0; min-width:0;"><span style="font-size:12px; color:var(--muted);">USDT</span></div>
+              </div>
+            </sc-if>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <span style="font-size:11px; color:var(--muted);">Amount (PDEX)</span>
+              <div style="display:flex; align-items:center; background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:0 12px;"><input value="{{ amount }}" onInput="{{ onAmount }}" inputmode="decimal" placeholder="0.00" style="flex:1; background:transparent; border:none; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:14px; font-weight:500; padding:12px 0; min-width:0;"><span style="font-size:12px; color:var(--muted);">PDEX</span></div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <sc-for list="{{ pctBtns }}" as="p" hint-placeholder-count="4"><button onClick="{{ p.onClick }}" style="{{ p.style }}">{{ p.label }}</button></sc-for>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:7px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px;"><span style="color:var(--muted);">Order Value</span><span style="font-family:'IBM Plex Mono',monospace;">{{ total }}</span></div>
+              <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px;"><span style="color:var(--muted);">Est. Fee · 0.10%</span><span style="font-family:'IBM Plex Mono',monospace; color:var(--muted);">{{ fee }}</span></div>
+            </div>
+            <sc-if value="{{ connected }}" hint-placeholder-val="{{ false }}">
+              <button style="{{ submitStyle }}">{{ submitLabel }}</button>
+              <div style="display:flex; align-items:center; gap:6px; justify-content:center; font-size:11px; color:var(--muted);"><span style="width:5px; height:5px; border-radius:50%; background:var(--accent);"></span>Signed automatically · no wallet pop-up</div>
+            </sc-if>
+            <sc-if value="{{ notConnected }}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{ openConnect }}" style="width:100%; padding:13px; font-size:14px; font-weight:700; color:#fff; background:var(--accent); border:none; border-radius:9px; cursor:pointer; font-family:inherit;">Connect wallet to trade</button>
+            </sc-if>
+          </div>
+
+          <!-- order book / trades -->
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden;">
+            <div style="display:flex; align-items:center; gap:4px; padding:8px 10px; border-bottom:1px solid var(--border);">
+              <button onClick="{{ onBookBook }}" style="{{ bookBookStyle }}">Order Book</button>
+              <button onClick="{{ onBookTrades }}" style="{{ bookTradesStyle }}">Trades</button>
+            </div>
+            <sc-if value="{{ showBook }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex; flex-direction:column;">
+                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; padding:6px 12px; font-size:10px; color:var(--muted); text-transform:uppercase;"><span>Price</span><span style="text-align:right;">Size</span><span style="text-align:right;">Total</span></div>
+                <sc-for list="{{ asks }}" as="a" hint-placeholder-count="6">
+                  <div style="position:relative; display:grid; grid-template-columns:1fr 1fr 1fr; padding:1.5px 12px; font-size:11.5px; line-height:17px; font-family:'IBM Plex Mono',monospace;">
+                    <span style="position:absolute; top:0; bottom:0; right:0; width:{{ a.bar }}; background:rgba(251,113,133,0.10);"></span>
+                    <span style="position:relative; color:var(--down);">{{ a.price }}</span><span style="position:relative; text-align:right;">{{ a.size }}</span><span style="position:relative; text-align:right; color:var(--muted);">{{ a.total }}</span>
+                  </div>
+                </sc-for>
+                <div style="display:flex; align-items:center; gap:8px; padding:7px 12px; border-top:1px solid var(--border); border-bottom:1px solid var(--border);"><span style="font-family:'IBM Plex Mono',monospace; font-size:15px; font-weight:600; color:var(--up);">{{ lastPrice }}</span><span style="margin-left:auto; font-size:10.5px; color:var(--muted);">Spread 0.01%</span></div>
+                <sc-for list="{{ bids }}" as="b" hint-placeholder-count="6">
+                  <div style="position:relative; display:grid; grid-template-columns:1fr 1fr 1fr; padding:1.5px 12px; font-size:11.5px; line-height:17px; font-family:'IBM Plex Mono',monospace;">
+                    <span style="position:absolute; top:0; bottom:0; right:0; width:{{ b.bar }}; background:rgba(46,189,133,0.10);"></span>
+                    <span style="position:relative; color:var(--up);">{{ b.price }}</span><span style="position:relative; text-align:right;">{{ b.size }}</span><span style="position:relative; text-align:right; color:var(--muted);">{{ b.total }}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{ showTrades }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex; flex-direction:column;">
+                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; padding:6px 12px; font-size:10px; color:var(--muted); text-transform:uppercase;"><span>Price</span><span style="text-align:right;">Size</span><span style="text-align:right;">Time</span></div>
+                <sc-for list="{{ trades }}" as="t" hint-placeholder-count="12">
+                  <div style="display:grid; grid-template-columns:1fr 1fr 1fr; padding:2px 12px; font-size:11.5px; line-height:18px; font-family:'IBM Plex Mono',monospace;"><span style="color:{{ t.color }};">{{ t.price }}</span><span style="text-align:right;">{{ t.size }}</span><span style="text-align:right; color:var(--muted);">{{ t.time }}</span></div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+
+          <!-- open orders -->
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden;">
+            <div style="display:flex; align-items:center; gap:4px; padding:8px 10px; border-bottom:1px solid var(--border);">
+              <button onClick="{{ onPanelOpen }}" style="{{ tabOpenStyle }}">Open · 2</button>
+              <button onClick="{{ onPanelHistory }}" style="{{ tabHistStyle }}">History</button>
+              <button onClick="{{ onPanelBal }}" style="{{ tabBalStyle }}">Balances</button>
+            </div>
+            <sc-if value="{{ panelIsOpen }}" hint-placeholder-val="{{ true }}">
+              <sc-for list="{{ openOrders }}" as="o" hint-placeholder-count="2">
+                <div style="display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid rgba(255,255,255,0.04);">
+                  <span style="font-weight:600; color:{{ o.color }}; font-size:12.5px; width:34px;">{{ o.side }}</span>
+                  <div style="flex:1; min-width:0;"><div style="font-weight:500; font-size:12.5px;">{{ o.pair }}</div><div style="font-size:11px; color:var(--muted);">{{ o.type }} · filled {{ o.filled }}</div></div>
+                  <div style="text-align:right;"><div style="font-family:'IBM Plex Mono',monospace; font-size:12.5px;">{{ o.price }}</div><div style="font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted);">{{ o.amount }}</div></div>
+                  <span style="color:var(--muted); cursor:pointer; font-size:14px;">✕</span>
+                </div>
+              </sc-for>
+            </sc-if>
+            <sc-if value="{{ panelIsEmpty }}" hint-placeholder-val="{{ false }}">
+              <div style="padding:32px; text-align:center; color:var(--muted); font-size:12.5px;">{{ panelEmptyMsg }}</div>
+            </sc-if>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ===== MARKETS ===== -->
+      <sc-if value="{{ isMarkets }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:18px 16px 28px;">
+          <div style="font-size:20px; font-weight:700; letter-spacing:-0.02em; margin-bottom:14px;">Markets</div>
+          <div style="display:flex; align-items:center; gap:9px; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:0 13px; margin-bottom:12px;">
+            <span style="color:var(--muted);">⌕</span>
+            <input value="{{ mkSearch }}" onInput="{{ onMkSearch }}" placeholder="Search pair" style="flex:1; background:transparent; border:none; color:var(--text); font-size:13.5px; padding:11px 0; font-family:inherit;">
+          </div>
+          <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:12px;">
+            <sc-for list="{{ mkCats }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.onClick }}" style="{{ c.style }}">{{ c.label }}</button></sc-for>
+          </div>
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden;">
+            <sc-for list="{{ mkRows }}" as="m" hint-placeholder-count="8">
+              <div style="display:flex; align-items:center; gap:11px; padding:13px 14px; border-bottom:1px solid rgba(255,255,255,0.04);">
+                <span onClick="{{ m.onFav }}" style="cursor:pointer; font-size:14px; color:{{ m.favColor }};">★</span>
+                <span style="width:32px; height:32px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:11px; color:var(--accent); flex-shrink:0;">{{ m.tick }}</span>
+                <div style="flex:1; min-width:0;"><div style="font-weight:600; font-size:13.5px;">{{ m.pair }}</div><div style="font-size:11.5px; color:var(--muted);">{{ m.name }}</div></div>
+                <span style="display:flex; align-items:center;">{{ m.spark }}</span>
+                <div style="text-align:right; min-width:74px;"><div style="font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:13px;">{{ m.price }}</div><div style="font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:12px; color:{{ m.color }};">{{ m.chg }}</div></div>
+              </div>
+            </sc-for>
+            <sc-if value="{{ mkEmpty }}" hint-placeholder-val="{{ false }}"><div style="padding:40px; text-align:center; color:var(--muted); font-size:13px;">No pairs match your search.</div></sc-if>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ===== BRIDGE ===== -->
+      <sc-if value="{{ isBridge }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:18px 16px 28px;">
+          <div style="font-size:20px; font-weight:700; letter-spacing:-0.02em;">Bridge</div>
+          <div style="font-size:12.5px; color:var(--muted); margin:4px 0 16px;">Move assets across chains and land them ready to trade.</div>
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:18px;">
+            <div style="display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:600; color:var(--accent); background:var(--accent-soft); border:1px solid rgba(91,108,255,0.3); border-radius:999px; padding:5px 11px; margin-bottom:16px;">⚡ Cross-chain via Hyperbridge</div>
+            <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">From</div>
+            <div style="position:relative; margin-bottom:8px;">
+              <div onClick="{{ toggleBridgeChain }}" style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:13px; padding:12px 14px; cursor:pointer;">
+                <span style="width:30px; height:30px; border-radius:8px; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:700; color:var(--accent);">{{ bridgeChainCode }}</span>
+                <div style="flex:1; min-width:0;"><div style="font-weight:600; font-size:14px;">{{ bridgeChainName }}</div><div style="font-size:11.5px; color:var(--muted);">Balance: <span style="font-family:'IBM Plex Mono',monospace;">{{ bridgeBal }} {{ bridgeSym }}</span></div></div>
+                <span style="color:var(--muted); font-size:11px;">▾</span>
+              </div>
+              <sc-if value="{{ bridgeChainOpen }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:6; background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:6px; box-shadow:0 16px 40px rgba(0,0,0,0.45); max-height:230px; overflow-y:auto;">
+                  <sc-for list="{{ bridgeChains }}" as="c" hint-placeholder-count="5"><div onClick="{{ c.pick }}" style="display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:9px; cursor:pointer;"><span style="width:26px; height:26px; border-radius:7px; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:8.5px; font-weight:700; color:var(--accent);">{{ c.code }}</span><div style="flex:1; font-size:13px; font-weight:500;">{{ c.name }}</div><span style="font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--muted);">{{ c.bal }}</span></div></sc-for>
+                </div>
+              </sc-if>
+            </div>
+            <div style="position:relative;">
+              <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:13px; padding:6px 14px;">
+                <input value="{{ bridgeAmt }}" onInput="{{ onBridgeAmt }}" inputmode="decimal" placeholder="0.00" style="flex:1; background:transparent; border:none; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:600; padding:11px 0; min-width:0;">
+                <div onClick="{{ toggleBridgeToken }}" style="display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:6px 11px; font-weight:600; font-size:13.5px; cursor:pointer;"><span style="width:20px; height:20px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:9px; color:var(--accent); font-weight:700;">{{ bridgeTokGlyph }}</span>{{ bridgeSym }} <span style="color:var(--muted); font-size:10px;">▾</span></div>
+              </div>
+              <sc-if value="{{ bridgeTokenOpen }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute; top:calc(100% + 6px); right:0; width:210px; z-index:6; background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:6px; box-shadow:0 16px 40px rgba(0,0,0,0.45); max-height:230px; overflow-y:auto;">
+                  <sc-for list="{{ bridgeTokens }}" as="t" hint-placeholder-count="6"><div onClick="{{ t.pick }}" style="display:flex; align-items:center; gap:9px; padding:8px; border-radius:9px; cursor:pointer;"><span style="width:22px; height:22px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:700; color:var(--accent);">{{ t.glyph }}</span><div style="flex:1; font-size:13px; font-weight:500;">{{ t.sym }}</div><span style="font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted);">{{ t.bal }}</span></div></sc-for>
+                </div>
+              </sc-if>
+            </div>
+            <div style="display:flex; justify-content:center; margin:-7px 0; position:relative; z-index:1;"><div style="width:36px; height:36px; border-radius:11px; background:var(--surface); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; color:var(--accent); font-size:16px;">↓</div></div>
+            <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">To</div>
+            <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:13px; padding:12px 14px; margin-bottom:8px;"><span style="width:30px; height:30px; border-radius:8px; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--accent);">PDX</span><div style="flex:1;"><div style="font-weight:600; font-size:14px;">Polkadex</div><div style="font-size:11.5px; color:var(--muted);">Arrives in your trading balance</div></div></div>
+            <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:13px; padding:6px 14px;"><span style="flex:1; font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:600; padding:11px 0;">{{ bridgeRecv }}</span><span style="font-size:13px; color:var(--muted); font-weight:600;">{{ bridgeSym }}</span></div>
+            <div style="display:flex; flex-direction:column; gap:9px; margin:16px 2px;"><div style="display:flex; justify-content:space-between; font-size:12.5px;"><span style="color:var(--muted);">Relayer fee</span><span style="font-family:'IBM Plex Mono',monospace;">{{ bridgeFee }}</span></div><div style="display:flex; justify-content:space-between; font-size:12.5px;"><span style="color:var(--muted);">Estimated time</span><span style="font-family:'IBM Plex Mono',monospace; color:var(--up);">~2–3 min</span></div></div>
+            <div style="display:flex; gap:9px; margin-bottom:16px; padding:11px 13px; background:var(--surface-2); border:1px solid var(--border); border-radius:11px;"><span style="color:var(--accent); font-size:14px;">⚡</span><span style="font-size:11.5px; color:var(--text); line-height:1.5;">If your Polkadex balance is low, a little auto-swaps to <b>PDEX</b> for gas — no separate token.</span></div>
+            <button style="width:100%; padding:15px; font-size:15px; font-weight:700; color:#fff; background:var(--accent); border:none; border-radius:13px; cursor:pointer; font-family:inherit;">Bridge to Polkadex</button>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ===== BUY / SWAP ===== -->
+      <sc-if value="{{ isSwap }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:18px 16px 28px;">
+          <div style="font-size:20px; font-weight:700; letter-spacing:-0.02em;">Buy / Swap</div>
+          <div style="font-size:12.5px; color:var(--muted); margin:4px 0 16px;">Instantly swap between supported assets at the best on-chain rate.</div>
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:18px;">
+            <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">You pay</div>
+            <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:13px; padding:6px 14px;">
+              <input value="{{ swapPay }}" onInput="{{ onSwapPay }}" inputmode="decimal" placeholder="0.00" style="flex:1; background:transparent; border:none; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:600; padding:12px 0; min-width:0;">
+              <div style="display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:7px 12px; font-weight:600; font-size:14px;"><span style="width:22px; height:22px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:9px; color:var(--accent); font-weight:700;">$</span>USDT <span style="color:var(--muted); font-size:11px;">▾</span></div>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin:8px 2px 0;"><span style="font-size:11.5px; color:var(--muted);">Balance: <span style="font-family:'IBM Plex Mono',monospace;">1,240.55</span></span><div style="display:flex; gap:6px;"><sc-for list="{{ swapPcts }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.onClick }}" style="{{ p.style }}">{{ p.label }}</button></sc-for></div></div>
+            <div style="display:flex; justify-content:center; margin:-2px 0 -8px; position:relative; z-index:1;"><div style="width:36px; height:36px; border-radius:11px; background:var(--surface); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; color:var(--accent); font-size:16px;">↓</div></div>
+            <div style="font-size:12px; color:var(--muted); margin:14px 0 8px;">You receive</div>
+            <div style="display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:13px; padding:6px 14px;"><span style="flex:1; font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:600; padding:12px 0;">{{ swapRecv }}</span><div style="display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:7px 12px; font-weight:600; font-size:14px;"><span style="width:22px; height:22px; border-radius:50%; background:var(--surface-3); display:flex; align-items:center; justify-content:center; font-size:9px; color:var(--accent); font-weight:700;">PD</span>PDEX <span style="color:var(--muted); font-size:11px;">▾</span></div></div>
+            <div style="font-size:12px; color:var(--muted); margin:18px 0 8px;">Max slippage</div>
+            <div style="display:flex; gap:7px;"><sc-for list="{{ slipBtns }}" as="s" hint-placeholder-count="3"><button onClick="{{ s.onClick }}" style="{{ s.style }}">{{ s.label }}</button></sc-for></div>
+            <div style="display:flex; flex-direction:column; gap:10px; margin-top:16px; padding:14px; background:var(--surface-2); border:1px solid var(--border); border-radius:13px;">
+              <div style="display:flex; justify-content:space-between; font-size:12px;"><span style="color:var(--muted);">Rate</span><span style="font-family:'IBM Plex Mono',monospace;">1 PDEX = 2.8472 USDT</span></div>
+              <div style="display:flex; justify-content:space-between; font-size:12px;"><span style="color:var(--muted);">Network fee</span><span style="font-family:'IBM Plex Mono',monospace;">{{ swapFee }}</span></div>
+            </div>
+            <button style="width:100%; margin-top:16px; padding:15px; font-size:15px; font-weight:700; color:#fff; background:var(--accent); border:none; border-radius:13px; cursor:pointer; font-family:inherit;">Swap</button>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+
+    <!-- ===== Bottom nav ===== -->
+    <nav style="flex-shrink:0; display:flex; justify-content:space-around; padding:9px 6px 26px; background:var(--surface); border-top:1px solid var(--border);">
+      <button onClick="{{ tabTrade }}" style="display:flex; flex-direction:column; align-items:center; gap:4px; background:none; border:none; cursor:pointer; padding:4px 12px; font-family:inherit; color:{{ tradeNavColor }};">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M7 7h13l-3-3m3 13H7l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <span style="font-size:10.5px; font-weight:600;">Trade</span>
+      </button>
+      <button onClick="{{ tabMarkets }}" style="display:flex; flex-direction:column; align-items:center; gap:4px; background:none; border:none; cursor:pointer; padding:4px 12px; font-family:inherit; color:{{ marketsNavColor }};">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+        <span style="font-size:10.5px; font-weight:600;">Markets</span>
+      </button>
+      <button onClick="{{ tabBridge }}" style="display:flex; flex-direction:column; align-items:center; gap:4px; background:none; border:none; cursor:pointer; padding:4px 12px; font-family:inherit; color:{{ bridgeNavColor }};">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 16v-3a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v3M3 16h4m14 0h-4M9 16v3m6-3v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <span style="font-size:10.5px; font-weight:600;">Bridge</span>
+      </button>
+      <button onClick="{{ tabSwap }}" style="display:flex; flex-direction:column; align-items:center; gap:4px; background:none; border:none; cursor:pointer; padding:4px 12px; font-family:inherit; color:{{ swapNavColor }};">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M7 10h11l-3-3M17 14H6l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <span style="font-size:10.5px; font-weight:600;">Buy</span>
+      </button>
+    </nav>
+
+    <!-- ===== ACCOUNT SHEET ===== -->
+    <sc-if value="{{ acctOpen }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closeAcct }}" style="position:absolute; inset:0; z-index:55; background:rgba(4,5,7,0.6); display:flex; align-items:flex-end;">
+        <div onClick="{{ stop }}" style="width:100%; background:var(--surface); border-top:1px solid var(--border); border-radius:22px 22px 0 0; overflow:hidden; padding-bottom:28px; animation:sheetUp .3s cubic-bezier(.2,.7,.2,1);">
+          <div style="display:flex; justify-content:center; padding:10px 0 4px;"><span style="width:36px; height:4px; border-radius:2px; background:var(--surface-3);"></span></div>
+          <div style="padding:12px 20px 0;">
+            <div style="display:flex; align-items:center; gap:12px; padding:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:13px; margin-bottom:14px;">
+              <span style="width:38px; height:38px; border-radius:50%; background:var(--accent);"></span>
+              <div style="flex:1; min-width:0;"><div style="font-size:11px; color:var(--muted);">One account · ready to trade</div><div style="font-family:'IBM Plex Mono',monospace; font-size:13px; margin-top:2px;">5GrwvaEF…utQY</div></div>
+            </div>
+            <div style="font-size:10px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); padding:4px 4px 8px;">Advanced</div>
+            <div style="padding:12px 4px; font-size:13.5px; border-bottom:1px solid var(--border); cursor:pointer;">View &amp; export trading key</div>
+            <div style="padding:12px 4px; font-size:13.5px; border-bottom:1px solid var(--border); cursor:pointer;">Main vs. trading address</div>
+            <div style="padding:12px 4px; font-size:13.5px; cursor:pointer;">Manual transfer · revoke proxy</div>
+            <button onClick="{{ disconnect }}" style="width:100%; margin-top:16px; padding:13px; font-size:13.5px; font-weight:600; color:var(--down); background:transparent; border:1px solid var(--border); border-radius:11px; cursor:pointer; font-family:inherit;">Disconnect</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ===== CONNECT SHEET ===== -->
+    <sc-if value="{{ showConnect }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute; inset:0; z-index:60; background:rgba(4,5,7,0.74); display:flex; align-items:flex-end;">
+        <div style="width:100%; background:var(--surface); border-top:1px solid var(--border); border-radius:22px 22px 0 0; overflow:hidden; padding-bottom:28px; animation:sheetUp .3s cubic-bezier(.2,.7,.2,1);">
+          <div style="display:flex; justify-content:center; padding:10px 0 4px;"><span style="width:36px; height:4px; border-radius:2px; background:var(--surface-3);"></span></div>
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 20px 16px; border-bottom:1px solid var(--border);">
+            <span style="font-weight:700; font-size:16px;">{{ connectTitle }}</span>
+            <sc-if value="{{ connectStepDone }}" hint-placeholder-val="{{ false }}"><span onClick="{{ finishConnect }}" style="color:var(--muted); cursor:pointer; font-size:18px;">✕</span></sc-if>
+          </div>
+          <div style="padding:18px 20px 0;">
+            <sc-if value="{{ connectStepPick }}" hint-placeholder-val="{{ true }}">
+              <div style="font-size:13.5px; color:var(--muted); margin-bottom:16px; line-height:1.5;">Pick your wallet. One signature sets up your trading account — no separate funding account, no transfers.</div>
+              <div style="display:flex; flex-direction:column; gap:9px;">
+                <sc-for list="{{ wallets }}" as="w" hint-placeholder-count="3">
+                  <button onClick="{{ w.onClick }}" style="display:flex; align-items:center; gap:13px; padding:14px; background:transparent; border:1px solid var(--border); border-radius:12px; cursor:pointer; text-align:left; font-family:inherit;">
+                    <span style="width:36px; height:36px; border-radius:9px; background:var(--surface-2); display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--accent);">{{ w.glyph }}</span>
+                    <div style="flex:1;"><div style="font-weight:600; font-size:14px; color:var(--text);">{{ w.name }}</div><div style="font-size:12px; color:var(--muted);">{{ w.status }}</div></div>
+                    <span style="color:var(--muted);">›</span>
+                  </button>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{ connectStepSetup }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex; flex-direction:column; align-items:center; text-align:center; padding:24px 0; gap:14px;">
+                <div style="width:42px; height:42px; border-radius:50%; border:4px solid var(--surface-2); border-top-color:var(--accent); animation:dexispin .9s linear infinite;"></div>
+                <div style="font-weight:600; font-size:15px;">Setting up your account…</div>
+                <div style="font-size:13px; color:var(--muted); max-width:280px; line-height:1.5;">Creating your trading key, registering it, and seeding gas — batched into one signature.</div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ connectStepDone }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex; flex-direction:column; align-items:center; text-align:center; padding:14px 0 4px; gap:13px;">
+                <div style="width:54px; height:54px; border-radius:50%; background:var(--up); color:#06140d; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700;">✓</div>
+                <div style="font-weight:700; font-size:18px;">You're all set</div>
+                <div style="font-size:13.5px; color:var(--muted); max-width:290px; line-height:1.5;">One account, one balance. Add money and it lands ready to trade — pop-up-free from here.</div>
+                <div style="display:flex; gap:10px; width:100%; margin-top:6px;">
+                  <button onClick="{{ finishConnect }}" style="flex:1; padding:13px; font-size:14px; font-weight:600; color:var(--text); background:var(--surface-2); border:1px solid var(--border); border-radius:11px; cursor:pointer; font-family:inherit;">Start trading</button>
+                  <button onClick="{{ finishToDeposit }}" style="flex:1; padding:13px; font-size:14px; font-weight:700; color:#fff; background:var(--accent); border:none; border-radius:11px; cursor:pointer; font-family:inherit;">Bridge in</button>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+</x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:450,&quot;height&quot;:920},&quot;accent&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#5B6CFF&quot;,&quot;options&quot;:[&quot;#5B6CFF&quot;,&quot;#9AA4FF&quot;,&quot;#3B45D6&quot;],&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Brand&quot;},&quot;updown&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;default&quot;:&quot;greenup&quot;,&quot;options&quot;:[&quot;greenup&quot;,&quot;redup&quot;],&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Display&quot;},&quot;showDepth&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Display&quot;}}">
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { connected: false, connectStep: "pick", acctOpen: false, screen: "trade", side: "buy", otype: "limit", book: "book", panel: "open", price: "2.8474", amount: "", pct: 0,
+      mkCat: "all", mkSearch: "", favs: { "PDEX/USDT": true, "DOT/USDT": true }, bridgeAmt: "1000", bridgeChain: "Ethereum", bridgeToken: "USDC", bridgeChainOpen: false, bridgeTokenOpen: false, swapPay: "100", swapPct: 0, slip: "0.5" };
+    this.data = this.buildData();
+  }
+
+  setRoot = (el) => { if (el) { this._root = el; this.applyTheme(); } };
+  componentDidMount() { this.applyTheme(); }
+  componentDidUpdate() { this.applyTheme(); }
+
+  hexA(hex, a) {
+    const h = hex.replace("#", "");
+    const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+  applyTheme() {
+    if (!this._root) return;
+    const a = this.props.accent || "#5B6CFF";
+    this._root.style.setProperty("--accent", a);
+    this._root.style.setProperty("--accent-soft", this.hexA(a, 0.16));
+    const greenUp = (this.props.updown || "greenup") === "greenup";
+    this._root.style.setProperty("--up", greenUp ? "#2ebd85" : "#fb7185");
+    this._root.style.setProperty("--down", greenUp ? "#fb7185" : "#2ebd85");
+  }
+
+  buildData() {
+    const f4 = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+    const fi = (n) => Math.round(n).toLocaleString("en-US");
+    const askP = [2.8474, 2.8478, 2.8483, 2.8489, 2.8496, 2.8504, 2.8513, 2.8525, 2.8540];
+    const askS = [1240, 860, 2150, 540, 3120, 990, 1760, 420, 2880];
+    const bidP = [2.847, 2.8466, 2.8461, 2.8455, 2.8448, 2.844, 2.8431, 2.8419, 2.8404];
+    const bidS = [1580, 720, 2440, 910, 3360, 1120, 1980, 650, 3010];
+    let c = 0; const a = askP.map((p, i) => { c += askS[i]; return { p, s: askS[i], t: c }; });
+    c = 0; const b = bidP.map((p, i) => { c += bidS[i]; return { p, s: bidS[i], t: c }; });
+    const maxT = Math.max(a[a.length - 1].t, b[b.length - 1].t);
+    const mk = (arr) => arr.map((r) => ({ price: f4(r.p), size: fi(r.s), total: fi(r.t), depthPct: Math.round((r.t / maxT) * 100) }));
+    const asks = mk(a).reverse();
+    const bids = mk(b);
+    const trRaw = [
+      [2.8472, 540, "14:32:08", 1], [2.847, 120, "14:32:05", 0], [2.8473, 880, "14:31:58", 1],
+      [2.8471, 60, "14:31:52", 0], [2.8474, 1420, "14:31:49", 1], [2.8469, 340, "14:31:41", 0],
+      [2.8472, 210, "14:31:36", 1], [2.8468, 990, "14:31:30", 0], [2.8471, 75, "14:31:22", 1],
+      [2.8467, 1230, "14:31:15", 0], [2.847, 410, "14:31:09", 1], [2.8466, 180, "14:31:02", 0],
+    ];
+    const trades = trRaw.map((t) => ({ price: f4(t[0]), size: fi(t[1]), time: t[2], color: t[3] ? "var(--up)" : "var(--down)" }));
+    const openOrders = [
+      { pair: "PDEX/USDT", side: "Buy", color: "var(--up)", type: "Limit", price: "2.8400", amount: "500.00", filled: "0%" },
+      { pair: "PDEX/USDT", side: "Sell", color: "var(--down)", type: "Limit", price: "2.9100", amount: "320.00", filled: "25%" },
+    ];
+    let s = 20260628; const rng = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+    const n = 52; let p = 2.74; const cd = [];
+    for (let i = 0; i < n; i++) {
+      const o = p; const mv = (rng() - 0.46) * 0.05; let cl = o + mv;
+      const hi = Math.max(o, cl) + rng() * 0.018; const lo = Math.min(o, cl) - rng() * 0.018;
+      cd.push({ o, cl, hi, lo }); p = cl;
+    }
+    const shift = 2.8472 - cd[n - 1].cl;
+    cd.forEach((k) => { k.o += shift; k.cl += shift; k.hi += shift; k.lo += shift; });
+    const markets = [
+      { cat: "major", tick: "PD", pair: "PDEX/USDT", name: "Polkadex", price: 2.8472, chg: 4.21, high: 2.9012, low: 2.7140, vol: 3658200, up: true, seed: 11 },
+      { cat: "major", tick: "DOT", pair: "DOT/USDT", name: "Polkadot", price: 6.6010, chg: -1.12, high: 6.7220, low: 6.5410, vol: 8842100, up: false, seed: 27 },
+      { cat: "stable", tick: "$", pair: "USDC/USDT", name: "USD Coin", price: 1.0001, chg: 0.01, high: 1.0004, low: 0.9997, vol: 12480300, up: true, seed: 5 },
+      { cat: "major", tick: "ET", pair: "ETH/USDT", name: "Ethereum", price: 3420.50, chg: 1.80, high: 3478.0, low: 3361.0, vol: 18420300, up: true, seed: 41 },
+      { cat: "major", tick: "BT", pair: "WBTC/USDT", name: "Wrapped BTC", price: 61240.0, chg: 0.92, high: 61980.0, low: 60410.0, vol: 9620900, up: true, seed: 88 },
+      { cat: "major", tick: "LK", pair: "LINK/USDT", name: "Chainlink", price: 14.820, chg: 2.40, high: 15.120, low: 14.380, vol: 2140700, up: true, seed: 19 },
+      { cat: "major", tick: "AR", pair: "ARB/USDT", name: "Arbitrum", price: 0.8420, chg: 3.05, high: 0.8660, low: 0.8140, vol: 1498200, up: true, seed: 73 },
+      { cat: "stable", tick: "DA", pair: "DAI/USDT", name: "Dai", price: 0.9999, chg: -0.01, high: 1.0002, low: 0.9994, vol: 3204100, up: false, seed: 34 },
+    ];
+    return { asks, bids, trades, openOrders, candles: cd, lastPrice: f4(2.8472), markets };
+  }
+
+  spark(seed, up) {
+    let s = seed * 7919 + 13; const rng = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+    const n = 20, w = 60, h = 24; let v = 0.5; const pts = [];
+    for (let i = 0; i < n; i++) { v += (rng() - 0.5) * 0.3; v = Math.max(0.08, Math.min(0.92, v)); pts.push(v); }
+    pts[n - 1] = up ? Math.max(pts[n - 1], 0.66) : Math.min(pts[n - 1], 0.34);
+    const X = (i) => (i / (n - 1)) * w; const Y = (pp) => h - 2 - pp * (h - 4);
+    const d = pts.map((pp, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(pp).toFixed(1)).join(" ");
+    const col = up ? "var(--up)" : "var(--down)";
+    return React.createElement("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, style: { display: "block" } },
+      React.createElement("path", { d, fill: "none", stroke: col, strokeWidth: 1.5, strokeLinejoin: "round", strokeLinecap: "round" }));
+  }
+
+  buildChart() {
+    const W = 380, H = 200, padT = 8, padB = 10, padL = 8, padR = 50;
+    const cd = this.data.candles, n = cd.length;
+    let min = Infinity, max = -Infinity;
+    cd.forEach((k) => { min = Math.min(min, k.lo); max = Math.max(max, k.hi); });
+    const pad = (max - min) * 0.08; min -= pad; max += pad;
+    const iw = W - padL - padR, ih = H - padT - padB;
+    const X = (i) => padL + ((i + 0.5) / n) * iw;
+    const cw = Math.max(2, (iw / n) * 0.62);
+    const Y = (v) => padT + ((max - v) / (max - min)) * ih;
+    const els = [];
+    for (let g = 0; g <= 4; g++) {
+      const yy = padT + (g / 4) * ih; const val = max - (g / 4) * (max - min);
+      els.push(React.createElement("line", { key: "g" + g, x1: padL, x2: padL + iw, y1: yy, y2: yy, stroke: "rgba(255,255,255,0.045)", strokeWidth: 1 }));
+      els.push(React.createElement("text", { key: "gt" + g, x: padL + iw + 6, y: yy + 3.5, fill: "#6b7180", fontSize: 9, fontFamily: "IBM Plex Mono, monospace" }, val.toFixed(3)));
+    }
+    cd.forEach((k, i) => {
+      const up = k.cl >= k.o; const col = up ? "var(--up)" : "var(--down)";
+      const by = Y(Math.max(k.o, k.cl)); const bh = Math.max(1, Math.abs(Y(k.o) - Y(k.cl)));
+      els.push(React.createElement("line", { key: "w" + i, x1: X(i), x2: X(i), y1: Y(k.hi), y2: Y(k.lo), stroke: col, strokeWidth: 1 }));
+      els.push(React.createElement("rect", { key: "b" + i, x: X(i) - cw / 2, y: by, width: cw, height: bh, fill: col, rx: 0.5 }));
+    });
+    const ly = Y(cd[n - 1].cl);
+    els.push(React.createElement("line", { key: "ll", x1: padL, x2: padL + iw, y1: ly, y2: ly, stroke: "var(--accent)", strokeWidth: 1, strokeDasharray: "4 3", opacity: 0.85 }));
+    els.push(React.createElement("rect", { key: "lb", x: padL + iw + 1, y: ly - 8, width: padR - 4, height: 16, fill: "var(--accent)", rx: 3 }));
+    els.push(React.createElement("text", { key: "lt", x: padL + iw + 1 + (padR - 4) / 2, y: ly + 3.5, fill: "#fff", fontSize: 9.5, fontWeight: 600, textAnchor: "middle", fontFamily: "IBM Plex Mono, monospace" }, cd[n - 1].cl.toFixed(4)));
+    return React.createElement("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", style: { width: "100%", height: "100%", display: "block" } }, els);
+  }
+
+  navStyle(active) {
+    const base = "padding:6px 12px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; border:none; font-family:inherit;";
+    return active ? base + " background:var(--accent); color:#fff;" : base + " background:transparent; color:var(--muted);";
+  }
+  chipStyle(active) {
+    const base = "padding:6px 12px; font-size:11.5px; font-weight:600; border-radius:8px; cursor:pointer; font-family:inherit; border:1px solid var(--border); white-space:nowrap; flex-shrink:0;";
+    return active ? base + " background:var(--accent); color:#fff; border-color:var(--accent);" : base + " background:transparent; color:var(--muted);";
+  }
+  segStyle(active, kind) {
+    const base = "flex:1; padding:10px 0; font-size:13.5px; font-weight:600; border:none; border-radius:8px; cursor:pointer; font-family:inherit;";
+    if (!active) return base + " background:transparent; color:var(--muted);";
+    if (kind === "buy") return base + " background:var(--up); color:#06140d;";
+    return base + " background:var(--down); color:#fff;";
+  }
+  typeStyle(active) {
+    const base = "flex:1; padding:8px 0; font-size:12px; font-weight:600; border-radius:7px; cursor:pointer; font-family:inherit; border:1px solid transparent;";
+    return active ? base + " background:var(--surface-2); color:var(--text); border-color:var(--border);" : base + " background:transparent; color:var(--muted);";
+  }
+  pctStyle(active) {
+    const base = "flex:1; padding:7px 0; font-size:11.5px; font-weight:600; border-radius:6px; cursor:pointer; font-family:inherit; border:1px solid var(--border);";
+    return active ? base + " background:var(--accent-soft); color:var(--accent); border-color:var(--accent);" : base + " background:transparent; color:var(--muted);";
+  }
+  tabStyle(active) {
+    const base = "padding:6px 11px; font-size:12px; font-weight:600; border-radius:7px; cursor:pointer; border:none; font-family:inherit;";
+    return active ? base + " background:var(--surface-2); color:var(--text);" : base + " background:transparent; color:var(--muted);";
+  }
+
+  renderVals() {
+    const st = this.state;
+    const buy = st.side === "buy";
+    const isLimit = st.otype === "limit";
+    const showDepth = this.props.showDepth ?? true;
+    const map = (arr) => arr.map((r) => ({ ...r, bar: showDepth ? r.depthPct + "%" : "0%" }));
+
+    const pr = parseFloat(st.price || "0"), am = parseFloat(st.amount || "0");
+    const val = isLimit ? pr * am : 2.8472 * am;
+    const fmtUsd = (x) => x > 0 ? x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " USDT" : "0.00 USDT";
+    const setPct = (p) => { const avail = buy ? 1240.55 / 2.8474 : 320.0; this.setState({ pct: p, amount: ((avail * p) / 100).toFixed(2) }); };
+    const pctBtns = [25, 50, 75, 100].map((v) => ({ label: v + "%", style: this.pctStyle(st.pct === v), onClick: () => setPct(v) }));
+
+    const go = (screen) => () => this.setState({ screen });
+    const navColor = (k) => st.screen === k ? "var(--accent)" : "var(--muted)";
+
+    const fmtPrice = (n) => n >= 1000 ? n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : n.toFixed(4);
+    const fmtVol = (n) => n >= 1e6 ? "$" + (n / 1e6).toFixed(2) + "M" : "$" + (n / 1e3).toFixed(0) + "K";
+    const fmtChg = (n) => (n >= 0 ? "+" : "") + n.toFixed(2) + "%";
+    const q = st.mkSearch.trim().toLowerCase();
+    const mkRows = this.data.markets
+      .filter((m) => st.mkCat === "all" || (st.mkCat === "fav" ? st.favs[m.pair] : m.cat === st.mkCat))
+      .filter((m) => !q || m.pair.toLowerCase().includes(q) || m.name.toLowerCase().includes(q))
+      .map((m) => ({ tick: m.tick, pair: m.pair, name: m.name, price: fmtPrice(m.price), vol: fmtVol(m.vol), chg: fmtChg(m.chg), color: m.up ? "var(--up)" : "var(--down)", favColor: st.favs[m.pair] ? "var(--accent)" : "var(--border)", spark: this.spark(m.seed, m.up), onFav: () => this.setState((s) => ({ favs: { ...s.favs, [m.pair]: !s.favs[m.pair] } })) }));
+    const mkCatDefs = [{ key: "all", label: "All" }, { key: "fav", label: "★ Favorites" }, { key: "major", label: "Majors" }, { key: "stable", label: "Stablecoins" }];
+    const mkCats = mkCatDefs.map((c) => ({ label: c.label, style: this.chipStyle(st.mkCat === c.key), onClick: () => this.setState({ mkCat: c.key }) }));
+
+    const hyperChains = [
+      { name: "Ethereum", code: "ETH", bal: "2,400.00" }, { name: "Polkadot", code: "DOT", bal: "1,250.00" },
+      { name: "Arbitrum", code: "ARB", bal: "980.00" }, { name: "Optimism", code: "OP", bal: "640.00" },
+      { name: "Base", code: "BASE", bal: "1,120.00" }, { name: "BNB Chain", code: "BNB", bal: "300.00" },
+    ];
+    const hftTokens = [
+      { sym: "ETH", glyph: "Ξ", bal: "1.4200" }, { sym: "DOT", glyph: "●", bal: "320.00" },
+      { sym: "WBTC", glyph: "₿", bal: "0.0850" }, { sym: "USDC", glyph: "$", bal: "2,400.00" },
+      { sym: "USDT", glyph: "₮", bal: "1,180.00" }, { sym: "LINK", glyph: "L", bal: "210.00" },
+      { sym: "AAVE", glyph: "A", bal: "12.40" }, { sym: "wstETH", glyph: "w", bal: "0.6400" },
+    ];
+    const bChain = hyperChains.find((c) => c.name === st.bridgeChain) || hyperChains[0];
+    const bTok = hftTokens.find((t) => t.sym === st.bridgeToken) || hftTokens[3];
+    const bAmt = parseFloat(st.bridgeAmt || "0");
+    const bFee = bAmt * 0.0012;
+    const bDp = (bTok.sym === "ETH" || bTok.sym === "WBTC" || bTok.sym === "wstETH") ? 4 : 2;
+    const fmtTok = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: bDp });
+
+    const sPay = parseFloat(st.swapPay || "0");
+    const sRecv = sPay / 2.8472;
+    const fmtU = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const swapPcts = [25, 50, 100].map((v) => ({ label: v === 100 ? "MAX" : v + "%", style: this.chipStyle(st.swapPct === v), onClick: () => this.setState({ swapPct: v, swapPay: ((1240.55 * v) / 100).toFixed(2) }) }));
+    const slipBtns = ["0.1", "0.5", "1.0"].map((v) => ({ label: v + "%", style: this.chipStyle(st.slip === v), onClick: () => this.setState({ slip: v }) }));
+
+    const pickWallet = () => { this.setState({ connectStep: "setup" }); setTimeout(() => this.setState({ connectStep: "done" }), 1400); };
+    const wallets = [
+      { name: "Talisman", glyph: "T", status: "Detected", onClick: pickWallet },
+      { name: "SubWallet", glyph: "S", status: "Detected", onClick: pickWallet },
+      { name: "Polkadot.js", glyph: "P", status: "Detected", onClick: pickWallet },
+    ];
+
+    return {
+      setRoot: this.setRoot,
+      isDark: true,
+      notConnected: !st.connected, connected: st.connected,
+      showConnect: !st.connected,
+      connectStepPick: st.connectStep === "pick", connectStepSetup: st.connectStep === "setup", connectStepDone: st.connectStep === "done",
+      connectTitle: st.connectStep === "pick" ? "Connect wallet" : st.connectStep === "setup" ? "Setting up" : "Ready",
+      acctOpen: st.acctOpen,
+      closeAcct: () => this.setState({ acctOpen: false }),
+      wallets,
+      openConnect: () => this.setState({ connected: false, connectStep: "pick", acctOpen: false }),
+      finishConnect: () => this.setState({ connected: true, acctOpen: false }),
+      finishToDeposit: () => this.setState({ connected: true, acctOpen: false, screen: "bridge" }),
+      disconnect: () => this.setState({ connected: false, connectStep: "pick", acctOpen: false }),
+      toggleAcct: () => this.setState((s) => ({ acctOpen: !s.acctOpen })),
+
+      isTrade: st.screen === "trade", isMarkets: st.screen === "markets", isBridge: st.screen === "bridge", isSwap: st.screen === "swap",
+      tabTrade: go("trade"), tabMarkets: go("markets"), tabBridge: go("bridge"), tabSwap: go("swap"),
+      tradeNavColor: navColor("trade"), marketsNavColor: navColor("markets"), bridgeNavColor: navColor("bridge"), swapNavColor: navColor("swap"),
+
+      mkRows, mkCats, mkSearch: st.mkSearch,
+      onMkSearch: (e) => this.setState({ mkSearch: e.target.value }),
+      mkEmpty: mkRows.length === 0,
+
+      bridgeAmt: st.bridgeAmt,
+      onBridgeAmt: (e) => this.setState({ bridgeAmt: e.target.value }),
+      bridgeRecv: fmtTok(Math.max(0, bAmt - bFee)),
+      bridgeFee: fmtTok(bFee) + " " + bTok.sym,
+      bridgeSym: bTok.sym, bridgeTokGlyph: bTok.glyph, bridgeChainName: bChain.name, bridgeChainCode: bChain.code, bridgeBal: bTok.bal,
+      bridgeChainOpen: st.bridgeChainOpen, bridgeTokenOpen: st.bridgeTokenOpen,
+      toggleBridgeChain: () => this.setState((s) => ({ bridgeChainOpen: !s.bridgeChainOpen, bridgeTokenOpen: false })),
+      toggleBridgeToken: () => this.setState((s) => ({ bridgeTokenOpen: !s.bridgeTokenOpen, bridgeChainOpen: false })),
+      bridgeChains: hyperChains.map((c) => ({ name: c.name, code: c.code, bal: c.bal, pick: () => this.setState({ bridgeChain: c.name, bridgeChainOpen: false }) })),
+      bridgeTokens: hftTokens.map((t) => ({ sym: t.sym, glyph: t.glyph, bal: t.bal, pick: () => this.setState({ bridgeToken: t.sym, bridgeTokenOpen: false }) })),
+
+      swapPay: st.swapPay,
+      onSwapPay: (e) => this.setState({ swapPay: e.target.value, swapPct: 0 }),
+      swapRecv: sRecv > 0 ? sRecv.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 }) : "0.0000",
+      swapFee: "$" + fmtU(sPay * 0.001),
+      swapPcts, slipBtns,
+
+      chart: this.buildChart(),
+      lastPrice: this.data.lastPrice,
+      asks: map(this.data.asks), bids: map(this.data.bids), trades: this.data.trades, openOrders: this.data.openOrders,
+
+      showBook: st.book === "book", showTrades: st.book === "trades",
+      onBookBook: () => this.setState({ book: "book" }), onBookTrades: () => this.setState({ book: "trades" }),
+      bookBookStyle: this.tabStyle(st.book === "book"), bookTradesStyle: this.tabStyle(st.book === "trades"),
+
+      panelIsOpen: st.panel === "open", panelIsEmpty: st.panel !== "open",
+      panelEmptyMsg: st.panel === "history" ? "No order history yet." : "Connect a wallet to view balances.",
+      onPanelOpen: () => this.setState({ panel: "open" }), onPanelHistory: () => this.setState({ panel: "history" }), onPanelBal: () => this.setState({ panel: "balances" }),
+      tabOpenStyle: this.tabStyle(st.panel === "open"), tabHistStyle: this.tabStyle(st.panel === "history"), tabBalStyle: this.tabStyle(st.panel === "balances"),
+
+      onBuy: () => this.setState({ side: "buy" }), onSell: () => this.setState({ side: "sell" }),
+      buyTabStyle: this.segStyle(buy, "buy"), sellTabStyle: this.segStyle(!buy, "sell"),
+      onLimit: () => this.setState({ otype: "limit" }), onMarket: () => this.setState({ otype: "market" }),
+      limitStyle: this.typeStyle(isLimit), marketStyle: this.typeStyle(!isLimit), isLimit,
+      available: buy ? "1,240.55 USDT" : "320.00 PDEX",
+      price: st.price, amount: st.amount,
+      onPrice: (e) => this.setState({ price: e.target.value }),
+      onAmount: (e) => this.setState({ amount: e.target.value, pct: 0 }),
+      pctBtns, total: fmtUsd(val), fee: fmtUsd(val * 0.001),
+      submitStyle: "width:100%; padding:13px; font-size:14px; font-weight:700; border:none; border-radius:9px; cursor:pointer; font-family:inherit; color:" + (buy ? "#06140d" : "#fff") + "; background:" + (buy ? "var(--up)" : "var(--down)") + ";",
+      submitLabel: (buy ? "Buy" : "Sell") + " PDEX",
+    };
+  }
+}
+</script>
+</body>
+</html>

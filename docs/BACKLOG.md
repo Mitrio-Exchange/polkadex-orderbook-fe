@@ -1,0 +1,181 @@
+# Mitra Markets - Backlog
+
+v0.1 · 2026-08-06 · Epics → user stories → tasks. Sized S/M/L (≈ half-day /
+day / multi-day). AC = acceptance criteria. Standing rule applies everywhere:
+**tests accompany every functionality touched.**
+
+Release mapping (stealth phases, PRD §8): E0-E2 → S0 · E3-E6 → S1 ·
+E7-E8 → S2 · E9 → S3 launch. No public testnet; the OFE testnet backend is
+the integration lab throughout.
+
+---
+
+## E0 - Repo & delivery foundations
+*As a developer I can build, test, and deploy MM reproducibly.*
+
+- **E0-S1** Re-initialise git (rename detached it), first commit of current
+  tree, push to renamed remote. — S
+  AC: `git log` works; remote matches the renamed repo.
+- **E0-S2** Recreate `wrangler.toml` (missing; deploy script dangles): staging
+  route, SPA fallback, asset caching. — S
+  AC: `yarn deploy` publishes to a workers.dev URL.
+- **E0-S3** Test harness: jest (core/format) + vitest (lib/features) + `tsc`
+  in one `yarn test`; CI script. — M
+  AC: all three run green locally on a clean checkout.
+- **E0-S4** Env module + define-allowlist check + credential-string scan in
+  build; reference file `../mitra-markets.env.testnet` created. — M
+  AC: build fails on undeclared env key; fails on planted key-shaped string
+  (self-test like OFE's).
+- **E0-S5** Sentry wiring, env `mm-dev`/`mm-staging` separated. — S
+
+## E1 - Core re-sync (Phase 0 - blocks everything trading-shaped)
+*As a user my orders and balances reflect the real backend.*
+
+- **E1-S1** `scripts/sync-core.sh` + `core-patches/` + drift guard
+  (`check-core-drift.sh`). — M
+  AC: script re-vendors OFE core+format; drift guard fails on a planted edit;
+  patch allowlist documented.
+- **E1-S2** Execute the sync; remove Amplify deps; fix compile fallout under
+  React 18/Vite. — L
+  AC: `tsc` clean; synced core test suites (53 + 25) pass inside MM.
+- **E1-S3** Port `rpcTransport` (+tests) and bridge fee flags; wire MM's
+  bridge lib to them. — S
+- **E1-S4** Smoke the loop on testnet, known-good pairs: connect → see
+  balances → place limit order (PDEX-2) → appears in open orders →
+  cancel. — M
+  AC: the full loop works in `vite dev` with zero console errors; failed read
+  shows "couldn't load", not empty (kill-test by pointing at a dead URL).
+
+## E2 - Trading surface parity
+*As a P3/P2 user the Pro terminal is complete; as any user data is live.*
+
+- **E2-S1** Chart on the UDF datafeed gateway (poll scaling + 429 backoff
+  from OFE GraphV2; lightweight-charts stays). — L
+- **E2-S2** Orderbook + recent trades live via subscriptions; seqNum ordering
+  respected. — M
+- **E2-S3** Open orders / order history / trade history with
+  `empty|disconnected|failed` states (port `listState` + copy). — M
+- **E2-S4** Cancel one / cancel all with verbatim engine errors. — S
+- **E2-S5** Markets page: search, favourites (localStorage), volume/change
+  columns fed by tickers. — M
+- **E2-S6** Order validation vs market config incl. the unusable-config case
+  ("this market is misconfigured - not you"; OFE lesson from
+  `qty_step_size=100` WETH). — M
+
+## E3 - One-signature onboarding ⭐ (design: Account Flow, Phase 1)
+*As a CEX migrant I connect and can trade after one signature.*
+
+- **E3-S0** ❗ Chain findings first: cost & feasibility of
+  register-proxy+gas-seed in one `utility.batchAll`; is registration fee-less;
+  D-2 answer with Tejas. — M, **blocks S2**
+- **E3-S1** Onboarding state machine (resumable, idempotent; localStorage;
+  chain-state re-inspection on load) + tests for every resume path. — L
+- **E3-S2** Connect UI per design: extension detect, account pick, single
+  explicit consent screen (plain-language explanation of the proxy), progress
+  ("setting up your trading account"), done. — L
+  AC: fresh wallet → trading-capable in ≤4 actions, exactly 1 signature
+  (testnet, faucet-seeded); refresh mid-flow resumes correctly.
+- **E3-S3** Trading-key encryption + password modal + unlock flow (port
+  `tryUnlockTradeAccount` pattern). — M
+- **E3-S4** Advanced section: export key, view both addresses, manual
+  transfer, revoke proxy. — M
+  AC: revoke works end-to-end; after revoke, orders fail with a clear message.
+
+## E4 - One-balance model ⭐ (design: Account Flow, Phases 2-3)
+*As a CEX migrant I see one balance and never perform an account transfer.*
+
+- **E4-S1** `balance/selectors` (UnifiedBalance: total, availableFor,
+  settling) + tests incl. dust/float edges. — M
+- **E4-S2** `hopOrchestrator` state machine reusing `computeCoverableShortfall`
+  et al.; consent step feature-flagged pending D-1. — L
+- **E4-S3** Balance UI: one number everywhere; "settling" chip with honest
+  ETA; Advanced shows the raw split. — M
+- **E4-S4** Wire order placement to the orchestrator (auto-hop before
+  insufficient-balance can ever show). — M
+  AC: with 0 trading / 100 funding, placing a 20 USDT order succeeds with at
+  most one inline confirm and zero navigation.
+- **E4-S5** Bridge-out path through the orchestrator (OFE auto-move parity,
+  MM copy). — M
+
+## E5 - Add money ⭐ + auto-gas + multi-chain registry
+*As a CEX migrant I deposit from any Hyperbridge chain and it lands tradable
+with gas handled.*
+
+- **E5-S1** **Bridge chain/route/token registry** (ARCH-LL §5): typed
+  registry + per-env JSON, replaces the hardcoded Sepolia route; all call
+  sites and selectors read it; per-chain RPC failover lists (free-first). — L
+  AC: adding a chain is a JSON-only change proven by adding a second testnet
+  route; planted bad registry entries fail validation with named errors.
+- **E5-S2** Bridge-in on synced lib: chain selector (grouped EVM/Polkadot),
+  ETH display-name for WETH, per-route fees shown, settling state into E4. — L
+- **E5-S3** Substrate-source deposits (Polkadot-ecosystem chains via
+  Hyperbridge - wallet role: Polkadot.js-family extension as funding
+  source). — L
+- **E5-S4** Auto-swap 1.5 PDEX on arrival + reassurance copy + liquidity-fail
+  fallback (D-4). — M
+- **E5-S5** Dev-only funding utility against the integration backend
+  (faucet client; excluded from production builds by env flag). — S
+- **E5-S6** Withdraw / ready-to-claim surfaced inside activity + balance
+  settling (no orphaned claim page). — M
+
+## E6 - Simple trade + activity ⭐
+*As a CEX migrant I buy/sell with an amount and read my history in sentences.*
+
+- **E6-S1** SimpleTrade: amount-only market order, quote preview
+  (orderbook-derived est. fill), zero popups; Simple↔Pro toggle persisted. — L
+- **E6-S2** Activity feed: mapper (tested) + day grouping + CSV export. — M
+- **E6-S3** Notifications: fills/cancels/deposits via subscriptions → sonner
+  toasts + inbox list. — M
+
+## E7 - Brand, kit, polish
+- **E7-S1** Mitra tokens from brand guide (rename DexiFi→Mitra Markets
+  everywhere incl. package name); functional colors untouched. — M
+- **E7-S2** Component kit build-out (~15 primitives) + replace ad-hoc UI. — L
+- **E7-S3** Landing page (pre-rendered), nav audit - no dead links (design
+  principle; Header currently has one route). — M
+- **E7-S4** Mobile layouts per `*Mobile.dc.html` mockups. — L
+- **E7-S5** i18n: move all new strings into i18next catalogs. — M
+
+## E8 - Compliance & launch readiness (R2 gate)
+- **E8-S1** Legal pages from the five PDFs; footer links. — S
+- **E8-S2** Excluded-jurisdictions gate. — M
+- **E8-S3** Reown/WalletConnect domain allowlist + metadata for
+  mitra.exchange; Google RPC key referrer update. — S
+- **E8-S4** DNS/routes: staging.mitra.exchange, prod cutover runbook. — M
+- **E8-S5** Perf pass: bundle budget (<1 MB largest chunk; OFE's remixicon
+  lesson - check barrel imports), code-split Pro terminal. — M
+
+## E9 - Mainnet launch gate (S2→S3)
+- **E9-S1** Security review of trading-key handling + any D-1 proxy-scope
+  widening. — L
+- **E9-S2** Mainnet env file; mainnet bridge registry (every
+  Hyperbridge-supported chain: HFT addresses per token per chain from the
+  Hyperbridge team); fee flags on with quoted relayer fee; RPC keys
+  restricted to mitra.exchange domains. — L
+- **E9-S3** **Pair-registration sanity checker** (D-6): script validating
+  every mainnet pair's step/tick/precision/volume params are mutually
+  satisfiable vs token decimals BEFORE listing - the testnet P1 made this a
+  launch gate, since there is no public beta to catch it. — M
+- **E9-S4** Mainnet backend readiness sign-off (D-5): Rust server + engine +
+  Hyperbridge mainnet routes live; dress-rehearsal (S2) real-money smoke
+  tests with small amounts, access-gated. — external + M
+- **E9-S5** Stealth-to-launch runbook: DNS cutover, access gate removal,
+  Reown/analytics go-live, rollback plan. — M
+
+---
+
+## Dependency spine
+
+```
+E0 ──▶ E1 ──▶ E2 ──────────────▶ E6 ─▶ E7 ─▶ E8 ─▶ E9
+        │                        ▲
+        ├─▶ E3 (S0 chain gate) ──┤
+        └─▶ E4 ──▶ E5 ───────────┘
+```
+
+## Day 1 (2026-08-07) execution order
+1. E0-S1 git re-init (protects everything else)
+2. E1-S1 sync tooling → E1-S2 the sync itself (the long pole - start early)
+3. E0-S3 test harness (needed to prove the sync)
+4. E3-S0 chain questions to Tejas (async - answers gate R1 flagships)
+5. If time: E1-S4 smoke loop on PDEX-2

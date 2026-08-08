@@ -1,0 +1,374 @@
+import { useMemo, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { useMarkets, useOrderbook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
+import { useCreateOrder } from "@orderbook/core/hooks";
+import { getCurrentMarket } from "@orderbook/core/helpers";
+import { useProfile } from "@orderbook/core/providers/user/profile";
+import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
+
+import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
+import { num, pct } from "@/lib/format";
+
+export function Trade() {
+  const { id = "PDEXUSDT" } = useParams();
+  const { list } = useMarkets();
+  const market = useMemo(() => getCurrentMarket(list, id), [list, id]);
+  // Default to the Simple view — an amount-only buy/sell in front of the Pro terminal.
+  // Both share the SAME useCreateOrder data layer; Simple just hides the precision controls.
+  const [mode, setMode] = useState<"simple" | "pro">("simple");
+
+  return (
+    <div className="flex-1 flex flex-col">
+      <MarketBar market={market} id={id} mode={mode} setMode={setMode} />
+      {mode === "simple" ? (
+        <SimpleTrade market={market} onPro={() => setMode("pro")} />
+      ) : (
+        <ProTerminal market={market} id={id} />
+      )}
+    </div>
+  );
+}
+
+/** Full pro terminal: chart, open orders, order book, and the limit/market order form. */
+function ProTerminal({ market, id }: { market: any; id: string }) {
+  return (
+    <div className="flex-1 grid gap-2 p-2 lg:grid-cols-[1fr_320px_300px] grid-cols-1">
+      <div className="flex flex-col gap-2 min-w-0">
+        <Chart market={market} />
+        <OrdersPanel market={market} />
+      </div>
+      <OrderbookPanel market={market} id={id} />
+      <PlaceOrder market={market} id={id} />
+    </div>
+  );
+}
+
+/**
+ * Simple view — one amount field, market order at the best available price. Same
+ * useCreateOrder call as Pro (orderType "MARKET", price "0") — no order-book or
+ * limit-price controls. This is the "ease of use" front door.
+ */
+function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
+  const { selectedAddresses } = useProfile();
+  const { onToogleConnectExtension } = useSettingsProvider();
+  const create = useCreateOrder();
+  const [side, setSide] = useState<"Bid" | "Ask">("Bid");
+  const [amount, setAmount] = useState("");
+
+  const connected = !!selectedAddresses?.mainAddress;
+  const base = market?.baseAsset?.ticker || "";
+  const quote = market?.quoteAsset?.ticker || "";
+  const last = parseFloat(market?.last ?? "0") || 0;
+  const amt = parseFloat(amount) || 0;
+  const estTotal = amt * last;
+
+  async function submit() {
+    if (!market) return;
+    try {
+      await create.mutateAsync({
+        symbol: [market.baseAsset.id, market.quoteAsset.id],
+        side,
+        price: "0",
+        orderType: "MARKET",
+        amount: amt,
+        market,
+      });
+      setAmount("");
+    } catch {
+      /* errors surfaced via provider toast */
+    }
+  }
+
+  return (
+    <div className="flex-1 grid place-items-center p-4">
+      <Card className="w-full max-w-md p-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-sm text-muted">{base}/{quote}</div>
+            <div className="text-3xl font-bold mono">{num(market?.last)}</div>
+          </div>
+          <span className={cn("text-sm font-semibold mono", market?.price_change_percent_num >= 0 ? "text-up" : "text-down")}>
+            {pct(market?.price_change_percent_num)}
+          </span>
+        </div>
+
+        <Segmented
+          value={side}
+          onChange={(v) => setSide(v as any)}
+          items={[
+            { value: "Bid", label: `Buy ${base}` },
+            { value: "Ask", label: `Sell ${base}` },
+          ]}
+        />
+
+        <div>
+          <div className="text-[11px] text-muted mb-1">Amount ({base})</div>
+          <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+        </div>
+
+        <div className="flex justify-between text-xs text-muted">
+          <span>{side === "Bid" ? "Est. cost" : "Est. receive"}</span>
+          <span className="mono">≈ {num(estTotal)} {quote}</span>
+        </div>
+
+        {connected ? (
+          <Button full variant={side === "Bid" ? "success" : "danger"} onClick={submit} disabled={create.isLoading || !amt}>
+            {create.isLoading ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${base}`}
+          </Button>
+        ) : (
+          <Button full onClick={() => onToogleConnectExtension(true)}>Connect Wallet</Button>
+        )}
+
+        <p className="text-[11px] text-muted text-center">Market order, filled at the best available price.</p>
+        <button className="text-xs text-muted hover:text-text mx-auto transition" onClick={onPro}>
+          Switch to Pro terminal →
+        </button>
+      </Card>
+    </div>
+  );
+}
+
+function MarketBar({
+  market,
+  id,
+  mode,
+  setMode,
+}: {
+  market: any;
+  id: string;
+  mode: "simple" | "pro";
+  setMode: (m: "simple" | "pro") => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <div className="flex items-center gap-6 px-4 h-16 border-b border-border overflow-x-auto no-scrollbar">
+      <select
+        value={id}
+        onChange={(e) => navigate(`/trading/${e.target.value}`)}
+        className="bg-transparent text-lg font-bold outline-none cursor-pointer"
+      >
+        <option value={id}>{market?.name || id}</option>
+      </select>
+      <Stat label="Last" value={num(market?.last)} />
+      <Stat
+        label="24h"
+        value={pct(market?.price_change_percent_num)}
+        tone={market?.price_change_percent_num >= 0 ? "up" : "down"}
+      />
+      <Stat label="24h Volume" value={num(market?.volume, 0)} />
+      <div className="ml-auto shrink-0">
+        <Segmented
+          value={mode}
+          onChange={(v) => setMode(v as "simple" | "pro")}
+          items={[
+            { value: "simple", label: "Simple" },
+            { value: "pro", label: "Pro" },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
+  return (
+    <div className="flex flex-col">
+      <span className="text-[11px] text-muted">{label}</span>
+      <span className={cn("text-sm font-semibold mono", tone === "up" && "text-up", tone === "down" && "text-down")}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function Chart({ market }: { market: any }) {
+  // Placeholder chart surface. The production app embeds the TradingView charting
+  // library (proprietary, license-gated) — swap a real datafeed in here.
+  return (
+    <Card className="relative h-[340px] overflow-hidden grid place-items-center">
+      <div className="absolute inset-0 bg-surface-2" />
+      <div className="relative text-center">
+        <div className="text-3xl font-bold mono">{num(market?.last)}</div>
+        <div className="text-sm text-muted mt-1">{market?.name} price chart</div>
+        <div className="text-xs text-muted mt-2 max-w-xs">
+          Connect the TradingView datafeed (or lightweight-charts) for live candles.
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function OrderbookPanel({ market, id }: { market: any; id: string }) {
+  const ob = useOrderbook(market?.id || id) as any;
+  const { list: trades } = useRecentTrades(market?.id || id) as any;
+  const asks: any[] = (ob?.asks || []).slice(0, 12).reverse();
+  const bids: any[] = (ob?.bids || []).slice(0, 12);
+
+  return (
+    <Card className="flex flex-col overflow-hidden">
+      <div className="px-3 py-2 text-xs font-semibold text-muted border-b border-border flex justify-between">
+        <span>Order book</span>
+        <span>{market?.quoteAsset?.ticker}</span>
+      </div>
+      <div className="grid grid-cols-2 px-3 py-1.5 text-[11px] text-muted">
+        <span>Price</span>
+        <span className="text-right">Size</span>
+      </div>
+      <Side rows={asks} tone="down" />
+      <div className="px-3 py-2 text-center font-bold mono border-y border-border">
+        {num(market?.last)}
+      </div>
+      <Side rows={bids} tone="up" />
+      <div className="px-3 py-2 text-xs font-semibold text-muted border-t border-border">Recent trades</div>
+      <div className="max-h-40 overflow-y-auto no-scrollbar">
+        {(trades || []).slice(0, 20).map((t: any, i: number) => (
+          <div key={i} className="grid grid-cols-2 px-3 py-1 text-xs">
+            <span className={cn("mono", (t.price_change ?? 0) < 0 ? "text-down" : "text-up")}>
+              {num(t.price ?? t[0])}
+            </span>
+            <span className="text-right mono text-muted">{num(t.qty ?? t.amount ?? t[1])}</span>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function Side({ rows, tone }: { rows: any[]; tone: "up" | "down" }) {
+  return (
+    <div>
+      {rows.map((r, i) => {
+        const price = Array.isArray(r) ? r[0] : r.price;
+        const size = Array.isArray(r) ? r[1] : r.amount ?? r.qty;
+        return (
+          <div key={i} className="grid grid-cols-2 px-3 py-0.5 text-xs">
+            <span className={cn("mono", tone === "up" ? "text-up" : "text-down")}>{num(price)}</span>
+            <span className="text-right mono text-muted">{num(size)}</span>
+          </div>
+        );
+      })}
+      {rows.length === 0 && <div className="text-center text-muted text-xs py-3">—</div>}
+    </div>
+  );
+}
+
+function PlaceOrder({ market, id }: { market: any; id: string }) {
+  const { selectedAddresses } = useProfile();
+  const { onToogleConnectExtension } = useSettingsProvider();
+  const create = useCreateOrder();
+  const [side, setSide] = useState<"Bid" | "Ask">("Bid");
+  const [type, setType] = useState<"LIMIT" | "MARKET">("LIMIT");
+  const [price, setPrice] = useState("");
+  const [amount, setAmount] = useState("");
+  const connected = !!selectedAddresses?.mainAddress;
+  const total = (parseFloat(price || "0") * parseFloat(amount || "0")) || 0;
+
+  async function submit() {
+    if (!market) return;
+    try {
+      await create.mutateAsync({
+        symbol: [market.baseAsset.id, market.quoteAsset.id],
+        side,
+        price: type === "MARKET" ? "0" : price,
+        orderType: type,
+        amount: parseFloat(amount),
+        market,
+      });
+      setAmount("");
+    } catch {
+      /* errors surfaced via provider toast */
+    }
+  }
+
+  return (
+    <Card className="flex flex-col p-3 gap-3 h-fit">
+      <Segmented
+        value={side}
+        onChange={(v) => setSide(v as any)}
+        items={[
+          { value: "Bid", label: "Buy" },
+          { value: "Ask", label: "Sell" },
+        ]}
+      />
+      <Tabs
+        value={type}
+        onChange={(v) => setType(v as any)}
+        items={[
+          { value: "LIMIT", label: "Limit" },
+          { value: "MARKET", label: "Market" },
+        ]}
+      />
+      {type === "LIMIT" && (
+        <LabeledInput label={`Price (${market?.quoteAsset?.ticker || ""})`} value={price} onChange={setPrice} />
+      )}
+      <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={setAmount} />
+      <div className="flex justify-between text-xs text-muted">
+        <span>Total</span>
+        <span className="mono">{num(total)} {market?.quoteAsset?.ticker}</span>
+      </div>
+      {connected ? (
+        <Button
+          full
+          variant={side === "Bid" ? "success" : "danger"}
+          onClick={submit}
+          disabled={create.isLoading || !amount}
+        >
+          {create.isLoading ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${market?.baseAsset?.ticker || ""}`}
+        </Button>
+      ) : (
+        <Button full onClick={() => onToogleConnectExtension(true)}>Connect Wallet</Button>
+      )}
+    </Card>
+  );
+}
+
+function LabeledInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <div className="text-[11px] text-muted mb-1">{label}</div>
+      <Input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" />
+    </div>
+  );
+}
+
+function OrdersPanel({ market }: { market: any }) {
+  const [tab, setTab] = useState("open");
+  const { openOrders, isLoading } = useOpenOrders(market?.id) as any;
+  return (
+    <Card className="flex flex-col min-h-[160px]">
+      <div className="px-3 py-2 border-b border-border">
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: "open", label: "Open orders" },
+            { value: "balances", label: "Balances" },
+          ]}
+        />
+      </div>
+      <div className="flex-1 overflow-auto">
+        {tab === "open" && (
+          <>
+            <div className="grid grid-cols-5 gap-2 px-3 py-2 text-[11px] text-muted">
+              <span>Pair</span><span>Side</span><span className="text-right">Price</span><span className="text-right">Amount</span><span className="text-right">Status</span>
+            </div>
+            {isLoading && <div className="flex justify-center py-6"><Spinner /></div>}
+            {!isLoading && (openOrders || []).length === 0 && (
+              <div className="text-center text-muted text-sm py-8">No open orders</div>
+            )}
+            {(openOrders || []).map((o: any, i: number) => (
+              <div key={i} className="grid grid-cols-5 gap-2 px-3 py-2 text-xs border-t border-border/50">
+                <span>{o.market ?? market?.name}</span>
+                <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
+                <span className="text-right mono">{num(o.price)}</span>
+                <span className="text-right mono">{num(o.qty ?? o.amount)}</span>
+                <span className="text-right text-muted">{o.status ?? "OPEN"}</span>
+              </div>
+            ))}
+          </>
+        )}
+        {tab === "balances" && <div className="text-center text-muted text-sm py-8">See full balances on the Balances page.</div>}
+      </div>
+    </Card>
+  );
+}

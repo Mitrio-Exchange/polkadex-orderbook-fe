@@ -1,0 +1,30 @@
+# Dependencies and build output
+node_modules
+dist
+dist-ssr
+.vite
+.wrangler
+
+# Environment files.
+#
+# `.env` alone does NOT cover `.env.bak.20260630`, which is sitting in this
+# directory right now carrying real values - sync-env.sh writes timestamped
+# backups, and the OFE build guard caught exactly this class of file one
+# `git add -A` away from being committed. Ignore the whole family, then
+# re-admit the two that are meant to be tracked.
+.env*
+!.env.example
+!.env.*.example
+
+# Local overrides
+*.local
+.DS_Store
+
+# Editor
+.idea
+.vscode
+*.swp
+
+# Test and coverage output
+coverage
+*.log

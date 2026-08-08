@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0a0a0a; }
+  .sw { border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .sw .cap { padding:10px 12px; }
+  .sw .nm { font-size:12px; font-weight:600; }
+  .sw .hx { font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted); margin-top:2px; }
+  .sec { font-size:12px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); }
+  .h2 { margin:0 0 6px; font-size:25px; font-weight:700; letter-spacing:-0.02em; }
+  .lead { margin:0; font-size:14.5px; color:var(--muted); line-height:1.55; max-width:760px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; }
+  .divider { height:1px; background:var(--border); margin:56px 0; }
+  .do { color:var(--up); } .dont { color:var(--down); }
+</style>
+</helmet>
+<div style="--brand:#5B6CFF; --brand-light:#9AA4FF; --brand-dark:#3B45D6; --brand-soft:rgba(91,108,255,.16); --kylix:#56ddb4; --bg:#121212; --surface:#1e1e1e; --surface-2:#2a2a2a; --surface-3:#333333; --border:#333333; --border-2:#444444; --text:#f5f7fa; --muted:#999999; --up:#2ebd85; --down:#fb7185; width:1240px; margin:0 auto; background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased;">
+
+  <!-- ===== COVER ===== -->
+  <div style="padding:64px 56px 52px; position:relative; overflow:hidden; border-bottom:1px solid var(--border);">
+    <div style="position:absolute; inset:0; background:radial-gradient(680px 300px at 8% -10%, var(--brand-soft), transparent 70%);"></div>
+    <div style="position:relative;">
+      <div style="display:flex; align-items:center; gap:13px; margin-bottom:30px;">
+        <svg width="40" height="40" viewBox="0 0 28 28" style="display:block;">
+          <rect x="2" y="16" width="6" height="10" rx="2" fill="var(--brand)" opacity="0.4"></rect>
+          <rect x="11" y="9" width="6" height="17" rx="2" fill="var(--brand)" opacity="0.7"></rect>
+          <rect x="20" y="2" width="6" height="24" rx="2" fill="var(--brand)"></rect>
+        </svg>
+        <span style="font-weight:800; font-size:30px; letter-spacing:-0.02em;">Dexi<span style="color:var(--brand);">Fi</span></span>
+      </div>
+      <div class="sec" style="margin-bottom:14px;">Brand Guide · v1.0</div>
+      <h1 style="margin:0 0 14px; font-size:48px; font-weight:800; letter-spacing:-0.03em; line-height:1.02; max-width:780px;">A serious trading brand, built to stand beside Kylix.</h1>
+      <p style="margin:0; font-size:17px; color:var(--muted); line-height:1.55; max-width:720px;">DexiFi is the order-book DEX. Kylix is the lending app. They share one dark foundation and type system so they feel like one product family — and each keeps a distinct accent so you always know where you are.</p>
+      <div style="display:flex; gap:10px; margin-top:28px;">
+        <span style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:8px 14px;"><span style="width:14px; height:14px; border-radius:50%; background:var(--brand);"></span>Electric Indigo · #5B6CFF</span>
+        <span style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:8px 14px;"><span style="width:14px; height:14px; border-radius:50%; background:#121212; border:1px solid var(--border-2);"></span>Base · #121212</span>
+        <span style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:8px 14px;">Inter + IBM Plex Mono</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="padding:52px 56px 64px;">
+
+    <!-- ===== 01 BRAND RELATIONSHIP ===== -->
+    <div class="sec" style="margin-bottom:16px;">01 · Brand relationship</div>
+    <h2 class="h2">Distinct yet harmonized</h2>
+    <p class="lead" style="margin-bottom:24px;">Same foundation, neutrals, semantics and type. Only the logo and accent change between apps. DexiFi's indigo is lifted from Kylix's own accent family (DOT <span style="font-family:'IBM Plex Mono',monospace; color:var(--text);">#7B78FF</span>, ETH <span style="font-family:'IBM Plex Mono',monospace; color:var(--text);">#5664D2</span>), so the two brands provably come from one system.</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+      <div class="card" style="padding:24px 26px; position:relative; overflow:hidden;">
+        <div style="position:absolute; inset:0; background:radial-gradient(380px 150px at 12% 0%, var(--brand-soft), transparent 70%);"></div>
+        <div style="position:relative; display:flex; align-items:center; gap:11px; margin-bottom:14px;">
+          <svg width="24" height="24" viewBox="0 0 28 28"><rect x="2" y="16" width="6" height="10" rx="2" fill="var(--brand)" opacity="0.4"></rect><rect x="11" y="9" width="6" height="17" rx="2" fill="var(--brand)" opacity="0.7"></rect><rect x="20" y="2" width="6" height="24" rx="2" fill="var(--brand)"></rect></svg>
+          <span style="font-weight:800; font-size:21px; letter-spacing:-0.02em;">Dexi<span style="color:var(--brand);">Fi</span></span>
+        </div>
+        <div style="position:relative; font-size:13px; color:var(--muted);">Order-book DEX · trading · <span style="color:var(--brand);">Electric Indigo</span></div>
+      </div>
+      <div class="card" style="padding:24px 26px; position:relative; overflow:hidden;">
+        <div style="position:absolute; inset:0; background:radial-gradient(380px 150px at 12% 0%, rgba(86,221,180,.16), transparent 70%);"></div>
+        <div style="position:relative; display:flex; align-items:center; gap:11px; margin-bottom:14px;">
+          <svg width="24" height="24" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="none" stroke="var(--kylix)" stroke-width="3.4"></circle><circle cx="14" cy="14" r="4" fill="var(--kylix)"></circle></svg>
+          <span style="font-weight:800; font-size:21px; letter-spacing:-0.02em; color:#eafff7;">Kylix</span>
+        </div>
+        <div style="position:relative; font-size:13px; color:var(--muted);">Cross-chain lending · <span style="color:var(--kylix);">Mint Teal</span></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ===== 02 LOGO ===== -->
+    <div class="sec" style="margin-bottom:16px;">02 · Logo</div>
+    <h2 class="h2">The mark</h2>
+    <p class="lead" style="margin-bottom:24px;">Three ascending bars — a market-depth motif. Always paired with the wordmark, set in Inter ExtraBold with the “Fi” in indigo. Keep clear space of one bar-width on every side.</p>
+    <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:14px; margin-bottom:14px;">
+      <div class="card" style="padding:30px; display:flex; align-items:center; justify-content:center; gap:13px;">
+        <svg width="34" height="34" viewBox="0 0 28 28"><rect x="2" y="16" width="6" height="10" rx="2" fill="var(--brand)" opacity="0.4"></rect><rect x="11" y="9" width="6" height="17" rx="2" fill="var(--brand)" opacity="0.7"></rect><rect x="20" y="2" width="6" height="24" rx="2" fill="var(--brand)"></rect></svg>
+        <span style="font-weight:800; font-size:26px; letter-spacing:-0.02em;">Dexi<span style="color:var(--brand);">Fi</span></span>
+      </div>
+      <div class="card" style="padding:30px; display:flex; align-items:center; justify-content:center; background:var(--brand);">
+        <span style="font-weight:800; font-size:26px; letter-spacing:-0.02em; color:#fff;">DexiFi</span>
+      </div>
+      <div class="card" style="padding:30px; display:flex; align-items:center; justify-content:center;">
+        <svg width="40" height="40" viewBox="0 0 28 28"><rect x="2" y="16" width="6" height="10" rx="2" fill="var(--brand)" opacity="0.4"></rect><rect x="11" y="9" width="6" height="17" rx="2" fill="var(--brand)" opacity="0.7"></rect><rect x="20" y="2" width="6" height="24" rx="2" fill="var(--brand)"></rect></svg>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+      <div class="card" style="padding:18px 20px;"><div style="font-size:13px; font-weight:700; margin-bottom:8px;"><span class="do">✓ Do</span></div><div style="font-size:13px; color:var(--muted); line-height:1.6;">Use on the dark base. Keep the bar gradient (40 / 70 / 100% opacity). Reverse to solid white only on a full indigo fill.</div></div>
+      <div class="card" style="padding:18px 20px;"><div style="font-size:13px; font-weight:700; margin-bottom:8px;"><span class="dont">✕ Don't</span></div><div style="font-size:13px; color:var(--muted); line-height:1.6;">Recolor the mark to mint (that's Kylix). Stretch, rotate, add shadows, or place on busy imagery without a scrim.</div></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ===== 03 COLOR ===== -->
+    <div class="sec" style="margin-bottom:16px;">03 · Color</div>
+    <h2 class="h2">Palette</h2>
+    <p class="lead" style="margin-bottom:24px;">Indigo carries the brand. The foundation and semantics are shared with Kylix. Trading P&amp;L is a separate, protected pair.</p>
+
+    <div style="font-size:12.5px; font-weight:600; color:var(--text); margin-bottom:11px;">Brand — Electric Indigo</div>
+    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:26px;">
+      <div class="sw"><div style="height:80px; background:#5B6CFF;"></div><div class="cap"><div class="nm">Primary</div><div class="hx">#5B6CFF</div></div></div>
+      <div class="sw"><div style="height:80px; background:#9AA4FF;"></div><div class="cap"><div class="nm">Light · hover</div><div class="hx">#9AA4FF</div></div></div>
+      <div class="sw"><div style="height:80px; background:#3B45D6;"></div><div class="cap"><div class="nm">Dark · pressed</div><div class="hx">#3B45D6</div></div></div>
+      <div class="sw"><div style="height:80px; background:var(--brand-soft); display:flex; align-items:center; justify-content:center; color:var(--brand); font-family:'IBM Plex Mono',monospace; font-size:11px;">16%</div><div class="cap"><div class="nm">Soft · fills</div><div class="hx">tint</div></div></div>
+    </div>
+
+    <div style="font-size:12.5px; font-weight:600; color:var(--text); margin-bottom:11px;">Foundation — shared with Kylix</div>
+    <div style="display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin-bottom:26px;">
+      <div class="sw"><div style="height:64px; background:#121212;"></div><div class="cap"><div class="nm">Base</div><div class="hx">#121212</div></div></div>
+      <div class="sw"><div style="height:64px; background:#1e1e1e;"></div><div class="cap"><div class="nm">Surface</div><div class="hx">#1E1E1E</div></div></div>
+      <div class="sw"><div style="height:64px; background:#2a2a2a;"></div><div class="cap"><div class="nm">Surface 2</div><div class="hx">#2A2A2A</div></div></div>
+      <div class="sw"><div style="height:64px; background:#333333;"></div><div class="cap"><div class="nm">Border</div><div class="hx">#333333</div></div></div>
+      <div class="sw"><div style="height:64px; background:#999999;"></div><div class="cap"><div class="nm">Muted</div><div class="hx">#999999</div></div></div>
+      <div class="sw"><div style="height:64px; background:#f5f7fa;"></div><div class="cap"><div class="nm">Text</div><div class="hx">#F5F7FA</div></div></div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1.3fr; gap:26px;">
+      <div>
+        <div style="font-size:12.5px; font-weight:600; color:var(--text); margin-bottom:11px;">Trading P&amp;L — protected</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="sw"><div style="height:64px; background:#2ebd85;"></div><div class="cap"><div class="nm">Up</div><div class="hx">#2EBD85</div></div></div>
+          <div class="sw"><div style="height:64px; background:#fb7185;"></div><div class="cap"><div class="nm">Down</div><div class="hx">#FB7185</div></div></div>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:12.5px; font-weight:600; color:var(--text); margin-bottom:11px;">Semantic — shared</div>
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px;">
+          <div class="sw"><div style="height:64px; background:#4ade80;"></div><div class="cap"><div class="nm">Success</div><div class="hx">#4ADE80</div></div></div>
+          <div class="sw"><div style="height:64px; background:#fcd34d;"></div><div class="cap"><div class="nm">Warning</div><div class="hx">#FCD34D</div></div></div>
+          <div class="sw"><div style="height:64px; background:#fb7185;"></div><div class="cap"><div class="nm">Error</div><div class="hx">#FB7185</div></div></div>
+          <div class="sw"><div style="height:64px; background:#60a5fa;"></div><div class="cap"><div class="nm">Info</div><div class="hx">#60A5FA</div></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px; padding:18px 20px; background:var(--brand-soft); border-color:rgba(91,108,255,0.3);">
+      <div style="font-size:13.5px; font-weight:700; margin-bottom:6px;">The one rule</div>
+      <p style="margin:0; font-size:13px; color:var(--text); line-height:1.6;">Indigo is for chrome — logo, primary actions, links, focus, selection. <span class="dont" style="font-weight:600;">Never</span> for price up/down. P&amp;L stays on emerald/red and obeys the green-up / red-up toggle, so the brand never signals market direction.</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ===== 04 TYPOGRAPHY ===== -->
+    <div class="sec" style="margin-bottom:16px;">04 · Typography</div>
+    <h2 class="h2">Inter for UI, IBM Plex Mono for figures</h2>
+    <p class="lead" style="margin-bottom:24px;">Inter matches Kylix and reads cleanly at terminal density. Every price, amount, and balance is set in IBM Plex Mono with tabular figures so columns align.</p>
+    <div class="card" style="padding:26px 28px;">
+      <div style="display:flex; align-items:baseline; gap:16px; padding-bottom:16px; border-bottom:1px solid var(--border);"><span style="font-size:42px; font-weight:800; letter-spacing:-0.03em;">Display</span><span style="font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace;">Inter ExtraBold · 42/48 · -3%</span></div>
+      <div style="display:flex; align-items:baseline; gap:16px; padding:16px 0; border-bottom:1px solid var(--border);"><span style="font-size:25px; font-weight:700; letter-spacing:-0.02em;">Heading</span><span style="font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace;">Inter Bold · 25/30 · -2%</span></div>
+      <div style="display:flex; align-items:baseline; gap:16px; padding:16px 0; border-bottom:1px solid var(--border);"><span style="font-size:15px; font-weight:500;">Body — connect once, add money, trade.</span><span style="font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace;">Inter Medium · 15/22</span></div>
+      <div style="display:flex; align-items:baseline; gap:16px; padding:16px 0; border-bottom:1px solid var(--border);"><span style="font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; font-weight:600;">Caption · label</span><span style="font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace;">Inter SemiBold · 12 · +6%</span></div>
+      <div style="display:flex; align-items:baseline; gap:16px; padding-top:16px;"><span style="font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:600;">2.8472  ·  1,284,902  ·  +4.21%</span><span style="font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace;">Plex Mono · tabular-nums</span></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ===== 05 SHAPE & SPACE ===== -->
+    <div class="sec" style="margin-bottom:16px;">05 · Shape &amp; space</div>
+    <h2 class="h2">Radius, spacing, elevation</h2>
+    <p class="lead" style="margin-bottom:24px;">Soft but precise. Controls 10px, cards 16px, pills fully round — bridging Kylix's 5/20px scale. Spacing on a 4px grid. Depth comes from surface steps and hairline borders, not heavy shadows.</p>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:14px;">
+      <div class="card" style="padding:22px;">
+        <div style="font-size:12.5px; font-weight:600; margin-bottom:14px;">Radius</div>
+        <div style="display:flex; gap:10px; align-items:flex-end;">
+          <div style="text-align:center;"><div style="width:54px; height:42px; background:var(--surface-2); border:1px solid var(--border-2); border-radius:6px;"></div><div style="font-size:10.5px; color:var(--muted); margin-top:6px; font-family:'IBM Plex Mono',monospace;">6</div></div>
+          <div style="text-align:center;"><div style="width:54px; height:42px; background:var(--surface-2); border:1px solid var(--border-2); border-radius:10px;"></div><div style="font-size:10.5px; color:var(--muted); margin-top:6px; font-family:'IBM Plex Mono',monospace;">10</div></div>
+          <div style="text-align:center;"><div style="width:54px; height:42px; background:var(--surface-2); border:1px solid var(--border-2); border-radius:16px;"></div><div style="font-size:10.5px; color:var(--muted); margin-top:6px; font-family:'IBM Plex Mono',monospace;">16</div></div>
+          <div style="text-align:center;"><div style="width:54px; height:42px; background:var(--surface-2); border:1px solid var(--border-2); border-radius:999px;"></div><div style="font-size:10.5px; color:var(--muted); margin-top:6px; font-family:'IBM Plex Mono',monospace;">pill</div></div>
+        </div>
+      </div>
+      <div class="card" style="padding:22px;">
+        <div style="font-size:12.5px; font-weight:600; margin-bottom:14px;">Spacing · 4px grid</div>
+        <div style="display:flex; gap:8px; align-items:flex-end; height:50px;">
+          <div style="width:8px; height:8px; background:var(--brand);"></div>
+          <div style="width:12px; height:12px; background:var(--brand);"></div>
+          <div style="width:16px; height:16px; background:var(--brand);"></div>
+          <div style="width:24px; height:24px; background:var(--brand);"></div>
+          <div style="width:32px; height:32px; background:var(--brand);"></div>
+          <div style="width:48px; height:48px; background:var(--brand);"></div>
+        </div>
+        <div style="font-size:10.5px; color:var(--muted); margin-top:10px; font-family:'IBM Plex Mono',monospace;">8 · 12 · 16 · 24 · 32 · 48</div>
+      </div>
+      <div class="card" style="padding:22px;">
+        <div style="font-size:12.5px; font-weight:600; margin-bottom:14px;">Elevation</div>
+        <div style="display:flex; gap:12px;">
+          <div style="flex:1; height:50px; background:var(--surface); border:1px solid var(--border); border-radius:10px;"></div>
+          <div style="flex:1; height:50px; background:var(--surface-2); border:1px solid var(--border); border-radius:10px;"></div>
+          <div style="flex:1; height:50px; background:var(--surface-2); border:1px solid var(--border-2); border-radius:10px; box-shadow:0 16px 40px rgba(0,0,0,0.5);"></div>
+        </div>
+        <div style="font-size:10.5px; color:var(--muted); margin-top:10px;">surface → raised → overlay</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ===== 06 COMPONENTS ===== -->
+    <div class="sec" style="margin-bottom:16px;">06 · Components</div>
+    <h2 class="h2">Core UI</h2>
+    <p class="lead" style="margin-bottom:24px;">Indigo for primary intent; neutral surfaces for everything else.</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;">
+      <div class="card" style="padding:20px;">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:13px;">Buttons</div>
+        <div style="background:var(--brand); color:#fff; text-align:center; font-weight:700; font-size:13.5px; border-radius:10px; padding:11px; margin-bottom:9px;">Primary</div>
+        <div style="background:var(--surface-2); border:1px solid var(--border); color:var(--text); text-align:center; font-weight:600; font-size:13.5px; border-radius:10px; padding:11px; margin-bottom:9px;">Secondary</div>
+        <div style="text-align:center; color:var(--brand); font-weight:600; font-size:13px;">Ghost link →</div>
+      </div>
+      <div class="card" style="padding:20px;">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:13px;">Inputs &amp; chips</div>
+        <div style="display:flex; align-items:center; background:var(--surface-2); border:1px solid var(--brand); border-radius:10px; padding:10px 12px; margin-bottom:11px;"><span style="font-family:'IBM Plex Mono',monospace; font-size:14px;">200.00</span><span style="margin-left:auto; font-size:12px; color:var(--muted);">USDC</span></div>
+        <div style="display:flex; gap:7px;">
+          <span style="font-size:11px; font-weight:600; color:var(--brand); background:var(--brand-soft); border:1px solid rgba(91,108,255,0.3); border-radius:999px; padding:5px 11px;">⚡ Hyperbridge</span>
+          <span style="font-size:11px; font-weight:600; color:var(--muted); background:var(--surface-2); border:1px solid var(--border); border-radius:999px; padding:5px 11px;">Limit</span>
+        </div>
+      </div>
+      <div class="card" style="padding:20px;">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:13px;">Order book · P&amp;L</div>
+        <div style="display:flex; justify-content:space-between; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--down); padding:2px 0;"><span>2.8513</span><span>1,760</span></div>
+        <div style="font-family:'IBM Plex Mono',monospace; font-size:15px; font-weight:600; color:var(--up); padding:5px 0;">2.8472</div>
+        <div style="display:flex; justify-content:space-between; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--up); padding:2px 0;"><span>2.8470</span><span>1,580</span></div>
+        <div style="display:flex; align-items:center; gap:7px; margin-top:11px;"><span style="width:7px; height:7px; border-radius:50%; background:var(--up);"></span><span style="font-size:11.5px; color:var(--muted);">Live</span></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ===== 07 VOICE ===== -->
+    <div class="sec" style="margin-bottom:16px;">07 · Voice &amp; tone</div>
+    <h2 class="h2">Plain, calm, never jargon</h2>
+    <p class="lead" style="margin-bottom:24px;">DexiFi hides crypto plumbing. We speak in outcomes, not mechanisms — the same principle that drives the one-account model.</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+      <div class="card" style="padding:20px 22px;">
+        <div style="font-size:13px; font-weight:700; margin-bottom:12px;"><span class="do">✓ Say this</span></div>
+        <div style="display:flex; flex-direction:column; gap:9px; font-size:13.5px;">
+          <div>“Bought 200 PDEX”</div>
+          <div>“One account, one balance”</div>
+          <div>“Arrives ready to trade in 2–3 min”</div>
+          <div>“A little auto-swaps to PDEX for gas”</div>
+        </div>
+      </div>
+      <div class="card" style="padding:20px 22px;">
+        <div style="font-size:13px; font-weight:700; margin-bottom:12px;"><span class="dont">✕ Not this</span></div>
+        <div style="display:flex; flex-direction:column; gap:9px; font-size:13.5px; color:var(--muted);">
+          <div>“Order #8821 filled at limit price”</div>
+          <div>“Funding vs. trading proxy account”</div>
+          <div>“Awaiting source-chain finality”</div>
+          <div>“Insufficient existential deposit”</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ===== 08 ACCESSIBILITY ===== -->
+    <div class="sec" style="margin-bottom:16px;">08 · Accessibility</div>
+    <h2 class="h2">Contrast &amp; clarity</h2>
+    <p class="lead" style="margin-bottom:24px;">Text meets WCAG AA on the dark base. Indigo and P&amp;L colors are never the sole signal — pair color with a label, icon, or sign.</p>
+    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:14px;">
+      <div class="card" style="padding:20px; text-align:center;"><div style="font-size:22px; font-weight:700; color:#f5f7fa;">Aa</div><div style="font-size:11px; color:var(--muted); margin-top:6px;">Text on base</div><div style="font-size:11px; color:var(--up); margin-top:2px; font-family:'IBM Plex Mono',monospace;">15.8 : 1</div></div>
+      <div class="card" style="padding:20px; text-align:center;"><div style="font-size:22px; font-weight:700; color:#9AA4FF;">Aa</div><div style="font-size:11px; color:var(--muted); margin-top:6px;">Indigo-light text</div><div style="font-size:11px; color:var(--up); margin-top:2px; font-family:'IBM Plex Mono',monospace;">7.1 : 1</div></div>
+      <div style="background:var(--brand); border-radius:16px; padding:20px; text-align:center;"><div style="font-size:22px; font-weight:700; color:#fff;">Aa</div><div style="font-size:11px; color:rgba(255,255,255,0.85); margin-top:6px;">White on indigo</div><div style="font-size:11px; color:#fff; margin-top:2px; font-family:'IBM Plex Mono',monospace;">5.2 : 1</div></div>
+      <div class="card" style="padding:20px; text-align:center;"><div style="font-size:22px; font-weight:700; color:#999999;">Aa</div><div style="font-size:11px; color:var(--muted); margin-top:6px;">Muted label</div><div style="font-size:11px; color:var(--up); margin-top:2px; font-family:'IBM Plex Mono',monospace;">4.6 : 1</div></div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1240,&quot;height&quot;:1700}}"></script>
+</body>
+</html>

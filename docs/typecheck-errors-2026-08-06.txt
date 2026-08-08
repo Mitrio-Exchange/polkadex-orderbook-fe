@@ -1,0 +1,85 @@
+src/core/constants/notifications.ts(15,6): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(27,32): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(39,39): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(51,32): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(63,48): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(72,37): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(81,48): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(93,7): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(102,26): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(111,29): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/notifications.ts(120,50): error TS2709: Cannot use namespace 'NotificationPayload' as a type.
+src/core/constants/queryKeys.ts(5,29): error TS2709: Cannot use namespace 'Maybe' as a type.
+src/core/helpers/formatAmount.ts(3,27): error TS2307: Cannot find module '@aksumite/numericals' or its corresponding type declarations.
+src/core/hooks/lmp/useClaimableRewards.ts(43,47): error TS2367: This comparison appears to be unintentional because the types '"error" | "success" | "loading"' and '"pending"' have no overlap.
+src/core/hooks/lmp/useEpochs.ts(49,16): error TS2367: This comparison appears to be unintentional because the types '"error" | "success" | "loading"' and '"pending"' have no overlap.
+src/core/hooks/lmp/useLeaderBoard.ts(18,60): error TS2709: Cannot use namespace 'LmpLeaderboard' as a type.
+src/core/hooks/lmp/useLeaderBoard.ts(48,16): error TS2367: This comparison appears to be unintentional because the types '"error" | "success" | "loading"' and '"pending"' have no overlap.
+src/core/hooks/lmp/useLmpMarkets.ts(58,38): error TS2367: This comparison appears to be unintentional because the types '"error" | "success" | "loading"' and '"pending"' have no overlap.
+src/core/hooks/lmp/useTraderMetrics.ts(54,42): error TS2367: This comparison appears to be unintentional because the types '"error" | "success" | "loading"' and '"pending"' have no overlap.
+src/core/hooks/useAddProxyAccount.ts(7,8): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useAssetTransfer.tsx(8,8): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useAssetTransfer.tsx(64,21): error TS2345: Argument of type 'string | { message: string; }' is not assignable to parameter of type 'string'.
+src/core/hooks/useBackupTradingAccount.ts(3,44): error TS2307: Cannot find module '@aksumite/local-wallets' or its corresponding type declarations.
+src/core/hooks/useBackupTradingAccount.ts(42,21): error TS2345: Argument of type 'string | { message: string; }' is not assignable to parameter of type 'string'.
+src/core/hooks/useCancelAllOrders.ts(2,33): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useCancelOrder.ts(2,33): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useConnectGoogle.ts(2,44): error TS2307: Cannot find module '@aksumite/local-wallets' or its corresponding type declarations.
+src/core/hooks/useCreateOrder.ts(2,33): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useDeposit.ts(5,8): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useDeposit.ts(63,34): error TS2367: This comparison appears to be unintentional because the types '"error" | "success" | "loading" | "idle"' and '"pending"' have no overlap.
+src/core/hooks/useGoogleTradingAccounts.ts(2,44): error TS2307: Cannot find module '@aksumite/local-wallets' or its corresponding type declarations.
+src/core/hooks/useImportGoogleAccount.ts(2,33): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useImportProxyAccount.ts(2,33): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useImportProxyMnemonic.ts(2,33): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useOrderHistory.ts(35,7): error TS2769: No overload matches this call.
+src/core/hooks/useOrderHistory.ts(68,56): error TS2339: Property 'data' does not exist on type 'unknown'.
+src/core/hooks/useOrderHistory.ts(125,31): error TS2339: Property 'message' does not exist on type 'unknown'.
+src/core/hooks/useOrderbook.ts(7,27): error TS2307: Cannot find module '@aksumite/numericals' or its corresponding type declarations.
+src/core/hooks/useProxyAccounts.ts(2,34): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useRemoveGoogleTradingAccount.ts(2,44): error TS2307: Cannot find module '@aksumite/local-wallets' or its corresponding type declarations.
+src/core/hooks/useRemoveGoogleTradingAccount.ts(31,21): error TS2345: Argument of type 'string | { message: string; }' is not assignable to parameter of type 'string'.
+src/core/hooks/useRemoveProxyAcccount.ts(7,8): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useTradeHistory.ts(34,7): error TS2769: No overload matches this call.
+src/core/hooks/useTradeHistory.ts(65,62): error TS2339: Property 'data' does not exist on type 'unknown'.
+src/core/hooks/useTradeHistory.ts(98,19): error TS2339: Property 'message' does not exist on type 'unknown'.
+src/core/hooks/useTransferHistory.tsx(11,10): error TS2769: No overload matches this call.
+src/core/hooks/useWithdraw.ts(10,33): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/hooks/useWithdraw.ts(96,34): error TS2367: This comparison appears to be unintentional because the types '"error" | "success" | "loading" | "idle"' and '"pending"' have no overlap.
+src/core/providers/public/nativeApi/provider.tsx(11,33): error TS2307: Cannot find module '@aksumite/chain-api' or its corresponding type declarations.
+src/core/providers/public/nativeApi/statics.ts(3,26): error TS2307: Cannot find module '@aksumite/chain-api' or its corresponding type declarations.
+src/core/providers/public/nativeApi/statics.ts(4,28): error TS2307: Cannot find module '@aksumite/blockchain-api' or its corresponding type declarations.
+src/core/providers/public/nativeApi/types.ts(3,33): error TS2307: Cannot find module '@aksumite/chain-api' or its corresponding type declarations.
+src/core/providers/user/connectWalletProvider/index.tsx(7,8): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/providers/user/connectWalletProvider/index.tsx(23,8): error TS2307: Cannot find module '@aksumite/local-wallets' or its corresponding type declarations.
+src/core/providers/user/connectWalletProvider/index.tsx(25,39): error TS2307: Cannot find module '@aksumite/utils' or its corresponding type declarations.
+src/core/providers/user/connectWalletProvider/index.tsx(499,9): error TS2322: Type '"error" | "success" | "loading" | "idle"' is not assignable to type 'GenericStatus'.
+src/core/providers/user/connectWalletProvider/index.tsx(503,9): error TS2322: Type '"error" | "success" | "loading" | "idle"' is not assignable to type 'GenericStatus'.
+src/core/providers/user/connectWalletProvider/index.tsx(512,9): error TS2322: Type '"error" | "success" | "loading"' is not assignable to type 'GenericStatus'.
+src/core/providers/user/connectWalletProvider/index.tsx(518,9): error TS2322: Type '"error" | "success" | "loading"' is not assignable to type 'GenericStatus'.
+src/core/providers/user/connectWalletProvider/index.tsx(521,9): error TS2322: Type '"error" | "success" | "loading" | "idle"' is not assignable to type 'GenericStatus'.
+src/core/providers/user/connectWalletProvider/index.tsx(525,9): error TS2322: Type '"error" | "success" | "loading" | "idle"' is not assignable to type 'GenericStatus'.
+src/core/providers/user/profile/provider.tsx(6,8): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/providers/user/subscription/provider.tsx(41,38): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/providers/user/withdrawsProvider/provider.tsx(81,16): error TS2709: Cannot use namespace 'ExtrinsicResult' as a type.
+src/core/providers/user/withdrawsProvider/types.ts(2,34): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/utils/orderbookService/appsync/readStrategy.ts(464,11): error TS2322: Type '"" | TransactionType' is not assignable to type 'TransactionType'.
+src/core/utils/orderbookService/appsync/readStrategy.ts(469,11): error TS2322: Type '"" | TransactionStatus' is not assignable to type 'TransactionStatus'.
+src/core/utils/orderbookService/interfaces.ts(2,34): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/core/utils/orderbookService/interfaces.ts(4,24): error TS2307: Cannot find module '@aksumite/chain-api' or its corresponding type declarations.
+src/core/utils/orderbookService/interfaces.ts(116,37): error TS2709: Cannot use namespace 'SignatureEnumSr25519' as a type.
+src/features/connect/ConnectWallet.tsx(3,53): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.
+src/format/balances.ts(1,44): error TS2307: Cannot find module '@aksumite/numericals' or its corresponding type declarations.
+src/lib/hyperbridge/ethereumToSubstrate.ts(121,44): error TS2345: Argument of type '{ method: string; }' is not assignable to parameter of type '{ method: unknown; params: unknown; }'.
+src/lib/hyperbridge/ethereumToSubstrate.ts(140,15): error TS2322: Type '{ account: { address: undefined; type: "json-rpc"; }; batch?: { multicall?: boolean | { batchSize?: number; wait?: number; }; }; cacheTime: number; ccipRead?: false | { request?: (parameters: CcipRequestParameters) => Promise<...>; }; ... 58 more ...; extend: <const client extends { ...; } & ExactPartial<...>>(fn: (...' is not assignable to type 'never'.
+src/lib/hyperbridge/ethereumToSubstrate.ts(140,37): error TS2322: Type '{ account: { address: `0x${string}`; type: "json-rpc"; }; batch?: { multicall?: boolean | { batchSize?: number; wait?: number; }; }; cacheTime: number; ccipRead?: false | { request?: (parameters: CcipRequestParameters) => Promise<...>; }; ... 24 more ...; extend: <const client extends { ...; } & ExactPartial<...>>(f...' is not assignable to type 'never'.
+src/lib/hyperbridge/ethereumToSubstrate.ts(157,16): error TS2589: Type instantiation is excessively deep and possibly infinite.
+src/lib/hyperbridge/ethereumToSubstrate.ts(222,62): error TS2345: Argument of type '{ address: `0x${string}`; abi: readonly [{ readonly inputs: readonly [{ readonly internalType: "address"; readonly name: "admin"; readonly type: "address"; }, { readonly internalType: "string"; readonly name: "name"; readonly type: "string"; }, { ...; }]; readonly stateMutability: "nonpayable"; readonly type: "const...' is not assignable to parameter of type 'WriteContractParameters<readonly [{ readonly inputs: readonly [{ readonly internalType: "address"; readonly name: "admin"; readonly type: "address"; }, { readonly internalType: "string"; readonly name: "name"; readonly type: "string"; }, { ...; }]; readonly stateMutability: "nonpayable"; readonly type: "constructor"...'.
+src/lib/hyperbridge/ethereumToSubstrate.ts(260,19): error TS2352: Conversion of type 'string | boolean' to type 'bigint' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+src/lib/hyperbridge/ethereumToSubstrate.ts(263,7): error TS2322: Type '"quote"' is not assignable to type '"paused" | "dispatcher" | "host" | "isWeth" | "owner" | "supportedChain" | "supportsInterface" | "underlying"'.
+src/lib/hyperbridge/ethereumToSubstrate.ts(264,14): error TS2322: Type '{ readonly dest: `0x${string}`; readonly to: `0x${string}`; readonly amount: bigint; readonly timeout: bigint; readonly relayerFee: 0n; readonly data: `0x${string}`; }' is not assignable to type '`0x${string}`'.
+src/lib/hyperbridge/ethereumToSubstrate.ts(280,33): error TS2339: Property 'write' does not exist on type '{ address: `0x${string}`; abi: readonly [{ readonly type: "constructor"; readonly inputs: readonly [{ readonly name: "initialOwner"; readonly type: "address"; readonly internalType: "address"; }]; readonly stateMutability: "nonpayable"; }, ... 40 more ..., { ...; }]; }'.
+src/lib/hyperbridge/useHyperbridgeFees.ts(93,25): error TS2352: Conversion of type 'string | boolean' to type 'bigint' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+src/lib/hyperbridge/useHyperbridgeFees.ts(96,13): error TS2322: Type '"quote"' is not assignable to type '"paused" | "dispatcher" | "host" | "isWeth" | "owner" | "supportedChain" | "supportsInterface" | "underlying"'.
+src/lib/hyperbridge/useHyperbridgeFees.ts(97,20): error TS2322: Type '{ readonly dest: `0x${string}`; readonly to: `0x${string}`; readonly amount: bigint; readonly timeout: bigint; readonly relayerFee: 0n; readonly data: `0x${string}`; }' is not assignable to type '`0x${string}`'.
+src/providers/Providers.tsx(14,8): error TS2307: Cannot find module '@aksumite/react-providers' or its corresponding type declarations.

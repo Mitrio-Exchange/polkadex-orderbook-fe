@@ -1,0 +1,305 @@
+import { useEffect, useState } from "react";
+import {
+  RiArrowLeftRightLine,
+  RiInformationLine,
+  RiWallet3Line,
+  RiShieldCheckLine,
+} from "@remixicon/react";
+import { toast } from "sonner";
+import { useAccount } from "wagmi";
+import { useWeb3Modal } from "@web3modal/wagmi/react";
+import { useProfile } from "@orderbook/core/providers/user/profile";
+
+import { Page, PageTitle, ConnectGate } from "./_shared";
+import { Card, Button, Select, Input, Field, Segmented } from "@/ui";
+import {
+  BRIDGE_CHAINS,
+  getRouteSupportedTokens,
+  getRouteConfig,
+  type BridgeTokenConfig,
+} from "@/config/bridge";
+import { bridgeExecutionEnabled } from "@/config/wagmi";
+import { BridgeWalletProvider } from "@/components/bridge/Web3ModalProvider";
+import { BridgeProvider, useBridgeProvider } from "@/components/bridge/BridgeProvider";
+import { transferTokens } from "@/lib/hyperbridge/ethereumToSubstrate";
+import { transferSubstrateToEvm } from "@/lib/hyperbridge/substrateToEthereum";
+
+/**
+ * Cross-chain bridge powered by Hyperbridge (ISMP) — NOT Thea/XCM.
+ *
+ * Driven by the REAL vendored config (`src/config/bridge.ts`). One <BridgeForm> backs
+ * two screens, gated by VITE_WALLETCONNECT_PROJECT_ID:
+ *  • Staged (default): config-only preview; no wallet stack; submit/connect are stubs.
+ *  • Live: wagmi + Web3Modal + BridgeProvider. Real EVM connect, live selected-asset
+ *    balance, and on-chain submit — deposit via transferTokens(), withdraw via
+ *    transferSubstrateToEvm(). The form is controlled and drives the provider's
+ *    direction/asset/amount so balances track the selection.
+ */
+
+const AUTOSWAP_PDEX = 1.5; // min PDEX kept tradable; below this we auto-swap a slice for gas
+const display = (ticker: string) => (ticker === "WETH" ? "ETH" : ticker);
+
+const EVM = BRIDGE_CHAINS.sepolia;
+const SUBSTRATE = BRIDGE_CHAINS.polkadex;
+const TOKENS = getRouteSupportedTokens(EVM.id, SUBSTRATE.id);
+const ROUTE = getRouteConfig(EVM.id, SUBSTRATE.id);
+
+function useFormState() {
+  const [dir, setDir] = useState<"in" | "out">("in"); // in = deposit, out = withdraw
+  const [tokenId, setTokenId] = useState(TOKENS[0]?.id ?? "weth");
+  const [amount, setAmount] = useState("");
+  const token = TOKENS.find((t) => t.id === tokenId) ?? TOKENS[0];
+  return { dir, setDir, tokenId, setTokenId, amount, setAmount, token };
+}
+type FormState = ReturnType<typeof useFormState>;
+
+interface FormProps {
+  state: FormState;
+  evmConnected: boolean;
+  evmLabel?: string;
+  balance?: number;
+  submitting?: boolean;
+  onConnectEvm: () => void;
+  onSubmit: (amount: number, token: BridgeTokenConfig, isDeposit: boolean) => void;
+}
+
+function BridgeForm({ state, evmConnected, evmLabel, balance, submitting, onConnectEvm, onSubmit }: FormProps) {
+  const { dir, setDir, tokenId, setTokenId, amount, setAmount, token } = state;
+  const { selectedAddresses } = useProfile();
+  const polkadexAddress = selectedAddresses?.mainAddress;
+
+  const isDeposit = dir === "in";
+  const sourceChain = isDeposit ? EVM : SUBSTRATE;
+  const destChain = isDeposit ? SUBSTRATE : EVM;
+
+  const amt = parseFloat(amount) || 0;
+  const relayerRate = ROUTE?.relayerFeeRate ?? 0.0012;
+  const relayerFee = amt * relayerRate;
+  const received = Math.max(amt - relayerFee, 0);
+
+  // An EVM wallet is needed on both sides: the funding source (deposit) or the
+  // receiving address (withdraw).
+  const evmRole = isDeposit ? `funding wallet (${EVM.name})` : `EVM wallet to receive (${EVM.name})`;
+  const canSubmit = amt > 0 && evmConnected && !!polkadexAddress && !submitting;
+
+  return (
+    <Page className="max-w-md">
+      <PageTitle title="Bridge" subtitle="Cross-chain bridge powered by Hyperbridge" />
+      <ConnectGate label="Connect your Polkadex account to bridge">
+        <Card className="p-5 flex flex-col gap-3">
+          <Segmented
+            value={dir}
+            onChange={(v) => setDir(v as "in" | "out")}
+            items={[
+              { value: "in", label: "Deposit" },
+              { value: "out", label: "Withdraw" },
+            ]}
+            className="mb-1"
+          />
+
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <ChainBox role="From" name={sourceChain.name} />
+            <button
+              onClick={() => setDir(isDeposit ? "out" : "in")}
+              className="grid place-items-center w-8 h-8 rounded-lg bg-surface-2 border border-border text-muted hover:text-text transition"
+              aria-label="Swap direction"
+            >
+              <RiArrowLeftRightLine className="w-4 h-4" />
+            </button>
+            <ChainBox role="To" name={destChain.name} />
+          </div>
+
+          {evmConnected ? (
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <RiWallet3Line className="w-4 h-4" /> Connected {evmRole}
+              {evmLabel ? <span className="mono"> · {evmLabel}</span> : null}
+            </div>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={onConnectEvm}>
+              Connect {evmRole}
+            </Button>
+          )}
+
+          <Field label="Token">
+            <Select value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
+              {TOKENS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {display(t.ticker)} — {t.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <Field label="Amount">
+            <Input
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0.00"
+            />
+          </Field>
+          {typeof balance === "number" && (
+            <div className="flex justify-between text-xs text-muted -mt-1">
+              <span>
+                Balance: <span className="mono">{balance.toFixed(4)}</span> {display(token.ticker)}
+              </span>
+              <button className="text-accent font-semibold" onClick={() => setAmount(String(balance))}>
+                Max
+              </button>
+            </div>
+          )}
+
+          <div className="bg-surface-2 border border-border rounded-xl p-3 text-xs flex flex-col gap-1.5">
+            <Row label={`Relayer fee (${(relayerRate * 100).toFixed(2)}%)`} value={`${relayerFee.toFixed(6)} ${display(token.ticker)}`} />
+            <Row label={`Source gas (${sourceChain.nativeCurrency.symbol})`} value="Quoted at signing" />
+            <div className="border-t border-border my-0.5" />
+            <Row label="You receive (est.)" value={`${received.toFixed(6)} ${display(token.ticker)}`} strong />
+          </div>
+
+          {isDeposit && (
+            <p className="text-xs text-muted flex gap-2">
+              <RiShieldCheckLine className="w-4 h-4 shrink-0 text-up" />
+              If your Polkadex balance is under {AUTOSWAP_PDEX} PDEX, we auto-convert a small
+              slice for gas — so you can trade right away.
+            </p>
+          )}
+
+          <Button full size="lg" disabled={!canSubmit} onClick={() => onSubmit(amt, token, isDeposit)}>
+            {submitting
+              ? "Confirm in your wallet…"
+              : amt > 0
+                ? `${isDeposit ? "Bridge" : "Withdraw"} ${display(token.ticker)}`
+                : "Enter an amount"}
+          </Button>
+
+          <p className="text-xs text-muted flex gap-2">
+            <RiInformationLine className="w-4 h-4 shrink-0" />
+            Funds reflect in your {isDeposit ? "Polkadex balance" : "funding wallet"} in 2–3 mins
+            after source-chain finality.
+          </p>
+        </Card>
+      </ConnectGate>
+    </Page>
+  );
+}
+
+/** Config-only preview (default). No wallet stack mounted. */
+function BridgeStaged() {
+  const state = useFormState();
+  const [evmConnected, setEvmConnected] = useState(false);
+  return (
+    <BridgeForm
+      state={state}
+      evmConnected={evmConnected}
+      onConnectEvm={() => {
+        setEvmConnected(true);
+        toast.info("Set VITE_WALLETCONNECT_PROJECT_ID to enable real EVM wallet connect.");
+      }}
+      onSubmit={(amt, token, isDeposit) =>
+        toast.info(
+          `${isDeposit ? "Bridging" : "Withdrawing"} ${amt} ${display(token.ticker)} via Hyperbridge — enable execution to sign.`,
+        )
+      }
+    />
+  );
+}
+
+/** Real execution: EVM connect (Web3Modal) + live balance + on-chain submit. */
+function BridgeLiveInner() {
+  const state = useFormState();
+  const { open } = useWeb3Modal();
+  const { address: evmAddress, isConnected } = useAccount();
+  const { selectedAddresses } = useProfile();
+  const polkadexAddress = selectedAddresses?.mainAddress;
+  const [submitting, setSubmitting] = useState(false);
+  const bridge = useBridgeProvider();
+
+  // Drive the provider from the controlled form so live balances track the selection.
+  useEffect(() => {
+    bridge.setTransferAmount(parseFloat(state.amount) || 0);
+  }, [state.amount]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    bridge.onSelectAsset(state.token);
+  }, [state.tokenId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const wantEvmSource = state.dir === "in";
+    if (bridge.isEvmSource !== wantEvmSource) bridge.onSwitchChain();
+  }, [state.dir]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onSubmit = async (amt: number, token: BridgeTokenConfig, isDeposit: boolean) => {
+    if (!polkadexAddress) {
+      toast.error("Connect your Polkadex account first");
+      return;
+    }
+    if (!evmAddress) {
+      toast.error("Connect an EVM wallet");
+      open();
+      return;
+    }
+    try {
+      setSubmitting(true);
+      if (isDeposit) {
+        await transferTokens({ amount: amt, recipient: polkadexAddress, token });
+        toast.success("Deposit submitted — funds reflect in 2–3 mins");
+      } else {
+        await transferSubstrateToEvm({
+          amount: amt,
+          recipient: evmAddress,
+          senderAddress: polkadexAddress,
+          decimals: token.decimals,
+          assetId: token.chains.polkadex?.assetId ? Number(token.chains.polkadex.assetId) : undefined,
+        });
+        toast.success("Withdrawal submitted — funds reflect in 2–3 mins");
+      }
+    } catch (e) {
+      toast.error("Bridge transfer failed", {
+        description: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <BridgeForm
+      state={state}
+      evmConnected={isConnected}
+      evmLabel={evmAddress ? `${evmAddress.slice(0, 6)}…${evmAddress.slice(-4)}` : undefined}
+      balance={bridge.selectedAssetBalance}
+      submitting={submitting}
+      onConnectEvm={() => open()}
+      onSubmit={onSubmit}
+    />
+  );
+}
+
+export function Bridge() {
+  if (bridgeExecutionEnabled) {
+    return (
+      <BridgeWalletProvider>
+        <BridgeProvider>
+          <BridgeLiveInner />
+        </BridgeProvider>
+      </BridgeWalletProvider>
+    );
+  }
+  return <BridgeStaged />;
+}
+
+function ChainBox({ role, name }: { role: string; name: string }) {
+  return (
+    <div className="bg-surface-2 border border-border rounded-xl px-3 py-2 min-w-0">
+      <div className="text-[11px] text-muted">{role}</div>
+      <div className="text-sm font-semibold truncate">{name}</div>
+    </div>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <span className="text-muted">{label}</span>
+      <span className={strong ? "font-semibold text-text" : "mono"}>{value}</span>
+    </div>
+  );
+}
