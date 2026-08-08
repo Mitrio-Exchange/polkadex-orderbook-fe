@@ -135,3 +135,38 @@ the working directory with real values at the moment git was initialised.
 *Why it matters more than it looks:* the same class of file triggered the OFE
 build guard the day before. Ignore rules written as exact filenames fail
 against tooling that generates variants.
+
+## AD-13 - MM gets its own Sentry project, and MM's own env spelling
+
+**2026-08-07.** Two related calls from Ajeesh.
+
+**Sentry:** MM has its own project and DSN, not OFE's. Cost was never the
+argument; attribution was. Issue grouping is by message and stack, and two apps
+that vendor the same data layer produce near-identical stacks, so a shared DSN
+would merge them into one indistinguishable stream. `@sentry/react`, not
+`@sentry/nextjs` - MM is a Vite SPA and the Next package carries server and edge
+instrumentation with nothing to run here.
+
+Carried over from OFE rather than rediscovered: the dynamic import (a static one
+bundles the SDK even with no DSN, which cost OFE a blank first paint) and the
+noise filter with its anchored `/^Rejected$/`, so a declined signature is
+ignored while an engine rejection is still reported.
+
+**Env spelling:** MM's `.env` drops the `NEXT_PUBLIC_` prefix. That prefix is a
+Next.js build-time convention and means nothing to Vite; carrying it made the
+file describe the app MM was forked from rather than MM. OFE's build-only keys
+(`NEXT_BUILD_ID`, `NEXT_PUBLIC_ANALYZE`, `NODE_HEAP_MB`, `TURBO_CONCURRENCY`,
+`SENTRY_ORG`/`PROJECT`/`RELEASE`) are dropped for the same reason.
+
+`envKeys.ts` still ACCEPTS the `NEXT_PUBLIC_` spelling, last in the lookup
+order. Not indecision: it is a migration aid, so an OFE env file pasted in
+during the transition works rather than silently yielding empty bridge
+addresses. It should be removed once MM's own env file is the only one in use.
+
+*Also corrected here:* the first pass at regenerating `.env.example` blanked
+values by NAME substring and wiped all sixteen bridge contract addresses plus
+`DEFAULT_TRANSFER_TOKEN` - a token ticker. Contract addresses are public
+on-chain data and belong in the tracked file where they document the real
+deployment. Blanking is now decided by value SHAPE plus an explicit credential
+list, and the keyed RPC URLs keep a keyless free-endpoint default rather than
+being emptied.

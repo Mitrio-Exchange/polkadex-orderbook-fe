@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import { BRAND } from "./config/brand";
+import { initSentry } from "./lib/sentry";
 import "./i18n";
 import "./index.css";
 import { Providers } from "./providers/Providers";
@@ -18,6 +19,9 @@ import { App } from "./App";
 // configured a transport nothing used, on every page load, behind a catch that
 // would have hidden it failing. Removed with the AppSync orphans the core sync
 // had also been leaving behind (see docs/DECISIONS.md AD-8).
+
+// No-ops without a DSN, and loads the SDK only when there is one.
+initSentry();
 
 // The name is provisional (codename MM), so it is applied at runtime from a
 // single source rather than being frozen into index.html.

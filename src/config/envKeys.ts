@@ -72,6 +72,10 @@ export const CORE_ENV_KEYS: EnvKey[] = [
  */
 export const APP_ENV_KEYS: EnvKey[] = [
   { name: "PROJECT_ID", fallback: "", note: "Reown/WalletConnect. Empty disables bridge execution rather than throwing." },
+  { name: "SENTRY_DSN", fallback: "", note: "MM has its OWN Sentry project (AD-13). Empty means the SDK is never loaded, not that it silently no-ops." },
+  { name: "SENTRY_ENVIRONMENT", fallback: "development", note: "mm-dev / mm-staging / mm-production. Unset, Sentry labels everything 'production' and the filter becomes useless." },
+  { name: "SENTRY_TRACES_SAMPLE_RATE", fallback: "0.1" },
+  { name: "SENTRY_REPLAY_SESSION_SAMPLE_RATE", fallback: "0" },
   { name: "APP_URL", fallback: "" },
   { name: "POLKADEX_STATE_MACHINE", fallback: "" },
   { name: "BRIDGE_ISMP_HOST", fallback: "" },
