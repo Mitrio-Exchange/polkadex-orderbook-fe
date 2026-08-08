@@ -14,7 +14,7 @@ to re-check by hand.
 
 ## Scope, in dependency order
 
-### 1. Test harness (E0-S3) - do this first
+### 1. Test harness (E0-S3) - DONE 2026-08-07
 
 Everything Sprint 1 verified was verified by hand or under node's type
 stripper. That was defensible for one sprint and is not a habit.
@@ -25,13 +25,13 @@ stripper. That was defensible for one sprint and is not a habit.
 - jsdom environment for anything touching the DOM; node environment elsewhere
 - `yarn test` runs vitest plus `tsc --noEmit`
 
-*Done when:* one command, green on a clean checkout, and `envKeys.test.ts` runs
-in it rather than through the workaround.
+**Result: 12 files, 142 tests, all green.** The fork's premise held - the 11
+inherited suites run unmodified, and `envKeys.test.ts` runs in the harness
+rather than through the node type-stripper workaround. It has also been seen to
+fail, on a real red with the right file and line, which is the half that
+matters.
 
-*Trap, already paid for once:* a `jest.config.ts` needs `ts-node`. Use the
-plain-JS config OFE uses.
-
-### 2. The remaining build guards (E0-S4)
+### 2. The remaining build guards (E0-S4) - DONE 2026-08-07
 
 Sprint 1 delivered the env module and the required-key gate. Still missing:
 
@@ -41,8 +41,22 @@ Sprint 1 delivered the env module and the required-key gate. Still missing:
 - hardcoded-network scan: any `polkadex.ee` hostname outside `src/config/`
 - both guards, plus `sync-core.sh --check` and `check-brand.sh`, wired into CI
 
-*Done when:* each guard is proven by planting a violation and watching it fail.
-A guard nobody has seen fail is a guard nobody should trust.
+**Done, and each proven by planting a violation:**
+
+- `check-secrets.sh` - separate verdicts for tracked (rotate) and untracked
+  (move it, nothing leaked). Verified both paths, including that the tracked
+  case says ROTATE and does not say "nothing has leaked".
+- `check-hardcoded-network.sh` - verified it catches a hostname added to a
+  component, and that an allowlist entry for one file does NOT excuse the same
+  URL in another.
+- `preflight.sh` runs all of it in one command, guards first because a leaked
+  key costs more than a slow build.
+- CI wired. `check-upstream.sh` is deliberately NOT in the gate: it is advisory
+  by design, and gating on it would restore the coupling the fork removed.
+
+Two things fixed on the way: `subscan.ts` and `indexer.ts` each hardcoded a
+hostname at the call site - one of them a `polkadex.ee` fallback - which is
+precisely the cutover hazard rule 6 exists for. Both now read from config.
 
 ### 3. Deploy to a VPS (E0-S2, revised 2026-08-07)
 

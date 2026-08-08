@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+#
+# Everything that must be true before a build. One command, so there is no
+# "which checks did you run?" conversation.
+#
+# ORDER IS DELIBERATE: cheapest and most specific first. A credential in a
+# tracked file should stop you in under a second, not after a four-minute
+# typecheck. The guards that cannot be skipped come before the ones that can.
+#
+set -uo pipefail
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
+
+failed=()
+run() { # label command...
+  local label="$1"; shift
+  printf '\n== %s ==\n' "$label"
+  if "$@"; then
+    return 0
+  else
+    failed+=("$label")
+    return 0   # keep going: one report of everything beats one at a time
+  fi
+}
+
+# Not skippable. A failed build costs minutes; a leaked key costs a rotation.
+run "secrets"  bash scripts/check-secrets.sh
+run "network"  bash scripts/check-hardcoded-network.sh
+run "brand"    bash scripts/check-brand.sh
+
+# Advisory during the OFE overlap. Never fails - see FORK.md.
+printf '\n== upstream (advisory) ==\n'
+bash scripts/check-upstream.sh || true
+
+run "typecheck" node node_modules/typescript/bin/tsc --noEmit
+run "tests"     node node_modules/vitest/vitest.mjs run
+
+printf '\n'
+if [ ${#failed[@]} -eq 0 ]; then
+  echo "preflight: all checks passed"
+  exit 0
+fi
+
+# Expanding an EMPTY array under `set -u` is an "unbound variable" error on
+# bash <= 4.3 - macOS still ships 3.2 - so the `+` form is not optional here.
+# That bug once crashed a script on its healthiest possible input.
+echo "preflight FAILED: ${failed[@]+${failed[@]}}" >&2
+exit 1

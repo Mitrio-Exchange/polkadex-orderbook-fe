@@ -1,0 +1,36 @@
+name: CI
+
+# The guards run in CI because a rule enforced only by memory has a half-life.
+# Note what is NOT here: check-upstream.sh. It is advisory by design (FORK.md);
+# putting it in a gate would restore the coupling the fork removed.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      # --frozen-lockfile so CI fails on an out-of-date lockfile instead of
+      # silently resolving different versions than the developer had. MM has
+      # already been burned once by a node_modules that disagreed with its
+      # manifest: react-query resolved 4.44.0 against a ^5 range, and every
+      # typecheck result taken on it was fiction.
+      - run: yarn install --frozen-lockfile
+
+      # Guards first: seconds, and they catch the things that cannot be undone.
+      - run: bash scripts/check-secrets.sh
+      - run: bash scripts/check-hardcoded-network.sh
+      - run: bash scripts/check-brand.sh
+
+      - run: node node_modules/typescript/bin/tsc --noEmit
+      - run: yarn test

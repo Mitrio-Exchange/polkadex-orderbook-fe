@@ -1,0 +1,9 @@
+# Exemptions from scripts/check-hardcoded-network.sh.
+#
+# One exact substring per line, with a comment saying WHY. An exemption that
+# has to justify itself is one somebody will eventually revisit; a regex nobody
+# wants to touch is not.
+
+# A source citation in a comment, crediting where parseScientific came from.
+# Not an endpoint - nothing fetches it.
+src/core/helpers/Utils.ts:79:https://github.com

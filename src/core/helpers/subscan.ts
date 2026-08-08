@@ -1,3 +1,4 @@
+import { SUBSCAN_TRANSFERS_URL } from "@orderbook/core/config";
 import { SubscanResult, TransferHistory } from "@orderbook/core/helpers/types";
 
 export const SUBSCAN_GETTERS = {
@@ -8,7 +9,7 @@ export const SUBSCAN_GETTERS = {
     limit: number
   ): Promise<SubscanResult<TransferHistory, "transfers">> => {
     return await fetch(
-      "https://polkadex.webapi.subscan.io/api/v2/scan/transfers",
+      `${SUBSCAN_TRANSFERS_URL}/api/v2/scan/transfers`,
       {
         headers: {
           "content-type": "application/json",

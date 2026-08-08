@@ -1,3 +1,4 @@
+import { SUBQUERY_INDEXER_URL } from "@orderbook/core/config";
 import { TransferHistory } from "@orderbook/core/helpers/types";
 
 export interface IndexerTransferNode {
@@ -56,7 +57,7 @@ export const INDEXER_GETTERS = {
       offset,
     };
 
-    const response = await fetch(url || "https://sq-indexer.polkadex.ee", {
+    const response = await fetch(url || SUBQUERY_INDEXER_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

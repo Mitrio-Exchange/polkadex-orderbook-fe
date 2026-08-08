@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run && tsc --noEmit",
     "test:watch": "vitest",
-    "build:vps": "vite build"
+    "build:vps": "vite build",
+    "preflight": "bash scripts/preflight.sh",
+    "guards": "bash scripts/check-secrets.sh && bash scripts/check-hardcoded-network.sh && bash scripts/check-brand.sh"
   },
   "dependencies": {
     "@aksumite/blockchain-api": "^1.0.0",
