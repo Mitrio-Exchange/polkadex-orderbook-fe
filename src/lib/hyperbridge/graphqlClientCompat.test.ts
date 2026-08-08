@@ -33,8 +33,18 @@ import { GraphQLClient } from "graphql-request";
 type FetchCall = { url: string; body: Record<string, unknown> };
 
 const stubFetch = (calls: FetchCall[], payload: unknown = { ok: true }) =>
-  ((url: string, init: { body?: string }) => {
-    calls.push({ url, body: JSON.parse(init?.body ?? "{}") });
+  // `fetch` accepts a string, a URL or a Request, and graphql-request hands it
+  // a URL instance. The stub previously typed this parameter as `string` and
+  // stored it unconverted, so the assertion compared a URL object against a
+  // string and failed with "expected URL{} to be 'https://...'".
+  //
+  // That was the TEST being imprecise, not the client being wrong: the request
+  // went to the right endpoint, and the other two cases in this file passed.
+  // Normalising with String() keeps the assertion exact rather than relaxing it
+  // to something like `toContain`, which would still pass if the host were
+  // wrong.
+  ((url: string | URL, init: { body?: string }) => {
+    calls.push({ url: String(url), body: JSON.parse(init?.body ?? "{}") });
     return Promise.resolve({
       ok: true,
       status: 200,

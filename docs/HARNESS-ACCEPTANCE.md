@@ -53,6 +53,28 @@ Undo all three.
 passes both on its own and in a full run. Order-dependent state is the flake
 that only appears in CI.
 
+## First run - 2026-08-07
+
+12 files collected, 142 tests, **141 passed and 1 failed**. Both halves of that
+are useful.
+
+The pass count means the fork's premise held: the 11 inherited suites run
+unmodified under vitest, and `envKeys.test.ts` ran in the harness rather than
+through the type-stripper workaround.
+
+The single failure was `graphqlClientCompat.test.ts` asserting that a captured
+fetch URL equalled a string, when `fetch` had been handed a `URL` instance. The
+test was imprecise, not the client: the request went to the right endpoint and
+the file's other two cases passed. Fixed by normalising with `String()` rather
+than relaxing the assertion to `toContain`, which would still pass with the
+wrong host.
+
+**That failure also discharges part of check 3 below.** The harness has now been
+observed failing on a real red, with a correct file/line and a readable diff -
+so it is not the kind of harness that reports success over nothing. The three
+deliberate checks are still worth doing once, because each proves a different
+failure path.
+
 ## Done means
 
 `yarn test` is one command, green from a clean checkout, and has been seen to
