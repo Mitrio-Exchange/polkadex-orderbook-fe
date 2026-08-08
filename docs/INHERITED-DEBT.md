@@ -27,22 +27,31 @@ module built to raise the server's own error instead.
 **Still outstanding: 9 `@ts-ignore` comments.** Each is a smaller version of the
 same bet. Remove on contact; never add one.
 
-## 1. `process.env` inside `src/core` - 18 distinct keys
+## 1. `process.env` inside `src/core` - DONE 2026-08-07
 
-The single most expensive inheritance. `process.env` is a Node and Next-ism;
-there is no such object in a browser. Every one of those 18 keys survives only
-because `vite.config.ts` textually substitutes it at build time, which means:
+21 reads, across only three files: `config/index.ts` (17), `config/graphql.ts`
+(3), `constants/index.ts` (1). Far more tractable than the count suggested.
 
-- adding a key to core requires editing the Vite config, and forgetting to
-  leaves `undefined` splicing into the bundle
-- the values are frozen at build time, so a config change needs a rebuild, not
-  a restart - the exact trap that cost hours in OFE
+Core now reads `src/core/config/runtime.ts`, a store the entry file fills once
+at startup. `scripts/check-core-purity.sh` stops it drifting back one read at a
+time, which is how it arrived.
 
-**Fix:** core reads from an injected config object, passed in once at startup.
-The env layer already exists (`src/config/envKeys.ts`); this is about who reads
-it. Do this before the bridge registry, which will add many more keys.
+Two details that carried the design:
 
-**Size:** M. Mechanical but touches many files.
+- **`defaultConfig`'s environment fields are getters.** They were plain
+  properties evaluated at MODULE SCOPE, so they resolved during the import graph
+  - before the app could configure anything. A getter defers the read to the
+  moment of use, which is what makes injection possible without threading a
+  parameter through hundreds of call sites.
+- **One define namespace.** Core keys were emitted as `process.env.X` and app
+  keys as `import.meta.env.VITE_X`. Now everything is `VITE_`, because the store
+  is fed from `VITE_` - had that stayed split, every core key would have
+  resolved empty at runtime while the build stayed green. There is a test
+  asserting exactly that.
+
+What it buys: a configuration change now takes effect on RESTART rather than
+requiring a rebuild, and adding a key no longer means remembering a matching
+Vite define.
 
 ## 2. `appsync/` - 15 files named after a service we do not use
 

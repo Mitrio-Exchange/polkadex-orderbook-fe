@@ -1,3 +1,4 @@
+import { envValue } from "./runtime";
 /**
  * GraphQL endpoint configuration for the Orderbook backend.
  *
@@ -37,16 +38,16 @@ const deriveWsEndpoint = (httpEndpoint: string): string =>
   )}/ws`;
 
 export const getGraphQLConfig = (): GraphQLConfig => {
-  const httpEndpoint = stripTrailingSlash(process.env.GRAPHQL_URL || "");
+  const httpEndpoint = stripTrailingSlash(envValue("GRAPHQL_URL"));
   const wsEndpoint = stripTrailingSlash(
-    process.env.GRAPHQL_WS_URL ||
+    envValue("GRAPHQL_WS_URL") ||
       (httpEndpoint ? deriveWsEndpoint(httpEndpoint) : "")
   );
 
   return {
     httpEndpoint,
     wsEndpoint,
-    readOnlyToken: process.env.READ_ONLY_TOKEN || "READ_ONLY",
+    readOnlyToken: envValue("READ_ONLY_TOKEN"),
   };
 };
 

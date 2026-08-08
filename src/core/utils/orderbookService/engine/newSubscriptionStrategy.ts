@@ -5,7 +5,7 @@
  * Maintains same interface as EngineOrderbookServiceImplSubscriptions for compatibility.
  */
 
-import { READ_ONLY_TOKEN, USER_EVENTS } from "@orderbook/core/constants";
+import { readOnlyToken, USER_EVENTS } from "@orderbook/core/constants";
 import { Observable } from "rxjs";
 import { filter, map } from "rxjs/operators";
 import gql from "graphql-tag";
@@ -80,7 +80,7 @@ class GraphQLWebSocketSubscriptions implements OrderbookSubscriptionStrategy {
     variables: Record<string, any>,
     token?: string
   ): Observable<T> {
-    const client = getApolloClient(token || READ_ONLY_TOKEN);
+    const client = getApolloClient(token || readOnlyToken());
 
     return new Observable<T>((observer) => {
       const subscription = client

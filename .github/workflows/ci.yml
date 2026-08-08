@@ -30,6 +30,7 @@ jobs:
       # Guards first: seconds, and they catch the things that cannot be undone.
       - run: bash scripts/check-secrets.sh
       - run: bash scripts/check-hardcoded-network.sh
+      - run: bash scripts/check-core-purity.sh
       - run: bash scripts/check-brand.sh
 
       - run: node node_modules/typescript/bin/tsc --noEmit

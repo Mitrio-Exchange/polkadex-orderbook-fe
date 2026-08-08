@@ -1,4 +1,5 @@
 import BigNumber from "bignumber.js";
+import { envValue } from "../config/runtime";
 export * from "./queryKeys";
 export * from "./notifications";
 export const UNIT = BigInt(1000_000_000_000);
@@ -26,7 +27,14 @@ export const defaultTicker = {
   priceChangePercent24Hr: 0,
 };
 
-export const READ_ONLY_TOKEN = process.env.READ_ONLY_TOKEN || "READ_ONLY";
+/**
+ * Was `const READ_ONLY_TOKEN = process.env.READ_ONLY_TOKEN || "READ_ONLY"`.
+ *
+ * A module-scope const would capture the value at import time, before the app
+ * has configured anything - which is the whole defect E10-S1 removes. A
+ * function defers the read to the call.
+ */
+export const readOnlyToken = (): string => envValue("READ_ONLY_TOKEN");
 
 export const LOCAL_STORAGE_ID = {
   DEFAULT_TRADE_ACCOUNT: "default_trade_account",

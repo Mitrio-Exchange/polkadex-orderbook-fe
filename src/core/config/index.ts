@@ -1,10 +1,28 @@
 import { Features } from "./types";
+import { envFlag, envList, envValue } from "./runtime";
 
 import { DefaultConfig } from ".";
 export * from "./types";
+export * from "./runtime";
 
+/**
+ * The data layer's configuration.
+ *
+ * EVERY ENVIRONMENT-DERIVED FIELD IS A GETTER, and that is load-bearing rather
+ * than stylistic. These were plain properties reading `process.env` at MODULE
+ * SCOPE, so they were evaluated the instant anything imported this file - which
+ * happens during the import graph, before the app has had a chance to configure
+ * anything. A getter defers the read to the moment of use, which is what lets
+ * configuration be injected at startup instead of substituted at build time.
+ *
+ * The consequence worth knowing: `defaultConfig.polkadexChain` is now a
+ * function call. Do not destructure this object at module scope and expect
+ * later changes to show up - read through it.
+ */
 export const defaultConfig: DefaultConfig = {
-  polkadexFeature: process.env.POLKADEX_FEATURE,
+  get polkadexFeature() {
+    return envValue("POLKADEX_FEATURE") || undefined;
+  },
   // Single endpoint, from the environment.
   //
   // Two hardcoded "backup chain" entries lived here:
@@ -23,15 +41,18 @@ export const defaultConfig: DefaultConfig = {
   //
   // Any real fallback must come from POLKADEX_CHAIN itself (comma-separated),
   // so it can never be a different network than the deployment intends.
-  polkadexChain: (process.env.POLKADEX_CHAIN ?? "")
-    .split(",")
-    .map((url) => url.trim())
-    .filter(Boolean),
-  gaTrackerKey: process.env.GA_MEASUREMENT_ID ?? "G-PWZK8JEFLX",
+  get polkadexChain() {
+    return envList("POLKADEX_CHAIN");
+  },
+  get gaTrackerKey() {
+    return envValue("GA_MEASUREMENT_ID");
+  },
   // Must stay identical to apps/hestia/src/config/index.ts. This read
   // "DOTUSDT" while hestia read "PDEXCUSDT", so with LANDING_PAGE unset the app
   // redirected to one pair while getMarketUrl built links to another.
-  landingPageMarket: process.env.LANDING_PAGE || "WETHUSDT",
+  get landingPageMarket() {
+    return envValue("LANDING_PAGE");
+  },
   incrementalOrderBook: false,
   orderBookSideLimit: 25,
   defaultStorageLimit: 100,
@@ -41,22 +62,42 @@ export const defaultConfig: DefaultConfig = {
   minutesUntilAutoLogout: 120,
   alertDisplayTime: 5000,
   msPricesUpdates: 1000,
-  maintenanceMode: process.env.MAINTENACE_MODE === "true",
-  enableLmp: process.env.ENABLE_LMP === "true",
-  isBridgeEnabled: process.env.IS_BRIDGE_ENABLED !== "false",
+  get maintenanceMode() {
+    return envFlag("MAINTENACE_MODE");
+  },
+  get enableLmp() {
+    return envFlag("ENABLE_LMP");
+  },
+  get isBridgeEnabled() {
+    return envFlag("IS_BRIDGE_ENABLED", true);
+  },
   availableRoutes: ["/trading", "/balances", "/transfer"],
-  underMaintenance: process.env.UNDER_MAINTENACE?.split(",") ?? [],
-  mainUrl: process.env.MAIN_URL || "/trading",
-  blockedAssets: process.env.BLOCKED_ASSETS?.split(",") || [],
-  subscanApi: process.env.SUBSCAN_API || "",
-  subqueryUrl:
-    process.env.SUBQUERY_URL ||
-    "https://api.subquery.network/sq/Polkadex-Substrate/polkadex-mainnet",
-  googleApiKey: process.env.GOOGLE_API_KEY ?? "",
-  googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
-  disabledFeatures: (process.env.DISABLED_FEATURES?.split(
-    ","
-  ) as Array<Features>) ?? ["payWithAnotherFee"],
+  get underMaintenance() {
+    return envList("UNDER_MAINTENACE");
+  },
+  get mainUrl() {
+    return envValue("MAIN_URL");
+  },
+  get blockedAssets() {
+    return envList("BLOCKED_ASSETS");
+  },
+  get subscanApi() {
+    return envValue("SUBSCAN_API");
+  },
+  get subqueryUrl() {
+    return envValue("SUBQUERY_URL");
+  },
+  get googleApiKey() {
+    return envValue("GOOGLE_API_KEY");
+  },
+  get googleClientId() {
+    return envValue("GOOGLE_CLIENT_ID");
+  },
+  get disabledFeatures() {
+    return envList("DISABLED_FEATURES", [
+      "payWithAnotherFee",
+    ]) as Array<Features>;
+  },
 };
 
 /**
@@ -68,8 +109,8 @@ export const defaultConfig: DefaultConfig = {
  * buried in a helper is a place someone has to FIND on cutover day. These are
  * still defaults, but they are defaults in one place that the guard can see.
  */
-export const SUBSCAN_TRANSFERS_URL =
-  process.env.SUBSCAN_API || "https://polkadex.webapi.subscan.io";
+export const subscanTransfersUrl = (): string =>
+  envValue("SUBSCAN_API", "https://polkadex.webapi.subscan.io");
 
-export const SUBQUERY_INDEXER_URL =
-  process.env.SUBQUERY_URL || "https://sq-indexer.polkadex.ee";
+export const subqueryIndexerUrl = (): string =>
+  envValue("SUBQUERY_URL", "https://sq-indexer.polkadex.ee");

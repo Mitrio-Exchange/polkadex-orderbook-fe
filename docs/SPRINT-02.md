@@ -99,7 +99,7 @@ what proves rule 3 holds. Port OFE's `listState` resolution with its tests.
 Use the known-good pairs - 4-6, 5-6, 3-PDEX, PDEX-2. Five of ten testnet pairs
 are misconfigured chain-side and are not MM's bug.
 
-### 5. The two scheduled debt items (E10-S1, E10-S2)
+### 5. The two scheduled debt items (E10-S1, E10-S2) - BOTH DONE 2026-08-07
 
 Both are in this sprint because they compound. Everything else in
 `docs/INHERITED-DEBT.md` is paid on contact, not scheduled.

@@ -75,10 +75,15 @@ describe("buildDefines", () => {
     NEXT_PUBLIC_BRIDGE_WETH_ADDRESS: "0xweth",
   };
 
-  it("emits core keys under process.env and app keys under import.meta.env.VITE_", () => {
+  it("emits EVERY key under import.meta.env.VITE_, core included", () => {
+    // Core keys were emitted as process.env.X until E10-S1 removed core's
+    // process.env reads. If this regresses to two namespaces, core reads the
+    // store and the store is fed from VITE_ - so the core half would be silently
+    // empty, which is exactly the failure this asserts against.
     const d = buildDefines(env);
-    expect(d["process.env.GRAPHQL_URL"]).toBe('"https://api.example"');
+    expect(d["import.meta.env.VITE_GRAPHQL_URL"]).toBe('"https://api.example"');
     expect(d["import.meta.env.VITE_BRIDGE_WETH_ADDRESS"]).toBe('"0xweth"');
+    expect(d["process.env.GRAPHQL_URL"]).toBeUndefined();
   });
 
   it("JSON-encodes every value", () => {
@@ -96,8 +101,8 @@ describe("buildDefines", () => {
 
   it("never emits undefined for a key with a fallback", () => {
     const d = buildDefines({});
-    expect(d["process.env.MAIN_URL"]).toBe('"/trading"');
-    expect(d["process.env.IS_BRIDGE_ENABLED"]).toBe('"true"');
+    expect(d["import.meta.env.VITE_MAIN_URL"]).toBe('"/trading"');
+    expect(d["import.meta.env.VITE_IS_BRIDGE_ENABLED"]).toBe('"true"');
   });
 });
 
@@ -106,7 +111,9 @@ describe("unknown keys", () => {
     const env = { SENTRY_ORG: "x", NODE_HEAP_MB: "4096", TURBO_CONCURRENCY: "2" };
     // They are reported as unknown (not an error), never injected.
     expect(findUnknownKeys(env)).toEqual(["NODE_HEAP_MB", "SENTRY_ORG", "TURBO_CONCURRENCY"]);
-    expect(Object.keys(buildDefines(env))).not.toContain("process.env.SENTRY_ORG");
+    expect(Object.keys(buildDefines(env))).not.toContain(
+      "import.meta.env.VITE_SENTRY_ORG"
+    );
   });
 
   it("surfaces a typo instead of swallowing it", () => {

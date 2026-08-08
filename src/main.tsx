@@ -2,6 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
+import { setRuntimeConfig } from "@orderbook/core/config";
+
 import { BRAND } from "./config/brand";
 import { initSentry } from "./lib/sentry";
 import "./i18n";
@@ -19,6 +21,23 @@ import { App } from "./App";
 // configured a transport nothing used, on every page load, behind a catch that
 // would have hidden it failing. Removed with the AppSync orphans the core sync
 // had also been leaving behind (see docs/DECISIONS.md AD-8).
+
+// Fill the data layer's config store BEFORE anything renders.
+//
+// Core used to read process.env directly, substituted at build time by Vite.
+// It now reads this store, which means a configuration change takes effect on
+// restart rather than requiring a rebuild - and adding a key no longer means
+// remembering to add a matching `define`.
+//
+// Order matters: this must run before any component mounts and asks core for a
+// value. It is at module scope in the entry file for exactly that reason.
+setRuntimeConfig(
+  Object.fromEntries(
+    Object.entries(import.meta.env as Record<string, string | undefined>)
+      .filter(([k]) => k.startsWith("VITE_"))
+      .map(([k, v]) => [k.slice("VITE_".length), v])
+  )
+);
 
 // No-ops without a DSN, and loads the SDK only when there is one.
 initSentry();

@@ -175,7 +175,7 @@ Two exceptions are scheduled deliberately, because both get more expensive with
 every week of new code written against them. They are the only two here with a
 sprint attached.
 
-- **E10-S1** Remove `process.env` from `src/core` (18 distinct keys). Core reads
+- **E10-S1** ✅ DONE 2026-08-07. Removed `process.env` from `src/core` (21 reads, 3 files). Core reads
   an injected config object, passed once at startup; `envKeys.ts` stays the
   source, this changes who reads it. — M, **Sprint 2**
   AC: zero `process.env` references under `src/core`; `vite.config.ts` no longer

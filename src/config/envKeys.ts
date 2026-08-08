@@ -140,10 +140,14 @@ export const findMissingRequired = (env: EnvSource): string[] =>
  */
 export const buildDefines = (env: EnvSource): Record<string, string> => {
   const out: Record<string, string> = {};
-  for (const key of CORE_ENV_KEYS) {
-    out[`process.env.${key.name}`] = JSON.stringify(resolveEnvValue(env, key) ?? "");
-  }
-  for (const key of APP_ENV_KEYS) {
+  // ONE namespace now, for both lists.
+  //
+  // Core keys used to be emitted as `process.env.X` because core read them that
+  // way. E10-S1 removed those reads: core takes its configuration from the
+  // runtime store, which the entry file fills from `import.meta.env.VITE_*`. So
+  // every declared key is injected under the same prefix, and `process.env`
+  // appears nowhere in the bundle.
+  for (const key of [...CORE_ENV_KEYS, ...APP_ENV_KEYS]) {
     out[`import.meta.env.VITE_${key.name}`] = JSON.stringify(
       resolveEnvValue(env, key) ?? ""
     );

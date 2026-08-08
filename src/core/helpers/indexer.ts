@@ -1,4 +1,4 @@
-import { SUBQUERY_INDEXER_URL } from "@orderbook/core/config";
+import { subqueryIndexerUrl } from "@orderbook/core/config";
 import { TransferHistory } from "@orderbook/core/helpers/types";
 
 export interface IndexerTransferNode {
@@ -57,7 +57,7 @@ export const INDEXER_GETTERS = {
       offset,
     };
 
-    const response = await fetch(url || SUBQUERY_INDEXER_URL, {
+    const response = await fetch(url || subqueryIndexerUrl(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

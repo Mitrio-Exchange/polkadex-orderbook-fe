@@ -26,6 +26,7 @@ run() { # label command...
 # Not skippable. A failed build costs minutes; a leaked key costs a rotation.
 run "secrets"  bash scripts/check-secrets.sh
 run "network"  bash scripts/check-hardcoded-network.sh
+run "core"     bash scripts/check-core-purity.sh
 run "brand"    bash scripts/check-brand.sh
 
 # Advisory during the OFE overlap. Never fails - see FORK.md.
