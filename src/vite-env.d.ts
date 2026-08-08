@@ -25,3 +25,10 @@
 
 // A genuinely untyped package - this one earns its declaration.
 declare module "friendly-username-generator";
+
+/**
+ * The resolved runtime configuration, injected by vite.config.ts as a single
+ * `define`. See buildDefines in src/config/envKeys.ts for why it is one
+ * constant rather than a dynamic read of import.meta.env.
+ */
+declare const __MM_RUNTIME_CONFIG__: Record<string, string>;

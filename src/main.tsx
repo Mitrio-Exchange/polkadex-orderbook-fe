@@ -4,6 +4,8 @@ import { BrowserRouter } from "react-router-dom";
 
 import { setRuntimeConfig } from "@orderbook/core/config";
 
+import { findEmptyRequired } from "./config/envKeys";
+
 import { BRAND } from "./config/brand";
 import { initSentry } from "./lib/sentry";
 import "./i18n";
@@ -31,13 +33,28 @@ import { App } from "./App";
 //
 // Order matters: this must run before any component mounts and asks core for a
 // value. It is at module scope in the entry file for exactly that reason.
-setRuntimeConfig(
-  Object.fromEntries(
-    Object.entries(import.meta.env as Record<string, string | undefined>)
-      .filter(([k]) => k.startsWith("VITE_"))
-      .map(([k, v]) => [k.slice("VITE_".length), v])
-  )
-);
+setRuntimeConfig(__MM_RUNTIME_CONFIG__);
+
+// FAIL LOUDLY ON AN EMPTY CONFIG.
+//
+// Without this the app boots, renders its entire shell, and shows no data -
+// which reads as a backend outage and sends you looking in the wrong place. It
+// is the same defect class as rendering a failed read as an empty list: silence
+// where there should be a complaint.
+//
+// Not a thrown error: a blank page helps nobody debug. A console error names
+// the exact keys, and Sentry picks it up in a deployed environment.
+{
+  const missing = findEmptyRequired(__MM_RUNTIME_CONFIG__);
+  if (missing.length) {
+    console.error(
+      `[config] Required configuration is empty: ${missing.join(", ")}.\n` +
+        "The app will render but cannot load data. Check .env and restart the " +
+        "dev server - values are injected at build time, so a running server " +
+        "does not pick up an edit."
+    );
+  }
+}
 
 // No-ops without a DSN, and loads the SDK only when there is one.
 initSentry();

@@ -152,8 +152,53 @@ export const buildDefines = (env: EnvSource): Record<string, string> => {
       resolveEnvValue(env, key) ?? ""
     );
   }
+
+  // AND the whole map as ONE constant.
+  //
+  // This exists because of a defect: the entry file built the runtime store
+  // with `Object.entries(import.meta.env)`, which returned almost nothing. Vite
+  // only auto-populates `import.meta.env` from VITE_-prefixed variables in the
+  // .env file, and MM's .env uses bare names by design (AD-13). The per-key
+  // defines above do not help either: `define` is TEXTUAL replacement of the
+  // literal expression `import.meta.env.VITE_X`, and a dynamic
+  // `Object.entries(...)` lookup contains no such literal to replace.
+  //
+  // Result: the store fell back to defaults, GRAPHQL_URL was empty, and the app
+  // rendered its whole shell with no data - a scaffolding-only page that looked
+  // like a backend problem.
+  //
+  // A single constant is a literal the define map CAN replace, so the entry
+  // file gets the resolved map with no dynamic lookup anywhere.
+  out["__MM_RUNTIME_CONFIG__"] = JSON.stringify(buildRuntimeConfig(env));
+
   return out;
 };
+
+/** The resolved configuration, keyed by canonical name. */
+export const buildRuntimeConfig = (
+  env: EnvSource
+): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const key of [...CORE_ENV_KEYS, ...APP_ENV_KEYS]) {
+    out[key.name] = resolveEnvValue(env, key) ?? "";
+  }
+  return out;
+};
+
+/**
+ * Keys with no usable value after resolution.
+ *
+ * `findMissingRequired` runs at BUILD time against the env file. This runs at
+ * RUNTIME against what actually reached the bundle, which is a different
+ * question - the defect above passed the build check and still shipped an empty
+ * config.
+ */
+export const findEmptyRequired = (
+  config: Record<string, string | undefined>
+): string[] =>
+  [...CORE_ENV_KEYS, ...APP_ENV_KEYS]
+    .filter((k) => k.fallback === undefined && !config[k.name])
+    .map((k) => k.name);
 
 /**
  * Keys present in the env file that no declared key would ever read.

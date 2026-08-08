@@ -2,6 +2,8 @@ import {
   APP_ENV_KEYS,
   CORE_ENV_KEYS,
   buildDefines,
+  buildRuntimeConfig,
+  findEmptyRequired,
   candidatesFor,
   findMissingRequired,
   findUnknownKeys,
@@ -145,5 +147,51 @@ describe("key hygiene", () => {
 
   it("generates exactly three candidates per key", () => {
     expect(candidatesFor("FOO")).toEqual(["VITE_FOO", "FOO", "NEXT_PUBLIC_FOO"]);
+  });
+});
+
+describe("the aggregate define - regression guard", () => {
+  /*
+   * On 2026-08-07 the app rendered its whole shell with no data. The entry file
+   * built the runtime store from `Object.entries(import.meta.env)`, which sees
+   * almost nothing: Vite only auto-populates that object from VITE_-prefixed
+   * variables, and MM's .env uses bare names. The per-key defines did not help,
+   * because `define` replaces the LITERAL text `import.meta.env.VITE_X` and a
+   * dynamic lookup contains no such literal.
+   *
+   * The store fell back to defaults, GRAPHQL_URL was empty, and it looked like a
+   * backend outage. These assertions are what make that impossible to repeat.
+   */
+  const env = {
+    GRAPHQL_URL: "https://api.example",
+    POLKADEX_CHAIN: "wss://node.example",
+  };
+
+  it("emits the whole config as ONE constant the define map can replace", () => {
+    const d = buildDefines(env);
+    expect(d.__MM_RUNTIME_CONFIG__).toBeDefined();
+    const parsed = JSON.parse(d.__MM_RUNTIME_CONFIG__);
+    expect(parsed.GRAPHQL_URL).toBe("https://api.example");
+    expect(parsed.POLKADEX_CHAIN).toBe("wss://node.example");
+  });
+
+  it("resolves every declared key, not just the ones that were set", () => {
+    const cfg = buildRuntimeConfig(env);
+    expect(Object.keys(cfg)).toHaveLength(
+      CORE_ENV_KEYS.length + APP_ENV_KEYS.length
+    );
+  });
+
+  it("reports a required key that is empty AT RUNTIME", () => {
+    // findMissingRequired checks the env file at build time. This checks what
+    // actually reached the bundle - a different question, and the one the
+    // defect passed.
+    expect(findEmptyRequired(buildRuntimeConfig({}))).toEqual(
+      expect.arrayContaining(["GRAPHQL_URL", "POLKADEX_CHAIN"])
+    );
+  });
+
+  it("is satisfied when the config is complete", () => {
+    expect(findEmptyRequired(buildRuntimeConfig(env))).toEqual([]);
   });
 });
