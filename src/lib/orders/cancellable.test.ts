@@ -1,0 +1,130 @@
+import {
+  cancelEligibility,
+  cancellableCount,
+  describeCancelError,
+  splitMarket,
+} from "./cancellable";
+
+/*
+ * Cancel is the first write MM ships that removes a live obligation. The
+ * failure that matters is not a broken screen - it is a user who believes an
+ * order is cancelled when it is not, and finds out when it fills.
+ */
+
+describe("splitMarket", () => {
+  it("splits BASE-QUOTE", () => {
+    expect(splitMarket("PDEX-2")).toEqual({ base: "PDEX", quote: "2" });
+  });
+
+  it("keeps numeric asset ids as they are", () => {
+    // Market ids are not always tickers. Prettifying either side is how a
+    // cancel goes to the wrong pair - useCancelOrder does its own PDEX mapping.
+    expect(splitMarket("3-2")).toEqual({ base: "3", quote: "2" });
+  });
+
+  it("refuses anything that is not exactly two parts", () => {
+    expect(splitMarket("PDEX")).toBeNull();
+    expect(splitMarket("A-B-C")).toBeNull();
+    expect(splitMarket("-2")).toBeNull();
+    expect(splitMarket("PDEX-")).toBeNull();
+    expect(splitMarket(null)).toBeNull();
+    expect(splitMarket(undefined)).toBeNull();
+  });
+});
+
+describe("cancelEligibility", () => {
+  const open = { orderId: "0xabc", market: "PDEX-2", status: "OPEN" };
+
+  it("allows an open order and carries the arguments the hook needs", () => {
+    expect(cancelEligibility(open)).toEqual({
+      canCancel: true,
+      orderId: "0xabc",
+      base: "PDEX",
+      quote: "2",
+    });
+  });
+
+  it("refuses an order with no id rather than rendering a button that throws", () => {
+    expect(cancelEligibility({ ...open, orderId: undefined }).canCancel).toBe(false);
+    expect(cancelEligibility({ ...open, orderId: "" }).canCancel).toBe(false);
+  });
+
+  it("refuses terminal statuses, whatever their casing", () => {
+    // The engine and the GraphQL layer have disagreed about casing before.
+    for (const status of ["FILLED", "filled", "Cancelled", "CANCELED", "Closed", "REJECTED"]) {
+      const r = cancelEligibility({ ...open, status });
+      expect(r.canCancel).toBe(false);
+      if (!r.canCancel) expect(r.reason.toLowerCase()).toContain(status.toLowerCase());
+    }
+  });
+
+  it("still allows an order whose status is unknown", () => {
+    // Unknown is not terminal. Refusing here would strand a live order with no
+    // way to cancel it, which is the exact trap this feature exists to remove.
+    expect(cancelEligibility({ ...open, status: undefined }).canCancel).toBe(true);
+    expect(cancelEligibility({ ...open, status: "PARTIALLY_FILLED" }).canCancel).toBe(true);
+  });
+
+  it("refuses an unparseable market and says so", () => {
+    const r = cancelEligibility({ ...open, market: "nonsense" });
+    expect(r.canCancel).toBe(false);
+    if (!r.canCancel) expect(r.reason).toContain("market");
+  });
+
+  it("gives DIFFERENT reasons for already-done and cannot-tell", () => {
+    // A disabled button needs to say which of the two it is; the user's next
+    // action differs.
+    const done = cancelEligibility({ ...open, status: "Filled" });
+    const unknown = cancelEligibility({ ...open, market: null });
+    expect(done.canCancel).toBe(false);
+    expect(unknown.canCancel).toBe(false);
+    if (!done.canCancel && !unknown.canCancel) {
+      expect(done.reason).not.toBe(unknown.reason);
+    }
+  });
+});
+
+describe("cancellableCount", () => {
+  it("counts only what Cancel all would actually act on", () => {
+    // A "Cancel all" that silently skips half the rows is worse than one that
+    // says how many it will touch.
+    expect(
+      cancellableCount([
+        { orderId: "1", market: "PDEX-2", status: "OPEN" },
+        { orderId: "2", market: "PDEX-2", status: "FILLED" },
+        { orderId: "3", market: "bad", status: "OPEN" },
+        { orderId: "", market: "PDEX-2", status: "OPEN" },
+      ])
+    ).toBe(1);
+  });
+
+  it("is zero for an empty list", () => {
+    expect(cancellableCount([])).toBe(0);
+  });
+});
+
+describe("describeCancelError", () => {
+  it("prefers the engine's own words", () => {
+    // Rule 5. On a cancel the engine's reason is the only thing that tells a
+    // user whether their order is still live.
+    expect(describeCancelError(new Error("Order not found"))).toBe("Order not found");
+    expect(describeCancelError("Nonce too low")).toBe("Nonce too low");
+    expect(describeCancelError({ message: "Rejected by the engine" })).toBe(
+      "Rejected by the engine"
+    );
+  });
+
+  it("never returns an empty string, so callers can report unconditionally", () => {
+    for (const input of [undefined, null, "", "   ", {}, new Error(""), 42]) {
+      expect(describeCancelError(input).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("does NOT imply the order is gone when we do not know", () => {
+    const msg = describeCancelError(undefined);
+    // "Something went wrong" leaves the user's real question unanswered: is my
+    // order still open? Say we cannot confirm, and tell them where to look.
+    expect(msg.toLowerCase()).toContain("could not be confirmed");
+    expect(msg.toLowerCase()).toContain("open orders");
+  });
+});

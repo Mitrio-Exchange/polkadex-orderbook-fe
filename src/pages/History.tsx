@@ -11,6 +11,7 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Tabs, Spinner } from "@/ui";
 import { num } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
+import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 
 const TABS = [
   { value: "open", label: "Open Orders" },
@@ -69,17 +70,25 @@ function OpenOrders() {
     />
   );
   if (state) return state;
-  const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
+  const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr_0.8fr]";
   return (
-    <Table cols="5">
-      <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount", "~Status"]} />
+    <Table cols="6">
+      <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount", "~Status", "~Action"]} />
       {openOrders.map((o: any, i: number) => (
-        <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
+        <div key={o.orderId ?? o.id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50 items-center`}>
           <span>{o.market ?? o.symbol}</span>
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
           <span className="text-right mono">{num(o.price)}</span>
           <span className="text-right mono">{num(o.qty ?? o.amount)}</span>
           <span className="text-right text-muted">{o.status ?? "OPEN"}</span>
+          <span className="text-right">
+            {/*
+              Same component as the trading panel. Two cancel buttons that
+              disagree about what is cancellable is how one of them ends up
+              wrong, and this is the write that removes a live obligation.
+            */}
+            <CancelOrderButton order={{ orderId: o.orderId ?? o.id, market: o.market ?? o.symbol, status: o.status }} />
+          </span>
         </div>
       ))}
     </Table>

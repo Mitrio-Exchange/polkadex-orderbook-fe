@@ -172,7 +172,9 @@ layer, so almost everything is present and unreachable.
 
 **Blocking - MM is not usable without these**
 
-- **E12-S1** Cancel order, single and all. — M
+- **E12-S1** 🟡 PARTIAL 2026-08-07. Cancel SINGLE order shipped: one
+  `CancelOrderButton` used by both open-orders surfaces, eligibility and error
+  wording in a tested import-free module. Cancel ALL still to do.
   *The only item where MM's current state is worse than having no feature: it
   lets a user create an obligation and gives them no way to retract it.*
 - **E12-S2** Trading-account unlock (passcode). Gates cancel, withdraw, export

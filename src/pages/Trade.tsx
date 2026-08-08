@@ -9,6 +9,7 @@ import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
 import { num, pct } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
+import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 
 export function Trade() {
   const { id = "PDEXUSDT" } = useParams();
@@ -335,6 +336,11 @@ function LabeledInput({ label, value, onChange }: { label: string; value: string
 function OrdersPanel({ market }: { market: any }) {
   const [tab, setTab] = useState("open");
   const { openOrders, isLoading, isError } = useOpenOrders(market?.id);
+  // MM could place an order and not cancel one - the app let a user create an
+  // obligation with no way to retract it. The eligibility rule and the error
+  // wording live in @/lib/orders/cancellable so every table that grows a cancel
+  // button answers the question the same way.
+
   return (
     <Card className="flex flex-col min-h-[160px]">
       <div className="px-3 py-2 border-b border-border">
@@ -350,8 +356,8 @@ function OrdersPanel({ market }: { market: any }) {
       <div className="flex-1 overflow-auto">
         {tab === "open" && (
           <>
-            <div className="grid grid-cols-5 gap-2 px-3 py-2 text-[11px] text-muted">
-              <span>Pair</span><span>Side</span><span className="text-right">Price</span><span className="text-right">Amount</span><span className="text-right">Status</span>
+            <div className="grid grid-cols-6 gap-2 px-3 py-2 text-[11px] text-muted">
+              <span>Pair</span><span>Side</span><span className="text-right">Price</span><span className="text-right">Amount</span><span className="text-right">Status</span><span className="text-right">Action</span>
             </div>
             {/*
               This read `!isLoading && length === 0 -> "No open orders"`, which
@@ -366,15 +372,26 @@ function OrdersPanel({ market }: { market: any }) {
               emptyText="No open orders"
               className="text-center text-sm py-8"
             />
-            {(openOrders || []).map((o: any, i: number) => (
-              <div key={i} className="grid grid-cols-5 gap-2 px-3 py-2 text-xs border-t border-border/50">
-                <span>{o.market ?? market?.name}</span>
-                <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
-                <span className="text-right mono">{num(o.price)}</span>
-                <span className="text-right mono">{num(o.qty ?? o.amount)}</span>
-                <span className="text-right text-muted">{o.status ?? "OPEN"}</span>
-              </div>
-            ))}
+            {(openOrders || []).map((o: any, i: number) => {
+              return (
+                <div key={o.orderId ?? o.id ?? i} className="grid grid-cols-6 gap-2 px-3 py-2 text-xs border-t border-border/50 items-center">
+                  <span>{o.market ?? market?.name}</span>
+                  <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
+                  <span className="text-right mono">{num(o.price)}</span>
+                  <span className="text-right mono">{num(o.qty ?? o.amount)}</span>
+                  <span className="text-right text-muted">{o.status ?? "OPEN"}</span>
+                  <span className="text-right">
+                    <CancelOrderButton
+                      order={{
+                        orderId: o.orderId ?? o.id,
+                        market: o.market ?? market?.id,
+                        status: o.status,
+                      }}
+                    />
+                  </span>
+                </div>
+              );
+            })}
           </>
         )}
         {tab === "balances" && <div className="text-center text-muted text-sm py-8">See full balances on the Balances page.</div>}
