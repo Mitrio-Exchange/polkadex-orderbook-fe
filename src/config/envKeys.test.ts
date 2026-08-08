@@ -97,8 +97,29 @@ describe("buildDefines", () => {
   });
 
   it("emits a define for every declared key, so nothing reads undefined by accident", () => {
+    // Asserts the INTENT - every declared key has a define - rather than a
+    // total count. The count version broke the moment __MM_RUNTIME_CONFIG__ was
+    // added, which was a legitimate addition: it failed for arithmetic reasons
+    // while the property it was protecting still held. A test that fails when
+    // the code gets better is a test that teaches people to edit tests.
     const d = buildDefines(env);
-    expect(Object.keys(d)).toHaveLength(CORE_ENV_KEYS.length + APP_ENV_KEYS.length);
+    for (const key of [...CORE_ENV_KEYS, ...APP_ENV_KEYS]) {
+      expect(d).toHaveProperty(`import.meta.env.VITE_${key.name}`);
+    }
+  });
+
+  it("emits nothing beyond the declared keys and the aggregate", () => {
+    // The other half of the intent: no stray defines. Kept separate so a
+    // failure says WHICH property broke rather than just reporting two numbers.
+    const declared = new Set(
+      [...CORE_ENV_KEYS, ...APP_ENV_KEYS].map(
+        (k) => `import.meta.env.VITE_${k.name}`
+      )
+    );
+    const unexpected = Object.keys(buildDefines(env)).filter(
+      (k) => k !== "__MM_RUNTIME_CONFIG__" && !declared.has(k)
+    );
+    expect(unexpected).toEqual([]);
   });
 
   it("never emits undefined for a key with a fallback", () => {
