@@ -16,7 +16,8 @@ New to the project, read in this order. Each one assumes the ones above it.
 | 4 | [ARCHITECTURE-LL.md](ARCHITECTURE-LL.md) | Module-level specs: env layer, bridge registry, state machines. |
 | 5 | [ENGINEERING-RULES.md](ENGINEERING-RULES.md) | The rules that are not yours to change, and why each exists. |
 | 6 | [BACKLOG.md](BACKLOG.md) | Epics E0-E9, user stories, sizes, acceptance criteria. |
-| 7 | [SPRINT-01.md](SPRINT-01.md) | What is being built right now, and what "done" means. |
+| 7 | [SPRINT-02.md](SPRINT-02.md) | What is being built right now, and what "done" means. |
+| - | [SPRINT-01.md](SPRINT-01.md) | Closed 2026-08-07. Partially met; the close notes say what spilled and why. |
 | 8 | [SCAFFOLDING.md](SCAFFOLDING.md) | Handoff notes: what is done, what is next, the error queue. |
 | 9 | [DECISIONS.md](DECISIONS.md) | Running log of decisions taken after the architecture docs were written. |
 | - | [WORKSPACE-LAYOUT.md](WORKSPACE-LAYOUT.md) | Where every repo lives on disk and why the sync script needs it. |

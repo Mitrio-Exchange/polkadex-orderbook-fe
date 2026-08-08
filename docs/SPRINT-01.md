@@ -93,3 +93,62 @@ Sprint 1 is done when a fresh clone on a machine that has never seen this
 project reaches a working trading loop using only the commands in the rewritten
 `GETTING_STARTED.md`. If a step is missing from the doc, the sprint is not
 finished, because the next person pays for it.
+
+---
+
+# Sprint 1 close - 2026-08-07
+
+**Goal was instrument reliability. That part is met. The loop is not proven, so
+the sprint closes PARTIALLY MET rather than met.**
+
+## Shipped
+
+| Story | Status | Evidence |
+|-------|--------|----------|
+| E0-S1 | Local only | `main`, 6 commits. Remote still missing - needs Ajeesh. |
+| E0-S4 | Partial | Env module + allowlist + required-key gate done and tested. Credential and hardcoded-network scans not yet written. |
+| E1-S2a | Done | react-query resolves 5.101.4, `@aksumite/*` present. |
+| E1-S2b | Done | No Amplify anywhere: boot path, `aws-exports` and three dependencies removed. |
+| E1-S2c | **Done** | `tsc --noEmit` reports **0 errors**, down from a true baseline of 32 (the recorded 85 was measured on a broken install). |
+| E1-S3 | Done, wider than planned | The whole hyperbridge lib is vendored, not just `rpcTransport`. |
+
+Unplanned but taken, because each was blocking something or actively lying:
+
+- **The brand layer.** `src/config/brand.ts` plus a guard, so the next rename is
+  one file. Requested mid-sprint.
+- **The drift guard was blind** and had been reporting all ~180 vendored files
+  as drifted, which hid the two files that actually mattered.
+- **Four documents** the project did not have: index, engineering rules, this
+  sprint plan, and the decision log.
+
+## Spillover to Sprint 2
+
+Nothing here was attempted and failed. These were sequenced behind the
+typecheck and the typecheck took the sprint.
+
+- E0-S2 wrangler config. `vite build` currently dies on rollup's native binary,
+  which is an environment problem rather than a code one and needs a local run
+  to confirm.
+- E0-S3 test harness. **The largest debt.** Everything verified this sprint was
+  verified by hand or under node's type stripper. Until `yarn test` exists,
+  rule 9 is aspirational.
+- E0-S5 Sentry, E0-S6 doc hygiene (root `README`, `GETTING_STARTED` and
+  `CLOUDFLARE_DEPLOY` still describe DexiFi and Polkadex Nova).
+- E1-S2d vendored suites passing inside MM - blocked on the harness.
+- E1-S4 the loop and its kill-test.
+
+## What this sprint actually taught us
+
+**Three of the four typecheck clusters were self-inflicted, not inherited.**
+The ambient `declare module` block, `strict: false`, and hand-written copies of
+files OFE already owned. Each was added to make something easier in the short
+run, and each cost more than it saved. The `declare module` block is the sharpest
+example: it silenced the compiler about a real defect where a double-click sent
+a second order.
+
+**Turning strict ON reduced the error count.** Worth remembering the next time a
+setting looks like it is only there to make life harder.
+
+**The 85-error figure was fiction and nobody had checked.** It came from a
+`node_modules` where react-query was two major versions behind the manifest.
+AD-9 was right: instrument first.
