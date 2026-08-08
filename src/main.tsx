@@ -1,22 +1,23 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { Amplify } from "aws-amplify";
 
 import { BRAND } from "./config/brand";
 import "./i18n";
 import "./index.css";
-import awsconfig from "./aws-exports";
 import { Providers } from "./providers/Providers";
 import { App } from "./App";
 
-// Configure the off-chain orderbook engine client.
-try {
-  Amplify.configure(awsconfig);
-} catch (e) {
-  // eslint-disable-next-line no-console
-  console.warn("Amplify configure skipped:", e);
-}
+// The off-chain engine is reached through the Apollo client in
+// src/core/config/graphql.ts, configured from GRAPHQL_URL. There is no boot-time
+// transport setup to do here.
+//
+// This file used to call Amplify.configure(awsconfig) inside a swallowing
+// try/catch - a survival from the retired AWS AppSync backend. The vendored
+// core has been Amplify-free since the Rust server replaced it, so the call
+// configured a transport nothing used, on every page load, behind a catch that
+// would have hidden it failing. Removed with the AppSync orphans the core sync
+// had also been leaving behind (see docs/DECISIONS.md AD-8).
 
 // The name is provisional (codename MM), so it is applied at runtime from a
 // single source rather than being frozen into index.html.

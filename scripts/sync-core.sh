@@ -52,18 +52,35 @@ done
 
 sync_one() { # src dst
   if [ "$CHECK" -eq 1 ]; then
-    # --dry-run -i prints an itemized line per differing file; any output = drift.
-    rsync -a --delete --dry-run -i \
-      --exclude='*.orig' --exclude='*.rej' "$1/" "$2/" | grep -v '^\.d' || true
+    # -c compares CONTENT, not size+mtime.
+    #
+    # Without it this check was useless: a folder rename and a Drive sync had
+    # reset every mtime in the vendored tree, so the guard reported all ~180
+    # files as drifted on a tree whose only real divergence was two stale
+    # files. A guard that always fires is a guard everyone learns to skip, and
+    # it hid exactly the thing it existed to catch - two retired Amplify
+    # modules that OFE had deleted and MM still carried.
+    #
+    # The itemization filter keeps only lines that mean something:
+    #   >f / <f     content actually differs (transfer needed)
+    #   *deleting   present here, gone upstream  <- the case that was missed
+    #   cd / cL     a directory or link would be created
+    # Lines beginning with '.' are "no change needed" and are dropped.
+    rsync -a -c --delete --dry-run -i \
+      --exclude='*.orig' --exclude='*.rej' "$1/" "$2/" \
+      | grep -E '^(>|<|\*deleting|c[dfLS])' || true
   else
     mkdir -p "$2"
-    rsync -a --delete --exclude='*.orig' --exclude='*.rej' "$1/" "$2/"
+    rsync -a -c --delete --exclude='*.orig' --exclude='*.rej' "$1/" "$2/"
   fi
 }
 
+# The trailing newlines are load-bearing: `$(...)` strips them, so without an
+# explicit separator the last line of the core report ran into the first line of
+# the format report and produced an unreadable hybrid filename.
 DRIFT=""
-DRIFT+="$(sync_one "$OFE/packages/core/src" "src/core")"
-DRIFT+="$(sync_one "$OFE/packages/format/src" "src/format")"
+DRIFT+="$(sync_one "$OFE/packages/core/src" "src/core")"$'\n'
+DRIFT+="$(sync_one "$OFE/packages/format/src" "src/format")"$'\n'
 
 # rpcTransport is app-level in OFE (hestia/lib) but shared policy (RPC failover
 # order, retryCount, describeRpcError copy) - bring it with its tests.

@@ -1,0 +1,121 @@
+# MM engineering rules
+
+Ten rules. Each one exists because its absence produced a real, diagnosed
+production defect in OFE. They are not style preferences and they are not
+open for relitigation in a PR; if one is wrong, change it here first with the
+reasoning, and log it in DECISIONS.md.
+
+Where a rule can be mechanically enforced it is, because a rule that depends
+on reviewer memory is a rule with a half-life.
+
+---
+
+## 1. Never hand-edit vendored code
+
+`src/core`, `src/format` and `src/lib/hyperbridge/rpcTransport.ts` are
+vendored from OFE by `scripts/sync-core.sh`. Fix bugs in OFE and re-sync.
+
+*Why:* MM and OFE share a backend. A fix applied to one copy and not the other
+becomes a divergence nobody can see until the two behave differently against
+identical data.
+
+*Enforced by:* `scripts/sync-core.sh --check` in CI.
+
+## 2. Never render a raw number
+
+Every displayed quantity goes through `@orderbook/format`'s `formatDisplay`.
+
+*Why:* `String(1e-8) === "1e-8"`. JavaScript switches to exponential notation
+below 1e-6, so a small balance renders as scientific notation in an order
+form. Users read that as a broken app, and they are not wrong.
+
+## 3. A failed read is never an empty state
+
+Use the `loading | failed | empty | ready` resolution, and check **failure
+before emptiness**.
+
+*Why:* with `initialData: []`, a failed query and an empty result are the same
+value. OFE showed "no open orders" to a user who had two, because the read had
+failed. Emptiness is a claim about the world; only make it when you know.
+
+## 4. Never `JSON.parse` an engine reply
+
+`interpretUserActionResponse` owns reply interpretation.
+
+*Why:* the Rust backend returns an opaque string (a hex id) where the retired
+Lambda returned `{is_success, body}`. `JSON.parse("0x...")` throws
+"Unexpected non-whitespace character after JSON at position 1", which surfaced
+to users as a failed order that had in fact succeeded.
+
+## 5. Never fake success, never swallow an error
+
+A write path reports what actually happened. No optimistic success toast, no
+bare `catch {}`.
+
+*Why:* users placed orders, saw green notifications, and had nothing in their
+order list. The notification was lying, and it cost a day of debugging in the
+wrong place.
+
+## 6. No environment assumptions in code
+
+Endpoints, chain ids, state-machine ids and contract addresses live in the env
+layer and the bridge registry. Never in a component, never as a default in a
+helper.
+
+*Why:* MM is built against the Polkadex testnet and launches on mainnet, and
+the mainnet runtime upgrade is outside our control. The cutover must be a
+config change, not surgery.
+
+*Enforced by:* hardcoded-network scan in the build (E0-S4).
+
+## 7. Credentials never enter tracked files
+
+Keyed RPC URLs and API keys live only in the deploy host's untracked env file.
+Tracked defaults stay keyless. Free endpoints come first in failover lists.
+
+*Why:* `NEXT_PUBLIC_`-style values are in the browser bundle and are public by
+nature; the protection is provider-side restriction, not secrecy. But a key in
+git history is a rotation, and the `.gitignore` in this repo listed `.env`
+only, which did not match the timestamped `.env.bak.*` backup sitting beside
+it. That file was one `git add -A` from history.
+
+*Enforced by:* credential scan in the build, distinguishing tracked (rotate)
+from untracked-unignored (move or ignore, no rotation).
+
+## 8. The product name is never typed into a component
+
+Import from `src/config/brand.ts`.
+
+*Why:* the name has been DexiFi and Mitra Markets and is still provisional.
+Note that "Polkadex" is the settlement chain, a fact rather than a brand, and
+lives separately in `CHAIN` so a rebrand cannot rename a blockchain.
+
+*Enforced by:* `scripts/check-brand.sh`.
+
+## 9. Tests accompany every functionality touched, new or existing
+
+Extract decision logic into import-free `.ts` modules and keep components
+thin. Assert invariants, not just examples.
+
+*Why:* the modules that caught real defects are all pure and import-free,
+which is exactly why they were testable at all. A rule about coverage would be
+gameable; a rule about shape is not.
+
+*Corollary:* runtime tests do not catch type-level regressions. When a generic
+signature carries a contract, add a compile-time guard to the suite. A broken
+constraint once left 76 tests green while `tsc` had four errors.
+
+## 10. Prove the harness before trusting the result
+
+Before believing a clean run, plant a failure and confirm it is caught.
+
+*Why:* a `tsc` preflight once passed because the output was piped through
+`head -5`. A verification you have not verified is a comfort, not a check.
+
+---
+
+## Two conventions
+
+**No em dashes or en dashes anywhere**, in prose or code. Plain hyphens.
+
+**Commit messages explain why, not what.** The diff already says what.
