@@ -6,7 +6,7 @@ import {
   RiShieldCheckLine,
 } from "@remixicon/react";
 import { toast } from "sonner";
-import { useAccount } from "wagmi";
+import { useAccount, useWalletClient } from "wagmi";
 import { useWeb3Modal } from "@web3modal/wagmi/react";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
@@ -209,6 +209,7 @@ function BridgeLiveInner() {
   const state = useFormState();
   const { open } = useWeb3Modal();
   const { address: evmAddress, isConnected } = useAccount();
+  const { data: walletClient } = useWalletClient();
   const { selectedAddresses } = useProfile();
   const polkadexAddress = selectedAddresses?.mainAddress;
   const [submitting, setSubmitting] = useState(false);
@@ -239,7 +240,21 @@ function BridgeLiveInner() {
     try {
       setSubmitting(true);
       if (isDeposit) {
-        await transferTokens({ amount: amt, recipient: polkadexAddress, token });
+        // transferTokens takes the wallet client and signer address explicitly
+        // rather than resolving them internally. That is deliberate upstream:
+        // the caller already knows which chain the user is connected to, and a
+        // function that reaches for ambient wallet state signs with whatever
+        // happens to be connected at the moment it runs.
+        if (!walletClient || !evmAddress) {
+          throw new Error("Connect an EVM wallet before bridging.");
+        }
+        await transferTokens({
+          amount: amt,
+          recipient: polkadexAddress,
+          token,
+          walletClient,
+          address: evmAddress,
+        });
         toast.success("Deposit submitted — funds reflect in 2–3 mins");
       } else {
         await transferSubstrateToEvm({

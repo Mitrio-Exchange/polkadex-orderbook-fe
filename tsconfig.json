@@ -11,7 +11,23 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "strict": false,
+    // strict:true, matching OFE.
+    //
+    // This was false, and turning it ON REDUCED the error count from 10 to 4.
+    // That reads backwards until you remember what strictNullChecks:false does:
+    // it strips null and undefined out of every union, which changes inference.
+    // Five errors in the vendored core were artifacts of MM being LESS strict
+    // than the repo the code was written in and typechecks cleanly in.
+    //
+    // The vendored tree is a mechanical copy of OFE, so it must be compiled the
+    // way OFE compiles it. Any other setting means MM is asking a question of
+    // the code that its authors never answered.
+    "strict": true,
+    // ...except this one, which OFE also disables. The three TS2564 hits are in
+    // the vendored core's service classes, where the fields are assigned by an
+    // async init rather than the constructor. Matching OFE exactly is the point;
+    // diverging here would mean patching core, which rule 1 forbids.
+    "strictPropertyInitialization": false,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "allowJs": true,

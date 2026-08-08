@@ -82,18 +82,23 @@ DRIFT=""
 DRIFT+="$(sync_one "$OFE/packages/core/src" "src/core")"$'\n'
 DRIFT+="$(sync_one "$OFE/packages/format/src" "src/format")"$'\n'
 
-# rpcTransport is app-level in OFE (hestia/lib) but shared policy (RPC failover
-# order, retryCount, describeRpcError copy) - bring it with its tests.
+# The hyperbridge lib is app-level in OFE (hestia/src/lib/hyperbridge) but it is
+# shared policy, not app UI: RPC failover order, the ISMP quote ABI, the fee
+# maths, the token/HFT address plumbing. MM had its own hand-written copies of
+# ethereumToSubstrate.ts and useHyperbridgeFees.ts that predated the core sync,
+# and they carried 12 of MM's 21 typecheck errors - viem/wagmi ABI shape
+# mismatches that OFE had already solved. Copying beats re-solving.
+#
+# Synced as a whole directory (with --delete) for the same reason src/core is:
+# a partial copy is how the two drift back apart.
 if [ "$CHECK" -eq 0 ]; then
   mkdir -p src/lib/hyperbridge
-  cp "$OFE/apps/hestia/src/lib/hyperbridge/rpcTransport.ts" \
-     "$OFE/apps/hestia/src/lib/hyperbridge/rpcTransport.test.ts" \
-     src/lib/hyperbridge/
+  rsync -a -c --delete --exclude='*.orig' --exclude='*.rej' \
+    "$OFE/apps/hestia/src/lib/hyperbridge/" "src/lib/hyperbridge/"
 else
-  for f in rpcTransport.ts rpcTransport.test.ts; do
-    cmp -s "$OFE/apps/hestia/src/lib/hyperbridge/$f" "src/lib/hyperbridge/$f" \
-      || DRIFT+="$f differs"$'\n'
-  done
+  DRIFT+="$(rsync -a -c --delete --dry-run -i --exclude='*.orig' --exclude='*.rej' \
+    "$OFE/apps/hestia/src/lib/hyperbridge/" "src/lib/hyperbridge/" \
+    | grep -E '^(>|<|\*deleting|c[dfLS])')"$'\n'
 fi
 
 # Patches: the ONLY sanctioned divergences. Today the set is EMPTY on purpose -

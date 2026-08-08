@@ -112,8 +112,8 @@ function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
         </div>
 
         {connected ? (
-          <Button full variant={side === "Bid" ? "success" : "danger"} onClick={submit} disabled={create.isLoading || !amt}>
-            {create.isLoading ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${base}`}
+          <Button full variant={side === "Bid" ? "success" : "danger"} onClick={submit} disabled={create.isPending || !amt}>
+            {create.isPending ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${base}`}
           </Button>
         ) : (
           <Button full onClick={() => onToogleConnectExtension(true)}>Connect Wallet</Button>
@@ -311,9 +311,9 @@ function PlaceOrder({ market, id }: { market: any; id: string }) {
           full
           variant={side === "Bid" ? "success" : "danger"}
           onClick={submit}
-          disabled={create.isLoading || !amount}
+          disabled={create.isPending || !amount}
         >
-          {create.isLoading ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${market?.baseAsset?.ticker || ""}`}
+          {create.isPending ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${market?.baseAsset?.ticker || ""}`}
         </Button>
       ) : (
         <Button full onClick={() => onToogleConnectExtension(true)}>Connect Wallet</Button>

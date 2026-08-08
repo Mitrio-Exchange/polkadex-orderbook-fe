@@ -1,18 +1,27 @@
 /// <reference types="vite/client" />
 
-// @orderbook/core is consumed as TS source via Vite aliases (see vite.config.ts).
-// Declared loosely so this app typechecks without pulling the monorepo's tsconfig.
-declare module "@orderbook/core";
-declare module "@orderbook/core/hooks";
-declare module "@orderbook/core/providers";
-declare module "@orderbook/core/providers/public/settings";
-declare module "@orderbook/core/providers/user/connectWalletProvider";
-declare module "@orderbook/core/providers/user/profile";
-declare module "@orderbook/core/helpers";
-declare module "@orderbook/core/config";
-declare module "@orderbook/core/constants";
-declare module "@orderbook/core/utils";
-declare module "@orderbook/core/validations";
-declare module "@orderbook/core/graphql";
-declare module "@orderbook/format";
+/*
+ * NOTE: there used to be a block of shorthand ambient declarations here -
+ * `declare module "@orderbook/core";` and twelve siblings - added so "this app
+ * typechecks without pulling the monorepo's tsconfig".
+ *
+ * They were actively harmful. A shorthand ambient module declaration types the
+ * ENTIRE module as `any`, and it wins over the real source that tsconfig's
+ * `paths` already resolve. Two consequences:
+ *
+ *   1. Every type imported from core arrived as a namespace-shaped `any`, so
+ *      using one in type position produced "Cannot use namespace 'X' as a
+ *      type" - 15 errors that looked like a broken core and were in fact this
+ *      file.
+ *   2. Worse, the `any` HID real defects. Removing the block did not just
+ *      clear those 15; it exposed four genuine errors in src/pages/Trade.tsx
+ *      where react-query v5 renamed a mutation's `isLoading` to `isPending`.
+ *      The app was reading a property that does not exist, and this file was
+ *      the reason nobody knew.
+ *
+ * The vendored core is real TypeScript source resolved through `paths`. It
+ * needs no ambient declaration, and giving it one only blinds the compiler.
+ */
+
+// A genuinely untyped package - this one earns its declaration.
 declare module "friendly-username-generator";
