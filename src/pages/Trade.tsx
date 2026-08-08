@@ -12,6 +12,7 @@ import { ListState } from "@/components/common/ListState";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
+import { marketId, marketLabel } from "@/lib/trading/marketRef";
 
 export function Trade() {
   const { id = "PDEXUSDT" } = useParams();
@@ -421,7 +422,12 @@ function OrdersPanel({ market }: { market: any }) {
             {(openOrders || []).map((o: any, i: number) => {
               return (
                 <div key={o.orderId ?? o.id ?? i} className="grid grid-cols-6 gap-2 px-3 py-2 text-xs border-t border-border/50 items-center">
-                  <span>{o.market ?? market?.name}</span>
+                  {/*
+                    o.market is the market OBJECT, not a string. Rendering it
+                    directly is what threw "Objects are not valid as a React
+                    child" and blanked the app.
+                  */}
+                  <span>{marketLabel(o.market, market?.name)}</span>
                   <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
                   <span className="text-right mono">{num(o.price)}</span>
                   <span className="text-right mono">{num(o.qty ?? o.amount)}</span>
@@ -430,7 +436,10 @@ function OrdersPanel({ market }: { market: any }) {
                     <CancelOrderButton
                       order={{
                         orderId: o.orderId ?? o.id,
-                        market: o.market ?? market?.id,
+                        // Also the object. Passing it straight through left
+                        // cancel permanently disabled: the eligibility check
+                        // could not parse a market from it and said so.
+                        market: marketId(o.market) ?? market?.id,
                         status: o.status,
                       }}
                     />

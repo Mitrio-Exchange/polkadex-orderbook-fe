@@ -178,6 +178,13 @@ with gas handled.*
   explaining, and being the only way in - so dismissing it removed the way in.
   Split into a separate `ConnectPrompt` that cannot be dismissed and vanishes on
   connect.
+- **E13-S5** ✅ The real cause of the black page: an order's `market` field is
+  the market OBJECT, not a string. `<span>{o.market}</span>` threw "Objects are
+  not valid as a React child". Four render sites fixed via `marketRef.ts`.
+  **And it silently broke the cancel button I shipped an hour earlier** - the
+  same object went into the eligibility check, which could not parse a market
+  from it and disabled cancel permanently. Every one of its 33 tests passed,
+  because every one fed it a string.
 - **E13-S4** Component test coverage for every screen. RTL added; boundary and
   list-state covered. Header, TourCard, ConnectPrompt, CancelOrderButton and the
   trade screens still to do. — M

@@ -117,6 +117,13 @@ invisible to 219 passing assertions, because every one of them tested logic and
 none of them rendered anything. Components that carry a rule now get a component
 test - `@testing-library/react`, asserting what a user can see and do.
 
+*Third corollary, and the sharpest one:* **a test that only ever supplies the
+shape you expected proves nothing about the shape you get.** `cancellable.ts`
+had 33 passing assertions and the feature never worked once, because an order's
+`market` field is the market OBJECT and every test fed the function a string.
+When a value crosses a boundary you do not own, one test must use the REAL
+shape - copied from a payload or an error message, not invented.
+
 *Second corollary:* runtime tests do not catch type-level regressions. When a generic
 signature carries a contract, add a compile-time guard to the suite. A broken
 constraint once left 76 tests green while `tsc` had four errors.

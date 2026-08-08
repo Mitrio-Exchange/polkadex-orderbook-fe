@@ -12,6 +12,7 @@ import { Card, Tabs, Spinner } from "@/ui";
 import { num } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
+import { marketId, marketLabel } from "@/lib/trading/marketRef";
 
 const TABS = [
   { value: "open", label: "Open Orders" },
@@ -76,7 +77,7 @@ function OpenOrders() {
       <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount", "~Status", "~Action"]} />
       {openOrders.map((o: any, i: number) => (
         <div key={o.orderId ?? o.id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50 items-center`}>
-          <span>{o.market ?? o.symbol}</span>
+          <span>{marketLabel(o.market, o.symbol)}</span>
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
           <span className="text-right mono">{num(o.price)}</span>
           <span className="text-right mono">{num(o.qty ?? o.amount)}</span>
@@ -87,7 +88,7 @@ function OpenOrders() {
               disagree about what is cancellable is how one of them ends up
               wrong, and this is the write that removes a live obligation.
             */}
-            <CancelOrderButton order={{ orderId: o.orderId ?? o.id, market: o.market ?? o.symbol, status: o.status }} />
+            <CancelOrderButton order={{ orderId: o.orderId ?? o.id, market: marketId(o.market) ?? o.symbol, status: o.status }} />
           </span>
         </div>
       ))}
@@ -114,7 +115,7 @@ function OrderHistory() {
       <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount", "~Status"]} />
       {orderHistory.map((o: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
-          <span>{o.market ?? o.symbol}</span>
+          <span>{marketLabel(o.market, o.symbol)}</span>
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
           <span className="text-right mono">{num(o.price)}</span>
           <span className="text-right mono">{num(o.qty ?? o.filledQuantity ?? o.amount)}</span>
@@ -142,7 +143,7 @@ function TradeHistory() {
       <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount"]} />
       {trades.map((t: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
-          <span>{t.market ?? t.symbol}</span>
+          <span>{marketLabel(t.market, t.symbol)}</span>
           <span className={t.side === "Bid" ? "text-up" : "text-down"}>{t.side === "Bid" ? "Buy" : "Sell"}</span>
           <span className="text-right mono">{num(t.price)}</span>
           <span className="text-right mono">{num(t.qty ?? t.amount)}</span>
