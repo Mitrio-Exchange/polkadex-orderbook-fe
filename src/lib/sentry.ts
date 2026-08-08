@@ -85,7 +85,38 @@ export const initSentry = (): void => {
         // prod for weeks.
         environment: env.VITE_SENTRY_ENVIRONMENT || "development",
         ignoreErrors: IGNORED_ERRORS,
-        integrations: [Sentry.replayIntegration()],
+
+        // DATA COLLECTION - a decision, not a default.
+        //
+        // `dataCollection` replaced the deprecated `sendDefaultPii` in SDK
+        // 10.54.0, and its defaults COLLECT: user identity fields are populated
+        // automatically, and HTTP request and response bodies are captured.
+        //
+        // On this app those bodies are GraphQL traffic carrying balances, order
+        // sizes and wallet addresses. A wallet address is a pseudonymous
+        // financial identifier that links every trade a person has ever made,
+        // and shipping that to a third party by default is not a call to make
+        // silently on a non-custodial exchange. Both are therefore off.
+        //
+        // Turning either back on is a privacy-policy question before it is an
+        // engineering one.
+        dataCollection: {
+          userInfo: false,
+          httpBodies: [],
+        },
+
+        integrations: [
+          Sentry.replayIntegration({
+            // Replays are kept only for sessions that errored (see the sample
+            // rates below), so the recording exists to show what the user was
+            // doing when it broke - which means the market, the amounts and the
+            // addresses on screen. Masking all text would make that useless.
+            //
+            // Left unmasked deliberately, and worth revisiting before public
+            // launch: at that point the population stops being us.
+            blockAllMedia: true,
+          }),
+        ],
         tracesSampleRate: rate(env.VITE_SENTRY_TRACES_SAMPLE_RATE, 0.1),
         // Record no routine sessions, but keep 100% of sessions that hit an
         // error. A replay of a session where nothing went wrong is rarely
