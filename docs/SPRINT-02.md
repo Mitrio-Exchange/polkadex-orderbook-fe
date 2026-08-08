@@ -81,11 +81,13 @@ itself.
 
 1. **Push to a private remote.** Six commits exist only on this disk, in a repo
    that has already lost its `.git` once.
-2. **Register MM's origin** on the Reown/WalletConnect allowlist and the Google
-   RPC key's referrer list (AD-12). Not blocking development; blocking any
+2. **Register MM's origin** on the EXISTING Reown project's allowed domains and
+   on the EXISTING Google key's referrer list (AD-12). Decided 2026-08-07: same
+   project id, same keys, no second project. Both edits are free; skipping them
+   is what breaks, not the sharing. Not blocking development; blocking any
    working deployment.
 3. **Decide the Sentry split** - separate project, or shared DSN with a distinct
-   environment.
+   `SENTRY_ENVIRONMENT`. Still open.
 
 ## Risks
 

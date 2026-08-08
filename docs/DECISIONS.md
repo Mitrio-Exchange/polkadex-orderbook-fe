@@ -98,11 +98,29 @@ do not travel with the key: the Reown/WalletConnect domain allowlist, the
 Google RPC key's HTTP-referrer restriction (`*.polkadex.ee` only), and Sentry's
 project scoping.
 
-*Decision:* treat "add MM's origin" as a launch-blocking checklist item per
-credential, not as something the shared env file handles. Sentry gets a
-distinct environment at minimum, and preferably its own project - a shared DSN
-merges two apps' issues and destroys attribution, and during a stealth build it
-also puts MM's URLs on a dashboard.
+*Decision (Ajeesh, 2026-08-07):* **share the Reown project id and the Google
+keys.** No second Reown project, no second Google key. This costs nothing to
+do correctly - adding a domain to an existing project is a config edit on the
+free tier, exactly the edit made for OFE's two origins on 2026-08-07, not a
+purchase. What it does NOT allow is skipping the edit: an unlisted origin is
+rejected regardless of which project the id belongs to.
+
+So "add MM's origin" is a launch-blocking checklist item per credential, not
+something the shared env file handles:
+
+- Reown dashboard: add MM's origin to the same project's allowed domains.
+- Google API key `4af14b94-...`: add MM's domain to the HTTP-referrer list
+  alongside `https://*.polkadex.ee/*`. `http://localhost:3000/*` already covers
+  MM's dev server, which uses the same port.
+
+*Accepted consequences of sharing:* the two apps share the Reown project's
+quota, rate limits and analytics, so a spike in one is visible as a limit in
+the other; and MM's domain appears in a dashboard alongside OFE's during a
+stealth build. Both judged acceptable against the cost.
+
+*Sentry remains open.* A shared DSN merges two apps' issues and destroys
+attribution, so at minimum MM sets a distinct `SENTRY_ENVIRONMENT`. Whether it
+gets its own project is undecided.
 
 *Failure mode if forgotten:* wallet connection fails with "has not been
 authorized yet" - the same error that was OFE's largest issue by event volume,
