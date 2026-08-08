@@ -10,10 +10,12 @@ import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
 import { num, pct } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
 
 export function Trade() {
   const { id = "PDEXUSDT" } = useParams();
-  const { list } = useMarkets();
+  const { list, loading: marketsLoading } = useMarkets();
   const market = useMemo(() => getCurrentMarket(list, id), [list, id]);
   // Default to the Simple view — an amount-only buy/sell in front of the Pro terminal.
   // Both share the SAME useCreateOrder data layer; Simple just hides the precision controls.
@@ -22,16 +24,60 @@ export function Trade() {
   return (
     <div className="flex-1 flex flex-col">
       <MarketBar market={market} id={id} mode={mode} setMode={setMode} />
+      {/*
+        The Pro subtree assumes a RESOLVED market - its order form reads
+        market.baseAsset.id unguarded, where Simple guards every access. That
+        asymmetry produced a black page: mounting Pro before the market list
+        arrived threw, and an uncaught render error unmounts the whole tree.
+        ProGate answers the question once, before anything that depends on it.
+      */}
       {mode === "simple" ? (
         <SimpleTrade market={market} onPro={() => setMode("pro")} />
       ) : (
-        <ProTerminal market={market} id={id} />
+        <ProGate market={market} id={id} isLoading={marketsLoading} />
       )}
     </div>
   );
 }
 
 /** Full pro terminal: chart, open orders, order book, and the limit/market order form. */
+function ProGate({
+  market,
+  id,
+  isLoading,
+}: {
+  market: any;
+  id: string;
+  isLoading: boolean;
+}) {
+  const readiness = marketReadiness(market, id, isLoading);
+
+  if (readiness.state === "loading") {
+    return (
+      <div className="flex-1 flex justify-center py-20">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (readiness.state === "unknown") {
+    return (
+      <div role="alert" className="flex-1 px-6 py-20 text-center text-sm text-down">
+        {marketUnavailableMessage(readiness.id)}
+      </div>
+    );
+  }
+
+  // The boundary is belt AND braces. The gate stops the failure we diagnosed;
+  // the boundary stops the NEXT one from blanking the app, which is the part
+  // that made this bug expensive to report.
+  return (
+    <ErrorBoundary label="The Pro terminal">
+      <ProTerminal market={market} id={id} />
+    </ErrorBoundary>
+  );
+}
+
 function ProTerminal({ market, id }: { market: any; id: string }) {
   return (
     <div className="flex-1 grid gap-2 p-2 lg:grid-cols-[1fr_320px_300px] grid-cols-1">

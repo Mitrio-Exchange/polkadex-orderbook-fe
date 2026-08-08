@@ -110,11 +110,29 @@ thin. Assert invariants, not just examples.
 which is exactly why they were testable at all. A rule about coverage would be
 gameable; a rule about shape is not.
 
-*Corollary:* runtime tests do not catch type-level regressions. When a generic
+*Corollary, added 2026-08-07 after three bugs reached a human:* pure-module
+tests do not catch RENDERING defects. A dead nav link, a panel that unmounts the
+app, and a connect button that disappeared when a card was dismissed were all
+invisible to 219 passing assertions, because every one of them tested logic and
+none of them rendered anything. Components that carry a rule now get a component
+test - `@testing-library/react`, asserting what a user can see and do.
+
+*Second corollary:* runtime tests do not catch type-level regressions. When a generic
 signature carries a contract, add a compile-time guard to the suite. A broken
 constraint once left 76 tests green while `tsc` had four errors.
 
-## 10. Prove the harness before trusting the result
+## 10. An uncaught render error must never blank the app
+
+Wrap any panel that can fail in an `ErrorBoundary`.
+
+*Why:* clicking "Pro" produced a black page. React unmounts the entire tree on
+an uncaught render error, so one broken panel takes the header, the nav and
+every other panel with it - leaving the user nothing to act on and nothing
+useful to report. A boundary turns that into a contained failure with the
+message visible, which is the same principle as rule 3: a failure must appear as
+a failure, not as an absence.
+
+## 11. Prove the harness before trusting the result
 
 Before believing a clean run, plant a failure and confirm it is caught.
 

@@ -162,6 +162,26 @@ with gas handled.*
 - **E9-S5** Stealth-to-launch runbook: DNS cutover, access gate removal,
   Reown/analytics go-live, rollback plan. — M
 
+## E13 - Field-reported bugs (2026-08-07)
+
+*Found by Ajeesh using the app - none of them by 219 passing assertions.*
+
+- **E13-S1** ✅ Dead "Home" nav link. `/` redirects to `/markets` (AD-15), so
+  the link returned you to the page you were on. Removed; the logo remains the
+  home affordance.
+- **E13-S2** ✅ Pro tab crashed to a black page. The Pro order form reads
+  `market.baseAsset.id` unguarded while Simple guards every access, so mounting
+  Pro before the market list resolved threw and unmounted the tree. Fixed with a
+  readiness gate AND an `ErrorBoundary`, because the next such fault should
+  degrade rather than blank.
+- **E13-S3** ✅ No initial connect prompt. The tour card was doing two jobs -
+  explaining, and being the only way in - so dismissing it removed the way in.
+  Split into a separate `ConnectPrompt` that cannot be dismissed and vanishes on
+  connect.
+- **E13-S4** Component test coverage for every screen. RTL added; boundary and
+  list-state covered. Header, TourCard, ConnectPrompt, CancelOrderButton and the
+  trade screens still to do. — M
+
 ## E12 - OFE parity gaps (measured 2026-08-07)
 
 *As a trader I can do everything OFE lets me do, or MM is not a replacement.*

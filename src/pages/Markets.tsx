@@ -8,6 +8,7 @@ import { Card, Input, Spinner } from "@/ui";
 import { num, pct } from "@/lib/format";
 import { BRAND } from "@/config/brand";
 import { TourCard } from "@/components/onboarding/TourCard";
+import { ConnectPrompt } from "@/components/onboarding/ConnectPrompt";
 import { useTourFacts } from "@/lib/onboarding/useTourFacts";
 
 export function Markets() {
@@ -32,6 +33,16 @@ export function Markets() {
         The walk-through sits above it and disappears once they have traded.
       */}
       <TourCard facts={tourFacts} />
+
+      {/*
+        Separate from the tour on purpose. The tour explains and can be
+        dismissed; this is the way IN and cannot, because dismissing an
+        explanation is not the same as saying you do not want an account. It
+        renders nothing once a wallet is connected.
+      */}
+      <div className="mt-3">
+        <ConnectPrompt />
+      </div>
 
       <PageTitle
         title="Markets"

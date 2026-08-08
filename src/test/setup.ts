@@ -1,3 +1,6 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
+
 /**
  * Test setup.
  *
@@ -14,3 +17,8 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
 });
+
+// Unmount between tests. Without this, a component from a previous test is
+// still in the document and queries match the WRONG element - the failure looks
+// like a broken assertion rather than a dirty DOM.
+afterEach(() => cleanup());

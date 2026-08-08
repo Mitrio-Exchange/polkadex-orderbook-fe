@@ -16,8 +16,11 @@ import { BRAND } from "@/config/brand";
 import { trunc } from "@/lib/format";
 import { Logo } from "./Logo";
 
+// No "Home" entry. "/" redirects to /markets (AD-15), so a Home link is a
+// no-op that returns you to the page you are already on - it looked broken
+// because functionally it was. The logo is the home affordance, and it still
+// works: it points at "/" and the redirect takes it to the product.
 const NAV = [
-  { to: "/", label: "Home" },
   { to: "/markets", label: "Markets" },
   { to: "/trading/PDEXUSDT", label: "Trade" },
   { to: "/activity", label: "Activity" },
