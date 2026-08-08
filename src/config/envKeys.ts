@@ -1,0 +1,162 @@
+/**
+ * The env allowlist, and the rule for finding a value.
+ *
+ * WHY THIS EXISTS
+ * MM runs on the same backend as OFE, with the same keys - it is a rebrand, not
+ * a new system. The consequence worth designing for is that OFE's env reference
+ * file (`~/Projects/Polkadex/orderbook-fe.env.testnet`, 68 keys) should be
+ * usable by MM VERBATIM. Two apps maintaining two spellings of the same
+ * settings is how a bridge contract address ends up correct in one and stale in
+ * the other, and nobody notices until a transfer goes to the wrong place.
+ *
+ * The obstacle is that three naming conventions meet here:
+ *
+ *   1. the vendored core reads bare `process.env.GRAPHQL_URL` (in OFE, Next's
+ *      `env:` block maps these in at build time)
+ *   2. OFE's env file spells the browser-exposed half `NEXT_PUBLIC_*`
+ *   3. MM's own app layer reads Vite's `import.meta.env.VITE_*`
+ *
+ * So every key is looked up under all three spellings, in a fixed order, and
+ * the canonical name in this file is the bare one. Adding a key means adding it
+ * HERE; vite.config.ts builds its `define` map from these lists, so a key that
+ * is not declared is not injected, and reading it in code yields undefined
+ * rather than a silently empty string.
+ *
+ * This module is import-free on purpose: vite.config.ts consumes it at config
+ * time and the tests consume it directly.
+ */
+
+export type EnvSource = Record<string, string | undefined>;
+
+export type EnvKey = {
+  /** Canonical (bare) name. This is what the code reads. */
+  name: string;
+  /** Value used when nothing is set. `undefined` means the key is required. */
+  fallback?: string;
+  /** Why it exists, for the person who has to fill the env file in. */
+  note?: string;
+};
+
+/**
+ * Keys the VENDORED CORE reads as `process.env.<name>`.
+ *
+ * Never rename these: they are read inside `src/core`, which is a mechanical
+ * copy of OFE and must not be hand-edited.
+ */
+export const CORE_ENV_KEYS: EnvKey[] = [
+  { name: "GRAPHQL_URL", note: "Rust GraphQL server. Required - no useful fallback exists." },
+  { name: "GRAPHQL_WS_URL", fallback: "", note: "Derived from GRAPHQL_URL when empty." },
+  { name: "POLKADEX_CHAIN", note: "Substrate RPC endpoint. Required." },
+  { name: "READ_ONLY_TOKEN", fallback: "" },
+  { name: "SUBQUERY_URL", fallback: "" },
+  { name: "SUBSCAN_API", fallback: "" },
+  { name: "LANDING_PAGE", fallback: "DOTUSDT" },
+  { name: "MAIN_URL", fallback: "/trading" },
+  { name: "MAINTENACE_MODE", fallback: "false", note: "Spelling is OFE's; kept for verbatim env compatibility." },
+  { name: "UNDER_MAINTENACE", fallback: "" },
+  { name: "ENABLE_LMP", fallback: "false" },
+  { name: "IS_BRIDGE_ENABLED", fallback: "true" },
+  { name: "BLOCKED_ASSETS", fallback: "" },
+  { name: "DISABLED_FEATURES", fallback: "" },
+  { name: "POLKADEX_FEATURE", fallback: "" },
+  { name: "GOOGLE_API_KEY", fallback: "" },
+  { name: "GOOGLE_CLIENT_ID", fallback: "" },
+  { name: "GA_MEASUREMENT_ID", fallback: "" },
+];
+
+/**
+ * Keys MM's own code reads as `import.meta.env.VITE_<name>`.
+ *
+ * In OFE's env file these are spelled `NEXT_PUBLIC_<name>`, which the lookup
+ * order below resolves, so the same file feeds both apps.
+ */
+export const APP_ENV_KEYS: EnvKey[] = [
+  { name: "PROJECT_ID", fallback: "", note: "Reown/WalletConnect. Empty disables bridge execution rather than throwing." },
+  { name: "APP_URL", fallback: "" },
+  { name: "POLKADEX_STATE_MACHINE", fallback: "" },
+  { name: "BRIDGE_ISMP_HOST", fallback: "" },
+  { name: "BRIDGE_INDEXER_URL", fallback: "" },
+  { name: "BRIDGE_SEPOLIA_RPC_URL", fallback: "", note: "Comma-separated failover list. FREE endpoints first; keyed URLs only in the untracked deploy env file." },
+  { name: "BRIDGE_DESTINATION_RPC_URL", fallback: "" },
+  { name: "BRIDGE_MIN_PDEX", fallback: "" },
+  { name: "BRIDGE_RELAYER_FEE", fallback: "" },
+  { name: "BRIDGE_MAINNET_FEES", fallback: "" },
+  ...[
+    "AAVE", "LINK", "UNI", "USDC", "USDT", "WBTC", "WETH", "WSTETH",
+  ].flatMap((t) => [
+    { name: `BRIDGE_${t}_ADDRESS`, fallback: "" },
+    { name: `BRIDGE_${t}_HFT_ADDRESS`, fallback: "" },
+  ]),
+];
+
+/**
+ * Lookup order for a canonical key.
+ *
+ * VITE_ first so a developer can override one value locally without editing the
+ * shared env file; then the bare name (the core's own spelling); then
+ * NEXT_PUBLIC_ (OFE's file, used unchanged).
+ */
+export const candidatesFor = (name: string): string[] => [
+  `VITE_${name}`,
+  name,
+  `NEXT_PUBLIC_${name}`,
+];
+
+/**
+ * Resolve one key.
+ *
+ * An empty string counts as UNSET. That is deliberate and matches OFE's
+ * `rate()` lesson: `GRAPHQL_WS_URL=` in an env file means "I left this blank",
+ * not "I want the empty string", and treating it as a set value turns a
+ * fallback into silence.
+ */
+export const resolveEnvValue = (
+  env: EnvSource,
+  key: EnvKey
+): string | undefined => {
+  for (const candidate of candidatesFor(key.name)) {
+    const value = env[candidate];
+    if (value !== undefined && value !== "") return value;
+  }
+  return key.fallback;
+};
+
+/** Keys with no value and no fallback. Non-empty means the build should stop. */
+export const findMissingRequired = (env: EnvSource): string[] =>
+  [...CORE_ENV_KEYS, ...APP_ENV_KEYS]
+    .filter((k) => k.fallback === undefined && resolveEnvValue(env, k) === undefined)
+    .map((k) => k.name);
+
+/**
+ * The `define` map for vite.config.ts.
+ *
+ * Values are JSON-stringified because `define` performs literal text
+ * substitution: without it, a URL would be spliced into the bundle as a bare
+ * identifier and fail at parse time.
+ */
+export const buildDefines = (env: EnvSource): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const key of CORE_ENV_KEYS) {
+    out[`process.env.${key.name}`] = JSON.stringify(resolveEnvValue(env, key) ?? "");
+  }
+  for (const key of APP_ENV_KEYS) {
+    out[`import.meta.env.VITE_${key.name}`] = JSON.stringify(
+      resolveEnvValue(env, key) ?? ""
+    );
+  }
+  return out;
+};
+
+/**
+ * Keys present in the env file that no declared key would ever read.
+ *
+ * Not an error - OFE's file legitimately carries build-only settings such as
+ * SENTRY_*, NODE_HEAP_MB and TURBO_CONCURRENCY that never reach the browser.
+ * Reported so that a typo like GRAPHQL_UR is visible rather than silent.
+ */
+export const findUnknownKeys = (env: EnvSource): string[] => {
+  const known = new Set(
+    [...CORE_ENV_KEYS, ...APP_ENV_KEYS].flatMap((k) => candidatesFor(k.name))
+  );
+  return Object.keys(env).filter((k) => !known.has(k)).sort();
+};

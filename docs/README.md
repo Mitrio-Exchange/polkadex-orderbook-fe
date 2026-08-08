@@ -28,30 +28,55 @@ document set uses **Sprint 1, Sprint 2...** for two-week *delivery sprints*.
 They are not the same thing and do not line up one-to-one. Sprint 1 delivers
 phase S0.
 
-## Documentation we do NOT have and cannot write ourselves
+## Where the backend contract lives (answered 2026-08-07)
 
-These are external dependencies. Each one is a place where MM is currently
-guessing, and a guess that survives to launch becomes an incident.
+**MM uses the same backend infrastructure as OFE, with the same keys.** This is
+a rebrand aimed at a better user experience, not a new system. Three
+consequences follow, and they replace what used to be listed here as missing
+documentation:
 
-1. **The backend GraphQL contract.** MM talks to the same Rust server as OFE.
-   What we have is OFE's client code, which is evidence of the contract rather
-   than the contract itself. The engine's reply shape already changed once
-   under us (the retired Lambda `{is_success, body}` envelope became an opaque
-   string, and `JSON.parse` on it produced a live defect). Needed from Harsh:
-   the schema, the auth model, and the subscription semantics including
-   sequence-number ordering guarantees.
-2. **Chain metadata for the pallets MM calls.** `pallet_ocex_lmp`,
-   `pallet_hyper_fungible_token`, `pallet_ismp`. Specifically the extrinsic
-   signatures and the deposit/withdraw fee model. Needed from Tejas.
-3. **Hyperbridge route parameters per chain.** State-machine ids, consensus
-   state ids, relayer timeouts and the `deliver_failed` semantics, for every
-   chain we intend to list. This is the input to the bridge registry (E5-S1),
-   which cannot be written accurately without it.
-4. **Whether `pallet_hyperbridge` and `pallet_token_gateway` stay commented
-   out** in the runtime. Open question with Tejas as of 2026-08-07.
-5. **The `MaxConsumers` ceiling.** Being raised 16 to 64. If the consumer
-   reference is per-asset, 64 is a cap on how many assets MM can list, which
-   is a product constraint rather than a runtime detail.
+1. **The contract is the vendored core, and the core is a mechanical copy of
+   OFE.** There is no separate spec to obtain because there is no separate
+   integration. `scripts/sync-core.sh` is what keeps the contract current, and
+   `--check` is what proves it. If the backend changes, OFE finds out first and
+   MM inherits the fix through a re-sync.
+2. **The env reference is OFE's file, used verbatim.** `src/config/envKeys.ts`
+   resolves every key under `VITE_`, bare, and `NEXT_PUBLIC_` spellings, so
+   `~/Projects/Polkadex/orderbook-fe.env.testnet` (68 keys) satisfies MM with
+   zero edits. Verified: no required key missing. Two apps maintaining two
+   spellings of the same bridge address is a defect waiting for a transfer.
+3. **Same backend means the same lab.** OFE is deployed against the testnet
+   backend continuously, so a backend change lands in MM without warning and a
+   red loop is not automatically an MM defect.
+
+### What "same keys" does NOT cover
+
+Three of the shared credentials are restricted **per origin**. They will fail
+on MM's domain until it is added, and the failure is silent-ish - it looks like
+a broken feature rather than a config problem.
+
+- **Reown / WalletConnect (`PROJECT_ID`)** has a domain allowlist. An
+  unlisted origin produces "The source https://... has not been authorized
+  yet", which is exactly the error that was OFE's largest Sentry issue by
+  volume. MM's origin must be added before wallet connection will work.
+- **The Google RPC key** is restricted by HTTP referrer to `*.polkadex.ee` and
+  localhost. MM's domain is not covered, so the paid Sepolia fallback will be
+  rejected. Free endpoints are first in the failover list, so this degrades
+  rather than breaks - but it degrades silently.
+- **Sentry** shares a DSN, which merges MM and OFE issues into one project and
+  destroys the ability to tell which app broke. At minimum set a distinct
+  `SENTRY_ENVIRONMENT`; a separate project is better, and also keeps MM's URLs
+  out of a dashboard during a stealth build.
+
+## Still needed from the chain team
+
+1. **Whether `pallet_hyperbridge` and `pallet_token_gateway` stay commented
+   out** in the runtime. Open with Tejas as of 2026-08-07.
+2. **The `MaxConsumers` ceiling.** Being raised 16 to 64. If the consumer
+   reference is per-asset, 64 caps how many assets MM can list, which is a
+   product constraint rather than a runtime detail.
+3. **The mainnet runtime upgrade** to the Hyperbridge pallets. Root dependency
+   for launch; does not block Sprints 1 or 2.
 
 ## Documents that are stale and should not be trusted
 

@@ -67,6 +67,47 @@ change with a broken instrument, which does not save the time it appears to.
 *Revisit if:* a launch date forces a demo before the loop is real. In that
 case build the demo as a throwaway branch rather than by lowering this bar.
 
+## AD-11 - One env file, two apps
+
+**2026-08-07.** MM runs on OFE's backend with OFE's keys (Ajeesh). Rather than
+translate 68 keys into a parallel `VITE_*` namespace, `src/config/envKeys.ts`
+resolves every declared key under three spellings in a fixed order: `VITE_<N>`
+(local override), `<N>` (what the vendored core reads), `NEXT_PUBLIC_<N>`
+(OFE's file). `vite.config.ts` builds its entire `define` map from that
+allowlist.
+
+*Verified:* OFE's `orderbook-fe.env.testnet` satisfies every MM required key
+with zero edits.
+
+*Why not a translation layer:* two files listing the same bridge contract
+addresses drift, and the drift is invisible until a transfer goes somewhere it
+should not. One file cannot disagree with itself.
+
+*Cost:* a key must be declared in `envKeys.ts` to be injected at all. That is
+the point - an undeclared key reads as `undefined` rather than as a silently
+empty string - but it will surprise someone once.
+
+*Revisit if:* MM ever moves to a different backend. At that point the two
+apps genuinely have different settings and sharing a file becomes the hazard
+rather than the safeguard.
+
+## AD-12 - Shared keys still need MM's origin registered
+
+**2026-08-07.** Three of the shared credentials are restricted per origin and
+do not travel with the key: the Reown/WalletConnect domain allowlist, the
+Google RPC key's HTTP-referrer restriction (`*.polkadex.ee` only), and Sentry's
+project scoping.
+
+*Decision:* treat "add MM's origin" as a launch-blocking checklist item per
+credential, not as something the shared env file handles. Sentry gets a
+distinct environment at minimum, and preferably its own project - a shared DSN
+merges two apps' issues and destroys attribution, and during a stealth build it
+also puts MM's URLs on a dashboard.
+
+*Failure mode if forgotten:* wallet connection fails with "has not been
+authorized yet" - the same error that was OFE's largest issue by event volume,
+and one that reads as a broken app rather than a missing config line.
+
 ## AD-10 - `.env*` is ignored wholesale, with `.env.example` re-admitted
 
 **2026-08-07.** The previous rule was `.env`, which does not match

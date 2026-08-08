@@ -5,6 +5,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
+import { buildDefines, findMissingRequired, findUnknownKeys } from "./src/config/envKeys";
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
@@ -38,42 +40,38 @@ const FORMAT = path.resolve(__dirname, "src/format");
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  // helper: prefer VITE_-prefixed vars, then bare env, then default.
-  const pe = (key: string, def = "") =>
-    JSON.stringify(env[`VITE_${key}`] ?? env[key] ?? def);
+
+  // MM runs on OFE's backend with OFE's keys, so OFE's env reference file is
+  // usable here VERBATIM: every key is resolved under VITE_, bare and
+  // NEXT_PUBLIC_ spellings (src/config/envKeys.ts). Two apps maintaining two
+  // spellings of the same bridge address is a defect waiting for a transfer.
+  const missing = findMissingRequired(env);
+  if (missing.length) {
+    throw new Error(
+      `Missing required env: ${missing.join(", ")}\n` +
+        "Copy ~/Projects/Polkadex/orderbook-fe.env.testnet to .env - it works unchanged."
+    );
+  }
+  const unknown = findUnknownKeys(env);
+  if (unknown.length) {
+    // Not fatal: OFE's file carries build-only settings (SENTRY_*, NODE_HEAP_MB)
+    // that never reach the browser. Printed so a typo is visible, not silent.
+    console.info(`[env] ${unknown.length} key(s) present but not injected: ${unknown.join(", ")}`);
+  }
 
   return {
     plugins: [
       react(),
-      // aws-amplify v5 + @polkadot/* expect Node globals in the browser.
+      // @polkadot/* expect Node globals in the browser.
       nodePolyfills({
         globals: { Buffer: true, global: true, process: true },
         protocolImports: true,
       }),
     ],
-    // @orderbook/core/config reads process.env.* at module load. Map the ones it uses.
-    define: {
-      "process.env.POLKADEX_CHAIN": pe("POLKADEX_CHAIN"),
-      "process.env.GRAPHQL_URL": pe("GRAPHQL_URL"),
-      "process.env.API_REGION": pe("API_REGION", "ap-south-1"),
-      "process.env.GA_MEASUREMENT_ID": pe("GA_MEASUREMENT_ID", "G-PWZK8JEFLX"),
-      "process.env.LANDING_PAGE": pe("LANDING_PAGE", "DOTUSDT"),
-      "process.env.MAIN_URL": pe("MAIN_URL", "/trading"),
-      "process.env.MAINTENACE_MODE": pe("MAINTENACE_MODE", "false"),
-      "process.env.UNDER_MAINTENACE": pe("UNDER_MAINTENACE", ""),
-      "process.env.ENABLE_LMP": pe("ENABLE_LMP", "false"),
-      "process.env.IS_BRIDGE_ENABLED": pe("IS_BRIDGE_ENABLED", "true"),
-      "process.env.BLOCKED_ASSETS": pe("BLOCKED_ASSETS", ""),
-      "process.env.SUBSCAN_API": pe("SUBSCAN_API", ""),
-      "process.env.SUBQUERY_URL": pe("SUBQUERY_URL"),
-      "process.env.DISABLED_THEA_CHAINS": pe("DISABLED_THEA_CHAINS", ""),
-      "process.env.DISABLED_FEATURES": pe("DISABLED_FEATURES", ""),
-      "process.env.GOOGLE_API_KEY": pe("GOOGLE_API_KEY", ""),
-      "process.env.GOOGLE_CLIENT_ID": pe("GOOGLE_CLIENT_ID", ""),
-      "process.env.DEFAULT_THEA_SOURCE_CHAIN": pe("DEFAULT_THEA_SOURCE_CHAIN", "Polkadot"),
-      "process.env.DEFAULT_THEA_DESTINATION_CHAIN": pe("DEFAULT_THEA_DESTINATION_CHAIN", "Polkadex"),
-      "process.env.POLKADEX_FEATURE": pe("POLKADEX_FEATURE", ""),
-    },
+    // Every injected value comes from the allowlist - a key that is not
+    // declared there is not injected, so reading it yields undefined rather
+    // than a silently empty string.
+    define: buildDefines(env),
     resolve: {
       // Array form (ordered, first match wins) so the regex CJS pins can sit alongside
       // the string aliases.
@@ -102,7 +100,6 @@ export default defineConfig(({ mode }) => {
         "@polkadot/api", "@polkadot/types", "@polkadot/util", "@polkadot/util-crypto",
         "@polkadot/keyring", "@polkadot/extension-dapp", "@polkadot/extension-inject",
         "@polkadot/ui-keyring",
-        "aws-amplify", "@aws-amplify/api", "@aws-amplify/auth",
         "bignumber.js", "lodash", "date-fns", "file-saver", "formik", "yup",
       ],
     },
@@ -117,7 +114,7 @@ export default defineConfig(({ mode }) => {
       include: [
         "@polkadot/api", "@polkadot/util", "@polkadot/util-crypto", "@polkadot/keyring",
         "@polkadot/extension-dapp", "@polkadot/extension-inject", "@polkadot/ui-keyring",
-        "@polkadot/types", "aws-amplify", "@aws-amplify/api", "@aws-amplify/auth",
+        "@polkadot/types",
         "@aksumite/chain-api", "@aksumite/react-providers",
         "@aksumite/local-wallets", "@aksumite/utils", "@aksumite/numericals",
         "@aksumite/blockchain-api",
