@@ -199,3 +199,33 @@ Revisit when marketing needs link previews, not before.
 
 *Revisit if:* the app needs geographic distribution or per-route metadata badly
 enough to pay for an edge runtime.
+
+## AD-15 - No marketing landing page inside the app
+
+**2026-08-07.** `/` redirects to `/markets`. `Landing.tsx` is deleted.
+
+*Why:* Markets is one of only two routes that work without a wallet, so an
+arriving visitor can see real prices immediately. The target user is a CEX
+migrant, and Binance logged out shows markets - someone who has traded before
+wants to know whether PDEX is up, not to read a positioning line. A landing page
+adds a click between arriving and the product, and that is the click where you
+lose the people who were already sold.
+
+*Supporting evidence rather than taste:* neither consumer prototype in the
+design bundle has a marketing landing page - `Polkadex Orderbook` opens on
+Portfolio, `Mitra Markets App` on the balance hero. Both land you IN the
+product. And a separate marketing site already exists as its own repo
+(`polkadex-business-website`); two places making brand claims is two places to
+update on rebrand day.
+
+*The usual counter-argument does not apply here.* Landing pages earn their place
+through SEO, and MM is a stealth build with no public traffic whose crawler
+experience is already an empty shell (AD-7).
+
+*What replaces it:* the walk-through. It explains the product to someone who
+needs it, and unlike a hero it is dismissible, state-aware, and gone once they
+have traded. The positioning line moved into the Markets page subtitle, where it
+costs a line rather than a screen.
+
+*Revisit at public launch,* and the answer will probably still be the business
+site rather than a route inside the trading app.

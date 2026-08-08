@@ -185,6 +185,12 @@ way to dismiss it.
   counts (not "enough to trade", which is a per-market question the tour must not
   answer differently from the order form); one order counts, filled or not, so a
   resting limit order does not strand someone on step 3 forever.
+- **E11-S7** Markets has no failure state. `useMarkets` returns
+  `loading: !isReady` and the provider exposes no error at all, so a failed
+  markets load spins forever rather than saying so. Note this is NOT the rule-3
+  violation the other lists had - it never claims "no markets found" on a
+  failure, because `isReady` stays false. An eternal spinner is a milder lie,
+  but it is still one, and Markets is now the front door. — M
 - **E11-S4** Activity in plain language, grouped by day ("Bought 200 PDEX"),
   with Polkadex's status vocabulary so a bridging transfer reads `Processing`
   rather than a hardcoded `Done`. — M

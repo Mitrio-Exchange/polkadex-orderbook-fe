@@ -6,11 +6,15 @@ import { RiSearchLine, RiStarFill } from "@remixicon/react";
 import { Page, PageTitle } from "./_shared";
 import { Card, Input, Spinner } from "@/ui";
 import { num, pct } from "@/lib/format";
+import { BRAND } from "@/config/brand";
+import { TourCard } from "@/components/onboarding/TourCard";
+import { useTourFacts } from "@/lib/onboarding/useTourFacts";
 
 export function Markets() {
   const navigate = useNavigate();
   const { list, loading } = useMarkets();
   const [q, setQ] = useState("");
+  const tourFacts = useTourFacts();
 
   const rows = useMemo(() => {
     const data = list || [];
@@ -21,9 +25,17 @@ export function Markets() {
 
   return (
     <Page>
+      {/*
+        Markets is the app's front door (AD-15). It is one of only two routes
+        that work without a wallet, so an arriving visitor sees real prices
+        rather than a pitch - which is what someone coming from a CEX expects.
+        The walk-through sits above it and disappears once they have traded.
+      */}
+      <TourCard facts={tourFacts} />
+
       <PageTitle
         title="Markets"
-        subtitle="All trading pairs on Polkadex"
+        subtitle={`Every pair on ${BRAND.name}. Self-custodial, on the Polkadex chain.`}
         right={
           <div className="relative">
             <RiSearchLine className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
