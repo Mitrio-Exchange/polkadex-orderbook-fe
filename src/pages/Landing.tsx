@@ -6,6 +6,8 @@ import { RiArrowRightUpLine, RiFlashlightLine, RiSwap3Line, RiShieldCheckLine } 
 
 import { Button, Card } from "@/ui";
 import { num, pct } from "@/lib/format";
+import { TourCard } from "@/components/onboarding/TourCard";
+import { useTourFacts } from "@/lib/onboarding/useTourFacts";
 
 export function Landing() {
   const navigate = useNavigate();
@@ -14,9 +16,21 @@ export function Landing() {
   const { list } = useMarkets();
   const connected = !!selectedAddresses?.mainAddress;
   const featured = (list || []).slice(0, 4);
+  const tourFacts = useTourFacts();
 
   return (
     <div className="flex-1">
+      {/*
+        The walk-through sits ABOVE the hero, because a first-time visitor's
+        question is "what do I do" and the hero answers "what is this". It
+        renders nothing once the three steps are done or the user dismisses it -
+        unlike the design prototypes' help strip, which was gated on nothing and
+        would have greeted a regular on their four-hundredth visit.
+      */}
+      <div className="max-w-[1280px] mx-auto px-4 pt-6">
+        <TourCard facts={tourFacts} />
+      </div>
+
       {/* hero */}
       <section className="max-w-[1280px] mx-auto px-4 pt-16 pb-10 text-center">
         <div className="inline-flex items-center gap-2 text-xs font-bold text-accent-2 bg-accent/10 border border-accent/30 rounded-full px-3 py-1 mb-5">
@@ -26,8 +40,8 @@ export function Landing() {
           Trade like a CEX.<br />Own your keys like a DEX.
         </h1>
         <p className="text-muted max-w-xl mx-auto mt-4 text-base">
-          Connect once — we set up your trading account automatically. No funding/trading
-          shuffle, no pop-ups on every order.
+          Connect once and we set up your trading account for you. No funding-to-trading
+          shuffle, and no pop-up on every order.
         </p>
         <div className="flex items-center justify-center gap-3 mt-7">
           {connected ? (

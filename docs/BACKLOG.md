@@ -175,13 +175,16 @@ way to dismiss it.
 
 - **E11-S1** ✅ DONE 2026-08-07. Tour decision logic (`src/lib/onboarding/tour.ts`)
   - which step, whether to show, progress - import-free and tested. — S
-- **E11-S2** The card itself: three steps, dismissible, a "Look around first"
-  exit on every step (from Polkadex's "Explore trading", never Mitra's
-  "Later"). — M
-  AC: dismissal persists; a returning user resumes at the right step; nothing
-  blocks the app.
-- **E11-S3** Wire `TourFacts` to real state - wallet, proxy, balance, first
-  trade. Steps complete when the CHAIN says so, not when a button is clicked. — M
+- **E11-S2** ✅ DONE 2026-08-07. `TourCard` on the landing page, above the hero.
+  Not a modal, dismissal persisted under a versioned key, "Look around first" on
+  every step. The connect step opens the wallet modal rather than linking to a
+  route, because linking it anywhere would be a dead link dressed as a step.
+- **E11-S3** ✅ DONE 2026-08-07. `useTourFacts` derives the four booleans in ONE
+  place from profile, funds and order history. Three judgement calls recorded in
+  the file: a wallet without a proxy is not connected; any positive free balance
+  counts (not "enough to trade", which is a per-market question the tour must not
+  answer differently from the order form); one order counts, filled or not, so a
+  resting limit order does not strand someone on step 3 forever.
 - **E11-S4** Activity in plain language, grouped by day ("Bought 200 PDEX"),
   with Polkadex's status vocabulary so a bridging transfer reads `Processing`
   rather than a hardcoded `Done`. — M
