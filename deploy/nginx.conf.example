@@ -1,0 +1,54 @@
+# MM - nginx site config for the VPS.
+#
+# Two lines here are load-bearing, and both fail in ways that look like an app
+# bug rather than a config one.
+
+server {
+  listen 443 ssl http2;
+  server_name mm.example.com;          # replace
+
+  ssl_certificate     /etc/letsencrypt/live/mm.example.com/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/mm.example.com/privkey.pem;
+
+  root /var/www/mm/current;
+  index index.html;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+  gzip_min_length 1024;
+
+  # LOAD-BEARING 1: the SPA fallback.
+  # Routing happens in the browser, so /trading/PDEX-2 is not a file. Without
+  # this, a deep link works when clicked from inside the app and 404s on
+  # refresh or when pasted - the single most common way an SPA looks broken
+  # after a VPS deploy, and it never shows up in local dev.
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  # LOAD-BEARING 2: cache the hashed assets hard, never cache the shell.
+  # Vite fingerprints filenames, so /assets/* is safe to cache forever. But
+  # index.html is the file that POINTS at those names, and if a browser caches
+  # it, the user keeps loading the previous release's asset names after a
+  # deploy - and reports the deploy as "not live".
+  location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    access_log off;
+  }
+
+  location = /index.html {
+    add_header Cache-Control "no-store, must-revalidate";
+    expires 0;
+  }
+
+  # No server-side secrets here: everything the SPA needs is baked into the
+  # bundle at build time, which is why credentials must never be build inputs
+  # beyond the ones that are public by nature (see docs/ENGINEERING-RULES.md 7).
+}
+
+server {
+  listen 80;
+  server_name mm.example.com;          # replace
+  return 301 https://$host$request_uri;
+}

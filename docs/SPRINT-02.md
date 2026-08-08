@@ -44,13 +44,33 @@ Sprint 1 delivered the env module and the required-key gate. Still missing:
 *Done when:* each guard is proven by planting a violation and watching it fail.
 A guard nobody has seen fail is a guard nobody should trust.
 
-### 3. Deploy (E0-S2)
+### 3. Deploy to a VPS (E0-S2, revised 2026-08-07)
 
-wrangler config, SPA fallback for deep links, asset caching. `vite build`
-currently dies on rollup's native binary; confirm whether that survives a local
-install before treating it as a real problem.
+Cloudflare Workers is off for now; Ajeesh prefers a VPS. That simplifies this
+story rather than complicating it: MM is a static SPA, so the deliverable is a
+build artefact plus nginx, not a runtime.
 
-*Done when:* `yarn deploy` publishes and a deep link loads.
+- `vite build` produces `dist/`; ship that, nothing else
+- nginx serves it with a **SPA fallback** (`try_files $uri /index.html`). Without
+  it every deep link 404s on refresh, which is the single most common way an
+  SPA looks broken on a VPS
+- long cache on hashed assets, **no-cache on `index.html`** - otherwise a
+  deploy lands and returning users keep the old shell
+- gzip/brotli on
+- TLS via the existing certbot setup
+
+*Reuse, do not reinvent:* OFE already deploys to a VPS. `scripts/sync-env.sh`
+handles env-file completeness with a blank-never-overwrites-set rule, and
+`build-release.sh` has the preflight pattern (prettier, eslint, tsc, credential
+scan). Port them, do not write new ones.
+
+*Note the Workers assumption that has to go:* `wrangler.jsonc` is now dead
+weight, and AD-7's fallback plan for share-card metadata assumed an edge worker
+could rewrite the HTML head. On a VPS that becomes an nginx/SSR question
+instead - see AD-14.
+
+*Done when:* one command builds and deploys, a deep link loads after a hard
+refresh, and a second deploy is visible without a cache clear.
 
 ### 4. The loop (E1-S4) - the point of the sprint
 

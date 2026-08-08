@@ -9,10 +9,9 @@
     "build": "vite build",
     "preview": "vite preview --port 3000",
     "typecheck": "tsc --noEmit",
-    "deploy": "wrangler deploy",
-    "cf:dev": "wrangler dev",
     "test": "vitest run && tsc --noEmit",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:vps": "vite build"
   },
   "dependencies": {
     "@aksumite/blockchain-api": "^1.0.0",
@@ -81,8 +80,7 @@
     "typescript": "^5.3.3",
     "vite": "^5.2.0",
     "vite-plugin-node-polyfills": "^0.21.0",
-    "vitest": "^2.1.8",
-    "wrangler": "^4.0.0"
+    "vitest": "^2.1.8"
   },
   "resolutions": {
     "@polkadot/api": "^11.2.1",

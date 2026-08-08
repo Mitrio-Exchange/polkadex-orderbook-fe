@@ -170,3 +170,32 @@ on-chain data and belong in the tracked file where they document the real
 deployment. Blanking is now decided by value SHAPE plus an explicit credential
 list, and the keyed RPC URLs keep a keyless free-endpoint default rather than
 being emptied.
+
+
+## AD-14 - Deploy to a VPS, not Cloudflare Workers
+
+**2026-08-07 (Ajeesh).** MM is hosted on a VPS for the time being.
+
+*Why it is a simplification:* MM is a static SPA. A VPS needs a build artefact
+and nginx; Workers needed a runtime, a wrangler config and a deploy account. The
+team also already runs OFE on a VPS, so the operational knowledge, the env-file
+tooling (`sync-env.sh`) and the TLS setup exist.
+
+*What it costs, and this is the real trade:* the edge-worker escape hatch is
+gone. AD-7 left `index.html` brand-free and set the title at runtime, on the
+reasoning that a Worker could rewrite the head per route at the edge if share
+cards ever mattered. On a VPS that same job is either an nginx sub-filter, a
+small SSR shim, or a prerender step at build time. None is hard; none is free.
+Revisit when marketing needs link previews, not before.
+
+*Consequences to action:*
+
+- `wrangler.jsonc` and the `deploy` / `cf:dev` scripts are dead weight - remove
+  them rather than leave a second, wrong deploy path in the repo.
+- The SPA fallback becomes load-bearing. Workers handled deep links implicitly;
+  nginx does not until told (`try_files $uri /index.html`).
+- `index.html` must be served `no-cache` while hashed assets get a long cache.
+  Getting this backwards is why a deploy "does not appear" for returning users.
+
+*Revisit if:* the app needs geographic distribution or per-route metadata badly
+enough to pay for an edge runtime.
