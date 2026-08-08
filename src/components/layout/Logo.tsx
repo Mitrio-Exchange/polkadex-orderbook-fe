@@ -1,13 +1,14 @@
 import { cn } from "@/ui";
+import { BRAND } from "@/config/brand";
 
 /**
- * DexiFi brand mark + wordmark.
+ * Brand mark + wordmark.
  *
  * The mark is an ascending "market depth" motif (three rounded bars) — built
  * from plain rects, recolors with the brand --accent token, and works on any
  * dark/light surface. Replaces the old gradient placeholder square.
  *
- *   <Logo />                       full lockup (mark + "DexiFi")
+ *   <Logo />                       full lockup (mark + wordmark)
  *   <Logo withWordmark={false} />  mark only (favicon / collapsed nav)
  */
 export function Logo({
@@ -28,7 +29,9 @@ export function Logo({
       </svg>
       {withWordmark && (
         <span className="font-bold text-[17px] tracking-tight leading-none text-text">
-          Dexi<span className="text-accent">Fi</span>
+          {BRAND.wordmarkLead}
+          {BRAND.wordmarkLead && BRAND.wordmarkAccent ? " " : ""}
+          <span className="text-accent">{BRAND.wordmarkAccent}</span>
         </span>
       )}
     </span>

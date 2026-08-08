@@ -12,6 +12,7 @@ import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
 
 import { Button, cn } from "@/ui";
+import { BRAND } from "@/config/brand";
 import { trunc } from "@/lib/format";
 import { Logo } from "./Logo";
 
@@ -33,7 +34,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 h-14 border-b border-border bg-bg">
       <div className="flex items-center gap-6">
-        <Link to="/" aria-label="DexiFi home">
+        <Link to="/" aria-label={`${BRAND.name} home`}>
           <Logo />
         </Link>
         <nav className="hidden md:flex items-center gap-1">

@@ -4,8 +4,12 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DexiFi — Order-book DEX</title>
-    <meta name="description" content="A fully decentralized exchange platform" />
+    <!-- Brand-free on purpose: Vite cannot read TS at HTML transform time,
+         so the real title and description are set at runtime in main.tsx
+         from src/config/brand.ts. Leaving a name here would be a second
+         source of truth that the brand guard cannot verify. -->
+    <title>Order-book DEX</title>
+    <meta name="description" content="Non-custodial cross-chain order-book exchange" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />

@@ -3,6 +3,7 @@ import { mainnet, sepolia } from "wagmi/chains";
 import type { Chain } from "viem";
 
 import { SUPPORTED_EVM_CHAIN_IDS } from "@/config/bridge";
+import { BRAND } from "./brand";
 
 /**
  * EVM wallet config for the Hyperbridge execution layer.
@@ -18,10 +19,10 @@ export const bridgeExecutionEnabled = projectId.length > 0;
 
 const appUrl =
   ((import.meta as unknown as { env: Record<string, string | undefined> }).env.VITE_APP_URL ??
-    "https://dexifi.com") as string;
+    `https://${BRAND.domain}`) as string;
 
 const metadata = {
-  name: "DexiFi Bridge",
+  name: BRAND.bridgeAppName,
   description: "Cross-chain bridge powered by Hyperbridge",
   url: appUrl,
   icons: ["https://avatars.githubusercontent.com/u/37784886"],
