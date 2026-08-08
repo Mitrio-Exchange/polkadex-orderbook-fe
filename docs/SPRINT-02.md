@@ -94,7 +94,22 @@ orders, cancel it. Zero console errors.
 **The kill-test is the real acceptance criterion.** Point the app at a dead
 backend URL and confirm every list says "could not load" rather than rendering
 as empty. A green loop against a healthy backend proves almost nothing; this is
-what proves rule 3 holds. Port OFE's `listState` resolution with its tests.
+what proves rule 3 holds.
+
+**The machinery for it is now in place (2026-08-07).** `src/lib/lists/listState.ts`
+holds the rule - failure checked BEFORE emptiness - and `ListState` renders it.
+All six lists go through it: open orders (both screens), order history, trade
+history, deposits, withdrawals.
+
+Three hooks had to start reporting failure at all. `useOrderHistory` and
+`useTradeHistory` exposed only an error MESSAGE, so a caller had to know that
+`""` meant success; `useTransactions` exposed nothing, so a dead backend
+rendered as "No deposits" - a claim about the user's account made from no
+information. Deposits and withdrawals report separately, so a withdrawals
+failure cannot blank the deposits tab.
+
+**What is left is the run itself:** point `GRAPHQL_URL` at a dead host and
+confirm all six say "Could not load" rather than their empty text.
 
 Use the known-good pairs - 4-6, 5-6, 3-PDEX, PDEX-2. Five of ten testnet pairs
 are misconfigured chain-side and are not MM's bug.

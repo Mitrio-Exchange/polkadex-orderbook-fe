@@ -8,6 +8,7 @@ import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 
 import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
 import { num, pct } from "@/lib/format";
+import { ListState } from "@/components/common/ListState";
 
 export function Trade() {
   const { id = "PDEXUSDT" } = useParams();
@@ -333,7 +334,7 @@ function LabeledInput({ label, value, onChange }: { label: string; value: string
 
 function OrdersPanel({ market }: { market: any }) {
   const [tab, setTab] = useState("open");
-  const { openOrders, isLoading } = useOpenOrders(market?.id) as any;
+  const { openOrders, isLoading, isError } = useOpenOrders(market?.id);
   return (
     <Card className="flex flex-col min-h-[160px]">
       <div className="px-3 py-2 border-b border-border">
@@ -352,10 +353,19 @@ function OrdersPanel({ market }: { market: any }) {
             <div className="grid grid-cols-5 gap-2 px-3 py-2 text-[11px] text-muted">
               <span>Pair</span><span>Side</span><span className="text-right">Price</span><span className="text-right">Amount</span><span className="text-right">Status</span>
             </div>
-            {isLoading && <div className="flex justify-center py-6"><Spinner /></div>}
-            {!isLoading && (openOrders || []).length === 0 && (
-              <div className="text-center text-muted text-sm py-8">No open orders</div>
-            )}
+            {/*
+              This read `!isLoading && length === 0 -> "No open orders"`, which
+              says "you have none" when the truth is "we could not find out".
+              ListState checks failure BEFORE emptiness; see
+              src/lib/lists/listState.ts.
+            */}
+            <ListState
+              isLoading={isLoading}
+              isError={isError}
+              count={(openOrders || []).length}
+              emptyText="No open orders"
+              className="text-center text-sm py-8"
+            />
             {(openOrders || []).map((o: any, i: number) => (
               <div key={i} className="grid grid-cols-5 gap-2 px-3 py-2 text-xs border-t border-border/50">
                 <span>{o.market ?? market?.name}</span>

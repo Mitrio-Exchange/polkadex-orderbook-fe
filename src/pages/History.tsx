@@ -10,6 +10,7 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Tabs, Spinner } from "@/ui";
 import { num } from "@/lib/format";
+import { ListState } from "@/components/common/ListState";
 
 const TABS = [
   { value: "open", label: "Open Orders" },
@@ -42,12 +43,6 @@ export function History() {
   );
 }
 
-function Loader() {
-  return <div className="flex justify-center py-14"><Spinner /></div>;
-}
-function Empty({ text }: { text: string }) {
-  return <div className="text-center text-muted py-14 text-sm">{text}</div>;
-}
 
 function Table({ cols, children }: { cols: string; children: React.ReactNode }) {
   return <div className="text-sm" style={{ ["--cols" as any]: cols }}>{children}</div>;
@@ -61,9 +56,19 @@ function HeadRow({ items, grid }: { items: string[]; grid: string }) {
 }
 
 function OpenOrders() {
-  const { openOrders, isLoading } = useOpenOrders(undefined as any) as any;
-  if (isLoading) return <Loader />;
-  if (!openOrders?.length) return <Empty text="No open orders" />;
+  const { openOrders, isLoading, isError } = useOpenOrders(undefined as any);
+  // Was `isLoading -> Loader; !length -> Empty`, with no failure branch at all.
+  // Because these hooks use initialData: [], a failed read reached this code as
+  // an empty array and rendered "No open orders" to someone who had some.
+  const state = (
+    <ListState
+      isLoading={isLoading}
+      isError={isError}
+      count={openOrders?.length ?? 0}
+      emptyText="No open orders"
+    />
+  );
+  if (state) return state;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
   return (
     <Table cols="5">
@@ -84,9 +89,16 @@ function OpenOrders() {
 function OrderHistory() {
   // rowsPerPage is a required argument — the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
-  const { orderHistory, isLoading } = useOrderHistory(DEFAULT_BATCH_LIMIT);
-  if (isLoading) return <Loader />;
-  if (!orderHistory?.length) return <Empty text="No order history" />;
+  const { orderHistory, isLoading, isError } = useOrderHistory(DEFAULT_BATCH_LIMIT);
+  const state = (
+    <ListState
+      isLoading={isLoading}
+      isError={isError}
+      count={orderHistory?.length ?? 0}
+      emptyText="No order history"
+    />
+  );
+  if (state) return state;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
   return (
     <Table cols="5">
@@ -105,9 +117,16 @@ function OrderHistory() {
 }
 
 function TradeHistory() {
-  const { trades, isLoading } = useTradeHistory(DEFAULT_BATCH_LIMIT);
-  if (isLoading) return <Loader />;
-  if (!trades?.length) return <Empty text="No trades yet" />;
+  const { trades, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
+  const state = (
+    <ListState
+      isLoading={isLoading}
+      isError={isError}
+      count={trades?.length ?? 0}
+      emptyText="No trades yet"
+    />
+  );
+  if (state) return state;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr]";
   return (
     <Table cols="4">
@@ -125,15 +144,29 @@ function TradeHistory() {
 }
 
 function Deposits() {
-  const { deposits, loading } = useTransactions() as any;
-  if (loading) return <Loader />;
-  if (!deposits?.length) return <Empty text="No deposits" />;
+  const { deposits, loading, isDepositError } = useTransactions();
+  const state = (
+    <ListState
+      isLoading={loading}
+      isError={isDepositError}
+      count={deposits?.length ?? 0}
+      emptyText="No deposits"
+    />
+  );
+  if (state) return state;
   return <TxList items={deposits} />;
 }
 function Withdrawals() {
-  const { allWithdrawals, loading } = useTransactions() as any;
-  if (loading) return <Loader />;
-  if (!allWithdrawals?.length) return <Empty text="No withdrawals" />;
+  const { allWithdrawals, loading, isWithdrawError } = useTransactions();
+  const state = (
+    <ListState
+      isLoading={loading}
+      isError={isWithdrawError}
+      count={allWithdrawals?.length ?? 0}
+      emptyText="No withdrawals"
+    />
+  );
+  if (state) return state;
   return <TxList items={allWithdrawals} />;
 }
 function TxList({ items }: { items: any[] }) {

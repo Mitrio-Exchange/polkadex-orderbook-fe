@@ -96,6 +96,11 @@ export function useTradeHistory(
     hasNextPage,
     // consumers render this directly, so surface the message (not the Error)
     error: error?.message ?? "",
+    // Explicit boolean, not `!!error`. A caller deriving failure from the
+    // message has to remember that "" means success, and the one who forgets
+    // renders a failed read as an empty list - rule 3, the defect this whole
+    // list-state machinery exists to prevent.
+    isError: Boolean(error),
     onFetchNextPage,
     isFetchingNextPage,
   };

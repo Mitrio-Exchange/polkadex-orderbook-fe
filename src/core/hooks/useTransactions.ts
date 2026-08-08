@@ -26,7 +26,11 @@ export function useTransactions() {
     fieldValue: "",
   });
 
-  const { data: depositTransactions, isLoading: isDepositLoading } = useQuery({
+  const {
+    data: depositTransactions,
+    isLoading: isDepositLoading,
+    isError: isDepositError,
+  } = useQuery({
     queryKey: QUERY_KEYS.transactions(mainAddress, DEPOSIT),
     queryFn: async () => {
       const fromDate = subtractMonthsFromDateOrNow(3);
@@ -43,7 +47,11 @@ export function useTransactions() {
     enabled: Boolean(mainAddress?.length > 0),
   });
 
-  const { data: withdrawTransactions, isLoading: isWithdrawLoading } = useQuery(
+  const {
+    data: withdrawTransactions,
+    isLoading: isWithdrawLoading,
+    isError: isWithdrawError,
+  } = useQuery(
     {
       queryKey: QUERY_KEYS.transactions(mainAddress, WITHDRAW),
       queryFn: async () => {
@@ -104,6 +112,12 @@ export function useTransactions() {
 
   return {
     loading: isDepositLoading || isWithdrawLoading,
+    // Failure was not surfaced at all, so a dead backend rendered as
+    // "No deposits" - a claim about the user's account made from no
+    // information. Reported per list: a withdrawals failure must not blank the
+    // deposits tab, and vice versa.
+    isDepositError,
+    isWithdrawError,
     allWithdrawals: withdrawalsList,
     readyWithdrawals,
     deposits,
