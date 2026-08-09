@@ -539,3 +539,36 @@ injection races. `IGNORED_ERRORS` is doing its job, or we have not exercised the
 paths that produce them. Worth re-checking after the first week of real traffic,
 because a list nobody trusts is a list nobody reads - which is what happened to
 OFE.
+
+
+## E14-S5 `@polkadot/keyring: "latest"` in @aksumite/react-providers - P2
+
+Found while publishing 1.0.3.
+
+```json
+"dependencies": { "@polkadot/keyring": "latest", ... }
+```
+
+A floating `latest` means two apps installing the SAME published version of the
+provider can resolve DIFFERENT keyring versions, depending only on when they ran
+install. MM and OFE both depend on this package, so their signing stacks can
+drift apart without either repo changing a line.
+
+It has already produced a split in MM: `@polkadot/util-crypto` is 12.6.2 at the
+top level and 14.0.3 nested under the provider. That duplication is
+**pre-existing, not caused by 1.0.3** - the lockfile diff for the upgrade
+touched only the provider version, `@types/node`, and a `ws` regrouping. But
+`latest` is the mechanism that will keep re-creating it.
+
+Two copies of `util-crypto` matter more than most duplicates: the WASM crypto
+backend is effectively a singleton, and `cryptoWaitReady()` awaited on one copy
+does not initialise the other. The failure mode is sr25519 signing throwing or
+silently producing nothing, which is exactly the area trading-account
+registration touches.
+
+*Done when:* the provider pins a real range, is republished, and MM has one
+`@polkadot/util-crypto`. A `resolutions` entry in MM would paper over it sooner
+but leaves the landmine in the package for OFE.
+
+Related: `docs/INHERITED-DEBT.md` records the same class of problem in OFE
+(unbounded ">=" resolutions and `latest` deps causing version drift).

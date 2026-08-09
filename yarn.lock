@@ -81,9 +81,9 @@
     millify "^6.1.0"
 
 "@aksumite/react-providers@^1.0.0":
-  version "1.0.1"
-  resolved "https://registry.yarnpkg.com/@aksumite/react-providers/-/react-providers-1.0.1.tgz#c8be7fb2d166a04affd9333a380e22bc4dd05e99"
-  integrity sha512-199uKho6pdrC9eWbuNjyZK6t/nNmcLomkHU8ot2sLeTnfQzlOOETbASarxsuWC3meFX893fcgBIOxbeEX6knvA==
+  version "1.0.3"
+  resolved "https://registry.yarnpkg.com/@aksumite/react-providers/-/react-providers-1.0.3.tgz#6597e3fbd44d68c6a9e9bc36eb08a216151c11ef"
+  integrity sha512-j06ykcSczKxns1LDCHu00I3wVBBvg497XED4ewhM5AoI0vNBFJonWO3tGFlt8/I1xWV4EFl/3T8HSELzUxFUUA==
   dependencies:
     "@aksumite/local-wallets" "^1.0.0"
     "@aksumite/sdk-utils" "^1.0.0"
@@ -2503,9 +2503,9 @@
   integrity sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==
 
 "@types/node@*":
-  version "26.1.1"
-  resolved "https://registry.yarnpkg.com/@types/node/-/node-26.1.1.tgz#bad758d601e97d6cf457d204ee76a35fce7bd119"
-  integrity sha512-nxAkRSVkN1Y0JC1W8ky/fTfkGsMmcrRsbx+3XoZE+rMOX71kLYTV7fLXpqud1GpbpP5TuffXFqfX7fH2GgZREw==
+  version "26.2.0"
+  resolved "https://registry.yarnpkg.com/@types/node/-/node-26.2.0.tgz#5a4875a862fda8fdc57de8faa579bb81ecba1685"
+  integrity sha512-5IviulTZeRNp2vAJ514cc/HUlY5nZ9fCbq9DMyC52BrhFZACo3nI0R7qBxhQmo/d27NFe96ur/b7Wwxklda+kg==
   dependencies:
     undici-types "~8.3.0"
 
@@ -7388,15 +7388,15 @@ ws@^7.1.2, ws@^7.5.1:
   resolved "https://registry.yarnpkg.com/ws/-/ws-7.5.13.tgz#12aa507eaca76c295c278b1aebf4698ab2c1845f"
   integrity sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA==
 
-ws@^8.15.1, ws@^8.8.1, ws@~8.21.0:
-  version "8.21.1"
-  resolved "https://registry.yarnpkg.com/ws/-/ws-8.21.1.tgz#045650cd4b1207809e7547146223c3814a9af586"
-  integrity sha512-+0NTnW77fFN/DjQi6k/Sq/Yvk4Sgajw7urW8V+asjXnRgDs9gyGkdb7EzgfhA4goXsRIZKE28fzIXBHEzhuiWw==
-
-ws@^8.18.0:
+ws@^8.15.1, ws@^8.18.0, ws@^8.8.1:
   version "8.21.3"
   resolved "https://registry.yarnpkg.com/ws/-/ws-8.21.3.tgz#660b4faddb6a3e575c86e078126919961f4de4fc"
   integrity sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==
+
+ws@~8.21.0:
+  version "8.21.1"
+  resolved "https://registry.yarnpkg.com/ws/-/ws-8.21.1.tgz#045650cd4b1207809e7547146223c3814a9af586"
+  integrity sha512-+0NTnW77fFN/DjQi6k/Sq/Yvk4Sgajw7urW8V+asjXnRgDs9gyGkdb7EzgfhA4goXsRIZKE28fzIXBHEzhuiWw==
 
 xml-name-validator@^5.0.0:
   version "5.0.0"
