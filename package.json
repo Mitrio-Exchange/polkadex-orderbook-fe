@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "build:vps": "vite build",
     "preflight": "bash scripts/preflight.sh",
-    "guards": "bash scripts/check-secrets.sh && bash scripts/check-hardcoded-network.sh && bash scripts/check-core-purity.sh && bash scripts/check-brand.sh"
+    "guards": "bash scripts/check-secrets.sh && bash scripts/check-hardcoded-network.sh && bash scripts/check-core-purity.sh && bash scripts/check-brand.sh",
+    "check:peers": "bash scripts/check-peer-deps.sh"
   },
   "dependencies": {
     "@aksumite/blockchain-api": "^1.0.0",
@@ -66,6 +67,7 @@
     "yup": "^0.32.9"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.2",

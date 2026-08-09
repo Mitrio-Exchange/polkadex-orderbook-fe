@@ -29,6 +29,11 @@ run "network"  bash scripts/check-hardcoded-network.sh
 run "core"     bash scripts/check-core-purity.sh
 run "brand"    bash scripts/check-brand.sh
 
+# Advisory: a missing peer is a real breakage waiting for the right import, but
+# it does not necessarily break THIS build, so it reports rather than blocks.
+printf '\n== peer dependencies (advisory) ==\n'
+bash scripts/check-peer-deps.sh || true
+
 # Advisory during the OFE overlap. Never fails - see FORK.md.
 printf '\n== upstream (advisory) ==\n'
 bash scripts/check-upstream.sh || true
