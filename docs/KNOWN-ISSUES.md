@@ -54,3 +54,79 @@ StrictMode did not cause this; it revealed it deterministically. The same defect
 would have surfaced in production as "the wallet list works once and then never
 again". Turning StrictMode off would hide it rather than fix it, which is why
 that was not the change made.
+
+
+## "Could not create trading account: No funding account linked"
+
+**Reported 2026-08-09 from the browser, immediately after wallet detection was
+fixed.**
+
+Not a chain problem, a configuration problem, or a missing balance. The connect
+flow was calling the wrong verb.
+
+```ts
+const m = mnemonicGenerate();                      // brand new keypair
+await onImportFromMnemonic({ mnemonic: m, ... });  // IMPORT it
+```
+
+`useImportProxyAccountMnemonic` exists to re-add a trading account that is
+ALREADY registered on chain. It asks the engine
+`getFundingAddress(pair.address)` and, finding nothing, removes the pair and
+throws that message. A key generated a millisecond earlier has no funding
+account linked to it by definition, so this path failed 100% of the time. It was
+never going to work for anyone.
+
+Creating a trading account means `register_proxy` on chain.
+`onRegisterTradeAccount` (already exposed by `ConnectWalletProvider`, already
+complete in `useAddProxyAccount`) builds and submits that extrinsic and only
+then adds the keypair locally - the right order, since a local key for a
+registration that did not happen is worse than no key.
+
+### Three things fixed with it, all in the same flow
+
+**The paid transaction fired automatically.** Selecting a funding account went
+straight to creation. Once creation is a real extrinsic that asks for a
+signature and costs PDEX, triggering it from a tap on a list row gives the user
+no moment to decline. It now always stops at the trading step with an explicit
+button.
+
+**The copy said "No action needed."** It then showed a wallet signature request.
+Telling someone no action is needed and immediately asking them to sign is how a
+legitimate prompt gets mistaken for a malicious one - on a self-custodial
+exchange that suspicion is correct behaviour, and we should not train people out
+of it. The copy now says a signature is coming and that it costs a network fee
+in PDEX.
+
+**MetaMask was offered and could not work.** See below.
+
+### MetaMask in the wallet list without the Polkadex snap
+
+`polkadexSnapAvailable()` is:
+
+```js
+if (!hasMetaMask()) return false
+try { await getWalletSnaps(); return true } catch { return false }
+```
+
+`getWalletSnaps()` lists installed snaps; it succeeds whenever MetaMask is
+present, whether or not the Polkadex snap is among them. So MetaMask was marked
+"installed" on the strength of existing.
+
+Selecting it hit the provider's `!exists` branch - `metamask-polkadot-snap` is
+not a key of `window.injectedWeb3` unless the snap is really installed - which
+does no `enable` call and throws nothing. The user reached "Choose account" and
+found an empty list with no explanation.
+
+`src/lib/connect/extensionList.ts` now applies the provider's own precondition
+before offering a wallet, and unusable entries are disabled with a reason that
+names the missing piece rather than sending someone to reinstall MetaMask.
+
+The list also showed raw ids. Nobody installed a thing called
+"metamask-polkadot-snap".
+
+### Still true, and still blocked
+
+Registering a proxy costs a fee in PDEX, so a brand-new mainnet account with no
+PDEX still cannot complete this. That is D-7, the gas deadlock, and it is
+Question 1 and 2 for Tejas. This fix makes the flow correct and honest; it does
+not make it possible for someone holding nothing.

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
+import { listExtensions } from "@/lib/connect/extensionList";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useNavigate } from "react-router-dom";
 import {
@@ -51,13 +52,31 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     selectedExtension,
     onSelectExtension,
     onSelectWallet,
+    selectedWallet,
+    onRegisterTradeAccount,
     localTradingAccounts,
     onSelectTradingAccount,
     onImportFromMnemonic,
   } = useConnectWalletProvider();
 
+  /*
+    The list is filtered for USABILITY, not just presence.
+
+    The provider marks `metamask-polkadot-snap` installed whenever MetaMask
+    exists, whether or not the Polkadex snap is actually there. Selecting it
+    took the provider's `!exists` branch - no enable call, no accounts, no
+    error - and dropped the user on an empty "Choose account" screen.
+
+    `window.injectedWeb3` is read here rather than inside the rule so the rule
+    stays testable without a browser.
+  */
   const extensions = useMemo(
-    () => Object.entries(extensionsStatus || {}).map(([id, status]) => ({ id, status })),
+    () =>
+      listExtensions(
+        extensionsStatus,
+        (window as unknown as { injectedWeb3?: Record<string, unknown> })
+          ?.injectedWeb3 ?? null
+      ),
     [extensionsStatus]
   );
 
@@ -74,16 +93,48 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     navigate("/trading/PDEXUSDT");
   };
 
-  /* one-tap: generate a fresh trading key */
+  /*
+    CREATE A TRADING ACCOUNT.
+
+    This used to call `onImportFromMnemonic` on a freshly generated mnemonic,
+    and it could never work. Import asks the engine `getFundingAddress(address)`
+    and refuses if the answer is empty - it exists to re-add a trading account
+    that is ALREADY registered on chain. A key generated a millisecond ago has
+    no funding account linked to it by definition, so every attempt failed with
+    "No funding account linked to this trade account."
+
+    Creating one means `register_proxy` on chain. `onRegisterTradeAccount`
+    builds and submits that extrinsic and only then adds the keypair locally,
+    which is the right order: no local key exists for a registration that did
+    not happen.
+
+    That makes this a real transaction. It needs a signature from the funding
+    wallet and it costs a network fee in PDEX, so it must never fire on its own
+    - see the account list, which used to trigger it automatically.
+  */
   async function createTradingAccount() {
+    if (!selectedWallet) {
+      toast.error("Choose a funding account first");
+      setStep("accounts");
+      return;
+    }
+
     setBusy(true);
     setStep("creating");
     try {
       const m = mnemonicGenerate();
       setMnemonic(m);
-      await onImportFromMnemonic?.({ mnemonic: m, name: "Trading account", password: "" });
+      await onRegisterTradeAccount?.({
+        mnemonic: m,
+        name: "Trading account",
+        password: "",
+        selectedWallet,
+      });
       setStep("done");
     } catch (e: any) {
+      // The chain's own words. "Inability to pay some fees" and "Cancelled"
+      // call for completely different responses, and a generic message would
+      // hide which one happened.
       toast.error("Could not create trading account", { description: e?.message });
       setStep("trading");
     } finally {
@@ -129,22 +180,26 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         {extensions.map((ext) => (
           <button
             key={ext.id}
+            disabled={!ext.usable}
             onClick={() => {
-              onSelectExtension?.({ id: ext.id, title: ext.id } as any);
+              if (!ext.usable) return;
+              onSelectExtension?.({ id: ext.id, title: ext.title } as any);
               setStep("accounts");
             }}
-            className="flex items-center gap-3 p-3.5 border border-border rounded-xl hover:border-accent hover:bg-surface-2 transition text-left"
+            className="flex items-center gap-3 p-3.5 border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left disabled:opacity-50"
           >
             <div className="grid place-items-center w-9 h-9 rounded-lg bg-surface-2">
               <RiWallet3Line className="w-5 h-5 text-accent-2" />
             </div>
             <div className="flex-1">
-              <div className="font-semibold text-sm capitalize">{ext.id}</div>
+              {/* The wallet's name, not its slug. Nobody installed
+                  "metamask-polkadot-snap". */}
+              <div className="font-semibold text-sm">{ext.title}</div>
               <div className="text-xs text-muted">
-                {ext.status === "connected" ? "Detected" : ext.status}
+                {ext.usable ? "Detected" : ext.reason}
               </div>
             </div>
-            <span className="text-muted">›</span>
+            {ext.usable && <span className="text-muted">›</span>}
           </button>
         ))}
         <button
@@ -173,8 +228,11 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
               setBusy(true);
               try {
                 await onSelectWallet?.(a);
-                setStep(localTradingAccounts?.length ? "trading" : "creating");
-                if (!localTradingAccounts?.length) await createTradingAccount();
+                // Always the trading step, never straight into creation.
+                // Creating is an on-chain extrinsic that costs a fee, and
+                // firing it from a tap on an account in a list gives the user
+                // no moment to decline. It used to do exactly that.
+                setStep("trading");
               } finally {
                 setBusy(false);
               }
@@ -227,8 +285,16 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         <Spinner />
         <div className="font-semibold">Setting up your trading account…</div>
         <p className="text-sm text-muted max-w-xs">
-          Generating a secure signing key so you can trade without pop-ups. No action
-          needed.
+          {/*
+            "No action needed" was wrong. Registering a trading account is an
+            on-chain transaction: the wallet will ask for a signature and the
+            network charges a fee in PDEX. Telling someone no action is needed
+            and then showing them a signature request is how a legitimate
+            prompt gets mistaken for a malicious one.
+          */}
+          Confirm the transaction in your wallet. This registers your trading key
+          on chain so you can trade without approving every order. It costs a
+          small network fee in PDEX.
         </p>
       </div>
     );

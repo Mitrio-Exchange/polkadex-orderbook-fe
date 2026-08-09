@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+
+import { extensionTitle, listExtensions } from "./extensionList";
+
+describe("extensionTitle", () => {
+  it("gives wallets their real names instead of slugs", () => {
+    expect(extensionTitle("polkadot-js")).toBe("Polkadot.js");
+    expect(extensionTitle("subwallet-js")).toBe("SubWallet");
+    // The one that matters: nobody recognises their wallet from this id.
+    expect(extensionTitle("metamask-polkadot-snap")).toBe("MetaMask");
+  });
+
+  it("makes an unknown id readable rather than showing it raw", () => {
+    expect(extensionTitle("some-new-wallet")).toBe("Some New Wallet");
+  });
+});
+
+describe("listExtensions", () => {
+  it("marks a wallet usable only when it is actually injected", () => {
+    const list = listExtensions({ "polkadot-js": "installed" }, { "polkadot-js": {} });
+    expect(list).toEqual([{ id: "polkadot-js", title: "Polkadot.js", usable: true }]);
+  });
+
+  it("catches the MetaMask case and names the missing snap", () => {
+    /*
+      The reported case. The provider marks metamask-polkadot-snap installed
+      whenever MetaMask exists, because polkadexSnapAvailable() only checks that
+      MetaMask is present and that wallet_getSnaps responds - not that the
+      Polkadex snap is among the results. Selecting it silently produced an
+      empty account list.
+    */
+    const [mm] = listExtensions(
+      { "metamask-polkadot-snap": "installed" },
+      { "polkadot-js": {} }
+    );
+
+    expect(mm.usable).toBe(false);
+    expect(mm.reason).toContain("Polkadex snap");
+    // Must not send someone off to reinstall MetaMask - that is not the fault.
+    expect(mm.reason).not.toContain("Install MetaMask");
+  });
+
+  it("does not claim usability when injectedWeb3 is missing entirely", () => {
+    const [only] = listExtensions({ "polkadot-js": "installed" }, null);
+    expect(only.usable).toBe(false);
+  });
+
+  it("is empty rather than throwing when nothing is detected", () => {
+    expect(listExtensions(null, null)).toEqual([]);
+    expect(listExtensions({}, {})).toEqual([]);
+  });
+
+  it("gives every unusable entry a reason", () => {
+    // An unusable row with no explanation is the bug this module exists to end.
+    const list = listExtensions(
+      { "polkadot-js": "installed", "metamask-polkadot-snap": "installed", weird: "installed" },
+      {}
+    );
+    for (const e of list) {
+      if (!e.usable) expect(String(e.reason).length).toBeGreaterThan(0);
+    }
+  });
+});
