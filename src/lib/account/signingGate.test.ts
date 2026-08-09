@@ -57,7 +57,21 @@ describe("gateDecision", () => {
     // throw it exists to prevent.
     const d = gateDecision({ route: "local", address: "5Trade", isLocked: undefined });
     expect(d.action).toBe("blocked");
-    expect(d.action === "blocked" && d.message).toContain("Could not find the key");
+    expect(d.action === "blocked" && d.message).toContain("not in this browser");
+  });
+
+  it("does not tell someone to reconnect when the key is in another browser", () => {
+    /*
+      Reconnecting cannot move a private key between browsers. The old wording
+      said "Try reconnecting", which sends a user round a loop that can never
+      terminate - the account is registered on chain, so it keeps reappearing
+      and keeps failing.
+    */
+    const d = gateDecision({ route: "local", address: "5Trade", isLocked: undefined });
+    const message = d.action === "blocked" ? d.message : "";
+
+    expect(message).not.toContain("reconnect");
+    expect(message).toContain("recovery phrase");
   });
 
   it("blocks with a connect message when there is no wallet", () => {

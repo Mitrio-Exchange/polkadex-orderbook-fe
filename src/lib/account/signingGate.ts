@@ -98,10 +98,21 @@ export const gateDecision = ({
   if (isLocked === undefined) {
     return {
       action: "blocked",
-      // Named honestly rather than smoothed over. This state means the keyring
-      // has no pair for an address the profile says exists, which is a real
-      // inconsistency and not something a retry will fix.
-      message: "Could not find the key for your trading account. Try reconnecting.",
+      /*
+        The keyring has no pair for an address the profile says exists.
+
+        The common cause is not corruption, it is GEOGRAPHY: the trading account
+        is registered on chain - so every browser can see it and the profile
+        happily selects it - while the private key sits in the local keyring of
+        whichever browser generated it. Reported from real use, creating an
+        account in MM and then trying to trade with it in OFE.
+
+        "Try reconnecting" was the old wording and it was actively unhelpful:
+        reconnecting cannot move a key between browsers, so it sends someone
+        round a loop that can never terminate.
+      */
+      message:
+        "This trading account's key is not in this browser. Import its recovery phrase here, or switch to an account you created on this device.",
     };
   }
 

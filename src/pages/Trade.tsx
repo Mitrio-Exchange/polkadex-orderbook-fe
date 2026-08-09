@@ -13,6 +13,8 @@ import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
 import { tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
+import { useSigningGate } from "@/lib/account/useSigningGate";
+import { UnlockModal } from "@/components/account/UnlockModal";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 
 export function Trade() {
@@ -101,6 +103,7 @@ function ProTerminal({ market, id }: { market: any; id: string }) {
 function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
   const { onToogleConnectExtension } = useSettingsProvider();
   const create = useCreateOrder();
+  const gate = useSigningGate();
   const [side, setSide] = useState<"Bid" | "Ask">("Bid");
   const [amount, setAmount] = useState("");
 
@@ -112,21 +115,32 @@ function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
   const amt = parseFloat(amount) || 0;
   const estTotal = amt * last;
 
+  /*
+    Gated for the same reason cancel and withdraw are, plus one specific to
+    placing an order: a trading account registered on chain is visible to EVERY
+    browser, but only the one that generated it holds the key. Selecting such an
+    account and pressing Buy previously produced "Invalid trading account" from
+    the engine, at signing time, after the user had committed to a price.
+
+    The gate answers before the write instead of after it.
+  */
   async function submit() {
     if (!market) return;
-    try {
-      await create.mutateAsync({
-        symbol: [market.baseAsset.id, market.quoteAsset.id],
-        side,
-        price: "0",
-        orderType: "MARKET",
-        amount: amt,
-        market,
-      });
-      setAmount("");
-    } catch {
-      /* errors surfaced via provider toast */
-    }
+    await gate.run(async () => {
+      try {
+        await create.mutateAsync({
+          symbol: [market.baseAsset.id, market.quoteAsset.id],
+          side,
+          price: "0",
+          orderType: "MARKET",
+          amount: amt,
+          market,
+        });
+        setAmount("");
+      } catch {
+        /* errors surfaced via provider toast */
+      }
+    });
   }
 
   return (
@@ -174,6 +188,18 @@ function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
           <Button full onClick={() => onToogleConnectExtension(true)}>Connect Wallet</Button>
         )}
 
+        {gate.blocked && (
+          <p role="alert" className="text-[11px] text-down text-center">
+            {gate.blocked}
+          </p>
+        )}
+        <UnlockModal
+          open={gate.unlockFor !== null}
+          account={gate.pair}
+          purpose="place this order"
+          onClose={gate.onDismiss}
+          onUnlocked={gate.onUnlocked}
+        />
         <p className="text-[11px] text-muted text-center">Market order, filled at the best available price.</p>
         <button className="text-xs text-muted hover:text-text mx-auto transition" onClick={onPro}>
           Switch to Pro terminal →
@@ -319,6 +345,7 @@ function Side({ rows, tone }: { rows: any[]; tone: "up" | "down" }) {
 function PlaceOrder({ market, id }: { market: any; id: string }) {
   const { onToogleConnectExtension } = useSettingsProvider();
   const create = useCreateOrder();
+  const gate = useSigningGate();
   const [side, setSide] = useState<"Bid" | "Ask">("Bid");
   const [type, setType] = useState<"LIMIT" | "MARKET">("LIMIT");
   const [price, setPrice] = useState("");
@@ -328,19 +355,23 @@ function PlaceOrder({ market, id }: { market: any; id: string }) {
 
   async function submit() {
     if (!market) return;
-    try {
-      await create.mutateAsync({
-        symbol: [market.baseAsset.id, market.quoteAsset.id],
-        side,
-        price: type === "MARKET" ? "0" : price,
-        orderType: type,
-        amount: parseFloat(amount),
-        market,
-      });
-      setAmount("");
-    } catch {
-      /* errors surfaced via provider toast */
-    }
+    // Same gate as the Simple panel. Two order forms that disagree about
+    // whether an account can sign is how one of them ends up wrong.
+    await gate.run(async () => {
+      try {
+        await create.mutateAsync({
+          symbol: [market.baseAsset.id, market.quoteAsset.id],
+          side,
+          price: type === "MARKET" ? "0" : price,
+          orderType: type,
+          amount: parseFloat(amount),
+          market,
+        });
+        setAmount("");
+      } catch {
+        /* errors surfaced via provider toast */
+      }
+    });
   }
 
   return (
@@ -370,14 +401,28 @@ function PlaceOrder({ market, id }: { market: any; id: string }) {
         <span className="mono">{num(total)} {market?.quoteAsset?.ticker}</span>
       </div>
       {connected ? (
-        <Button
-          full
-          variant={side === "Bid" ? "success" : "danger"}
-          onClick={submit}
-          disabled={create.isPending || !amount}
-        >
-          {create.isPending ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${market?.baseAsset?.ticker || ""}`}
-        </Button>
+        <>
+          <Button
+            full
+            variant={side === "Bid" ? "success" : "danger"}
+            onClick={submit}
+            disabled={create.isPending || !amount}
+          >
+            {create.isPending ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${market?.baseAsset?.ticker || ""}`}
+          </Button>
+          {gate.blocked && (
+            <p role="alert" className="text-[11px] text-down">
+              {gate.blocked}
+            </p>
+          )}
+          <UnlockModal
+            open={gate.unlockFor !== null}
+            account={gate.pair}
+            purpose="place this order"
+            onClose={gate.onDismiss}
+            onUnlocked={gate.onUnlocked}
+          />
+        </>
       ) : (
         <Button full onClick={() => onToogleConnectExtension(true)}>Connect Wallet</Button>
       )}

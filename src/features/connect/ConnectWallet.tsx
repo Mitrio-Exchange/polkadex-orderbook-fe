@@ -3,6 +3,7 @@ import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
 import { listExtensions } from "@/lib/connect/extensionList";
+import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useNavigate } from "react-router-dom";
 import {
@@ -55,6 +56,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     selectedWallet,
     onRegisterTradeAccount,
     localTradingAccounts,
+    proxiesAccounts,
     onSelectTradingAccount,
     onImportFromMnemonic,
   } = useConnectWalletProvider();
@@ -250,34 +252,74 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
       </div>
     );
 
-  if (step === "trading")
+  if (step === "trading") {
+    /*
+      A trading account has two halves in two places: the registration is on
+      chain and readable by any browser, the private key is in the local keyring
+      of whichever browser generated it.
+
+      This screen used to list only local keys, so an account created in another
+      browser was simply absent - a user who had made one saw an empty list and
+      no explanation. The reverse case, an account the chain does not know
+      about, looked identical to a working one.
+
+      All three states are now shown, and only one of them is selectable.
+    */
+    const entries = classifyTradingAccounts({
+      registered: proxiesAccounts,
+      localPairs: localTradingAccounts as any,
+    });
+    const byAddress = new Map(
+      (localTradingAccounts || []).map((t: any) => [t?.address, t])
+    );
+
     return (
       <div className="flex flex-col gap-3">
         <BackBtn onClick={() => setStep("accounts")} label="Trading account" />
         <p className="text-sm text-muted -mt-1">
           Select a trading account or create a new one.
         </p>
-        {(localTradingAccounts || []).map((t: any) => (
+        {entries.map((e) => {
+          const pair = byAddress.get(e.address);
+          const usable = e.state === "usable";
+          return (
+            <button
+              key={e.address}
+              disabled={!usable}
+              onClick={() => {
+                if (!usable || !pair) return;
+                onSelectTradingAccount?.(pair);
+                finish();
+              }}
+              className="flex items-center gap-3 p-3.5 border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left disabled:opacity-60"
+            >
+              <RiShieldKeyholeLine className="w-5 h-5 text-accent-2 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-sm">
+                  {e.name || "Trading account"}
+                </div>
+                <div className="text-xs text-muted mono">{trunc(e.address)}</div>
+                {/* Says what to DO. An account listed as unusable with no
+                    explanation reads as an account that has been lost. */}
+                {e.note && <div className="text-xs text-muted mt-1">{e.note}</div>}
+              </div>
+            </button>
+          );
+        })}
+        {entries.some((e) => e.state === "elsewhere") && (
           <button
-            key={t.address}
-            onClick={() => {
-              onSelectTradingAccount?.(t);
-              finish();
-            }}
-            className="flex items-center gap-3 p-3.5 border border-border rounded-xl hover:border-accent hover:bg-surface-2 transition text-left"
+            className="text-xs text-accent-2 font-semibold"
+            onClick={() => setStep("advanced")}
           >
-            <RiShieldKeyholeLine className="w-5 h-5 text-accent-2" />
-            <div className="flex-1">
-              <div className="font-semibold text-sm">{t.meta?.name || "Trading account"}</div>
-              <div className="text-xs text-muted mono">{trunc(t.address)}</div>
-            </div>
+            Import a recovery phrase to use an account from another browser
           </button>
-        ))}
+        )}
         <Button full onClick={createTradingAccount} disabled={busy}>
           Create new trading account
         </Button>
       </div>
     );
+  }
 
   if (step === "creating")
     return (

@@ -130,3 +130,59 @@ Registering a proxy costs a fee in PDEX, so a brand-new mainnet account with no
 PDEX still cannot complete this. That is D-7, the gas deadlock, and it is
 Question 1 and 2 for Tejas. This fix makes the flow correct and honest; it does
 not make it possible for someone holding nothing.
+
+
+## A trading account created in one browser cannot sign in another
+
+**Reported 2026-08-09 from real use: an account created in MM, then used to
+place an order in OFE.**
+
+A trading account has two halves and they live in different places.
+
+| half | where it lives | who can see it |
+|---|---|---|
+| the registration (`register_proxy`) | on chain | every browser, every device |
+| the private key | the local keyring | only the browser that generated it |
+
+So the chain tells every browser the account exists, and exactly one of them can
+sign with it. The failure is silent and late: the account appears in the list,
+selects cleanly, and fails at signing - after the user has chosen a price and
+committed to an order.
+
+### What MM does now
+
+`src/lib/account/tradingAccounts.ts` classifies into three states, and they are
+never merged:
+
+- **usable** - registered on chain AND the key is in this browser
+- **elsewhere** - registered, key is in another browser. Listed, not selectable,
+  and labelled "Created in another browser. Import its recovery phrase to trade
+  here." with a shortcut to the import screen.
+- **unregistered** - we hold a key the chain has no proxy for. Not hypothetical:
+  `useAddProxyAccount` stores the key only AFTER the extrinsic, so a failed
+  registration leaves one, and in a plain list of local keys it is
+  indistinguishable from a working account.
+
+The connect screen previously listed only local keys, so an account created
+elsewhere was simply ABSENT - a user who had just made one saw an empty list
+with no explanation.
+
+### The write paths do not trust the list
+
+`selectedAddresses.tradeAddress` persists across sessions and can name an
+account this browser has never held, so filtering the UI is not enough. Both
+order forms, cancel and withdraw all run through `useSigningGate`, which blocks
+when the keyring has no pair for the selected address.
+
+That message used to be "Could not find the key for your trading account. Try
+reconnecting." Reconnecting cannot move a private key between browsers, so it
+sent the user round a loop that could never terminate - the account is on chain,
+so it keeps coming back and keeps failing. It now names the cause and the
+remedy.
+
+### Not fixed here
+
+OFE has the same defect and this work does not touch it. OFE will keep listing
+and accepting accounts it cannot sign with until the same treatment is applied
+there - worth doing while the testnet programme is still running, since it is
+the app people are actually using.
