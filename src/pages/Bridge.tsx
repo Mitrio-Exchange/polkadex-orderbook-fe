@@ -166,7 +166,14 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
             relayerFeeRate={relayerRate}
             minPdexForGas={AUTOSWAP_PDEX}
             pdexBalance={pdexBalance}
-            autoGasEnabled={isDeposit}
+            // FALSE until the conversion exists (E12-S16). Wiring this to
+            // `isDeposit` made the panel promise every first-time depositor
+            // that a slice of their deposit becomes PDEX for gas - and nothing
+            // implements that. The panel now tells them the truth instead: they
+            // hold no PDEX, and here is what to do about it.
+            //
+            // One prop flips back the day the swap ships.
+            autoGasEnabled={false}
           />
 
           <Button full size="lg" disabled={!canSubmit} onClick={() => onSubmit(amt, token, isDeposit)}>
