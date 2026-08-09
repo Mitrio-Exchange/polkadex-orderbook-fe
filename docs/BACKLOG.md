@@ -218,6 +218,14 @@ layer, so almost everything is present and unreachable.
 
 **Significant**
 
+- **E12-S15** ✅ P4 fee legibility, done 2026-08-07. Bridge costs grouped by
+  who pays, source gas reported as unquotable rather than zero, and the
+  "you need PDEX to receive tokens and you hold none" case given three states
+  and its own prose. See `src/lib/bridge/feeBreakdown.ts`.
+- **E12-S16** The auto-gas conversion itself. The fee panel now says a slice of
+  the deposit is converted when `autoGasEnabled` - and NOTHING IMPLEMENTS THAT
+  YET. Today it is wired to `isDeposit`, which is a claim the app cannot keep.
+  Either build the conversion or pass `false` until it exists. — M, **urgent**
 - **E12-S7** Notifications centre. — M
 - **E12-S8** Funding-to-trading transfer + ready-to-claim withdrawals. — M
 - **E12-S9** Limit orders (MM has Market only). — M

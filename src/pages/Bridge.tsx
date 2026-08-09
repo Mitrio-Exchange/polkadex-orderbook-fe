@@ -3,7 +3,6 @@ import {
   RiArrowLeftRightLine,
   RiInformationLine,
   RiWallet3Line,
-  RiShieldCheckLine,
 } from "@remixicon/react";
 import { toast } from "sonner";
 import { useAccount, useWalletClient } from "wagmi";
@@ -78,8 +77,6 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
 
   const amt = parseFloat(amount) || 0;
   const relayerRate = ROUTE?.relayerFeeRate ?? 0.0012;
-  const relayerFee = amt * relayerRate;
-  const received = Math.max(amt - relayerFee, 0);
 
   // An EVM wallet is needed on both sides: the funding source (deposit) or the
   // receiving address (withdraw).
@@ -326,11 +323,3 @@ function ChainBox({ role, name }: { role: string; name: string }) {
   );
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <span className="text-muted">{label}</span>
-      <span className={strong ? "font-semibold text-text" : "mono"}>{value}</span>
-    </div>
-  );
-}
