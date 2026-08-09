@@ -163,3 +163,36 @@ say what we actually found rather than what the flag implied. See
 and withdraw, E12-S4 export/import, E12-S9 limit orders, E13-S4 the remaining
 component tests, and E1-S4 the loop itself. The kill-test now has a unit-level
 version in `provider.test.tsx`, but it has still never met a real dead host.
+
+
+## E12-S2 closed, 2026-08-09
+
+The unlock gate is wired into both writes that can meet a locked trading key.
+
+**What it is not:** a check for "is something locked". Polkadex signs either by
+browser extension or by local keypair, and only the second can be locked.
+`signingRoute` mirrors the data layer's own test
+(`tradeAddress is empty || mainAddress === tradeAddress`) so an extension user
+is never shown a password box for a key their write does not touch. The same
+asymmetry appears within one screen: `useWithdraw` throws the lock error,
+`useDeposit` does not, so on /deposit only the withdraw branch is gated.
+
+**What it does that matters:** it resumes. The held action runs after a
+successful unlock, with the arguments captured at click time. Without that, a
+user unlocks, watches the modal close, and reasonably believes the withdrawal or
+the cancel went through.
+
+Dismissing discards the held write.
+
+**Two defects found while doing it, both in my own test scaffolding rather than
+in the code:**
+
+1. A negative assertion on a CSS class that never matched anything, so it could
+   not fail. Now rule 12.
+2. A shared fixture that left the button disabled, producing eight failures in
+   four different shapes, none of them about the gate. Now rule 13.
+
+Both were in tests written to prove work already claimed as done.
+
+**Still open on the weekend list:** E12-S4 export/import, E12-S9 limit orders,
+E13-S4 the remaining screen tests, E1-S4 the loop against a real dead host.
