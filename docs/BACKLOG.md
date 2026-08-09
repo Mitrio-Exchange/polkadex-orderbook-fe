@@ -185,9 +185,13 @@ with gas handled.*
   same object went into the eligibility check, which could not parse a market
   from it and disabled cancel permanently. Every one of its 33 tests passed,
   because every one fed it a string.
-- **E13-S4** Component test coverage for every screen. RTL added; boundary and
-  list-state covered. Header, TourCard, ConnectPrompt, CancelOrderButton and the
-  trade screens still to do. - M
+- **E13-S4** 🟡 PARTIAL 2026-08-09. Six component suites now: ErrorBoundary,
+  ListState, UnlockModal, CancelOrderButton, Deposit (the withdraw gate) and the
+  orderbook service provider. Still to do: Header, TourCard, ConnectPrompt, the
+  connect flow, and the two trade screens. - M
+  *Both defects found in this area were in the TESTS, not the code - a negative
+  assertion on a selector that never matched, and a shared fixture that left the
+  button disabled. Rules 12 and 13 came out of them.*
 
 ## E12 - OFE parity gaps (measured 2026-08-07)
 
@@ -204,13 +208,27 @@ layer, so almost everything is present and unreachable.
   wording in a tested import-free module. Cancel ALL still to do.
   *The only item where MM's current state is worse than having no feature: it
   lets a user create an obligation and gives them no way to retract it.*
-- **E12-S2** Trading-account unlock (passcode). Gates cancel, withdraw, export
-  as it does in OFE. - M
-  *Without it a locked account fails writes with no way to unlock.*
-- **E12-S3** Proxy / trading-account management: add, remove, the max-3 rule. - L
-  *This is how a user acquires a trading account at all.*
-- **E12-S4** Account export and import - JSON and mnemonic. - M
-  *The custody escape hatch. Non-negotiable for a self-custodial exchange.*
+- **E12-S2** ✅ DONE 2026-08-09. Trading-account unlock, gating cancel,
+  withdraw and both order forms. Two things it does that the obvious version
+  does not: it never prompts an extension user (only a local keypair can be
+  locked, and `signingRoute` mirrors the data layer's own test for which signer
+  a write uses), and it RESUMES the held action after unlocking rather than
+  making the user click again. Dismissing discards the held write.
+  Export is still ungated because export is not built - see E12-S4.
+- **E12-S3** 🟡 PARTIAL 2026-08-09. **Add is done and it was broken in a way
+  nothing would have caught:** the connect flow generated a fresh mnemonic and
+  fed it to the IMPORT path, which asks the engine whether the address is
+  already registered and refuses when it is not. A key generated a millisecond
+  earlier never is, so creation failed 100% of the time with "No funding account
+  linked to this trade account." It now calls `onRegisterTradeAccount`, which
+  submits `register_proxy` and stores the key only after.
+  Still to do: REMOVE, and the max-3 rule - neither exists in the UI. - M
+- **E12-S4** 🟡 PARTIAL. Mnemonic IMPORT is wired (the advanced step). EXPORT is
+  not, in any form, and JSON import is not. - M
+  *The custody escape hatch. Non-negotiable for a self-custodial exchange - and
+  now doubly load-bearing: recovery-phrase import is the remedy MM offers a user
+  whose trading account was created in a different browser, so it is on the
+  critical path for a real, reported failure rather than a hypothetical one.*
 - **E12-S5** Faucet. - M
   *MM develops against testnet; without it there is no way to get funds in-app.*
 - **E12-S6** Chart on the UDF datafeed gateway. - L
@@ -572,3 +590,70 @@ but leaves the landmine in the package for OFE.
 
 Related: `docs/INHERITED-DEBT.md` records the same class of problem in OFE
 (unbounded ">=" resolutions and `latest` deps causing version drift).
+
+
+## From live use, 2026-08-09 (all DONE unless marked)
+
+Four defects found by Ajeesh using the app, in the order they surfaced. Each one
+was hidden behind the previous one, which is why they arrived in a chain.
+
+### E14-S6 The app could not see an enabled wallet extension - DONE
+
+`ExtensionsProvider` created its `injectedWeb3` poller behind a ref guard set
+once and never reset, with a cleanup that ran on every effect run. The second
+run tore the interval down and did not rebuild it, so `extensionsStatus` stayed
+empty for the session.
+
+Two independent triggers: `React.StrictMode` (which fires before the first 500ms
+tick, so nothing was ever detected), and `handleClearInterval` being a
+dependency rebuilt whenever `extensionsStatus` changes - which would have killed
+the poller in production too, right after the first successful detection.
+
+Fixed at source and published as `@aksumite/react-providers@1.0.3`. **StrictMode
+was left on deliberately:** it did not cause this, it exposed it, and the
+production form ("the wallet list works once and then never again") is far
+harder to find.
+
+### E14-S7 Creating a trading account called the import path - DONE
+
+See E12-S3. Every attempt failed with "No funding account linked to this trade
+account", for everyone, always.
+
+Three things fixed alongside it, all consequences of creation being a real
+transaction rather than local key generation: it fired automatically on
+selecting a funding account (an extrinsic that costs a fee must not be triggered
+by tapping a list row); the copy said "No action needed" immediately before a
+signature request; and MetaMask was offered when it could not work.
+
+### E14-S8 MetaMask listed without the snap that makes it work - DONE
+
+`polkadexSnapAvailable()` only checks that MetaMask exists and that
+`wallet_getSnaps` responds - not that the Polkadex snap is among the results.
+Selecting it hit the provider's `!exists` branch: no `enable` call, no accounts,
+no error, and a user stranded on an empty "Choose account" screen.
+
+`src/lib/connect/extensionList.ts` applies the provider's own precondition
+before offering a wallet, names the missing snap rather than sending someone to
+reinstall MetaMask, and shows real wallet names - nobody installed a thing
+called "metamask-polkadot-snap".
+
+### E14-S9 Accounts listed that this browser cannot sign with - DONE
+
+Reported from real use: an account created in MM appeared in OFE, selected
+cleanly, and failed at signing. The registration is on chain and readable
+everywhere; the private key is in one browser only.
+
+Three states now, never merged - `usable`, `elsewhere`, `unregistered` - and the
+write paths check `wallet.getPair()` themselves rather than trusting that the UI
+filtered the list, because `selectedAddresses.tradeAddress` persists across
+sessions and can name an account this browser has never held.
+
+**OFE has the same defect. Ajeesh is handling it in a separate task.**
+
+### Still open from this batch
+
+- **E12-S1** cancel ALL: `useCancelAllOrders` has no caller. Single cancel ships.
+- **E14-S5** the `"latest"` keyring range - P2, unchanged.
+- **E14-S1** replay masking - P1, unchanged and now more pressing, since the
+  unlock modal puts a password field on screen during exactly the sessions
+  replay captures.

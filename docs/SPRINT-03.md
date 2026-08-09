@@ -196,3 +196,39 @@ Both were in tests written to prove work already claimed as done.
 
 **Still open on the weekend list:** E12-S4 export/import, E12-S9 limit orders,
 E13-S4 the remaining screen tests, E1-S4 the loop against a real dead host.
+
+
+## Close-out, 2026-08-09
+
+**Closed this sprint:** E12-S1 (single cancel), E12-S2 (unlock, both writes plus
+both order forms), E11-S7 (Markets and the orderbook service had no failure
+state at all - it was a missing `.catch`), E13-S1/S2/S3/S5/S6/S7/S8, and
+E14-S6..S9 from live use.
+
+**Partial, with what remains named in the backlog:** E12-S1 cancel-all,
+E12-S3 remove and the max-3 rule, E12-S4 export and JSON import, E13-S4 the
+remaining six screens.
+
+**Not started and still unblocked:** E12-S9 limit orders, E1-S4 the loop against
+a real dead host. The kill-test now exists at unit level in `provider.test.tsx`
+but has never met an unreachable backend.
+
+**Still blocked on Tejas (Monday):** E12-S3's chain-side design (D-1, D-2),
+E12-S16 the auto-swap (D-7), E5 the bridge registry.
+
+**Still needs Ajeesh:** Reown allowlist and the Google key referrer list
+(AD-12); the Sentry environment-vs-project decision, which E14-S3 now has
+evidence for; unpushed commits on `main`.
+
+### What this sprint actually taught
+
+Every defect Ajeesh found in live use was invisible to a green suite, and two of
+the defects I introduced were IN THE TESTS - a negative assertion on a CSS class
+that never matched anything, and a shared fixture that left the button disabled
+so eight tests exercised nothing. Rules 12 and 13 exist because of them.
+
+The pattern underneath most of this sprint is one thing: **the app reporting
+something it does not know.** A spinner for a list that will never load, `0` for
+a price nobody measured, "No markets found" for a failed read, an account listed
+as available when its key is in another browser, and a test passing on a query
+that could never match. Same error, five surfaces.

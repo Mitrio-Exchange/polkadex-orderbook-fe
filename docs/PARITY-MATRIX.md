@@ -84,3 +84,34 @@ sequencing that matters:
 4. **Then the chart**, which is large and visible but blocks nobody.
 
 The rest is real but can follow the UX work rather than precede it.
+
+
+## Re-measured 2026-08-09
+
+Only the rows this session moved. Method unchanged: a hook existing in
+`src/core` is not parity, a user being able to do the thing is.
+
+| capability | OFE | MM before | MM now |
+|---|---|---|---|
+| Detect a wallet extension | yes | **no** | yes |
+| Create a trading account | yes | **no** | yes, subject to PDEX for the fee |
+| Unlock a locked trading account | yes | no | yes |
+| Cancel a single order | yes | yes | yes |
+| Cancel all orders | yes | no | no |
+| Import a trading account by mnemonic | yes | yes | yes |
+| Export a trading account | yes | no | no |
+| Remove a trading account | yes | no | no |
+| Honest failure state on a dead backend | no | no | yes |
+| Refuse an account whose key is elsewhere | **no** | no | yes |
+
+Two rows are worth noting because they are not parity items at all.
+
+"Detect a wallet extension" and "Create a trading account" both read **no** for
+MM before today - not as missing features, but as features that were present,
+wired, and could not work. Nothing in the parity method catches that: both would
+have been ticked by anyone reading the code. They were caught by Ajeesh opening
+the app.
+
+The last row is the first place MM is ahead of OFE rather than catching up. OFE
+lists and accepts trading accounts it cannot sign with; that is where this bug
+was reported from.
