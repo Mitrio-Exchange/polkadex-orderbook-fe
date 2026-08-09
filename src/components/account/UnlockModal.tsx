@@ -108,8 +108,21 @@ export function UnlockModal({
         )}
 
         <div className="flex justify-end gap-2">
+          {/*
+            "Not now", never "Cancel".
+
+            This modal is opened with a `purpose` and the purpose is sometimes
+            the word cancel: "Enter its password to cancel this order." A
+            dismiss button reading "Cancel" then sits directly under a sentence
+            about cancelling, and a user could reasonably read it as confirming
+            the cancellation rather than abandoning it. Dismissing here means
+            the opposite - the held write is discarded.
+
+            Any label for this button has to be wrong-proof against every
+            purpose string a caller might pass, so it must not be a verb at all.
+          */}
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            Not now
           </Button>
           <Button type="submit">Unlock</Button>
         </div>

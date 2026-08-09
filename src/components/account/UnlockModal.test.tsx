@@ -182,3 +182,49 @@ describe("UnlockModal", () => {
     expect(screen.getByPlaceholderText("Trading account password")).toHaveValue("");
   });
 });
+
+describe("the dismiss button's label", () => {
+  const account = { isLocked: true, unlock: vi.fn(() => { throw new Error("no"); }) };
+
+  it("is not a verb that could be read as confirming the purpose", () => {
+    /*
+      The modal is opened with a `purpose` and injects it into its own sentence:
+      "Enter its password to cancel this order." The dismiss button used to read
+      "Cancel", directly beneath that - which a user could reasonably take as
+      confirming the cancellation rather than abandoning it.
+
+      Dismissing means the opposite: the held write is discarded and nothing
+      happens. So this button's label has to be wrong-proof against every
+      purpose string a caller might pass.
+    */
+    render(
+      <UnlockModal
+        open
+        account={account}
+        purpose="cancel this order"
+        onClose={vi.fn()}
+        onUnlocked={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("button", { name: /not now/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^cancel$/i })).toBeNull();
+  });
+
+  it("still dismisses", () => {
+    // Proving the probe: the label changed, the behaviour must not have.
+    const onClose = vi.fn();
+    render(
+      <UnlockModal
+        open
+        account={account}
+        purpose="withdraw"
+        onClose={onClose}
+        onUnlocked={vi.fn()}
+      />
+    );
+
+    screen.getByRole("button", { name: /not now/i }).click();
+    expect(onClose).toHaveBeenCalled();
+  });
+});

@@ -23,6 +23,29 @@ vi.mock("@orderbook/core/hooks", () => ({
   useCancelOrder: () => ({ mutateAsync, isPending }),
 }));
 
+/*
+ * The signing gate's two dependencies.
+ *
+ * `addresses` and `pair` are let-bound and read inside the factory so each test
+ * can pose a different account without re-mocking the module. Default is the
+ * EXTENSION case - no separate trading account - because that is the one where
+ * a password prompt would be flatly wrong, and it should be the default a
+ * careless test falls into.
+ */
+let addresses: { mainAddress: string; tradeAddress: string } = {
+  mainAddress: "5Main",
+  tradeAddress: "",
+};
+let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
+
+vi.mock("@aksumite/react-providers", () => ({
+  useUserAccounts: () => ({ wallet: { getPair: () => pair } }),
+}));
+
+vi.mock("@orderbook/core/providers/user/profile", () => ({
+  useProfile: () => ({ selectedAddresses: addresses }),
+}));
+
 // The exact shape from the crash report, all twelve keys.
 const MARKET_OBJECT = {
   id: "PDEX-2",
@@ -42,6 +65,8 @@ const MARKET_OBJECT = {
 beforeEach(() => {
   mutateAsync.mockReset().mockResolvedValue("0xabc");
   isPending = false;
+  addresses = { mainAddress: "5Main", tradeAddress: "" };
+  pair = undefined;
 });
 
 describe("CancelOrderButton - the regression that shipped", () => {
@@ -130,5 +155,142 @@ describe("CancelOrderButton - the regression that shipped", () => {
     const button = screen.getByRole("button", { name: /Cancelling/ });
     // Disabled while pending, so a second click cannot send a second cancel.
     expect(button).toBeDisabled();
+  });
+});
+
+describe("the unlock gate", () => {
+  const OPEN_ORDER = {
+    orderId: "0xabc",
+    status: "OPEN",
+    market: MARKET_OBJECT,
+  } as any;
+
+  it("does not ask an extension user for a password", async () => {
+    /*
+      THE CASE THAT MATTERS MOST.
+
+      With no separate trading account the extension signs, and it owns its own
+      unlock. A password box here would ask for something the user never set,
+      for a door that is not in their way - and in a self-custodial exchange, an
+      unexplained password prompt is exactly what a careful person should refuse.
+
+      `pair` is left locked on purpose: the gate must ignore a keypair this
+      write will not use.
+    */
+    addresses = { mainAddress: "5Main", tradeAddress: "" };
+    pair = { isLocked: true, unlock: vi.fn() };
+
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(screen.queryByLabelText(/password/i)).toBeNull();
+    expect(mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it("treats a trade address equal to the main address as the extension case", async () => {
+    addresses = { mainAddress: "5Main", tradeAddress: "5Main" };
+    pair = { isLocked: true, unlock: vi.fn() };
+
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it("cancels immediately when a local account is already unlocked", async () => {
+    addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
+    pair = { isLocked: false, unlock: vi.fn() };
+
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it("holds the cancel, then RESUMES it after a successful unlock", async () => {
+    /*
+      The whole reason the gate holds a closure. Without resumption the user
+      unlocks, watches the modal close, and reasonably believes the order is
+      cancelled. It would not be - and they would find out when it filled.
+    */
+    addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
+    let locked = true;
+    pair = {
+      get isLocked() {
+        return locked;
+      },
+      unlock: (password: string) => {
+        if (password !== "hunter2") throw new Error("bad password");
+        locked = false;
+      },
+    } as any;
+
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    // Held, not sent.
+    expect(mutateAsync).not.toHaveBeenCalled();
+
+    const box = await screen.findByLabelText(/password/i);
+    await userEvent.type(box, "hunter2");
+    await userEvent.click(screen.getByRole("button", { name: /unlock/i }));
+
+    // Resumed, with the order the user originally clicked.
+    await vi.waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ orderId: "0xabc" })
+    );
+  });
+
+  it("says what the unlock is for", async () => {
+    // An unexplained password box mid-cancel reads like phishing.
+    addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
+    pair = { isLocked: true, unlock: vi.fn(() => { throw new Error("no"); }) };
+
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(await screen.findByText(/cancel this order/i)).toBeTruthy();
+  });
+
+  it("DISCARDS the held cancel when the prompt is dismissed", async () => {
+    // Closing a password prompt means no. A write that fired later, unprompted,
+    // would be the worst possible reading of that.
+    addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
+    pair = { isLocked: true, unlock: vi.fn(() => { throw new Error("no"); }) };
+
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    await screen.findByLabelText(/password/i);
+
+    // "Not now", specifically. A /cancel/ matcher here would be ambiguous in
+    // exactly the way the button's old label was - it would also match the
+    // trigger button behind the modal.
+    await userEvent.click(screen.getByRole("button", { name: /not now/i }));
+
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("blocks with a connect message when there is no wallet at all", async () => {
+    addresses = { mainAddress: "", tradeAddress: "" };
+
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(screen.getByRole("alert").textContent).toContain("Connect a wallet");
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("blocks rather than proceeding when the keypair is missing", async () => {
+    // The profile says a trading account exists; the keyring has no pair for
+    // it. Proceeding would run straight into the throw the gate exists to stop.
+    addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
+    pair = undefined;
+
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(screen.getByRole("alert").textContent).toContain("Could not find the key");
+    expect(mutateAsync).not.toHaveBeenCalled();
   });
 });

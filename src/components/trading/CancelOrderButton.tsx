@@ -7,6 +7,8 @@ import {
   describeCancelError,
   type CancellableOrder,
 } from "@/lib/orders/cancellable";
+import { useSigningGate } from "@/lib/account/useSigningGate";
+import { UnlockModal } from "@/components/account/UnlockModal";
 
 /**
  * Cancel one order.
@@ -19,9 +21,18 @@ import {
  *
  * The eligibility rule and the error wording live in `@/lib/orders/cancellable`
  * and are tested there.
+ *
+ * THE UNLOCK GATE (E12-S2)
+ * Cancel shipped before the gate did, so a locked trading account met
+ * `useCancelOrder`'s bare throw - "Please unlock your account first" - naming a
+ * door that did not exist in the app. `useSigningGate` now holds the cancel,
+ * prompts, and RESUMES it, so the user gets the thing they clicked rather than
+ * a password box and a second click. It also knows not to prompt at all when
+ * the extension is doing the signing.
  */
 export function CancelOrderButton({ order }: { order: CancellableOrder }) {
   const cancel = useCancelOrder();
+  const gate = useSigningGate();
   const [error, setError] = useState<string | null>(null);
 
   const eligible = cancelEligibility(order);
@@ -38,28 +49,42 @@ export function CancelOrderButton({ order }: { order: CancellableOrder }) {
         onClick={async () => {
           if (!eligible.canCancel) return;
           setError(null);
-          try {
-            await cancel.mutateAsync({
-              orderId: eligible.orderId,
-              base: eligible.base,
-              quote: eligible.quote,
-            });
-          } catch (e) {
-            // Never swallowed, and never replaced with a generic apology: the
-            // engine's own words are the only thing that tells a user whether
-            // the order is still live.
-            setError(describeCancelError(e));
-          }
+          // The gate runs this immediately when nothing is locked, and holds it
+          // until after a successful unlock when something is. Either way the
+          // user's click produces the cancel, not a prompt and a dead end.
+          await gate.run(async () => {
+            try {
+              await cancel.mutateAsync({
+                orderId: eligible.orderId,
+                base: eligible.base,
+                quote: eligible.quote,
+              });
+            } catch (e) {
+              // Never swallowed, and never replaced with a generic apology: the
+              // engine's own words are the only thing that tells a user whether
+              // the order is still live.
+              setError(describeCancelError(e));
+            }
+          });
         }}
         className="text-muted hover:text-down disabled:opacity-40 disabled:hover:text-muted underline underline-offset-2 text-xs"
       >
         {cancel.isPending ? "Cancelling…" : "Cancel"}
       </button>
-      {error && (
+      {(error || gate.blocked) && (
         <span role="alert" className="block text-[11px] text-down mt-1">
-          {error}
+          {error ?? gate.blocked}
         </span>
       )}
+      <UnlockModal
+        open={gate.unlockFor !== null}
+        account={gate.pair}
+        // Names the action, so a password box appearing mid-cancel does not
+        // read as a phishing prompt.
+        purpose="cancel this order"
+        onClose={gate.onDismiss}
+        onUnlocked={gate.onUnlocked}
+      />
     </>
   );
 }

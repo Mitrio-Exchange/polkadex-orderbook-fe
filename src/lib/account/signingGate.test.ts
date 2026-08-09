@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+
+import { gateDecision, signingRoute } from "./signingGate";
+
+describe("signingRoute", () => {
+  it("routes to the extension when there is no separate trading account", () => {
+    // The single most important case: these users must NEVER see a password
+    // prompt from us. The extension owns its own unlock.
+    expect(signingRoute({ mainAddress: "5Main", tradeAddress: "" })).toBe("extension");
+    expect(signingRoute({ mainAddress: "5Main", tradeAddress: "   " })).toBe("extension");
+    expect(signingRoute({ mainAddress: "5Main", tradeAddress: undefined })).toBe("extension");
+    expect(signingRoute({ mainAddress: "5Main", tradeAddress: null })).toBe("extension");
+  });
+
+  it("routes to the extension when the trading account IS the main account", () => {
+    expect(signingRoute({ mainAddress: "5Main", tradeAddress: "5Main" })).toBe("extension");
+  });
+
+  it("routes to the local keypair when a distinct trading account exists", () => {
+    expect(signingRoute({ mainAddress: "5Main", tradeAddress: "5Trade" })).toBe("local");
+  });
+
+  it("is 'none' with no wallet, not 'extension'", () => {
+    // Calling this "extension" would send someone to a prompt that never
+    // appears, because there is no extension account to prompt for.
+    expect(signingRoute({ mainAddress: "", tradeAddress: "5Trade" })).toBe("none");
+    expect(signingRoute({ mainAddress: undefined, tradeAddress: undefined })).toBe("none");
+    expect(signingRoute({ mainAddress: "   " })).toBe("none");
+  });
+});
+
+describe("gateDecision", () => {
+  it("lets an extension write straight through even if some pair is locked", () => {
+    // isLocked is deliberately passed as true here. It must be ignored: it
+    // describes a keypair this write is not going to use.
+    expect(gateDecision({ route: "extension", address: "5Main", isLocked: true })).toEqual({
+      action: "proceed",
+    });
+  });
+
+  it("asks for an unlock only on the local route", () => {
+    expect(gateDecision({ route: "local", address: "5Trade", isLocked: true })).toEqual({
+      action: "unlock",
+      address: "5Trade",
+    });
+  });
+
+  it("proceeds on the local route once unlocked", () => {
+    expect(gateDecision({ route: "local", address: "5Trade", isLocked: false })).toEqual({
+      action: "proceed",
+    });
+  });
+
+  it("blocks rather than guessing when the keypair cannot be found", () => {
+    // `isLocked` undefined means the keyring had no pair for this address.
+    // Treating that as "unlocked" would let the write run straight into the
+    // throw it exists to prevent.
+    const d = gateDecision({ route: "local", address: "5Trade", isLocked: undefined });
+    expect(d.action).toBe("blocked");
+    expect(d.action === "blocked" && d.message).toContain("Could not find the key");
+  });
+
+  it("blocks with a connect message when there is no wallet", () => {
+    const d = gateDecision({ route: "none" });
+    expect(d.action).toBe("blocked");
+    expect(d.action === "blocked" && d.message).toContain("Connect a wallet");
+  });
+
+  it("blocks when the local route has no address to unlock", () => {
+    const d = gateDecision({ route: "local", address: "", isLocked: true });
+    expect(d.action).toBe("blocked");
+  });
+
+  it("never returns 'unlock' without an address to unlock", () => {
+    // The modal needs an address. A decision that says "unlock" and does not
+    // say what would leave the prompt pointing at nothing.
+    const cases = [
+      { route: "extension" as const, address: "5Main", isLocked: true },
+      { route: "none" as const },
+      { route: "local" as const, address: "", isLocked: true },
+      { route: "local" as const, address: "5Trade", isLocked: false },
+    ];
+    for (const c of cases) {
+      const d = gateDecision(c);
+      if (d.action === "unlock") expect(d.address.length).toBeGreaterThan(0);
+    }
+  });
+});
