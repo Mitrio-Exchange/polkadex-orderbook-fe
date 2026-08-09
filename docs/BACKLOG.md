@@ -439,3 +439,103 @@ bulk.
 Remaining three, all cosmetic: an unused type import in `core/helpers/graphql.ts`,
 a dropped `hasStyle` prop in `core/utils/decimals.tsx`, an unused re-export in
 `core/validations/index.ts`.
+
+
+## From Sentry, read 2026-08-09
+
+Project `polkadex-2v/mitra-markets-fe`. Three unresolved issues, 13 events
+total, all from `environment: mm-dev` against `localhost:3000`. No production
+traffic exists yet, so this is our own testing.
+
+Dashboard: https://polkadex-2v.sentry.io/issues/?project=mitra-markets-fe
+
+### The three issues
+
+**MITRA-MARKETS-FE-1** - "Objects are not valid as a React child (found: object
+with keys {id, name, baseAsset, quoteAsset, ...})". 8 events between
+2026-08-08T05:17Z and 19:25Z. This is the Pro-tab black page. The fix
+(`marketRef.ts`, commit 5bc2e69) landed at 19:28:30Z - **three minutes after the
+last event**, and there have been none since. Fixed, and safe to resolve in
+Sentry.
+
+**MITRA-MARKETS-FE-2 / -3** - "tickerNumber is not defined" and "tickerChange is
+not defined", in `SimpleTrade` and `MarketBar`. 5 events, all within one minute.
+**These were mine and they are a process defect, not a code defect.** I wrote
+the usages of both functions into `Trade.tsx` in one step and the import in the
+next. Between those two steps the file referenced both with no import, the dev
+server hot-reloaded that state, and the running app crashed. `tsc` was only run
+after the second step, so it never saw the broken window. The import is present
+and the tree is clean. Safe to resolve.
+
+See E13-S9 below - the lesson is worth keeping even though the errors are not.
+
+### E13-S9 Never leave a file importless between edits - P2, process
+
+An edit that adds a call and an edit that adds its import are ONE change. Split
+across two writes, the intermediate state is broken code, and against a running
+dev server that state reaches the browser. Typechecking after the second write
+cannot see it.
+
+Applies to anything hot-reloaded, which is all of `src/`. Cheap to follow: put
+the import in the same write as the first use.
+
+### E14-S1 Replay masking: the comment and the code disagree - P1
+
+`src/lib/sentry.ts` says, of `replayIntegration`:
+
+> Left unmasked deliberately, and worth revisiting before public launch
+
+But the call passes only `blockAllMedia: true`. `maskAllText` and
+`maskAllInputs` are **not** set, so the SDK defaults apply - and both default to
+masking. So either the comment is wrong about what is recorded, or the SDK
+version behaves differently from its documentation. Both readings are bad:
+
+- If text IS masked, replays are far less useful than the comment promises, and
+  someone will waste an afternoon watching a grey rectangle during an incident.
+- If text is NOT masked, we are recording wallet addresses, balances and order
+  sizes with no explicit decision behind it.
+
+**Newly urgent because of today's work.** `UnlockModal` shipped this session and
+contains `<Input type="password">` for the trading-account key. Replay masks
+password inputs by default, but "by default" is exactly what this item exists to
+stop assuming.
+
+*Done when:* the masking flags are set explicitly rather than inherited, and a
+replay of an actual unlock has been watched to confirm what it captured.
+
+### E14-S2 No source maps, so no first-party frames - P2
+
+Every frame in MITRA-MARKETS-FE-1's stack is `node_modules/.vite/deps/chunk-*.js`.
+The culprit Sentry reports is `throwOnInvalidObjectType(deps/chunk-57M2WSOO)` -
+React's internals. Not one frame points at our code, and Sentry's own triage
+note ("first-party frames are usually the best starting point") has nothing to
+work with.
+
+In dev this is tolerable because we can reproduce. On the VPS it will not be:
+a minified production bundle with no uploaded source map produces stack traces
+that name nothing.
+
+Needs `SENTRY_AUTH_TOKEN` in the deploy env (already a blank in `.env.example`)
+and a release/upload step in the deploy script - which per the standing rule
+must be updated in the same session as the build change.
+
+### E14-S3 Decide the Sentry split, with evidence now available - P2
+
+This has been "Needs Ajeesh" since Sprint 2. The events answer part of it: the
+`environment` tag is arriving correctly (`mm-dev`), and filtering by it works.
+So an environment split within one project is viable and a second project is not
+required. Still Ajeesh's call, but it is now a preference rather than an
+unknown.
+
+Related: Sentry is recording coarse geolocation (`user.geo: US, West Bend`)
+while `dataCollection.userInfo` is `false`. That geo is derived server-side from
+the request IP, not sent by the SDK, so turning userInfo off does not remove it.
+If that matters, it is a Sentry org setting, not a code change.
+
+### E14-S4 The issue list is currently honest - keep it that way - P3
+
+Zero noise issues in 13 events: no "Rejected", no ResizeObserver, no wallet
+injection races. `IGNORED_ERRORS` is doing its job, or we have not exercised the
+paths that produce them. Worth re-checking after the first week of real traffic,
+because a list nobody trusts is a list nobody reads - which is what happened to
+OFE.
