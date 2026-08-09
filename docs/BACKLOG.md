@@ -222,10 +222,40 @@ layer, so almost everything is present and unreachable.
   who pays, source gas reported as unquotable rather than zero, and the
   "you need PDEX to receive tokens and you hold none" case given three states
   and its own prose. See `src/lib/bridge/feeBreakdown.ts`.
-- **E12-S16** The auto-gas conversion itself. The fee panel now says a slice of
-  the deposit is converted when `autoGasEnabled` - and NOTHING IMPLEMENTS THAT
-  YET. Today it is wired to `isDeposit`, which is a claim the app cannot keep.
-  Either build the conversion or pass `false` until it exists. — M, **urgent**
+- **E12-S16** ⛔ **LAUNCH GATE.** Auto-swap a slice of an incoming bridge
+  transfer into PDEX for gas. — L, **blocks mainnet launch**
+
+  *Re-prioritised 2026-08-08 on one fact from Ajeesh: there is no faucet on
+  mainnet, only real tokens.* That turns this from a convenience into the
+  difference between a usable product and a closed loop:
+
+  - Polkadex charges its network fee in PDEX.
+  - A first-time user holds no PDEX.
+  - They cannot obtain PDEX without a transfer that itself needs PDEX.
+  - On testnet the faucet broke the loop. On mainnet nothing does.
+
+  Without this, every new user must already hold PDEX before MM is usable at
+  all - which is precisely the CEX-migrant the PRD is written for, turned away
+  at the first screen. The fee panel now states the deadlock honestly rather
+  than pointing at a faucet that will not exist, but honesty is not a fix.
+
+  **The hard part is chain-side, and it is a question for Tejas (D-7):** the
+  swap itself has to execute somewhere, and executing on Polkadex costs the gas
+  the user does not have. So one of these has to be true, and we do not know
+  which:
+  1. the relayer or the bridge pallet can seed the existential PDEX as part of
+     delivery, before the recipient needs any;
+  2. the swap happens on the SOURCE side, so what arrives is already part PDEX;
+  3. a fee-payment mechanism lets the destination extrinsic be paid in the
+     bridged asset rather than PDEX (`payWithAnotherFee` exists as a flag in
+     core - is it real on mainnet?).
+
+  Option 3 would be the cleanest and would remove the problem rather than route
+  around it. Ask before designing.
+
+  *Until it ships:* `autoGasEnabled` stays `false` so the app does not promise
+  it, and the copy names the real exit - arrive holding PDEX.
+
 - **E12-S7** Notifications centre. — M
 - **E12-S8** Funding-to-trading transfer + ready-to-claim withdrawals. — M
 - **E12-S9** Limit orders (MM has Market only). — M

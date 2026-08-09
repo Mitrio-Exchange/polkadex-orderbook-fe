@@ -131,8 +131,28 @@ describe("gasExplanation - the sentence that decides whether someone gives up", 
     )!;
     // Names the problem, then the way out. No "don't worry".
     expect(msg).toContain("you hold none");
-    expect(msg.toLowerCase()).toContain("faucet");
     expect(msg.toLowerCase()).not.toContain("nothing to do");
+  });
+
+  it("NEVER names a faucet - MM launches on mainnet, where there is none", () => {
+    // Pointing someone at a facility that does not exist is worse than
+    // admitting the problem. This assertion is the guard on that.
+    const msg = gasExplanation(
+      { state: "needs-gas", needed: 1.5, shortfall: 1.5 },
+      "USDC"
+    )!;
+    expect(msg.toLowerCase()).not.toContain("faucet");
+    expect(msg.toLowerCase()).not.toContain("testnet");
+  });
+
+  it("says bridging the asset will NOT produce the gas it needs", () => {
+    // The closed loop, stated. Without the auto-swap a first-time mainnet user
+    // has no way in at all, and the sentence should not pretend otherwise.
+    const msg = gasExplanation(
+      { state: "needs-gas", needed: 1.5, shortfall: 1.5 },
+      "USDC"
+    )!;
+    expect(msg).toContain("will not produce it");
   });
 
   it("names the asset being bridged, so the sentence is about THIS transfer", () => {

@@ -79,6 +79,45 @@ the loop needs a deployed environment to exercise.
   front door, so it should be fixed on contact.
 - **E10-S7** Nine `@ts-ignore` comments. On contact, never in bulk.
 
+## Re-ordered for the weekend (2026-08-08)
+
+Tejas answers Monday, so nothing in the next two days may depend on a chain-side
+answer. That rules out less than it sounds like.
+
+**Blocked until Monday - do not start:**
+
+- E12-S3 proxy / trading-account management. The whole design rests on D-1 and
+  D-2: can register-proxy and the gas seed go in one `utility.batchAll`, and is
+  registration fee-less? Building against a guess means rebuilding.
+- E12-S16 the auto-swap. **Now a LAUNCH GATE, not a nice-to-have** - there is no
+  faucet on mainnet, so without it a first-time user is in a closed loop: needs
+  PDEX to receive tokens, cannot get PDEX without receiving tokens, and has no
+  third way in. Neutralised for honesty (the panel states the deadlock instead
+  of pointing at a faucet) but that is not a fix. Blocked on D-7 - see the
+  backlog for the three possible mechanisms, one of which would remove the
+  problem rather than route around it.
+- E5 bridge registry. Needs route parameters per chain.
+
+**Not blocked, and enough to fill the weekend:**
+
+1. E12-S2 unlock - finish the modal and wire it into cancel and withdraw. Pure
+   frontend against a keyring that is already in the browser.
+2. E12-S4 account export and import. Keyring and file handling; no chain call.
+3. E13-S4 component tests for the remaining screens. The last three bugs were
+   all invisible to logic tests.
+4. E11-S7 Markets has no failure state - it spins forever. Markets is the front
+   door now.
+5. E12-S9 limit orders. `useCreateOrder` already takes an order type; MM only
+   ever sends MARKET.
+6. E1-S4 the loop and its kill-test. Needs the testnet backend, which does not
+   need Tejas.
+
+**Three questions worth sending him tonight** so Monday starts with answers
+rather than a conversation: D-1 and D-2 above, **D-7 (the gas deadlock - can the
+destination fee be paid in the bridged asset, or can delivery seed the
+existential PDEX?)**, and whether the `MaxConsumers` reference is per-asset - that last one caps how many assets MM can list, which is a
+product constraint rather than a runtime detail.
+
 ## Needs Ajeesh
 
 Unchanged from Sprint 2 and still blocking a working deployment:

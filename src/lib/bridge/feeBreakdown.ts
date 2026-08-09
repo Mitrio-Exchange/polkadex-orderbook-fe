@@ -178,9 +178,15 @@ export const gasExplanation = (gas: GasReadiness, assetTicker: string): string |
       return `Polkadex charges network fees in PDEX. You do not hold any yet, so a small slice of this deposit (about ${gas.needed} PDEX worth) is converted for you on arrival. Nothing to do.`;
 
     case "needs-gas":
-      // No false comfort. This one genuinely blocks, and saying so plainly is
-      // more useful than a hint that hopes the user works it out.
-      return `Polkadex charges network fees in PDEX, and you hold none. Bridging ${assetTicker} will not be enough on its own - you need about ${gas.needed} PDEX to receive it. Use the faucet, or bridge PDEX first.`;
+      // NO FAUCET ON MAINNET. MM launches straight to mainnet with real tokens
+      // only, so the remedy this used to name will not exist. Pointing a user
+      // at a facility that is not there is worse than admitting the problem.
+      //
+      // And without the auto-swap this is a CLOSED LOOP, not an inconvenience:
+      // you need PDEX to receive a bridged token, you cannot get PDEX without
+      // bridging, and there is no third way in. The honest sentence says so and
+      // names the only real exit - arrive holding some PDEX already.
+      return `Polkadex charges network fees in PDEX, and you hold none. You need about ${gas.needed} PDEX before this ${assetTicker} can reach you - and bridging ${assetTicker} will not produce it. Bridge PDEX first, or send some to your Polkadex address from an account that already holds it.`;
   }
 };
 
