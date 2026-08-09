@@ -194,3 +194,44 @@ look.
 Rule 3 is about the UI reporting an unknown as a value. This is the same error
 one level up: a TEST reporting an unknown as a pass. Both come from a check
 that never had the information it claimed to be checking.
+
+
+## Rule 13. Prove the fixture before you build on it
+
+**Added 2026-08-09, after eight tests failed for one reason.**
+
+Eight new cases for the unlock gate failed at once, in four different-looking
+ways: a spy not called, a label not found, a role not found, text not found.
+None of them were about the gate. Every one clicked a button that was disabled,
+because the fixture they shared said
+
+```ts
+market: MARKET_OBJECT     // wrong
+```
+
+when `cancelEligibility` needs a splittable string. `MARKET_OBJECT` is exactly
+the shape another test IN THE SAME FILE uses to assert that the button is
+disabled - so the new tests reproduced the bug the file was written to catch,
+and then asserted new behaviour on top of it.
+
+### The rule
+
+When several tests share a fixture, add one test that asserts the fixture is in
+the state they all assume:
+
+```ts
+it("the fixture is actually cancellable", () => {
+  render(<CancelOrderButton order={OPEN_ORDER} />);
+  expect(screen.getByRole("button", { name: /cancel/i })).toBeEnabled();
+});
+```
+
+It costs three lines and converts a confusing spray of failures into one that
+names the cause. A shared fixture is a shared assumption, and an unasserted
+assumption is the thing that fails.
+
+### Related
+
+Rule 12 says a negative assertion needs a positive counterpart. This is the same
+idea pointed at inputs rather than outputs: before trusting what a test tells
+you about behaviour, check that it set up the situation it claims to be testing.

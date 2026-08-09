@@ -159,11 +159,32 @@ describe("CancelOrderButton - the regression that shipped", () => {
 });
 
 describe("the unlock gate", () => {
+  /*
+    `market` is a STRING here, and that is not incidental.
+
+    `cancelEligibility` calls `splitMarket(order.market)` and disables the
+    button when it cannot split it. In the app, History and Trade both pass
+    `marketId(o.market) ?? o.symbol` - already resolved to a string - and this
+    fixture has to match that or it is testing a different component.
+
+    My first version of it used MARKET_OBJECT, which is precisely the shape
+    the "renders nothing for an unrenderable market" test above uses to assert
+    the button is DISABLED. Every gate test then clicked a disabled button, and
+    eight of them failed for one reason that had nothing to do with the gate.
+  */
   const OPEN_ORDER = {
     orderId: "0xabc",
     status: "OPEN",
-    market: MARKET_OBJECT,
+    market: "PDEX-2",
   } as any;
+
+  it("the fixture is actually cancellable", () => {
+    // PROVE THE FIXTURE. Every test below assumes this button can be clicked.
+    // When that assumption broke, it surfaced as eight unrelated-looking
+    // failures rather than one obvious one. This makes it one again.
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    expect(screen.getByRole("button", { name: /cancel/i })).toBeEnabled();
+  });
 
   it("does not ask an extension user for a password", async () => {
     /*
