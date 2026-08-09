@@ -153,3 +153,44 @@ Before believing a clean run, plant a failure and confirm it is caught.
 **No em dashes or en dashes anywhere**, in prose or code. Plain hyphens.
 
 **Commit messages explain why, not what.** The diff already says what.
+
+
+## Rule 12. A negative assertion needs a positive counterpart
+
+**Added 2026-08-08, after a test lied.**
+
+This assertion was the entire point of a test about a spinner that would not go
+away:
+
+```ts
+expect(document.querySelector(".animate-spin")).toBeNull();
+```
+
+`.animate-spin` is a Tailwind class this app has never used - the Spinner
+renders `.spinner`. The query matched nothing, so the assertion passed whether
+or not a spinner was on screen. It was green from the moment it was written and
+could not have gone red for any change to the code it claimed to guard.
+
+Two sibling assertions in the same file used the same selector positively, and
+those failed immediately. **The failures were the lucky half.** A test that
+fails tells you something; a vacuous one that passes removes the pressure to
+look.
+
+### What to do instead
+
+1. **Prove the probe.** Before asserting a thing is absent, render the case
+   where it is present and assert the same query FINDS it. If the query has
+   never returned a hit, its emptiness is not evidence.
+2. **Query by role or accessible name, not by CSS class.** A class is a styling
+   decision that changes without anyone thinking about tests, and it fails
+   silently when it does. A role fails loudly. This is also why `Spinner` now
+   carries `role="status"` - which it should have had regardless, because a
+   spinning div announces nothing to a screen reader.
+3. **Never assert on a selector you have not seen match.** If you are guessing
+   at markup, go and read it.
+
+### The pattern this belongs to
+
+Rule 3 is about the UI reporting an unknown as a value. This is the same error
+one level up: a TEST reporting an unknown as a pass. Both come from a check
+that never had the information it claimed to be checking.

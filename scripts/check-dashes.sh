@@ -27,9 +27,20 @@ if [ ${#files[@]} -eq 0 ]; then
   exit 0
 fi
 
-# U+2014 EM DASH, U+2013 EN DASH. Listed by codepoint in the comment so this
-# file stays greppable even by itself.
-hits=$(grep -n $'—\|–' ${files[@]+"${files[@]}"} 2>/dev/null || true)
+# THE PATTERN IS BUILT FROM BYTES, NOT TYPED.
+#
+# The first version of this script spelled the two characters out in its own
+# grep expression - and then failed on itself the moment it was committed and
+# started appearing in `git ls-files`. Which is correct behaviour: a file
+# containing an em dash contains an em dash, and a guard that exempts itself is
+# a guard with a hole in it.
+#
+# So the pattern is assembled from UTF-8 bytes instead. U+2014 EM DASH is
+# E2 80 94; U+2013 EN DASH is E2 80 93. Neither character appears literally
+# anywhere in this file, so it passes its own check honestly.
+pattern=$(printf '\xe2\x80\x94|\xe2\x80\x93')
+
+hits=$(grep -nE "$pattern" ${files[@]+"${files[@]}"} 2>/dev/null || true)
 
 if [ -n "$hits" ]; then
   echo "check-dashes: FAIL - em or en dashes found. Use a plain hyphen."

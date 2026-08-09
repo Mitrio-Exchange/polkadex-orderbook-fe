@@ -247,8 +247,21 @@ export function Segmented({
 }
 
 /* ---------------- Misc ---------------- */
+/**
+ * `role="status"` is not decoration.
+ *
+ * A bare spinning div is invisible to a screen reader: it announces nothing
+ * while the page waits, so a non-sighted user cannot tell a loading list from
+ * an empty one. The role and label fix that.
+ *
+ * They are also the stable handle tests should grab. A test that reached for a
+ * CSS class here (`.animate-spin`, guessed from Tailwind) silently matched
+ * nothing and passed a `toBeNull()` assertion about the spinner's absence while
+ * the spinner was on screen. An assertion that cannot fail is worse than one
+ * that does. A missing role breaks the test loudly.
+ */
 export const Spinner = ({ className }: { className?: string }) => (
-  <div className={cn("spinner", className)} />
+  <div className={cn("spinner", className)} role="status" aria-label="Loading" />
 );
 
 export function Badge({ children, tone = "accent" }: PropsWithChildren<{ tone?: "accent" | "up" | "down" | "muted" }>) {

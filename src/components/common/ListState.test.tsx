@@ -75,6 +75,24 @@ describe("ListState, disconnected", () => {
   */
 
   it("says what is needed instead of spinning forever", () => {
+    /*
+      PROVE THE PROBE FIRST.
+
+      This assertion originally used `document.querySelector(".animate-spin")`,
+      a class name guessed from Tailwind that this app never uses. It matched
+      nothing, so `toBeNull()` passed whether or not a spinner was on screen -
+      the one assertion the test existed for could not fail.
+
+      So: render the spinning case, confirm the query FINDS it, and only then
+      assert it is gone in the disconnected case. A probe that has never
+      returned a hit is not evidence of absence.
+    */
+    const control = render(
+      <ListState isConnected isLoading isError={false} count={0} emptyText="No open orders" />
+    );
+    expect(control.getByRole("status")).toBeTruthy();
+    control.unmount();
+
     render(
       <ListState
         isConnected={false}
@@ -87,7 +105,7 @@ describe("ListState, disconnected", () => {
 
     expect(screen.getByText(/connect a wallet/i)).toBeTruthy();
     // The spinner is the actual bug. Its absence is the actual fix.
-    expect(document.querySelector(".animate-spin")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("does not tell a disconnected user they have no orders", () => {
@@ -106,7 +124,7 @@ describe("ListState, disconnected", () => {
   });
 
   it("is not an alert - needing a wallet is not a failure", () => {
-    const { container } = render(
+    render(
       <ListState
         isConnected={false}
         isLoading={false}
@@ -116,7 +134,9 @@ describe("ListState, disconnected", () => {
       />
     );
 
-    expect(container.querySelector('[role="alert"]')).toBeNull();
+    // Safe as a negative because the failure case above asserts this same role
+    // is PRESENT. A probe with no positive counterpart proves nothing.
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("leaves public lists alone when the flag is omitted", () => {
@@ -125,14 +145,14 @@ describe("ListState, disconnected", () => {
     // every visitor for a wallet before showing them a single price.
     render(<ListState isLoading isError={false} count={0} emptyText="No markets" />);
     expect(screen.queryByText(/connect a wallet/i)).toBeNull();
-    expect(document.querySelector(".animate-spin")).toBeTruthy();
+    expect(screen.getByRole("status")).toBeTruthy();
   });
 
   it("still shows a connected user their loading and failed states", () => {
     const { rerender } = render(
       <ListState isConnected isLoading isError={false} count={0} emptyText="No open orders" />
     );
-    expect(document.querySelector(".animate-spin")).toBeTruthy();
+    expect(screen.getByRole("status")).toBeTruthy();
 
     rerender(
       <ListState isConnected isLoading={false} isError count={0} emptyText="No open orders" />
