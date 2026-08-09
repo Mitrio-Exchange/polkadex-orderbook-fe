@@ -11,6 +11,8 @@ import { useWeb3Modal } from "@web3modal/wagmi/react";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
+import { BridgeFees } from "@/components/bridge/BridgeFees";
+import { useSubstrateNativeBalance } from "@/lib/hyperbridge/useSubstrateNativeBalance";
 import { Card, Button, Select, Input, Field, Segmented } from "@/ui";
 import {
   BRIDGE_CHAINS,
@@ -58,12 +60,14 @@ interface FormProps {
   evmConnected: boolean;
   evmLabel?: string;
   balance?: number;
+  /** PDEX held on Polkadex. The whole gas question turns on this. */
+  pdexBalance?: number;
   submitting?: boolean;
   onConnectEvm: () => void;
   onSubmit: (amount: number, token: BridgeTokenConfig, isDeposit: boolean) => void;
 }
 
-function BridgeForm({ state, evmConnected, evmLabel, balance, submitting, onConnectEvm, onSubmit }: FormProps) {
+function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, submitting, onConnectEvm, onSubmit }: FormProps) {
   const { dir, setDir, tokenId, setTokenId, amount, setAmount, token } = state;
   const { selectedAddresses } = useProfile();
   const polkadexAddress = selectedAddresses?.mainAddress;
@@ -149,20 +153,24 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, submitting, onConn
             </div>
           )}
 
-          <div className="bg-surface-2 border border-border rounded-xl p-3 text-xs flex flex-col gap-1.5">
-            <Row label={`Relayer fee (${(relayerRate * 100).toFixed(2)}%)`} value={`${relayerFee.toFixed(6)} ${display(token.ticker)}`} />
-            <Row label={`Source gas (${sourceChain.nativeCurrency.symbol})`} value="Quoted at signing" />
-            <div className="border-t border-border my-0.5" />
-            <Row label="You receive (est.)" value={`${received.toFixed(6)} ${display(token.ticker)}`} strong />
-          </div>
-
-          {isDeposit && (
-            <p className="text-xs text-muted flex gap-2">
-              <RiShieldCheckLine className="w-4 h-4 shrink-0 text-up" />
-              If your Polkadex balance is under {AUTOSWAP_PDEX} PDEX, we auto-convert a small
-              slice for gas — so you can trade right away.
-            </p>
-          )}
+          {/*
+            Was a flat three-row list: a relayer fee in USDC, a source gas
+            "Quoted at signing", and a receipt - three tokens and two wallets
+            stacked in one column, which reads as being charged several times
+            for one thing. BridgeFees groups by WHO PAYS, and pulls the PDEX
+            problem out of the number panel into prose, because
+            "the fee is in a token you do not hold yet" is a comprehension
+            problem and no number of decimal places fixes it.
+          */}
+          <BridgeFees
+            amount={amt}
+            assetTicker={display(token.ticker)}
+            sourceNativeTicker={sourceChain.nativeCurrency.symbol}
+            relayerFeeRate={relayerRate}
+            minPdexForGas={AUTOSWAP_PDEX}
+            pdexBalance={pdexBalance}
+            autoGasEnabled={isDeposit}
+          />
 
           <Button full size="lg" disabled={!canSubmit} onClick={() => onSubmit(amt, token, isDeposit)}>
             {submitting
@@ -212,6 +220,11 @@ function BridgeLiveInner() {
   const { data: walletClient } = useWalletClient();
   const { selectedAddresses } = useProfile();
   const polkadexAddress = selectedAddresses?.mainAddress;
+  // Live PDEX balance. The fee panel needs it to tell the difference between
+  // "you have gas", "we will convert some for you" and "this will not work
+  // yet" - three answers that look identical without it.
+  const { balance: pdexBalance } = useSubstrateNativeBalance(polkadexAddress);
+
   const [submitting, setSubmitting] = useState(false);
   const bridge = useBridgeProvider();
 
@@ -281,6 +294,9 @@ function BridgeLiveInner() {
       evmConnected={isConnected}
       evmLabel={evmAddress ? `${evmAddress.slice(0, 6)}…${evmAddress.slice(-4)}` : undefined}
       balance={bridge.selectedAssetBalance}
+      // The gas question turns entirely on this number: Polkadex charges its
+      // fee in PDEX, and a first-time bridger holds none.
+      pdexBalance={pdexBalance}
       submitting={submitting}
       onConnectEvm={() => open()}
       onSubmit={onSubmit}

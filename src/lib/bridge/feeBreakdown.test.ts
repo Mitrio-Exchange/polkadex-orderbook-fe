@@ -1,0 +1,167 @@
+import {
+  bridgeCosts,
+  gasExplanation,
+  gasReadiness,
+  groupByPayer,
+  type BridgeCostInput,
+} from "./feeBreakdown";
+
+/*
+ * Ground truth: a first bridge has three costs in three different tokens paid
+ * from two different wallets, and the one that ends first bridges is
+ *
+ *   you need PDEX to receive tokens, and you have no PDEX, because receiving
+ *   tokens is what you are trying to do.
+ *
+ * These assertions are about legibility, not arithmetic. The arithmetic is one
+ * multiplication; the failures are all about what a person concludes.
+ */
+
+const input = (over: Partial<BridgeCostInput> = {}): BridgeCostInput => ({
+  amount: 500,
+  assetTicker: "USDC",
+  sourceNativeTicker: "ETH",
+  relayerFeeRate: 0.0012,
+  minPdexForGas: 1.5,
+  pdexBalance: 0,
+  autoGasEnabled: false,
+  ...over,
+});
+
+describe("gasReadiness - three answers, not two", () => {
+  it("is satisfied when the user already holds enough", () => {
+    expect(gasReadiness(2, 1.5, false)).toEqual({ state: "has-gas" });
+    expect(gasReadiness(1.5, 1.5, false)).toEqual({ state: "has-gas" });
+  });
+
+  it("is satisfied when nothing is required", () => {
+    expect(gasReadiness(0, 0, false)).toEqual({ state: "has-gas" });
+  });
+
+  it("promises auto-conversion ONLY when it is switched on", () => {
+    // The design prototype promised "no extra tap" unconditionally. Promising a
+    // mechanism that is not running is how a UI starts lying.
+    expect(gasReadiness(0, 1.5, true)).toEqual({ state: "will-auto-convert", needed: 1.5 });
+    expect(gasReadiness(0, 1.5, false)).toEqual({
+      state: "needs-gas",
+      needed: 1.5,
+      shortfall: 1.5,
+    });
+  });
+
+  it("reports the shortfall, not the requirement, for a partial holder", () => {
+    // Someone with 0.5 of 1.5 needs 1 more. Telling them "you need 1.5" sends
+    // them for more than they do.
+    expect(gasReadiness(0.5, 1.5, false)).toEqual({
+      state: "needs-gas",
+      needed: 1.5,
+      shortfall: 1,
+    });
+  });
+});
+
+describe("bridgeCosts", () => {
+  it("NEVER renders the unquotable source gas as zero", () => {
+    // Zero is a number a user can act on, and it would be wrong. An honest gap
+    // beats a confident falsehood - the same rule as never showing a failed
+    // read as an empty list.
+    const { lines, hasUnquotedCost } = bridgeCosts(input());
+    const sourceGas = lines.find((l) => l.payer === "source-wallet");
+    expect(sourceGas?.amount).toBeNull();
+    expect(sourceGas?.certainty).toBe("quoted-at-signing");
+    expect(hasUnquotedCost).toBe(true);
+  });
+
+  it("names the token and the payer for every line", () => {
+    // "0.0012 USDC" and "~0.0004 ETH" stacked in one column is what makes
+    // people think they are being charged twice.
+    for (const line of bridgeCosts(input()).lines) {
+      expect(line.token).toBeTruthy();
+      expect(line.payer).toBeTruthy();
+    }
+  });
+
+  it("computes what actually arrives", () => {
+    const { youReceive } = bridgeCosts(input({ amount: 500, relayerFeeRate: 0.0012 }));
+    expect(youReceive).toBeCloseTo(500 - 0.6, 10);
+  });
+
+  it("never reports a negative receipt", () => {
+    expect(bridgeCosts(input({ amount: 0 })).youReceive).toBe(0);
+    expect(bridgeCosts(input({ amount: -5 })).youReceive).toBe(0);
+    expect(bridgeCosts(input({ amount: 1, relayerFeeRate: 5 })).youReceive).toBe(0);
+  });
+
+  it("HIDES the PDEX line from someone who already holds gas", () => {
+    // A line item explaining a problem you do not have is noise, and noise in a
+    // fee panel is what teaches people to skip fee panels.
+    const withGas = bridgeCosts(input({ pdexBalance: 10 }));
+    expect(withGas.lines.some((l) => l.token === "PDEX")).toBe(false);
+    expect(withGas.gas.state).toBe("has-gas");
+  });
+
+  it("SHOWS the PDEX line, with a different note, in each unmet case", () => {
+    const auto = bridgeCosts(input({ autoGasEnabled: true }));
+    const manual = bridgeCosts(input({ autoGasEnabled: false }));
+
+    const autoLine = auto.lines.find((l) => l.token === "PDEX");
+    const manualLine = manual.lines.find((l) => l.token === "PDEX");
+
+    expect(autoLine?.note).toContain("automatically");
+    expect(manualLine?.note).toContain("do not hold any");
+    expect(autoLine?.note).not.toBe(manualLine?.note);
+  });
+});
+
+describe("gasExplanation - the sentence that decides whether someone gives up", () => {
+  it("says nothing to someone who already has gas", () => {
+    expect(gasExplanation({ state: "has-gas" }, "USDC")).toBeNull();
+  });
+
+  it("explains WHY before the remedy, and ends with nothing to do", () => {
+    const msg = gasExplanation({ state: "will-auto-convert", needed: 1.5 }, "USDC")!;
+    expect(msg).toContain("Polkadex charges network fees in PDEX");
+    expect(msg.toLowerCase()).toContain("nothing to do");
+  });
+
+  it("does not offer false comfort when it genuinely blocks", () => {
+    const msg = gasExplanation(
+      { state: "needs-gas", needed: 1.5, shortfall: 1.5 },
+      "USDC"
+    )!;
+    // Names the problem, then the way out. No "don't worry".
+    expect(msg).toContain("you hold none");
+    expect(msg.toLowerCase()).toContain("faucet");
+    expect(msg.toLowerCase()).not.toContain("nothing to do");
+  });
+
+  it("names the asset being bridged, so the sentence is about THIS transfer", () => {
+    const msg = gasExplanation({ state: "needs-gas", needed: 1.5, shortfall: 1.5 }, "WETH")!;
+    expect(msg).toContain("WETH");
+  });
+});
+
+describe("groupByPayer", () => {
+  it("separates the two wallets, so they are not read as one bill", () => {
+    const groups = groupByPayer(bridgeCosts(input()).lines);
+    const headings = groups.map((g) => g.heading);
+    expect(headings).toContain("Paid from your wallet");
+    expect(headings).toContain("Taken from the amount");
+    expect(headings).toContain("Paid on Polkadex");
+  });
+
+  it("omits a group with no lines rather than showing an empty heading", () => {
+    const groups = groupByPayer(bridgeCosts(input({ pdexBalance: 10 })).lines);
+    expect(groups.map((g) => g.payer)).not.toContain("polkadex-account");
+  });
+
+  it("keeps a stable order: your wallet, the amount, then Polkadex", () => {
+    // Chronological order of what the user experiences, not alphabetical.
+    const groups = groupByPayer(bridgeCosts(input()).lines);
+    expect(groups.map((g) => g.payer)).toEqual([
+      "source-wallet",
+      "from-the-amount",
+      "polkadex-account",
+    ]);
+  });
+});
