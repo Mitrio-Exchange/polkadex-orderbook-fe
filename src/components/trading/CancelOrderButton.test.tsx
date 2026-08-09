@@ -311,7 +311,17 @@ describe("the unlock gate", () => {
     render(<CancelOrderButton order={OPEN_ORDER} />);
     await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
 
-    expect(screen.getByRole("alert").textContent).toContain("Could not find the key");
+    /*
+      Asserted on MEANING, not on the exact sentence.
+
+      This test broke when the copy changed in signingGate.ts - the wording was
+      duplicated in two files, so a deliberate improvement to one looked like a
+      regression in the other. The behaviour that matters is that the write is
+      blocked and the user is told the key is not here; the precise phrasing is
+      owned by signingGate.test.ts and belongs in one place only.
+    */
+    const alert = screen.getByRole("alert").textContent ?? "";
+    expect(alert).toMatch(/not in this browser/i);
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 });
