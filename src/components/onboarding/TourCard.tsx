@@ -28,7 +28,18 @@ import { loadPreferences, savePreferences } from "@/lib/onboarding/tourStorage";
  *    "next" button, because a tour that advances on clicks teaches a sequence
  *    rather than reflecting a state, and then disagrees with the app.
  */
-export function TourCard({ facts }: { facts: TourFacts }) {
+export function TourCard({
+  facts,
+  onDismissed,
+}: {
+  facts: TourFacts;
+  /**
+   * Told to the page, not just to storage. The page decides which connect CTA
+   * to show, and without this it would keep believing the tour is visible for
+   * the rest of the session - leaving no way in at all until a reload.
+   */
+  onDismissed?: () => void;
+}) {
   const { onToogleConnectExtension } = useSettingsProvider();
   const [prefs, setPrefs] = useState(() => loadPreferences());
   const [saveFailed, setSaveFailed] = useState(false);
@@ -46,7 +57,8 @@ export function TourCard({ facts }: { facts: TourFacts }) {
     // whether the choice will actually survive a reload, and say so rather than
     // letting the card silently reappear tomorrow with no explanation.
     setSaveFailed(!savePreferences(next));
-  }, [prefs]);
+    onDismissed?.();
+  }, [prefs, onDismissed]);
 
   const visibility = tourVisibility(facts, prefs);
   if (!visibility.visible) return null;

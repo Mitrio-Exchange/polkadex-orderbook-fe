@@ -10,12 +10,31 @@ import { BRAND } from "@/config/brand";
 import { TourCard } from "@/components/onboarding/TourCard";
 import { ConnectPrompt } from "@/components/onboarding/ConnectPrompt";
 import { useTourFacts } from "@/lib/onboarding/useTourFacts";
+import { bodyConnectCta } from "@/lib/onboarding/connectCta";
+import { tourVisibility } from "@/lib/onboarding/tour";
+import { loadPreferences } from "@/lib/onboarding/tourStorage";
 
 export function Markets() {
   const navigate = useNavigate();
   const { list, loading } = useMarkets();
   const [q, setQ] = useState("");
+  // Bumped when the tour is dismissed, so the CTA decision is re-made and the
+  // banner takes over in the same render rather than after a reload.
+  const [ctaEpoch, setCtaEpoch] = useState(0);
   const tourFacts = useTourFacts();
+  // One ask in the body, or none. The header button is separate - it is
+  // navigation furniture and stays on every screen.
+  const cta = useMemo(
+    () =>
+      bodyConnectCta({
+        isConnected: tourFacts.isConnected,
+        tourVisible: tourVisibility(tourFacts, loadPreferences()).visible,
+      }),
+    // ctaEpoch is the dependency that matters: loadPreferences() reads storage,
+    // which React cannot observe on its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tourFacts.isConnected, tourFacts.hasTradingAccount, tourFacts.hasBalance, tourFacts.hasTraded, ctaEpoch]
+  );
 
   const rows = useMemo(() => {
     const data = list || [];
@@ -32,17 +51,17 @@ export function Markets() {
         rather than a pitch - which is what someone coming from a CEX expects.
         The walk-through sits above it and disappears once they have traded.
       */}
-      <TourCard facts={tourFacts} />
-
       {/*
-        Separate from the tour on purpose. The tour explains and can be
-        dismissed; this is the way IN and cannot, because dismissing an
-        explanation is not the same as saying you do not want an account. It
-        renders nothing once a wallet is connected.
+        Exactly one of these, decided in @/lib/onboarding/connectCta. The screen
+        previously showed both plus the header button - three asks for the same
+        thing, which reads as nagging. The tour explains and can be dismissed;
+        the banner is its understudy and appears only when the tour does not, so
+        closing an explanation never removes the way in.
       */}
-      <div className="mt-3">
-        <ConnectPrompt />
-      </div>
+      {cta === "tour" && (
+        <TourCard facts={tourFacts} onDismissed={() => setCtaEpoch((n) => n + 1)} />
+      )}
+      {cta === "prompt" && <ConnectPrompt />}
 
       <PageTitle
         title="Markets"
