@@ -65,3 +65,78 @@ describe("ListState", () => {
     expect(screen.queryByText(/could not load/i)).not.toBeInTheDocument();
   });
 });
+
+describe("ListState, disconnected", () => {
+  /*
+    A screenshot of /trading/PDEXUSDT showed the Open Orders panel spinning with
+    no wallet connected. The logic test for `resolveListState` would not have
+    caught it on its own - the defect was that nobody PASSED the flag. These
+    assert the rendered result, which is where it was visible.
+  */
+
+  it("says what is needed instead of spinning forever", () => {
+    render(
+      <ListState
+        isConnected={false}
+        isLoading
+        isError={false}
+        count={0}
+        emptyText="No open orders"
+      />
+    );
+
+    expect(screen.getByText(/connect a wallet/i)).toBeTruthy();
+    // The spinner is the actual bug. Its absence is the actual fix.
+    expect(document.querySelector(".animate-spin")).toBeNull();
+  });
+
+  it("does not tell a disconnected user they have no orders", () => {
+    render(
+      <ListState
+        isConnected={false}
+        isLoading={false}
+        isError={false}
+        count={0}
+        emptyText="No open orders"
+      />
+    );
+
+    // "No open orders" is a claim about their account. We have not looked.
+    expect(screen.queryByText("No open orders")).toBeNull();
+  });
+
+  it("is not an alert - needing a wallet is not a failure", () => {
+    const { container } = render(
+      <ListState
+        isConnected={false}
+        isLoading={false}
+        isError={false}
+        count={0}
+        emptyText="No open orders"
+      />
+    );
+
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("leaves public lists alone when the flag is omitted", () => {
+    // Markets, the order book and recent trades load for everyone. If omitting
+    // the flag started rendering a connect prompt, the front door would ask
+    // every visitor for a wallet before showing them a single price.
+    render(<ListState isLoading isError={false} count={0} emptyText="No markets" />);
+    expect(screen.queryByText(/connect a wallet/i)).toBeNull();
+    expect(document.querySelector(".animate-spin")).toBeTruthy();
+  });
+
+  it("still shows a connected user their loading and failed states", () => {
+    const { rerender } = render(
+      <ListState isConnected isLoading isError={false} count={0} emptyText="No open orders" />
+    );
+    expect(document.querySelector(".animate-spin")).toBeTruthy();
+
+    rerender(
+      <ListState isConnected isLoading={false} isError count={0} emptyText="No open orders" />
+    );
+    expect(screen.getByRole("alert").textContent).toContain("Could not load");
+  });
+});

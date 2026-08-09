@@ -1,0 +1,105 @@
+/**
+ * Render a ticker figure without inventing one.
+ *
+ * WHY THIS EXISTS
+ * A screenshot of /trading/PDEXUSDT showed `Last 0`, `24h 0.00%` and
+ * `24h Volume 0` sitting directly above an order book with live orders in it
+ * and three recent trades. The market was plainly not worthless - the numbers
+ * were simply missing, and `num()` renders a missing number as "0":
+ *
+ *   if (n === undefined || n === null || Number.isNaN(n)) return "0";
+ *
+ * So "we have no ticker for this market" and "this market last traded at zero"
+ * produce identical pixels. The user read the screen as empty, which was the
+ * correct reading of what it said and the wrong description of the backend.
+ *
+ * This is the same defect as source gas rendering as `0` in the bridge fee
+ * panel, and the same rule as rule 3 for lists: NEVER RENDER AN UNKNOWN AS A
+ * VALUE. Zero is a measurement. Absent is not.
+ *
+ * WHAT IS DELIBERATELY NOT DONE HERE
+ * `num()` is left alone. It has call sites where a missing figure genuinely is
+ * zero, and quietly changing all of them from a global helper is how one fix
+ * becomes six regressions. The tickers opt in.
+ *
+ * Import-free, so the distinction is testable without a chart or a provider.
+ */
+
+/**
+ * A plain hyphen, not an em or en dash - both are banned repo-wide, and the
+ * ASCII hyphen also survives a monospace column and a copy-paste into a
+ * spreadsheet, which the typographic dashes do not.
+ */
+export const UNKNOWN_FIGURE = "-";
+
+export type TickerTone = "up" | "down" | "flat" | "unknown";
+
+/**
+ * Absent means: never supplied, or supplied as something that is not a number.
+ *
+ * The GraphQL layer returns numeric fields as strings, and an empty string
+ * parses to NaN rather than throwing - so `""` has to land here, not on zero.
+ */
+export const isAbsent = (v: number | string | null | undefined): boolean => {
+  if (v === undefined || v === null) return true;
+  if (typeof v === "string" && v.trim() === "") return true;
+  const n = typeof v === "string" ? parseFloat(v) : v;
+  return typeof n !== "number" || !Number.isFinite(n);
+};
+
+/**
+ * A price or volume. Returns the hyphen when there is nothing to report, and a
+ * real "0" when zero is the actual measurement - a market with no trades in the
+ * last 24 hours really does have zero volume, and saying so is not a bug.
+ */
+export const tickerNumber = (
+  v: number | string | null | undefined,
+  dp = 4
+): string => {
+  if (isAbsent(v)) return UNKNOWN_FIGURE;
+  const n = typeof v === "string" ? parseFloat(v) : (v as number);
+  return n.toLocaleString("en-US", { maximumFractionDigits: dp });
+};
+
+/**
+ * The 24h change, with the colour that goes with it.
+ *
+ * The tone is returned ALONGSIDE the text on purpose. The call site used to do
+ * this:
+ *
+ *   tone={market?.price_change_percent_num >= 0 ? "up" : "down"}
+ *
+ * and `undefined >= 0` is false, so a market with no ticker data was painted
+ * red - a downward move the app had no evidence for. Colour is an assertion
+ * too, and it needs the same fourth state the text has.
+ */
+export const tickerChange = (
+  v: number | string | null | undefined
+): { text: string; tone: TickerTone } => {
+  if (isAbsent(v)) return { text: UNKNOWN_FIGURE, tone: "unknown" };
+  const n = typeof v === "string" ? parseFloat(v) : (v as number);
+  // Exactly flat is its own tone: green on a 0.00% move implies a rise that did
+  // not happen, and the neutral colour reads as "unchanged", which is true.
+  const tone: TickerTone = n > 0 ? "up" : n < 0 ? "down" : "flat";
+  return { text: `${n > 0 ? "+" : ""}${n.toFixed(2)}%`, tone };
+};
+
+/**
+ * Whether the market bar as a whole has anything to say.
+ *
+ * Used to show one honest line rather than three hyphens in a row - three
+ * blanks side by side look like a broken layout, whereas a single sentence
+ * looks like an answer.
+ */
+export const hasTickerData = (market: {
+  last?: number | string | null;
+  volume?: number | string | null;
+  price_change_percent_num?: number | string | null;
+} | null | undefined): boolean => {
+  if (!market) return false;
+  return (
+    !isAbsent(market.last) ||
+    !isAbsent(market.volume) ||
+    !isAbsent(market.price_change_percent_num)
+  );
+};

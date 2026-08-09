@@ -8,9 +8,10 @@ import {
 import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
-import { Card, Tabs, Spinner } from "@/ui";
+import { Card, Tabs } from "@/ui";
 import { num } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
+import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
 
@@ -26,7 +27,7 @@ export function History() {
   const [tab, setTab] = useState("open");
   return (
     <Page>
-      <PageTitle title="Activity" subtitle="Your orders, trades and transfers — newest first" />
+      <PageTitle title="Activity" subtitle="Your orders, trades and transfers - newest first" />
       <ConnectGate label="Connect to view your transactions">
         <Card className="overflow-hidden">
           <div className="px-3 py-2 border-b border-border">
@@ -58,12 +59,17 @@ function HeadRow({ items, grid }: { items: string[]; grid: string }) {
 }
 
 function OpenOrders() {
+  const connected = useIsConnected();
   const { openOrders, isLoading, isError } = useOpenOrders(undefined as any);
   // Was `isLoading -> Loader; !length -> Empty`, with no failure branch at all.
   // Because these hooks use initialData: [], a failed read reached this code as
   // an empty array and rendered "No open orders" to someone who had some.
   const state = (
     <ListState
+      // Account-scoped. Without this the panel spins forever for a
+      // signed-out visitor: the hook reports itself as loading whenever it
+      // cannot fetch, and with no account it can never fetch.
+      isConnected={connected}
       isLoading={isLoading}
       isError={isError}
       count={openOrders?.length ?? 0}
@@ -97,11 +103,16 @@ function OpenOrders() {
 }
 
 function OrderHistory() {
-  // rowsPerPage is a required argument — the previous `useOrderHistory() as any`
+  // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
+  const connected = useIsConnected();
   const { orderHistory, isLoading, isError } = useOrderHistory(DEFAULT_BATCH_LIMIT);
   const state = (
     <ListState
+      // Account-scoped. Without this the panel spins forever for a
+      // signed-out visitor: the hook reports itself as loading whenever it
+      // cannot fetch, and with no account it can never fetch.
+      isConnected={connected}
       isLoading={isLoading}
       isError={isError}
       count={orderHistory?.length ?? 0}
@@ -127,9 +138,14 @@ function OrderHistory() {
 }
 
 function TradeHistory() {
+  const connected = useIsConnected();
   const { trades, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
   const state = (
     <ListState
+      // Account-scoped. Without this the panel spins forever for a
+      // signed-out visitor: the hook reports itself as loading whenever it
+      // cannot fetch, and with no account it can never fetch.
+      isConnected={connected}
       isLoading={isLoading}
       isError={isError}
       count={trades?.length ?? 0}
@@ -154,9 +170,14 @@ function TradeHistory() {
 }
 
 function Deposits() {
+  const connected = useIsConnected();
   const { deposits, loading, isDepositError } = useTransactions();
   const state = (
     <ListState
+      // Account-scoped. Without this the panel spins forever for a
+      // signed-out visitor: the hook reports itself as loading whenever it
+      // cannot fetch, and with no account it can never fetch.
+      isConnected={connected}
       isLoading={loading}
       isError={isDepositError}
       count={deposits?.length ?? 0}
@@ -167,9 +188,14 @@ function Deposits() {
   return <TxList items={deposits} />;
 }
 function Withdrawals() {
+  const connected = useIsConnected();
   const { allWithdrawals, loading, isWithdrawError } = useTransactions();
   const state = (
     <ListState
+      // Account-scoped. Without this the panel spins forever for a
+      // signed-out visitor: the hook reports itself as loading whenever it
+      // cannot fetch, and with no account it can never fetch.
+      isConnected={connected}
       isLoading={loading}
       isError={isWithdrawError}
       count={allWithdrawals?.length ?? 0}
@@ -188,7 +214,7 @@ function TxList({ items }: { items: any[] }) {
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span>{t.asset?.ticker ?? t.asset ?? t.ticker}</span>
           <span className="text-right mono">{num(t.amount)}</span>
-          <span className="text-right text-muted">{t.status ?? "—"}</span>
+          <span className="text-right text-muted">{t.status ?? "-"}</span>
         </div>
       ))}
     </Table>

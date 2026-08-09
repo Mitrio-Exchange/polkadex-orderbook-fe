@@ -4,7 +4,7 @@ import { BRAND } from "@/config/brand";
 /**
  * Brand mark + wordmark.
  *
- * The mark is an ascending "market depth" motif (three rounded bars) — built
+ * The mark is an ascending "market depth" motif (three rounded bars) - built
  * from plain rects, recolors with the brand --accent token, and works on any
  * dark/light surface. Replaces the old gradient placeholder square.
  *

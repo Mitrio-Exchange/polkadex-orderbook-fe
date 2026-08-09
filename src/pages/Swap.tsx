@@ -9,7 +9,7 @@ import { num } from "@/lib/format";
 
 /**
  * New "Buy / Swap PDEX" onboarding entry point (feedback #4). Sources assets cross-chain
- * via Hyperbridge. Quote is illustrative here — wire to the routing/quote API when ready.
+ * via Hyperbridge. Quote is illustrative here - wire to the routing/quote API when ready.
  */
 const SOURCES: Record<string, { label: string; rate: number; chain: string }> = {
   USDC: { label: "USDC", rate: 2.85, chain: "Ethereum" },
@@ -35,7 +35,7 @@ export function Swap() {
 
   return (
     <Page className="max-w-md">
-      <PageTitle title="Get PDEX" subtitle="Acquire PDEX cross-chain via Hyperbridge — no CEX required" />
+      <PageTitle title="Get PDEX" subtitle="Acquire PDEX cross-chain via Hyperbridge - no CEX required" />
       <Card className="p-5">
         <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-accent-2 bg-accent/10 border border-accent/30 rounded-full px-2.5 py-1 mb-4">
           <RiFlashlightLine className="w-3.5 h-3.5" /> Powered by Hyperbridge

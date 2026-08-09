@@ -25,11 +25,36 @@ Questions 1 and 2 are about breaking that loop.
 
 ## Q1. Can a Polkadex fee ever be paid in something other than PDEX?
 
-We found a flag called `payWithAnotherFee` in the frontend's data layer, which
-suggests `pallet-asset-tx-payment` may be wired up.
-
 **Is paying transaction fees in a non-native asset actually available on
 mainnet? If yes, which assets?**
+
+Some background on why we are asking, because what we found in the frontend
+cuts both ways.
+
+The plumbing for this already exists. A `tokenFeeId` is passed through every
+write the app makes - deposit, withdraw, transfer, adding and removing a proxy
+account - and each one turns it into the `assetId` option that Polkadot.js
+expects for a non-native fee.
+
+**But at the point of signing, that option is commented out. In all six.**
+
+```
+await ext.signAsync(account.address, {
+  signer: account.signer,
+  // assetId,        <- commented out everywhere
+});
+```
+
+There is one exception: `claimWithdraw` does pass it through and is not
+commented out.
+
+We cannot tell from the code why. It looks like someone built it, got to the
+last line, and turned it off - which usually means the chain rejected it. If
+that is what happened, knowing so would save us building around a capability
+that is not there. If it was disabled for some other reason, then uncommenting
+six lines may be the whole feature.
+
+Either way, we would rather ask than guess.
 
 If the answer is yes, the whole problem disappears - a user bridging USDC pays
 their Polkadex fee in USDC and never needs PDEX to get started. This is by far

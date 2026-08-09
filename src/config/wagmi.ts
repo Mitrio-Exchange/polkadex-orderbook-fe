@@ -10,7 +10,7 @@ import { BRAND } from "./brand";
  *
  * Set VITE_WALLETCONNECT_PROJECT_ID (from https://cloud.walletconnect.com) to turn the
  * bridge's on-chain execution ON. Without it, the app still boots normally and the
- * Bridge screen falls back to the config-only preview — nothing throws at module load.
+ * Bridge screen falls back to the config-only preview - nothing throws at module load.
  */
 export const projectId = ((import.meta as unknown as { env: Record<string, string | undefined> })
   .env.VITE_WALLETCONNECT_PROJECT_ID ?? "") as string;

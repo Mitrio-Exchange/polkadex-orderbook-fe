@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  UNKNOWN_FIGURE,
+  hasTickerData,
+  isAbsent,
+  tickerChange,
+  tickerNumber,
+} from "./tickerDisplay";
+
+describe("tickerNumber", () => {
+  // THE BUG, EXACTLY. This is the assertion that would have caught the
+  // screenshot: `num(undefined)` returned "0" and the screen claimed a price.
+  it("does not render a missing price as zero", () => {
+    expect(tickerNumber(undefined)).toBe(UNKNOWN_FIGURE);
+    expect(tickerNumber(null)).toBe(UNKNOWN_FIGURE);
+    expect(tickerNumber(undefined)).not.toBe("0");
+  });
+
+  it("treats an empty string as missing, because the API sends numbers as strings", () => {
+    expect(tickerNumber("")).toBe(UNKNOWN_FIGURE);
+    expect(tickerNumber("   ")).toBe(UNKNOWN_FIGURE);
+    expect(tickerNumber("not-a-number")).toBe(UNKNOWN_FIGURE);
+  });
+
+  it("still reports a real zero as zero", () => {
+    // A market with no trades in 24h has zero volume. That is a measurement,
+    // not a gap, and hiding it behind a hyphen would be the opposite error.
+    expect(tickerNumber(0)).toBe("0");
+    expect(tickerNumber("0")).toBe("0");
+  });
+
+  it("formats numbers and honours the decimal cap", () => {
+    expect(tickerNumber(1234.5678, 2)).toBe("1,234.57");
+    expect(tickerNumber("42.5")).toBe("42.5");
+    expect(tickerNumber(1000000, 0)).toBe("1,000,000");
+  });
+
+  it("rejects infinities rather than printing them", () => {
+    expect(tickerNumber(Infinity)).toBe(UNKNOWN_FIGURE);
+    expect(tickerNumber(-Infinity)).toBe(UNKNOWN_FIGURE);
+  });
+});
+
+describe("tickerChange", () => {
+  it("does not paint an unknown change red", () => {
+    // The old call site was `market?.price_change_percent_num >= 0 ? "up" : "down"`.
+    // `undefined >= 0` is false, so no data was shown as a loss.
+    const { text, tone } = tickerChange(undefined);
+    expect(tone).toBe("unknown");
+    expect(tone).not.toBe("down");
+    expect(text).toBe(UNKNOWN_FIGURE);
+  });
+
+  it("signs and colours a rise", () => {
+    expect(tickerChange(2.5)).toEqual({ text: "+2.50%", tone: "up" });
+  });
+
+  it("signs and colours a fall", () => {
+    expect(tickerChange(-2.5)).toEqual({ text: "-2.50%", tone: "down" });
+  });
+
+  it("calls an exactly flat move flat, not a rise", () => {
+    // Green on 0.00% implies an upward move that did not occur.
+    const { text, tone } = tickerChange(0);
+    expect(text).toBe("0.00%");
+    expect(tone).toBe("flat");
+    expect(tone).not.toBe("up");
+  });
+
+  it("parses string percentages from the API", () => {
+    expect(tickerChange("-1.234")).toEqual({ text: "-1.23%", tone: "down" });
+  });
+});
+
+describe("hasTickerData", () => {
+  it("is false for a market that is entirely absent", () => {
+    expect(hasTickerData(undefined)).toBe(false);
+    expect(hasTickerData(null)).toBe(false);
+  });
+
+  it("is false when every ticker field is missing", () => {
+    // The screenshot's state: the market object exists (its name rendered) but
+    // carries no ticker figures at all.
+    expect(
+      hasTickerData({ last: undefined, volume: "", price_change_percent_num: null })
+    ).toBe(false);
+  });
+
+  it("is true when even one figure is present, including a real zero", () => {
+    expect(hasTickerData({ last: 0 })).toBe(true);
+    expect(hasTickerData({ volume: "12.5" })).toBe(true);
+  });
+});
+
+describe("isAbsent", () => {
+  it("separates missing from zero, which is the whole point", () => {
+    expect(isAbsent(undefined)).toBe(true);
+    expect(isAbsent(0)).toBe(false);
+    expect(isAbsent("0")).toBe(false);
+  });
+});

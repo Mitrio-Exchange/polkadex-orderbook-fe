@@ -32,7 +32,7 @@ function BalancesTable() {
       </div>
       {loading && <div className="flex justify-center py-12"><Spinner /></div>}
       {!loading && rows.length === 0 && (
-        <div className="text-center text-muted py-12 text-sm">No assets yet — deposit to get started.</div>
+        <div className="text-center text-muted py-12 text-sm">No assets yet - deposit to get started.</div>
       )}
       {rows.map((b: any, i: number) => (
         <div key={i} className="grid grid-cols-[2fr_1fr_1fr_1.4fr] gap-2 px-4 py-3.5 items-center border-b border-border/60 text-sm">

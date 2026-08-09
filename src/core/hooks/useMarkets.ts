@@ -26,7 +26,7 @@ export function useMarkets(market?: string) {
   });
 
   const router = useRouter();
-  const { markets: data, isReady } = useOrderbookService();
+  const { markets: data, isReady, isError } = useOrderbookService();
   const { favoriteMarkets, onUserFavoriteMarketPush } = useProfile();
   const { tickers: allMarketTickers, tickerLoading } = useTickers(market);
 
@@ -193,7 +193,11 @@ export function useMarkets(market?: string) {
     id: currentMarket?.id,
 
     list: markets,
-    loading: !isReady,
+    // `&& !isError` matters: without it a failed init stays "loading" forever,
+    // because isReady never flips. That is the bug this pair of fields exists
+    // to end - see the catch in the orderbook service provider.
+    loading: !isReady && !isError,
+    isError,
     tickerLoading,
   };
 }

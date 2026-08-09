@@ -136,3 +136,30 @@ matters more here than anywhere.
 **The account lifecycle is larger than it looks.** Proxy registration is the
 step the design bundle batches into a single signature; MM has none of it, and
 the chain-side questions (D-1, D-2) have never been answered.
+
+
+## 2026-08-08, evening
+
+Worked from two screenshots rather than the plan, because both showed the app
+telling a user something untrue.
+
+**Done:**
+
+- **E11-S7**, which was carried debt and turned out to be a missing `.catch()`
+  in the provider every market list depends on. Markets now has an honest
+  failure state; so does everything else downstream of it.
+- **E13-S6** ticker figures no longer render an unknown as `0`, or paint it red.
+- **E13-S7** six account-scoped lists no longer spin forever for a signed-out
+  visitor.
+- **E13-S8** the em dash sweep and its guard.
+
+**Found and recorded, not fixed:** the non-native fee-token plumbing is
+connected end to end and commented out at the point of signing, in all six write
+paths. This weakens the evidence behind Q1 to Tejas, so Q1 has been rewritten to
+say what we actually found rather than what the flag implied. See
+`INHERITED-DEBT.md`.
+
+**Still open from the weekend list:** E12-S2 wiring the unlock modal into cancel
+and withdraw, E12-S4 export/import, E12-S9 limit orders, E13-S4 the remaining
+component tests, and E1-S4 the loop itself. The kill-test now has a unit-level
+version in `provider.test.tsx`, but it has still never met a real dead host.

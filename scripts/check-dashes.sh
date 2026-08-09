@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Standing rule: no em dashes and no en dashes, anywhere in the repo.
+#
+# WHY A GUARD AND NOT JUST A SWEEP
+# The repo was swept clean once (112 of them, inherited from the design
+# prototype and from my own writing). A sweep fixes today; every paste from a
+# word processor, a design doc or a chat transcript brings them back, and they
+# are invisible in review because they look almost exactly like a hyphen.
+#
+# Plain ASCII hyphens also survive a monospace column, a grep, a CSV export and
+# a terminal with a narrow font, which the typographic dashes do not.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+# Tracked files only: node_modules and build output are not ours to police.
+#
+# design/ IS EXCLUDED ON PURPOSE. Every one of the 240-odd dashes in there sits
+# inside a design-tool export - .dc.html files and the CLAUDE.md notes shipped
+# alongside them. Those are a record of what was handed over, not prose we
+# wrote, and editing them would quietly diverge the archive from the artefact it
+# is meant to preserve. The rule governs what we author.
+mapfile -t files < <(git ls-files 'src/*' 'docs/*' 'scripts/*' '*.md' '*.html' 2>/dev/null | grep -v '^design/' || true)
+
+if [ ${#files[@]} -eq 0 ]; then
+  echo "check-dashes: no tracked files to scan"
+  exit 0
+fi
+
+# U+2014 EM DASH, U+2013 EN DASH. Listed by codepoint in the comment so this
+# file stays greppable even by itself.
+hits=$(grep -n $'—\|–' ${files[@]+"${files[@]}"} 2>/dev/null || true)
+
+if [ -n "$hits" ]; then
+  echo "check-dashes: FAIL - em or en dashes found. Use a plain hyphen."
+  echo "$hits" | sed 's/^/  /'
+  exit 1
+fi
+
+echo "check-dashes: OK - no em or en dashes"

@@ -199,6 +199,9 @@ class EngineOperations implements OrderbookOperationStrategy {
     asset,
     tokenFeeId,
   }: DepositArgs): Promise<SubmittableExtrinsic<"promise">> {
+    // DEAD: computed, then commented out at the signAsync below. Non-native fee
+    // payment is plumbed through every write path and disabled at the last
+    // line. See docs/INHERITED-DEBT.md, "Fee-token payment is wired and off".
     const assetId =
       tokenFeeId && tokenFeeId !== "PDEX" ? { assetId: tokenFeeId } : {};
     // `amount` is in human units and may be a JS float carrying binary noise
@@ -230,6 +233,9 @@ class EngineOperations implements OrderbookOperationStrategy {
     api,
     tokenFeeId,
   }: RemoveAccountArgs): Promise<SubmittableExtrinsic<"promise">> {
+    // DEAD: computed, then commented out at the signAsync below. Non-native fee
+    // payment is plumbed through every write path and disabled at the last
+    // line. See docs/INHERITED-DEBT.md, "Fee-token payment is wired and off".
     const assetId =
       tokenFeeId && tokenFeeId !== "PDEX" ? { assetId: tokenFeeId } : {};
     const ext = api.tx.ocex.removeProxyAccount(proxyAddress);
@@ -248,6 +254,9 @@ class EngineOperations implements OrderbookOperationStrategy {
     tokenFeeId,
     firstAccount,
   }: CreateProxyAcccountArgs): Promise<SubmittableExtrinsic<"promise">> {
+    // DEAD: computed, then commented out at the signAsync below. Non-native fee
+    // payment is plumbed through every write path and disabled at the last
+    // line. See docs/INHERITED-DEBT.md, "Fee-token payment is wired and off".
     const assetId =
       tokenFeeId && tokenFeeId !== "PDEX" ? { assetId: tokenFeeId } : {};
     let ext: SubmittableExtrinsic<"promise", ISubmittableResult>;
@@ -271,6 +280,9 @@ class EngineOperations implements OrderbookOperationStrategy {
     address,
     tokenFeeId,
   }: ClaimRewardArgs): Promise<void> {
+    // DEAD: computed, then commented out at the signAsync below. Non-native fee
+    // payment is plumbed through every write path and disabled at the last
+    // line. See docs/INHERITED-DEBT.md, "Fee-token payment is wired and off".
     const assetId =
       tokenFeeId && tokenFeeId !== "PDEX" ? { assetId: tokenFeeId } : {};
 
@@ -293,6 +305,9 @@ class EngineOperations implements OrderbookOperationStrategy {
     dest,
     tokenFeeId,
   }: TransferArgs): Promise<SubmittableExtrinsic<"promise">> {
+    // DEAD: computed, then commented out at the signAsync below. Non-native fee
+    // payment is plumbed through every write path and disabled at the last
+    // line. See docs/INHERITED-DEBT.md, "Fee-token payment is wired and off".
     const assetId =
       tokenFeeId && tokenFeeId !== "PDEX" ? { assetId: tokenFeeId } : {};
 
@@ -314,6 +329,9 @@ class EngineOperations implements OrderbookOperationStrategy {
     sid,
     tokenFeeId,
   }: ClaimWithdrawArgs): Promise<SubmittableExtrinsic<"promise">> {
+    // DEAD: computed, then commented out at the signAsync below. Non-native fee
+    // payment is plumbed through every write path and disabled at the last
+    // line. See docs/INHERITED-DEBT.md, "Fee-token payment is wired and off".
     const assetId =
       tokenFeeId && tokenFeeId !== "PDEX" ? { assetId: tokenFeeId } : {};
 

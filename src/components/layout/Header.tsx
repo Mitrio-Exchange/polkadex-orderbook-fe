@@ -14,6 +14,7 @@ import { useConnectWalletProvider } from "@orderbook/core/providers/user/connect
 import { Button, cn } from "@/ui";
 import { BRAND } from "@/config/brand";
 import { trunc } from "@/lib/format";
+import { useIsConnected } from "@/lib/account/useIsConnected";
 import { Logo } from "./Logo";
 
 // No "Home" entry. "/" redirects to /markets (AD-15), so a Home link is a
@@ -32,7 +33,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   const { selectedAddresses } = useProfile();
   const { onLogout } = useConnectWalletProvider();
   const [menu, setMenu] = useState(false);
-  const connected = !!selectedAddresses?.mainAddress;
+  const connected = useIsConnected();
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 h-14 border-b border-border bg-bg">

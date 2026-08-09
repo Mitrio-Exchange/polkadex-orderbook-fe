@@ -24,14 +24,33 @@ export function ListState({
   count,
   emptyText,
   className,
+  isConnected,
 }: {
   isLoading: boolean;
   isError: boolean;
   count: number;
   emptyText: string;
   className?: string;
+  /**
+   * Pass `false` for lists that only exist once a wallet is attached.
+   *
+   * Omit it entirely for public lists (markets, order book, recent trades) -
+   * those load for everyone and must not start asking people to connect.
+   */
+  isConnected?: boolean;
 }) {
-  const state = resolveListState({ isLoading, isError, count });
+  const state = resolveListState({ isLoading, isError, count, isConnected });
+
+  // Checked before the spinner, because the hooks that back these lists report
+  // themselves as loading when they cannot fetch at all. Rendering a spinner
+  // there promises data that is not on its way.
+  if (state === "disconnected") {
+    return (
+      <div className={`${className ?? "text-center py-14 text-sm"} text-muted`}>
+        {listStateMessage(state, emptyText)}
+      </div>
+    );
+  }
 
   if (state === "ready") return null;
 

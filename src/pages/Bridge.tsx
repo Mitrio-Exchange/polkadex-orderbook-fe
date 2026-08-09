@@ -26,13 +26,13 @@ import { transferTokens } from "@/lib/hyperbridge/ethereumToSubstrate";
 import { transferSubstrateToEvm } from "@/lib/hyperbridge/substrateToEthereum";
 
 /**
- * Cross-chain bridge powered by Hyperbridge (ISMP) — NOT Thea/XCM.
+ * Cross-chain bridge powered by Hyperbridge (ISMP) - NOT Thea/XCM.
  *
  * Driven by the REAL vendored config (`src/config/bridge.ts`). One <BridgeForm> backs
  * two screens, gated by VITE_WALLETCONNECT_PROJECT_ID:
  *  • Staged (default): config-only preview; no wallet stack; submit/connect are stubs.
  *  • Live: wagmi + Web3Modal + BridgeProvider. Real EVM connect, live selected-asset
- *    balance, and on-chain submit — deposit via transferTokens(), withdraw via
+ *    balance, and on-chain submit - deposit via transferTokens(), withdraw via
  *    transferSubstrateToEvm(). The form is controlled and drives the provider's
  *    direction/asset/amount so balances track the selection.
  */
@@ -125,7 +125,7 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
             <Select value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
               {TOKENS.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {display(t.ticker)} — {t.name}
+                  {display(t.ticker)} - {t.name}
                 </option>
               ))}
             </Select>
@@ -186,7 +186,7 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
 
           <p className="text-xs text-muted flex gap-2">
             <RiInformationLine className="w-4 h-4 shrink-0" />
-            Funds reflect in your {isDeposit ? "Polkadex balance" : "funding wallet"} in 2–3 mins
+            Funds reflect in your {isDeposit ? "Polkadex balance" : "funding wallet"} in 2-3 mins
             after source-chain finality.
           </p>
         </Card>
@@ -209,7 +209,7 @@ function BridgeStaged() {
       }}
       onSubmit={(amt, token, isDeposit) =>
         toast.info(
-          `${isDeposit ? "Bridging" : "Withdrawing"} ${amt} ${display(token.ticker)} via Hyperbridge — enable execution to sign.`,
+          `${isDeposit ? "Bridging" : "Withdrawing"} ${amt} ${display(token.ticker)} via Hyperbridge - enable execution to sign.`,
         )
       }
     />
@@ -272,7 +272,7 @@ function BridgeLiveInner() {
           walletClient,
           address: evmAddress,
         });
-        toast.success("Deposit submitted — funds reflect in 2–3 mins");
+        toast.success("Deposit submitted - funds reflect in 2-3 mins");
       } else {
         await transferSubstrateToEvm({
           amount: amt,
@@ -281,7 +281,7 @@ function BridgeLiveInner() {
           decimals: token.decimals,
           assetId: token.chains.polkadex?.assetId ? Number(token.chains.polkadex.assetId) : undefined,
         });
-        toast.success("Withdrawal submitted — funds reflect in 2–3 mins");
+        toast.success("Withdrawal submitted - funds reflect in 2-3 mins");
       }
     } catch (e) {
       toast.error("Bridge transfer failed", {

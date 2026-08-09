@@ -19,7 +19,7 @@ export function Transfer() {
           <div className="flex gap-3 text-sm text-muted bg-surface-2 border border-border rounded-xl p-4">
             <RiInformationLine className="w-5 h-5 shrink-0 text-accent-2" />
             <span>
-              Deposits now land directly in your tradable balance — you no longer need a
+              Deposits now land directly in your tradable balance - you no longer need a
               separate transfer step before trading. Use the actions below for explicit moves.
             </span>
           </div>

@@ -18,16 +18,16 @@ export function Rewards() {
           <Card className="p-5">
             <RiCoinLine className="w-6 h-6 text-accent-2 mb-3" />
             <div className="text-sm text-muted">Your rewards</div>
-            <div className="text-2xl font-bold mt-1 mono">— PDEX</div>
+            <div className="text-2xl font-bold mt-1 mono">- PDEX</div>
           </Card>
           <Card className="p-5">
             <RiTrophyLine className="w-6 h-6 text-accent-2 mb-3" />
             <div className="text-sm text-muted">Leaderboard rank</div>
-            <div className="text-2xl font-bold mt-1">—</div>
+            <div className="text-2xl font-bold mt-1">-</div>
           </Card>
           <Card className="p-5">
             <div className="text-sm text-muted">Current epoch</div>
-            <div className="text-2xl font-bold mt-1">—</div>
+            <div className="text-2xl font-bold mt-1">-</div>
           </Card>
         </div>
       ) : (

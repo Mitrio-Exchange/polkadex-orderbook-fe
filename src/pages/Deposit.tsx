@@ -15,7 +15,7 @@ export function Deposit() {
   const initial = location.pathname.includes("withdraw") ? "withdraw" : "deposit";
   return (
     <Page className="max-w-xl">
-      <PageTitle title="Add money" subtitle="Top up your tradable balance — add or withdraw any time" />
+      <PageTitle title="Add money" subtitle="Top up your tradable balance - add or withdraw any time" />
       <ConnectGate label="Connect to deposit funds">
         <DepositCard initial={initial} />
       </ConnectGate>
@@ -111,7 +111,7 @@ function DepositCard({ initial }: { initial: string }) {
           Send Polkadex-network assets to your address below, then deposit them above.
         </p>
         <div className="flex items-center gap-2 bg-surface-2 border border-border rounded-xl px-3 py-3">
-          <span className="mono text-xs flex-1 break-all">{selectedAddresses?.mainAddress || "—"}</span>
+          <span className="mono text-xs flex-1 break-all">{selectedAddresses?.mainAddress || "-"}</span>
           <button
             className="text-muted hover:text-text"
             onClick={async () =>

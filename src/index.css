@@ -13,7 +13,7 @@
 @tailwind utilities;
 
 :root {
-  /* functional layer — unchanged (trading convention, not brand) */
+  /* functional layer - unchanged (trading convention, not brand) */
   --bg: #0b0c0f;
   --surface: #15171c;
   --surface-2: #1c1f26;

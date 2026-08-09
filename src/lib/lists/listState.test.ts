@@ -76,3 +76,48 @@ describe("listStateMessage", () => {
     expect(listStateMessage("ready", "x")).toBeNull();
   });
 });
+
+describe("disconnected", () => {
+  // Found in a screenshot of the trade screen: Open Orders spun forever with no
+  // wallet connected. `useOpenOrders` returns
+  // `isLoading: !shouldFetchOpenOrders || isLoading || isFetching`, so a
+  // disconnected user is loading by definition, permanently.
+  it("beats loading, so a disconnected panel stops spinning", () => {
+    expect(
+      resolveListState({ isLoading: true, isError: false, count: 0, isConnected: false })
+    ).toBe("disconnected");
+  });
+
+  it("beats failure and emptiness too", () => {
+    expect(
+      resolveListState({ isLoading: false, isError: true, count: 0, isConnected: false })
+    ).toBe("disconnected");
+    expect(
+      resolveListState({ isLoading: false, isError: false, count: 0, isConnected: false })
+    ).toBe("disconnected");
+  });
+
+  it("leaves the six existing call sites untouched when the flag is omitted", () => {
+    // The field is optional on purpose. Omitting it must behave exactly as
+    // before, or adding a state to a shared rule silently rewrites five lists.
+    expect(resolveListState({ isLoading: true, isError: false, count: 0 })).toBe("loading");
+    expect(resolveListState({ isLoading: false, isError: true, count: 0 })).toBe("failed");
+    expect(resolveListState({ isLoading: false, isError: false, count: 0 })).toBe("empty");
+    expect(resolveListState({ isLoading: false, isError: false, count: 3 })).toBe("ready");
+  });
+
+  it("is inert for a connected user", () => {
+    expect(
+      resolveListState({ isLoading: true, isError: false, count: 0, isConnected: true })
+    ).toBe("loading");
+    expect(
+      resolveListState({ isLoading: false, isError: false, count: 2, isConnected: true })
+    ).toBe("ready");
+  });
+
+  it("states the precondition instead of claiming the list is empty", () => {
+    const msg = listStateMessage("disconnected", "No open orders");
+    expect(msg).toBe("Connect a wallet to see this.");
+    expect(msg).not.toContain("No open orders");
+  });
+});

@@ -2,7 +2,7 @@ import { Modal, Segmented, Select } from "@/ui";
 import { useTheme, useUpDown } from "@/lib/theme";
 
 /**
- * In-app settings — moved here (post-connect) instead of cluttering the top-level menu.
+ * In-app settings - moved here (post-connect) instead of cluttering the top-level menu.
  * Unlike the old static block, these controls are wired and take effect immediately.
  */
 export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {

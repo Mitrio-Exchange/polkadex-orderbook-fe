@@ -117,7 +117,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted -mt-1 mb-1">
-          Connect a Polkadot wallet. We set up your trading account automatically — no
+          Connect a Polkadot wallet. We set up your trading account automatically - no
           seed phrases or extra steps.
         </p>
         {extensions.length === 0 && (

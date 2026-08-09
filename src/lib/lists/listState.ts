@@ -18,19 +18,46 @@
  * Import-free so it is trivially testable without React or a query client.
  */
 
-export type ListState = "loading" | "failed" | "empty" | "ready";
+export type ListState =
+  | "loading"
+  | "failed"
+  | "empty"
+  | "ready"
+  /**
+   * The list cannot exist yet, because the thing it belongs to does not.
+   *
+   * Added after a screenshot showed Open Orders spinning forever on a
+   * disconnected trade screen. `useOpenOrders` reports
+   * `isLoading: !shouldFetchOpenOrders || ...`, so with no account it is
+   * permanently loading - and the UI dutifully waited for a list that was never
+   * going to arrive.
+   *
+   * "Not applicable" is not "loading". A spinner promises something is coming.
+   */
+  | "disconnected";
 
 export type ListStateInput = {
   isLoading: boolean;
   isError: boolean;
   count: number;
+  /**
+   * Optional so the six existing call sites keep their exact behaviour.
+   * Passing `false` is what turns an eternal spinner into an answer.
+   */
+  isConnected?: boolean;
 };
 
 export const resolveListState = ({
   isLoading,
   isError,
   count,
+  isConnected,
 }: ListStateInput): ListState => {
+  // FIRST, before loading. A disconnected user is not waiting - there is
+  // nothing on its way. Checking this after `isLoading` would keep the spinner,
+  // because hooks that cannot fetch report themselves as perpetually loading.
+  if (isConnected === false) return "disconnected";
+
   // Loading first: a query that is still in flight has neither succeeded nor
   // failed, and showing an error mid-refetch makes a working app look broken.
   if (isLoading) return "loading";
@@ -59,6 +86,9 @@ export const listStateMessage = (
   emptyText: string
 ): string | null => {
   switch (state) {
+    case "disconnected":
+      // Not an error and not an emptiness claim - a precondition, stated.
+      return "Connect a wallet to see this.";
     case "failed":
       return "Could not load. Check your connection and try again.";
     case "empty":

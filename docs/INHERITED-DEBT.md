@@ -117,3 +117,51 @@ Two exceptions worth scheduling deliberately, both because they get more
 expensive with every week of new code written against them: **item 1** (before
 the bridge registry) and **item 2** (before anyone writes new modules into a
 directory named after the wrong backend).
+
+
+## Fee-token payment is wired and off
+
+**Found 2026-08-08, while turning on `noUnusedLocals`.** Six identical unused
+locals in `writeStrategy.ts` turned out to be a whole feature that is connected
+end to end and disconnected at the final line.
+
+`tokenFeeId` is threaded through every write path in the data layer - deposit,
+withdraw, transfer, add-proxy, remove-proxy. Each strategy turns it into an
+`assetId` option, and then:
+
+```ts
+const assetId =
+  tokenFeeId && tokenFeeId !== "PDEX" ? { assetId: tokenFeeId } : {};
+...
+const signedExt = await ext.signAsync(account.address, {
+  signer: account.signer,
+  // assetId,        <- commented out, in all six
+});
+```
+
+So every extrinsic pays its fee in PDEX no matter what is passed in.
+
+**One exception.** `signAndSendExtrinsic` takes a sixth `asset` argument and
+does apply it, and exactly one caller supplies it: `claimWithdraw` in
+`withdrawsProvider`. That path can pay a fee in a non-native asset. Nothing
+else can.
+
+**And nothing in MM ever sets `tokenFeeId` anyway.** There is no fee-token
+chooser in the UI, so even the live path always receives `undefined`.
+
+### Why this matters more than a dead local
+
+It changes what we can claim about the gas deadlock (D-7). The evidence for
+`pallet-asset-tx-payment` being available was "there is a `payWithAnotherFee`
+flag in the data layer" - and that is weaker than it sounded. Someone wired
+this up, reached the point of signing, and commented the option out at all six
+sites. That is the shape of something that was tried and rejected by the chain,
+not something nobody got round to.
+
+It is still only circumstantial: a commented line has no commit message
+attached to it here. But we should ask Tejas rather than assume the flag proves
+the pallet is live, and we should not design the auto-swap (E12-S16) on the
+assumption that it is.
+
+**Do not delete the plumbing.** If Q1 comes back yes, uncommenting six lines is
+the entire implementation.

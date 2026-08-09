@@ -14,35 +14,35 @@ the integration lab throughout.
 *As a developer I can build, test, and deploy MM reproducibly.*
 
 - **E0-S1** Re-initialise git (rename detached it), first commit of current
-  tree, push to renamed remote. — S
+  tree, push to renamed remote. - S
   AC: `git log` works; remote matches the renamed repo.
 - **E0-S2** Recreate `wrangler.toml` (missing; deploy script dangles): staging
-  route, SPA fallback, asset caching. — S
+  route, SPA fallback, asset caching. - S
   AC: `yarn deploy` publishes to a workers.dev URL.
 - **E0-S3** Test harness: jest (core/format) + vitest (lib/features) + `tsc`
-  in one `yarn test`; CI script. — M
+  in one `yarn test`; CI script. - M
   AC: all three run green locally on a clean checkout.
 - **E0-S4** Env module + define-allowlist check + credential-string scan in
-  build; reference file `../mitra-markets.env.testnet` created. — M
+  build; reference file `../mitra-markets.env.testnet` created. - M
   AC: build fails on undeclared env key; fails on planted key-shaped string
   (self-test like OFE's).
-- **E0-S5** Sentry wiring, env `mm-dev`/`mm-staging` separated. — S
+- **E0-S5** Sentry wiring, env `mm-dev`/`mm-staging` separated. - S
 
 ## E1 - Core re-sync (Phase 0 - blocks everything trading-shaped)
 *As a user my orders and balances reflect the real backend.*
 
 - **E1-S1** `scripts/sync-core.sh` + `core-patches/` + drift guard
-  (`check-core-drift.sh`). — M
+  (`check-core-drift.sh`). - M
   AC: script re-vendors OFE core+format; drift guard fails on a planted edit;
   patch allowlist documented.
 - **E1-S2** Execute the sync; remove Amplify deps; fix compile fallout under
-  React 18/Vite. — L
+  React 18/Vite. - L
   AC: `tsc` clean; synced core test suites (53 + 25) pass inside MM.
 - **E1-S3** Port `rpcTransport` (+tests) and bridge fee flags; wire MM's
-  bridge lib to them. — S
+  bridge lib to them. - S
 - **E1-S4** Smoke the loop on testnet, known-good pairs: connect → see
   balances → place limit order (PDEX-2) → appears in open orders →
-  cancel. — M
+  cancel. - M
   AC: the full loop works in `vite dev` with zero console errors; failed read
   shows "couldn't load", not empty (kill-test by pointing at a dead URL).
 
@@ -50,52 +50,52 @@ the integration lab throughout.
 *As a P3/P2 user the Pro terminal is complete; as any user data is live.*
 
 - **E2-S1** Chart on the UDF datafeed gateway (poll scaling + 429 backoff
-  from OFE GraphV2; lightweight-charts stays). — L
+  from OFE GraphV2; lightweight-charts stays). - L
 - **E2-S2** Orderbook + recent trades live via subscriptions; seqNum ordering
-  respected. — M
+  respected. - M
 - **E2-S3** Open orders / order history / trade history with
-  `empty|disconnected|failed` states (port `listState` + copy). — M
-- **E2-S4** Cancel one / cancel all with verbatim engine errors. — S
+  `empty|disconnected|failed` states (port `listState` + copy). - M
+- **E2-S4** Cancel one / cancel all with verbatim engine errors. - S
 - **E2-S5** Markets page: search, favourites (localStorage), volume/change
-  columns fed by tickers. — M
+  columns fed by tickers. - M
 - **E2-S6** Order validation vs market config incl. the unusable-config case
   ("this market is misconfigured - not you"; OFE lesson from
-  `qty_step_size=100` WETH). — M
+  `qty_step_size=100` WETH). - M
 
 ## E3 - One-signature onboarding ⭐ (design: Account Flow, Phase 1)
 *As a CEX migrant I connect and can trade after one signature.*
 
 - **E3-S0** ❗ Chain findings first: cost & feasibility of
   register-proxy+gas-seed in one `utility.batchAll`; is registration fee-less;
-  D-2 answer with Tejas. — M, **blocks S2**
+  D-2 answer with Tejas. - M, **blocks S2**
 - **E3-S1** Onboarding state machine (resumable, idempotent; localStorage;
-  chain-state re-inspection on load) + tests for every resume path. — L
+  chain-state re-inspection on load) + tests for every resume path. - L
 - **E3-S2** Connect UI per design: extension detect, account pick, single
   explicit consent screen (plain-language explanation of the proxy), progress
-  ("setting up your trading account"), done. — L
+  ("setting up your trading account"), done. - L
   AC: fresh wallet → trading-capable in ≤4 actions, exactly 1 signature
   (testnet, faucet-seeded); refresh mid-flow resumes correctly.
 - **E3-S3** Trading-key encryption + password modal + unlock flow (port
-  `tryUnlockTradeAccount` pattern). — M
+  `tryUnlockTradeAccount` pattern). - M
 - **E3-S4** Advanced section: export key, view both addresses, manual
-  transfer, revoke proxy. — M
+  transfer, revoke proxy. - M
   AC: revoke works end-to-end; after revoke, orders fail with a clear message.
 
 ## E4 - One-balance model ⭐ (design: Account Flow, Phases 2-3)
 *As a CEX migrant I see one balance and never perform an account transfer.*
 
 - **E4-S1** `balance/selectors` (UnifiedBalance: total, availableFor,
-  settling) + tests incl. dust/float edges. — M
+  settling) + tests incl. dust/float edges. - M
 - **E4-S2** `hopOrchestrator` state machine reusing `computeCoverableShortfall`
-  et al.; consent step feature-flagged pending D-1. — L
+  et al.; consent step feature-flagged pending D-1. - L
 - **E4-S3** Balance UI: one number everywhere; "settling" chip with honest
-  ETA; Advanced shows the raw split. — M
+  ETA; Advanced shows the raw split. - M
 - **E4-S4** Wire order placement to the orchestrator (auto-hop before
-  insufficient-balance can ever show). — M
+  insufficient-balance can ever show). - M
   AC: with 0 trading / 100 funding, placing a 20 USDT order succeeds with at
   most one inline confirm and zero navigation.
 - **E4-S5** Bridge-out path through the orchestrator (OFE auto-move parity,
-  MM copy). — M
+  MM copy). - M
 
 ## E5 - Add money ⭐ + auto-gas + multi-chain registry
 *As a CEX migrant I deposit from any Hyperbridge chain and it lands tradable
@@ -103,64 +103,64 @@ with gas handled.*
 
 - **E5-S1** **Bridge chain/route/token registry** (ARCH-LL §5): typed
   registry + per-env JSON, replaces the hardcoded Sepolia route; all call
-  sites and selectors read it; per-chain RPC failover lists (free-first). — L
+  sites and selectors read it; per-chain RPC failover lists (free-first). - L
   AC: adding a chain is a JSON-only change proven by adding a second testnet
   route; planted bad registry entries fail validation with named errors.
 - **E5-S2** Bridge-in on synced lib: chain selector (grouped EVM/Polkadot),
-  ETH display-name for WETH, per-route fees shown, settling state into E4. — L
+  ETH display-name for WETH, per-route fees shown, settling state into E4. - L
 - **E5-S3** Substrate-source deposits (Polkadot-ecosystem chains via
   Hyperbridge - wallet role: Polkadot.js-family extension as funding
-  source). — L
+  source). - L
 - **E5-S4** Auto-swap 1.5 PDEX on arrival + reassurance copy + liquidity-fail
-  fallback (D-4). — M
+  fallback (D-4). - M
 - **E5-S5** Dev-only funding utility against the integration backend
-  (faucet client; excluded from production builds by env flag). — S
+  (faucet client; excluded from production builds by env flag). - S
 - **E5-S6** Withdraw / ready-to-claim surfaced inside activity + balance
-  settling (no orphaned claim page). — M
+  settling (no orphaned claim page). - M
 
 ## E6 - Simple trade + activity ⭐
 *As a CEX migrant I buy/sell with an amount and read my history in sentences.*
 
 - **E6-S1** SimpleTrade: amount-only market order, quote preview
-  (orderbook-derived est. fill), zero popups; Simple↔Pro toggle persisted. — L
-- **E6-S2** Activity feed: mapper (tested) + day grouping + CSV export. — M
+  (orderbook-derived est. fill), zero popups; Simple↔Pro toggle persisted. - L
+- **E6-S2** Activity feed: mapper (tested) + day grouping + CSV export. - M
 - **E6-S3** Notifications: fills/cancels/deposits via subscriptions → sonner
-  toasts + inbox list. — M
+  toasts + inbox list. - M
 
 ## E7 - Brand, kit, polish
 - **E7-S1** Mitra tokens from brand guide (rename Mitra Markets→Mitra Markets
-  everywhere incl. package name); functional colors untouched. — M
-- **E7-S2** Component kit build-out (~15 primitives) + replace ad-hoc UI. — L
+  everywhere incl. package name); functional colors untouched. - M
+- **E7-S2** Component kit build-out (~15 primitives) + replace ad-hoc UI. - L
 - **E7-S3** Landing page (pre-rendered), nav audit - no dead links (design
-  principle; Header currently has one route). — M
-- **E7-S4** Mobile layouts per `*Mobile.dc.html` mockups. — L
-- **E7-S5** i18n: move all new strings into i18next catalogs. — M
+  principle; Header currently has one route). - M
+- **E7-S4** Mobile layouts per `*Mobile.dc.html` mockups. - L
+- **E7-S5** i18n: move all new strings into i18next catalogs. - M
 
 ## E8 - Compliance & launch readiness (R2 gate)
-- **E8-S1** Legal pages from the five PDFs; footer links. — S
-- **E8-S2** Excluded-jurisdictions gate. — M
+- **E8-S1** Legal pages from the five PDFs; footer links. - S
+- **E8-S2** Excluded-jurisdictions gate. - M
 - **E8-S3** Reown/WalletConnect domain allowlist + metadata for
-  mitra.exchange; Google RPC key referrer update. — S
-- **E8-S4** DNS/routes: staging.mitra.exchange, prod cutover runbook. — M
+  mitra.exchange; Google RPC key referrer update. - S
+- **E8-S4** DNS/routes: staging.mitra.exchange, prod cutover runbook. - M
 - **E8-S5** Perf pass: bundle budget (<1 MB largest chunk; OFE's remixicon
-  lesson - check barrel imports), code-split Pro terminal. — M
+  lesson - check barrel imports), code-split Pro terminal. - M
 
 ## E9 - Mainnet launch gate (S2→S3)
 - **E9-S1** Security review of trading-key handling + any D-1 proxy-scope
-  widening. — L
+  widening. - L
 - **E9-S2** Mainnet env file; mainnet bridge registry (every
   Hyperbridge-supported chain: HFT addresses per token per chain from the
   Hyperbridge team); fee flags on with quoted relayer fee; RPC keys
-  restricted to mitra.exchange domains. — L
+  restricted to mitra.exchange domains. - L
 - **E9-S3** **Pair-registration sanity checker** (D-6): script validating
   every mainnet pair's step/tick/precision/volume params are mutually
   satisfiable vs token decimals BEFORE listing - the testnet P1 made this a
-  launch gate, since there is no public beta to catch it. — M
+  launch gate, since there is no public beta to catch it. - M
 - **E9-S4** Mainnet backend readiness sign-off (D-5): Rust server + engine +
   Hyperbridge mainnet routes live; dress-rehearsal (S2) real-money smoke
-  tests with small amounts, access-gated. — external + M
+  tests with small amounts, access-gated. - external + M
 - **E9-S5** Stealth-to-launch runbook: DNS cutover, access gate removal,
-  Reown/analytics go-live, rollback plan. — M
+  Reown/analytics go-live, rollback plan. - M
 
 ## E13 - Field-reported bugs (2026-08-07)
 
@@ -187,7 +187,7 @@ with gas handled.*
   because every one fed it a string.
 - **E13-S4** Component test coverage for every screen. RTL added; boundary and
   list-state covered. Header, TourCard, ConnectPrompt, CancelOrderButton and the
-  trade screens still to do. — M
+  trade screens still to do. - M
 
 ## E12 - OFE parity gaps (measured 2026-08-07)
 
@@ -205,15 +205,15 @@ layer, so almost everything is present and unreachable.
   *The only item where MM's current state is worse than having no feature: it
   lets a user create an obligation and gives them no way to retract it.*
 - **E12-S2** Trading-account unlock (passcode). Gates cancel, withdraw, export
-  as it does in OFE. — M
+  as it does in OFE. - M
   *Without it a locked account fails writes with no way to unlock.*
-- **E12-S3** Proxy / trading-account management: add, remove, the max-3 rule. — L
+- **E12-S3** Proxy / trading-account management: add, remove, the max-3 rule. - L
   *This is how a user acquires a trading account at all.*
-- **E12-S4** Account export and import - JSON and mnemonic. — M
+- **E12-S4** Account export and import - JSON and mnemonic. - M
   *The custody escape hatch. Non-negotiable for a self-custodial exchange.*
-- **E12-S5** Faucet. — M
+- **E12-S5** Faucet. - M
   *MM develops against testnet; without it there is no way to get funds in-app.*
-- **E12-S6** Chart on the UDF datafeed gateway. — L
+- **E12-S6** Chart on the UDF datafeed gateway. - L
   *Large and visible, but blocks nobody - deliberately after the four above.*
 
 **Significant**
@@ -223,7 +223,7 @@ layer, so almost everything is present and unreachable.
   "you need PDEX to receive tokens and you hold none" case given three states
   and its own prose. See `src/lib/bridge/feeBreakdown.ts`.
 - **E12-S16** ⛔ **LAUNCH GATE.** Auto-swap a slice of an incoming bridge
-  transfer into PDEX for gas. — L, **blocks mainnet launch**
+  transfer into PDEX for gas. - L, **blocks mainnet launch**
 
   *Re-prioritised 2026-08-08 on one fact from Ajeesh: there is no faucet on
   mainnet, only real tokens.* That turns this from a convenience into the
@@ -256,14 +256,14 @@ layer, so almost everything is present and unreachable.
   *Until it ships:* `autoGasEnabled` stays `false` so the app does not promise
   it, and the copy names the real exit - arrive holding PDEX.
 
-- **E12-S7** Notifications centre. — M
-- **E12-S8** Funding-to-trading transfer + ready-to-claim withdrawals. — M
-- **E12-S9** Limit orders (MM has Market only). — M
-- **E12-S10** Order-book click-to-fill, and move-and-trade auto top-up. — M
-- **E12-S11** CSV export on history tabs. — S
-- **E12-S12** Favourites that persist (MM's star is read-only). — S
-- **E12-S13** Rewards claim (`useClaimReward` has no caller). — M
-- **E12-S14** Legal pages, maintenance mode, geoblock page. — M
+- **E12-S7** Notifications centre. - M
+- **E12-S8** Funding-to-trading transfer + ready-to-claim withdrawals. - M
+- **E12-S9** Limit orders (MM has Market only). - M
+- **E12-S10** Order-book click-to-fill, and move-and-trade auto top-up. - M
+- **E12-S11** CSV export on history tabs. - S
+- **E12-S12** Favourites that persist (MM's star is read-only). - S
+- **E12-S13** Rewards claim (`useClaimReward` has no caller). - M
+- **E12-S14** Legal pages, maintenance mode, geoblock page. - M
 
 **Explicitly NOT pursued** (reasons in the parity matrix): marketing landing
 page, cexOnRamp, stop-limit, portfolio fiat valuation, the native-chart toggle,
@@ -281,7 +281,7 @@ gated on nothing, which would greet a user on their four-hundredth visit with no
 way to dismiss it.
 
 - **E11-S1** ✅ DONE 2026-08-07. Tour decision logic (`src/lib/onboarding/tour.ts`)
-  - which step, whether to show, progress - import-free and tested. — S
+  - which step, whether to show, progress - import-free and tested. - S
 - **E11-S2** ✅ DONE 2026-08-07. `TourCard` on the landing page, above the hero.
   Not a modal, dismissal persisted under a versioned key, "Look around first" on
   every step. The connect step opens the wallet modal rather than linking to a
@@ -297,15 +297,15 @@ way to dismiss it.
   markets load spins forever rather than saying so. Note this is NOT the rule-3
   violation the other lists had - it never claims "no markets found" on a
   failure, because `isReady` stays false. An eternal spinner is a milder lie,
-  but it is still one, and Markets is now the front door. — M
+  but it is still one, and Markets is now the front door. - M
 - **E11-S4** Activity in plain language, grouped by day ("Bought 200 PDEX"),
   with Polkadex's status vocabulary so a bridging transfer reads `Processing`
-  rather than a hardcoded `Done`. — M
+  rather than a hardcoded `Done`. - M
 - **E11-S5** First-order confirmation as review → pending → success, not the pro
   terminal's bare toast. Toast is right for a trader's tenth order that day and
-  wrong for anyone's first. — M
+  wrong for anyone's first. - M
 - **E11-S6** Bottom sheets with a drag handle, and back affordances on pushed
-  screens - both from the mobile prototype, both carried to desktop. — M
+  screens - both from the mobile prototype, both carried to desktop. - M
 
 ## E10 - Inherited debt (added 2026-08-07, post-fork)
 
@@ -322,7 +322,7 @@ sprint attached.
 
 - **E10-S1** ✅ DONE 2026-08-07. Removed `process.env` from `src/core` (21 reads, 3 files). Core reads
   an injected config object, passed once at startup; `envKeys.ts` stays the
-  source, this changes who reads it. — M, **Sprint 2**
+  source, this changes who reads it. - M, **Sprint 2**
   AC: zero `process.env` references under `src/core`; `vite.config.ts` no longer
   needs a define per core key; a config change takes effect on restart rather
   than requiring a rebuild.
@@ -330,7 +330,7 @@ sprint attached.
   added first has to be undone here.
 
 - **E10-S2** Rename `utils/orderbookService/appsync/` to `engine/` (15 files).
-  — S, **Sprint 2**
+  - S, **Sprint 2**
   AC: no path or identifier named `appsync`; `tsc` clean; tests pass.
   *Why now:* not cosmetic. That name is why `JSON.parse` on an engine reply
   looked reasonable to whoever wrote it, and that shipped as a defect where
@@ -340,21 +340,21 @@ sprint attached.
 - **E10-S0** ✅ DONE 2026-08-07. Removed `@ts-nocheck` from
   `engine/helpers.ts` and fixed the five errors it hid, one of which was a live
   rule-3 violation (`fetchListFromEngine` returning `undefined` for a null
-  field, which the caller renders as an empty list). — S
+  field, which the caller renders as an empty list). - S
 
 Paid opportunistically, never scheduled:
 
 - **E10-S7** Remove the 9 remaining `@ts-ignore` comments, on contact. Each is
-  a scoped version of the same bet that E10-S0 lost. — S each
+  a scoped version of the same bet that E10-S0 lost. - S each
 
 - **E10-S3** Six files over 400 lines: extract decision logic into pure,
-  import-free modules AS THEY ARE TOUCHED. Refuse to add to them. — L
+  import-free modules AS THEY ARE TOUCHED. Refuse to add to them. - L
 - **E10-S4** 35 `: any` in the forked trees: remove per file on contact. Never
-  add one. — M
+  add one. - M
 - **E10-S5** `next/navigation` shim: have core take navigation as a callback,
-  delete `src/shims/`. — S
+  delete `src/shims/`. - S
 - **E10-S6** `MAINTENACE_MODE` / `UNDER_MAINTENACE` misspelling: rename with a
-  one-release fallback, then drop it. — S, good first task
+  one-release fallback, then drop it. - S, good first task
 
 
 ---
@@ -374,3 +374,68 @@ E0 ──▶ E1 ──▶ E2 ──────────────▶ E6 �
 3. E0-S3 test harness (needed to prove the sync)
 4. E3-S0 chain questions to Tejas (async - answers gate R1 flagships)
 5. If time: E1-S4 smoke loop on PDEX-2
+
+
+## Added 2026-08-08, from a screenshot of /trading/PDEXUSDT
+
+The user's report was "Trade screen looks empty." It was not empty - the order
+book had live orders and three recent trades in it. The screen was misreporting
+what it had.
+
+### E11-S7 Markets and the orderbook service have no failure state - DONE
+
+Was carried debt. It turned out to be deeper than "Markets spins forever":
+`OrderbookServiceProvider` called `enable().then(...)` with **no `.catch`**, so
+a rejected `getMarkets()` produced an unhandled rejection, `setState` never ran,
+`isReady()` stayed false, and every consumer - all of which compute
+`loading: !isReady` - spun until the tab closed. One missing catch, in the
+single source of markets and assets for the whole app.
+
+Fixed: `isError` / `errorMessage` on the provider, `loading: !isReady && !isError`
+in `useMarkets`, and Markets now uses the shared `ListState` instead of its own
+inline version, which had no failure branch at all. Five tests in
+`provider.test.tsx` are the E1-S4 kill-test in unit form.
+
+### E13-S6 Ticker figures must not invent a price - DONE
+
+`num(undefined)` returns `"0"`, so `Last 0`, `24h 0.00%` and `Volume 0` were
+rendered for a market with no ticker data - identical pixels to a market that
+really did last trade at zero. Worse, the tone was
+`price_change_percent_num >= 0 ? "up" : "down"` and `undefined >= 0` is false,
+so an unknown change was painted red: a loss the app had no evidence for.
+
+`src/lib/trading/tickerDisplay.ts` separates absent from zero, with a fourth
+"unknown" tone. `num()` was deliberately left alone - it has call sites where a
+missing figure genuinely is zero.
+
+### E13-S7 Account-scoped lists must not spin for a signed-out visitor - DONE
+
+`useOpenOrders` returns `isLoading: !shouldFetchOpenOrders || isLoading || isFetching`.
+With no account, `shouldFetchOpenOrders` is false, so `isLoading` is
+permanently true and the panel spins forever waiting for a list that will never
+be requested. Six panels were affected: one on Trade, five on /activity.
+
+`resolveListState` gained a `disconnected` state, checked **before** loading for
+the same reason failure is checked before emptiness - the hooks report "cannot"
+as "waiting". `useIsConnected()` replaces the boolean that was written out at
+five call sites and omitted at eight.
+
+### E13-S8 No em or en dashes - DONE
+
+112 of them across 16 authored files, inherited from the design prototype and
+from my own writing. Swept, and `scripts/check-dashes.sh` now blocks their
+return in preflight. `design/` is excluded: those are design-tool exports and
+editing them would diverge the archive from the artefact.
+
+### E10-S9 Turn on `noUnusedLocals` - NOT DONE, P3
+
+Running it once found the dead fee-token plumbing (see INHERITED-DEBT.md), which
+is worth more than the flag. Nine findings remain and six of them are that
+plumbing, which must not be deleted - if D-7 comes back yes, uncommenting those
+six lines is the whole implementation. So the flag cannot be turned on without
+first resolving D-7, or accepting six suppressions, which the rules forbid in
+bulk.
+
+Remaining three, all cosmetic: an unused type import in `core/helpers/graphql.ts`,
+a dropped `hasStyle` prop in `core/utils/decimals.tsx`, an unused re-export in
+`core/validations/index.ts`.

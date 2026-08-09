@@ -3,22 +3,23 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useMarkets, useOrderbook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
 import { getCurrentMarket } from "@orderbook/core/helpers";
-import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 
 import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
-import { num, pct } from "@/lib/format";
+import { num } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
+import { tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
+import { useIsConnected } from "@/lib/account/useIsConnected";
 
 export function Trade() {
   const { id = "PDEXUSDT" } = useParams();
   const { list, loading: marketsLoading } = useMarkets();
   const market = useMemo(() => getCurrentMarket(list, id), [list, id]);
-  // Default to the Simple view — an amount-only buy/sell in front of the Pro terminal.
+  // Default to the Simple view - an amount-only buy/sell in front of the Pro terminal.
   // Both share the SAME useCreateOrder data layer; Simple just hides the precision controls.
   const [mode, setMode] = useState<"simple" | "pro">("simple");
 
@@ -93,18 +94,18 @@ function ProTerminal({ market, id }: { market: any; id: string }) {
 }
 
 /**
- * Simple view — one amount field, market order at the best available price. Same
- * useCreateOrder call as Pro (orderType "MARKET", price "0") — no order-book or
+ * Simple view - one amount field, market order at the best available price. Same
+ * useCreateOrder call as Pro (orderType "MARKET", price "0") - no order-book or
  * limit-price controls. This is the "ease of use" front door.
  */
 function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
-  const { selectedAddresses } = useProfile();
   const { onToogleConnectExtension } = useSettingsProvider();
   const create = useCreateOrder();
   const [side, setSide] = useState<"Bid" | "Ask">("Bid");
   const [amount, setAmount] = useState("");
 
-  const connected = !!selectedAddresses?.mainAddress;
+  const connected = useIsConnected();
+  const headline = tickerChange(market?.price_change_percent_num);
   const base = market?.baseAsset?.ticker || "";
   const quote = market?.quoteAsset?.ticker || "";
   const last = parseFloat(market?.last ?? "0") || 0;
@@ -134,10 +135,15 @@ function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
         <div className="flex items-center justify-between">
           <div>
             <div className="text-sm text-muted">{base}/{quote}</div>
-            <div className="text-3xl font-bold mono">{num(market?.last)}</div>
+            <div className="text-3xl font-bold mono">{tickerNumber(market?.last)}</div>
           </div>
-          <span className={cn("text-sm font-semibold mono", market?.price_change_percent_num >= 0 ? "text-up" : "text-down")}>
-            {pct(market?.price_change_percent_num)}
+          <span
+            className={cn(
+              "text-sm font-semibold mono",
+              headline.tone === "up" ? "text-up" : headline.tone === "down" ? "text-down" : "text-muted"
+            )}
+          >
+            {headline.text}
           </span>
         </div>
 
@@ -189,6 +195,7 @@ function MarketBar({
   setMode: (m: "simple" | "pro") => void;
 }) {
   const navigate = useNavigate();
+  const change = tickerChange(market?.price_change_percent_num);
   return (
     <div className="flex items-center gap-6 px-4 h-16 border-b border-border overflow-x-auto no-scrollbar">
       <select
@@ -198,13 +205,16 @@ function MarketBar({
       >
         <option value={id}>{market?.name || id}</option>
       </select>
-      <Stat label="Last" value={num(market?.last)} />
+      <Stat label="Last" value={tickerNumber(market?.last)} />
       <Stat
         label="24h"
-        value={pct(market?.price_change_percent_num)}
-        tone={market?.price_change_percent_num >= 0 ? "up" : "down"}
+        value={change.text}
+        // "unknown" and "flat" both fall through to the neutral tone. The old
+        // expression was `>= 0 ? "up" : "down"`, and `undefined >= 0` is false,
+        // so a market with no ticker data was painted as a loss.
+        tone={change.tone === "up" ? "up" : change.tone === "down" ? "down" : undefined}
       />
-      <Stat label="24h Volume" value={num(market?.volume, 0)} />
+      <Stat label="24h Volume" value={tickerNumber(market?.volume, 0)} />
       <div className="ml-auto shrink-0">
         <Segmented
           value={mode}
@@ -232,13 +242,13 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "up
 
 function Chart({ market }: { market: any }) {
   // Placeholder chart surface. The production app embeds the TradingView charting
-  // library (proprietary, license-gated) — swap a real datafeed in here.
+  // library (proprietary, license-gated); swap a real datafeed in here.
   return (
     <Card className="relative h-[340px] overflow-hidden grid place-items-center">
       <div className="absolute inset-0 bg-surface-2" />
       <div className="relative text-center">
-        <div className="text-3xl font-bold mono">{num(market?.last)}</div>
-        <div className="text-sm text-muted mt-1">{market?.name} price chart</div>
+        <div className="text-3xl font-bold mono">{tickerNumber(market?.last)}</div>
+        <div className="text-sm text-muted mt-1">{marketLabel(market)} price chart</div>
         <div className="text-xs text-muted mt-2 max-w-xs">
           Connect the TradingView datafeed (or lightweight-charts) for live candles.
         </div>
@@ -264,8 +274,13 @@ function OrderbookPanel({ market, id }: { market: any; id: string }) {
         <span className="text-right">Size</span>
       </div>
       <Side rows={asks} tone="down" />
+      {/*
+        The mid-price sits between the asks and the bids, so a "0" here reads as
+        a real quote rather than a gap. It was showing 0 on a book that had
+        live orders in it.
+      */}
       <div className="px-3 py-2 text-center font-bold mono border-y border-border">
-        {num(market?.last)}
+        {tickerNumber(market?.last)}
       </div>
       <Side rows={bids} tone="up" />
       <div className="px-3 py-2 text-xs font-semibold text-muted border-t border-border">Recent trades</div>
@@ -296,20 +311,19 @@ function Side({ rows, tone }: { rows: any[]; tone: "up" | "down" }) {
           </div>
         );
       })}
-      {rows.length === 0 && <div className="text-center text-muted text-xs py-3">—</div>}
+      {rows.length === 0 && <div className="text-center text-muted text-xs py-3">-</div>}
     </div>
   );
 }
 
 function PlaceOrder({ market, id }: { market: any; id: string }) {
-  const { selectedAddresses } = useProfile();
   const { onToogleConnectExtension } = useSettingsProvider();
   const create = useCreateOrder();
   const [side, setSide] = useState<"Bid" | "Ask">("Bid");
   const [type, setType] = useState<"LIMIT" | "MARKET">("LIMIT");
   const [price, setPrice] = useState("");
   const [amount, setAmount] = useState("");
-  const connected = !!selectedAddresses?.mainAddress;
+  const connected = useIsConnected();
   const total = (parseFloat(price || "0") * parseFloat(amount || "0")) || 0;
 
   async function submit() {
@@ -382,6 +396,9 @@ function LabeledInput({ label, value, onChange }: { label: string; value: string
 
 function OrdersPanel({ market }: { market: any }) {
   const [tab, setTab] = useState("open");
+  // Open orders belong to an account. Without one there is nothing to wait for,
+  // and useOpenOrders reports itself as loading forever in that case.
+  const connected = useIsConnected();
   const { openOrders, isLoading, isError } = useOpenOrders(market?.id);
   // MM could place an order and not cancel one - the app let a user create an
   // obligation with no way to retract it. The eligibility rule and the error
@@ -413,6 +430,10 @@ function OrdersPanel({ market }: { market: any }) {
               src/lib/lists/listState.ts.
             */}
             <ListState
+              // Without this the panel spins forever for a signed-out visitor:
+              // useOpenOrders returns `isLoading: !shouldFetchOpenOrders || ...`,
+              // so no account means permanently loading.
+              isConnected={connected}
               isLoading={isLoading}
               isError={isError}
               count={(openOrders || []).length}
