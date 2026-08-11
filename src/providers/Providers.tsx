@@ -22,6 +22,41 @@ import {
   ConnectWalletProvider,
 } from "@orderbook/core/providers";
 
+import { isUnusableTitle, toastTitle } from "@/lib/notify/toastTitle";
+
+/**
+ * Show a toast, and report a title that was not usable.
+ *
+ * WHY THE SECOND HALF EXISTS (handover section 4.1)
+ * MM already coerced with `String(title)`, so it never crashed the way OFE did.
+ * But `String(undefined)` is the string "undefined", and a toast reading
+ * "undefined" tells the user nothing while ALSO destroying whatever the engine
+ * actually rejected. A guard that quietly substitutes a friendly fallback fixes
+ * the appearance and keeps the information loss.
+ *
+ * So: render something usable, and shout about the titleless call, so a code
+ * path producing errors with no message becomes a reported bug rather than a
+ * generic toast nobody investigates.
+ *
+ * `console.error` rather than a thrown error, deliberately. This is the
+ * notification layer; it must never be the thing that fails. Sentry picks the
+ * console error up in a deployed environment.
+ */
+const notify = (
+  kind: "error" | "success" | "info",
+  title: unknown,
+  description?: string
+) => {
+  if (isUnusableTitle(title)) {
+    console.error(
+      "[notify] a toast was raised with no usable title. Original value:",
+      title,
+      description ? `description: ${description}` : ""
+    );
+  }
+  toast[kind](toastTitle(title), { description });
+};
+
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false } },
   // react-query v5 removed the per-query `onError` callback (it survives only on
@@ -29,9 +64,10 @@ const queryClient = new QueryClient({
   // now live here, once, for every query. Mirrors apps/hestia.
   queryCache: new QueryCache({
     onError: (error) => {
-      const message =
-        error instanceof Error ? error.message : String(error ?? "");
-      if (message) toast.error(message);
+      // Was `String(error ?? "")` guarded by `if (message)`, which meant a
+      // rejection carrying nothing produced NO toast at all - a failed query
+      // that looked like a query that never ran.
+      notify("error", error);
     },
   }),
 });
@@ -72,11 +108,11 @@ export const Providers = ({ children }: { children: ReactNode }) => {
         <SettingProvider
           defaultToast={{
             onError: (title: unknown, description?: string) =>
-              toast.error(String(title), { description }),
+              notify("error", title, description),
             onSuccess: (title: unknown, description?: string) =>
-              toast.success(String(title), { description }),
+              notify("success", title, description),
             onInfo: (title: unknown, description?: string) =>
-              toast.info(String(title), { description }),
+              notify("info", title, description),
           }}
         >
           <ExtensionsProvider>

@@ -697,7 +697,7 @@ Note the handover says "Mitra uses `@mitrabook`". Not accurate: MM depends on
 `@aksumite/react-providers` directly and gets `@mitrabook/react-hooks` only as a
 transitive dependency.
 
-### E15-S2 Port toastTitle - P1
+### E15-S2 Port toastTitle - DONE 2026-08-11
 
 Section 4.1. MM does not have the crash - `Providers.tsx` already coerces with
 `String(title)` - but it has the rest of the defect. `String()` renders:
@@ -716,7 +716,39 @@ a silent guard fixes the crash and keeps the information loss: it must surface a
 usable fallback AND report that the title was missing, so a titleless error
 becomes a bug rather than a shrug.
 
-Port `apps/hestia/src/components/ui/toastTitle.ts` and its 14 cases.
+Ported to `src/lib/notify/toastTitle.ts` with its 14 cases, copied rather than
+rewritten - the value is the accumulated list of shapes that have actually turned
+up in production, and a fresh implementation would rediscover them one incident
+at a time.
+
+All four notification entry points in `Providers.tsx` now go through one
+`notify()` helper, which does both halves: renders something usable AND
+`console.error`s the original value when the title was unusable, so a code path
+producing titleless errors becomes a reported bug rather than a generic toast.
+
+One extra fix fell out of it. The react-query `QueryCache.onError` was:
+
+```ts
+const message = error instanceof Error ? error.message : String(error ?? "");
+if (message) toast.error(message);
+```
+
+That `if (message)` meant a rejection carrying nothing produced **no toast at
+all** - a failed query indistinguishable from one that never ran. Same defect
+family as the spinner that never resolves.
+
+What changed on screen:
+
+| value | before | after |
+|---|---|---|
+| `undefined` | `undefined` | `Something went wrong` |
+| `null` | `null` | `Something went wrong` |
+| `NaN` | `NaN` | `Something went wrong` |
+| `{ code: 5 }` | `[object Object]` | `{"code":5}` |
+| `Error("Order Rejected...")` | `Error: Order Rejected...` | `Order Rejected...` |
+| `0` / `false` | `0` / `false` | `0` / `false` (kept) |
+
+The last row is the point of not using a truthiness check.
 
 ### E15-S3 One amount validator, and stop coercing junk to zero - P1
 
