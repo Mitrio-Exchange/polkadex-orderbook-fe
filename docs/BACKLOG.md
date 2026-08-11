@@ -657,3 +657,153 @@ sessions and can name an account this browser has never held.
 - **E14-S1** replay masking - P1, unchanged and now more pressing, since the
   unlock modal puts a password field on screen during exactly the sessions
   replay captures.
+
+
+## E15 - From the OFE testnet UX handover (read 2026-08-11)
+
+Source: `UX-LEARNINGS-FROM-TESTNET.md`. Audited against MM rather than adopted
+wholesale - four of its items MM already satisfies, one does not apply at all,
+and its priority order changes for MM as a result.
+
+### E15-S1 Upgrade to @aksumite/react-providers 1.0.4 - P0, DO FIRST
+
+**MM is on 1.0.3 and 1.0.3 still has the crash from section 7.1.**
+
+```js
+const { injectedWeb3 } = window;   // dist/index.js:178, unguarded
+```
+
+`window.injectedWeb3` exists only once a Polkadot extension injects it. A user
+with **MetaMask but no Polkadot extension** crashes on the first iteration of the
+supported-extensions list - `ORDERBOOK-TESTNET-5`. It surfaces as an unhandled
+rejection, not a render error, so no boundary catches it and the extension list
+is permanently empty.
+
+Verified 1.0.4 carries BOTH fixes, so this is a clean upgrade and not a choice
+between them:
+
+| | 1.0.3 | 1.0.4 |
+|---|---|---|
+| `detectionSettledRef` (the StrictMode poller fix) | 4 | 4 |
+| `intervalInitialisedRef` (the old broken guard) | 0 | 0 |
+| normalised `injectedWeb3` reads | 0 | 22 |
+| unguarded `const { injectedWeb3 } = window` | 1 | 0 |
+
+```
+yarn upgrade @aksumite/react-providers
+```
+
+Note the handover says "Mitra uses `@mitrabook`". Not accurate: MM depends on
+`@aksumite/react-providers` directly and gets `@mitrabook/react-hooks` only as a
+transitive dependency.
+
+### E15-S2 Port toastTitle - P1
+
+Section 4.1. MM does not have the crash - `Providers.tsx` already coerces with
+`String(title)` - but it has the rest of the defect. `String()` renders:
+
+| input | MM shows the user |
+|---|---|
+| `undefined` | `undefined` |
+| `null` | `null` |
+| `{ code: 5 }` | `[object Object]` |
+| `NaN` | `NaN` |
+| `new Error("boom")` | `Error: boom` |
+
+So a titleless failure produces a toast reading "undefined", the real rejection
+reason is still destroyed, and nothing is reported. The handover's point is that
+a silent guard fixes the crash and keeps the information loss: it must surface a
+usable fallback AND report that the title was missing, so a titleless error
+becomes a bug rather than a shrug.
+
+Port `apps/hestia/src/components/ui/toastTitle.ts` and its 14 cases.
+
+### E15-S3 One amount validator, and stop coercing junk to zero - P1
+
+Section 2.3 is live in MM at five sites:
+
+```
+src/pages/Bridge.tsx:78    parseFloat(amount) || 0
+src/pages/Bridge.tsx:237   parseFloat(state.amount) || 0
+src/pages/Trade.tsx:114    parseFloat(market?.last ?? "0") || 0
+src/pages/Trade.tsx:115    parseFloat(amount) || 0
+src/pages/Trade.tsx:354    parseFloat(price || "0") * parseFloat(amount || "0") || 0
+```
+
+`"abc"` becomes `0`, which then fails a minimum check and reports "Minimum
+amount", sending the user to fix a number they never typed.
+
+MM does **not** have the `.12` rejection bug from 1.3/2.1, because it uses bare
+`parseFloat` rather than the broken `/^\d+(\.\d+)?$/`. That lowers 2.1's
+urgency here and raises 2.3's - MM skipped the strict regex and went straight to
+the silent-coercion failure instead.
+
+Port `packages/core/src/validations/amountFormat.ts` with `amountValue()`, and
+wire it - the handover flags that OFE exported and tested it without wiring it,
+which is the failure mode to avoid repeating.
+
+Note `Trade.tsx:114` is a different bug wearing the same clothes: `market?.last`
+defaulting to `"0"` is the "unknown rendered as zero" error that
+`tickerDisplay.ts` already fixed for display. The arithmetic still does it.
+
+### E15-S4 The Sentry noise filter has no tests at all - P2
+
+Section 8.2. `src/lib/sentry.ts` has `IGNORED_ERRORS` with an anchored
+`/^Rejected$/` and a comment explaining why the anchor matters - and **no test
+file**. So the anchor is an assertion nobody checks, and there is no over-match
+guard listing errors that must never be swallowed.
+
+OFE's version had the enkrypt crash in that must-report list before it ever
+fired, which is the whole argument for the pattern.
+
+*Done when:* `sentry.test.ts` exists, covers `isIgnoredMessage`, and includes a
+must-never-swallow list.
+
+### E15-S5 prepublishOnly on the aksumite packages - P2
+
+Section 9.4, and I walked straight into the adjacent trap on 2026-08-09: I
+published 1.0.3 by hand from a dirty working tree whose `dist/` contained only
+`.d.ts` files and no JS. It only worked because the build was run first, by hand,
+after I checked. A `prepublishOnly` clean rebuild makes a half-built tarball
+impossible to publish regardless of what anyone types.
+
+Belongs in `Aksum/aksumite-ts`, not here.
+
+### Already satisfied, recorded so nobody redoes them
+
+- **1.4, 1.5** zero vs unknown vs not-applicable - `src/lib/trading/tickerDisplay.ts`
+  and `src/lib/lists/listState.ts`. Same three-state rule, reached independently.
+- **1.6** answer the question next to the number - `src/lib/bridge/feeBreakdown.ts`
+  groups costs by who pays and reports unquotable source gas as unquotable.
+- **6.1** registration on chain, key in one browser -
+  `src/lib/account/tradingAccounts.ts`, done 2026-08-09 from the same failure.
+  **The handover independently reaches the same conclusion MM implemented: grey
+  out and explain, do not filter, because filtering makes "does not exist" and
+  "not usable here" identical.**
+- **7.2** do not offer a wallet the browser lacks - `src/lib/connect/extensionList.ts`.
+- **9.3** the Vite equivalent is solved: `src/config/envKeys.ts` aggregates into
+  one `__MM_RUNTIME_CONFIG__` define with a build guard and a loud console error
+  on an empty required key.
+
+### Does not apply
+
+- **3.2 breakpoint exclusivity**, the handover's number-one priority. MM has **no
+  JavaScript breakpoints at all** - no `mobileView`/`tabletView`/`desktopView`,
+  no `matchMedia`, no `innerWidth` reads. Layout is Tailwind classes, which are
+  mutually exclusive by construction. The bug cannot occur here.
+
+  **3.1 and 3.3 still apply.** Test at 1280x800 with browser chrome, and
+  `Trade.tsx:454` has a `min-h-[160px]` to check against 3.3 - though it sits in
+  a scrolling parent, not an `overflow-hidden` one, so it is likely benign.
+- **3.4 persisted layouts** - MM has no resizable panel groups.
+
+### Revised priority for MM
+
+The handover's order assumes OFE's codebase. For MM:
+
+1. **E15-S1** the 1.0.4 upgrade. One command, fixes a live crash on an ordinary
+   wallet configuration.
+2. **E15-S2** toastTitle. Compounding cost, as the handover says.
+3. **E15-S3** the amount validator, specifically `amountValue()`.
+4. **E15-S4** the noise-filter tests.
+5. **E15-S5** publish guards, in the packages repo.
