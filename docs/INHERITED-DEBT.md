@@ -165,3 +165,39 @@ assumption that it is.
 
 **Do not delete the plumbing.** If Q1 comes back yes, uncommenting six lines is
 the entire implementation.
+
+
+### Correction, 2026-08-14: the fee plumbing is probably not refused, just stale
+
+The entry above concluded that six commented-out `assetId` lines were "the shape
+of something that was tried and rejected by the chain". That reading now looks
+wrong, and the correction matters because it moves a launch gate.
+
+`src/core/providers/public/nativeApi/statics.ts` registers:
+
+```
+assetId: "Option<FrameSupportTokensFungibleUnionOfNativeOrWithId>"
+```
+
+`NativeOrWithId` belongs to `pallet-asset-conversion-tx-payment`. The older
+`pallet-asset-tx-payment` takes a bare asset id. So our own data layer is already
+configured for the conversion pallet - which corroborates a reading of the
+mainnet runtime (`FUNDS-UX-PROPOSAL.md` section 0.3) that the old pallet was
+removed and replaced by the conversion-based one.
+
+And the commented-out sites pass `{ assetId: tokenFeeId }` with `tokenFeeId` a
+plain string, which cannot encode into that union.
+
+So: the frontend speaks the old pallet's argument shape against a runtime that
+now expects the new one. Someone hit an encoding failure and commented it out,
+which is a very different thing from the chain declining non-native fees.
+
+**What this changes.** E12-S16, the auto-swap, is a LAUNCH GATE blocked on D-7,
+and D-7 assumes fees must be paid in PDEX. If a USDT/PDEX conversion pool exists
+on mainnet, the gate dissolves: a user bridging USDT pays their fee in USDT and
+never needs PDEX. That is worth confirming before any of the seeding work is
+designed - see Q1a and Q1b in `QUESTIONS-FOR-TEJAS.md`.
+
+**Still do not delete the plumbing.** The conclusion has changed; the advice has
+not. If Q1 comes back yes, fixing the argument shape and uncommenting six lines
+is the whole implementation.

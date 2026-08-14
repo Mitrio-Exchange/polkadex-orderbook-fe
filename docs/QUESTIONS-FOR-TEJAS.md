@@ -48,13 +48,50 @@ await ext.signAsync(account.address, {
 There is one exception: `claimWithdraw` does pass it through and is not
 commented out.
 
-We cannot tell from the code why. It looks like someone built it, got to the
-last line, and turned it off - which usually means the chain rejected it. If
-that is what happened, knowing so would save us building around a capability
-that is not there. If it was disabled for some other reason, then uncommenting
-six lines may be the whole feature.
+**Correction, 2026-08-14.** We originally read that as "someone tried it and the
+chain refused". Further digging says that is probably wrong, and the real
+explanation is more encouraging.
+
+The app registers the signed extension like this:
+
+```
+ChargeAssetTxPayment: {
+  extrinsic: {
+    tip: "Compact<u128>",
+    assetId: "Option<FrameSupportTokensFungibleUnionOfNativeOrWithId>",
+  },
+}
+```
+
+`NativeOrWithId` is the argument type used by
+**`pallet-asset-conversion-tx-payment`**, not by the older
+`pallet-asset-tx-payment`. So the frontend is already configured for the
+conversion-based pallet, which pays fees in any asset that has a swap pool
+against PDEX.
+
+But the six commented-out call sites pass a plain string:
+
+```
+{ assetId: tokenFeeId }        // e.g. "USDT"
+```
+
+A bare string will not encode into `Option<NativeOrWithId>` - it needs the union
+shape. So the most likely story is not "the chain said no", it is **"the runtime
+swapped pallets and our code still speaks the old argument shape"**. That is a
+frontend bug we can fix ourselves, not a chain limitation.
+
+Which makes the question sharper, and it is now two questions.
 
 Either way, we would rather ask than guess.
+
+**Q1a. Is there an AssetConversion pool for USDT/PDEX (and the other bridged
+assets) on mainnet?** The conversion pallet swaps the user's asset for PDEX to
+pay the fee, so without a pool there is nothing to swap and the payment fails.
+This is the part we cannot see from the frontend at all.
+
+**Q1b. Are we right that `pallet_asset_conversion_tx_payment` is the live one and
+`pallet_asset_tx_payment` was removed?** If so we will fix the argument shape and
+uncomment those six lines.
 
 If the answer is yes, the whole problem disappears - a user bridging USDC pays
 their Polkadex fee in USDC and never needs PDEX to get started. This is by far

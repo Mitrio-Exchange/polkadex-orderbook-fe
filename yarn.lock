@@ -81,9 +81,9 @@
     millify "^6.1.0"
 
 "@aksumite/react-providers@^1.0.0":
-  version "1.0.3"
-  resolved "https://registry.yarnpkg.com/@aksumite/react-providers/-/react-providers-1.0.3.tgz#6597e3fbd44d68c6a9e9bc36eb08a216151c11ef"
-  integrity sha512-j06ykcSczKxns1LDCHu00I3wVBBvg497XED4ewhM5AoI0vNBFJonWO3tGFlt8/I1xWV4EFl/3T8HSELzUxFUUA==
+  version "1.0.4"
+  resolved "https://registry.yarnpkg.com/@aksumite/react-providers/-/react-providers-1.0.4.tgz#965ecdb68ab7af9a5d9c8c4573f512c97a234553"
+  integrity sha512-CX2PIAL/YV7YrqJDlqGDXOJDyxW79iXoblKvUo3cTMx0xHXn9FPAnliEe7PU7vqMel9yvnwWBJv4fT8V1phxUQ==
   dependencies:
     "@aksumite/local-wallets" "^1.0.0"
     "@aksumite/sdk-utils" "^1.0.0"

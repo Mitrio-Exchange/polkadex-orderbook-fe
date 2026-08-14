@@ -1,0 +1,581 @@
+# UX learnings from the Polkadex testnet, for Mitra Markets
+
+Written 2026-08-11, from work on `Orderbook-Frontend` (OFE) during the testnet
+period. Source repo: `~/Projects/Polkadex/Orderbook-Frontend`.
+
+## How to use this document
+
+Every item below is a real reported defect with a root cause, not a style
+opinion. Each one is stated as a **rule** with the **case** that produced it, so
+the rule can be applied to Mitra Markets before a user finds the same problem.
+
+The reference implementations named in each item are worth reading directly. Most
+were deliberately extracted into import-free modules with tests precisely so they
+could be reused, and most carry a long header comment explaining the reasoning.
+
+A note on what this document is not. It is not a parity checklist and it is not a
+design system. It is the accumulated list of ways a competent trading UI still
+managed to mislead people.
+
+---
+
+## 1. Language and messaging
+
+The single largest category. Almost every reported "bug" in this period turned
+out to be the interface saying something true but unhelpful, or something that
+looked precise and was not.
+
+### 1.1 Never show a user a word that only makes sense inside your codebase
+
+**Case.** The order form's balance line was labelled `Spendable`. A tester asked
+what the difference was between spendable and tradable, and whether some of his
+money was stuck. Nothing was wrong: `Spendable` was the internal name for the
+combined figure. The word was doing no work for the reader.
+
+**Rule.** Labels are written for someone who has never read the schema. The
+replacement was `available to trade`, with a sub-line saying
+`X ready now + Y from funding, moved automatically` - which answers the question
+the label had provoked.
+
+**Reference.** `apps/hestia/src/components/trading/PlaceOrder/balance.tsx`
+
+### 1.2 An error message must describe what the user should do, not what the code saw
+
+**Case.** A missing trading key surfaced as a keyring stack trace. Fixed to be a
+sentence.
+
+**Rule.** If the message names a class, a method or a library, it is not finished.
+
+**Reference.** commit `bdf5f369`, "a missing trading key is a sentence, not a
+keyring stack trace"
+
+### 1.3 "Wrong kind of thing" and "wrong shape of the right thing" are different errors
+
+**Case.** A tester with 0.148 ETH typed `.12` into the bridge and got
+**"Must be a number"**. `.12` is a number. The regex `/^\d+(\.\d+)?$/` demanded a
+digit before the decimal point. He reported it twice, eleven minutes apart,
+because there was nothing about his input to fix.
+
+**Rule.** A validation message that misdescribes the problem sends the user
+looking for a mistake they did not make. That is worse than a generic refusal.
+
+See section 2.1 for the input-handling half of this.
+
+### 1.4 Say what is known instead of a placeholder
+
+**Case.** Balance rows showed `--` in situations where the value was actually
+known, and the portfolio total printed a hardcoded `$0.00` on a network with no
+price source.
+
+**Rule.** Three states, never two: a value, "we do not know yet", and "there is
+no such thing here". `$0.00` is a claim about wealth. `--` is a claim about
+nothing. Neither is honest when the truth is "this network has no prices".
+
+**Reference.** commits `64188b86`, `a9fa7dd9`, `89d93906`
+
+### 1.5 Distinguish "zero" from "could not read"
+
+**Case.** Tickers printed `0` for markets that had never traded and for markets
+whose data failed to load.
+
+**Rule.** Collapsing an absent value into a numeric zero is the most common way a
+financial UI lies. It reads as a fact.
+
+**Reference.** commit `89d93906`, "tell 'no trades' apart from 'could not read',
+and stop printing 0"
+
+### 1.6 Answer the question the screen provokes, in the place it is provoked
+
+**Case.** The bridge showed a fee without saying which currency it was in, how
+much, or which account would pay it. Users asked in chat every time.
+
+**Rule.** If a number reliably produces the same question, the answer belongs
+next to the number, not in documentation.
+
+**Reference.** `apps/hestia/src/components/bridge/feeVerdict.ts` and its tests
+
+---
+
+## 2. Input handling
+
+### 2.1 Accept every form a person could reasonably type
+
+**Case.** As in 1.3. The fix accepts `.12` and also `12.`, which is what a
+half-typed `12.5` looks like mid-keystroke - rejecting it flashes an error while
+someone is still typing, which reads as though the field is broken.
+
+Deliberately still rejected: signed amounts, scientific notation, thousands
+separators, whitespace, non-ASCII digits.
+
+**Rule.** Decide the accept set from how people type, not from what is easiest to
+regex. Then write the rejects down as tests so a later "simplification" cannot
+quietly narrow it.
+
+**Reference.** `packages/core/src/validations/amountFormat.ts` plus
+`amountFormat.test.ts`. Import it rather than reimplementing.
+
+### 2.2 One validator, imported everywhere
+
+**Case.** The same broken regex had been copy-pasted into **seven** places:
+bridge, deposit, withdraw, limit price, limit amount, limit total, market amount.
+All seven were wrong. The reporter happened to hit the bridge.
+
+**Rule.** A duplicated rule is seven bugs waiting to be found one at a time. When
+fixing anything in a validator, grep for the pattern before assuming the instance
+in front of you is the only one.
+
+### 2.3 Do not turn unparseable input into zero
+
+**Case.** Callers did `Number(value || 0)`, so `"abc"` became `0`, failed the
+minimum check, and reported "Minimum amount: X" for input that was never a number.
+
+**Rule.** Return NaN and let the comparisons fail. "Not a number" and "too small"
+are different answers and the user needs to know which one they got.
+
+**Reference.** `amountValue()` in `amountFormat.ts`. Note: as of this writing it
+is exported and tested but not yet wired into the yup schemas in OFE. Mitra
+should wire it from the start.
+
+---
+
+## 3. Layout and viewport
+
+### 3.1 Resolution is not viewport size
+
+**Case, and the most instructive one here.** A tester reported the order history
+was invisible on a **1920x1200** display and that he had to zoom to 90% to see
+the page. 1920x1200 sounds generous.
+
+Windows was at **150% scale**, which is the default at that panel size and is
+labelled "(Recommended)". So the browser saw **1280 x 800 CSS pixels**, and after
+the taskbar and Chrome's toolbars, roughly **660 usable pixels of height**.
+
+**Rule.** Design and test against CSS pixels, not the spec sheet. Divide the
+advertised resolution by the OS scale factor. The common Windows laptop is a
+1280x800 viewport, not a 1920x1200 one. Test the trading page at 1280x720 and
+1280x800 with browser chrome present.
+
+### 3.2 Breakpoints must be mutually exclusive, and that is the property to test
+
+**Case.** The same report. The breakpoints were four independent comparisons:
+
+```
+mobileView  = width <= 954
+desktopView = width >= 1280
+tabletView  = width >= 954 && width <= 1280
+```
+
+At exactly 1280 both `desktopView` and `tabletView` were true, so **both branches
+rendered**: `PlaceOrder` mounted twice, and the tablet-only `min-h-[710px]`
+landed on a desktop layout inside a parent that is `h-[100dvh] overflow-hidden`.
+A 710px floor in about 600px of space, clipped rather than scrolled. The order
+history was cut off with no scrollbar and no hint anything was missing.
+
+The 90% zoom "fix" was an accident that proves the diagnosis: it widened the
+viewport past 1280, so the overlap disappeared.
+
+**Rule.** Derive layout modes from one function, exclusive by construction. Test
+the invariant "exactly one mode is active" swept across every width, not the
+individual booleans - each boolean here was defensible alone, and that is exactly
+why nobody spotted it.
+
+Also note the boundary convention: assign each boundary to the mode above it, and
+use strict inequality on one side. Both of the old overlaps sat precisely on a
+boundary, which a coarse-stepped sweep would have missed.
+
+**Reference.** `apps/hestia/src/components/trading/breakpoints.ts` plus
+`breakpoints.test.ts`. Port this file more or less directly.
+
+### 3.3 A pixel minimum inside an overflow-hidden parent clips, it does not scroll
+
+**Rule.** Any `min-h-[Npx]` needs a paired question: what happens when the
+viewport cannot supply N? If the answer is "the parent clips it", the minimum has
+to be conditional on the room existing. OFE now gates the tablet floor on
+measured height (`tabletStackHasRoom`), so a short viewport shrinks and scrolls
+internally instead of hiding content.
+
+### 3.4 Persisted layouts hide fixes
+
+**Case.** Resizable panel layouts persist in localStorage by `autoSaveId`. A
+returning user keeps their saved split and never sees a corrected `defaultSize`,
+so a fix ships and nobody who has used the app can tell.
+
+**Rule.** Version the `autoSaveId` and bump it whenever the defaults change. Give
+each panel group its own id - in OFE they had all shared one, which is its own
+class of confusion.
+
+---
+
+## 4. Notifications and feedback
+
+### 4.1 An error handler that can crash is the worst possible bug
+
+**Case.** `ORDERBOOK-TESTNET-4`. The toast layer did
+`toast.error(title.toString(), ...)`. An order failed carrying no title, so
+`title` was `undefined` and `.toString()` threw. 31 events from one user in eight
+minutes: he retried, and every retry failed identically.
+
+Three compounding consequences:
+
+1. No toast appeared, so the order looked like it had done nothing.
+2. The real failure - whatever the exchange actually rejected - was destroyed. It
+   never reached the screen or Sentry.
+3. Sentry reported the toast's own TypeError, which points at the notification
+   layer and says nothing about the order.
+
+The one code path whose entire job is explaining a failure was destroying the
+explanation.
+
+**Rule.** Coerce defensively at every notification entry point, and never throw
+from one. But a silent guard is not enough: it would fix the crash and keep
+consequence 2. Report that the title was missing **while** showing a usable
+fallback, so a titleless error becomes a reported bug instead of a generic toast.
+
+**Reference.** `apps/hestia/src/components/ui/toastTitle.ts` plus its 14 tests.
+Handles undefined, null, Error, string, number, boolean, bigint and object; keeps
+`0` and `false` which a truthiness check drops; rejects NaN; digs `message`,
+`reason`, `error`, `title` out of objects; survives circular references; never
+renders `[object Object]`.
+
+### 4.2 Confirm the thing that happened, not the thing you have a variable for
+
+**Case.** Two separate reports of orders appearing to vanish.
+
+The first: fill notices were gated on the order already being present in Open
+Orders. An order that fills **instantly** never gets there. One CLOSED update
+arrived, matched nothing, said nothing - and the order was absent from Open Orders
+too, so every signal on screen said it had disappeared.
+
+**Rule.** Build the notification from the event payload, which carries side, type,
+quantity and market. Use prior state only to distinguish a fresh partial fill from
+a repeat of one already announced, never to decide whether the fill happened.
+
+Also: closed having filled nothing is not a fill. Saying "Filled" there would be
+worse than silence.
+
+**Reference.** `packages/core/src/providers/user/subscription/orderUpdateNotice.ts`
+
+### 4.3 Traders watch the book, not the corner of the screen
+
+**Case.** "How do we know whether the order executed? Usually some sound should
+come once the order executes. That is how it is in a few CEXs."
+
+**Rule.** Visual confirmation is necessary and not sufficient. Sound is the
+channel that does not require the user to be looking. Implemented as opt-in,
+default off, with these constraints, all of which are worth keeping:
+
+- **Default off.** A muted exchange that can be unmuted is recoverable. An
+  exchange that makes an unexpected noise in a day-old background tab is not: the
+  first reaction to unexplained audio is to close the tab.
+- **Silent in a hidden tab.** This is the failure that makes people distrust audio
+  notifications generally.
+- **Plays a preview when switched on.** It is the only way to learn what you just
+  enabled, and clicking the toggle is the user gesture that satisfies browser
+  autoplay policy - so it also proves the tab is permitted to make sound before a
+  real fill depends on it.
+- **Never without a matching toast.** A sound with no message says something
+  happened and refuses to say what.
+- **Synthesised, no audio asset.** An asset means a binary in the repo, a request
+  that can 404, and a decode that can fail: three ways for a notification to go
+  silent, for a two-note chime.
+- **Every failure path swallowed.** It is a notification. If audio is unavailable,
+  stay quiet and let the toast work. Throwing would take down the subscription
+  handler mid-cache-update, which is the same mistake as 4.1.
+
+**Reference.** `packages/core/src/helpers/fillSound.ts` plus 12 tests including a
+full truth table, and `apps/hestia/src/components/ui/ConnectWallet/fillSoundToggle.tsx`
+
+### 4.4 Do not confirm what the user just did on purpose
+
+**Rule.** No sound on cancellation. The user pressed cancel; confirming it audibly
+is noise. Applies more broadly: feedback is for things the system did, not things
+the user did.
+
+---
+
+## 5. Dead ends and empty states
+
+### 5.1 Every page needs a way back
+
+**Case.** The rewards and FAQ pages rendered with no header or footer. A tester
+reported "the rewards page has no navigation links for the user to go back". Two
+dead ends.
+
+**Rule.** Check every route renders navigation. This is trivially avoidable and
+was found by a user, which means nobody had visited those routes as a user would.
+
+### 5.2 A broken link is worse than a missing one
+
+**Case.** The Help menu pointed at a docs FAQ URL that no longer existed. Someone
+with a real problem clicks it, gets nothing, and concludes the product is
+unmaintained.
+
+**Rule.** Either serve it from the app or remove the link. OFE moved the FAQ
+in-app so it ships with the code that causes the questions and can be corrected
+in the same commit as a fix.
+
+### 5.3 An empty state should offer the action that resolves it
+
+**Case.** "No trading accounts found" with no way to create one from that screen.
+
+**Rule.** Every empty state names the reason and offers the next step.
+
+### 5.4 Build FAQ content from real incidents
+
+**Rule.** OFE's FAQ entries are each a real reported confusion, worded using the
+sentence the UI actually shows - so someone searching for the text on their screen
+lands on the right entry. If either changes, change both.
+
+Implementation note: the accordions are native `<details>`. No state, no
+hydration cost, correct keyboard and screen-reader behaviour for free, and
+browser find-in-page opens closed sections - which a div-based accordion breaks,
+and find-in-page is how people actually use an FAQ.
+
+**Reference.** `apps/hestia/src/components/faq/index.tsx`
+
+### 5.5 Do not add links that compete with the primary task
+
+**Case, in the product owner's own words.** "I am against adding unnecessary
+links to the orderbook, as they can distract traders from what they are there to
+do. That includes links to the explorer, legal pages, or anything else not
+directly related to trading."
+
+**Outcome.** The Community and Analytics links were removed from both menus.
+Anything that must stay accessible goes under a "More" menu.
+
+**Rule for Mitra.** Default to excluding. The trading screen is a workspace.
+
+---
+
+## 6. The two-account model is the hardest thing to explain
+
+This deserves its own section because it produced more confusion than anything
+else, and Mitra inherits the same architecture.
+
+### 6.1 Registration is on chain; the key is in one browser
+
+**Case.** Users saw trading accounts listed that they could not sign with, after
+switching browser, device or profile, clearing site data, or using a private
+window. The account genuinely exists on chain. The key exists only in the browser
+that created it.
+
+**Rule.** Filtering those accounts out of the UI is **not** sufficient and is
+arguably worse: it makes "does not exist" and "not usable here" look identical.
+OFE greys them out and explains, so the distinction is visible.
+
+**Reference.** `packages/core/src/helpers/signableAccounts.ts`, commits
+`210b9bf7` and `815cd580`
+
+### 6.2 State the irreversible consequence plainly
+
+**Rule.** Clearing browser data without the mnemonic loses that key permanently.
+Funds are safe - they belong to the funding account - but open orders from the
+lost trading account can only be cancelled from a browser that still holds its
+key. The mnemonic is offered once. Say so at the point of offering.
+
+### 6.3 Explain why the design is this way
+
+**Rule.** "Your trading account only signs orders, so you are not approving a
+wallet popup for every order. It cannot withdraw your funds - that is the point."
+A security model the user understands is one they will not fight.
+
+---
+
+## 7. Wallet and extension integration
+
+### 7.1 Assume every extension is absent
+
+**Case.** `ORDERBOOK-TESTNET-5`.
+`TypeError: Cannot read properties of undefined (reading 'enkrypt')`
+
+`window.injectedWeb3` only exists once a Polkadot extension injects it. The
+provider destructured and indexed it unguarded, so a user with **MetaMask but no
+Polkadot extension** crashed on the first iteration of the supported-extensions
+list. An entirely ordinary configuration.
+
+It surfaced as an unhandled promise rejection, not a render error, so it escaped
+React entirely: no error boundary, no retry, just a permanently empty extension
+list.
+
+**Rule.** Absent and empty mean the same thing - no extensions installed - so
+normalise rather than guard, and let the loop find nothing.
+
+**The trap worth knowing.** The obvious one-line fix, setting
+`window.injectedWeb3 = {}` early, is **wrong**. The mount poller treats any
+non-null value as "extensions have arrived" and stops polling, so it would
+permanently miss every extension that injects a moment later. That trades a crash
+on one configuration for silent non-detection on all of them. The normalisation
+must stay local to the read.
+
+**Reference.** `@aksumite/react-providers` 1.0.4,
+`src/ExtensionsProvider/extensionsStatus.ts` plus
+`scripts/verify-extensions-status.mjs`. Mitra uses `@mitrabook`; ensure the
+equivalent carries this fix.
+
+### 7.2 Offering a wallet the browser lacks is correct behaviour, not an error
+
+**Rule.** "MetaMask extension not found" is not a defect and should not alert.
+The fix belongs in the UI - do not offer what is not installed - not in an error
+report. See section 8.2.
+
+### 7.3 Allowlist entries must match the origin format exactly
+
+**Case.** The Reown/WalletConnect allowlist had a `https://`-prefixed entry that
+had never matched, alongside a working bare hostname.
+
+**Rule.** Verify allowlist entries actually match rather than assuming a
+plausible-looking entry works.
+
+---
+
+## 8. Observability discipline
+
+Not UX directly, but it determines whether you find out about UX problems.
+
+### 8.1 Source maps or you are guessing
+
+**Case.** I misdiagnosed the `toString` crash from a minified stack, attributing
+it to the wrong module and picking the plausible explanation. Source maps showed
+it was the error toast at a specific line.
+
+**Rule.** A minified stack invites a confident wrong answer. Wire releases and
+source maps before you need them.
+
+### 8.2 Filter noise, but write down what must never be filtered
+
+**Case.** OFE has a noise filter for wallet-rejection and extension-context
+errors. It also has an explicit **over-match guard** test listing errors that must
+always report - including the enkrypt crash, which was in that list as a known
+real defect before it ever fired.
+
+**Rule.** Every noise filter needs a companion test of things it must not
+swallow. Otherwise the filter grows until it hides the next real bug.
+
+**Reference.** `apps/hestia/src/sentryNoise.ts` and `sentryNoise.test.ts`
+
+### 8.3 Count distinct advisories, not alerts
+
+**Rule.** Dependabot inflates counts per manifest and per path. 102 alerts is not
+102 problems. Refresh the tree first, then count what survives.
+
+---
+
+## 9. Release integrity: a UX fix that does not ship is not a fix
+
+Three separate times this period, work appeared done and was not live. Mitra
+should start with these guards rather than discover the need for them.
+
+### 9.1 Stamp the artifact, not the checkout
+
+**Case.** A deploy shipped nothing because the fix was uncommitted. It was only
+detectable because two builds had an identical `built_at`.
+
+**Rule.** The release stamp must report the built artifact's identity and warn
+loudly when it disagrees with the checkout. OFE now emits `commit`, `build_id`
+and `packaged_from_head`, and `packaged_from_head` matching `commit` is the check
+worth running after every deploy.
+
+### 9.2 Declare every build input and output to the task cache
+
+**Case.** Turbo replayed a stale build because `NEXT_BUILD_ID` was not in
+`build.env`. Separately, the PWA service worker was never written because
+`sw.js` was not in `build.outputs` - a cache hit silently omitted it.
+
+**Rule.** Any env var that changes output goes in `build.env`. Any generated file
+goes in `build.outputs`. Both failures are silent.
+
+### 9.3 Next.js only exposes NEXT_PUBLIC_ and the next.config env block
+
+**Case.** `SENTRY_ENVIRONMENT` was set correctly in the deploy env and was
+`undefined` in the browser, silently.
+
+**Rule.** A `process.env.X` read in client code that is not `NEXT_PUBLIC_` and not
+in `next.config.js`'s `env:` block is `undefined` with no warning. OFE added a
+build-time checker that cross-references every read against that block. The error
+message ends with a deliberate note: do not "fix" this by setting the variable in
+the deploy env file, it is already set there, that is not the problem.
+
+**Reference.** `scripts/check-env-reachability.js`
+
+### 9.4 Guard the publish, not the publisher
+
+**Case.** `yarn build` failed on the type-declaration step **after** writing valid
+JS. `files: ["dist/**"]` meant publishing would have shipped a new version number
+containing old code and mismatched types.
+
+**Rule.** `prepublishOnly` doing a clean rebuild makes a half-built tarball
+impossible to publish regardless of what anyone types. Note also that a build
+exiting non-zero while leaving a plausible-looking `dist/` is a trap that will
+catch someone.
+
+---
+
+## 10. Process lessons
+
+### 10.1 Extract logic into import-free modules so it can be tested
+
+Nearly every fix here became a small module with no framework imports plus a test
+file. That is what made root causes provable rather than plausible, and it is why
+these files are portable to Mitra at all.
+
+Where no test runner exists, a plain node script that reads the shipping source,
+strips the type annotations and executes it works well - and fails loudly if
+extraction breaks, so it cannot silently test nothing.
+
+### 10.2 Test the invariant, not the instance
+
+The breakpoint bug is the clearest example. Asserting `desktopView === true` at
+1280 passes. Asserting "exactly one mode is active at every width" fails. When a
+bug comes from a relationship between values, test the relationship.
+
+### 10.3 A workaround that works is diagnostic evidence
+
+The 90% zoom told us the trigger was width-dependent and pointed straight at the
+breakpoint. Ask reporters what made it better, not only what was broken.
+
+### 10.4 Ask for the environment, in the units that matter
+
+The order history report sat unresolved because "1920x1200" seemed to rule out a
+small-viewport cause. The OS scale factor was the missing number. Ask for scale
+setting and browser zoom, not just resolution.
+
+### 10.5 Do not trust a fix you have not seen fail first
+
+Several of these were verified by reproducing the exact reported input - Suresh's
+`.12` against the real bridge schema with his real balance, not against the
+predicate in isolation. A validator being right proves nothing if the form does
+not use it.
+
+---
+
+## Priority order for Mitra Markets
+
+If only some of this can be adopted before launch:
+
+1. **Section 3.2, breakpoint exclusivity.** Cheapest fix, highest impact, hit the
+   most common Windows laptop configuration, and invisible to anyone testing on a
+   Mac.
+2. **Section 4.1, notification layer that cannot throw.** Port `toastTitle.ts`
+   directly. This one destroyed diagnostic information, so its cost compounds.
+3. **Section 7.1, absent extension objects.** Crashes on an ordinary wallet setup.
+4. **Section 2.1 and 2.2, one shared amount validator.** Port
+   `amountFormat.ts`.
+5. **Section 9, release integrity guards.** Cheap to add at the start, and they
+   determine whether you can trust that anything else here actually shipped.
+6. **Section 6, the two-account explanation.** Same architecture, so the same
+   confusion is coming. Worth designing for rather than patching.
+7. **Sections 1, 5 and 10.** Continuous discipline rather than discrete tasks.
+
+## Open items in OFE, not yet done
+
+Carried here so Mitra does not inherit them unknowingly.
+
+- `amountValue()` exists and is tested but is not yet wired into the yup schemas,
+  so unparseable input still reports a minimum-amount error rather than a format
+  error.
+- The fill chime fires inside a `setQueryData` updater, which should be pure. It
+  sits beside an existing toast call with the same problem. Both belong outside.
+- `LANDING_PAGE` is still `WETHUSDT` on testnet, so first-time visitors land on a
+  pair that is probably not the intended default. Confirm the market exists on the
+  deployment before changing it: a nonexistent pair would break the landing page
+  for every new visitor.

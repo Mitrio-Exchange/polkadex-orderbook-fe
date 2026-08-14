@@ -839,3 +839,61 @@ The handover's order assumes OFE's codebase. For MM:
 3. **E15-S3** the amount validator, specifically `amountValue()`.
 4. **E15-S4** the noise-filter tests.
 5. **E15-S5** publish guards, in the packages repo.
+
+
+## E16 - The funds proposal, audited against MM (read 2026-08-14)
+
+`docs/FUNDS-UX-PROPOSAL.md`. Written for OFE against Faraday's brief. Not a plan
+of record for MM, and **awaiting a naming decision from Ajeesh before any of it
+should be built.**
+
+### What it changes about work already scheduled here
+
+**E12-S16, the auto-swap launch gate, may not be needed.** Section 0.3 reads the
+mainnet runtime as having replaced `pallet_asset_tx_payment` with
+`pallet_asset_conversion_tx_payment`. MM's own `statics.ts` corroborates it: the
+registered `assetId` type is `Option<...NativeOrWithId>`, which is the conversion
+pallet's shape. If a USDT/PDEX pool exists, a new user pays fees in USDT and the
+gas deadlock dissolves. See the correction in `INHERITED-DEBT.md` and Q1a/Q1b.
+
+**The "1 PDEX to create a trading account" figure is wrong**, per section 0.2:
+`register_user()` takes no deposit and checks no balance. The 1 PDEX is the
+chain-wide existential deposit for holding a native balance. MM's connect copy
+says "It costs a small network fee in PDEX", which is accurate as written - it is
+a fee, not a deposit - but should not drift into calling it a cost of the account.
+
+**The claim step is on WITHDRAW, not transfer** (section 0.1). MM's
+`useWithdraw` path goes through `claimWithdraw`. Nothing in MM currently surfaces
+that claim, so a withdrawal has an invisible second step.
+
+### MM-specific findings from the audit
+
+**MM does not have the naming inconsistency the proposal opens with.** "Main
+account" appears nowhere in MM's UI - only "funding account", and only in
+`ConnectWallet` and an error string. So section 1 is a rename OFE needs and MM
+mostly already has. Worth keeping it that way.
+
+**MM's routes are flat, not nested.** Current: `/deposit`, `/withdraw`,
+`/transfer`, `/bridge`, `/swap`, `/balances`, `/activity`. The proposal wants
+everything under `/wallet/*` with one navbar entry. That is a real restructure,
+and the proposal's argument for it - routes are the information architecture, and
+each action should be a bookmarkable URL rather than a modal - applies to MM
+unchanged. MM is already route-based rather than modal-based, so it is closer to
+the target than OFE is.
+
+Note `/withdraw` currently renders the same `Deposit` component as `/deposit`,
+which is a mode flag rather than a route. Under the proposal these become
+genuinely separate flows with different steps.
+
+**Section 10's edge cases: MM has done one of seven.** Number 1, the trading
+account registered in another browser, is `tradingAccounts.ts`. Number 6, asset
+decimals differing between chains, is a known live bug. The rest are undesigned.
+
+### Not started, and deliberately
+
+Nothing in section 2 onward should be built before:
+
+1. **Ajeesh** agrees the naming table. The proposal is right that renaming later
+   is the expensive kind of change.
+2. **Tejas** answers Q1a/Q1b, which decide whether onboarding has three steps or
+   four and whether any PDEX-seeding flow is needed at all.
