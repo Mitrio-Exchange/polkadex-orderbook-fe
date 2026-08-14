@@ -3,6 +3,7 @@ import { RiArrowDownLine, RiArrowUpLine, RiInformationLine } from "@remixicon/re
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Button } from "@/ui";
+import { WALLET } from "@/lib/routes/wallet";
 
 /**
  * In the redesigned one-account model, the funding<->trading transfer is handled
@@ -24,10 +25,10 @@ export function Transfer() {
             </span>
           </div>
           <div className="flex gap-3">
-            <Button full size="lg" onClick={() => navigate("/deposit")}>
+            <Button full size="lg" onClick={() => navigate(WALLET.deposit)}>
               <RiArrowDownLine className="w-4 h-4" /> Deposit to trading
             </Button>
-            <Button full size="lg" variant="secondary" onClick={() => navigate("/withdraw")}>
+            <Button full size="lg" variant="secondary" onClick={() => navigate(WALLET.withdraw)}>
               <RiArrowUpLine className="w-4 h-4" /> Withdraw to wallet
             </Button>
           </div>

@@ -71,7 +71,8 @@ export const defaultConfig: DefaultConfig = {
   get isBridgeEnabled() {
     return envFlag("IS_BRIDGE_ENABLED", true);
   },
-  availableRoutes: ["/trading", "/balances", "/transfer"],
+  // /balances is gone; both balances now live on /wallet.
+  availableRoutes: ["/trading", "/wallet", "/wallet/transfer"],
   get underMaintenance() {
     return envList("UNDER_MAINTENACE");
   },

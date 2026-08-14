@@ -897,3 +897,68 @@ Nothing in section 2 onward should be built before:
    is the expensive kind of change.
 2. **Tejas** answers Q1a/Q1b, which decide whether onboarding has three steps or
    four and whether any PDEX-seeding flow is needed at all.
+
+
+## E16-S1 The route restructure, and the naming collision it exposed
+
+**Decisions taken 2026-08-14 by Ajeesh:** the on-chain account is **Funding**,
+and the `/wallet/*` restructure proceeds now.
+
+### Done
+
+- `src/lib/routes/wallet.ts` - one source of truth for every funds path, with
+  legacy redirects that PRESERVE the query string, tested. There were ten
+  hardcoded path strings across six files; a typo in one of those is a 404 a
+  user finds, and MM has already shipped a dead nav link once (E13-S1).
+- `/wallet` overview: Funding and Trading side by side, never tabs, with the
+  arrow between them carrying Transfer. `src/lib/wallet/overview.ts` owns the
+  totals and the hide-zero rule.
+- Every old path redirects rather than 404s. Links were shared during testnet.
+- `/balances` deleted; both balances are on `/wallet`, so a separate page would
+  be a second answer to the same question.
+- Nav collapsed: Markets, Trade, Wallet, Activity. Bridge moved inside Wallet.
+
+A defect the tests caught in my own rule: `isZeroRow` first asked "is every
+figure we have zero?" across all three columns, so a row with unknown balances
+and a known `inOrders: 0` was HIDDEN. One zero, in the column that is not a
+balance, deciding that an asset whose balances failed to load should disappear.
+"Hide zero balances" had quietly become "hide balances we could not fetch".
+Knowability now comes from the balance columns only.
+
+### The collision, which needs a decision before the labels are trusted
+
+**MM's "Deposit" is not a deposit.** `api.tx.ocex.deposit` moves assets from the
+funding account on chain into the trading balance off chain. That is the internal
+Funding -> Trading transfer. `useWithdraw` is the same move in reverse.
+
+So today:
+
+| MM screen | what it actually does |
+|---|---|
+| Deposit | Transfer, Funding to Trading |
+| Withdraw | Transfer, Trading to Funding |
+| Transfer | a stub whose copy says transfers are no longer needed |
+| Bridge | the only real way assets arrive on Polkadex |
+
+Under the naming just agreed this is worse than untidy, it is wrong in the
+direction that loses money: a user who reads "Withdraw" as "send funds out of
+Polkadex to my own wallet" and gets a move to their funding account will think
+the withdrawal failed. And there is no screen at all for the thing a CEX user
+means by Deposit.
+
+**Proposed, not yet done:**
+
+- `/wallet/transfer` becomes the real bidirectional form, absorbing what
+  Deposit and Withdraw do today, with `?direction=` honoured.
+- `/wallet/deposit` becomes the proposal's section 4 question - "where are your
+  funds now?" - routing to the bridge for anything off-chain, and showing the
+  funding address for anything already on Polkadex.
+- `/wallet/withdraw` becomes a real withdrawal to an external address, which is
+  where the `claimWithdraw` second step from proposal 0.1 must be surfaced.
+
+Until then the routes exist and the labels lie. **I have not renamed the screens
+yet**, because renaming without rebuilding would put "Transfer" on a page that
+sends funds off the exchange, which is the same error pointed the other way.
+
+*Blocks nothing else; needs one decision on whether to rebuild those three
+screens now or after Tejas answers Q1a/Q1b.*

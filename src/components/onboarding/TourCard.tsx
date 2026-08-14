@@ -6,6 +6,7 @@ import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { Card, Button } from "@/ui";
 import { TOUR_COPY, type TourFacts, tourProgress, tourVisibility } from "@/lib/onboarding/tour";
 import { loadPreferences, savePreferences } from "@/lib/onboarding/tourStorage";
+import { WALLET } from "@/lib/routes/wallet";
 
 /**
  * The first-run walk-through.
@@ -71,7 +72,7 @@ export function TourCard({
   // link dressed as a next step, and "nav points only at real routes" is one of
   // the principles the design bundle got right.
   const route =
-    visibility.step === "fund" ? "/deposit" : visibility.step === "trade" ? "/markets" : null;
+    visibility.step === "fund" ? WALLET.deposit : visibility.step === "trade" ? "/markets" : null;
 
   return (
     <Card className="relative p-4 md:p-5">

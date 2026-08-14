@@ -75,7 +75,7 @@ export const NOTIFICATIONS = {
       message: `Transfer ready to claim 🎉`,
       description: `Your transfer of ${tx.amount} ${tx.asset.ticker} from your trading account to your funding account is ready to claim.`,
       type: "Success",
-      href: "/transfer",
+      href: "/wallet/transfer",
     };
   },
   transferToFundingAccount: (tx: Transaction): NotificationPayload => {

@@ -6,15 +6,14 @@ import { Header } from "./Header";
 import { SettingsPanel } from "./SettingsPanel";
 import { ConnectWallet } from "@/features/connect/ConnectWallet";
 import { cn } from "@/ui";
+import { WALLET } from "@/lib/routes/wallet";
 
 const MOBILE_NAV = [
   { to: "/trading/PDEXUSDT", label: "Trade" },
   { to: "/markets", label: "Markets" },
-  { to: "/deposit", label: "Deposit" },
-  { to: "/bridge", label: "Bridge" },
+  { to: WALLET.root, label: "Wallet" },
   { to: "/swap", label: "Buy / Swap" },
-  { to: "/balances", label: "Balances" },
-  { to: "/history", label: "History" },
+  { to: WALLET.activity, label: "Activity" },
   { to: "/rewards", label: "Rewards" },
 ];
 

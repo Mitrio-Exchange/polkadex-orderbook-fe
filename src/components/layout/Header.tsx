@@ -15,6 +15,7 @@ import { Button, cn } from "@/ui";
 import { BRAND } from "@/config/brand";
 import { trunc } from "@/lib/format";
 import { useIsConnected } from "@/lib/account/useIsConnected";
+import { WALLET } from "@/lib/routes/wallet";
 import { Logo } from "./Logo";
 
 // No "Home" entry. "/" redirects to /markets (AD-15), so a Home link is a
@@ -24,7 +25,8 @@ import { Logo } from "./Logo";
 const NAV = [
   { to: "/markets", label: "Markets" },
   { to: "/trading/PDEXUSDT", label: "Trade" },
-  { to: "/activity", label: "Activity" },
+  { to: WALLET.root, label: "Wallet" },
+  { to: WALLET.activity, label: "Activity" },
 ];
 
 export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: () => void; onOpenMobileNav: () => void }) {
@@ -62,7 +64,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
 
       <div className="flex items-center gap-2">
         {connected && (
-          <Button variant="secondary" size="sm" onClick={() => navigate("/deposit")}>
+          <Button variant="secondary" size="sm" onClick={() => navigate(WALLET.deposit)}>
             Add money
           </Button>
         )}
@@ -80,7 +82,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
                 <div className="absolute right-0 mt-2 w-56 z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
-                  <MenuItem icon={<RiWalletLine />} label="Balances" onClick={() => { setMenu(false); navigate("/balances"); }} />
+                  <MenuItem icon={<RiWalletLine />} label="Wallet" onClick={() => { setMenu(false); navigate(WALLET.root); }} />
                   <MenuItem icon={<RiSettings3Line />} label="Settings" onClick={() => { setMenu(false); onOpenSettings(); }} />
                   <div className="border-t border-border" />
                   <MenuItem

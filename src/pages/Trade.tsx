@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { useMarkets, useOrderbook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
 import { getCurrentMarket } from "@orderbook/core/helpers";
@@ -13,6 +13,7 @@ import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
 import { tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
+import { WALLET } from "@/lib/routes/wallet";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useIsConnected } from "@/lib/account/useIsConnected";
@@ -515,7 +516,17 @@ function OrdersPanel({ market }: { market: any }) {
             })}
           </>
         )}
-        {tab === "balances" && <div className="text-center text-muted text-sm py-8">See full balances on the Balances page.</div>}
+        {tab === "balances" && (
+          <div className="text-center text-sm py-8">
+            {/* An empty state that offers the action resolving it, per UX
+                learnings 5.3 - the old copy named a page that no longer
+                exists, which is 5.2's broken link in prose form. */}
+            <p className="text-muted">Your funding and trading balances are on one screen.</p>
+            <Link to={WALLET.root} className="text-accent-2 font-semibold text-xs">
+              Open wallet
+            </Link>
+          </div>
+        )}
       </div>
     </Card>
   );
