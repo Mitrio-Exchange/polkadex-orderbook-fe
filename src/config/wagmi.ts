@@ -4,6 +4,7 @@ import type { Chain } from "viem";
 
 import { SUPPORTED_EVM_CHAIN_IDS } from "@/config/bridge";
 import { BRAND } from "./brand";
+import { WALLET_AUTH_POLICY } from "./walletAuthPolicy";
 
 /**
  * EVM wallet config for the Hyperbridge execution layer.
@@ -37,6 +38,16 @@ const chains = SUPPORTED_EVM_CHAIN_IDS.map((id) => WAGMI_CHAIN_MAP[id]).filter(
 // off we pass a placeholder and disable WC, keeping injected/Coinbase connectors so the
 // config object is always valid and WagmiProvider can mount.
 export const config = defaultWagmiConfig({
+  // Opt OUT of the email and social auth connector. Without this key the
+  // library builds a WalletConnect-hosted iframe on every page - see
+  // walletAuthPolicy.ts for what it constructs and why both halves matter.
+  auth: {
+    email: WALLET_AUTH_POLICY.email,
+    // Spread into a fresh mutable array: the library's type wants
+    // `SocialProvider[]`, while the policy is `as const` so a stray push there
+    // cannot silently re-enable seven providers.
+    socials: [...WALLET_AUTH_POLICY.socials],
+  },
   chains,
   projectId: bridgeExecutionEnabled ? projectId : "00000000000000000000000000000000",
   metadata,

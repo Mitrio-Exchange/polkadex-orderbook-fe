@@ -1192,3 +1192,48 @@ asset at creation and is not visible in runtime config.
 as sufficient? If not, 16 caps how many assets a user can hold - shared with
 every other consumer - and that is a constraint on MM's launch asset list rather
 than a runtime detail.
+
+
+## E17-S8 The wallet SDK was building a hidden iframe on every page - DONE 2026-08-15
+
+New entry 7.4 in the learnings, read before starting this task. **MM had the
+defect exactly, same library and same version.**
+
+`@web3modal/wagmi` 5.1.11's `defaultConfig` takes `auth = {}` and merges it over:
+
+```js
+const defaultAuth = {
+  email: true,
+  socials: ['google','x','discord','farcaster','github','apple','facebook'],
+};
+if (mergedAuth.email || mergedAuth.socials?.length) {
+  connectors.push(authConnector({ ... }));   // -> W3mFrameProvider
+}
+```
+
+Verified in MM's own `node_modules`. MM passed no `auth` key, so it inherited
+email login, seven social providers, a third-party analytics agent inside the
+frame and a `magic.js` bundle - on every page, including the trading screen.
+
+The reported symptom in OFE was an intermittent Chrome "Page Unresponsive" that
+cost three wrong explanations. The frozen thread was not Main; it was
+`w3m-secure-iframe` from `secure.walletconnect.org`, spinning on the stream of
+window messages MetaMask's content script emits.
+
+**Fixed** with `auth: { email: false, socials: [] }`. Both halves matter - the
+guard is `||`, so disabling one alone leaves the connector built. That is exactly
+the kind of condition that looks redundant in review.
+
+`src/config/walletAuthPolicy.ts` transcribes the library's guard and its defaults,
+and the test runs MM's values through **the library's own expression** rather
+than asserting that we wrote what we wrote. It also asserts the defaults DO build
+the connector, so if a version bump makes the policy moot that fails locally
+rather than silently.
+
+MM was already passing `enableAnalytics: false` to `createWeb3Modal`, so that
+half was covered.
+
+**Worth noting what made this findable:** it was invisible by construction. The
+setting was absent from our config, so no code review could have seen it. The
+only reason MM is fixed is that someone else hit it in a different codebase and
+wrote down the mechanism.
