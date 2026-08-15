@@ -1266,10 +1266,36 @@ broken rather than a password that was rejected. The page unlocks first so the
 failure surfaces somewhere it can be shown, and `describeExportError` turns the
 keyring's decode message into the one thing it can mean.
 
+### JSON import - DONE 2026-08-15
+
+The other half. Without it the export produced a file nobody could load, which
+is worse than no export at all: it looks like a custody escape hatch and is not
+one.
+
+`useImportProxyAccount` reports every failure as `console.log("Error", e)`, so
+four different problems arrived as the same nothing:
+
+| what happened | what the user should do |
+|---|---|
+| not JSON | you picked the wrong file |
+| JSON, wrong shape | this is a file, but not a trading-account backup |
+| right file, wrong password | the file is fine, the password is not |
+| already imported | nothing, and nothing is wrong |
+
+The last one is the reason this matters most: collapsed into silence it looks
+identical to a wrong password, and sends someone hunting for a password that was
+never the problem. `importBackup.ts` separates all four and
+`alreadyImported` is checked BEFORE attempting, because re-importing is not an
+error.
+
+The shape check is deliberately loose about `encoding` internals and strict only
+about `address` and `encoded`. Keyring versions differ, and rejecting a file that
+would have imported fine costs someone their account - the wrong direction to be
+wrong in.
+
 ### Still open
 
-- **JSON import.** `onImportFromFile` exists in the provider and has no caller.
-  Without it the export half is a file nobody can use, so this is the other half
-  of the same feature rather than a separate item.
+- **Remove**, and the max-3 rule - confirmed at `ProxyLimit = 3` from the
+  runtime. E12-S3.
 - **Remove**, and the max-3 rule - now confirmed at `ProxyLimit = 3` from the
   runtime. E12-S3.
