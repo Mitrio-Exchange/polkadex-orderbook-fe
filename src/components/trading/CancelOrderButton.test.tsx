@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { CancelOrderButton } from "./CancelOrderButton";
+import { keyElsewhereMessage } from "@/lib/account/backup";
 
 /*
  * This file exists because I claimed cancel worked and it did not.
@@ -312,16 +313,20 @@ describe("the unlock gate", () => {
     await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
 
     /*
-      Asserted on MEANING, not on the exact sentence.
+      Asserted against the SOURCE of the sentence, not a fragment of it.
 
-      This test broke when the copy changed in signingGate.ts - the wording was
-      duplicated in two files, so a deliberate improvement to one looked like a
-      regression in the other. The behaviour that matters is that the write is
-      blocked and the user is told the key is not here; the precise phrasing is
-      owned by signingGate.test.ts and belongs in one place only.
+      This test has now broken twice for the same reason. The first time I
+      replaced a literal with a shorter literal and called it "asserting the
+      meaning" - which was not a fix, it was the same coupling with fewer
+      characters. Rewording the copy broke it again immediately.
+
+      A copy change is not a behaviour change, and a test that fails on one is
+      lying about what went wrong. So this imports the exact string the
+      component will render. Now the copy has one home, and any rewording is
+      consistent everywhere by construction.
     */
     const alert = screen.getByRole("alert").textContent ?? "";
-    expect(alert).toMatch(/not in this browser/i);
+    expect(alert).toBe(keyElsewhereMessage());
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 });

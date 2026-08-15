@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { keyElsewhereMessage } from "./backup";
 import { gateDecision, signingRoute } from "./signingGate";
 
 describe("signingRoute", () => {
@@ -57,7 +58,9 @@ describe("gateDecision", () => {
     // throw it exists to prevent.
     const d = gateDecision({ route: "local", address: "5Trade", isLocked: undefined });
     expect(d.action).toBe("blocked");
-    expect(d.action === "blocked" && d.message).toContain("only in the browser that created it");
+    // The wording belongs to backup.ts. This asserts the gate uses it, which is
+    // the part signingGate is responsible for.
+    expect(d.action === "blocked" && d.message).toBe(keyElsewhereMessage());
   });
 
   it("does not tell someone to reconnect when the key is in another browser", () => {
@@ -70,10 +73,10 @@ describe("gateDecision", () => {
     const d = gateDecision({ route: "local", address: "5Trade", isLocked: undefined });
     const message = d.action === "blocked" ? d.message : "";
 
+    // Reconnecting cannot move a private key between browsers, whatever the
+    // wording. That property is asserted here; the sentence itself is
+    // backup.test.ts's business.
     expect(message).not.toContain("reconnect");
-    // Names the artifact that can actually be produced. The phrase is the
-    // conditional path, not the instruction.
-    expect(message).toContain("Export a backup file there");
   });
 
   it("blocks with a connect message when there is no wallet", () => {

@@ -235,3 +235,43 @@ assumption is the thing that fails.
 Rule 12 says a negative assertion needs a positive counterpart. This is the same
 idea pointed at inputs rather than outputs: before trusting what a test tells
 you about behaviour, check that it set up the situation it claims to be testing.
+
+
+## Rule 14. User-facing copy has one home, and tests import it
+
+**Added 2026-08-15, after the same test broke twice for the same reason.**
+
+The blocked-signing message was asserted verbatim in three files. Improving the
+wording in one broke the others, so a copy change - which is not a behaviour
+change - failed the suite and looked like a regression.
+
+The first attempt at fixing this was worse than useless. I replaced the long
+literal with a shorter fragment of the same sentence and described it as
+"asserting the meaning". It was the same coupling with fewer characters, and the
+next rewording broke it immediately.
+
+### The rule
+
+Copy lives in one exported constant or function. Tests that need the exact text
+**import it**:
+
+```ts
+expect(alert).toBe(keyElsewhereMessage());
+```
+
+Then a rewording is consistent everywhere by construction, and the only tests
+that can fail are ones about behaviour.
+
+### What each test should own
+
+- The module that OWNS the copy asserts its properties: that it names the
+  remedy, that it does not say "reconnect", that it does not leak an internal
+  term. Those are claims about the sentence and belong beside it.
+- Every other test asserts that the right copy was USED, by importing it, or
+  asserts the shape rather than the text.
+
+### The tell
+
+If a test fails when you improve wording and nothing about behaviour changed,
+the test is coupled to something it does not own. A shorter regex is not a fix
+for that; a single source is.
