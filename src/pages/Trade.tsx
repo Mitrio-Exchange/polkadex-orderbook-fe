@@ -12,8 +12,9 @@ import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
-import { tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
+import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
 import { WALLET } from "@/lib/routes/wallet";
+import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useIsConnected } from "@/lib/account/useIsConnected";
@@ -112,8 +113,23 @@ function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
   const headline = tickerChange(market?.price_change_percent_num);
   const base = market?.baseAsset?.ticker || "";
   const quote = market?.quoteAsset?.ticker || "";
-  const last = parseFloat(market?.last ?? "0") || 0;
-  const amt = parseFloat(amount) || 0;
+  /*
+    NOT user input - this is the ticker's last price, and `?? "0"` was the
+    "unknown rendered as zero" defect surviving in arithmetic after
+    tickerDisplay.ts fixed it for display. An absent last price makes the
+    estimated cost meaningless, so it is 0 here only to keep the estimate a
+    number; the estimate line itself is suppressed when we have no price.
+  */
+  const lastKnown = !isAbsent(market?.last);
+  const last = lastKnown ? Number(market?.last) : 0;
+  /*
+    `parseFloat(amount) || 0` turned junk into a valid-looking zero, so "abc"
+    became an order of size 0 and an estimated cost of 0 rather than a rejected
+    input. amountForDisplay keeps the estimate rendering a number while the user
+    types; canSubmitAmount is what decides whether it may be sent.
+  */
+  const amt = amountForDisplay(amount);
+  const amountProblem = describeAmountProblem(amount, { ticker: base });
   const estTotal = amt * last;
 
   /*
@@ -174,15 +190,32 @@ function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
         <div>
           <div className="text-[11px] text-muted mb-1">Amount ({base})</div>
           <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+          {amountProblem && (
+            <p role="alert" className="text-[11px] text-down mt-1">
+              {amountProblem}
+            </p>
+          )}
         </div>
 
         <div className="flex justify-between text-xs text-muted">
           <span>{side === "Bid" ? "Est. cost" : "Est. receive"}</span>
-          <span className="mono">≈ {num(estTotal)} {quote}</span>
+          {/*
+            An estimate computed from a price we do not have is not an estimate.
+            Showing "0 USDT" next to "Est. cost" is the same lie as a ticker
+            printing 0 - it reads as a fact about the market.
+          */}
+          <span className="mono">
+            {lastKnown ? `≈ ${num(estTotal)} ${quote}` : `Unknown until a price is available`}
+          </span>
         </div>
 
         {connected ? (
-          <Button full variant={side === "Bid" ? "success" : "danger"} onClick={submit} disabled={create.isPending || !amt}>
+          <Button
+            full
+            variant={side === "Bid" ? "success" : "danger"}
+            onClick={submit}
+            disabled={create.isPending || !canSubmitAmount(amount, { ticker: base })}
+          >
             {create.isPending ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${base}`}
           </Button>
         ) : (
@@ -352,7 +385,16 @@ function PlaceOrder({ market, id }: { market: any; id: string }) {
   const [price, setPrice] = useState("");
   const [amount, setAmount] = useState("");
   const connected = useIsConnected();
-  const total = (parseFloat(price || "0") * parseFloat(amount || "0")) || 0;
+  const total = amountForDisplay(price) * amountForDisplay(amount);
+  const amountProblem = describeAmountProblem(amount, {
+    ticker: market?.baseAsset?.ticker,
+  });
+  // A limit order needs a price; a market order does not, so only complain
+  // about the price field when it is actually in use.
+  const priceProblem =
+    type === "MARKET"
+      ? null
+      : describeAmountProblem(price, { ticker: market?.quoteAsset?.ticker });
 
   async function submit() {
     if (!market) return;
@@ -394,9 +436,9 @@ function PlaceOrder({ market, id }: { market: any; id: string }) {
         ]}
       />
       {type === "LIMIT" && (
-        <LabeledInput label={`Price (${market?.quoteAsset?.ticker || ""})`} value={price} onChange={setPrice} />
+        <LabeledInput label={`Price (${market?.quoteAsset?.ticker || ""})`} value={price} onChange={setPrice} problem={priceProblem} />
       )}
-      <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={setAmount} />
+      <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={setAmount} problem={amountProblem} />
       <div className="flex justify-between text-xs text-muted">
         <span>Total</span>
         <span className="mono">{num(total)} {market?.quoteAsset?.ticker}</span>
@@ -407,7 +449,11 @@ function PlaceOrder({ market, id }: { market: any; id: string }) {
             full
             variant={side === "Bid" ? "success" : "danger"}
             onClick={submit}
-            disabled={create.isPending || !amount}
+            disabled={
+              create.isPending ||
+              !canSubmitAmount(amount) ||
+              (type !== "MARKET" && !canSubmitAmount(price))
+            }
           >
             {create.isPending ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${market?.baseAsset?.ticker || ""}`}
           </Button>
@@ -431,11 +477,35 @@ function PlaceOrder({ market, id }: { market: any; id: string }) {
   );
 }
 
-function LabeledInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+/**
+ * An amount field and its complaint.
+ *
+ * `problem` lives on the component rather than at each call site because the
+ * Pro form computed both messages and rendered neither - the same "validated
+ * and not wired" failure the handover records against OFE, one level down.
+ * Putting the slot here means a caller that computes a problem cannot forget to
+ * show it, since there is nowhere else for it to go.
+ */
+function LabeledInput({
+  label,
+  value,
+  onChange,
+  problem,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  problem?: string | null;
+}) {
   return (
     <div>
       <div className="text-[11px] text-muted mb-1">{label}</div>
       <Input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" />
+      {problem && (
+        <p role="alert" className="text-[11px] text-down mt-1">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }

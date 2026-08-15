@@ -750,7 +750,7 @@ What changed on screen:
 
 The last row is the point of not using a truthiness check.
 
-### E15-S3 One amount validator, and stop coercing junk to zero - P1
+### E15-S3 One amount validator, and stop coercing junk to zero - DONE 2026-08-14
 
 Section 2.3 is live in MM at five sites:
 
@@ -1075,3 +1075,41 @@ MM's blocking controls: the connect modal, the unlock modal, the order form.
 - **1.7, 1.8, 3.5, 3.6, 9.5, 9.6** - reviewed, no MM instance found. 3.5 and 3.6
   concern floating overlays and breakpoint bands; MM has no JS breakpoints
   (see E15) and no floating overlay beyond the toast layer.
+
+
+## E15-S3 close-out, 2026-08-14
+
+Ported `amountFormat.ts` verbatim from OFE and added MM's missing half.
+
+**The handover's warning came true one level down.** It records that OFE
+exported and tested `amountValue()` without wiring it into its schemas. Wiring
+it here, the Pro order form computed both a price problem and an amount problem
+and rendered NEITHER - the message existed and had nowhere to go. `LabeledInput`
+now carries a `problem` slot, so a caller that computes one cannot forget to
+show it.
+
+**A factual correction to the OFE original.** Its comment says full-width digits
+are "which Number() DOES accept (Number('１２') === 12)". Verified: it is `NaN`,
+and so is `parseFloat`. The rejection is right; the stated reason was wrong, and
+a wrong reason is worse than none - it implies this check prevents a silent
+reinterpretation when the real hazard is an unhandled NaN. Corrected in MM's copy
+with the divergence noted in place. **Worth fixing in OFE's copy too.**
+
+**MM never had the `.12` bug** because it never used that regex. It had the other
+half at five sites: `parseFloat(x) || 0` turning junk into a valid-looking zero.
+On the bridge that meant a silently disabled button with no explanation, which is
+the same dead end as a wrong message with less information in it.
+
+Two things fixed on the way through that were not strictly this item:
+
+- `parseFloat(market?.last ?? "0") || 0` in the trade form - the
+  "unknown as zero" defect surviving in arithmetic after `tickerDisplay.ts`
+  fixed it for display. An absent last price now suppresses the estimated cost
+  rather than showing "0 USDT" beside "Est. cost", which reads as a fact about
+  the market.
+- The Simple form's submit button was gated on `!amt`, so `0` and `"abc"` were
+  indistinguishable. It now uses `canSubmitAmount`.
+
+`canSubmitAmount` is deliberately not `!describeAmountProblem(...)`: an empty
+field has no problem to describe and is still not submittable. Deriving one from
+the other is how an empty form gets a live submit button.

@@ -24,6 +24,7 @@ import { BridgeWalletProvider } from "@/components/bridge/Web3ModalProvider";
 import { BridgeProvider, useBridgeProvider } from "@/components/bridge/BridgeProvider";
 import { transferTokens } from "@/lib/hyperbridge/ethereumToSubstrate";
 import { transferSubstrateToEvm } from "@/lib/hyperbridge/substrateToEthereum";
+import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
 
 /**
  * Cross-chain bridge powered by Hyperbridge (ISMP) - NOT Thea/XCM.
@@ -75,13 +76,32 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
   const sourceChain = isDeposit ? EVM : SUBSTRATE;
   const destChain = isDeposit ? SUBSTRATE : EVM;
 
-  const amt = parseFloat(amount) || 0;
+  /*
+    THE SCREEN THE ORIGINAL BUG WAS REPORTED FROM.
+
+    A tester with 0.148 ETH typed `.12` and was told "Must be a number". MM never
+    had that regex, so `.12` worked here - but `parseFloat(amount) || 0` has the
+    other half of the same defect: "abc" became 0, which then simply disabled the
+    button with no explanation at all. Silent refusal is not better than a wrong
+    message; it is the same dead end with less information.
+  */
+  const amt = amountForDisplay(amount);
+  const amountProblem = describeAmountProblem(amount, {
+    balance: typeof balance === "number" ? balance : null,
+    ticker: display(token.ticker),
+  });
   const relayerRate = ROUTE?.relayerFeeRate ?? 0.0012;
 
   // An EVM wallet is needed on both sides: the funding source (deposit) or the
   // receiving address (withdraw).
   const evmRole = isDeposit ? `funding wallet (${EVM.name})` : `EVM wallet to receive (${EVM.name})`;
-  const canSubmit = amt > 0 && evmConnected && !!polkadexAddress && !submitting;
+  const canSubmit =
+    canSubmitAmount(amount, {
+      balance: typeof balance === "number" ? balance : null,
+    }) &&
+    evmConnected &&
+    !!polkadexAddress &&
+    !submitting;
 
   return (
     <Page className="max-w-md">
@@ -139,6 +159,11 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
               placeholder="0.00"
             />
           </Field>
+          {amountProblem && (
+            <p role="alert" className="text-[11px] text-down mt-1">
+              {amountProblem}
+            </p>
+          )}
           {typeof balance === "number" && (
             <div className="flex justify-between text-xs text-muted -mt-1">
               <span>
@@ -234,7 +259,10 @@ function BridgeLiveInner() {
 
   // Drive the provider from the controlled form so live balances track the selection.
   useEffect(() => {
-    bridge.setTransferAmount(parseFloat(state.amount) || 0);
+    // Feeding the provider a 0 for junk input is harmless here - it drives fee
+    // estimation, not a submission - but it must not be `parseFloat`, or ".12"
+    // and "abc" would both reach it as numbers of different validity.
+    bridge.setTransferAmount(amountForDisplay(state.amount));
   }, [state.amount]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     bridge.onSelectAsset(state.token);
