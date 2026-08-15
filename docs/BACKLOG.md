@@ -1113,3 +1113,82 @@ Two things fixed on the way through that were not strictly this item:
 `canSubmitAmount` is deliberately not `!describeAmountProblem(...)`: an empty
 field has no problem to describe and is still not submittable. Deriving one from
 the other is how an empty form gets a live submit button.
+
+
+## E12-S16 re-specified, 2026-08-15, on Tejas's answers
+
+**Q1a came back No: there is no USDT/PDEX conversion pool.** So fees cannot be
+paid in a bridged asset, the deadlock is real, and this stays a launch gate. The
+optimistic reading in `INHERITED-DEBT.md` is now closed out - the mechanism is
+live in the runtime, but with nothing to swap against it cannot fire.
+
+**The design is no longer auto-swap.** Ajeesh specified the mechanism:
+
+> "To avoid exploit, bridged transactions for newly created wallets can be
+> seeded with minimum pdex."
+
+That is chain-side or relayer-side, not frontend. It replaces the "convert a
+slice of the incoming transfer into PDEX" flow, which was always the worse
+option: it silently changes the composition of someone's deposit, and the
+handover is explicit that a silent conversion in a financial product destroys
+trust.
+
+### What the frontend now owes
+
+- **E12-S16a** Detect the seeded state and say so plainly. A first-time user
+  should see that their account was given a small amount of PDEX for network
+  fees, at the moment it happens, not discover an unexplained balance. Silence
+  about money appearing is its own problem.
+- **E12-S16b** Handle the case the seed does NOT cover. The seed is "minimum
+  PDEX"; a user who then does several extrinsics can still run out. Detect
+  before the button, not after the signature - `FUNDS-UX-PROPOSAL.md` section 10
+  edge case 4.
+- **E12-S16c** The bridge fee panel currently states the deadlock honestly
+  because there was no way out. Once seeding lands, that copy becomes wrong in
+  the other direction and must be rewritten to describe what actually happens.
+
+### What is NOT owed, and should be deleted from the plan
+
+The auto-swap itself. No slice of an incoming transfer gets converted by the
+frontend.
+
+### Blocked on
+
+The seeding being built and deployed. Until then the honest copy stays.
+
+## E12-S3 unblocked, 2026-08-15
+
+D-1 and D-2 are answered from source:
+
+- `register_main_account` and `add_proxy_account` take **no deposit** - `ensure!`
+  checks only. The "1 PDEX to create a trading account" figure was always
+  `ExistentialDeposit`, a chain-wide rule about holding a native balance.
+- **`ProxyLimit` is 3.** The max-3 rule is confirmed, not assumed.
+- `Utility` is in the runtime, so `utility.batchAll` can carry registration plus
+  a transfer in one signature.
+
+So the remove and max-3 halves of E12-S3 can be built. The one-signature setup
+depends on there being PDEX to transfer, which depends on seeding.
+
+## E15-S3a Leave the fee-token plumbing commented - decided
+
+Six `assetId` sites in `writeStrategy.ts` pass a plain string where the live
+extension expects `Option<NativeOrWithId>`. The shape is wrong AND there is no
+pool, so correcting it achieves nothing. My note of 2026-08-14 calling it "a
+frontend bug we can fix" was half right and is corrected in
+`QUESTIONS-FOR-TEJAS.md`.
+
+Still do not delete it: if a pool is ever created, the shape fix plus
+uncommenting is the whole feature.
+
+## E17-S7 Confirm asset sufficiency with Tejas - P2, still open
+
+`MaxConsumers` is `ConstU32<16>` in the live runtime, not 64. `pallet_assets` is
+configured with `AssetAccountDeposit = DOLLARS`, so holding a **non-sufficient**
+asset costs either that deposit or a consumer reference. Sufficiency is set per
+asset at creation and is not visible in runtime config.
+
+**The one question the codebase cannot answer:** were the bridged assets created
+as sufficient? If not, 16 caps how many assets a user can hold - shared with
+every other consumer - and that is a constraint on MM's launch asset list rather
+than a runtime detail.
