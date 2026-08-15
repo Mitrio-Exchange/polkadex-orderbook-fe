@@ -58,6 +58,13 @@ describe("resolveLegacyRoute", () => {
     }
   });
 
+  it("routes the accounts screen, which the key-elsewhere message depends on", () => {
+    // The message tells a user to export a backup. If this route is missing or
+    // renamed, that instruction becomes unactionable again.
+    expect(WALLET.accounts).toBe("/wallet/accounts");
+    expect(resolveLegacyRoute(WALLET.accounts)).toBeNull();
+  });
+
   it("has no legacy entry pointing outside the wallet", () => {
     const valid = new Set<string>(Object.values(WALLET));
     for (const target of Object.values(LEGACY_ROUTES)) {

@@ -1237,3 +1237,39 @@ half was covered.
 setting was absent from our config, so no code review could have seen it. The
 only reason MM is fixed is that someone else hit it in a different codebase and
 wrote down the mechanism.
+
+
+## E12-S4 export - DONE 2026-08-15. Import still partial.
+
+**This closes a dead end I created.** MM shipped a message telling a user whose
+key is in another browser to bring a backup here, while offering no way to
+produce one. Export existed in the data layer and was reachable from nothing.
+
+**And the message named the wrong artifact.** It said "Import its recovery phrase
+here". A recovery phrase cannot be recovered from a keyring pair - it is
+generated once, shown once on the creation screen, and gone. Anyone who dismissed
+that screen had no phrase and never would. The artifact that travels is the
+encrypted JSON from `pair.toJson(password)`.
+
+Both the signing gate and the account list now say: export a backup file in the
+browser that created it, then import it here - with the phrase as the
+conditional path it actually is. The wording lives in `src/lib/account/backup.ts`
+beside the rule about which artifacts exist.
+
+`/wallet/accounts` lists all three states and offers Back up only for accounts
+whose key is here, because the file cannot be produced for the others.
+
+**A swallowed failure fixed on the way.** The provider's `onExportTradeAccount`
+wraps its whole body in `catch (error) { console.log("error", error) }`, so a
+wrong password produced no file, no message and no clue - a button that appeared
+broken rather than a password that was rejected. The page unlocks first so the
+failure surfaces somewhere it can be shown, and `describeExportError` turns the
+keyring's decode message into the one thing it can mean.
+
+### Still open
+
+- **JSON import.** `onImportFromFile` exists in the provider and has no caller.
+  Without it the export half is a file nobody can use, so this is the other half
+  of the same feature rather than a separate item.
+- **Remove**, and the max-3 rule - now confirmed at `ProxyLimit = 3` from the
+  runtime. E12-S3.

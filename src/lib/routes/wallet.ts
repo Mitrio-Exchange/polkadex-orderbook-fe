@@ -30,6 +30,7 @@ export const WALLET = {
   transfer: "/wallet/transfer",
   bridge: "/wallet/bridge",
   activity: "/wallet/activity",
+  accounts: "/wallet/accounts",
 } as const;
 
 export const TRADE = {

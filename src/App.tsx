@@ -8,6 +8,7 @@ import { Transfer } from "@/pages/Transfer";
 import { Bridge } from "@/pages/Bridge";
 import { Swap } from "@/pages/Swap";
 import { Wallet } from "@/pages/Wallet";
+import { TradingAccounts } from "@/pages/TradingAccounts";
 import { History } from "@/pages/History";
 import { Rewards } from "@/pages/Rewards";
 import { LEGACY_ROUTES, WALLET } from "@/lib/routes/wallet";
@@ -50,6 +51,7 @@ export function App() {
         <Route path={WALLET.transfer} element={<Transfer />} />
         <Route path={WALLET.bridge} element={<Bridge />} />
         <Route path={WALLET.activity} element={<History />} />
+        <Route path={WALLET.accounts} element={<TradingAccounts />} />
         <Route path="/swap" element={<Swap />} />
 
         {/*

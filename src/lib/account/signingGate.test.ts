@@ -57,7 +57,7 @@ describe("gateDecision", () => {
     // throw it exists to prevent.
     const d = gateDecision({ route: "local", address: "5Trade", isLocked: undefined });
     expect(d.action).toBe("blocked");
-    expect(d.action === "blocked" && d.message).toContain("not in this browser");
+    expect(d.action === "blocked" && d.message).toContain("only in the browser that created it");
   });
 
   it("does not tell someone to reconnect when the key is in another browser", () => {
@@ -71,7 +71,9 @@ describe("gateDecision", () => {
     const message = d.action === "blocked" ? d.message : "";
 
     expect(message).not.toContain("reconnect");
-    expect(message).toContain("recovery phrase");
+    // Names the artifact that can actually be produced. The phrase is the
+    // conditional path, not the instruction.
+    expect(message).toContain("Export a backup file there");
   });
 
   it("blocks with a connect message when there is no wallet", () => {

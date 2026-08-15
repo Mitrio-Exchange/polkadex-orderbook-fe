@@ -31,8 +31,9 @@ describe("classifyTradingAccounts", () => {
     });
 
     expect(entry.note).toContain("another browser");
-    // Must name the remedy, not just the fault.
-    expect(entry.note).toContain("recovery phrase");
+    // Must name the remedy, not just the fault - and the remedy is the backup
+    // file, because a recovery phrase cannot be recovered from a keyring pair.
+    expect(entry.note).toContain("Export a backup file");
   });
 
   it("is usable when the chain and the local keyring agree", () => {

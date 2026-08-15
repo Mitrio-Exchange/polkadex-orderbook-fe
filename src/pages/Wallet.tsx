@@ -121,6 +121,15 @@ function WalletOverview() {
         </div>
       </div>
 
+      {/*
+        Reachable, not just routed. A backup screen nobody can find is the same
+        as no backup screen - and the key-elsewhere message tells users to
+        produce a file from here.
+      */}
+      <Link to={WALLET.accounts} className="text-xs text-accent-2 font-semibold self-start">
+        Trading accounts and backups
+      </Link>
+
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <span className="text-sm font-semibold">Assets</span>

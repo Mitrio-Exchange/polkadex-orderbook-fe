@@ -31,6 +31,8 @@
  * Import-free: no keyring, no React.
  */
 
+import { keyElsewhereMessage } from "./backup";
+
 export type SigningRoute = "extension" | "local" | "none";
 
 /**
@@ -111,8 +113,12 @@ export const gateDecision = ({
         reconnecting cannot move a key between browsers, so it sends someone
         round a loop that can never terminate.
       */
-      message:
-        "This trading account's key is not in this browser. Import its recovery phrase here, or switch to an account you created on this device.",
+      // Wording owned by `backup.ts`, because it names artifacts and the rule
+      // about which artifacts exist belongs with the code that produces them.
+      // The previous version told the user to import a recovery phrase, which
+      // most people do not have - it is shown once at creation and cannot be
+      // recovered from a keyring pair.
+      message: keyElsewhereMessage(),
     };
   }
 

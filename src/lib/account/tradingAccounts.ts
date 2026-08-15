@@ -76,7 +76,9 @@ export const classifyTradingAccounts = ({
       state: "elsewhere",
       // Names the cause and the remedy. "Unavailable" would leave someone
       // wondering whether their account was lost.
-      note: "Created in another browser. Import its recovery phrase to trade here.",
+      // Same correction as the signing gate: the exportable artifact is the
+      // encrypted JSON, not a phrase most users no longer have.
+      note: "Created in another browser. Export a backup file there and import it here.",
     };
   });
 
