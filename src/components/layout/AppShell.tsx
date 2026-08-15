@@ -3,6 +3,7 @@ import { Outlet, NavLink } from "react-router-dom";
 import { RiCloseLine } from "@remixicon/react";
 
 import { Header } from "./Header";
+import { ConnectionBanner } from "@/components/common/ConnectionBanner";
 import { SettingsPanel } from "./SettingsPanel";
 import { ConnectWallet } from "@/features/connect/ConnectWallet";
 import { cn } from "@/ui";
@@ -15,6 +16,7 @@ export function AppShell() {
 
   return (
     <div className="flex flex-col min-h-screen">
+      <ConnectionBanner />
       <Header onOpenSettings={() => setSettings(true)} onOpenMobileNav={() => setDrawerOpen(true)} />
       <main className="flex-1 flex flex-col">
         <Outlet />

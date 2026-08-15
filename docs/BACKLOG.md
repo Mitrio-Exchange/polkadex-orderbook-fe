@@ -985,7 +985,7 @@ Renamed `AppShell`'s drawer boolean from `mobileNav` to `drawerOpen` on the way
 through - it collided with the import, and a boolean named for the thing it
 gates rather than its state is why.
 
-### E17-S2 4.5 a two-way branch over a three-way state - P1, NOT DONE
+### E17-S2 4.5 a two-way branch over a three-way state - DONE 2026-08-14
 
 The case: `{connected ? "Connected" : "Connecting"}` over a provider with three
 states, so "still trying" and "gave up sixty seconds ago" both rendered as
@@ -997,7 +997,29 @@ over them has the same defect. The handover's second half applies too: fix the
 surface the affected users can actually see. Its Sentry events were all iOS,
 because the footer is only `fixed bottom-0` on desktop.
 
-Reference to port: `packages/core/src/helpers/apiConnectionStatus.ts`.
+**MM's version was worse than OFE's.** OFE at least had a footer, wrong on two
+counts but present. MM rendered the chain connection **nowhere at all**. Its
+reducer produces the identical `{ connected: false, connecting: false }` on
+`NATIVEAPI_CONNECT_ERROR` and no component read it - so a user whose node was
+unreachable saw a normal-looking app, pressed Buy, and got "You are not connected
+to blockchain" as a toast. They discovered at the moment of committing money what
+the app had known for a minute.
+
+Ported `apiConnectionStatus.ts` to `src/lib/chain/connectionStatus.ts` with one
+addition, `shouldWarnAboutConnection`: warn on unavailable, never on connecting.
+A banner that appears on every page load is one people stop seeing, and then it
+is missing on the load that matters. That is the same argument as reserving the
+danger colour, applied to whether the thing appears at all.
+
+`ConnectionBanner` sits at the top of the shell, in normal flow, on every
+viewport - which is the half of 4.5 that nobody was reporting. OFE's footer was
+only `fixed bottom-0` on desktop, so on a phone it sat at the end of the document
+and a trading user never scrolled to it. Every Sentry occurrence was iOS. Fixing
+the wording without moving the surface would have fixed the visible half only.
+
+The copy answers a trader's actual first question - are my resting orders at
+risk - rather than describing the socket. They are not: orders live on the
+exchange, not in the tab.
 
 ### E17-S3 5.8 do not hide what the user cannot use yet - PARTIAL
 
