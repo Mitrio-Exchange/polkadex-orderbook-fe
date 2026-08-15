@@ -1293,9 +1293,40 @@ about `address` and `encoded`. Keyring versions differ, and rejecting a file tha
 would have imported fine costs someone their account - the wrong direction to be
 wrong in.
 
-### Still open
+### E12-S3 remove and the max-3 rule - DONE 2026-08-15
 
-- **Remove**, and the max-3 rule - confirmed at `ProxyLimit = 3` from the
-  runtime. E12-S3.
+**"Remove" is two operations and they must never share a button.**
+
+| | from this browser | from the exchange |
+|---|---|---|
+| what it does | deletes the key here | `ocex.removeProxyAccount` |
+| blast radius | this browser | every browser, forever |
+| other browsers | keep working | stop working |
+| slot freed | no | yes |
+| cost | nothing | a network fee in PDEX |
+| recoverable | only from a backup | not at all |
+
+A user who clicks Remove meaning the first and gets the second has lost the
+account everywhere, permanently, having been given no reason to think that was
+on the table. So they are separately labelled, separately confirmed, and the
+on-chain one states its consequence before it happens.
+
+`onRemoveTradingAccountFromChain` was already built AND already published by the
+provider - I added a duplicate declaration before checking, and tsc caught it.
+The reason it was unreachable was simply that no screen called it, so the max-3
+limit had no remedy: a user could delete a key locally forever and never free a
+slot.
+
+**Friction is proportional.** A typed REMOVE is required only where the action
+cannot be undone. Asking every time teaches people to type it without reading,
+at which point it protects nothing.
+
+`hasBackup` is passed as `false` deliberately. We cannot know whether the user
+saved a file, and softening an irreversible warning on the strength of a guess
+is the wrong way to be wrong.
+
+The slot count is shown always rather than only when full - someone about to
+create their third account benefits more from knowing than someone who already
+cannot.
 - **Remove**, and the max-3 rule - now confirmed at `ProxyLimit = 3` from the
   runtime. E12-S3.

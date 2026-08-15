@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useUserAccounts } from "@aksumite/react-providers";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
-import { RiShieldKeyholeLine, RiDownload2Line, RiUpload2Line } from "@remixicon/react";
+import { RiShieldKeyholeLine, RiDownload2Line, RiUpload2Line, RiDeleteBinLine } from "@remixicon/react";
 import { toast } from "sonner";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
@@ -15,6 +15,14 @@ import {
   describeImportError,
   parseBackupFile,
 } from "@/lib/account/importBackup";
+import {
+  alsoEndsSession,
+  describeRemoval,
+  needsTypedConfirmation,
+  proxySlots,
+  slotLimitMessage,
+  type RemovalKind,
+} from "@/lib/account/removal";
 
 /**
  * Trading accounts: what exists, what can sign here, and how to get a key out.
@@ -55,11 +63,20 @@ function AccountList() {
     localTradingAccounts,
     onExportTradeAccount,
     onImportFromFile,
+    onRemoveTradingAccountFromDevice,
+    onRemoveTradingAccountFromChain,
+    selectedWallet,
   } = useConnectWalletProvider() as {
     proxiesAccounts?: string[];
     localTradingAccounts?: { address?: string; meta?: { name?: string } }[];
     onExportTradeAccount?: (v: { account: unknown; password: string }) => void;
     onImportFromFile?: (v: { file: unknown; password: string }) => Promise<void>;
+    onRemoveTradingAccountFromDevice?: (address: string) => Promise<void>;
+    onRemoveTradingAccountFromChain?: (v: {
+      proxy: string;
+      selectedWallet?: unknown;
+    }) => Promise<void>;
+    selectedWallet?: unknown;
   };
 
   const entries = useMemo(
@@ -71,6 +88,8 @@ function AccountList() {
     [proxiesAccounts, localTradingAccounts]
   );
 
+  const slots = proxySlots((proxiesAccounts ?? []).length);
+  const [removing, setRemoving] = useState<{ address: string; kind: RemovalKind } | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +143,20 @@ function AccountList() {
 
   return (
     <div className="flex flex-col gap-3">
+      {/*
+        The limit is 3, read from ProxyLimit in the runtime rather than assumed.
+        Shown always, not only when full: someone about to create their third
+        account benefits more from knowing than someone who already cannot.
+      */}
+      <div className="text-xs text-muted">
+        {slots.used} of {slots.total} trading accounts registered.
+      </div>
+      {slotLimitMessage(slots) && (
+        <p className="text-xs text-muted bg-surface-2 border border-border rounded-xl p-3">
+          {slotLimitMessage(slots)}
+        </p>
+      )}
+
       {entries.map((e) => {
         const usable = e.state === "usable";
         const isSelected = e.address === tradeAddress;
@@ -157,6 +190,73 @@ function AccountList() {
                 </Button>
               )}
             </div>
+
+            {/*
+              Two removals, never one button. Deleting the key here and
+              revoking the account on chain differ in blast radius: the first
+              affects this browser, the second every browser, forever. A user
+              who means the first and gets the second has lost the account
+              permanently having had no reason to expect it.
+            */}
+            <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+              {usable && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    setRemoving(
+                      removing?.address === e.address && removing.kind === "device"
+                        ? null
+                        : { address: e.address, kind: "device" }
+                    )
+                  }
+                >
+                  <RiDeleteBinLine className="w-3.5 h-3.5" /> Remove from this browser
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  setRemoving(
+                    removing?.address === e.address && removing.kind === "chain"
+                      ? null
+                      : { address: e.address, kind: "chain" }
+                  )
+                }
+              >
+                Remove from the exchange
+              </Button>
+            </div>
+
+            {removing?.address === e.address && (
+              <RemovalConfirm
+                kind={removing.kind}
+                endsSession={alsoEndsSession(e.address, tradeAddress)}
+                onCancel={() => setRemoving(null)}
+                onConfirm={async () => {
+                  try {
+                    if (removing.kind === "device") {
+                      await onRemoveTradingAccountFromDevice?.(e.address);
+                      toast.success("Removed from this browser");
+                    } else {
+                      await onRemoveTradingAccountFromChain?.({
+                        proxy: e.address,
+                        selectedWallet,
+                      });
+                      toast.success("Removed from the exchange");
+                    }
+                    setRemoving(null);
+                  } catch (err) {
+                    // The chain's own words. "Inability to pay some fees" and
+                    // "Cancelled" need different responses from the user.
+                    toast.error("Could not remove", {
+                      description: err instanceof Error ? err.message : undefined,
+                    });
+                  }
+                }}
+              />
+            )}
 
             {exporting === e.address && (
               <div className="flex flex-col gap-2 border-t border-border pt-3">
@@ -335,5 +435,61 @@ function ImportBackup({
         </Button>
       </div>
     </Card>
+  );
+}
+
+
+/**
+ * Confirm a removal, with friction proportional to what it costs.
+ *
+ * A typed word is required only for the removals that cannot be undone. Asking
+ * for one every time teaches people to type it without reading, and then it is
+ * not protecting anything.
+ */
+function RemovalConfirm({
+  kind,
+  endsSession,
+  onCancel,
+  onConfirm,
+}: {
+  kind: RemovalKind;
+  endsSession: boolean;
+  onCancel: () => void;
+  onConfirm: () => void | Promise<void>;
+}) {
+  // `hasBackup` is deliberately false: we cannot know whether the user saved a
+  // file, and assuming they did would soften a warning about something
+  // irreversible on the strength of a guess.
+  const d = describeRemoval(kind, { hasBackup: false });
+  const [typed, setTyped] = useState("");
+  const needsWord = needsTypedConfirmation(d);
+  const ready = !needsWord || typed.trim().toUpperCase() === "REMOVE";
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-border pt-3">
+      <div className="text-sm font-semibold">{d.label}</div>
+      <p className="text-xs text-muted">{d.consequence}</p>
+      {endsSession && (
+        <p className="text-xs text-muted">
+          {/* Otherwise they remove an account, get logged out, and assume
+              something broke. */}
+          This is the account you are currently trading with, so you will be
+          disconnected.
+        </p>
+      )}
+      {needsWord && (
+        <Field label="Type REMOVE to confirm">
+          <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="REMOVE" />
+        </Field>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={onCancel}>
+          Not now
+        </Button>
+        <Button variant="danger" size="sm" disabled={!ready} onClick={onConfirm}>
+          {d.label}
+        </Button>
+      </div>
+    </div>
   );
 }
