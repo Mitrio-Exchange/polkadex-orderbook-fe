@@ -962,3 +962,94 @@ sends funds off the exchange, which is the same error pointed the other way.
 
 *Blocks nothing else; needs one decision on whether to rebuild those three
 screens now or after Tejas answers Q1a/Q1b.*
+
+
+## E17 - New entries in the UX learnings (re-read 2026-08-14, 581 -> 919 lines)
+
+The document is maintained by the OFE task and grows. Fifteen new rules since the
+version first handed over. Audited against MM; only the hits are listed.
+
+### E17-S1 5.9 two navigations that disagree - DONE, and it was mine
+
+MM had `NAV` in `Header.tsx` and `MOBILE_NAV` in `AppShell.tsx`: four items
+against six, in different orders, so which product you saw depended on your
+window width. **I made it worse an hour before reading the rule** - restructuring
+the routes, I edited both arrays by hand and left them disagreeing in new ways.
+Hand-maintaining two lists is not a discipline that survives an afternoon.
+
+Now one array in `src/lib/routes/nav.ts`, with `mobileOnly` as the single
+declared axis of difference. Five tests, including "every desktop item is on
+mobile too" and "no nav entry points at a path that only redirects".
+
+Renamed `AppShell`'s drawer boolean from `mobileNav` to `drawerOpen` on the way
+through - it collided with the import, and a boolean named for the thing it
+gates rather than its state is why.
+
+### E17-S2 4.5 a two-way branch over a three-way state - P1, NOT DONE
+
+The case: `{connected ? "Connected" : "Connecting"}` over a provider with three
+states, so "still trying" and "gave up sixty seconds ago" both rendered as
+Connecting. A spinner asks for patience when patience will not help.
+
+**MM must be checked for this.** `useNativeApi` and the orderbook service
+provider now both have an error state (E11-S7 added one), so any two-way ternary
+over them has the same defect. The handover's second half applies too: fix the
+surface the affected users can actually see. Its Sentry events were all iOS,
+because the footer is only `fixed bottom-0` on desktop.
+
+Reference to port: `packages/core/src/helpers/apiConnectionStatus.ts`.
+
+### E17-S3 5.8 do not hide what the user cannot use yet - PARTIAL
+
+Three treatments, chosen by what is true:
+
+| situation | treatment |
+|---|---|
+| not available yet | show it, explain what is coming |
+| available but blocked on a prior step | show it enabled, and make it PERFORM that step |
+| cannot ever work here | remove it, do not disable it |
+
+MM got the first right by accident this week: the MetaMask row is shown, disabled,
+with "Needs the Polkadex snap installed in MetaMask". Correct, because it can work
+once the snap is installed.
+
+The middle row is the one MM has not applied. Worth auditing every `disabled`
+button whose tooltip states a requirement - "Select a token" should open the token
+dropdown rather than explaining that a token is needed.
+
+### E17-S4 5.10 a reference lookup must not cost the user their session - P2
+
+Legal and help links that navigate in place unmount a client-rendered trading
+app: coming back re-runs market fetches, reopens websockets and rebuilds the
+chart. Classify each link as a destination or a reference lookup; a reference
+lookup opens in a new tab even when the route is internal. The test is whether
+the user intends to come back.
+
+MM is a Vite SPA with an expensive mount, so this applies unchanged.
+
+### E17-S5 7.3 the allowlist is checked against the page URL - CHANGES A "NEEDS AJEESH" ITEM
+
+**This entry replaces an earlier version that the handover itself marks as
+wrong**, which is worth noting: the earlier version was a guess dressed as a
+finding.
+
+The value Reown checks is `window.location.href`, which varies per route, so it
+cannot be enumerated in an allowlist. AD-12 has been sitting in "Needs Ajeesh" as
+"register MM's origin on the Reown allowlist" - that framing may be wrong in the
+same way. Read the full entry before acting on AD-12.
+
+### E17-S6 8.4 failures that produce no exception - P3
+
+"I cannot tick the checkbox" throws nothing, so telemetry is blind by
+construction. For any control that blocks progress, ask what it looks like in
+Sentry when it fails to respond; if the answer is "nothing", add an explicit
+signal, carrying one discriminating field, reported once per stall rather than
+once per render.
+
+MM's blocking controls: the connect modal, the unlock modal, the order form.
+
+### Not applicable or already satisfied
+
+- **1.7, 1.8, 3.5, 3.6, 9.5, 9.6** - reviewed, no MM instance found. 3.5 and 3.6
+  concern floating overlays and breakpoint bands; MM has no JS breakpoints
+  (see E15) and no floating overlay beyond the toast layer.

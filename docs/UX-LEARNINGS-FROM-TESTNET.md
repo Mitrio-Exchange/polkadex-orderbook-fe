@@ -3,6 +3,17 @@
 Written 2026-08-11, from work on `Orderbook-Frontend` (OFE) during the testnet
 period. Source repo: `~/Projects/Polkadex/Orderbook-Frontend`.
 
+## Coverage
+
+Entries cover OFE work up to **2026-08-14**. The document had a gap between 11
+and 14 August that was backfilled on the 14th; sections 1.7, 1.8, 3.5, 3.6, 4.5,
+5.6 to 5.10, 7.3 (rewritten), 8.4, 9.5 and 9.6 all date from that backfill.
+
+When adding: state the rule, then the case that produced it, then the reference.
+Prefer the generalisable rule over the specific bug - "centre-anchored floating
+UI is safe only while the centre stays empty" travels to a new codebase, "we
+moved the Ybug launcher" does not. Verify any file path before writing it.
+
 ## How to use this document
 
 Every item below is a real reported defect with a root cause, not a style
@@ -93,6 +104,48 @@ much, or which account would pay it. Users asked in chat every time.
 next to the number, not in documentation.
 
 **Reference.** `apps/hestia/src/components/bridge/feeVerdict.ts` and its tests
+
+---
+
+### 1.7 Repair the malformed object at its source, not at every place that reads it
+
+**Case.** `TypeError: undefined is not an object (evaluating 's.baseAsset.ticker')`.
+The websocket mapper did `market: market || ({} as MarketBase)`. That cast is a
+lie told to the compiler: the object has no `baseAsset` and no `quoteAsset`, so
+every read one level deep throws.
+
+The first fix guarded the renderers for `type`, `status` and `market.name`.
+Sentry then regrouped the *same* crash under the same issue id, one property
+along, because the object was still malformed. There were 22 unguarded
+`market.baseAsset.ticker` reads across three tables.
+
+**Rule.** When a malformed value reaches many call sites, fix the value. Guarding
+call sites is whack-a-mole and the regrouped issue id proves it: the bug never
+left, it just moved. Build a structurally complete placeholder with real nested
+objects, and assert in a test that **no path is undefined at any depth**.
+
+Two details worth copying. Show a dash rather than an invented ticker, because a
+plausible wrong pair beside a real quantity on a trading screen is worse than an
+obvious gap. And set placeholder decimals to `0`, not `12`: if anything ever
+multiplies by it you get a visibly unscaled number instead of a plausible
+`10^12` error.
+
+**Reference.** `packages/core/src/helpers/placeholderMarket.ts`
+
+---
+
+### 1.8 A default that names a specific instance will rot
+
+**Case.** `SubscriptionProvider`'s market fallback was `"DOTUSDT"`, a pair that
+does not exist on this deployment. Every route without an `:id` param therefore
+subscribed to a nonexistent market, silently. Separately, the landing market has
+drifted from `WETHUSDT` to `PDEXUSDT` without the constant being reviewed.
+
+**Rule.** A hardcoded default that names one instance - a market, a chain, an
+asset - is correct only until the list changes, and nothing tells you when it
+stops being correct. Either derive the default from live data (first available
+market) or validate it at boot and fail loudly. A subscription to a market that
+does not exist produces no error, just an empty screen.
 
 ---
 
@@ -206,6 +259,46 @@ class of confusion.
 
 ---
 
+### 3.5 A floating overlay occupies an edge, and you have already spoken for most of them
+
+**Case.** The Ybug "Report an Issue" launcher was configured `top-middle`. On
+desktop the centre of the header is empty space, so it looked fine. On an iPhone
+the header collapses to a 32px logo and a wide "Connect Polkadex wallet" button,
+whose left edge crosses the horizontal centre below about 600px. The launcher is
+a fixed overlay with a very high z-index and the header is `z-10`, so it did not
+sit beside the button, it sat **on top of it and swallowed the tap**. A new user
+on a phone could not connect a wallet at all.
+
+**Rule.** Centre-anchored floating UI is safe only while the centre stays empty,
+and on a narrow viewport nothing stays empty. Treat the question as "which edge",
+then write down which edges your own chrome already claims and derive the answer
+rather than picking one. Ours: top is the sticky header, bottom is the full-width
+action bars on nearly every page (so **both** bottom corners, not just the left),
+and the left gutter belongs to the iOS back-swipe gesture. That leaves one.
+
+Test it. A future change that puts the widget back on a contested edge should
+fail a test rather than reach a phone.
+
+**Reference.** `apps/hestia/src/components/ui/YbugProvider/launcherPosition.ts`
+
+---
+
+### 3.6 Hiding something at a breakpoint can leave a band where it is unreachable
+
+**Case.** Five legal links fit the footer at wide widths and overflowed once the
+market ticker, connection status and Help were also in the bar. The first fix
+hid them below `xl`. That left **640 to 1280px with no visible legal links at
+all**, reachable only through the hamburger, which is not where anyone looks for
+a privacy policy.
+
+**Rule.** "Hide it on small screens" quietly assumes the small screen has another
+route to the same thing. Check that assumption at every band, not just at the two
+extremes. The fix here was two renderings of the **same array**, inline above
+`xl` and a dropdown below, so the content is present at every width and there is
+one source of truth for what the links are.
+
+---
+
 ## 4. Notifications and feedback
 
 ### 4.1 An error handler that can crash is the worst possible bug
@@ -293,6 +386,30 @@ the user did.
 
 ---
 
+### 4.5 A two-way branch over a three-way state will state something false
+
+**Case.** The footer read `{connected ? "Connected" : "Connecting"}`. The
+provider has three states: connecting, connected, and gave-up. "Still trying" and
+"stopped trying sixty seconds ago" both fell into the same else, so after the RPC
+bootstrap timeout the app said **Connecting** when it had already given up. A
+spinner asks for patience; patience was not going to help.
+
+Worse, on mobile nobody saw even that: the footer is only `fixed bottom-0` on
+desktop, so on a phone it sits at the end of the document and a user on the
+trading page never scrolls to it. Every occurrence in Sentry was iOS. Fixing only
+the footer would have fixed the half nobody was reporting.
+
+**Rule.** Count the states before you write the ternary, and reserve the alarming
+treatment for the state that needs a human, or the colour stops meaning anything.
+Then check the surface you fixed is one the affected users can actually see.
+
+Say "No connection" rather than "Failed": the client keeps retrying, so "failed"
+tells the user to give up when the software has not.
+
+**Reference.** `packages/core/src/helpers/apiConnectionStatus.ts`
+
+---
+
 ## 5. Dead ends and empty states
 
 ### 5.1 Every page needs a way back
@@ -344,6 +461,108 @@ directly related to trading."
 Anything that must stay accessible goes under a "More" menu.
 
 **Rule for Mitra.** Default to excluding. The trading screen is a workspace.
+
+---
+
+### 5.6 A gate with one mechanism and no fallback fails closed onto the user
+
+**Case.** The testnet acknowledgement modal could not be dismissed - `onOpenChange`
+was a no-op and there was no close control, which is correct for a consent gate.
+The only way forward was a button `disabled={!checked}`. A reviewer reported that
+the page sometimes "gets stuck loading" and the checkbox then cannot be ticked,
+leaving a greyed-out button, no explanation, and no exit but a reload they had to
+work out themselves.
+
+**Rule.** A consent gate needs the consent, but it must not have exactly one way
+to give it. Three cheap changes, none of which weaken the gate:
+
+- Do not disable the primary button. Let it respond and refuse **with a reason**,
+  so a click that did not register produces feedback instead of silence.
+- `autoFocus` the control. If something is intercepting *pointer* events, which
+  is the likeliest cause, the keyboard still reaches it.
+- After a timeout, offer a reload. Do **not** gate that on a successful prior
+  interaction: the reported failure is that interactions do not land, so any help
+  conditioned on one never reaches the person who needs it.
+
+**Reference.** `apps/hestia/src/components/ui/testnetGate.ts`
+
+### 5.7 A primary button in its pre-requisite state looks like clutter to a reviewer
+
+**Case.** A design review crossed out three controls as "not needed": the bridge's
+bottom button, the faucet's pink button, and the funding-account buttons. All
+three are the **same primary action rendered in an earlier state**, walking
+through connect, then select, then submit. The screenshots were taken in a
+disconnected session. Deleting them would have removed the ability to bridge or
+to request tokens.
+
+**Rule.** Before removing a control a reviewer calls redundant, check whether it
+is a state machine caught early. Then consider that the reviewer's confusion is
+itself the finding: if a submit button reads as clutter, its pre-requisite state
+is not communicating that it is the submit button.
+
+The related real defect they *had* spotted: the bridge offered three ways to
+connect for two connections. That is worth fixing, by removing the app-level
+button on that route, not the submit control.
+
+---
+
+### 5.8 Do not hide a thing the user cannot use yet - show it and say why
+
+**Case, three instances of one mistake.**
+
+*The faucet form* rendered only a network dropdown until a network was chosen, so
+it opened as a single control with no indication of what came next. Its primary
+button also sat `disabled` reading "Select a token", which explained the
+requirement but did nothing about it.
+
+*The Rewards tab* was hidden unless `enableLmp` was set. A hidden tab tells people
+nothing and makes the feature impossible to anticipate.
+
+*Funding routes on testnet* that cannot deliver testnet tokens were left visible
+as dead ends.
+
+**Rule.** Absence communicates nothing. Three different treatments, chosen by
+what is actually true:
+
+| Situation | Treatment |
+| --- | --- |
+| Not available yet | Show it, explain what is coming |
+| Available but blocked on a prior step | Show it enabled, and make it **perform** that step |
+| Cannot ever work here | Remove it, do not disable it |
+
+The middle row is the one usually got wrong. "Select a token" is now a live
+button that opens the token dropdown, so every state of the primary action does
+the next useful thing rather than describing it. A disabled control that names a
+requirement still leaves the user to find the control that satisfies it.
+
+**Reference.** `apps/hestia/src/components/faucet/Form/index.tsx`, the
+`primaryAction` state machine.
+
+### 5.9 Two navigations that disagree is its own bug
+
+**Case.** The desktop Help dropdown and the mobile Help accordion drifted apart
+more than once: different items, and different link behaviour, one opening in a
+new tab and the other navigating in place. Which product a user saw depended on
+their viewport width.
+
+**Rule.** Derive both navs from one array, or accept that they will diverge.
+Every change to one is a change to the other, and a reviewer comparing a phone
+against a laptop will report the difference as a bug, correctly.
+
+### 5.10 A reference lookup must not cost the user their session
+
+**Case.** Legal links navigated in place. In a client-rendered trading app that
+unmounted everything: coming back re-ran market fetches, reopened websocket
+subscriptions and rebuilt the chart. Reading a privacy policy cost you your
+trading view.
+
+**Rule.** Classify each link as a *destination* or a *reference lookup*. A
+destination replaces the current task; a reference lookup sits beside it and
+should open in a new tab even when the target is an internal route. The test is
+whether the user intends to come back, not whether the URL is yours.
+
+This matters more the more expensive your mount is, and a trading screen is about
+the most expensive mount there is.
 
 ---
 
@@ -418,13 +637,46 @@ equivalent carries this fix.
 The fix belongs in the UI - do not offer what is not installed - not in an error
 report. See section 8.2.
 
-### 7.3 Allowlist entries must match the origin format exactly
+### 7.3 The wallet allowlist is checked against the page URL, not against your metadata
 
-**Case.** The Reown/WalletConnect allowlist had a `https://`-prefixed entry that
-had never matched, alongside a working bare hostname.
+**This entry replaces an earlier version that was wrong.** It previously said the
+`https://` entry "had never matched, alongside a working bare hostname". That was
+a guess dressed as a finding, and the evidence contradicts it: the `https://`
+entry predated every error in the group by three days, and the bare hostname was
+added later by someone already debugging this.
 
-**Rule.** Verify allowlist entries actually match rather than assuming a
-plausible-looking entry works.
+**Case.** `The source https://testnet.polkadex.ee/ has not been authorized yet`,
+22 events, 6 users, across five days. Four successive explanations were tried and
+three were wrong: a hardcoded fallback URL, a missing allowlist entry, a wrong
+project id, a trailing slash. What finally identified it was reading **all** the
+events in the group rather than the one representative event the issue page
+shows:
+
+```
+https://testnet.polkadex.ee/                   <- user on the root
+https://testnet.polkadex.ee/trading/LINKUSDT   <- user on a market page
+```
+
+Those are not two bugs. Both are `window.location.href`, which renders as
+origin-plus-slash at the root and origin-plus-path everywhere else. So the value
+being checked is the **document URL**, which no `metadata.url` setting can
+influence, and which cannot be enumerated in an allowlist because it varies per
+route.
+
+**Rule.** Before theorising about a third-party verification failure, establish
+*which* value it is checking. If the reported value contains a path, it is the
+document URL and no allowlist entry can ever match it.
+
+Second rule, more general: a Sentry issue is a **group** of messages that
+fingerprint alike. The issue page shows one representative event. Reasoning from
+that sample as if it were the population is how three of those four wrong answers
+happened.
+
+Third: a session replay settles in one minute what stack traces argue about for
+days. The replay showed the errors firing at T+0s during modal init, with zero
+rage clicks and zero dead clicks across five minutes, which reframed the whole
+thing as a probable cosmetic verification warning rather than a broken connect
+flow.
 
 ---
 
@@ -457,6 +709,28 @@ swallow. Otherwise the filter grows until it hides the next real bug.
 
 **Rule.** Dependabot inflates counts per manifest and per path. 102 alerts is not
 102 problems. Refresh the tree first, then count what survives.
+
+---
+
+### 8.4 Some failures produce no exception, so your telemetry is blind to them by construction
+
+**Case.** "I cannot tick the checkbox" throws nothing. No error event, no replay,
+no breadcrumb. Sentry could not have shown this no matter how well configured,
+and the only reason it surfaced at all is that a human mentioned noticing it "a
+few times".
+
+**Rule.** For any control that blocks progress, ask what it looks like in
+telemetry when it fails to respond. If the answer is "nothing", add an explicit
+signal: report once when the blocking UI has been open beyond a threshold without
+being satisfied.
+
+Carry the one field that discriminates the causes. Ours is `document.readyState`:
+`loading` points at a busy main thread, `complete` points at something covering
+the element. Without it the report says only "someone was stuck", which is where
+you already were.
+
+Report **once per stall, not once per render**, or one stuck user becomes forty
+events and the signal is discarded as noise.
 
 ---
 
@@ -507,6 +781,48 @@ containing old code and mismatched types.
 impossible to publish regardless of what anyone types. Note also that a build
 exiting non-zero while leaving a plausible-looking `dist/` is a trap that will
 catch someone.
+
+---
+
+### 9.5 The release tag must be the identity everything else already uses
+
+**Case.** Testnet events carried `release: 6.108.0` while the build stamp said
+`0.1.0-167ac0b1`. Something in the deploy environment exported a `SENTRY_RELEASE`
+that named no build we ship, and it took precedence over the build id.
+
+This is not cosmetic. Release tagging is the only mechanism that answers "did the
+fixed build produce this error", and without it an error after a deploy is
+indistinguishable from a stale bundle still open in someone's tab. Its absence
+directly caused three wrong conclusions in a row about one issue.
+
+**Rule.** Whichever identity appears in the artifact stamp, the deploy log and
+the served page must also be the Sentry release, and it must **win** over any
+generic override. Report a disagreement at build time rather than resolving it
+silently: a release that names no shipped build is worse than no release at all,
+because it looks trustworthy.
+
+---
+
+### 9.6 Never hardcode a product URL as a fallback
+
+**Case.** `config/wagmi.ts` had
+`process.env.NEXT_PUBLIC_APP_URL ?? "<hardcoded url>"`, and the hardcoded value
+was on `polkadex.trade` - **a domain the company no longer owns**. Because
+`NEXT_PUBLIC_` variables are inlined at build time, a build that did not receive
+the variable shipped a bundle declaring itself to be a domain controlled by
+whoever registers it next.
+
+**Rule.** A hardcoded product URL in a fallback is a liability with a shelf life.
+Domains lapse, brands change, and the fallback is by definition the path nobody
+tests. In the browser, ask the browser: `window.location.origin` is the value
+that cannot disagree with reality. Where a build-time value is genuinely needed,
+resolve to empty and report the gap rather than inventing a plausible answer.
+
+Directly relevant to Mitra: a rebrand is exactly the event that turns yesterday's
+harmless constant into a domain someone else owns. Search for hardcoded hostnames
+before the rename, not after.
+
+**Reference.** `apps/hestia/src/config/appOrigin.ts`
 
 ---
 
@@ -578,4 +894,26 @@ Carried here so Mitra does not inherit them unknowingly.
 - `LANDING_PAGE` is still `WETHUSDT` on testnet, so first-time visitors land on a
   pair that is probably not the intended default. Confirm the market exists on the
   deployment before changing it: a nonexistent pair would break the landing page
-  for every new visitor.
+  for every new visitor. (Sentry culprits since suggest this is now `PDEXUSDT`;
+  verify rather than assume.)
+
+Added 2026-08-14:
+
+- **Backup passphrase strength is only half fixed.** `backupPassphraseIssue()`
+  exists and is tested, requiring 12+ characters and rejecting digits-only at any
+  length. Nothing calls it yet: the backup flow still collects a 5-digit numeric
+  passcode. Mitra should separate the two secrets from the start - a short unlock
+  PIN is defensible for a key that never leaves the browser, but the passphrase
+  encrypting a file placed in third-party cloud storage is attacked offline, in
+  parallel, with no rate limit. Do not let one input serve both.
+- **The market URL format is `PDEXUSDT`, concatenated.** It should be
+  `PDEX-USDT`. With WETH, WBTC, WSTETH, PWETH and PDEX all listed, a concatenated
+  pair is genuinely ambiguous to parse and only resolves today because the code
+  matches against a known market list. Mitra should use a separator from day one;
+  retrofitting needs a redirect because links get shared, the last-used market is
+  persisted, and Sentry culprits key on the path.
+- **The Reown modal shows email, Google and social logins** because those are
+  driven by remote project config in `@web3modal/wagmi` v5, not by code. In
+  `@reown/appkit` they are a code-level `features: { email: false, socials: [] }`.
+  If Mitra starts on AppKit, set them deliberately rather than inheriting the
+  default.

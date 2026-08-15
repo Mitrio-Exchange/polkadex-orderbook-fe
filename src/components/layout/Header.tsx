@@ -16,18 +16,13 @@ import { BRAND } from "@/config/brand";
 import { trunc } from "@/lib/format";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { WALLET } from "@/lib/routes/wallet";
+import { desktopNav } from "@/lib/routes/nav";
 import { Logo } from "./Logo";
 
 // No "Home" entry. "/" redirects to /markets (AD-15), so a Home link is a
 // no-op that returns you to the page you are already on - it looked broken
 // because functionally it was. The logo is the home affordance, and it still
 // works: it points at "/" and the redirect takes it to the product.
-const NAV = [
-  { to: "/markets", label: "Markets" },
-  { to: "/trading/PDEXUSDT", label: "Trade" },
-  { to: WALLET.root, label: "Wallet" },
-  { to: WALLET.activity, label: "Activity" },
-];
 
 export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: () => void; onOpenMobileNav: () => void }) {
   const navigate = useNavigate();
@@ -44,7 +39,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
           <Logo />
         </Link>
         <nav className="hidden md:flex items-center gap-1">
-          {NAV.map((n) => (
+          {desktopNav().map((n) => (
             <NavLink
               key={n.to}
               to={n.to}

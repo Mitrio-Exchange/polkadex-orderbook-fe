@@ -2,8 +2,25 @@
 
 ## Read this first, every time
 
-**`docs/UX-LEARNINGS-FROM-TESTNET.md` before starting any task.** Standing
-instruction from Ajeesh, 2026-08-14.
+**Read the UX learnings before EVERY task, looking for new entries.** Standing
+instruction from Ajeesh, 2026-08-14, restated the same day: it is not a one-time
+read.
+
+The document is maintained by the OFE task and grows. The version first handed
+over had 581 lines; three days later it had 919, with fifteen new rules -
+including one (5.9, two navigations that disagree) that MM was actively
+violating, in code I had edited an hour earlier.
+
+**The maintained copy is `~/Projects/Mitra/UX-LEARNINGS-FROM-TESTNET.md`.**
+`docs/UX-LEARNINGS-FROM-TESTNET.md` here is a synced copy and goes stale. Diff
+the headings before starting:
+
+```
+diff <(grep "^#" docs/UX-LEARNINGS-FROM-TESTNET.md) \
+     <(grep "^#" ../UX-LEARNINGS-FROM-TESTNET.md)
+```
+
+Resync the local copy when it differs.
 
 It is not background reading. Every item in it is a real defect from the Polkadex
 testnet period, stated as a rule plus the case that produced it, and MM inherits
