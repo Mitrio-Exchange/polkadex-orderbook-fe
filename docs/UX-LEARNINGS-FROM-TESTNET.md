@@ -733,6 +733,53 @@ set, and its defaults set both, so disabling one alone changes nothing. The
 condition is transcribed into `config/walletAuthPolicy.ts` and asserted by test,
 so a version bump that changes it fails locally rather than on a user's tab.
 
+### 7.4a The top layer is invisible to every library that reasons about z-index
+
+**Case.** The testnet consent checkbox could not be ticked, and hovering it
+showed a resize cursor. Reported as "the pointer transforms to scroll".
+
+Both symptoms, one cause. `react-resizable-panels` registers `pointerdown` and
+`pointermove` on `document.body` in the **capture** phase, and when the pointer
+falls within a handle's hit area it runs:
+
+```
+event.preventDefault();
+if (!isWithinResizeHandle(target)) event.stopImmediatePropagation();
+```
+
+A capture listener on `<body>` fires before the event can reach anything inside
+it, so `stopImmediatePropagation` deletes the click on its way to the checkbox.
+The same path calls `setGlobalCursorStyle`, which injects
+`*{cursor: ns-resize !important}` - a rule applying to every element on the page,
+which is the cursor the reporter saw.
+
+**The library does guard against this**, with a comment naming a modal as the
+case: it compares stacking order between the click target and the handle. But
+`compare` is a fork of `stacking-order@2.0.0`, and it reads z-index and DOM
+order. The browser's **top layer** is expressible in neither. A `<dialog>`
+opened with `showModal()` is drawn above everything and, to that comparison,
+is not there at all.
+
+**Rule, and it generalises well beyond this library.** `showModal()` buys a real
+focus trap, a real `::backdrop`, inertness, and immunity from z-index wars. What
+it does not buy is visibility to third-party code that reasons about stacking,
+which is most code that tries to detect "is something above me". Before moving a
+modal into the top layer, list what else on the page does pointer hit-testing at
+the document root.
+
+Worth recording honestly: the native `<dialog>` rewrite in 7.4 is what created
+this. A Radix modal has a z-index that `compare` can read. Escaping one
+library's pointer bookkeeping put the same component inside another's blind
+spot, and the symptom was close enough to the original that it read as the same
+bug not being fixed.
+
+**Fix.** `disabled` on a resize handle short-circuits its registration. Disable
+every handle while the gate is up and the library's registry is empty, at which
+point it attaches no listeners at all - nothing to preventDefault, nothing to
+stop, no global cursor rule. Tie it to the same condition as the notice itself,
+since nothing behind a blocking gate should be resizable anyway; two conditions
+that can drift apart is how this kind of fix rots.
+
 ### 7.5 A URL that cannot be read aloud, and a fallback that hid every mistake
 
 **Case.** `/trading/PDEXUSDT`. A market is named `PDEX/USDT`, a slash cannot sit

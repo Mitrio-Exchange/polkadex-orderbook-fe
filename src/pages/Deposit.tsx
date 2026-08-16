@@ -1,159 +1,149 @@
-import { useMemo, useState } from "react";
-import { useLocation } from "react-router-dom";
-import { useFunds, useDeposit, useWithdraw } from "@orderbook/core/hooks";
 import { useProfile } from "@orderbook/core/providers/user/profile";
-import { useSigningGate } from "@/lib/account/useSigningGate";
-import { UnlockModal } from "@/components/account/UnlockModal";
-import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
-import { RiFileCopyLine, RiInformationLine } from "@remixicon/react";
+import { useLocation, Link } from "react-router-dom";
+import { RiGlobalLine, RiWallet3Line, RiFileCopyLine } from "@remixicon/react";
 import { toast } from "sonner";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
-import { Card, Segmented, Select, Input, Button, Field, Spinner } from "@/ui";
-import { trunc, copy, num } from "@/lib/format";
+import { Card, Button } from "@/ui";
+import { copy as copyText, trunc } from "@/lib/format";
+import { WALLET, transferLink } from "@/lib/routes/wallet";
 
+/**
+ * Deposit and Withdraw: one question, then the right route.
+ *
+ * WHAT THESE SCREENS USED TO BE
+ * Both rendered the same component, and that component performed
+ * `ocex.deposit` / `useWithdraw` - the internal funding-to-trading transfer.
+ * So "Deposit" moved money that was already on Polkadex, and "Withdraw" moved
+ * it two inches back. Neither did what an exchange user means by the word, and
+ * there was no screen at all for the thing they do mean.
+ *
+ * The real transfer now lives at `/wallet/transfer`. These screens answer the
+ * question that actually routes someone correctly, which the funds proposal
+ * argues for in section 4: ask where the funds are now, rather than asking the
+ * user to classify the operation. Classifying it requires understanding the
+ * distinction we are trying to spare them.
+ *
+ * The only way in or out of Polkadex is the bridge.
+ */
 export function Deposit() {
-  const location = useLocation();
-  const initial = location.pathname.includes("withdraw") ? "withdraw" : "deposit";
+  const { pathname } = useLocation();
+  const leaving = pathname.includes("withdraw");
+
   return (
-    <Page className="max-w-xl">
-      <PageTitle title="Add money" subtitle="Top up your tradable balance - add or withdraw any time" />
-      <ConnectGate label="Connect to deposit funds">
-        <DepositCard initial={initial} />
+    <Page className="max-w-lg">
+      <PageTitle
+        title={leaving ? "Withdraw" : "Deposit"}
+        subtitle={
+          leaving
+            ? "Send funds from Polkadex to another chain."
+            : "Bring funds onto Polkadex."
+        }
+      />
+      <ConnectGate label={leaving ? "Connect to withdraw" : "Connect to deposit"}>
+        {leaving ? <WithdrawChoices /> : <DepositChoices />}
       </ConnectGate>
     </Page>
   );
 }
 
-function DepositCard({ initial }: { initial: string }) {
-  const [mode, setMode] = useState(initial);
+function DepositChoices() {
   const { selectedAddresses } = useProfile();
-  const { selectedWallet } = useConnectWalletProvider() as any;
-  const { balances } = useFunds() as any;
-  const deposit = useDeposit();
-  const withdraw = useWithdraw();
-  // WITHDRAW ONLY. `useWithdraw` throws "Please unlock your account first" when
-  // the trading keypair is locked; `useDeposit` has no such throw because it
-  // signs with the extension wallet. Gating both would show a password prompt
-  // to someone depositing, for a key that write never touches.
-  const gate = useSigningGate();
-
-  const assets = useMemo(
-    () => (balances || []).filter((b: any) => b?.asset).map((b: any) => b.asset),
-    [balances]
-  );
-  const [assetId, setAssetId] = useState<string>("");
-  const [amount, setAmount] = useState("");
-  const asset = assets.find((a: any) => String(a.id) === String(assetId)) || assets[0];
-
-  async function submit() {
-    if (!asset || !amount) return;
-
-    if (mode === "deposit") {
-      try {
-        await deposit.mutateAsync({
-          asset: asset.id,
-          amount,
-          account: selectedWallet,
-        });
-        setAmount("");
-      } catch {
-        /* surfaced via provider toast */
-      }
-      return;
-    }
-
-    // Held and resumed if the trading account is locked, so the user gets the
-    // withdrawal they asked for rather than a password box and a dead end. The
-    // amount is captured in this closure, so a resumed withdraw sends the value
-    // that was on screen when they clicked.
-    await gate.run(async () => {
-      try {
-        await withdraw.mutateAsync({ asset: asset.id, amount });
-        setAmount("");
-      } catch {
-        /* surfaced via provider toast */
-      }
-    });
-  }
-
-  const loading = deposit.loading || withdraw.loading;
+  const address = selectedAddresses?.mainAddress ?? "";
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card className="p-5">
-        <Segmented
-          value={mode}
-          onChange={setMode}
-          items={[
-            { value: "deposit", label: "Deposit" },
-            { value: "withdraw", label: "Withdraw" },
-          ]}
-          className="mb-5"
-        />
-        <Field label="Asset">
-          <Select value={assetId} onChange={(e) => setAssetId(e.target.value)}>
-            {assets.map((a: any) => (
-              <option key={a.id} value={a.id}>
-                {a.ticker || a.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field
-          label="Amount"
-          hint={
-            asset
-              ? `Tradable: ${num(
-                  balances?.find((b: any) => b.asset?.id === asset.id)?.free,
-                  6
-                )} ${asset.ticker || ""}`
-              : undefined
-          }
-        >
-          <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
-        </Field>
-        <Button full size="lg" onClick={submit} disabled={loading || !amount}>
-          {loading ? <Spinner className="w-4 h-4" /> : mode === "deposit" ? "Deposit to trading balance" : "Withdraw to wallet"}
-        </Button>
-        {gate.blocked && (
-          <p role="alert" className="text-xs text-down mt-2">
-            {gate.blocked}
-          </p>
-        )}
-        <UnlockModal
-          open={gate.unlockFor !== null}
-          account={gate.pair}
-          purpose="withdraw to your wallet"
-          onClose={gate.onDismiss}
-          onUnlocked={gate.onUnlocked}
-        />
-        <p className="text-xs text-muted mt-3 flex gap-2">
-          <RiInformationLine className="w-4 h-4 shrink-0" />
-          {mode === "deposit"
-            ? "Moves funds from your connected wallet into your tradable balance. Arrives ready to trade."
-            : "Moves funds from your tradable balance back to your on-chain wallet."}
-        </p>
-      </Card>
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">Where are your funds now?</p>
 
-      {/* CEX-style receive: your Polkadex address */}
-      <Card className="p-5">
-        <div className="text-sm font-semibold mb-1">Receive from elsewhere</div>
-        <p className="text-xs text-muted mb-3">
-          Send Polkadex-network assets to your address below, then deposit them above.
-        </p>
-        <div className="flex items-center gap-2 bg-surface-2 border border-border rounded-xl px-3 py-3">
-          <span className="mono text-xs flex-1 break-all">{selectedAddresses?.mainAddress || "-"}</span>
+      <Link to={WALLET.bridge}>
+        <Card className="p-4 flex items-center gap-3 hover:border-accent transition">
+          <RiGlobalLine className="w-5 h-5 text-accent-2 shrink-0" />
+          <div className="flex-1">
+            <div className="font-semibold text-sm">On another chain</div>
+            <div className="text-xs text-muted">
+              Ethereum and other supported chains. Bridge them across.
+            </div>
+          </div>
+          <span className="text-muted">›</span>
+        </Card>
+      </Link>
+
+      <Card className="p-4 flex flex-col gap-2">
+        <div className="flex items-center gap-3">
+          <RiWallet3Line className="w-5 h-5 text-accent-2 shrink-0" />
+          <div className="flex-1">
+            <div className="font-semibold text-sm">Already on Polkadex</div>
+            <div className="text-xs text-muted">
+              Send them to your funding account address.
+            </div>
+          </div>
+        </div>
+        {/*
+          One address, named for what it is. The trading account address is
+          never a deposit destination and is deliberately not shown here.
+        */}
+        <div className="flex items-center gap-2 bg-surface-2 border border-border rounded-xl p-3">
+          <span className="mono text-xs flex-1 break-all">{address || "-"}</span>
           <button
-            className="text-muted hover:text-text"
             onClick={async () =>
-              (await copy(selectedAddresses?.mainAddress || "")) && toast.success("Address copied")
+              (await copyText(address)) && toast.success("Funding address copied")
             }
+            className="text-muted hover:text-text shrink-0"
+            aria-label="Copy funding address"
           >
             <RiFileCopyLine className="w-4 h-4" />
           </button>
         </div>
-        <p className="text-xs text-muted mt-2">{trunc(selectedAddresses?.mainAddress, 10, 10)}</p>
+        <p className="text-xs text-muted">
+          Funds arrive in your funding account. To trade with them,{" "}
+          <Link to={transferLink("to-trading")} className="text-accent-2 font-semibold">
+            move them to trading
+          </Link>
+          .
+        </p>
+      </Card>
+    </div>
+  );
+}
+
+function WithdrawChoices() {
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">
+        {/* Stated in order, because doing them out of order fails with an
+            error about a balance the user believes they have. */}
+        Withdrawing takes two steps. Funds must be in your funding account
+        before they can leave Polkadex.
+      </p>
+
+      <Card className="p-4 flex items-center gap-3">
+        <span className="w-6 h-6 rounded-full bg-surface-2 grid place-items-center text-xs shrink-0">
+          1
+        </span>
+        <div className="flex-1">
+          <div className="font-semibold text-sm">Move to your funding account</div>
+          <div className="text-xs text-muted">
+            From your trading balance. Stays on Polkadex.
+          </div>
+        </div>
+        <Link to={transferLink("to-funding")}>
+          <Button size="sm" variant="secondary">Move</Button>
+        </Link>
+      </Card>
+
+      <Card className="p-4 flex items-center gap-3">
+        <span className="w-6 h-6 rounded-full bg-surface-2 grid place-items-center text-xs shrink-0">
+          2
+        </span>
+        <div className="flex-1">
+          <div className="font-semibold text-sm">Bridge to another chain</div>
+          <div className="text-xs text-muted">
+            This is the step that takes funds off Polkadex.
+          </div>
+        </div>
+        <Link to={WALLET.bridge}>
+          <Button size="sm" variant="secondary">Bridge</Button>
+        </Link>
       </Card>
     </div>
   );

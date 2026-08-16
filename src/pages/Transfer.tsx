@@ -1,39 +1,246 @@
-import { useNavigate } from "react-router-dom";
-import { RiArrowDownLine, RiArrowUpLine, RiInformationLine } from "@remixicon/react";
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useFunds, useDeposit, useWithdraw } from "@orderbook/core/hooks";
+import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
+import { RiArrowLeftRightLine, RiInformationLine } from "@remixicon/react";
+import { toast } from "sonner";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
-import { Card, Button } from "@/ui";
+import { Card, Button, Input, Field, Select, Segmented, Spinner } from "@/ui";
+import { num } from "@/lib/format";
 import { WALLET } from "@/lib/routes/wallet";
+import { toAssetRow } from "@/lib/wallet/overview";
+import {
+  directionCopy,
+  parseDirection,
+  sourceBalance,
+  transferReadiness,
+  type Direction,
+} from "@/lib/wallet/transfer";
+import { describeAmountProblem } from "@/lib/amount/amountInput";
+import { useSigningGate } from "@/lib/account/useSigningGate";
+import { UnlockModal } from "@/components/account/UnlockModal";
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 
 /**
- * In the redesigned one-account model, the funding<->trading transfer is handled
- * automatically by Deposit/Withdraw. This page keeps the capability discoverable for
- * users who want explicit control, but no longer makes it a required step.
+ * Move funds between the funding account and the trading balance.
+ *
+ * WHAT THIS REPLACES
+ * A stub whose copy said "Deposits now land directly in your tradable balance -
+ * you no longer need a separate transfer step before trading", with two buttons
+ * pointing at Deposit and Withdraw. Every part of that was wrong: the step is
+ * required, and the two screens it pointed at ARE this step under names that
+ * mean something else entirely to an exchange user.
+ *
+ * `ocex.deposit` moves funding -> trading. `useWithdraw` moves trading ->
+ * funding. Neither puts money into or takes money out of Polkadex; only the
+ * bridge does that.
  */
 export function Transfer() {
-  const navigate = useNavigate();
   return (
-    <Page className="max-w-xl">
-      <PageTitle title="Transfer" subtitle="Move funds between your wallet and tradable balance" />
-      <ConnectGate label="Connect to transfer funds">
-        <Card className="p-6 flex flex-col gap-4">
-          <div className="flex gap-3 text-sm text-muted bg-surface-2 border border-border rounded-xl p-4">
-            <RiInformationLine className="w-5 h-5 shrink-0 text-accent-2" />
-            <span>
-              Deposits now land directly in your tradable balance - you no longer need a
-              separate transfer step before trading. Use the actions below for explicit moves.
-            </span>
-          </div>
-          <div className="flex gap-3">
-            <Button full size="lg" onClick={() => navigate(WALLET.deposit)}>
-              <RiArrowDownLine className="w-4 h-4" /> Deposit to trading
-            </Button>
-            <Button full size="lg" variant="secondary" onClick={() => navigate(WALLET.withdraw)}>
-              <RiArrowUpLine className="w-4 h-4" /> Withdraw to wallet
-            </Button>
-          </div>
-        </Card>
+    <Page className="max-w-lg">
+      <PageTitle
+        title="Transfer"
+        subtitle="Between your funding account and your trading balance. Neither direction leaves Polkadex."
+      />
+      <ConnectGate label="Connect to move funds">
+        <TransferForm />
       </ConnectGate>
     </Page>
+  );
+}
+
+function TransferForm() {
+  const [params, setParams] = useSearchParams();
+  const direction = parseDirection(params.get("direction"));
+  const copy = directionCopy(direction);
+
+  const { balances, loading } = useFunds() as { balances?: unknown[]; loading?: boolean };
+  const { localTradingAccounts, selectedWallet } = useConnectWalletProvider() as {
+    localTradingAccounts?: unknown[];
+    selectedWallet?: unknown;
+  };
+  const deposit = useDeposit();
+  const withdraw = useWithdraw();
+  const gate = useSigningGate();
+
+  const rows = useMemo(
+    () =>
+      ((balances ?? []) as { asset?: unknown }[])
+        .filter((b) => b?.asset)
+        .map((b) => toAssetRow(b as never)),
+    [balances]
+  );
+
+  const [assetId, setAssetId] = useState(params.get("asset") ?? "");
+  const [amount, setAmount] = useState("");
+
+  const row = rows.find((r) => r.id === assetId || r.ticker === assetId) ?? rows[0];
+  const available = row
+    ? sourceBalance(direction, { funding: row.funding, trading: row.trading })
+    : null;
+
+  const readiness = transferReadiness({
+    direction,
+    raw: amount,
+    balances: { funding: row?.funding ?? null, trading: row?.trading ?? null },
+    assetSelected: !!row,
+    hasTradingAccount: (localTradingAccounts ?? []).length > 0,
+  });
+
+  // The funding wallet signs the to-trading leg. Without it the extrinsic
+  // throws at signing time, which is after the user has committed - the funds
+  // proposal lists exactly this class as "detect before the button".
+  const missingFundingWallet = direction === "to-trading" && !selectedWallet;
+
+  const amountProblem = describeAmountProblem(amount, {
+    balance: available,
+    ticker: row?.ticker,
+  });
+
+  const busy = deposit.loading || withdraw.loading;
+
+  const setDirection = (d: Direction) => {
+    // Direction lives in the URL so the form is linkable and the back button
+    // works, per the routes decision.
+    const next = new URLSearchParams(params);
+    next.set("direction", d);
+    setParams(next, { replace: true });
+    setAmount("");
+  };
+
+  const submit = async () => {
+    if (!readiness.ok || !row) return;
+
+    const run = async () => {
+      try {
+        if (direction === "to-trading") {
+          // Signed by the extension, so no unlock gate - see signingGate.ts.
+          // `account` is the EXTENSION account that signs this extrinsic - the
+          // funding wallet. Passing undefined here would have thrown at signing
+          // time, after the user committed.
+          await deposit.mutateAsync({
+            asset: { id: row.id } as never,
+            amount: readiness.amount,
+            account: selectedWallet as never,
+          });
+        } else {
+          await withdraw.mutateAsync({ asset: row.id, amount: readiness.amount } as never);
+        }
+        setAmount("");
+        toast.success(copy.result);
+      } catch (e) {
+        // The engine's own words. "Insufficient balance" and "account is locked"
+        // need different responses.
+        toast.error("Transfer failed", {
+          description: e instanceof Error ? e.message : undefined,
+        });
+      }
+    };
+
+    // Only the trading -> funding leg signs with the local key, so only it can
+    // meet a locked account. Gating both would prompt for a password the other
+    // direction never needs.
+    if (direction === "to-funding") await gate.run(run);
+    else await run();
+  };
+
+  return (
+    <Card className="p-5 flex flex-col gap-4">
+      <Segmented
+        value={direction}
+        onChange={(v) => setDirection(v as Direction)}
+        items={[
+          { value: "to-trading", label: "Funding to Trading" },
+          { value: "to-funding", label: "Trading to Funding" },
+        ]}
+      />
+
+      <div className="flex items-center justify-center gap-3 text-sm">
+        <span className="font-semibold">{copy.from}</span>
+        <RiArrowLeftRightLine className="w-4 h-4 text-muted" />
+        <span className="font-semibold">{copy.to}</span>
+      </div>
+
+      <Field label="Asset">
+        <Select value={row?.id ?? ""} onChange={(e) => setAssetId(e.target.value)}>
+          {rows.length === 0 && <option value="">No assets</option>}
+          {rows.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.ticker}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Field
+        label="Amount"
+        hint={
+          row
+            ? `${copy.from}: ${available === null ? UNKNOWN_FIGURE : num(available, 6)} ${row.ticker}`
+            : undefined
+        }
+      >
+        <Input
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="0.00"
+        />
+      </Field>
+      {amountProblem && (
+        <p role="alert" className="text-[11px] text-down -mt-2">
+          {amountProblem}
+        </p>
+      )}
+
+      {/* A precondition the amount field cannot express, named before the
+          button rather than after the signature. */}
+      {!readiness.ok && readiness.reason && (
+        <p className="text-xs text-muted">{readiness.reason}</p>
+      )}
+
+      {missingFundingWallet && (
+        <p className="text-xs text-muted">
+          Choose a funding account in the connect menu before moving funds.
+        </p>
+      )}
+
+      <Button
+        full
+        size="lg"
+        onClick={submit}
+        disabled={busy || !readiness.ok || missingFundingWallet}
+      >
+        {busy ? <Spinner className="w-4 h-4" /> : copy.action}
+      </Button>
+
+      {gate.blocked && (
+        <p role="alert" className="text-xs text-down">
+          {gate.blocked}
+        </p>
+      )}
+
+      <div className="flex gap-2 text-xs text-muted border-t border-border pt-3">
+        <RiInformationLine className="w-4 h-4 shrink-0 text-accent-2" />
+        <span>
+          {/* The sentence that stops someone thinking this is an exit. */}
+          Both directions stay on Polkadex. To move funds to or from another
+          chain, use{" "}
+          <Link to={WALLET.bridge} className="text-accent-2 font-semibold">
+            Bridge
+          </Link>
+          .
+        </span>
+      </div>
+
+      <UnlockModal
+        open={gate.unlockFor !== null}
+        account={gate.pair}
+        purpose="move funds to your funding account"
+        onClose={gate.onDismiss}
+        onUnlocked={gate.onUnlocked}
+      />
+    </Card>
   );
 }

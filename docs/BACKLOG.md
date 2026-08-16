@@ -1370,3 +1370,69 @@ release, and we want to learn about it locally rather than from a replay.
 `replayExpectation()` derives the description from the policy rather than
 restating it in prose, because a comment written twice is how the original
 contradiction happened.
+
+
+## E17-S9 7.4a - not applicable to MM, and worth keeping it that way - P3
+
+MM has no `react-resizable-panels`, so the capture-phase listener half cannot
+occur. MM's `Modal` is a plain `fixed inset-0` div with a z-index, not
+`<dialog>` + `showModal()`, so it is not in the browser top layer and remains
+visible to any library that reasons about stacking order.
+
+**Recorded as a do-not-adopt.** The document is explicit that the native
+`<dialog>` rewrite in 7.4 is what created 7.4a - escaping one library's pointer
+bookkeeping put the same component inside another's blind spot. `showModal()` is
+otherwise attractive (real focus trap, real `::backdrop`, inertness), and someone
+will propose it for MM's Modal at some point. Before that lands, list what else
+on the page does pointer hit-testing at the document root.
+
+Today the answer for MM is "nothing", which is exactly why the change would look
+safe.
+
+
+## E16-S1 closed, 2026-08-15: the naming collision is gone
+
+Tejas's answers removed the gate on this, so the three screens are rebuilt.
+
+**What was wrong.** `/deposit` and `/withdraw` rendered the same component, and
+that component performed `ocex.deposit` / `useWithdraw` - the internal
+funding-to-trading transfer. So "Deposit" moved money already on Polkadex,
+"Withdraw" moved it two inches back, `/transfer` was a stub saying the step was
+unnecessary, and no screen existed for what an exchange user means by either
+word.
+
+On a self-custodial exchange, "Withdraw" meaning "moved it sideways" is the
+failure that makes someone believe their money left and never arrived.
+
+**Now:**
+
+| route | what it does |
+|---|---|
+| `/wallet/transfer` | the real bidirectional funding <-> trading form |
+| `/wallet/deposit` | "where are your funds now?" - bridge, or the funding address |
+| `/wallet/withdraw` | the two steps in order: move to funding, then bridge out |
+
+The deposit screen asks where the funds are rather than asking the user to
+classify the operation, per funds proposal section 4 - classifying it requires
+understanding the distinction we are trying to spare them.
+
+The withdraw screen states both steps in order because doing them backwards
+fails with an error about a balance the user believes they have.
+
+**Carried forward correctly:** the unlock gate moved with the operation it
+guards. Funding to trading is signed by the extension and can never be locked;
+trading to funding signs with the local key and can. `Deposit.gate.test.tsx` was
+deleted and replaced by `Transfer.gate.test.tsx`, because it was testing a form
+that no longer exists on that route.
+
+**A bug I introduced and caught before it shipped:** the first version passed
+`account: undefined` to `useDeposit`, which signs with the EXTENSION account.
+That would have thrown at signing time - after the user committed. Now taken
+from `selectedWallet`, and its absence is checked before the button rather than
+at the signature.
+
+### The happy path is now continuous
+
+connect, create a trading account, bridge funds in, move them to trading, place
+an order, see it, cancel it, move back to funding, bridge out. Every step has a
+screen, and every screen is named for what it does.
