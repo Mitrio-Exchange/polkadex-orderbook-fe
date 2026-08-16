@@ -497,7 +497,7 @@ cannot see it.
 Applies to anything hot-reloaded, which is all of `src/`. Cheap to follow: put
 the import in the same write as the first use.
 
-### E14-S1 Replay masking: the comment and the code disagree - P1
+### E14-S1 Replay masking: the comment and the code disagree - DONE 2026-08-15
 
 `src/lib/sentry.ts` says, of `replayIntegration`:
 
@@ -1330,3 +1330,43 @@ create their third account benefits more from knowing than someone who already
 cannot.
 - **Remove**, and the max-3 rule - now confirmed at `ProxyLimit = 3` from the
   runtime. E12-S3.
+
+
+## E14-S1 close-out, 2026-08-15
+
+**The answer was the less alarming of the two possible readings, and still worth
+fixing.** Verified in the installed `@sentry/replay`, constructor of
+`class Replay`:
+
+```
+maskAllText = true,
+maskAllInputs = true,
+blockAllMedia = true,
+```
+
+All three were already the defaults. So the single flag `sentry.ts` passed,
+`blockAllMedia: true`, was a **no-op** - and that is what made the configuration
+look deliberate while the comment beside it claimed the opposite of what shipped.
+
+Nothing was over-collected. What was wrong was the promise: the comment said
+replays would show "the market, the amounts and the addresses on screen", so
+someone would have opened one mid-incident and found a grey rectangle. A stated
+capability that does not exist costs an hour at the worst possible moment.
+
+**Masking stays on, and is now a decision.** Three screens put a trading-key
+password on screen - the unlock modal, the backup export, the backup import -
+and replay captures precisely the sessions where something went wrong. Unmasking
+text on a self-custodial exchange would also record wallet addresses, balances
+and order sizes.
+
+The cost is accepted knowingly and written down: replays answer "what did they
+click", not "what did they type or see".
+
+`src/lib/sentryReplayPolicy.ts` holds the values with the reason for each, and
+the test asserts them against the SDK's defaults. Not redundant - a default
+flipping from mask to unmask is exactly the kind of change that ships in a patch
+release, and we want to learn about it locally rather than from a replay.
+
+`replayExpectation()` derives the description from the policy rather than
+restating it in prose, because a comment written twice is how the original
+contradiction happened.

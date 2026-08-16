@@ -55,6 +55,8 @@ export const isIgnoredMessage = (message: string): boolean =>
     typeof p === "string" ? message.includes(p) : p.test(message)
   );
 
+import { REPLAY_POLICY } from "./sentryReplayPolicy";
+
 const env = import.meta.env as unknown as Record<string, string | undefined>;
 
 const rate = (value: string | undefined, fallback: number): number => {
@@ -106,22 +108,27 @@ export const initSentry = (): void => {
         },
 
         integrations: [
-          Sentry.replayIntegration({
-            // Replays are kept only for sessions that errored (see the sample
-            // rates below), so the recording exists to show what the user was
-            // doing when it broke - which means the market, the amounts and the
-            // addresses on screen. Masking all text would make that useless.
-            //
-            // Left unmasked deliberately, and worth revisiting before public
-            // launch: at that point the population stops being us.
-            blockAllMedia: true,
-          }),
+          /*
+            MASKING IS STATED, NOT INHERITED.
+
+            This call used to pass `blockAllMedia: true` alone, beside a comment
+            claiming replays were "left unmasked deliberately". All three flags
+            were already the SDK's defaults, so the one we passed was a no-op and
+            replays were fully masked the whole time - the comment described the
+            opposite of what shipped.
+
+            The values now come from `replayPolicy.ts`, which records why each
+            one is what it is and is asserted by test against the SDK's defaults,
+            so a version that flips one fails locally rather than on a user.
+          */
+          Sentry.replayIntegration({ ...REPLAY_POLICY }),
         ],
         tracesSampleRate: rate(env.VITE_SENTRY_TRACES_SAMPLE_RATE, 0.1),
         // Record no routine sessions, but keep 100% of sessions that hit an
         // error. A replay of a session where nothing went wrong is rarely
-        // watched, and this records wallet addresses, balances and order sizes -
-        // check the privacy policy before raising it.
+        // watched. Raising the session rate is a privacy-policy question, not
+        // just a quota one - see replayPolicy.ts for what a replay does and does
+        // not contain.
         replaysSessionSampleRate: rate(
           env.VITE_SENTRY_REPLAY_SESSION_SAMPLE_RATE,
           0
