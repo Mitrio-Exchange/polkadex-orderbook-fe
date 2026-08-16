@@ -678,6 +678,105 @@ rage clicks and zero dead clicks across five minutes, which reframed the whole
 thing as a probable cosmetic verification warning rather than a broken connect
 flow.
 
+### 7.4 A wallet library's defaults can freeze the tab, and the freeze will look like your bug
+
+**Case.** Chrome "Page Unresponsive" on `/trading/PDEXUSDT`, intermittent, roughly
+once after each deploy. It cost three wrong explanations before anyone paused the
+debugger.
+
+The wrong answers, in order, each plausible and each disproved by the next
+occurrence:
+
+1. Radix `react-dismissable-layer` setting `pointer-events: none` on `<body>`.
+   Real, and it did make the consent modal unclickable, but rebuilding that modal
+   on a native `<dialog>` did not stop the freeze.
+2. An automatic reload in the route error boundary looping on a fresh `error`
+   identity. Also real, also fixed, also not this.
+3. Two unbounded `while` loops in the decimal formatter. Plausible on inspection,
+   never demonstrated.
+
+**What actually settled it.** DevTools, Sources, the pause button. The paused
+thread was **not Main**. It was `sdk` - the `w3m-secure-iframe` served from
+`secure.walletconnect.org` - stopped inside its `onAppEvent` handler with the
+local variable `d = {target: 'metamask-inpage'}`. That frame listens on window
+messages and filters every one it receives; MetaMask's content script emits a
+continuous stream of them, visible in the console as repeating
+`app-init-liveness` and `background-liveness` lines and
+`MaxListenersExceededWarning: 11 close listeners added`. Together the frame never
+stops working and Chrome declares the tab unresponsive.
+
+**Nobody added that iframe.** `defaultWagmiConfig` in `@web3modal/wagmi` 5.1.11
+defaults `auth` to `{ email: true, socials: [seven providers] }` and pushes an
+`authConnector` if either is set. That connector constructs `W3mFrameProvider`,
+which is the iframe. Passing no `auth` key inherits all of it: email login, seven
+social providers, a third-party Datadog RUM agent inside the frame, and a
+`magic.js` bundle - on every page, including a trading screen that has no use for
+any of them.
+
+**Rule.** A frozen tab is not necessarily your main thread. Pause the debugger
+and read *which thread* stopped before assuming the loop is in your render tree.
+Console output cannot show a synchronous loop, because a loop logs nothing; the
+console will be full of unrelated third-party chatter and you will read meaning
+into it.
+
+**Second rule, the one with teeth.** This library's defaults are **opt-out**, and
+each one costs privacy or main-thread time. `enableAnalytics: true` was the first
+to be found and removed. `auth` was the second, and it was worse because it was
+invisible: absent from our config entirely, so no code review could see it. When
+adopting a wallet SDK, read what its default config *constructs*, not just what
+its options are named. Every default that reaches the network or the main thread
+should be a decision someone made.
+
+**Fix.** `auth: { email: false, socials: [] }` in `apps/hestia/src/config/wagmi.ts`.
+Both halves are load-bearing: the library creates the connector when *either* is
+set, and its defaults set both, so disabling one alone changes nothing. The
+condition is transcribed into `config/walletAuthPolicy.ts` and asserted by test,
+so a version bump that changes it fails locally rather than on a user's tab.
+
+### 7.5 A URL that cannot be read aloud, and a fallback that hid every mistake
+
+**Case.** `/trading/PDEXUSDT`. A market is named `PDEX/USDT`, a slash cannot sit
+in a path segment, so the two tickers were jammed together. Where one ends and
+the next begins is then a guess: `WETHUSDT`, `USDCUSDT`, `LINKUSDT`. Canonical
+form is now `PDEX-USDT`.
+
+**The defect found while changing it was the more serious one.** Resolution ran:
+
+```
+markets.find(v => v.name.replace(/[^a-zA-Z0-9]/g,"").toLowerCase()
+                   .includes(id.toLowerCase()))
+  ?? markets.find(v => v.id === id)
+  ?? markets[0];
+```
+
+`includes` is a substring test, so `PDEX` "matched" `PDEX/USDT`, first entry
+winning. And an id matching nothing fell through to `markets[0]`: a typo, a
+retired pair, or a link from before a rename loaded a **different market** and
+let the user trade it, with the address bar still naming the first one. Nothing
+threw, so nothing was reported.
+
+**Rule.** On a financial product, an identifier that resolves to nothing must
+resolve to *nothing*. A positional fallback converts a visible 404 into an
+invisible wrong answer, and the wrong answer is the one that costs money. The
+not-found screen quotes the id back, because the usual cause is a truncated
+link and seeing it is what makes that obvious.
+
+**Second rule: removing fuzziness breaks whatever was relying on it.** The
+balances and open-orders tables link to `/trading/<ticker>` - "trade this
+holding" - which only ever worked *because* of the substring match. Exact
+matching alone would have turned every Trade button into a not-found. Before
+deleting a loose rule, find what it was silently carrying, then support that
+case deliberately: a full base ticker resolves, a prefix does not.
+
+**On the redirect.** Legacy URLs rewrite themselves once the market list
+arrives, because nothing can split `PDEXUSDT` without knowing the tickers, so it
+cannot happen server-side. An automatic navigation in an effect is the pattern
+that produced the unresponsive error boundary, so the terminating condition is a
+property of a pure function rather than a hope: `canonicalMarketPath` returns
+null when the URL is already canonical, and a test feeds it its own output and
+requires null. Add a `useRef` so it fires once per mount, and `replace` rather
+than `push` so Back does not walk the user through it again.
+
 ---
 
 ## 8. Observability discipline

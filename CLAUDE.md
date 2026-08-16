@@ -12,15 +12,25 @@ including one (5.9, two navigations that disagree) that MM was actively
 violating, in code I had edited an hour earlier.
 
 **The maintained copy is `~/Projects/Mitra/UX-LEARNINGS-FROM-TESTNET.md`.**
-`docs/UX-LEARNINGS-FROM-TESTNET.md` here is a synced copy and goes stale. Diff
-the headings before starting:
+`docs/UX-LEARNINGS-FROM-TESTNET.md` here is a synced copy and goes stale.
+
+Diff the **whole file**, not the headings:
 
 ```
-diff <(grep "^#" docs/UX-LEARNINGS-FROM-TESTNET.md) \
-     <(grep "^#" ../UX-LEARNINGS-FROM-TESTNET.md)
+diff docs/UX-LEARNINGS-FROM-TESTNET.md ../UX-LEARNINGS-FROM-TESTNET.md
 ```
 
-Resync the local copy when it differs.
+Then READ what changed, and resync the local copy.
+
+**Do not shortcut this to a heading diff.** I did, for several tasks, and it was
+weaker than it looked: it finds new sections but is blind to a revised one - and
+entry 7.3 has already been rewritten once because its first version was "a guess
+dressed as a finding". A correction to an existing rule is the most valuable
+change the document can contain and the one a heading diff cannot see.
+
+It also silently went stale: I read 7.4 from the source without syncing, so the
+local copy sat 99 lines behind and the check would have reported it as new all
+over again.
 
 It is not background reading. Every item in it is a real defect from the Polkadex
 testnet period, stated as a rule plus the case that produced it, and MM inherits
