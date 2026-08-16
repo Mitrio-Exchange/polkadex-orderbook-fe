@@ -1436,3 +1436,37 @@ at the signature.
 connect, create a trading account, bridge funds in, move them to trading, place
 an order, see it, cancel it, move back to funding, bridge out. Every step has a
 screen, and every screen is named for what it does.
+
+
+## E17-S10 7.3a Keep the wallet stack off the trading screen - DONE 2026-08-15
+
+New entry, read before this task. **MM had the decision half and not the
+mechanism half, which is the half that does the work.**
+
+`BridgeWalletProvider` is already mounted inside the Bridge page rather than at
+the root, so MM never had OFE's root-mounting problem. But `App.tsx` imported
+Bridge and Swap statically, and a static import lands in the shared bundle
+whether or not the component renders. So `/trading` was downloading and parsing
+wagmi, `@web3modal`, the Coinbase SDK and the WalletConnect core on every visit
+while using none of them.
+
+`lazy()` plus a dynamic import puts them in their own chunk. The Next equivalent
+in the handover is `next/dynamic` with `ssr: false`; this is the Vite one.
+
+Verified the split is real rather than assumed: `config/wagmi.ts` is imported
+only by `Web3ModalProvider.tsx` and `Bridge.tsx`, both now inside the chunk, and
+none of Trade, Markets, Header or ConnectWallet touches wagmi.
+
+**One Suspense boundary around the routes, not one per lazy route.** Four call
+sites is four chances to forget, and the fallback is identical in every case.
+The fallback is `null` rather than a spinner: these chunks are small and local,
+and a spinner that flashes for 80ms reads as jank rather than progress.
+
+### `scripts/check-bundle-scope.sh`
+
+The regression this prevents is invisible. One ordinary
+`import { useAccount } from "wagmi"` in a shared component puts the whole stack
+back on the critical path, nothing fails, and the app just starts slower for
+everyone - a change no test can feel and no reviewer will see. The guard fails
+the build instead, and its message says not to widen the allowlist to make it
+pass. Verified with a planted import that it actually bites.

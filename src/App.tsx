@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import { AppShell } from "@/components/layout/AppShell";
@@ -5,8 +6,26 @@ import { Trade } from "@/pages/Trade";
 import { Markets } from "@/pages/Markets";
 import { Deposit } from "@/pages/Deposit";
 import { Transfer } from "@/pages/Transfer";
-import { Bridge } from "@/pages/Bridge";
-import { Swap } from "@/pages/Swap";
+/*
+  THE WALLET STACK IS A FEATURE OF THESE PAGES, NOT APPLICATION INFRASTRUCTURE.
+
+  MM already mounts `BridgeWalletProvider` inside Bridge rather than at the root,
+  which is the decision half of UX learnings 7.3a. This is the mechanism half,
+  and without it the decision buys nothing: a static import lands in the shared
+  bundle whether or not the component ever renders, so /trading was downloading
+  and parsing wagmi, @web3modal, the Coinbase SDK and the WalletConnect core on
+  every visit while using none of them.
+
+  `lazy` plus a dynamic import puts them in their own chunk, fetched only when
+  someone navigates to a route that needs them. The Next equivalent in the
+  handover is `next/dynamic` with `ssr: false`; this is the Vite one.
+
+  Swap is here for the same reason - it pulls the swap SDK.
+*/
+const Bridge = lazy(() =>
+  import("@/pages/Bridge").then((m) => ({ default: m.Bridge }))
+);
+const Swap = lazy(() => import("@/pages/Swap").then((m) => ({ default: m.Swap })));
 import { Wallet } from "@/pages/Wallet";
 import { TradingAccounts } from "@/pages/TradingAccounts";
 import { History } from "@/pages/History";
@@ -27,6 +46,16 @@ function LegacyRedirect({ to }: { to: string }) {
 
 export function App() {
   return (
+    /*
+      One boundary around the routes, not one per lazy route. A lazy route with
+      no Suspense above it throws, and putting a boundary at each call site is
+      four chances to forget - the fallback is the same in every case anyway.
+
+      The fallback is deliberately empty rather than a spinner: these chunks are
+      small and local, and a spinner that flashes for 80ms reads as jank rather
+      than as progress. The screens have their own loading states once mounted.
+    */
+    <Suspense fallback={null}>
     <Routes>
       <Route element={<AppShell />}>
         {/*
@@ -67,5 +96,6 @@ export function App() {
         <Route path="*" element={<Navigate to="/markets" replace />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }

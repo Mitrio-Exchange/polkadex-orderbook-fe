@@ -733,6 +733,36 @@ set, and its defaults set both, so disabling one alone changes nothing. The
 condition is transcribed into `config/walletAuthPolicy.ts` and asserted by test,
 so a version bump that changes it fails locally rather than on a user's tab.
 
+### 7.3a Mount a wallet stack on the pages that use it, not on all of them
+
+**Case.** `Web3ModalProvider` wrapped the whole app from the root layout, so
+every route booted the EVM stack on load: WalletConnect core, the
+`verify.walletconnect.org` iframe, the injected connector and its MetaMask
+handshake, EIP-6963 discovery, the Coinbase SDK. Exactly four files call a wagmi
+hook and all four are under bridge and faucet. The trading screen paid for all
+of it and used none of it.
+
+**Rule.** A wallet stack is not application infrastructure, it is a feature of
+the pages that connect wallets. Scope it there. On a trading screen the cost is
+paid on the one page where startup latency is most visible.
+
+**The mechanism matters as much as the decision.** A plain conditional is not
+enough: a static import lands in the shared client bundle whether or not the
+component renders, and `createWeb3Modal` runs at module scope, so evaluating the
+module is what boots WalletConnect. It has to be `next/dynamic` with
+`ssr: false`, so the code sits in its own chunk that is never fetched on routes
+that do not render it.
+
+**The restructure that was rejected, and why.** The obvious approach - move the
+provider into the bridge and faucet route layouts - is worse. The root layout
+calls `headers()`, which forces dynamic rendering app-wide. Removing it lets
+other routes render statically, and a client component calling
+`useSearchParams` without a Suspense boundary fails the BUILD under static
+rendering. Three components do that. Fixing a runtime freeze by introducing a
+build-time failure in unrelated pages is not a trade worth making. Before moving
+a provider out of a root layout, check what else that layout's dynamic rendering
+was quietly holding up.
+
 ### 7.4a The top layer is invisible to every library that reasons about z-index
 
 **Case.** The testnet consent checkbox could not be ticked, and hovering it
