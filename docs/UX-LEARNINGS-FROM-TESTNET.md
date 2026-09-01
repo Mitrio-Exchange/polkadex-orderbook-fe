@@ -566,6 +566,41 @@ the most expensive mount there is.
 
 ---
 
+### 5.11 Name the constraint that actually bound, and catch it before the last step
+
+**Case.** Ybug #3, iOS. A new user's entire balance was one 1 PDEX faucet drip.
+They filled the deposit form, reviewed the confirm sheet, ticked the terms - and
+met a disabled button with, in red: "Your balance is not enough to pay the fee."
+
+False. The fee was 0.0128 PDEX and they could pay it easily. What they could not
+do was keep the 1 PDEX existential deposit the chain requires an account to
+hold. The check was `walletBalance < fee + existential`, so anyone under ~1.013
+PDEX could deposit NOTHING - and the person who is under it by construction is
+every brand-new user, at the most valuable moment in the funnel, being told a
+lie about fees.
+
+**Rule.** When several constraints share one gate, the error must name the one
+that actually bound, and say the number that would work. "You can deposit up to
+X" and "add at least Y more" are actionable; "not enough for the fee" when the
+fee is not the problem sends the user hunting in the wrong place.
+
+**Second rule.** Validate at the input, not at the confirmation. The form knew
+everything needed to say "you cannot deposit anything" before the user reviewed,
+scrolled and ticked terms. Failing at the last step converts a form hint into a
+dead end.
+
+**Third rule, the systemic one.** The form validated with a hardcoded
+`ESTIMATED_FEE = 0.02` while the modal used the real quoted fee, and the modal
+ignored the amount entirely. Two components enforcing two versions of one chain
+rule is how they disagree; the rule now lives once in `depositCapacity.ts` and
+both ask it. The constant is safe only while it exceeds the real fee, and that
+coupling is now written where the constant is used.
+
+**Product note.** The frontend can only phrase this honestly; it cannot fix it.
+If the faucet drips exactly 1 PDEX, every new user arrives unable to move it.
+The drip must exceed ED + fees by something tradable - that is a faucet-side
+change.
+
 ## 6. The two-account model is the hardest thing to explain
 
 This deserves its own section because it produced more confusion than anything
@@ -733,6 +768,217 @@ set, and its defaults set both, so disabling one alone changes nothing. The
 condition is transcribed into `config/walletAuthPolicy.ts` and asserted by test,
 so a version bump that changes it fails locally rather than on a user's tab.
 
+### 7.2a A subscription's lifetime must not depend on its handler's identity
+
+**Case.** Three reports from one tester in half an hour:
+
+1. A limit order fills and the UI does not show it. Switch to another tab, come
+   back, and it is correct.
+2. Repeatedly asked to connect a trading account; fixed by disconnecting and
+   reconnecting the wallet.
+3. No order-completion notification.
+
+**One cause for 1 and 3.** Every websocket effect listed its handler in the
+dependency array:
+
+```
+}, [tradeAddress, onOrderUpdates, isReady]);
+```
+
+`onOrderUpdates` depends on `onHandleError`, `onHandleInfo` and
+`onPushNotification`, which came from the settings provider. Its context value
+was rebuilt on every render, and the toast handlers were an **inline object
+literal** in the provider tree above it, so they had a new identity per render
+too.
+
+So: an order update arrives, calls `onPushNotification`, settings state changes,
+the provider re-renders, the handler gets a new identity, and the effect tears
+down and re-creates the very channel that delivered the update. **The act of
+notifying the user destroyed the subscription.** Anything arriving in the gap was
+lost, which is why only the 30-second poll and the window-focus refetch ever
+corrected the display - hence "switch tabs and come back".
+
+**Rule.** A subscription's lifetime depends on WHAT IT SUBSCRIBES TO: an address,
+a market, whether the transport is ready. Never on the function that handles its
+messages. Read the handler through a ref and the dependency array can state only
+what it means.
+
+**Rule, upstream.** Anything a provider hands out through context will end up in
+someone's dependency array. Memoise the value, memoise every callback in it, and
+put handlers that close over nothing at module scope. An inline `defaultToast={{
+... }}` prop looks harmless and invalidates every consumer on every render.
+
+**How this was caught, and how it is guarded.** Not by review - the handlers and
+the subscriptions were all individually correct, and the defect existed only in
+eight dependency arrays. The regression guard is therefore a SOURCE-LEVEL test
+that reads the provider and asserts no handler name appears in any subscription's
+deps, plus the converse, that each handler is read through a ref. It was verified
+by reintroducing the bug and watching it fail. Precedent for the technique:
+`errorRecovery.test.ts` asserts the absence of an export for the same reason -
+some failure modes live in the shape of the code, not its output.
+
+**Report 2 shared the root cause partially, and telemetry closed it within a
+day.** The effect that drops a stale trading-account selection also had
+`onHandleAlert` in its deps, so it re-evaluated "should I log this user out of
+their trading account" on every render. That was fixed alongside the above. But
+rather than assume that explained the report, the drop was made to report counts
+to Sentry - `ready`, how many signable accounts existed, whether the list was
+empty - because one render cannot distinguish a genuinely absent key from a
+transient empty list, and only the sequence over time can.
+
+ORDERBOOK-TESTNET-G arrived the next morning and settled it:
+
+```
+ready: true    signableCount: 0
+emptySignableList: true    hasExtensionAddress: false
+```
+
+The **extension** address was missing at the same instant as the keyring. Both
+empty at once is not a user with no accounts; it is a provider reporting
+`isReady` before either had populated. So the `ready` flag did not mean what the
+predicate needed it to mean, and no care inside the predicate could have known
+that from a single render.
+
+**Rule.** A "loaded" flag from a provider you do not own is a claim, not a
+guarantee. Do not take a destructive action - and deselecting someone's signing
+account mid-session is destructive - on the ABSENCE of data, however ready
+something says it is. Require positive evidence: we can see keys, and this one is
+not among them. An empty collection means "cannot tell" just as much as a missing
+one does.
+
+**And the cheaper lesson.** Shipping the diagnostic alongside the partial fix is
+what made this a one-day question instead of a guessing game. It cost a handful
+of lines and a deliberately narrow trigger; the counts alone were enough, so no
+addresses were collected.
+
+### 7.2b The bug that survives two correct fixes is a contract mismatch
+
+**Case.** "Order completion message is not coming." Reported three times, and it
+survived two fixes that were each real: the subscription churn that dropped
+events (7.2a), and the notification being emitted from inside a pure
+`setQueryData` updater that react-query is free to not run. Both genuinely
+broken, neither the root.
+
+The root: the engine serialises its websocket Order event with ABBREVIATED
+field names (`st`, `fq`, `s`, `ot`, `m`, `u`), deliberately, to match the
+GraphQL query shape - and the frontend mapper read the LONG names
+(`item.status`, `item.filled_quantity`, `item.side`, `item.pair.base.asset`).
+Against the real payload, every field that mattered was undefined.
+
+**Why nobody saw it.** The failure's visible half worked. An undefined status is
+not `"OPEN"`, so the provider's else-branch REMOVED filled orders from Open
+Orders - the correct visible outcome, arrived at by accident. Only the notice
+logic, which needed to distinguish CLOSED from CANCELLED from partial, got
+nothing to work with and stayed silent. A wrong-shaped payload that half-works
+is far more durable than one that crashes.
+
+**Rules.**
+
+1. When a symptom survives a correct fix, stop assuming the next cause is in
+   the same layer. Two delivery-layer fixes were right and insufficient; the
+   third cause was in the DATA. Walk the value from producer to consumer once,
+   reading each side's actual serialisation - the engine's Rust struct named
+   the fields, and five minutes in the backend repo settled what days of
+   frontend reasoning had not.
+2. A blind `as` cast on wire data (`item.status as OrderStatus`) converts a
+   contract mismatch into undefined-typed-as-string, which flows silently. Wire
+   payloads get parsed by a total function that returns null for shapes it does
+   not recognise, so an unknown payload is DROPPED VISIBLY, not half-processed.
+3. Accept both serialisations when the producer has changed shape once already:
+   a parser pinned to the new shape does to a rollback exactly what the old
+   code did to the upgrade.
+4. Pin the producer's real payload in a test, field for field, copied from the
+   producer's source rather than from the consumer's assumptions. The frontend
+   type for this event was wrong in every field that mattered and compiled
+   perfectly.
+
+### 7.2c A service worker that caches documents can serve your users last week's bugs
+
+**Case.** The "Page Unresponsive" freeze that survived SIX fixes, each of which
+repaired a real bug. It kept "returning" with no code change explaining either
+the remission or the recurrence. The observation that cracked it, from the
+person testing: a bookmarked shortcut froze; incognito was always fine.
+Incognito runs no service worker.
+
+**The mechanism.** next-pwa's default runtime caching serves DOCUMENTS with
+NetworkFirst, a 10-second network timeout, and a 24-hour cache. On any load
+where the server took more than ten seconds - the freezes always correlated
+with slow loads - the service worker silently served yesterday's HTML. That
+HTML names its own build's content-hashed chunks, which are cached immutably,
+so an ENTIRE OLD BUILD executed: including builds still containing the genuine
+main-thread loops fixed since. Users were intermittently time-travelled to
+builds from before each fix.
+
+It also explained a background mystery: Sentry kept receiving events from URLs
+in the pre-rename format days after that build was replaced. Those were not
+stale links - they were stale BUILDS, running.
+
+**Rules.**
+
+1. Documents are NetworkOnly while online. A slow server must produce a slow
+   load, never a time-travelled one. Ten seconds of spinner is strictly better
+   than yesterday's bugs, because a slow load is diagnosable and a stale build
+   is a haunting: it un-ships every fix at random, per user, per navigation.
+   Content-hashed assets may cache forever; the document that CHOOSES the
+   assets may not.
+2. "The bug returned with no code change" plus "the fix deployed with no
+   effect" is the signature of executing a different build than you think.
+   Check WHICH build the user is running before doubting the fix - a build id
+   in a console log line would have saved six rounds here.
+3. The incognito comparison is free and nobody thinks to ask for it: same
+   machine, same network, same site, no service worker, no extensions, no
+   storage. Any bug that differs between the two lives in exactly that list.
+4. When overriding next-pwa's runtimeCaching with extendDefaultRuntimeCaching,
+   custom entries are prepended BEFORE the default asset caches - a broad
+   document pattern there swallows script and image requests before the asset
+   entries see them. Match `request.mode === "navigate"`, nothing wider.
+
+### 7.2d One tester's structured sweep found what weeks of ad-hoc reports did not
+
+**Case.** A single session of methodical testing (Aug 26) with a control wallet
+produced four precise reports. Worth recording how each was closed, because the
+four causes lived in four different layers.
+
+**Enkrypt orders (critical).** The tester isolated it themselves by re-running
+the identical flow on Polkadot{.js} - the control test turned "orders are
+broken" into "orders are broken ON ONE WALLET", which is most of the diagnosis.
+Cause: all four signRaw call sites omitted the required `type: "bytes"` field;
+polkadot-js tolerates that, Enkrypt validates it. Hidden by `getSigner`
+returning `any`. Rule: a control test that varies ONE component is worth more
+than ten reproductions of the failure.
+
+**Withdraw rejected on every wallet (critical).** Backend: the `withdraw`
+mutation was the only extension-capable mutation WITHOUT the
+extension-signature fallback (`verify_extension_signature` against the main
+account) that place_order, cancel_order and cancel_all all have. Rule: when
+n-1 similar endpoints share a verification pattern and one differs, the
+different one is the bug. Also pinned a contract: the extension signs
+JSON.stringify(payload), the server verifies serde_json::to_string(&payload) -
+so field order and types must match byte for byte, and `amount` must stay the
+user's typed STRING end to end (a Number() round trip emits scientific
+notation for small amounts, which rust_decimal rejects).
+
+**Duplicate fill toast (cosmetic, but trust-eroding).** The engine publishes
+every order event to BOTH the trade-address and main-address channels, and the
+frontend subscribes to both. The caches are keyed and idempotent; the toast was
+not. Fix: dedupe announcements by order STATE (id + status + filled), not by
+channel - gating on "which subscription" would silence users who only have the
+main-address subscription. Rule: side effects driven by an at-least-once event
+stream need idempotency keys, exactly like consumers of any message queue.
+
+**Silent cancel (critical).** Two stacked defects. A passworded keyring pair
+reloads LOCKED whenever the accounts provider re-initialises mid-session (the
+empty-password auto-unlock only helps unprotected pairs) - that is why cancel
+"worked earlier, then stopped". And the locked branch opened the unlock modal
+from INSIDE a closing PopConfirm (Cancel All: a PopConfirm inside a Dropdown),
+Radix tearing down dismissable layers in the same gesture - when the modal lost
+that race, the user got: confirm closes, nothing happens, no error, forever.
+Fix: announce the locked state with a toast BEFORE attempting UI, and defer the
+modal open by one macrotask so the teardown completes. Rule: never open one
+library-managed layer from inside the dismissal of another; and any branch that
+redirects a user's action into a different flow must SAY so - a silent branch
+plus a lost race equals an unfalsifiable "nothing happened".
+
 ### 7.3a Mount a wallet stack on the pages that use it, not on all of them
 
 **Case.** `Web3ModalProvider` wrapped the whole app from the root layout, so
@@ -854,11 +1100,150 @@ null when the URL is already canonical, and a test feeds it its own output and
 requires null. Add a `useRef` so it fires once per mount, and `replace` rather
 than `push` so Back does not walk the user through it again.
 
+### 7.6 Every screen that can send funds must name the destination against the account the user believes they are using
+
+**Rule.** If a flow can send value to an account other than the one the app is
+currently displaying, the confirm screen must say so in words, before signing.
+"The destination field is on screen" is not sufficient: the user reads it as a
+label, not as a choice they made.
+
+**Case.** A tester bridged 0.01 ETH from Sepolia and it arrived. They bridged a
+second 0.01 ETH and after fifteen hours it had arrived nowhere they could see.
+They filed it as possible fund loss and asked whether the relayer had dropped
+it. It had not. The Confirm Transaction dialog had shown the destination as
+"Substrate Account 1" while they were signed in as "test account" — two
+accounts in the same extension — and the funds went exactly where the dialog
+said.
+
+The bridge kept its own `substrateAccount` in local state, chosen from the raw
+extension account list, with no connection to the account the rest of the app
+calls "yours". Nothing anywhere said the two could differ. And because the app
+only ever displays the signed-in account, a transfer to a sibling account is
+visually identical to one that vanished: same empty balance, same empty
+history, same fifteen hours of worry.
+
+**The cost is not the transfer, it is the ambiguity.** The funds were safe the
+whole time. What we shipped was a state in which the user could not tell safe
+from lost, and neither could we until someone read the provider.
+
+**On the comparison.** Warn on the KEY, never on the printed address. The same
+account renders as a different string under every SS58 prefix — Polkadex is 88,
+extensions commonly hand back 42 or 0 — so a string comparison would have fired
+on every transfer ever made, and a warning that always fires is a warning nobody
+reads. Decode both sides, compare bytes. And an address you cannot decode
+resolves to "unknown", never to a mismatch: a warning raised because we could
+not READ an address is indistinguishable, to the user, from a warning that their
+funds are going somewhere else.
+
+**On the near miss.** `encodePolkaAddress()` encoded with SS58 prefix 0 instead
+of 88 and looked like the cause for an hour. It is dead code with no call sites,
+and the transfer decodes to raw bytes where the prefix does not exist. The
+lesson is the one from 7.2: an `any` at a boundary — `destinationAccount: any` —
+invites you to reason about the boundary instead of reading it.
+
+### 7.7 "Left after" must subtract everything that leaves, and nothing that stays
+
+**Rule.** A remaining-balance figure has exactly one correct definition:
+`balance - (what leaves)`. The existential deposit does not leave. The amount
+being sent does.
+
+**Case.** The bridge confirm screen computed `balance - fee - existential`, and
+a tester reported the figure wrong on two separate transfers. Two independent
+errors:
+
+1. The bridged amount was never subtracted. Bridging native ETH moves the amount
+   out of the same balance that pays the gas. The code was written for the USDC
+   route, where the bridged asset and the fee currency differ and the omission
+   is invisible.
+2. The existential reserve was subtracted. It is the floor that stays behind,
+   not a cost.
+
+They point opposite ways and partly cancelled, which is why it passed review and
+why it took two reports to characterise.
+
+**It was not only cosmetic.** The same sum gated submission, so bridging your
+whole ETH balance passed the check (`balance >= fee`) and then failed on chain.
+Sufficiency and remainder are different questions; the old code answered both
+with one subtraction. Keep the reserve in the first and out of the second.
+
+### 7.8 Name the boundary between "bridged" and "deposited", or users will assume there isn't one
+
+**Rule.** When funds must cross two hops to become usable, the first hop's
+success screen must state the second hop, by name, with the action to take.
+
+**Case.** Two reports in the same batch: "bridged WETH did not auto-move to
+Trading" and "the bridge deposit is missing from Transaction history". Both are
+correct observations of intended behaviour. Bridging lands funds in the funding
+account; moving to Trading is a separate deposit, and there is no auto-deposit
+anywhere in the bridge code. Transaction history is OCEX deposits and
+withdrawals between funding and trading accounts, so a Hyperbridge transfer is
+neither and will never appear there however long you wait.
+
+Section 6 says the two-account model is the hardest thing to explain. The bridge
+adds a third location, and every place we stay silent about it gets filed as a
+bug — which costs a tester's afternoon and ours.
+
+**Also fixed alongside.** Withdrawals in that history polled every 30s; deposits
+had no `refetchInterval` at all, so a genuine OCEX deposit that settled while
+the page was open never appeared until remount. Two different causes arriving as
+one sentence — "my transfer is missing" — is the normal case, not the unusual
+one. Separate them before fixing either.
+
 ---
 
 ## 8. Observability discipline
 
 Not UX directly, but it determines whether you find out about UX problems.
+
+### 8.0 An untitled issue is an unread issue
+
+**Case.** `ORDERBOOK-TESTNET-B` sat in Sentry for two weeks titled `<unknown>`,
+accumulating ten events across NINE users, while everyone - including me -
+triaged around it. It was finally identified from its payload:
+
+```
+"target": "[object WebSocket]", "type": "error"
+mechanism: onunhandledrejection, handled: no
+```
+
+A raw DOM `Event`, thrown as an unhandled promise rejection. Sentry derives
+titles from `Error.message`; a DOM Event has none, so the issue was
+undiagnosable at a glance and got skipped every time. The cause: every
+subscription called `observable.subscribe(cb)` with a `next` handler and NO
+error handler, so a dropped websocket had nowhere to go and RxJS rethrew it
+asynchronously.
+
+**Rules.**
+
+1. An issue with no title gets no attention, however many users it hits. Treat
+   `<unknown>` as a P2 in its own right - not "we will get to it" but "we
+   cannot even see what this is". Nine users is what that costs.
+2. Never `subscribe(next)` without an error handler. The failure does not stay
+   inside the stream; it escapes as an unhandled rejection and arrives in
+   telemetry stripped of everything that identifies it.
+3. When the thrown value carries no message, the LABEL is the whole diagnostic
+   payload. "[orderbook] subscription closed unexpectedly" is actionable;
+   `<unknown>` is not. Name the stream at the point of failure, because nothing
+   downstream can recover it.
+4. Report once per stream per session. A flapping socket fails dozens of times
+   a minute and the tenth report teaches nobody anything - same reasoning as
+   the ignore-list.
+
+**And the companion finding, same week.** `ORDERBOOK-TESTNET-N` ("Toast error
+had no usable title") fired three times with `titleType: "undefined"` during the
+tester's Enkrypt session - our own instrument catching the moment their real
+error was discarded. Three mutation handlers declared `onError: (error: Error)
+=> onHandleError(error.message)`. The `: Error` annotation is a claim, not a
+check: react-query passes whatever was thrown, and an injected wallet throws
+`{ code, message }`. `.message` was undefined, so the user saw "Something went
+wrong" while the console held `8546: type is not bytes: signer_signRaw`.
+
+**Rule.** At any boundary where you catch a value you did not throw - error
+handlers, event handlers, wire payloads - the type annotation is documentation,
+not enforcement. Extract defensively, and make the extractor incapable of
+throwing: a test threw a hostile getter at ours and it fell over, which in
+production would have replaced a bad message with no message and a second
+unhandled rejection.
 
 ### 8.1 Source maps or you are guessing
 

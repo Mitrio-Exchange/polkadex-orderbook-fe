@@ -1470,3 +1470,51 @@ back on the critical path, nothing fails, and the app just starts slower for
 everyone - a change no test can feel and no reviewer will see. The guard fails
 the build instead, and its message says not to widen the allowlist to make it
 pass. Verified with a planted import that it actually bites.
+
+
+## E17-S11 5.11 Name the constraint that bound - DONE 2026-08-15
+
+New entry, and it landed on the transfer form I had built an hour earlier.
+
+**The form was wrong in the way 5.11 describes, inverted.** It checked only
+`amount > balance`, so it would have let someone move their entire funding
+balance - leaving nothing for the fee, and on PDEX nothing for the 1 PDEX the
+chain requires an account to hold. The chain would then reject it, or reap the
+account. MM's core has existential-deposit validation and **no MM screen used
+it**.
+
+`src/lib/wallet/capacity.ts` owns the rule now, and follows all three of 5.11's:
+
+**First rule - name the constraint that actually bound.** OFE's version said
+"your balance is not enough to pay the fee" to a user holding exactly 1 PDEX,
+where the fee was 0.0128 and easily payable. What they could not do was keep the
+ED. MM's message names the ED, gives the fee separately, and states the figure
+that would work: "Add about X PDEX to move any."
+
+**Second rule - validate at the input.** The message appears above the amount
+field, before anything is typed. The form knows enough to say "you cannot move
+anything" from the moment an asset is chosen.
+
+**Third rule - one home.** Max fills the CAPACITY, not the balance. A Max button
+that filled the raw balance would produce an amount the form then rejects, which
+reads as the app arguing with itself - the same shape as OFE's two components
+enforcing two versions of one fee.
+
+### Two things stated rather than hidden
+
+The fee is a conservative constant, `FEE_ESTIMATE_PDEX = 0.02`, because MM has no
+fee-quoting path on this screen. That is safe only while it exceeds the real fee,
+and it can only ever understate how much is movable. The coupling is written where
+the constant is used.
+
+Both directions are assumed to draw their fee from the funding account's PDEX,
+since the trading key signs as a proxy for it. If that is wrong for the
+trading-to-funding leg, this module is the only place to change - flagged in its
+header rather than buried.
+
+### The product half MM cannot fix
+
+5.11 ends with it and it applies here: if a new account arrives holding exactly
+ED, it can move nothing. The frontend can only phrase that honestly. This is the
+same deadlock as D-7, and the seeding Ajeesh specified has to exceed
+ED + fees by something tradable, not just reach ED.

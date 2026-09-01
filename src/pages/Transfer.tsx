@@ -18,6 +18,7 @@ import {
   type Direction,
 } from "@/lib/wallet/transfer";
 import { describeAmountProblem } from "@/lib/amount/amountInput";
+import { maxMovable, transferCapacity } from "@/lib/wallet/capacity";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
@@ -78,6 +79,34 @@ function TransferForm() {
   const row = rows.find((r) => r.id === assetId || r.ticker === assetId) ?? rows[0];
   const available = row
     ? sourceBalance(direction, { funding: row.funding, trading: row.trading })
+    : null;
+
+  /*
+    THE CONSTRAINT THAT ACTUALLY BINDS (UX learnings 5.11).
+
+    The first version of this form checked only `amount > balance`, so it would
+    have let someone move their entire funding balance - leaving nothing for the
+    fee, and on PDEX nothing for the 1 PDEX the chain requires an account to
+    hold. The chain would then reject it, or reap the account.
+
+    `transferCapacity` owns the rule, names whichever limit bound, and states
+    the number that would work. A fee estimate is used rather than a quote: MM
+    has no fee-quoting path on this screen yet, and a conservative constant that
+    exceeds the real fee is safe in this direction - it can only understate how
+    much is movable. That coupling is written here because it is the thing that
+    breaks if the real fee ever rises above it.
+  */
+  const FEE_ESTIMATE_PDEX = 0.02;
+
+  const nativeRow = rows.find((r) => r.ticker === "PDEX");
+  const capacity = row
+    ? transferCapacity({
+        isNative: row.ticker === "PDEX",
+        sourceBalance: available,
+        nativeBalance: nativeRow?.funding ?? null,
+        fee: FEE_ESTIMATE_PDEX,
+        spendingFromFunding: direction === "to-trading",
+      })
     : null;
 
   const readiness = transferReadiness({
@@ -173,6 +202,17 @@ function TransferForm() {
         </Select>
       </Field>
 
+      {/*
+        Said at the input, not at the confirmation. 5.11's second rule: the form
+        knows everything needed to say "you cannot move anything" before the
+        user types, and failing later turns a hint into a dead end.
+      */}
+      {capacity && !capacity.movable && (
+        <p role="alert" className="text-xs text-down">
+          {capacity.reason}
+        </p>
+      )}
+
       <Field
         label="Amount"
         hint={
@@ -181,12 +221,38 @@ function TransferForm() {
             : undefined
         }
       >
-        <Input
-          inputMode="decimal"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          placeholder="0.00"
-        />
+        <div className="flex gap-2">
+          <Input
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="0.00"
+            className="flex-1"
+          />
+          {/*
+            Max fills the CAPACITY, not the balance. Filling the raw balance
+            would produce an amount the form then rejects, which reads as the
+            app arguing with itself.
+          */}
+          {row && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const m = maxMovable({
+                  isNative: row.ticker === "PDEX",
+                  sourceBalance: available,
+                  nativeBalance: nativeRow?.funding ?? null,
+                  fee: FEE_ESTIMATE_PDEX,
+                  spendingFromFunding: direction === "to-trading",
+                });
+                if (m !== null) setAmount(String(m));
+              }}
+              disabled={!capacity?.movable || capacity.max === null}
+            >
+              Max
+            </Button>
+          )}
+        </div>
       </Field>
       {amountProblem && (
         <p role="alert" className="text-[11px] text-down -mt-2">
@@ -210,7 +276,9 @@ function TransferForm() {
         full
         size="lg"
         onClick={submit}
-        disabled={busy || !readiness.ok || missingFundingWallet}
+        disabled={
+          busy || !readiness.ok || missingFundingWallet || capacity?.movable === false
+        }
       >
         {busy ? <Spinner className="w-4 h-4" /> : copy.action}
       </Button>
