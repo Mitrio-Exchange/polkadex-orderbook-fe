@@ -25,6 +25,7 @@ import { BridgeProvider, useBridgeProvider } from "@/components/bridge/BridgePro
 import { transferTokens } from "@/lib/hyperbridge/ethereumToSubstrate";
 import { transferSubstrateToEvm } from "@/lib/hyperbridge/substrateToEthereum";
 import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
+import { bridgeCapacity } from "@/lib/wallet/capacity";
 
 /**
  * Cross-chain bridge powered by Hyperbridge (ISMP) - NOT Thea/XCM.
@@ -92,10 +93,33 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
   });
   const relayerRate = ROUTE?.relayerFeeRate ?? 0.0012;
 
+  /*
+    UX learnings 7.7. Max used to do `setAmount(String(balance))` and the check
+    was `amount > balance`. When the bridged asset IS the gas currency those are
+    the same balance, so Max produced an amount that PASSED validation and then
+    failed on chain for insufficient gas. The code was written for the USDC
+    route, where the two differ and the omission is invisible.
+
+    `isDeposit` means EVM -> Polkadex, so the source chain is EVM and its gas is
+    ETH. `token.ticker === "ETH"` is therefore the native case for this leg.
+  */
+  const assetIsGasCurrency = isDeposit && display(token.ticker) === "ETH";
+  const capacity = bridgeCapacity({
+    assetIsGasCurrency,
+    assetBalance: typeof balance === "number" ? balance : null,
+    gasBalance: typeof balance === "number" && assetIsGasCurrency ? balance : null,
+    // No gas quote on this screen yet, so nothing is reserved for a non-native
+    // asset and the wallet reports its own shortfall. For the native case the
+    // relayer rate is the only figure available.
+    gas: assetIsGasCurrency ? amt * relayerRate : null,
+  });
+
+
   // An EVM wallet is needed on both sides: the funding source (deposit) or the
   // receiving address (withdraw).
   const evmRole = isDeposit ? `funding wallet (${EVM.name})` : `EVM wallet to receive (${EVM.name})`;
   const canSubmit =
+    capacity.movable &&
     canSubmitAmount(amount, {
       balance: typeof balance === "number" ? balance : null,
     }) &&
@@ -159,6 +183,11 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
               placeholder="0.00"
             />
           </Field>
+          {!capacity.movable && (
+            <p role="alert" className="text-[11px] text-down mt-1">
+              {capacity.reason}
+            </p>
+          )}
           {amountProblem && (
             <p role="alert" className="text-[11px] text-down mt-1">
               {amountProblem}
@@ -169,7 +198,16 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
               <span>
                 Balance: <span className="mono">{balance.toFixed(4)}</span> {display(token.ticker)}
               </span>
-              <button className="text-accent font-semibold" onClick={() => setAmount(String(balance))}>
+              {/* Fills the CAPACITY, not the balance - see the note above. */}
+              <button
+                className="text-accent font-semibold disabled:opacity-40"
+                disabled={!capacity.movable || capacity.max === null}
+                onClick={() =>
+                  capacity.movable &&
+                  capacity.max !== null &&
+                  setAmount(String(capacity.max))
+                }
+              >
                 Max
               </button>
             </div>
@@ -211,8 +249,16 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
 
           <p className="text-xs text-muted flex gap-2">
             <RiInformationLine className="w-4 h-4 shrink-0" />
-            Funds reflect in your {isDeposit ? "Polkadex balance" : "funding wallet"} in 2-3 mins
-            after source-chain finality.
+            {/*
+              UX learnings 7.8: when funds cross two hops to become usable, the
+              first hop must NAME the second. "Your Polkadex balance" implied
+              the funds would be tradable. They are not - bridging lands them in
+              the funding account, and moving to trading is a separate step with
+              its own extrinsic. Two testers filed that gap as a bug.
+            */}
+            {isDeposit
+              ? "Arrives in your funding account in 2-3 mins after source-chain finality. To trade with it, move it to your trading balance."
+              : "Arrives in your EVM wallet in 2-3 mins after source-chain finality."}
           </p>
         </Card>
       </ConnectGate>

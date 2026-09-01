@@ -1518,3 +1518,64 @@ header rather than buried.
 ED, it can move nothing. The frontend can only phrase that honestly. This is the
 same deadlock as D-7, and the seeding Ajeesh specified has to exceed
 ED + fees by something tradable, not just reach ED.
+
+
+## E17-S12 7.7 and 7.8 - two live bridge bugs - DONE 2026-08-15
+
+Both were in the happy path, found by reading the new entries rather than by
+testing.
+
+### 7.7 Max produced an amount that passed validation and failed on chain
+
+`Bridge.tsx` had `onClick={() => setAmount(String(balance))}` and a check of
+`amount > balance`. When the bridged asset IS the gas currency those are the
+same balance, so pressing Max filled the whole thing, passed the check, and then
+failed on chain for insufficient gas.
+
+It survived because the code was written for the USDC route, where the bridged
+asset and the gas currency differ and the omission is invisible. The handover
+records the identical failure in OFE.
+
+Max now fills `bridgeCapacity`, and submission is gated on it. Same shape as the
+Max fix on the transfer form: a button that fills a figure the form then rejects
+is the app arguing with itself.
+
+### 7.7's other half, kept apart deliberately
+
+The rule also governs a "left after" figure: subtract what LEAVES, not the
+reserve that STAYS. OFE computed `balance - fee - existential` and omitted the
+amount - two errors pointing opposite ways that partly cancelled, which is why
+it passed review and needed two reports.
+
+MM shows no remaining-balance line today, so it does not have that half. But
+`remainingAfter()` exists beside the capacity functions with a header saying it
+must NOT be derived from them, because the obvious future move is to reuse one
+for both and that is precisely the bug.
+
+### A defect the tests caught in my own rounding
+
+`Math.floor(n * 1e8) / 1e8` is the right direction - overstating a maximum by one
+unit produces an amount the chain rejects - but it is wrong by a unit downwards.
+`0.148 - 0.004` is `0.14399999999999998`, so flooring gave `0.14399999`: a unit
+short, and a Max button showing that reads as broken. A `1e-6` tolerance absorbs
+the noise without being able to lift a genuine value across a boundary.
+
+### 7.8 The bridge did not name the second hop
+
+The success note said funds "reflect in your Polkadex balance", which implied
+they would be tradable. They are not: bridging lands funds in the funding
+account, and moving to trading is a separate extrinsic. The handover records two
+testers filing exactly that gap as a bug - "bridged WETH did not auto-move to
+Trading" - and both were correct observations of intended behaviour.
+
+Now: "Arrives in your funding account... To trade with it, move it to your
+trading balance."
+
+### Still open from this batch
+
+- **7.8's second half**: OCEX deposits in transaction history have no
+  `refetchInterval` while withdrawals poll every 30s, so a deposit that settles
+  while the page is open never appears until remount. Not yet checked in MM.
+- **7.2a, 7.2b, 7.2c, 7.2d, 7.6, 8.0** - read, not yet audited against MM. 7.6
+  (naming the destination against the account the user believes they are using)
+  is the one most likely to be live here.

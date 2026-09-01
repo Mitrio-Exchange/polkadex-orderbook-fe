@@ -20,7 +20,22 @@ cd "$(dirname "$0")/.."
 # alongside them. Those are a record of what was handed over, not prose we
 # wrote, and editing them would quietly diverge the archive from the artefact it
 # is meant to preserve. The rule governs what we author.
-mapfile -t files < <(git ls-files 'src/*' 'docs/*' 'scripts/*' '*.md' '*.html' 2>/dev/null | grep -v '^design/' || true)
+# design/ and the synced handover documents are EXCLUDED, for the same reason.
+#
+# design/ holds design-tool exports. docs/UX-LEARNINGS-FROM-TESTNET.md and
+# docs/FUNDS-UX-PROPOSAL.md are synced copies of documents maintained elsewhere,
+# and the whole point of the sync is that a diff against the source is empty.
+# Rewriting their punctuation here would make that diff permanently noisy and
+# hide the real changes - which is the one thing the sync exists to surface.
+#
+# The rule governs what we author. It does not govern what we mirror.
+mapfile -t files < <(
+  git ls-files 'src/*' 'docs/*' 'scripts/*' '*.md' '*.html' 2>/dev/null \
+    | grep -v '^design/' \
+    | grep -v '^docs/UX-LEARNINGS-FROM-TESTNET\.md$' \
+    | grep -v '^docs/FUNDS-UX-PROPOSAL\.md$' \
+    || true
+)
 
 if [ ${#files[@]} -eq 0 ]; then
   echo "check-dashes: no tracked files to scan"

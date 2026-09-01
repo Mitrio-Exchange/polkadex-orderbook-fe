@@ -53,10 +53,25 @@ export type Capacity =
   /** `max` is null when a balance was unknown - do not block on a failed read. */
   | { movable: true; max: number | null };
 
-const round = (n: number): number =>
-  // Trim floating-point noise so a max of 8.999999999999998 does not become an
-  // amount the chain rejects for exceeding the balance.
-  Math.floor(n * 1e8) / 1e8;
+/**
+ * Trim to 8 decimal places, downwards, without letting binary noise cost a
+ * whole unit.
+ *
+ * FLOORING IS THE RIGHT DIRECTION: a maximum that overstates by even one unit
+ * produces an amount the chain rejects, and the user has no way to know why.
+ *
+ * BUT PLAIN FLOORING IS WRONG BY A UNIT. `0.148 - 0.004` is
+ * `0.14399999999999998` in binary, so `n * 1e8` is `14399999.999999998` and
+ * `Math.floor` yields `0.14399999`. That is a correct floor of the float and a
+ * misleading answer for a person - "0.14399999" in a Max button reads as
+ * broken, and it is a unit short of what they can actually move.
+ *
+ * The 1e-6 tolerance absorbs that noise. It is six orders of magnitude smaller
+ * than the precision being kept, so it cannot lift a genuine value across a
+ * unit boundary; it only cancels the error introduced by the subtraction
+ * immediately before it.
+ */
+const round = (n: number): number => Math.floor(n * 1e8 + 1e-6) / 1e8;
 
 export const transferCapacity = ({
   isNative,
@@ -131,3 +146,104 @@ export const maxMovable = (input: CapacityInput): number | null => {
   const c = transferCapacity(input);
   return c.movable ? c.max : null;
 };
+
+
+/**
+ * How much of a bridged asset can actually be sent.
+ *
+ * WHY THIS SITS BESIDE `transferCapacity` RATHER THAN REUSING IT
+ * They answer the same question - how much can leave - on two chains with
+ * different rules. Polkadex reserves an existential deposit; an EVM chain does
+ * not, but its gas comes out of the NATIVE balance, which is the same balance
+ * being bridged when the asset is native. Keeping both here makes the difference
+ * legible instead of tempting someone to pass a flag into one function.
+ *
+ * THE BUG THIS FIXES (UX learnings 7.7)
+ * MM's bridge had a Max button doing `setAmount(String(balance))` and a check of
+ * `amount > balance`. For a native asset those are the same balance gas comes
+ * from, so pressing Max produced an amount that PASSED validation and then
+ * failed on chain for insufficient gas. The handover records the identical
+ * failure: "bridging your whole ETH balance passed the check (balance >= fee)
+ * and then failed on chain".
+ *
+ * The asymmetry is why it survived: the code was written for the USDC route,
+ * where the bridged asset and the gas currency differ and the omission is
+ * invisible.
+ *
+ * NOTE ON THE OTHER HALF OF 7.7
+ * That rule also governs a "left after" figure, which must subtract what LEAVES
+ * and not the reserve that STAYS. This function answers SUFFICIENCY, so the
+ * reserve belongs in it. If a remaining-balance line is ever added to these
+ * screens it must not reuse this - see `remainingAfter` below.
+ */
+export const bridgeCapacity = ({
+  assetIsGasCurrency,
+  assetBalance,
+  gasBalance,
+  gas,
+}: {
+  /** True when bridging the chain's native token, e.g. ETH on Ethereum. */
+  assetIsGasCurrency: boolean;
+  assetBalance: number | null;
+  /** Native balance that pays gas. Same number as assetBalance when native. */
+  gasBalance: number | null;
+  /** Estimated gas, in the native token. Null when we cannot quote it. */
+  gas: number | null;
+}): Capacity => {
+  if (assetBalance === null) return { movable: true, max: null };
+
+  // Cannot quote gas. Do not invent a reserve and do not block - the wallet
+  // will refuse an underfunded transaction with its own, accurate message.
+  if (gas === null) {
+    return assetBalance > 0
+      ? { movable: true, max: round(assetBalance) }
+      : { movable: false, reason: "You have none of this asset to bridge." };
+  }
+
+  if (!assetIsGasCurrency) {
+    if (gasBalance !== null && gasBalance < gas) {
+      return {
+        movable: false,
+        reason: `You need about ${gas} for gas on the source chain, and you have ${gasBalance}.`,
+      };
+    }
+    // Gas comes from a different balance, so all of this asset can go.
+    return assetBalance > 0
+      ? { movable: true, max: round(assetBalance) }
+      : { movable: false, reason: "You have none of this asset to bridge." };
+  }
+
+  // Native: the amount and the gas come out of the same balance.
+  const max = round(assetBalance - gas);
+  if (max <= 0) {
+    return {
+      movable: false,
+      reason: `Gas costs about ${gas} and comes out of this same balance. You have ${assetBalance}, so there is nothing left to bridge.`,
+    };
+  }
+  return { movable: true, max };
+};
+
+/**
+ * What will be left afterwards.
+ *
+ * DELIBERATELY NOT DERIVED FROM THE CAPACITY FUNCTIONS. UX learnings 7.7: a
+ * remaining-balance figure has exactly one definition, `balance - what leaves`.
+ * The existential deposit and any gas reserve STAY, so they must not appear
+ * here; the amount being sent LEAVES, so it must.
+ *
+ * OFE's bridge computed `balance - fee - existential` and omitted the amount.
+ * Two errors pointing opposite ways, which partly cancelled - that is why it
+ * passed review and took two separate reports to characterise.
+ */
+export const remainingAfter = ({
+  balance,
+  amountLeaving,
+  costLeaving,
+}: {
+  balance: number | null;
+  amountLeaving: number;
+  /** Fee or gas, only if it is paid FROM this balance. */
+  costLeaving: number;
+}): number | null =>
+  balance === null ? null : round(balance - amountLeaving - costLeaving);

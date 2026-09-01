@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { EXISTENTIAL_PDEX, maxMovable, transferCapacity } from "./capacity";
+import {
+  EXISTENTIAL_PDEX,
+  bridgeCapacity,
+  maxMovable,
+  remainingAfter,
+  transferCapacity,
+} from "./capacity";
 
 const base = {
   isNative: true,
@@ -102,11 +108,24 @@ describe("transferCapacity", () => {
     expect(reason).toContain("none of this asset");
   });
 
-  it("trims floating-point noise off the maximum", () => {
-    // 9 - 1 - 0.0128 in binary floating point is not exactly 7.9872, and an
-    // amount one ulp over the balance is rejected by the chain.
+  it("trims floating-point noise off the maximum, in both directions", () => {
+    /*
+      Two failure modes, and plain flooring only fixes one.
+
+      Over: an amount one unit above the balance is rejected by the chain.
+      Under: `0.148 - 0.004` is 0.14399999999999998, so flooring alone gives
+      0.14399999 - a unit short, and a Max button showing that reads as broken.
+    */
     const c = transferCapacity({ ...base, sourceBalance: 9 });
     expect(String(c.movable && c.max)).not.toContain("999999");
+
+    const b = bridgeCapacity({
+      assetIsGasCurrency: true,
+      assetBalance: 0.148,
+      gasBalance: 0.148,
+      gas: 0.004,
+    });
+    expect(b.movable && b.max).toBe(0.144);
   });
 
   it("uses the existential deposit read from the runtime", () => {
@@ -129,5 +148,116 @@ describe("maxMovable", () => {
 
   it("is null when nothing can be moved", () => {
     expect(maxMovable({ ...base, sourceBalance: 1, nativeBalance: 1 })).toBeNull();
+  });
+});
+
+
+describe("bridgeCapacity", () => {
+  it("subtracts gas when the bridged asset IS the gas currency", () => {
+    /*
+      THE LIVE BUG. MM's bridge had Max doing setAmount(String(balance)) and a
+      check of amount > balance. For native ETH those are the same balance gas
+      comes from, so Max produced an amount that PASSED validation and failed on
+      chain - the handover's exact case.
+    */
+    const c = bridgeCapacity({
+      assetIsGasCurrency: true,
+      assetBalance: 0.148,
+      gasBalance: 0.148,
+      gas: 0.004,
+    });
+    expect(c).toEqual({ movable: true, max: 0.144 });
+  });
+
+  it("lets a non-gas asset move in full", () => {
+    // The USDC route, where the omission was invisible.
+    const c = bridgeCapacity({
+      assetIsGasCurrency: false,
+      assetBalance: 250,
+      gasBalance: 0.05,
+      gas: 0.004,
+    });
+    expect(c.movable && c.max).toBe(250);
+  });
+
+  it("blocks a non-gas asset when there is no gas, naming the gas balance", () => {
+    const c = bridgeCapacity({
+      assetIsGasCurrency: false,
+      assetBalance: 250,
+      gasBalance: 0,
+      gas: 0.004,
+    });
+    expect(c.movable).toBe(false);
+    expect(c.movable || c.reason).toContain("gas on the source chain");
+  });
+
+  it("says gas comes from the same balance when native and there is nothing spare", () => {
+    const c = bridgeCapacity({
+      assetIsGasCurrency: true,
+      assetBalance: 0.001,
+      gasBalance: 0.001,
+      gas: 0.004,
+    });
+    expect(c.movable).toBe(false);
+    expect(c.movable || c.reason).toContain("same balance");
+  });
+
+  it("does not invent a reserve when gas cannot be quoted", () => {
+    // The wallet will refuse an underfunded transaction with its own accurate
+    // message. Guessing here would block a valid transfer.
+    const c = bridgeCapacity({
+      assetIsGasCurrency: true,
+      assetBalance: 1,
+      gasBalance: 1,
+      gas: null,
+    });
+    expect(c).toEqual({ movable: true, max: 1 });
+  });
+
+  it("does not block on an unknown balance", () => {
+    const c = bridgeCapacity({
+      assetIsGasCurrency: true,
+      assetBalance: null,
+      gasBalance: null,
+      gas: 0.004,
+    });
+    expect(c).toEqual({ movable: true, max: null });
+  });
+});
+
+describe("remainingAfter", () => {
+  it("subtracts what leaves and NOT the reserve that stays", () => {
+    /*
+      UX learnings 7.7. OFE computed `balance - fee - existential` and omitted
+      the amount entirely. Two errors pointing opposite ways, partly cancelling,
+      which is why it passed review and needed two reports to characterise.
+    */
+    expect(remainingAfter({ balance: 10, amountLeaving: 5, costLeaving: 0.02 })).toBe(4.98);
+  });
+
+  it("is NOT the same as the capacity calculation", () => {
+    // Sufficiency and remainder are different questions. Deriving one from the
+    // other is the mistake.
+    const capacity = transferCapacity({
+      isNative: true,
+      sourceBalance: 10,
+      nativeBalance: 10,
+      fee: 0.02,
+      spendingFromFunding: true,
+    });
+    const remaining = remainingAfter({ balance: 10, amountLeaving: 5, costLeaving: 0.02 });
+
+    expect(capacity.movable && capacity.max).toBe(8.98);
+    expect(remaining).toBe(4.98);
+    expect(remaining).not.toBe(capacity.movable ? capacity.max : null);
+  });
+
+  it("does not subtract a cost that is paid from another balance", () => {
+    // Bridging USDC: gas leaves the ETH balance, not this one.
+    expect(remainingAfter({ balance: 250, amountLeaving: 100, costLeaving: 0 })).toBe(150);
+  });
+
+  it("passes an unknown balance through", () => {
+    expect(remainingAfter({ balance: null, amountLeaving: 1, costLeaving: 0 })).toBeNull();
   });
 });
