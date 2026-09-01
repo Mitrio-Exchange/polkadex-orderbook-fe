@@ -202,16 +202,36 @@ describe("bridgeCapacity", () => {
     expect(c.movable || c.reason).toContain("same balance");
   });
 
-  it("does not invent a reserve when gas cannot be quoted", () => {
-    // The wallet will refuse an underfunded transaction with its own accurate
-    // message. Guessing here would block a valid transfer.
+  it("offers NO maximum for the gas currency when gas cannot be quoted", () => {
+    /*
+      THE ERROR SELF-REVIEW CAUGHT. My first version returned the full balance
+      here, which is known to fail: gas leaves this same balance, so bridging all
+      of it leaves nothing to pay with. And the value I had been passing as `gas`
+      was the relayer fee - a different cost, deducted from the amount rather
+      than from this balance.
+
+      Unquotable means unquotable. Offering a figure we know is wrong is worse
+      than offering none.
+    */
     const c = bridgeCapacity({
       assetIsGasCurrency: true,
       assetBalance: 1,
       gasBalance: 1,
       gas: null,
     });
-    expect(c).toEqual({ movable: true, max: 1 });
+    expect(c).toEqual({ movable: true, max: null });
+  });
+
+  it("still allows the full balance of a NON-gas asset without a quote", () => {
+    // Gas leaves a different balance, so nothing here needs reserving and the
+    // wallet reports its own shortfall accurately.
+    const c = bridgeCapacity({
+      assetIsGasCurrency: false,
+      assetBalance: 250,
+      gasBalance: null,
+      gas: null,
+    });
+    expect(c).toEqual({ movable: true, max: 250 });
   });
 
   it("does not block on an unknown balance", () => {

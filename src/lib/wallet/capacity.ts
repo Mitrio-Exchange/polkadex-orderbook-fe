@@ -192,9 +192,33 @@ export const bridgeCapacity = ({
 }): Capacity => {
   if (assetBalance === null) return { movable: true, max: null };
 
-  // Cannot quote gas. Do not invent a reserve and do not block - the wallet
-  // will refuse an underfunded transaction with its own, accurate message.
   if (gas === null) {
+    /*
+      No gas quote. What is safe to do depends entirely on whether gas comes out
+      of THIS balance, and my first version got that wrong in the dangerous
+      direction.
+
+      NOT the gas currency: gas leaves a different balance, so the whole of this
+      one can go. The wallet will refuse an underfunded transaction with its own
+      accurate message.
+
+      IS the gas currency: filling the whole balance is KNOWN to fail - there
+      would be nothing left to pay with. We cannot compute the right maximum, so
+      the honest answer is to say so rather than offer a figure we know is wrong.
+      This app already takes that position elsewhere: `gasReadiness` in
+      feeBreakdown.ts reports source gas as unquotable rather than as zero.
+    */
+    if (assetIsGasCurrency) {
+      return assetBalance > 0
+        ? {
+            movable: true,
+            // Movable, but no maximum can be offered. The caller disables Max
+            // rather than filling it with the balance.
+            max: null,
+          }
+        : { movable: false, reason: "You have none of this asset to bridge." };
+    }
+
     return assetBalance > 0
       ? { movable: true, max: round(assetBalance) }
       : { movable: false, reason: "You have none of this asset to bridge." };

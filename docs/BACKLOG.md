@@ -1579,3 +1579,52 @@ trading balance."
 - **7.2a, 7.2b, 7.2c, 7.2d, 7.6, 8.0** - read, not yet audited against MM. 7.6
   (naming the destination against the account the user believes they are using)
   is the one most likely to be live here.
+
+
+## Self-review of 2026-08-15's work, and what it found
+
+Standing instruction: review the work after completion. Three findings, one a
+real bug.
+
+### E17-S12a The relayer fee is not gas - FIXED
+
+`bridgeCapacity` was being called with `gas: amt * relayerRate`. That is the
+RELAYER FEE, and `feeBreakdown.ts` - a file in this repo, written days earlier -
+already records it as `payer: "from-the-amount"`: deducted from what the user
+receives, not from the balance that pays gas.
+
+So the reserve double-counted a cost that leaves elsewhere, and said nothing
+about the constraint that actually binds. Source-chain gas is genuinely
+unquotable from that screen, which is the position `gasReadiness()` already
+takes.
+
+Worse, my "fix" for the native case then returned the full balance when gas was
+null - the exact bug 7.7 describes, reintroduced one function deeper. Now:
+unquotable gas on the gas currency yields **no maximum**, Max is disabled, and
+the reason is stated. Offering a figure known to be wrong is worse than offering
+none.
+
+### E17-S13 Use the real fee quote in the transfer form - P2, NOT DONE
+
+I hardcoded `FEE_ESTIMATE_PDEX = 0.02`. That is the same number and the same
+mistake as 5.11's third rule, which I had read an hour before writing it.
+
+Tolerable for now for two reasons, neither of which makes it right: only one
+component reads it, so there is nothing to disagree with yet; and it is
+conservative, so it can only understate capacity. **If the real fee ever exceeds
+it, the error reverses and it starts overstating.**
+
+MM can quote it - `useTransactionFee` takes an `extrinsicFn` and prices the real
+extrinsic. Wiring it means building the ocex extrinsic in the form purely to
+price it, which is a real change to a money path, so it is a task rather than a
+rushed edit at the end of a session.
+
+### E13-S4 is further behind than the count suggests
+
+Seven component test files exist. Eight screens have none, including all three
+built or rewritten today: `Wallet`, `TradingAccounts`, and `Deposit`. Deleting
+`Deposit.gate.test.tsx` was right - it tested a form that had moved to
+`/wallet/transfer` - but nothing replaced its coverage of the Deposit route.
+
+The logic under those screens is tested; the wiring is not. Every defect a user
+has reported in MM was in wiring.

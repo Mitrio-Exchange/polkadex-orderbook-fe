@@ -54,6 +54,28 @@ listed as available when its key is in another browser, a toast reading
 "undefined" - all the same error, and it is the most common way this codebase has
 misled people.
 
+## Review your own work after completion
+
+Standing instruction from Ajeesh, 2026-08-15. Not a summary of what was done - a
+search for what is wrong with it.
+
+The three questions that have actually found things here:
+
+1. **Which assumption did I make fastest?** That is where the error is. Reviewing
+   the bridge work this way found that I had passed a RELAYER FEE where a
+   function expected SOURCE-CHAIN GAS - two different costs with two different
+   payers, and `feeBreakdown.ts` already said so in a file I wrote myself.
+2. **Did I do the thing the learnings warn against?** I hardcoded
+   `FEE_ESTIMATE_PDEX = 0.02` in a form, which is the same number and the same
+   mistake entry 5.11 exists to describe.
+3. **What did I delete or skip?** Deleting `Deposit.gate.test.tsx` was correct -
+   it tested a form that had moved - but it left Deposit with no test at all,
+   and three screens built this session have none either.
+
+Write the findings down even when they are not fixed in the same pass. A known
+shortcut with its failure mode recorded is a different thing from an unexamined
+one.
+
 ## Before claiming anything is done
 
 - `node node_modules/typescript/bin/tsc --noEmit` and `yarn vitest run`

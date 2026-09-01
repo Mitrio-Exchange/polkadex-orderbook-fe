@@ -90,11 +90,27 @@ function TransferForm() {
     hold. The chain would then reject it, or reap the account.
 
     `transferCapacity` owns the rule, names whichever limit bound, and states
-    the number that would work. A fee estimate is used rather than a quote: MM
-    has no fee-quoting path on this screen yet, and a conservative constant that
-    exceeds the real fee is safe in this direction - it can only understate how
-    much is movable. That coupling is written here because it is the thing that
-    breaks if the real fee ever rises above it.
+    the number that would work.
+
+    THE FEE HERE IS A CONSTANT, AND THAT IS A KNOWN SHORTCUT.
+
+    Learnings 5.11's third rule is about exactly this: OFE validated with a
+    hardcoded `ESTIMATED_FEE = 0.02` while its confirmation modal used the real
+    quoted fee, and the two disagreed. I used the same number.
+
+    Two things make it tolerable for now and neither makes it right. Only ONE
+    component reads it, so there is nothing for it to disagree with yet; and it
+    is conservative, so it can only ever understate how much is movable, never
+    overstate it. The moment a second surface needs a fee, this must become the
+    quote.
+
+    MM CAN quote it: `useTransactionFee` takes an `extrinsicFn` and prices the
+    real extrinsic. Wiring it means building the ocex extrinsic in the form
+    purely to price it, which is a real change to a money path - tracked as
+    E17-S13 rather than done hastily.
+
+    If the real fee ever exceeds this constant, the direction of the error
+    reverses and it starts overstating capacity. That is the failure to watch.
   */
   const FEE_ESTIMATE_PDEX = 0.02;
 

@@ -108,10 +108,21 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
     assetIsGasCurrency,
     assetBalance: typeof balance === "number" ? balance : null,
     gasBalance: typeof balance === "number" && assetIsGasCurrency ? balance : null,
-    // No gas quote on this screen yet, so nothing is reserved for a non-native
-    // asset and the wallet reports its own shortfall. For the native case the
-    // relayer rate is the only figure available.
-    gas: assetIsGasCurrency ? amt * relayerRate : null,
+    /*
+      NULL, and this was wrong in my first version.
+
+      I passed `amt * relayerRate` here, which is the RELAYER FEE - a different
+      cost with a different payer. feeBreakdown.ts already records it as
+      `payer: "from-the-amount"`: it is deducted from what the user receives,
+      not from the balance that pays gas. Reserving it here double-counted it,
+      and it says nothing about the constraint that actually binds.
+
+      Source-chain gas is genuinely unquotable from this screen - the same
+      position gasReadiness() takes, reporting it as unknown rather than zero.
+      So it is null, and for a native asset that means Max is disabled with an
+      explanation rather than filled with a figure known to fail.
+    */
+    gas: null,
   });
 
 
@@ -188,6 +199,14 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
               {capacity.reason}
             </p>
           )}
+          {capacity.movable && capacity.max === null && assetIsGasCurrency && (
+            <p className="text-[11px] text-muted mt-1">
+              {/* Says why Max is unavailable. A disabled control with no reason
+                  is the defect 5.8 is about. */}
+              Leave some {display(token.ticker)} for gas on {sourceChain.name} -
+              we cannot estimate it from here, so there is no Max for this asset.
+            </p>
+          )}
           {amountProblem && (
             <p role="alert" className="text-[11px] text-down mt-1">
               {amountProblem}
@@ -198,7 +217,11 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
               <span>
                 Balance: <span className="mono">{balance.toFixed(4)}</span> {display(token.ticker)}
               </span>
-              {/* Fills the CAPACITY, not the balance - see the note above. */}
+              {/*
+                Fills the CAPACITY, not the balance. Disabled when no maximum
+                can be computed - for native ETH that is the honest state,
+                because gas leaves this same balance and we cannot quote it.
+              */}
               <button
                 className="text-accent font-semibold disabled:opacity-40"
                 disabled={!capacity.movable || capacity.max === null}
