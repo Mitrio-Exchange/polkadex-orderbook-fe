@@ -13,6 +13,12 @@ export default {
         muted: "var(--muted)",
         accent: "var(--accent)",
         "accent-2": "var(--accent-2)",
+        /*
+          Label colour for a filled accent surface. Exists because the answer
+          flips between themes - black on the dark gold, white on the light one -
+          and that is invisible to whoever picks the accent.
+        */
+        "on-accent": "var(--on-accent)",
         up: "var(--up)",
         down: "var(--down)",
       },

@@ -29,11 +29,21 @@ cd "$(dirname "$0")/.."
 # hide the real changes - which is the one thing the sync exists to surface.
 #
 # The rule governs what we author. It does not govern what we mirror.
+# Tracked files PLUS new, non-ignored ones.
+#
+# This was tracked-only and therefore blind to a brand-new file - verified by
+# planting a dash in one and watching it pass. The same hole existed in
+# check-brand.sh and was found the same way. A file git would happily add is a
+# file about to ship, so it gets checked now rather than one commit later.
 mapfile -t files < <(
-  git ls-files 'src/*' 'docs/*' 'scripts/*' '*.md' '*.html' 2>/dev/null \
+  {
+    git ls-files 'src/*' 'docs/*' 'scripts/*' '*.md' '*.html' 2>/dev/null
+    git ls-files --others --exclude-standard 'src/*' 'docs/*' 'scripts/*' '*.md' '*.html' 2>/dev/null
+  } \
     | grep -v '^design/' \
     | grep -v '^docs/UX-LEARNINGS-FROM-TESTNET\.md$' \
     | grep -v '^docs/FUNDS-UX-PROPOSAL\.md$' \
+    | sort -u \
     || true
 )
 

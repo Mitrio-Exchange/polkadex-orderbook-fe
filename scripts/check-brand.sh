@@ -21,7 +21,16 @@ BRAND_FILE="src/config/brand.ts"
 
 # Brand names, current and historical. Add the next one here on the day it is
 # chosen, BEFORE it is typed anywhere else.
-PATTERN='DexiFi|dexifi|Mitra Markets|mitra\.exchange'
+# Every name this product has had, current one FIRST.
+#
+# The current name matters most - the guard exists to stop a component
+# hardcoding the name we ship TODAY, which is the literal a developer is most
+# likely to type without thinking. The retired names stay so a leftover from
+# either earlier rebrand is still caught.
+#
+# Add the new name here as part of any future rename. A guard that does not know
+# the current brand passes happily while the thing it guards leaks.
+PATTERN='Mitrio|mitrio\.exchange|DexiFi|dexifi|Mitra Markets|mitra\.exchange'
 
 # Paths that legitimately carry the name:
 #   brand.ts        - the single source
@@ -40,9 +49,33 @@ EXCLUDES=(
   ":(exclude)yarn.lock"
 )
 
-# Tracked files only: an untracked scratch file is not shipped, and flagging it
-# would train people to pass --no-verify, which is how guards die.
-if ! hits=$(git grep -nIE "$PATTERN" -- src index.html "${EXCLUDES[@]}" 2>/dev/null); then
+# TRACKED FILES **PLUS NEW, NON-IGNORED ONES**.
+#
+# This used to be tracked-only, reasoned as "an untracked scratch file is not
+# shipped". That is true of a scratch file and false of the case that matters: a
+# developer adds src/components/Foo.tsx containing the brand literal, runs
+# preflight, is told it is clean, and commits. The guard was a commit behind on
+# precisely the files most likely to carry a fresh literal - new ones.
+#
+# Found by planting a literal in a new file and watching the guard pass.
+#
+# `--exclude-standard` keeps gitignored paths out, so node_modules, dist and
+# local env files are still skipped. A new file under src/ that git would happily
+# add is a file about to ship.
+untracked=()
+while IFS= read -r f; do
+  case "$f" in src/*|index.html) untracked+=("$f") ;; esac
+done < <(git ls-files --others --exclude-standard 2>/dev/null)
+
+hits=""
+tracked_hits=$(git grep -nIE "$PATTERN" -- src index.html "${EXCLUDES[@]}" 2>/dev/null || true)
+untracked_hits=""
+if [ ${#untracked[@]} -gt 0 ]; then
+  untracked_hits=$(grep -nIE "$PATTERN" ${untracked[@]+"${untracked[@]}"} 2>/dev/null || true)
+fi
+hits=$(printf '%s\n%s' "$tracked_hits" "$untracked_hits" | sed '/^$/d')
+
+if [ -z "$hits" ]; then
   echo "brand guard: clean - no brand literals outside $BRAND_FILE"
   exit 0
 fi

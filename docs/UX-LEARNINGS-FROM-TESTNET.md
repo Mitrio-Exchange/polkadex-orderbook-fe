@@ -1191,6 +1191,60 @@ one. Separate them before fixing either.
 
 ---
 
+### 3.7 A theme's semantic colours are not portable between its own themes
+
+**Case.** A palette audit during a rebrand found the light theme failing WCAG on
+the two colours that matter most in a trading UI. The stylesheet defined
+`--up: #2ebd85` and `--down: #f6465d` once, at `:root`, and the light theme
+overrode the neutrals and the accent but not those two. Against white they
+measure **2.40 and 3.53**, both under the 4.5 body-text floor.
+
+Every price change, every P&L figure and every fill notice on the light theme
+had been failing contrast since the theme was added. Nobody had reported it,
+which is normal: the colours are recognisable enough to read if your eyesight is
+good, and the people who cannot read them do not know there is a number there.
+
+**Rule.** When a theme overrides surfaces it must re-derive every colour that
+sits ON those surfaces, semantics included. The tell is a token defined once at
+`:root` and never mentioned in the theme block - it looks deliberate, because
+"the P&L colours are conventional and do not change" is a true sentence about
+hue and a false one about lightness.
+
+Keep the hue, change the lightness: the light pair here is 156 and 351 degrees
+against the dark pair's 157 and 352, so they are the same colours, darkened
+until they pass.
+
+**Second rule, from the same audit.** The label colour on a filled accent button
+flips between themes and nothing warns you. Black on the dark gold is 8.90 and
+white on it is 2.22; on the light theme it reverses. Make it a token. It is
+invisible to whoever picks the accent and obvious to whoever uses the button.
+
+### 9.7 A guard that only sees tracked files is a commit behind
+
+**Case.** During a rebrand, two repo guards were verified by planting a
+violation in a new file and re-running them. Both passed. Both used
+`git ls-files`, which lists tracked files only, and the planted file was new.
+
+The reasoning in the script was explicit and sounded right: "an untracked
+scratch file is not shipped, and flagging it would train people to pass
+--no-verify". True of a scratch file. False of the case that matters, which is a
+developer adding `src/components/Foo.tsx` containing the thing the guard exists
+to catch, running preflight, being told it is clean, and committing.
+
+New files are where a fresh violation is most likely to be, and they were the
+one place these guards could not look.
+
+**Rule.** Scan tracked files plus `git ls-files --others --exclude-standard`.
+That covers new source files while still skipping gitignored paths, so
+`node_modules` and build output stay out. A file git would happily add is a file
+about to ship.
+
+**How it was found, which is the transferable part.** Not by reading the script.
+By planting a violation and checking the guard actually failed. A guard nobody
+has seen fail is a guard nobody has tested, and the first three times this was
+done in this repo it found one real hole and confirmed two.
+
+
 ## 8. Observability discipline
 
 Not UX directly, but it determines whether you find out about UX problems.

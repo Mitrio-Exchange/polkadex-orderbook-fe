@@ -1,9 +1,9 @@
 {
-  "name": "mitra-markets-fe",
+  "name": "mitrio-exchange-fe",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Mitra Markets - non-custodial, cross-chain order-book DEX for the Polkadex blockchain (Hyperliquid-class UX). Vite/React app with a vendored @orderbook/core data layer.",
+  "description": "Mitrio - non-custodial, cross-chain order-book DEX for the Polkadex blockchain (Hyperliquid-class UX). Vite/React app with a vendored @orderbook/core data layer.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

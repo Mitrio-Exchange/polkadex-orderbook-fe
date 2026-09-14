@@ -34,7 +34,7 @@ export function Button({
     lg: "px-5 py-3.5 text-sm",
   };
   const variants: Record<BtnVariant, string> = {
-    primary: "text-white bg-accent hover:bg-accent-2",
+    primary: "text-on-accent bg-accent hover:bg-accent-2",
     secondary: "bg-surface-2 text-text border border-border hover:border-accent",
     ghost: "bg-transparent text-muted border border-border hover:text-text",
     danger: "text-white bg-down hover:brightness-110",
@@ -236,7 +236,7 @@ export function Segmented({
           onClick={() => onChange(it.value)}
           className={cn(
             "flex-1 py-2.5 text-[13px] font-semibold transition",
-            value === it.value ? "bg-accent text-white" : "text-muted hover:text-text"
+            value === it.value ? "bg-accent text-on-accent" : "text-muted hover:text-text"
           )}
         >
           {it.label}

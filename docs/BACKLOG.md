@@ -1628,3 +1628,57 @@ built or rewritten today: `Wallet`, `TradingAccounts`, and `Deposit`. Deleting
 
 The logic under those screens is tested; the wiring is not. Every defect a user
 has reported in MM was in wiring.
+
+
+## E18 Rebrand to the third name - 2026-09-14
+
+Decisions from Ajeesh: clean break from the Kylix family, one-word wordmark, and
+four mark candidates to choose from.
+
+**The rename itself cost one file plus tokens**, which is the whole argument for
+`brand.ts`. What took the time was everything the rename exposed.
+
+### What it exposed
+
+- **The light theme's P&L colours were failing WCAG.** `--up` and `--down` were
+  defined once at `:root` and never overridden for light, so on white they
+  measured 2.40 and 3.53 against a 4.5 floor. Every price change on that theme
+  had been failing since the theme was added, unreported. Fixed with the same
+  hues darkened. Recorded as learnings 3.7.
+- **The primary button would have shipped unreadable.** `text-white bg-accent`
+  is 2.22 on gold. Caught in self-review, not by the type checker or any test -
+  nothing in the codebase can tell that a colour pair is illegible.
+- **Two guards were blind to new files.** `check-brand` and `check-dashes` used
+  `git ls-files`, so a violation in an untracked file passed. Found by planting
+  one. That is the case that matters: a developer adds a file, runs preflight,
+  is told it is clean, commits. Recorded as learnings 9.7.
+- **`titleTemplate` kept the old name** after `name` was updated, so every
+  browser tab would have said the previous brand. Caught by a test asserting the
+  two agree. Both now derive from one constant.
+- **The brand guard caught four of my own literals**, three in comments I had
+  just written and one in the test file explaining why not to write literals.
+
+### Colour, decided on numbers
+
+Gold `#e0a32e`. Hue separation: 117 degrees from up-green, 133 from Kylix mint,
+166 from the indigo it replaces. Violet was the alternative and lost at 25
+degrees from the old indigo - a revision of the brand being replaced, not a break
+from it - and it fails contrast on our own surfaces at 4.38.
+
+Full table with every ratio in `docs/BRAND.md`.
+
+### The mark
+
+Four candidates ship in `Logo.tsx`; `ACTIVE_MARK` selects. Default is **depth-m**,
+the only one that is both a letterform for the name and a true picture of an
+order book - depth falls to the spread and rises on both sides.
+
+**Awaiting Ajeesh's choice.** Switching is one line, not a redraw.
+
+### Not done
+
+- `index.html` carries a deliberately generic title, set at runtime. Correct as
+  is, but there is no `theme-color` meta, so mobile browser chrome does not pick
+  up the brand.
+- No visual regression check exists, which is why the unreadable button needed a
+  human-style review to find. Every automated gate passed with it in place.

@@ -2,8 +2,8 @@
  * The one place the product's name lives.
  *
  * WHY THIS EXISTS
- * The name is not final. It has already been DexiFi and Mitra Markets, and it
- * may change again before launch. Every time a product name is typed into a
+ * The name is not final. There have been three so far and there may be a
+ * fourth. Every time a product name is typed into a
  * component, a page title, a wallet-connect config or a deploy manifest, the
  * eventual rename becomes a grep-and-pray exercise across 226 files - and the
  * ones that get missed are always the low-traffic surfaces nobody rereads:
@@ -24,19 +24,28 @@
 /** Internal codename. Stable across rebrands; safe in logs and analytics. */
 export const CODENAME = "MM" as const;
 
+/*
+  The name, once, so the title template cannot drift from it.
+
+  It just did: the rename updated `name` and left `titleTemplate` returning the
+  old string, so every browser tab would have said the previous brand. Caught by
+  a test asserting the two agree, not by reading the file.
+*/
+const BRAND_NAME = "Mitrio";
+
 export const BRAND = {
   /** Full product name. Headers, titles, legal copy. */
-  name: "Mitra Markets",
+  name: BRAND_NAME,
 
   /**
    * Short form for tight spaces - nav, mobile header, wallet modals.
    * Set equal to `name` if the brand has no short form; do not let callers
    * invent their own abbreviation.
    */
-  shortName: "Mitra",
+  shortName: "Mitrio",
 
   /** Wordmark as rendered in the logo lockup. Usually equals `name`. */
-  wordmark: "Mitra Markets",
+  wordmark: "Mitrio",
 
   /**
    * The wordmark split for two-tone rendering in the logo.
@@ -47,28 +56,36 @@ export const BRAND = {
    * one word ({ lead: "", accent: "Name" }), two words, or unsplit
    * ({ lead: "Name", accent: "" }).
    */
-  wordmarkLead: "Mitra",
-  wordmarkAccent: "Markets",
+  /*
+    ONE WORD, NOT SPLIT. Setting `accent` empty is the documented one-word case.
+
+    An earlier mockup rendered this as "Mitr" + "io" in two tones. That is the
+    exact mistake noted above: "Dexi|Fi" at least broke at a morpheme, whereas
+    "Mitr|io" breaks nowhere and exists only to make two colours happen. The
+    mark carries the accent; the wordmark stays in text colour.
+  */
+  wordmarkLead: "Mitrio",
+  wordmarkAccent: "",
 
   /** One-line descriptor. Meta description, empty states, share cards. */
   tagline: "Non-custodial cross-chain order-book exchange",
 
   /** Browser tab title. Kept as a template so pages can prefix themselves. */
   titleTemplate: (page?: string) =>
-    page ? `${page} | Mitra Markets` : "Mitra Markets",
+    page ? `${page} | ${BRAND_NAME}` : BRAND_NAME,
 
   /** Primary domain, no scheme. Used for canonical URLs and share metadata. */
-  domain: "mitra.exchange",
+  domain: "mitrio.exchange",
 
   /**
    * Name shown inside third-party wallet UIs when we request a connection.
    * A user approving a signature sees THIS string, so it must be the name they
    * recognise from the site - a mismatch here reads as a phishing attempt.
    */
-  walletAppName: "Mitra Markets",
+  walletAppName: "Mitrio",
 
   /** Name shown on bridge/transfer confirmations in external wallets. */
-  bridgeAppName: "Mitra Markets Bridge",
+  bridgeAppName: "Mitrio Bridge",
 } as const;
 
 /**

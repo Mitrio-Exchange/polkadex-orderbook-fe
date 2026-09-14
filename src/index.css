@@ -1,9 +1,30 @@
 /* ============================================================
-   MM - drop-in replacement for src/index.css
-   Keeps the functional color system (dark surfaces, up/down P&L,
-   green-up/red-up toggle). Replaces ONLY the brand layer:
-   the purple accent + gradient become a single flat electric blue,
-   and Inter is swapped for IBM Plex Sans / IBM Plex Mono.
+   Design tokens. Product name lives in src/config/brand.ts.
+
+   BRAND LAYER vs FUNCTIONAL LAYER
+   The accent is brand and changes with the name. The P&L pair is
+   convention: green up, red down is what every trader already reads, and
+   changing it to suit a palette would cost comprehension for decoration.
+   They are kept apart so a future rebrand cannot reach the semantics.
+
+   WHY GOLD, AND WHY NOT THE OBVIOUS CHOICES
+   Measured rather than chosen by eye. Hue separation in degrees:
+
+     gold #E0A32E   117 from up-green   47 from down-red
+                    133 from Kylix mint 166 from the indigo it replaces
+
+   Violet was the other candidate and was rejected on numbers: it sits 25
+   degrees from the old indigo, so it would read as a tweak of the brand
+   being replaced rather than the clean break that was asked for - and it
+   fails contrast on our own surfaces (4.38 on --surface, below the 4.5
+   body-text floor). Gold clears AAA on every dark surface.
+
+   Green and red were never candidates. They belong to P&L.
+
+   LIGHT THEME IS NOT THE SAME COLOURS
+   A gold that reads on near-black is 1.8:1 on white, so the light theme
+   carries a darkened gold of the same hue. The P&L pair is darkened for
+   the same reason - see the note there, which fixes a real defect.
    ============================================================ */
 
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
@@ -13,29 +34,57 @@
 @tailwind utilities;
 
 :root {
-  /* functional layer - unchanged (trading convention, not brand) */
-  --bg: #0b0c0f;
-  --surface: #15171c;
-  --surface-2: #1c1f26;
-  --border: #262a33;
-  --text: #e8eaf0;
-  --muted: #8b909c;
-  --up: #2ebd85;
-  --down: #f6465d;
+  /* foundation. Contrast against --surface in brackets. */
+  --bg: #0a0a0b;
+  --surface: #131316;
+  --surface-2: #1b1b20;
+  --border: #2a2a31;
+  --text: #ededf0; /* 15.87 AAA */
+  --muted: #8a8a95; /* 5.43 AA  */
 
-  /* brand layer - electric blue (flat, no gradient); see src/config/brand.ts for naming */
-  --accent: #2d6bff;
-  --accent-2: #5b8cff; /* lighter step for hover / secondary, NOT a gradient stop */
+  /* P&L. Convention, not brand. */
+  --up: #2ebd85; /* 7.71 AAA */
+  --down: #f6465d; /* 5.26 AA  */
+
+  /* brand */
+  --accent: #e0a32e; /* 8.34 AAA */
+  --accent-2: #f0b429; /* 9.95 AAA, hover and emphasis */
+
+  /*
+    Label colour for a filled accent button. Black on gold is 8.90; white on
+    gold is 2.22 and unreadable. A token rather than a per-button decision,
+    because the answer flips between themes and getting it wrong is invisible
+    to whoever picks the colour and obvious to whoever uses the button.
+  */
+  --on-accent: #0a0a0b;
 }
 [data-theme="light"] {
-  --bg: #f4f5f8;
+  --bg: #f5f5f7;
   --surface: #ffffff;
-  --surface-2: #f0f1f5;
-  --border: #e2e4ea;
-  --text: #15171c;
-  --muted: #6b7180;
-  --accent: #2d6bff;
-  --accent-2: #1f57e6;
+  --surface-2: #eeeef1;
+  --border: #e0e0e6;
+  --text: #15161a; /* 18.08 AAA */
+  --muted: #6a6b75; /* 5.29 AA  */
+
+  /*
+    THE P&L PAIR IS DARKENED HERE, AND THIS FIXES A REAL DEFECT.
+
+    The previous stylesheet used the dark-theme #2ebd85 / #f6465d in both
+    themes. On white those measure 2.40 and 3.53 - both below the 4.5 body
+    floor, so every price change on the light theme was failing contrast.
+    Nobody had reported it, which is how this class of defect usually goes.
+
+    Same hues (156 and 351, against the dark pair's 157 and 352), darkened
+    until they pass: 5.35 and 5.85 on white.
+  */
+  --up: #127a50;
+  --down: #c41e38;
+
+  --accent: #8a5a00; /* 5.93 AA on white; the dark gold at 1.83 would fail */
+  --accent-2: #a16207; /* 4.92 AA */
+
+  /* Flipped: white on the dark gold is 5.93, black on it is 3.34. */
+  --on-accent: #ffffff;
 }
 [data-updown="redup"] {
   --up: #f6465d;
