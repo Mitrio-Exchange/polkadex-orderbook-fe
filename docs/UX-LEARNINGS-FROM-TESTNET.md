@@ -115,7 +115,7 @@ lie told to the compiler: the object has no `baseAsset` and no `quoteAsset`, so
 every read one level deep throws.
 
 The first fix guarded the renderers for `type`, `status` and `market.name`.
-Sentry then regrouped the *same* crash under the same issue id, one property
+Sentry then regrouped the _same_ crash under the same issue id, one property
 along, because the object was still malformed. There were 22 unguarded
 `market.baseAsset.ticker` reads across three tables.
 
@@ -478,7 +478,7 @@ to give it. Three cheap changes, none of which weaken the gate:
 
 - Do not disable the primary button. Let it respond and refuse **with a reason**,
   so a click that did not register produces feedback instead of silence.
-- `autoFocus` the control. If something is intercepting *pointer* events, which
+- `autoFocus` the control. If something is intercepting _pointer_ events, which
   is the likeliest cause, the keyboard still reaches it.
 - After a timeout, offer a reload. Do **not** gate that on a successful prior
   interaction: the reported failure is that interactions do not land, so any help
@@ -500,7 +500,7 @@ is a state machine caught early. Then consider that the reviewer's confusion is
 itself the finding: if a submit button reads as clutter, its pre-requisite state
 is not communicating that it is the submit button.
 
-The related real defect they *had* spotted: the bridge offered three ways to
+The related real defect they _had_ spotted: the bridge offered three ways to
 connect for two connections. That is worth fixing, by removing the app-level
 button on that route, not the submit control.
 
@@ -510,25 +510,25 @@ button on that route, not the submit control.
 
 **Case, three instances of one mistake.**
 
-*The faucet form* rendered only a network dropdown until a network was chosen, so
+_The faucet form_ rendered only a network dropdown until a network was chosen, so
 it opened as a single control with no indication of what came next. Its primary
 button also sat `disabled` reading "Select a token", which explained the
 requirement but did nothing about it.
 
-*The Rewards tab* was hidden unless `enableLmp` was set. A hidden tab tells people
+_The Rewards tab_ was hidden unless `enableLmp` was set. A hidden tab tells people
 nothing and makes the feature impossible to anticipate.
 
-*Funding routes on testnet* that cannot deliver testnet tokens were left visible
+_Funding routes on testnet_ that cannot deliver testnet tokens were left visible
 as dead ends.
 
 **Rule.** Absence communicates nothing. Three different treatments, chosen by
 what is actually true:
 
-| Situation | Treatment |
-| --- | --- |
-| Not available yet | Show it, explain what is coming |
+| Situation                             | Treatment                                          |
+| ------------------------------------- | -------------------------------------------------- |
+| Not available yet                     | Show it, explain what is coming                    |
 | Available but blocked on a prior step | Show it enabled, and make it **perform** that step |
-| Cannot ever work here | Remove it, do not disable it |
+| Cannot ever work here                 | Remove it, do not disable it                       |
 
 The middle row is the one usually got wrong. "Select a token" is now a live
 button that opens the token dropdown, so every state of the primary action does
@@ -537,6 +537,36 @@ requirement still leaves the user to find the control that satisfies it.
 
 **Reference.** `apps/hestia/src/components/faucet/Form/index.tsx`, the
 `primaryAction` state machine.
+
+### 5.8a A disabled control on the wrong page is the third row of that table
+
+**Case.** The Balances page carried a card promising "We'll guide you through
+these new processes on a quick tour" and an "Open tour" button that was
+`disabled` with no `onClick`. It was reported as "does nothing", twice, and
+survived two retest rounds still open.
+
+The reason it could never work is worth stating: `useTour` lives in the trading
+template and every step targets a trading-page element (`market-selector`,
+`price-chart`, `orderbook`, `place-order`, `orders-panel`). None exist on
+Balances. Wiring the button up in place would have been WORSE than leaving it
+dead - driver.js would have highlighted nothing and pointed a popover at empty
+space, which is the exact failure `waitForClearViewport` was written to prevent.
+
+So this looked like row three, "cannot ever work here, remove it". It is
+actually row two. **Being on the wrong page is a prior step**, and the fix is to
+perform it: the button now navigates to the trading page with `?tour=1`, and the
+trading page starts the tour and strips the flag.
+
+**On stripping the flag.** Left in the URL, a refresh or a shared link restarts
+the tour every time and Back walks the user through it again. `strippedTourUrl`
+returns null when there is nothing left to strip, and a test feeds it its own
+output and requires null - the same terminating-condition-as-a-tested-property
+that the market canonicalisation redirect was given after an automatic
+navigation in an effect produced an unresponsive page.
+
+**The general lesson.** Before deciding a control belongs in row three, ask what
+prior step would make it work. "Wrong page", "wrong tab", "wrong account
+selected" all look like impossibility and are all navigable.
 
 ### 5.9 Two navigations that disagree is its own bug
 
@@ -556,7 +586,7 @@ unmounted everything: coming back re-ran market fetches, reopened websocket
 subscriptions and rebuilt the chart. Reading a privacy policy cost you your
 trading view.
 
-**Rule.** Classify each link as a *destination* or a *reference lookup*. A
+**Rule.** Classify each link as a _destination_ or a _reference lookup_. A
 destination replaces the current task; a reference lookup sits beside it and
 should open in a new tab even when the target is an internal route. The test is
 whether the user intends to come back, not whether the URL is yours.
@@ -699,7 +729,7 @@ influence, and which cannot be enumerated in an allowlist because it varies per
 route.
 
 **Rule.** Before theorising about a third-party verification failure, establish
-*which* value it is checking. If the reported value contains a path, it is the
+_which_ value it is checking. If the reported value contains a path, it is the
 document URL and no allowlist entry can ever match it.
 
 Second rule, more general: a Sentry issue is a **group** of messages that
@@ -749,7 +779,7 @@ social providers, a third-party Datadog RUM agent inside the frame, and a
 any of them.
 
 **Rule.** A frozen tab is not necessarily your main thread. Pause the debugger
-and read *which thread* stopped before assuming the loop is in your render tree.
+and read _which thread_ stopped before assuming the loop is in your render tree.
 Console output cannot show a synchronous loop, because a loop logs nothing; the
 console will be full of unrelated third-party chatter and you will read meaning
 into it.
@@ -758,12 +788,12 @@ into it.
 each one costs privacy or main-thread time. `enableAnalytics: true` was the first
 to be found and removed. `auth` was the second, and it was worse because it was
 invisible: absent from our config entirely, so no code review could see it. When
-adopting a wallet SDK, read what its default config *constructs*, not just what
+adopting a wallet SDK, read what its default config _constructs_, not just what
 its options are named. Every default that reaches the network or the main thread
 should be a decision someone made.
 
 **Fix.** `auth: { email: false, socials: [] }` in `apps/hestia/src/config/wagmi.ts`.
-Both halves are load-bearing: the library creates the connector when *either* is
+Both halves are load-bearing: the library creates the connector when _either_ is
 set, and its defaults set both, so disabling one alone changes nothing. The
 condition is transcribed into `config/walletAuthPolicy.ts` and asserted by test,
 so a version bump that changes it fails locally rather than on a user's tab.
@@ -1079,14 +1109,14 @@ let the user trade it, with the address bar still naming the first one. Nothing
 threw, so nothing was reported.
 
 **Rule.** On a financial product, an identifier that resolves to nothing must
-resolve to *nothing*. A positional fallback converts a visible 404 into an
+resolve to _nothing_. A positional fallback converts a visible 404 into an
 invisible wrong answer, and the wrong answer is the one that costs money. The
 not-found screen quotes the id back, because the usual cause is a truncated
 link and seeing it is what makes that obvious.
 
 **Second rule: removing fuzziness breaks whatever was relying on it.** The
 balances and open-orders tables link to `/trading/<ticker>` - "trade this
-holding" - which only ever worked *because* of the substring match. Exact
+holding" - which only ever worked _because_ of the substring match. Exact
 matching alone would have turned every Trade button into a not-found. Before
 deleting a loose rule, find what it was silently carrying, then support that
 case deliberately: a full base ticker resolves, a prefix does not.
@@ -1219,6 +1249,33 @@ flips between themes and nothing warns you. Black on the dark gold is 8.90 and
 white on it is 2.22; on the light theme it reverses. Make it a token. It is
 invisible to whoever picks the accent and obvious to whoever uses the button.
 
+### 3.8 A preference toggle must be re-derived per theme, or it undoes one
+
+**Case.** Found immediately after fixing 3.7. The red-up setting - which swaps
+the P&L colours for traders who read red as rising - was a single CSS block:
+
+```
+[data-updown="redup"] { --up: #f6465d; --down: #2ebd85; }
+```
+
+Those are the DARK theme's values. A light-theme user who turned the setting on
+got them back, which is precisely the contrast failure just fixed, restored
+through a preference almost nobody on the team switches on.
+
+**Rule.** Any rule that overrides a themed token has to exist once per theme.
+The combination `[data-theme="light"][data-updown="redup"]` is a real state a
+real user can be in, and it was unreachable by every test and every screenshot
+because it needs two non-default settings at once.
+
+**Why this is worse than the bug it restores.** A user who flips two colours
+believes they changed the order of two colours. They have no reason to suspect
+they also changed the contrast, so if they find the screen harder to read they
+will blame their eyes or the app generally, and will not think to turn the
+setting back off.
+
+**How to find these.** Count the states, not the rules. Two themes times two
+P&L conventions is four combinations; the stylesheet described three.
+
 ### 9.7 A guard that only sees tracked files is a commit behind
 
 **Case.** During a rebrand, two repo guards were verified by planting a
@@ -1243,7 +1300,6 @@ about to ship.
 By planting a violation and checking the guard actually failed. A guard nobody
 has seen fail is a guard nobody has tested, and the first three times this was
 done in this repo it found one real hole and confirmed two.
-
 
 ## 8. Observability discipline
 

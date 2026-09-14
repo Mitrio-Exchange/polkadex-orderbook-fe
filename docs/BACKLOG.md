@@ -1682,3 +1682,38 @@ order book - depth falls to the spread and rises on both sides.
   up the brand.
 - No visual regression check exists, which is why the unreadable button needed a
   human-style review to find. Every automated gate passed with it in place.
+
+
+## E18a Accent reconsidered - steel on a cool foundation, 2026-09-14
+
+Gold was rejected on taste. Two corrections from Ajeesh came with it: **Kylix is
+a partner, not a parent brand**, so nothing here is constrained by its palette -
+and the foundation was to change too, not just the accent.
+
+Dropping the Kylix constraint reopened the cool half of the wheel, which is where
+sky and steel had been disqualified. That is the whole reason the second pass
+found a better answer than the first: the first was solving a harder problem than
+the real one.
+
+**Steel `#7dd3fc` / `#075985`**, and it beats gold on every measurement:
+10.71 against 8.34 on the dark surface, 7.56 against 5.93 on light.
+
+Rejected on numbers, not taste:
+
+- **Cyan** at 31 degrees from up-green - the tightest gap available to a colour
+  that has to coexist with "up", and it narrows further for a colourblind trader.
+- **Violet** at 21 degrees from the old indigo, which is a revision of the brand
+  being replaced rather than a replacement for it.
+
+The foundation is now cool rather than neutral near-black. A warm base under a
+cool accent makes the accent read as an intrusion.
+
+### A second contrast defect, found while fixing the first
+
+`[data-updown="redup"]` was one block carrying the dark theme's values. A
+light-theme user who flipped the P&L convention got the dark pair back - exactly
+the failure fixed in E18, restored through a setting almost nobody turns on.
+
+Two themes times two conventions is four states; the stylesheet described three.
+No test and no screenshot could have reached it, because it needs two non-default
+settings at once. Recorded as learnings 3.8.
