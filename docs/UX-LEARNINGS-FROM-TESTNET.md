@@ -1276,6 +1276,58 @@ setting back off.
 **How to find these.** Count the states, not the rules. Two themes times two
 P&L conventions is four combinations; the stylesheet described three.
 
+### 5.12 A rename guard that reads text cannot see a logo
+
+**Case.** A rebrand found the favicon still serving a purple gradient square
+containing a "P" - the mark of the brand from **two** renames earlier. Every
+browser tab, bookmark and home-screen icon had been showing a dead brand for
+months, through two separate rebrand efforts that each believed they were
+complete.
+
+The repo had a guard specifically for this. It passed every time, because it
+greps for the brand NAME and a logo is path data and hex codes. The one file
+guaranteed to be seen by every visitor was the one file the guard was
+structurally unable to inspect.
+
+**Rule.** A brand guard needs a second half pointing the other way. The first
+asserts the name is ABSENT from components. The second asserts the current name
+and accent are PRESENT in the artwork - the share card renders the name as text,
+and every icon carries the accent, so both are greppable if you check for their
+presence rather than their absence.
+
+Artwork is excluded from the first guard because it legitimately contains the
+name. Exclusion without a compensating check is how it rots.
+
+**The same shape appears elsewhere.** Anything excluded from a guard for a good
+reason needs a different guard, or the exclusion becomes a blind spot that grows
+quietly. A list of exclusions is a list of things nothing is checking.
+
+### 9.8 A runtime title is invisible to every link preview
+
+**Case.** An app set its title and description in `main.tsx` from a single brand
+config, deliberately, with a comment explaining that the build tool "cannot read
+TypeScript at HTML transform time". The reasoning was sound and the constraint
+was false - the same build config already imported TypeScript from that exact
+directory.
+
+The cost was not the title. Crawlers do not execute JavaScript, so the page had
+**no** Open Graph tags, no description and no image. Sharing the product in
+Slack, Telegram, X or iMessage produced a bare URL - on a product whose growth
+depends on traders sharing it.
+
+**Rule.** Anything a crawler must see has to be in the HTML the server sends.
+Runtime metadata covers client-side navigation and nothing else.
+
+**The transferable part is the false constraint.** A comment explaining why
+something cannot be done is worth checking against the build config before it is
+inherited. This one had survived long enough to shape the file around it, and
+the fix was a twenty-line plugin that injects from the same single source, so
+the rename stays a one-file edit and the crawler gets static tags.
+
+Make it throw on an unreplaced placeholder. A build that succeeds with a share
+card reading "%BRAND_NAME%" is the failure this is meant to prevent, and nobody
+checks a preview card after a rename.
+
 ### 9.7 A guard that only sees tracked files is a commit behind
 
 **Case.** During a rebrand, two repo guards were verified by planting a

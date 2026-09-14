@@ -30,6 +30,7 @@ run "core"     bash scripts/check-core-purity.sh
 run "brand"    bash scripts/check-brand.sh
 run "dashes"   bash scripts/check-dashes.sh
 run "bundle"   bash scripts/check-bundle-scope.sh
+run "assets"   bash scripts/check-brand-assets.sh
 
 # Advisory: a missing peer is a real breakage waiting for the right import, but
 # it does not necessarily break THIS build, so it reports rather than blocks.

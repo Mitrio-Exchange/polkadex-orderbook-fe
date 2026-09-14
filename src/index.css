@@ -36,7 +36,14 @@
    see the note there.
    ============================================================ */
 
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+/*
+  The font link lives in index.html, not here.
+
+  An @import inside a stylesheet is a CHAINED request: the browser fetches this
+  file, parses it, and only then discovers the font CSS. A <link> in the document
+  head is discovered by the preload scanner immediately, in parallel with
+  everything else. On a trading screen the first paint is the whole impression.
+*/
 
 @tailwind base;
 @tailwind components;

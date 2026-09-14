@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 import { buildDefines, findMissingRequired, findUnknownKeys } from "./src/config/envKeys";
+import { brandHtml } from "./scripts/viteBrandHtml";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -61,6 +62,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      // Injects title, description and share metadata from src/config/brand.ts.
+      brandHtml(),
       react(),
       // @polkadot/* expect Node globals in the browser.
       nodePolyfills({

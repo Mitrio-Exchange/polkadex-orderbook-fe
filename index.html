@@ -2,17 +2,58 @@
 <html lang="en" data-theme="dark" data-updown="greenup">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Brand-free on purpose: Vite cannot read TS at HTML transform time,
-         so the real title and description are set at runtime in main.tsx
-         from src/config/brand.ts. Leaving a name here would be a second
-         source of truth that the brand guard cannot verify. -->
-    <title>Order-book DEX</title>
-    <meta name="description" content="Non-custodial cross-chain order-book exchange" />
+
+    <!--
+      The %BRAND_*% tokens are replaced at build time by scripts/viteBrandHtml.ts,
+      reading src/config/brand.ts. No brand literal lives in this file, so the
+      brand guard still verifies it and a rename stays a one-file edit.
+
+      These are static rather than set in main.tsx because crawlers do not run
+      JavaScript. A runtime title is invisible to every link preview, which is
+      how this site came to share as a bare URL with no name and no image.
+    -->
+    <title>%BRAND_TITLE%</title>
+    <meta name="description" content="%BRAND_TAGLINE%" />
+    <link rel="canonical" href="%BRAND_URL%" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!--
+      Two values, one per theme. A single theme-color would tint the mobile
+      browser chrome with the wrong surface for half of users, which reads as a
+      rendering fault rather than a setting.
+    -->
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0f14" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f5f8" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="%BRAND_NAME%" />
+    <meta property="og:title" content="%BRAND_NAME%" />
+    <meta property="og:description" content="%BRAND_TAGLINE%" />
+    <meta property="og:url" content="%BRAND_URL%" />
+    <meta property="og:image" content="%BRAND_OG_IMAGE%" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="%BRAND_NAME%" />
+    <meta name="twitter:description" content="%BRAND_TAGLINE%" />
+    <meta name="twitter:image" content="%BRAND_OG_IMAGE%" />
+
+    <!--
+      IBM Plex only. This file used to preconnect and load Inter, which nothing
+      renders - index.css and tailwind.config.ts both set IBM Plex. That was a
+      render-blocking request for a font the app never used, on every page load.
+    -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+    />
   </head>
   <body>
     <div id="root"></div>

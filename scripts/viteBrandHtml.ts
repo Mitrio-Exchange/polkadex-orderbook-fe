@@ -1,0 +1,103 @@
+import type { Plugin } from "vite";
+
+import { BRAND } from "../src/config/brand";
+
+/**
+ * Inject brand metadata into index.html at build time.
+ *
+ * WHY THIS EXISTS
+ * index.html carried this comment, and it was wrong:
+ *
+ *   "Brand-free on purpose: Vite cannot read TS at HTML transform time, so the
+ *    real title and description are set at runtime in main.tsx."
+ *
+ * Vite can. `vite.config.ts` already imports `./src/config/envKeys`, which is
+ * TypeScript, so the constraint that shaped this file never existed.
+ *
+ * WHAT IT COST
+ * Crawlers do not run JavaScript. A title set in `main.tsx` is invisible to
+ * every link preview, so sharing the site in Slack, Telegram, X or iMessage
+ * produced a bare URL with no name, no description and no image - on a product
+ * whose growth depends on being shared by traders.
+ *
+ * Runtime titling stays for client-side route changes, which crawlers never see
+ * and users always do. This handles the first paint and the preview.
+ *
+ * WHY NOT JUST TYPE THE NAME INTO index.html
+ * It would be a second source of truth that `scripts/check-brand.sh` cannot
+ * verify, and the name has changed three times. This keeps `brand.ts` the only
+ * place a rename edits.
+ */
+/**
+ * The web app manifest, generated rather than committed.
+ *
+ * A `public/site.webmanifest` containing the name would be a second source of
+ * truth that `check-brand.sh` cannot see - it scans `src` and `index.html`, not
+ * `public`. That is exactly how the favicon stayed two brands out of date.
+ */
+const manifest = () =>
+  JSON.stringify(
+    {
+      name: BRAND.name,
+      short_name: BRAND.shortName,
+      description: BRAND.tagline,
+      // Not "/". The app redirects / to /markets, so a PWA launching at the
+      // root would take a redirect on every cold start.
+      start_url: "/markets",
+      scope: "/",
+      display: "standalone",
+      background_color: "#0b0f14",
+      theme_color: "#0b0f14",
+      icons: [
+        { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+        { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      ],
+    },
+    null,
+    2
+  );
+
+export function brandHtml(): Plugin {
+  const url = `https://${BRAND.domain}`;
+
+  const tokens: Record<string, string> = {
+    "%BRAND_NAME%": BRAND.name,
+    "%BRAND_TAGLINE%": BRAND.tagline,
+    "%BRAND_URL%": url,
+    "%BRAND_TITLE%": BRAND.titleTemplate(),
+    "%BRAND_OG_IMAGE%": `${url}/og.png`,
+  };
+
+  return {
+    name: "brand-html",
+    // `pre` so the placeholders are gone before any other HTML plugin sees them.
+    enforce: "pre",
+    transformIndexHtml(html) {
+      let out = html;
+      for (const [token, value] of Object.entries(tokens)) {
+        out = out.split(token).join(value);
+      }
+
+      /*
+        Fail loudly on an unreplaced placeholder rather than shipping a page
+        whose share card literally reads "%BRAND_NAME%". A build that succeeds
+        with broken metadata is the failure mode this whole file exists to
+        prevent, and nobody checks a preview card after a rename.
+      */
+      const leftover = out.match(/%BRAND_[A-Z_]+%/g);
+      if (leftover) {
+        throw new Error(
+          `brand-html: unreplaced placeholder(s) in index.html: ${[...new Set(leftover)].join(", ")}`
+        );
+      }
+      return out;
+    },
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "site.webmanifest",
+        source: manifest(),
+      });
+    },
+  };
+}

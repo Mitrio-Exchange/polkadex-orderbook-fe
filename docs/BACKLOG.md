@@ -1717,3 +1717,72 @@ the failure fixed in E18, restored through a setting almost nobody turns on.
 Two themes times two conventions is four states; the stylesheet described three.
 No test and no screenshot could have reached it, because it needs two non-default
 settings at once. Recorded as learnings 3.8.
+
+
+## E19 The site at the new domain - 2026-09-14
+
+There is no separate marketing site; the app IS the site (AD-15). So this was
+finishing the rebrand across every surface a domain change touches, and the
+interesting part is what that surfaced.
+
+### The favicon was two brands out of date
+
+A purple gradient square containing a "P". It had survived DexiFi to Mitra
+Markets AND Mitra Markets to the current name, because `check-brand.sh` greps
+for the NAME and a logo is path data and hex codes. The one file every visitor
+sees was the one file the guard could not inspect.
+
+`scripts/check-brand-assets.sh` is the other half: it asserts the artwork
+CONTAINS the current name and accent, reading both from their single sources so
+it does not become a third place a rename edits. Verified by planting a stale
+accent. Recorded as learnings 5.12.
+
+**The general rule is worth keeping**: anything excluded from a guard for a good
+reason needs a different guard. A list of exclusions is a list of things nothing
+is checking.
+
+### The site had no share metadata at all
+
+`index.html` carried a comment saying Vite "cannot read TS at HTML transform
+time", so the title and description were set in `main.tsx`. The reasoning was
+sound and **the constraint was false** - `vite.config.ts` already imports
+`./src/config/envKeys`, which is TypeScript.
+
+Crawlers do not run JavaScript, so the page had no Open Graph tags, no
+description and no image. Sharing the product anywhere produced a bare URL.
+
+`scripts/viteBrandHtml.ts` injects title, description, canonical and the full
+OG/Twitter set from `brand.ts` at build time, and **throws on an unreplaced
+placeholder** - a build that succeeds with a card reading `%BRAND_NAME%` is the
+failure this prevents, and nobody checks a preview after a rename. The manifest
+is generated the same way rather than committed, because `public/` is not
+scanned by the brand guard and a committed one would be a silent second source.
+
+Recorded as learnings 9.8.
+
+### Two smaller things, both on the critical path
+
+- **Inter was loaded render-blocking and used by nothing.** `index.css` and
+  `tailwind.config.ts` both set IBM Plex. A font request on every page load for
+  a typeface the app never renders.
+- **IBM Plex was an `@import` inside the CSS**, which is a chained request: fetch
+  the stylesheet, parse it, then discover the font. Now a `<link>` in the head,
+  where the preload scanner finds it immediately. The preconnects were already
+  there pointing at it.
+
+### Also done
+
+`theme-color` per colour scheme, `robots.txt`, canonical, apple-touch-icon
+reference, and nginx `server_name` set to the live host.
+
+### NOT done, and it will be visible
+
+`public/apple-touch-icon.png` and `public/og.png` do not exist. This environment
+has no rasteriser. `index.html` and the manifest reference both, so **iOS will
+show a screenshot for the home-screen icon and link previews will have no
+image** until they are produced. SVG masters and one-line commands are in
+`brand/README.md`.
+
+This is deliberately left referenced rather than silently omitted: a missing
+image is noticed the first time someone shares the link, whereas a missing
+reference is noticed by nobody.

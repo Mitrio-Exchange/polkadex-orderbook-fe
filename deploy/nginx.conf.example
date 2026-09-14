@@ -5,7 +5,7 @@
 
 server {
   listen 443 ssl http2;
-  server_name mm.example.com;          # replace
+  server_name mitrio.exchange www.mitrio.exchange;   # the live host
 
   ssl_certificate     /etc/letsencrypt/live/mm.example.com/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/mm.example.com/privkey.pem;
@@ -49,6 +49,6 @@ server {
 
 server {
   listen 80;
-  server_name mm.example.com;          # replace
+  server_name mitrio.exchange www.mitrio.exchange;   # the live host
   return 301 https://$host$request_uri;
 }

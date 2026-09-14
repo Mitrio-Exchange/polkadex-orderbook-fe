@@ -61,6 +61,14 @@ initSentry();
 
 // The name is provisional (codename MM), so it is applied at runtime from a
 // single source rather than being frozen into index.html.
+/*
+  Redundant for the first paint - scripts/viteBrandHtml.ts now injects the title
+  and description into index.html at build time, because crawlers do not run
+  JavaScript and a runtime title is invisible to every link preview.
+
+  Kept for client-side navigation, which is the case build-time injection cannot
+  cover and users hit constantly.
+*/
 document.title = BRAND.titleTemplate();
 document
   .querySelector('meta[name="description"]')

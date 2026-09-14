@@ -1,0 +1,8 @@
+# The app is public and should be indexable. Nothing here is behind auth, and
+# every route is a real page rather than a client-side fragment.
+User-agent: *
+Allow: /
+
+# No sitemap yet - the route set is small and stable enough that crawlers find
+# it from the entry page. Add one when market pages become individually
+# valuable to index.
