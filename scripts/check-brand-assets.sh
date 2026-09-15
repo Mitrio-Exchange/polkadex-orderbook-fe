@@ -103,8 +103,14 @@ fi
 # Derived artwork, in BOTH repos. The site path is relative and optional: MM
 # must not fail because a sibling checkout is missing, but when it is there it
 # gets checked, because a divergence there is exactly the bug this exists for.
+#
+# The site used to live at ../../Aksum/aksum.network/sites/mitrio, inside the
+# four-site monorepo. It is now its own repo beside this one. That is why the
+# path is a SIBLING and no longer a reach into another project: both halves of
+# the brand now sit under the same parent, which is the arrangement this check
+# was awkwardly working around before.
 derived=(public/favicon.svg brand/icon-source.svg brand/og.svg)
-SITE="../../Aksum/aksum.network/sites/mitrio"
+SITE="../mitrio-exchange-site"
 for f in "$SITE/public/favicon.svg" "$SITE/public/mark.svg" "$SITE/public/og.svg" \
          "$SITE/src/components/ui.jsx"; do
   [ -f "$f" ] && derived+=("$f")

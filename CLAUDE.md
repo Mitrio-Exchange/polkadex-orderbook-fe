@@ -11,7 +11,7 @@ over had 581 lines; three days later it had 919, with fifteen new rules -
 including one (5.9, two navigations that disagree) that MM was actively
 violating, in code I had edited an hour earlier.
 
-**The maintained copy is `~/Projects/Mitra/UX-LEARNINGS-FROM-TESTNET.md`.**
+**The maintained copy is `~/Projects/Mitrio/UX-LEARNINGS-FROM-TESTNET.md`.**
 `docs/UX-LEARNINGS-FROM-TESTNET.md` here is a synced copy and goes stale.
 
 Diff the **whole file**, not the headings:

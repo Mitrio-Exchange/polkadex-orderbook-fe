@@ -34,7 +34,7 @@ implementation. Two small adapters make a non-Next.js app able to host it:
 ## Quick start
 
 ```bash
-cd mitra-markets-fe
+cd mitrio-exchange-fe
 
 # 1. Install. The Polkadot/Polkadex dependency tree needs legacy peer resolution.
 npm install --legacy-peer-deps
