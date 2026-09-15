@@ -329,9 +329,31 @@ describe("no fee quote - the state that used to be impossible to express", () =>
     expect(c).toEqual({ movable: true, max: 250 });
   });
 
-  it("says there is nothing to move when the balance is zero", () => {
-    expect(blocked(transferCapacity({ ...base, fee: null, sourceBalance: 0 })))
-      .toContain("none of this asset");
+  it("says there is nothing to move when a NON-native balance is zero", () => {
+    expect(
+      blocked(
+        transferCapacity({ ...base, fee: null, isNative: false, sourceBalance: 0 })
+      )
+    ).toContain("none of this asset");
+  });
+
+  it("gives a zero NATIVE balance the same ED message as a quoted fee would", () => {
+    /*
+      My first version of this test expected "none of this asset" here, and it
+      was wrong: with a quoted fee, a native balance of 0 spending from funding
+      already returns the existential-deposit message, because 0 is below the
+      1 PDEX the account must keep. The null branch has to agree with the quoted
+      branch or the message a user sees would change depending on whether a
+      network call happened to have come back yet.
+    */
+    const withQuote = blocked(transferCapacity({ ...base, sourceBalance: 0 }));
+    const noQuote = blocked(transferCapacity({ ...base, fee: null, sourceBalance: 0 }));
+    expect(noQuote).toContain(String(EXISTENTIAL_PDEX));
+    expect(withQuote).toContain(String(EXISTENTIAL_PDEX));
+    // Not identical - the quoted one can also name the fee - but both must name
+    // the constraint that actually bound.
+    expect(noQuote).toContain("stay open");
+    expect(withQuote).toContain("stay open");
   });
 
   it("keeps unknown balance meaning unknown, not blocked", () => {

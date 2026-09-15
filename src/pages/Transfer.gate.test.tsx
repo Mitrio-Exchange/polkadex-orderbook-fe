@@ -29,6 +29,20 @@ vi.mock("@orderbook/core/hooks", () => ({
       { asset: { id: "PDEX", ticker: "PDEX" }, free: "50", onChainBalance: "100" },
     ],
   }),
+  // A SUCCEEDED quote, so these tests exercise the normal path. The states
+  // where the fee is unknown are covered in feeQuote.test.ts and
+  // capacity.test.ts against the pure functions, which is where the decision
+  // actually lives - rendering the form to assert a null is the long way round.
+  useTransactionFee: () => ({ fee: 0.0128, success: true, loading: false }),
+}));
+
+vi.mock("@orderbook/core/providers/public/nativeApi", () => ({
+  // The form prices ocex.deposit to get a real fee. It only needs the call to
+  // BUILD; nothing is signed or sent, so an object that records the arguments
+  // is enough.
+  useNativeApi: () => ({
+    api: { tx: { ocex: { deposit: (asset: string, amount: string) => ({ asset, amount }) } } },
+  }),
 }));
 
 vi.mock("@aksumite/react-providers", () => ({
