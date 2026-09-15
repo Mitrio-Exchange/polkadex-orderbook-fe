@@ -111,8 +111,16 @@ fi
 # was awkwardly working around before.
 derived=(public/favicon.svg brand/icon-source.svg brand/og.svg)
 SITE="../mitrio-exchange-site"
+# The TESTNET site shares the mark and deliberately does NOT share the accent:
+# amber #fbbf24 instead of steel, so a test venue is never mistaken for the live
+# one. It therefore belongs in the GEOMETRY check below and must stay out of the
+# accent check further down - asserting the steel there would force the two
+# venues to look identical, which is the thing the amber exists to prevent.
+TESTNET="../varuna-exchange-site"
 for f in "$SITE/public/favicon.svg" "$SITE/public/mark.svg" "$SITE/public/og.svg" \
-         "$SITE/src/components/ui.jsx"; do
+         "$SITE/src/components/ui.jsx" \
+         "$TESTNET/public/favicon.svg" "$TESTNET/public/mark.svg" \
+         "$TESTNET/public/og.svg" "$TESTNET/src/components/ui.jsx"; do
   [ -f "$f" ] && derived+=("$f")
 done
 
@@ -155,7 +163,8 @@ done
 RETIRED=("DexiFi" "Polkadex" "Mitra Markets" "mitra.exchange" "Polkadex Nova")
 
 for f in public/favicon.svg brand/icon-source.svg brand/og.svg \
-         "$SITE/public/favicon.svg" "$SITE/public/mark.svg" "$SITE/public/og.svg"; do
+         "$SITE/public/favicon.svg" "$SITE/public/mark.svg" "$SITE/public/og.svg" \
+         "$TESTNET/public/favicon.svg" "$TESTNET/public/mark.svg" "$TESTNET/public/og.svg"; do
   [ -f "$f" ] || continue
   for old in "${RETIRED[@]}"; do
     if grep -qF "$old" "$f"; then
