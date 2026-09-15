@@ -19,15 +19,18 @@ const require = createRequire(import.meta.url);
 // CJS in the original webpack/Next app). require.resolve() returns the CJS `main`.
 // Exact-match (^name$) so any future subpath import still resolves normally.
 // Each entry is a list of ACCEPTABLE NAMES for one package, best first. Normally
-// that is a single name. The react-hooks entry carries two because the scope is
-// mid-migration from @mitrabook to @mitrioapp, and which one is on disk depends
-// on whether @aksumite/react-providers 1.0.5 has been installed yet.
+// that is a single name; the shape exists because a package can be renamed out
+// from under this file, and require.resolve() THROWS at config load, so a name
+// that is briefly wrong takes the whole build down before Vite starts with a
+// stack trace pointing here rather than at the dependency that moved.
 //
-// This is not defensive padding. require.resolve() THROWS, and it runs at config
-// load, so a name that is briefly wrong does not produce a warning - it takes the
-// whole build down before Vite starts, with a stack trace that points here rather
-// than at the dependency that moved. Listing the alternatives makes the window
-// survivable in both directions: before the publish and after it.
+// It carried ["@mitrioapp/react-hooks", "@mitrabook/react-hooks"] through the
+// scope migration and earned the shape: this app gets react-hooks TRANSITIVELY
+// via @aksumite/react-providers, so it does not control when the name flips, and
+// for a while the correct install still resolved the old one. The alternative
+// was dropped on 2026-09-15 once @aksumite/react-providers 1.0.5 was installed
+// and @mitrabook left the lockfile entirely. Keep the list-of-lists: the next
+// rename will want it.
 //
 // Still strict about the thing that matters. If NONE of a group resolves, that is
 // a real missing dependency and it throws, because silently dropping a pin loses
@@ -39,7 +42,7 @@ const FORCE_CJS: string[][] = [
   ["@aksumite/local-wallets"],
   ["@aksumite/numericals"],
   ["@aksumite/react-providers"],
-  ["@mitrioapp/react-hooks", "@mitrabook/react-hooks"],
+  ["@mitrioapp/react-hooks"],
 ];
 const cjsPins = FORCE_CJS.map((candidates) => {
   for (const name of candidates) {

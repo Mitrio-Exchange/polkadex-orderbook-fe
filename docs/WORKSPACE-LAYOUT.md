@@ -23,7 +23,7 @@ mid-session, git object store corrupted).
 ├── Mitrio/                            renamed from Mitra/ 2026-09-15
 │   ├── mitrio-exchange-fe             MM - the mainnet product (this repo)
 │   ├── mitrio-exchange-site           mitrio.exchange marketing site
-│   ├── mitrio-ts                      @mitrabook/ux component kit
+│   ├── mitrio-ts                      @mitrioapp/ux component kit
 │   └── UX-LEARNINGS-FROM-TESTNET.md   the maintained copy
 ├── Aksum/
 │   ├── aksumite-ts                    @aksumite/* packages
@@ -35,11 +35,23 @@ mid-session, git object store corrupted).
 
 ## What is named for the brand, and what is not
 
-`mitrio-ts` is the FOLDER. The packages inside it are still published as
-`@mitrabook/ux` and `@mitrabook/react-hooks`, and they stay that way: they are on
-the public npm registry, imported by 242 files in OFE and depended on by
-`@aksumite/react-providers`. Renaming a published scope is a coordinated
-breaking change, not a side effect of tidying a directory.
+`mitrio-ts` is the FOLDER, and as of `b1e705b` (2026-09-15, later the same day
+this file first claimed otherwise) the packages inside it **publish as
+`@mitrioapp/*`**. See `mitrio-ts/PUBLISHING.md`, which is the authority here.
+
+What has NOT changed is `@mitrabook/*` on the registry. npm versions are
+immutable, the old scope stays exactly as it is, and nothing that depends on it
+changes behaviour until it is told to. So the two consumers are now split:
+**OFE imports `@mitrabook/*` in 238 source files** (249 files mention it once
+`package.json`, `yarn.lock`, the Dockerfile and the deploy scripts are counted)
+and this repo imports
+`@mitrioapp/*`. A fix published to `@mitrioapp` does not reach OFE.
+
+Migrating OFE is a coordinated breaking change, not a side effect of tidying a
+directory - `@aksumite/react-providers` depends on `@mitrabook/react-hooks` too,
+so which scope is on disk depends on which version of react-providers is
+installed. `vite.config.ts` already handles that: its CJS pin list carries
+`["@mitrioapp/react-hooks", "@mitrabook/react-hooks"]`, best first.
 
 The Sentry project is still `mitra-markets-fe` (`docs/BACKLOG.md`). It is an
 external identifier, the same class as the `POLKADEX_*` env keys and the
