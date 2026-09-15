@@ -22,6 +22,8 @@ import { maxMovable, transferCapacity } from "@/lib/wallet/capacity";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
+import { displaySymbol } from "@/lib/chain/displaySymbol";
+import { CHAIN } from "@/config/brand";
 
 /**
  * Move funds between the funding account and the trading balance.
@@ -42,7 +44,7 @@ export function Transfer() {
     <Page className="max-w-lg">
       <PageTitle
         title="Transfer"
-        subtitle="Between your funding account and your trading balance. Neither direction leaves Polkadex."
+        subtitle={`Between your funding account and your trading balance. Neither direction leaves ${CHAIN.name}.`}
       />
       <ConnectGate label="Connect to move funds">
         <TransferForm />
@@ -114,10 +116,12 @@ function TransferForm() {
   */
   const FEE_ESTIMATE_PDEX = 0.02;
 
-  const nativeRow = rows.find((r) => r.ticker === "PDEX");
+  // Compared against the WIRE id, not the displayed symbol. This is a lookup,
+  // not a label.
+  const nativeRow = rows.find((r) => r.ticker === CHAIN.nativeAssetId);
   const capacity = row
     ? transferCapacity({
-        isNative: row.ticker === "PDEX",
+        isNative: row.ticker === CHAIN.nativeAssetId,
         sourceBalance: available,
         nativeBalance: nativeRow?.funding ?? null,
         fee: FEE_ESTIMATE_PDEX,
@@ -140,7 +144,7 @@ function TransferForm() {
 
   const amountProblem = describeAmountProblem(amount, {
     balance: available,
-    ticker: row?.ticker,
+    ticker: displaySymbol(row?.ticker),
   });
 
   const busy = deposit.loading || withdraw.loading;
@@ -212,7 +216,7 @@ function TransferForm() {
           {rows.length === 0 && <option value="">No assets</option>}
           {rows.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.ticker}
+              {displaySymbol(r.ticker)}
             </option>
           ))}
         </Select>
@@ -255,7 +259,7 @@ function TransferForm() {
               variant="secondary"
               onClick={() => {
                 const m = maxMovable({
-                  isNative: row.ticker === "PDEX",
+                  isNative: row.ticker === CHAIN.nativeAssetId,
                   sourceBalance: available,
                   nativeBalance: nativeRow?.funding ?? null,
                   fee: FEE_ESTIMATE_PDEX,
@@ -309,7 +313,7 @@ function TransferForm() {
         <RiInformationLine className="w-4 h-4 shrink-0 text-accent-2" />
         <span>
           {/* The sentence that stops someone thinking this is an exit. */}
-          Both directions stay on Polkadex. To move funds to or from another
+          Both directions stay on {CHAIN.name}. To move funds to or from another
           chain, use{" "}
           <Link to={WALLET.bridge} className="text-accent-2 font-semibold">
             Bridge

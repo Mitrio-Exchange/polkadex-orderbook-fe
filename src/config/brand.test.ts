@@ -65,14 +65,34 @@ describe("brand invariants", () => {
 
   it("does not let the settlement chain drift into the brand", () => {
     /*
-      CHAIN is fact, BRAND is product. A rebrand that rewrote "Polkadex" would
-      make the app claim to settle somewhere it does not, and a chain migration
-      that rewrote the product name would be equally wrong in the other
-      direction.
+      CHAIN is fact, BRAND is product. They must stay separable: a rebrand that
+      rewrote the chain would make the app claim to settle somewhere it does
+      not, and a chain rename that rewrote the product name would be equally
+      wrong in the other direction.
+
+      This used to pin both values literally - and then the chain WAS renamed,
+      and the test failed for the one reason it should not: reality changed
+      correctly. Asserting separation is the durable claim.
     */
-    expect(CHAIN.name).toBe("Polkadex");
-    expect(CHAIN.nativeSymbol).toBe("PDEX");
     expect(BRAND.name).not.toContain(CHAIN.name);
+    expect(CHAIN.name).not.toContain(BRAND.name);
+    for (const key of ["name", "nativeSymbol", "nativeAssetId"] as const) {
+      expect(String(CHAIN[key]).trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps the displayed token symbol separate from the id it transmits", () => {
+    /*
+      The rename is going out front-end first: the chain and engine still
+      identify the native token by the old id, so the app displays one string
+      and sends another.
+
+      The property worth asserting is that BOTH exist and are independently
+      settable. When they become equal the mapping is over, and
+      displaySymbol.test.ts is the test that says so out loud.
+    */
+    expect(CHAIN.nativeSymbol).toBeDefined();
+    expect(CHAIN.nativeAssetId).toBeDefined();
   });
 
   it("keeps a codename that survives rebrands", () => {

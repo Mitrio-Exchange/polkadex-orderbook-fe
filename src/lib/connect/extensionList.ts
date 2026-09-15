@@ -21,6 +21,9 @@
  * answer can be shown instead of silently swallowed.
  */
 
+import { CHAIN } from "@/config/brand";
+
+
 export type ListedExtension = {
   id: string;
   title: string;
@@ -76,7 +79,7 @@ export const listExtensions = (
         usable: false,
         // Names the missing piece. "Unavailable" would send someone off to
         // reinstall MetaMask, which is not the problem.
-        reason: "Needs the Polkadex snap installed in MetaMask.",
+        reason: `Needs the ${CHAIN.name} snap installed in MetaMask.`,
       };
     }
 

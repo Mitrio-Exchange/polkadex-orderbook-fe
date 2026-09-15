@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Page, PageTitle } from "./_shared";
 import { Card, Button, Select, Spinner } from "@/ui";
 import { num } from "@/lib/format";
+import { CHAIN } from "@/config/brand";
 
 /**
  * New "Buy / Swap PDEX" onboarding entry point (feedback #4). Sources assets cross-chain
@@ -87,7 +88,7 @@ export function Swap() {
           <div className="flex flex-col items-center text-center py-8 gap-3">
             <Spinner />
             <div className="font-semibold">Bridging &amp; swapping…</div>
-            <p className="text-sm text-muted">Routing via Hyperbridge to Polkadex</p>
+            <p className="text-sm text-muted">Routing via Hyperbridge to {CHAIN.name}</p>
           </div>
         )}
 

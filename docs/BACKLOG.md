@@ -1786,3 +1786,64 @@ image** until they are produced. SVG masters and one-line commands are in
 This is deliberately left referenced rather than silently omitted: a missing
 image is noticed the first time someone shares the link, whereas a missing
 reference is noticed by nobody.
+
+
+## E20 Polkadex becomes Aksum Network - front end first, 2026-09-14
+
+The marketing site already said Aksum Network; the app said Polkadex. The site
+was ahead, not wrong.
+
+**Decision from Ajeesh: display-only.** The chain and the engine still identify
+the native token as `PDEX`, so the app shows the new symbol and keeps sending
+the old id.
+
+### Why a find-and-replace would have broken trading
+
+The old symbol lived in two kinds of place and only one is copy:
+
+| kind | example | safe |
+|---|---|---|
+| copy | "charges network fees in PDEX" | yes |
+| identifier | `POLKADEX_ASSET = { ticker: "PDEX", id: "PDEX" }`, `isAssetPDEX()`, market `PDEXUSDT`, `tokenFeeId !== "PDEX"` | **no** |
+
+Renaming the identifiers before the runtime does means every asset lookup, fee
+check and market subscription stops matching - as an empty balance, not an
+error.
+
+### What was built
+
+`CHAIN` now carries three fields: `name`, `nativeSymbol` (displayed) and
+`nativeAssetId` (transmitted). `src/lib/chain/displaySymbol.ts` maps one way,
+and **deliberately exports no inverse** - if there is nothing to call, nothing
+can send a display string to the chain. A test asserts the module exports no
+`undisplaySymbol`, `toAssetId` or `parseSymbol`.
+
+`isMappingActive()` exists so a test fails the day `nativeAssetId` equals
+`nativeSymbol`, which is the day this module becomes an identity function and
+should be deleted rather than left in the render path.
+
+### CHAIN existed, was tested, and had no callers
+
+Forty chain-name literals had accumulated in pages and lib while `CHAIN.name`
+was read by nothing. Config nothing reads changes nothing. They now route
+through it, so this rename and the next are a one-file edit.
+
+### Three things self-review caught
+
+1. **Partial replacement produced contradictory copy.** Sentences read "Aksum
+   Network charges network fees in AKSUM... you need about 0.02 PDEX" - two
+   names for one token in one sentence, worse than not starting.
+2. **The render path still showed the old symbol.** Balance lists render
+   `asset.ticker` straight from the engine, so the native token read PDEX in the
+   place users look most.
+3. **A merge I decided against.** Bridge has a local `display()` mapping WETH to
+   ETH. Folding it into `displaySymbol` looked tidy and would have been wrong -
+   on a balance list WETH and ETH are different assets, and relabelling one as
+   the other misdescribes a holding. Composed instead.
+
+Recorded as learnings 1.9.
+
+### Untouched on purpose
+
+`PDEXUSDT` as the landing market, `POLKADEX_ASSET`, `isAssetPDEX`, and the six
+`tokenFeeId !== "PDEX"` checks. All wire. They move when the runtime moves.

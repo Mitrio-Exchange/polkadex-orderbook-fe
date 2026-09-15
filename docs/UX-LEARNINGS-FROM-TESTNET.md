@@ -1328,6 +1328,54 @@ Make it throw on an unreplaced placeholder. A build that succeeds with a share
 card reading "%BRAND_NAME%" is the failure this is meant to prevent, and nobody
 checks a preview card after a rename.
 
+### 1.9 A renamed token is two changes, and only one of them is safe
+
+**Case.** A settlement chain was renamed, and its native token with it. The
+obvious move - find and replace the old symbol - would have broken trading, and
+it is worth being precise about why.
+
+The old symbol appeared in two completely different kinds of place:
+
+| kind | example | safe to change |
+|---|---|---|
+| copy | "charges network fees in PDEX" | yes |
+| identifier | `{ ticker: "PDEX", id: "PDEX" }`, `isAssetPDEX()`, market `PDEXUSDT` | **no** |
+
+The identifiers are what the front end sends to the chain and the engine. They
+are only renameable when the runtime renames them, and market names move at the
+same time. A front end that renames them first stops matching on its first
+deploy, and the failure is a silent empty balance rather than an error.
+
+**Rule.** Separate the DISPLAYED symbol from the TRANSMITTED id in config, as
+two fields, and map one way only:
+
+```
+engine -> user     map old id to new symbol
+user   -> engine   never mapped, ever
+```
+
+**Give the mapping no inverse.** Not a discipline, a construction: if there is
+no `toAssetId()` to call, nothing can accidentally send a display string to the
+chain. A test that asserts the module exports no inverse is cheap and states the
+intent better than a comment.
+
+**Make the mapping announce its own death.** When the chain catches up and the
+two fields become equal, every function becomes an identity and should be
+deleted. A test that fails at that moment is what stops a no-op mapping living
+in the render path for years.
+
+**What the partial edit looks like, because I did it.** Replacing some strings
+and not others produced sentences reading "Aksum Network charges network fees in
+AKSUM... you need about 0.02 PDEX" - two names for one token in one sentence,
+which is worse than not having started. Convert whole sentences, then grep for
+the old symbol in strings specifically.
+
+**And check the render path, not just the copy.** Balance lists rendered
+`asset.ticker` straight from the engine, so the native token still showed the
+old symbol in the one place users look most. Config that nothing reads changes
+nothing - the same failure as a `CHAIN` block that existed, was tested, and had
+no callers.
+
 ### 9.7 A guard that only sees tracked files is a commit behind
 
 **Case.** During a rebrand, two repo guards were verified by planting a

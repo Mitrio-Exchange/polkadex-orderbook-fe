@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CHAIN } from "@/config/brand";
 import {
   EXISTENTIAL_PDEX,
   bridgeCapacity,
@@ -33,7 +34,9 @@ describe("the 1 PDEX new-user case", () => {
       transferCapacity({ ...base, sourceBalance: 1, nativeBalance: 1 })
     );
 
-    expect(reason).toContain("must keep 1 PDEX");
+    // Imported, not restated: the displayed symbol is mid-rename and this
+    // assertion is about the existential deposit, not about the ticker.
+    expect(reason).toContain(`must keep 1 ${CHAIN.nativeSymbol}`);
     // The lie: fee-only phrasing.
     expect(reason).not.toMatch(/^Your balance is not enough to pay the fee/);
   });
@@ -78,7 +81,7 @@ describe("transferCapacity", () => {
     const reason = blocked(
       transferCapacity({ ...base, isNative: false, sourceBalance: 250, nativeBalance: 0 })
     );
-    expect(reason).toContain("PDEX in your funding account for the network fee");
+    expect(reason).toContain(`${CHAIN.nativeSymbol} in your funding account for the network fee`);
     expect(reason).toContain("You have 0");
   });
 

@@ -7,7 +7,7 @@ import { Page, PageTitle } from "./_shared";
 import { Card, Input } from "@/ui";
 import { ListState } from "@/components/common/ListState";
 import { tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
-import { BRAND } from "@/config/brand";
+import {BRAND, CHAIN} from "@/config/brand";
 import { TourCard } from "@/components/onboarding/TourCard";
 import { ConnectPrompt } from "@/components/onboarding/ConnectPrompt";
 import { useTourFacts } from "@/lib/onboarding/useTourFacts";
@@ -77,7 +77,7 @@ export function Markets() {
 
       <PageTitle
         title="Markets"
-        subtitle={`Every pair on ${BRAND.name}. Self-custodial, on the Polkadex chain.`}
+        subtitle={`Every pair on ${BRAND.name}. Self-custodial, on ${CHAIN.name}.`}
         right={
           <div className="relative">
             <RiSearchLine className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />

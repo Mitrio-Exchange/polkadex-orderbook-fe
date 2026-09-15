@@ -26,6 +26,8 @@ import { transferTokens } from "@/lib/hyperbridge/ethereumToSubstrate";
 import { transferSubstrateToEvm } from "@/lib/hyperbridge/substrateToEthereum";
 import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
 import { bridgeCapacity } from "@/lib/wallet/capacity";
+import { displaySymbol } from "@/lib/chain/displaySymbol";
+import { CHAIN } from "@/config/brand";
 
 /**
  * Cross-chain bridge powered by Hyperbridge (ISMP) - NOT Thea/XCM.
@@ -40,7 +42,19 @@ import { bridgeCapacity } from "@/lib/wallet/capacity";
  */
 
 const AUTOSWAP_PDEX = 1.5; // min PDEX kept tradable; below this we auto-swap a slice for gas
-const display = (ticker: string) => (ticker === "WETH" ? "ETH" : ticker);
+/*
+  Bridge-local aliasing, composed with the chain-wide display mapping.
+
+  WETH shows as ETH HERE because on the EVM side you are bridging native ether.
+  That alias is deliberately NOT in `displaySymbol`: on a balance list WETH and
+  ETH are different assets, and relabelling one as the other would misdescribe
+  what someone holds.
+
+  `displaySymbol` on the outside handles the native token's rename, so a bridged
+  native asset reads correctly too.
+*/
+const display = (ticker: string) =>
+  displaySymbol(ticker === "WETH" ? "ETH" : ticker);
 
 const EVM = BRIDGE_CHAINS.sepolia;
 const SUBSTRATE = BRIDGE_CHAINS.polkadex;
@@ -141,7 +155,7 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
   return (
     <Page className="max-w-md">
       <PageTitle title="Bridge" subtitle="Cross-chain bridge powered by Hyperbridge" />
-      <ConnectGate label="Connect your Polkadex account to bridge">
+      <ConnectGate label={`Connect your ${CHAIN.name} account to bridge`}>
         <Card className="p-5 flex flex-col gap-3">
           <Segmented
             value={dir}
@@ -343,7 +357,7 @@ function BridgeLiveInner() {
 
   const onSubmit = async (amt: number, token: BridgeTokenConfig, isDeposit: boolean) => {
     if (!polkadexAddress) {
-      toast.error("Connect your Polkadex account first");
+      toast.error(`Connect your ${CHAIN.name} account first`);
       return;
     }
     if (!evmAddress) {

@@ -31,6 +31,9 @@
  * Import-free.
  */
 
+import { CHAIN } from "@/config/brand";
+
+
 /** 1 PDEX, from `ExistentialDeposit` in the mainnet runtime. */
 export const EXISTENTIAL_PDEX = 1;
 
@@ -86,7 +89,7 @@ export const transferCapacity = ({
   if (nativeBalance !== null && nativeBalance < fee) {
     return {
       movable: false,
-      reason: `You need about ${fee} PDEX in your funding account for the network fee. You have ${nativeBalance}.`,
+      reason: `You need about ${fee} ${CHAIN.nativeSymbol} in your funding account for the network fee. You have ${nativeBalance}.`,
     };
   }
 
@@ -120,15 +123,15 @@ export const transferCapacity = ({
       return {
         movable: false,
         reason:
-          `Your funding account must keep ${EXISTENTIAL_PDEX} PDEX to stay open, ` +
+          `Your funding account must keep ${EXISTENTIAL_PDEX} ${CHAIN.nativeSymbol} to stay open, ` +
           `plus about ${fee} for the fee. You have ${sourceBalance}, so there is nothing spare to move. ` +
-          `Add about ${shortfall > 0 ? shortfall : 0.01} PDEX to move any.`,
+          `Add about ${shortfall > 0 ? shortfall : 0.01} ${CHAIN.nativeSymbol} to move any.`,
       };
     }
 
     return {
       movable: false,
-      reason: `You have ${sourceBalance} PDEX, and about ${fee} is needed for the network fee.`,
+      reason: `You have ${sourceBalance} ${CHAIN.nativeSymbol}, and about ${fee} is needed for the network fee.`,
     };
   }
 

@@ -31,6 +31,9 @@
  * size of number that hits that.
  */
 
+import { CHAIN } from "@/config/brand";
+
+
 export type FeeCertainty = "known" | "quoted-at-signing";
 
 export type FeeLine = {
@@ -142,15 +145,15 @@ export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
   // problem they do not have.
   if (gas.state !== "has-gas") {
     lines.push({
-      label: "Polkadex network fee",
-      token: "PDEX",
+      label: `${CHAIN.name} network fee`,
+      token: CHAIN.nativeSymbol,
       amount: gas.needed,
       certainty: "known",
       payer: "polkadex-account",
       note:
         gas.state === "will-auto-convert"
-          ? "Taken from this deposit automatically - you do not need PDEX first."
-          : "Polkadex charges this in PDEX, and you do not hold any yet.",
+          ? `Taken from this deposit automatically - you do not need ${CHAIN.nativeSymbol} first.`
+          : `${CHAIN.name} charges this in ${CHAIN.nativeSymbol}, and you do not hold any yet.`,
     });
   }
 
@@ -175,7 +178,7 @@ export const gasExplanation = (gas: GasReadiness, assetTicker: string): string |
       return null;
 
     case "will-auto-convert":
-      return `Polkadex charges network fees in PDEX. You do not hold any yet, so a small slice of this deposit (about ${gas.needed} PDEX worth) is converted for you on arrival. Nothing to do.`;
+      return `${CHAIN.name} charges network fees in ${CHAIN.nativeSymbol}. You do not hold any yet, so a small slice of this deposit (about ${gas.needed} ${CHAIN.nativeSymbol} worth) is converted for you on arrival. Nothing to do.`;
 
     case "needs-gas":
       // NO FAUCET ON MAINNET. MM launches straight to mainnet with real tokens
@@ -186,7 +189,7 @@ export const gasExplanation = (gas: GasReadiness, assetTicker: string): string |
       // you need PDEX to receive a bridged token, you cannot get PDEX without
       // bridging, and there is no third way in. The honest sentence says so and
       // names the only real exit - arrive holding some PDEX already.
-      return `Polkadex charges network fees in PDEX, and you hold none. You need about ${gas.needed} PDEX before this ${assetTicker} can reach you - and bridging ${assetTicker} will not produce it. Bridge PDEX first, or send some to your Polkadex address from an account that already holds it.`;
+      return `${CHAIN.name} charges network fees in ${CHAIN.nativeSymbol}, and you hold none. You need about ${gas.needed} ${CHAIN.nativeSymbol} before this ${assetTicker} can reach you - and bridging ${assetTicker} will not produce it. Bridge ${CHAIN.nativeSymbol} first, or send some to your ${CHAIN.name} address from an account that already holds it.`;
   }
 };
 
@@ -197,7 +200,7 @@ export const groupByPayer = (
   const headings: Record<FeeLine["payer"], string> = {
     "source-wallet": "Paid from your wallet",
     "from-the-amount": "Taken from the amount",
-    "polkadex-account": "Paid on Polkadex",
+    "polkadex-account": `Paid on ${CHAIN.name}`,
   };
 
   const order: FeeLine["payer"][] = [

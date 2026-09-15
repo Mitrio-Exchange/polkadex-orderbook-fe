@@ -7,6 +7,7 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Button } from "@/ui";
 import { copy as copyText, trunc } from "@/lib/format";
 import { WALLET, transferLink } from "@/lib/routes/wallet";
+import { CHAIN } from "@/config/brand";
 
 /**
  * Deposit and Withdraw: one question, then the right route.
@@ -36,8 +37,8 @@ export function Deposit() {
         title={leaving ? "Withdraw" : "Deposit"}
         subtitle={
           leaving
-            ? "Send funds from Polkadex to another chain."
-            : "Bring funds onto Polkadex."
+            ? `Send funds from ${CHAIN.name} to another chain.`
+            : `Bring funds onto ${CHAIN.name}.`
         }
       />
       <ConnectGate label={leaving ? "Connect to withdraw" : "Connect to deposit"}>
@@ -72,7 +73,7 @@ function DepositChoices() {
         <div className="flex items-center gap-3">
           <RiWallet3Line className="w-5 h-5 text-accent-2 shrink-0" />
           <div className="flex-1">
-            <div className="font-semibold text-sm">Already on Polkadex</div>
+            <div className="font-semibold text-sm">Already on {CHAIN.name}</div>
             <div className="text-xs text-muted">
               Send them to your funding account address.
             </div>
@@ -113,7 +114,7 @@ function WithdrawChoices() {
         {/* Stated in order, because doing them out of order fails with an
             error about a balance the user believes they have. */}
         Withdrawing takes two steps. Funds must be in your funding account
-        before they can leave Polkadex.
+        before they can leave {CHAIN.name}.
       </p>
 
       <Card className="p-4 flex items-center gap-3">
@@ -123,7 +124,7 @@ function WithdrawChoices() {
         <div className="flex-1">
           <div className="font-semibold text-sm">Move to your funding account</div>
           <div className="text-xs text-muted">
-            From your trading balance. Stays on Polkadex.
+            From your trading balance. Stays on {CHAIN.name}.
           </div>
         </div>
         <Link to={transferLink("to-funding")}>
@@ -138,7 +139,7 @@ function WithdrawChoices() {
         <div className="flex-1">
           <div className="font-semibold text-sm">Bridge to another chain</div>
           <div className="text-xs text-muted">
-            This is the step that takes funds off Polkadex.
+            This is the step that takes funds off {CHAIN.name}.
           </div>
         </div>
         <Link to={WALLET.bridge}>

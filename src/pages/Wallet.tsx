@@ -19,6 +19,7 @@ import {
   type AssetRow,
 } from "@/lib/wallet/overview";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
+import { displaySymbol } from "@/lib/chain/displaySymbol";
 
 /**
  * The wallet overview: Funding and Trading, side by side, on one screen.
@@ -179,10 +180,10 @@ function WalletOverview() {
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-7 h-7 shrink-0 rounded-full bg-surface-2 grid place-items-center text-xs">
-                {r.ticker.slice(0, 2)}
+                {displaySymbol(r.ticker).slice(0, 2)}
               </span>
               <div className="flex flex-col min-w-0">
-                <span className="font-semibold truncate">{r.ticker}</span>
+                <span className="font-semibold truncate">{displaySymbol(r.ticker)}</span>
                 {r.name && (
                   <span className="text-xs text-muted truncate">{r.name}</span>
                 )}

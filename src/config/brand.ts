@@ -97,10 +97,37 @@ export const BRAND = {
  * rather than surgery.
  */
 export const CHAIN = {
-  /** Human-readable chain name for copy: "your Polkadex balance". */
-  name: "Polkadex",
-  /** Native token symbol of the settlement chain. */
-  nativeSymbol: "PDEX",
+  /**
+   * Human-readable chain name, for copy: "your Aksum Network balance".
+   *
+   * DISPLAY ONLY. Never sent anywhere.
+   */
+  name: "Aksum Network",
+
+  /**
+   * Native token symbol AS SHOWN TO THE USER.
+   *
+   * THIS IS NOT THE ASSET ID. The chain and the off-chain engine still identify
+   * the native token as `PDEX`; the rename to Aksum Network is going out on the
+   * front end first, so the app must DISPLAY the new symbol while continuing to
+   * SEND the old id.
+   *
+   * Use `displaySymbol()` from `@/lib/chain/displaySymbol` rather than reading
+   * this directly, so the direction of the mapping is enforced in one place.
+   */
+  nativeSymbol: "AKSUM",
+
+  /**
+   * Native token id AS SENT TO THE CHAIN AND THE ENGINE.
+   *
+   * Changing this is a protocol change, not a copy change. It must not move
+   * until the runtime and the engine have renamed the asset, and when they do,
+   * market names like `PDEXUSDT` move with it.
+   *
+   * If these two are ever equal again, the mapping has become a no-op and can
+   * be deleted - see displaySymbol.ts.
+   */
+  nativeAssetId: "PDEX",
 } as const;
 
 export type Brand = typeof BRAND;
