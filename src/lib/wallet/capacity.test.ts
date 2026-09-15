@@ -284,3 +284,85 @@ describe("remainingAfter", () => {
     expect(remainingAfter({ balance: null, amountLeaving: 1, costLeaving: 0 })).toBeNull();
   });
 });
+
+describe("no fee quote - the state that used to be impossible to express", () => {
+  /*
+    `fee` was a plain number, so the form passed a hardcoded 0.02 (E17-S13).
+    Wiring the real quote introduces a state that constant never had: the chain
+    has not answered. `useTransactionFee` reports that state as `fee: 0`, and 0
+    reserves nothing, so the naive wiring turns "unknown" into "free" and offers
+    the whole balance as the maximum.
+
+    These pin the direction of the error. Understating capacity is a nuisance.
+    Overstating it hands someone a Max button that always fails on chain.
+  */
+
+  it("offers NO maximum for a native asset, rather than the whole balance", () => {
+    const c = transferCapacity({ ...base, fee: null, sourceBalance: 10 });
+    expect(c.movable).toBe(true);
+    // The critical assertion: null, not 10. A number here is the bug.
+    expect(c.movable && c.max).toBeNull();
+  });
+
+  it("still blocks a funding account at the existential deposit", () => {
+    // The ED is a chain constant, not a quote, so this stays knowable and the
+    // 5.11 message is still the right one to give.
+    const msg = blocked(
+      transferCapacity({ ...base, fee: null, sourceBalance: EXISTENTIAL_PDEX })
+    );
+    expect(msg).toContain(String(EXISTENTIAL_PDEX));
+    expect(msg).toContain(CHAIN.nativeSymbol);
+    // Must not invent a fee figure it does not have.
+    expect(msg).not.toContain("0.02");
+    expect(msg.toLowerCase()).not.toContain("fee");
+  });
+
+  it("moves a NON-native asset in full, because the fee leaves another balance", () => {
+    // Same position bridgeCapacity takes when gas comes from elsewhere: do not
+    // strand someone over a quote that is irrelevant to this balance.
+    const c = transferCapacity({
+      ...base,
+      isNative: false,
+      fee: null,
+      sourceBalance: 250,
+    });
+    expect(c).toEqual({ movable: true, max: 250 });
+  });
+
+  it("says there is nothing to move when the balance is zero", () => {
+    expect(blocked(transferCapacity({ ...base, fee: null, sourceBalance: 0 })))
+      .toContain("none of this asset");
+  });
+
+  it("keeps unknown balance meaning unknown, not blocked", () => {
+    const c = transferCapacity({ ...base, fee: null, sourceBalance: null });
+    expect(c).toEqual({ movable: true, max: null });
+  });
+
+  it("maxMovable gives null, so a Max button has nothing to fill in", () => {
+    expect(maxMovable({ ...base, fee: null })).toBeNull();
+  });
+
+  it("does NOT silently behave like a zero fee", () => {
+    // The whole point, stated as a comparison. If these ever agree, the null
+    // branch has been lost and the dangerous default is back.
+    const unknown = transferCapacity({ ...base, fee: null, sourceBalance: 10 });
+    const free = transferCapacity({ ...base, fee: 0, sourceBalance: 10 });
+    expect(unknown.movable && unknown.max).toBeNull();
+    expect(free.movable && free.max).toBe(9);
+    expect(unknown).not.toEqual(free);
+  });
+
+  it("trading -> funding needs no ED reserve, but still offers no maximum", () => {
+    // Not spending from the account that must stay alive, so the ED does not
+    // apply - but the fee and the amount still share a balance.
+    const c = transferCapacity({
+      ...base,
+      fee: null,
+      spendingFromFunding: false,
+      sourceBalance: 10,
+    });
+    expect(c.movable).toBe(true);
+    expect(c.movable && c.max).toBeNull();
+  });
+});

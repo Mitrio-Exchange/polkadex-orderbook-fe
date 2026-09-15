@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useFunds, useDeposit, useWithdraw } from "@orderbook/core/hooks";
+import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
+import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
 import { RiArrowLeftRightLine, RiInformationLine } from "@remixicon/react";
 import { toast } from "sonner";
@@ -18,7 +19,9 @@ import {
   type Direction,
 } from "@/lib/wallet/transfer";
 import { describeAmountProblem } from "@/lib/amount/amountInput";
-import { maxMovable, transferCapacity } from "@/lib/wallet/capacity";
+import { transferCapacity } from "@/lib/wallet/capacity";
+import { transferFee, feeStatus } from "@/lib/wallet/feeQuote";
+import { depositExtrinsic } from "@/lib/wallet/depositExtrinsic";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
@@ -94,37 +97,58 @@ function TransferForm() {
     `transferCapacity` owns the rule, names whichever limit bound, and states
     the number that would work.
 
-    THE FEE HERE IS A CONSTANT, AND THAT IS A KNOWN SHORTCUT.
+    THE FEE IS NOW QUOTED, NOT ASSUMED (E17-S13).
 
-    Learnings 5.11's third rule is about exactly this: OFE validated with a
-    hardcoded `ESTIMATED_FEE = 0.02` while its confirmation modal used the real
-    quoted fee, and the two disagreed. I used the same number.
+    This used to be `FEE_ESTIMATE_PDEX = 0.02` - the same number and the same
+    mistake as learnings 5.11's third rule, which OFE shipped. Two things were
+    wrong with it, and only one was the one being tracked.
 
-    Two things make it tolerable for now and neither makes it right. Only ONE
-    component reads it, so there is nothing for it to disagree with yet; and it
-    is conservative, so it can only ever understate how much is movable, never
-    overstate it. The moment a second surface needs a fee, this must become the
-    quote.
+    1. It was a guess. It is now `paymentInfo` on the real extrinsic, via
+       `useTransactionFee`. When the quote is not available the fee is NULL, not
+       a fallback constant: `transferCapacity` then offers no maximum and Max
+       disables itself. A stale constant that stops being conservative announces
+       nothing; a null propagates.
 
-    MM CAN quote it: `useTransactionFee` takes an `extrinsicFn` and prices the
-    real extrinsic. Wiring it means building the ocex extrinsic in the form
-    purely to price it, which is a real change to a money path - tracked as
-    E17-S13 rather than done hastily.
+    2. IT WAS CHARGED IN BOTH DIRECTIONS, and only one of them is a
+       transaction. `useWithdraw` signs a payload and posts it to the matching
+       engine over GraphQL - no `api.tx`, no `signAndSend`. Reserving 0.02
+       against trading -> funding took capacity away for a cost nobody charges.
+       `transferFee` owns that asymmetry and is tested.
 
-    If the real fee ever exceeds this constant, the direction of the error
-    reverses and it starts overstating capacity. That is the failure to watch.
+    The quote is priced on the deposit extrinsic at the FULL AVAILABLE BALANCE
+    rather than the typed amount. Substrate fees are weight-and-length based, so
+    the amount moves the figure by a rounding error at most, and quoting per
+    keystroke would refetch on every character for no gain.
   */
-  const FEE_ESTIMATE_PDEX = 0.02;
+  const { api } = useNativeApi() as { api?: { tx?: Record<string, never> } | null };
+  const senderAddress =
+    (selectedWallet as { address?: string } | undefined)?.address ?? "";
 
   // Compared against the WIRE id, not the displayed symbol. This is a lookup,
   // not a label.
   const nativeRow = rows.find((r) => r.ticker === CHAIN.nativeAssetId);
+
+  const quote = useTransactionFee({
+    sender: senderAddress,
+    extrinsicFn: useMemo(
+      () => () =>
+        depositExtrinsic({
+          api: api as never,
+          assetId: row?.id ?? "",
+          amount: available ?? 0,
+        }),
+      [api, row?.id, available]
+    ),
+  });
+
+  const fee = transferFee(direction, quote);
+
   const capacity = row
     ? transferCapacity({
         isNative: row.ticker === CHAIN.nativeAssetId,
         sourceBalance: available,
         nativeBalance: nativeRow?.funding ?? null,
-        fee: FEE_ESTIMATE_PDEX,
+        fee,
         spendingFromFunding: direction === "to-trading",
       })
     : null;
@@ -258,14 +282,16 @@ function TransferForm() {
             <Button
               variant="secondary"
               onClick={() => {
-                const m = maxMovable({
-                  isNative: row.ticker === CHAIN.nativeAssetId,
-                  sourceBalance: available,
-                  nativeBalance: nativeRow?.funding ?? null,
-                  fee: FEE_ESTIMATE_PDEX,
-                  spendingFromFunding: direction === "to-trading",
-                });
-                if (m !== null) setAmount(String(m));
+                // Reads the capacity already computed above rather than calling
+                // maxMovable with its own copy of the inputs. That duplication
+                // is the exact failure capacity.ts's header is about: two
+                // components enforcing two versions of one chain rule is how
+                // they come to disagree. It was harmless while both passed the
+                // same constant and would NOT have been once one of them read a
+                // live quote and the other did not.
+                if (capacity?.movable && capacity.max !== null) {
+                  setAmount(String(capacity.max));
+                }
               }}
               disabled={!capacity?.movable || capacity.max === null}
             >
@@ -277,6 +303,20 @@ function TransferForm() {
       {amountProblem && (
         <p role="alert" className="text-[11px] text-down -mt-2">
           {amountProblem}
+        </p>
+      )}
+
+      {/* WHY MAX IS UNAVAILABLE.
+          A disabled control with no reason is the same defect as a spinner for
+          a list that will never load: the screen knows something and does not
+          say it. Only shown when the fee is the thing stopping us - if the
+          capacity is blocked outright, `capacity.reason` above already names
+          the constraint and this would be a second voice saying less. */}
+      {capacity?.movable && capacity.max === null && available !== null && (
+        <p className="text-xs text-muted">
+          {feeStatus(quote) === "pending"
+            ? "Working out the network fee, so the maximum is not available yet."
+            : `The network fee could not be quoted, so there is no safe maximum to fill in. You can still enter an amount - leave a little ${displaySymbol(CHAIN.nativeAssetId)} spare for the fee.`}
         </p>
       )}
 

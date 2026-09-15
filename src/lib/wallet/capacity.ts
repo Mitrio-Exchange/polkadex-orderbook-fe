@@ -44,8 +44,20 @@ export type CapacityInput = {
   sourceBalance: number | null;
   /** PDEX held by the funding account, which is what pays fees. */
   nativeBalance: number | null;
-  /** Best estimate of the network fee, in PDEX. */
-  fee: number;
+  /**
+   * The network fee in PDEX, or NULL when it cannot be quoted.
+   *
+   * NULL IS NOT ZERO, AND THIS IS THE WHOLE POINT OF THE TYPE. The quote comes
+   * from `useTransactionFee`, which returns `fee: 0` while loading and on
+   * failure. Passing that straight through would make an unavailable quote look
+   * free, and a fee of zero reserves nothing - so the maximum would be the
+   * entire balance, the amount would fail on chain, and the direction of the
+   * error would be the dangerous one.
+   *
+   * `bridgeCapacity` below already takes `gas: number | null` for exactly this
+   * reason. This is the same rule on the other chain.
+   */
+  fee: number | null;
   /** True when the source side is the funding account, which must stay alive. */
   spendingFromFunding: boolean;
 };
@@ -83,6 +95,50 @@ export const transferCapacity = ({
   fee,
   spendingFromFunding,
 }: CapacityInput): Capacity => {
+  /*
+    NO QUOTE. Handled before anything else, because every branch below either
+    compares against the fee or subtracts it, and both are meaningless here.
+
+    What is still knowable without it:
+
+    - A NON-NATIVE asset is unaffected. Its balance and the PDEX that pays the
+      fee are different balances, so the whole asset balance is movable exactly
+      as it would be with a quote. If the funding account cannot cover the fee,
+      the chain refuses with its own accurate message - the same position
+      `bridgeCapacity` takes when gas comes from elsewhere.
+
+    - The EXISTENTIAL DEPOSIT is a fixed chain constant, not a quote. So for
+      native spending from funding we can still say, with certainty, that an
+      account at or below 1 PDEX has nothing spare - the ED alone settles it,
+      and that message is the one 5.11 says to give.
+
+    - What is NOT knowable is the MAXIMUM, whenever the fee and the amount come
+      out of the same balance. `max: null` says so, and the caller disables Max
+      rather than filling in a figure we know is wrong.
+  */
+  if (fee === null) {
+    if (sourceBalance === null) return { movable: true, max: null };
+
+    if (!isNative) {
+      return sourceBalance > 0
+        ? { movable: true, max: round(sourceBalance) }
+        : { movable: false, reason: "You have none of this asset to move." };
+    }
+
+    if (spendingFromFunding && sourceBalance <= EXISTENTIAL_PDEX) {
+      return {
+        movable: false,
+        reason:
+          `Your funding account must keep ${EXISTENTIAL_PDEX} ${CHAIN.nativeSymbol} to stay open. ` +
+          `You have ${sourceBalance}, so there is nothing spare to move.`,
+      };
+    }
+
+    return sourceBalance > 0
+      ? { movable: true, max: null }
+      : { movable: false, reason: "You have none of this asset to move." };
+  }
+
   // A fee has to be payable in PDEX whatever is being moved, because there is
   // no conversion pool. Checked first, and separately from the amount, so the
   // message can say "you need PDEX" rather than something about this asset.

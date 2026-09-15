@@ -1607,7 +1607,7 @@ unquotable gas on the gas currency yields **no maximum**, Max is disabled, and
 the reason is stated. Offering a figure known to be wrong is worse than offering
 none.
 
-### E17-S13 Use the real fee quote in the transfer form - P2, NOT DONE
+### E17-S13 Use the real fee quote in the transfer form - ✅ DONE 2026-09-15
 
 I hardcoded `FEE_ESTIMATE_PDEX = 0.02`. That is the same number and the same
 mistake as 5.11's third rule, which I had read an hour before writing it.
@@ -1616,6 +1616,25 @@ Tolerable for now for two reasons, neither of which makes it right: only one
 component reads it, so there is nothing to disagree with yet; and it is
 conservative, so it can only understate capacity. **If the real fee ever exceeds
 it, the error reverses and it starts overstating.**
+
+**Done.** `useTransactionFee` prices the real `ocex.deposit` extrinsic, built
+unsigned by `src/lib/wallet/depositExtrinsic.ts` so pricing does not raise a
+signature prompt. When there is no quote the fee is `null`, not a fallback: the
+type on `transferCapacity` changed from `number` to `number | null`, and null
+means no maximum is offered rather than a maximum computed from zero.
+
+**A second bug found while doing it, bigger than the story.** The 0.02 was
+charged in BOTH directions. Only funding -> trading is a transaction;
+`useWithdraw` signs a payload and posts it to the engine over GraphQL, with no
+`api.tx` and no `signAndSend` anywhere in the path. Trading -> funding was
+reserving a chain fee nobody charges, so a user could move less out than they
+actually could. `transferFee` in `feeQuote.ts` owns the asymmetry.
+
+**Follow-up, not done here:** withdrawn funds are released with
+`ocex.claimWithdraw`, which IS an extrinsic and does cost a fee, so emptying a
+trading balance still needs PDEX in funding LATER. That belongs to the
+ready-to-claim screen (E5-S6). Charging it on this form would name the wrong
+step, which is the mistake 5.11 is about.
 
 MM can quote it - `useTransactionFee` takes an `extrinsicFn` and prices the real
 extrinsic. Wiring it means building the ocex extrinsic in the form purely to
