@@ -1730,6 +1730,59 @@ left the stale PNG on disk with its old timestamp. Exit status and file existenc
 both looked fine. Verify a generated asset by mtime and dimensions, and by
 looking at it.
 
+### 10.9 A guard that fails on a clean tree is worse than one that passes on a dirty one
+
+`preflight` reported three guards as FAILING on a healthy repo. Each passed when
+run on its own. The cause was `mapfile`, a bash 4.0 builtin, in a repo whose
+guards run on macOS - which ships bash 3.2.57 and always will, because bash 4 is
+GPLv3. `mapfile` was not a command, so the array was never assigned;
+`${#arr[@]}` under `set -u` then died with "unbound variable" and the guard
+exited non-zero. Nothing in the output said "command not found".
+
+Two things made it survivable for weeks. Every environment that ran the guards
+successfully was bash 5 - the Linux sandbox they were authored in, and CI - and
+the one machine that mattered, the developer's Mac, was the only one on 3.2. And
+the failure pointed the wrong way: a guard crying wolf on a clean tree teaches
+people to skim past guard output, so the next REAL failure gets waved through
+behind it. That is the expensive part, not the crash.
+
+**The rule: the environment a check is authored in is not the environment it
+runs in, and for shell that difference has a specific name.** Write for the
+oldest shell in the fleet, and make that mechanical rather than remembered:
+`check-bash32.sh` now fails the build on `mapfile`, `readarray`, `declare -A`,
+`${var^^}`/`${var,,}` and `&>>`, and runs FIRST, because if the guards cannot
+execute then nothing they report afterwards means anything.
+
+The aggravating detail: `preflight.sh` already carried a comment reading "macOS
+still ships 3.2", written while fixing a different bash 3.2 bug in the same
+file. Knowing the constraint and still violating it a few lines away is the
+normal case, not an unusual lapse - which is the argument for the guard over
+the comment.
+
+### 10.10 An external artifact's name is not yours to rename
+
+The chain rename rewrote a MetaMask connect error to "Needs the Aksum Network
+snap installed in MetaMask." No such snap exists. The artifact is ChainSafe's
+"MetaMask Polkadot Snap", listed at
+`snaps.metamask.io/snap/npm/chainsafe/polkadot-snap`, and the wire id the code
+already switches on - `metamask-polkadot-snap` - says so plainly.
+
+The previous copy said "Polkadex snap", which was also inaccurate but harmless:
+close enough to find. The renamed version sends someone to search a directory
+for a product that does not exist under any name, and the failure is invisible
+to us because it happens in MetaMask's UI, not ours.
+
+**The rule: before renaming a proper noun in user-facing copy, ask whether a
+user has to TYPE it or FIND it somewhere you do not control.** Wire values,
+env keys, Sentry project ids and filenames were already on the do-not-rename
+list; third-party product names belong there too, and they are harder to spot
+because they read like prose rather than like identifiers.
+
+Four other tests broke in the same run, all of them pinned to the old wordmark
+while the copy was correct. Those are the cheap kind: they fail loudly and the
+fix is to assert the structure and read the noun from the single source. The
+snap was the expensive kind, because every test agreed with the bug.
+
 ---
 
 ## Priority order for Mitra Markets
