@@ -50,7 +50,16 @@ export const CORE_ENV_KEYS: EnvKey[] = [
   { name: "READ_ONLY_TOKEN", fallback: "" },
   { name: "SUBQUERY_URL", fallback: "" },
   { name: "SUBSCAN_API", fallback: "" },
-  { name: "LANDING_PAGE", fallback: "DOTUSDT" },
+  {
+    name: "LANDING_PAGE",
+    fallback: "PDEXUSDT",
+    note:
+      "Was DOTUSDT, a pair that does not exist on this deployment (learnings " +
+      "1.8). This is now the ONLY place the landing market is written: the " +
+      "/trading redirect and the Trade nav link both read it through " +
+      "defaultConfig.landingPageMarket, which getMarketUrl already used. " +
+      "Set it per environment; the fallback is a last resort, not the answer.",
+  },
   { name: "MAIN_URL", fallback: "/trading" },
   { name: "MAINTENACE_MODE", fallback: "false", note: "Spelling is OFE's; kept for verbatim env compatibility." },
   { name: "UNDER_MAINTENACE", fallback: "" },

@@ -31,6 +31,7 @@ import { TradingAccounts } from "@/pages/TradingAccounts";
 import { History } from "@/pages/History";
 import { Rewards } from "@/pages/Rewards";
 import { LEGACY_ROUTES, WALLET } from "@/lib/routes/wallet";
+import { defaultConfig } from "@orderbook/core/config";
 
 /**
  * Redirect an old path, keeping its query string.
@@ -66,7 +67,16 @@ export function App() {
         */}
         <Route path="/" element={<Navigate to="/markets" replace />} />
         <Route path="/trading/:id" element={<Trade />} />
-        <Route path="/trading" element={<Navigate to="/trading/PDEXUSDT" replace />} />
+        {/* The landing market comes from config, not from a literal here.
+            It was hardcoded in THREE places with THREE different values -
+            "DOTUSDT" in the subscription fallback and envKeys, "PDEXUSDT" here
+            and in nav.ts, "WETHUSDT" in .env.example. defaultConfig.landingPageMarket
+            reads LANDING_PAGE and is what getMarketUrl already uses, so links
+            and routing now agree by construction rather than by coincidence. */}
+        <Route
+          path="/trading"
+          element={<Navigate to={`/trading/${defaultConfig.landingPageMarket}`} replace />}
+        />
         <Route path="/markets" element={<Markets />} />
         {/*
           Everything that moves money lives under /wallet. Routes are the

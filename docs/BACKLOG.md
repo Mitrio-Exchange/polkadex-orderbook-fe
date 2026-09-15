@@ -49,6 +49,12 @@ the integration lab throughout.
   AC: the full loop works in `vite dev` with zero console errors; failed read
   shows "couldn't load", not empty (kill-test by pointing at a dead URL).
 
+  **Walkthrough written: `docs/E1-S4-WALKTHROUGH.md`.** Still NOT DONE - it has
+  never been run. It now also covers the two round trips that have never
+  completed in this app at all: the quoted transfer fee (E17-S13) and
+  withdraw-and-claim (E5-S6), both written 2026-09-15 and verified only against
+  pure modules. This is the gate on inviting anyone to Varuna.
+
 ## E2 - Trading surface parity
 *As a P3/P2 user the Pro terminal is complete; as any user data is live.*
 

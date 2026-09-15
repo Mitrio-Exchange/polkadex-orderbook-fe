@@ -108,12 +108,27 @@ const queryClient = new QueryClient({
   }),
 });
 
-/** Derive the active market id from the URL (/trading/:id) for the realtime subscription. */
+/**
+ * The active market id from the URL (/trading/:id), for the realtime
+ * subscription.
+ *
+ * NO MARKET IS AN ANSWER (learnings 1.8). This used to fall back to the literal
+ * "DOTUSDT" - a pair that does not exist on this deployment. The blast radius
+ * was small, because `/trading` redirects immediately and the subscription
+ * provider nulls the market off every other route, so it could only subscribe to
+ * a phantom for the one render before the redirect. Small is not zero, and the
+ * shape is the problem: a hardcoded default naming one instance is correct only
+ * until the market list changes, and nothing reports when it stops being.
+ *
+ * Returning "" means the provider's existing `if (!market) return` guards do the
+ * right thing. A route that names no market subscribes to nothing, which is the
+ * honest reading of a route that names no market.
+ */
 function useMarketIdFromPath(): string {
   const { pathname } = useLocation();
   return useMemo(() => {
     const m = pathname.match(/\/trading\/([^/?]+)/);
-    return m?.[1] ?? "DOTUSDT";
+    return m?.[1] ?? "";
   }, [pathname]);
 }
 

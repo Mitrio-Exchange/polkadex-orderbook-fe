@@ -1,4 +1,5 @@
 import { WALLET } from "./wallet";
+import { defaultConfig } from "@orderbook/core/config";
 
 /**
  * The navigation, once, for every viewport.
@@ -40,7 +41,7 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   { to: "/markets", label: "Markets" },
-  { to: "/trading/PDEXUSDT", label: "Trade" },
+  { to: `/trading/${defaultConfig.landingPageMarket}`, label: "Trade" },
   { to: WALLET.root, label: "Wallet" },
   { to: WALLET.activity, label: "Activity" },
   { to: "/rewards", label: "Rewards", mobileOnly: true },
