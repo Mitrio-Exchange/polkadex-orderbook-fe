@@ -58,6 +58,41 @@ const notify = (
   toast[kind](toastTitle(title), { description });
 };
 
+/*
+  MODULE SCOPE, NOT AN INLINE PROP (learnings 7.2a, the upstream rule).
+
+  This was written inline as `defaultToast={{ onError: ..., onSuccess: ... }}`.
+  An object literal in JSX is a new object on every render, so every consumer of
+  the settings context was invalidated on every render - and the subscription
+  provider's handlers close over exactly these callbacks.
+
+  In OFE that chain ended with websocket effects listing those handlers in their
+  dependency arrays, so notifying the user tore down the subscription that had
+  just delivered the event. The effects are fixed at the other end too (handlers
+  read through refs), but leaving this inline would keep re-rendering every
+  consumer of the context for no reason, and would re-arm the same trap for the
+  next thing that depends on it.
+
+  `notify` closes over nothing but module imports, so this can live out here and
+  have one identity for the life of the module.
+*/
+/* Same reason as defaultToast below: a literal here is a new object per render.
+   Lower stakes - sonner is not feeding a context anything subscribes to - but
+   there is no reason to keep re-creating it. */
+const toastOptions = {
+  style: {
+    background: "var(--surface)",
+    border: "1px solid var(--border)",
+    color: "var(--text)",
+  },
+};
+
+const defaultToast = {
+  onError: (title: unknown, description?: string) => notify("error", title, description),
+  onSuccess: (title: unknown, description?: string) => notify("success", title, description),
+  onInfo: (title: unknown, description?: string) => notify("info", title, description),
+};
+
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false } },
   // react-query v5 removed the per-query `onError` callback (it survives only on
@@ -97,25 +132,10 @@ export const Providers = ({ children }: { children: ReactNode }) => {
         position="top-right"
         expand
         closeButton
-        toastOptions={{
-          style: {
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            color: "var(--text)",
-          },
-        }}
+        toastOptions={toastOptions}
       />
       <QueryClientProvider client={queryClient}>
-        <SettingProvider
-          defaultToast={{
-            onError: (title: unknown, description?: string) =>
-              notify("error", title, description),
-            onSuccess: (title: unknown, description?: string) =>
-              notify("success", title, description),
-            onInfo: (title: unknown, description?: string) =>
-              notify("info", title, description),
-          }}
-        >
+        <SettingProvider defaultToast={defaultToast}>
           <ExtensionsProvider>
             <ExtensionAccountsProvider network="polkadex" ss58={88} dappName="polkadex">
               <UserAccountsProvider>

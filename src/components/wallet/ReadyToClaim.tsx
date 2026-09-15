@@ -1,5 +1,6 @@
 import { useWithdrawsProvider } from "@orderbook/core/providers/user/withdrawsProvider";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
+import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 
 import { Button, Card, Spinner } from "@/ui";
 import { num } from "@/lib/format";
@@ -40,6 +41,9 @@ export function ReadyToClaim({
     claimsInLoading?: number[];
   };
   const { selectedWallet } = useConnectWalletProvider() as { selectedWallet?: unknown };
+  const { onToogleConnectExtension } = useSettingsProvider() as {
+    onToogleConnectExtension: (open: boolean) => void;
+  };
 
   const state = claimState(withdrawals);
   if (state.kind === "none") return null;
@@ -69,7 +73,19 @@ export function ReadyToClaim({
     );
   }
 
-  const disabled = !selectedWallet;
+  /*
+    NO WALLET IS A PRIOR STEP, NOT A REASON TO DISABLE (learnings 5.8, row two).
+
+    This first shipped as a disabled Claim button with a line of text underneath
+    telling the user to connect - which is the exact pattern that table entry
+    exists to reject: "a disabled control that names a requirement still leaves
+    the user to find the control that satisfies it". The faucet's "Select a
+    token" button was fixed the same way, by making it OPEN the token dropdown.
+
+    So the button stays live in both states and always does the next useful
+    thing. Its label says which thing that is, so the click is never a surprise.
+  */
+  const needsWallet = !selectedWallet;
 
   return (
     <Card className="p-4 mb-4 flex flex-col gap-4">
@@ -101,30 +117,34 @@ export function ReadyToClaim({
             </div>
             <Button
               size="sm"
-              disabled={busy || disabled}
-              onClick={() =>
+              disabled={busy}
+              onClick={() => {
+                if (needsWallet) {
+                  onToogleConnectExtension(true);
+                  return;
+                }
                 onFetchClaimWithdraw({
                   selectedWallet,
                   sid: g.sid,
                   assetIds: g.items
                     .map((it) => it.asset?.id)
                     .filter((x): x is string => typeof x === "string"),
-                })
-              }
+                });
+              }}
             >
-              {busy ? "Claiming..." : "Claim"}
+              {busy ? "Claiming..." : needsWallet ? "Connect to claim" : "Claim"}
             </Button>
           </div>
         );
       })}
 
-      {/* Named before the button rather than after a failed signature: someone
-          who has just emptied their trading balance is exactly the person who
-          may not hold the token this transaction needs. */}
-      {disabled && (
+      {/* Says WHY the wallet is needed, which the button label cannot carry.
+          The button performs the step; this explains it. Deliberately not a
+          second call to action - learnings 5.5 and connectCta.ts: the body gets
+          one prompt, not two. */}
+      {needsWallet && (
         <p className="text-xs text-muted">
-          Connect your funding wallet to claim - it signs the transaction that
-          releases the funds.
+          Your funding wallet signs the transaction that releases these funds.
         </p>
       )}
     </Card>

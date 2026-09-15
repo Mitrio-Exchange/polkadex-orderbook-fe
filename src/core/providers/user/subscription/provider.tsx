@@ -1,7 +1,7 @@
 "use client";
 
 import _ from "lodash";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
   PublicTrade,
@@ -507,17 +507,60 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   );
 
   // Recent Trades subscription
+  /*
+    HANDLERS ARE READ THROUGH REFS, AND THAT IS THE WHOLE FIX (learnings 7.2a).
+
+    Every subscription effect below used to list its handler in its dependency
+    array, e.g. `}, [tradeAddress, isReady]`. Those handlers are
+    useCallbacks that close over the settings provider's toast callbacks, whose
+    context value is rebuilt on every render - so the handler identity changed on
+    every render, and the effect tore down and re-created the very channel that
+    had just delivered an update.
+
+    THE ACT OF NOTIFYING THE USER DESTROYED THE SUBSCRIPTION. Anything arriving
+    in the gap was lost, which is why a fill would only appear after switching
+    tabs and back: the 30-second poll and the focus refetch were the only things
+    correcting the display.
+
+    A subscription's lifetime depends on WHAT IT SUBSCRIBES TO - an address, a
+    market, whether the transport is ready. Never on the function that handles
+    its messages. Reading the handler through a ref lets each dependency array
+    state only what it means.
+
+    scripts/../src/core/providers/user/subscription/subscriptionDeps.test.ts
+    asserts this at source level, because the defect lives in the SHAPE of the
+    code and not in its output - review passed it eight times.
+  */
+  const onRecentTradeUpdatesRef = useRef(onRecentTradeUpdates);
+  onRecentTradeUpdatesRef.current = onRecentTradeUpdates;
+  const onOrderbookUpdatesRef = useRef(onOrderbookUpdates);
+  onOrderbookUpdatesRef.current = onOrderbookUpdates;
+  const onOrderUpdatesRef = useRef(onOrderUpdates);
+  onOrderUpdatesRef.current = onOrderUpdates;
+  const onUserTradeUpdateRef = useRef(onUserTradeUpdate);
+  onUserTradeUpdateRef.current = onUserTradeUpdate;
+  const onTransactionsUpdateRef = useRef(onTransactionsUpdate);
+  onTransactionsUpdateRef.current = onTransactionsUpdate;
+  const onTickerUpdatesRef = useRef(onTickerUpdates);
+  onTickerUpdatesRef.current = onTickerUpdates;
+  const onBalanceUpdateRef = useRef(onBalanceUpdate);
+  onBalanceUpdateRef.current = onBalanceUpdate;
+  const onAccountsUpdateRef = useRef(onAccountsUpdate);
+  onAccountsUpdateRef.current = onAccountsUpdate;
+
   useEffect(() => {
     if (!isReady || !market) return;
 
     const subscription =
       engineOrderbookService.subscriber.subscribeLatestTrades(
         market,
-        onRecentTradeUpdates
+        (...args: Parameters<typeof onRecentTradeUpdates>) =>
+
+          onRecentTradeUpdatesRef.current(...args)
       );
 
     return () => subscription.unsubscribe();
-  }, [isReady, market, onRecentTradeUpdates]);
+  }, [isReady, market]);
 
   // Orderbook subscription
   useEffect(() => {
@@ -525,34 +568,38 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
 
     const subscription = engineOrderbookService.subscriber.subscribeOrderbook(
       market,
-      onOrderbookUpdates
+      (...args: Parameters<typeof onOrderbookUpdates>) =>
+
+        onOrderbookUpdatesRef.current(...args)
     );
     return () => subscription.unsubscribe();
-  }, [isReady, market, onOrderbookUpdates, queryClient]);
+  }, [isReady, market, queryClient]);
 
   // Open Orders & Order history subscription (For tradeAddress)
   useEffect(() => {
     if (tradeAddress?.length && isReady) {
       const subscription = engineOrderbookService.subscriber.subscribeOrders(
         tradeAddress,
-        onOrderUpdates
+        (...args: Parameters<typeof onOrderUpdates>) =>
+
+          onOrderUpdatesRef.current(...args)
       );
 
       return () => subscription.unsubscribe();
     }
-  }, [tradeAddress, onOrderUpdates, isReady]);
+  }, [tradeAddress, isReady]);
 
   // Open Orders & Order history subscription (For mainAddress)
   useEffect(() => {
     if (mainAddress?.length && isReady) {
       const subscription = engineOrderbookService.subscriber.subscribeOrders(
         mainAddress,
-        (e) => onOrderUpdates(e, true)
+        (e) => onOrderUpdatesRef.current(e, true)
       );
 
       return () => subscription.unsubscribe();
     }
-  }, [mainAddress, onOrderUpdates, isReady]);
+  }, [mainAddress, isReady]);
 
   // Trade history subscription
   useEffect(() => {
@@ -560,13 +607,15 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
       const subscription =
         engineOrderbookService.subscriber.subscribeUserTrades(
           tradeAddress,
-          onUserTradeUpdate
+          (...args: Parameters<typeof onUserTradeUpdate>) =>
+
+            onUserTradeUpdateRef.current(...args)
         );
       return () => {
         subscription.unsubscribe();
       };
     }
-  }, [tradeAddress, isReady, onUserTradeUpdate]);
+  }, [tradeAddress, isReady]);
 
   // Transactions subscription
   useEffect(() => {
@@ -574,14 +623,16 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
       const subscription =
         engineOrderbookService.subscriber.subscribeTransactions(
           mainAddress,
-          onTransactionsUpdate
+          (...args: Parameters<typeof onTransactionsUpdate>) =>
+
+            onTransactionsUpdateRef.current(...args)
         );
 
       return () => {
         subscription.unsubscribe();
       };
     }
-  }, [mainAddress, onTransactionsUpdate, isReady]);
+  }, [mainAddress, isReady]);
 
   // Tickers subscription
   useEffect(() => {
@@ -589,24 +640,28 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
 
     const subscription = engineOrderbookService.subscriber.subscribeTicker(
       market,
-      onTickerUpdates
+      (...args: Parameters<typeof onTickerUpdates>) =>
+
+        onTickerUpdatesRef.current(...args)
     );
 
     return () => subscription.unsubscribe();
-  }, [queryClient, markets, isReady, market, onTickerUpdates]);
+  }, [queryClient, markets, isReady, market]);
 
   // Balances subscription
   useEffect(() => {
     if (mainAddress && isReady) {
       const subscription = engineOrderbookService.subscriber.subscribeBalances(
         mainAddress,
-        onBalanceUpdate
+        (...args: Parameters<typeof onBalanceUpdate>) =>
+
+          onBalanceUpdateRef.current(...args)
       );
       return () => {
         subscription.unsubscribe();
       };
     }
-  }, [mainAddress, onBalanceUpdate, isReady]);
+  }, [mainAddress, isReady]);
 
   // Account update subscription
   useEffect(() => {
@@ -614,13 +669,15 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
       const subscription =
         engineOrderbookService.subscriber.subscribeAccountUpdate(
           mainAddress,
-          onAccountsUpdate
+          (...args: Parameters<typeof onAccountsUpdate>) =>
+
+            onAccountsUpdateRef.current(...args)
         );
       return () => {
         subscription.unsubscribe();
       };
     }
-  }, [isReady, mainAddress, onAccountsUpdate]);
+  }, [isReady, mainAddress]);
 
   return <Provider value={{ onCandleSubscribe }}>{children}</Provider>;
 };
