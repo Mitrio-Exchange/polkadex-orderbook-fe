@@ -12,6 +12,7 @@ import { KeyringPair } from "@polkadot/keyring/types";
 import { Codec } from "@polkadot/types/types";
 
 import { engineOrderbookService } from "../utils/orderbookService";
+import { withdrawAcceptedMessage } from "@/lib/wallet/claims";
 
 type WithdrawArgs = {
   asset: string;
@@ -88,9 +89,25 @@ export const useWithdraw = () => {
       onHandleError(errorMessage);
     },
     onSuccess: () =>
-      onHandleAlert(
-        "Your withdrawal is being processed and will be credited in a few minutes"
-      ),
+      /*
+        THIS USED TO SAY THE FUNDS "will be credited in a few minutes". They are
+        not, and they cannot be: this mutation posts a signed payload to the
+        matching engine, which QUEUES the withdrawal into a snapshot. The money
+        is released only when the user submits `ocex.claimWithdraw(sid)`, which
+        is a second action and a real extrinsic.
+
+        The old sentence described an outcome nothing in the system was going to
+        produce, to the person least able to tell - someone watching for money
+        that has just left one balance and not yet arrived in the other. UX
+        learnings 5.11: name the constraint that actually binds. Here it binds on
+        an action the USER still has to take, so the sentence has to say so.
+
+        Imported rather than written here so the claim copy has one home and is
+        covered by claims.test.ts. Core carries no other `@/` import by
+        convention, and this is the deliberate exception: the alternative is the
+        same sentence in two files, which is how they come to disagree.
+      */
+      onHandleAlert(withdrawAcceptedMessage()),
   });
 
   return { mutateAsync, loading: status === "pending" };

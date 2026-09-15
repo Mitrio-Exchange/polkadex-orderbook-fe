@@ -1,0 +1,137 @@
+/**
+ * Withdrawals that are waiting to be claimed, and what to say about them.
+ *
+ * WHY THIS EXISTS: THE MONEY STOPS HALFWAY
+ * Moving trading -> funding is TWO steps, and the app only ever did the first.
+ *
+ *   1. `useWithdraw` signs a payload and posts it to the matching engine. No
+ *      extrinsic, no chain fee. The engine queues the withdrawal into a
+ *      snapshot.
+ *   2. Once that snapshot is processed the withdrawal turns `READY`, and the
+ *      funds are released only when the user submits `ocex.claimWithdraw(sid)`.
+ *      That IS an extrinsic and it does cost a fee.
+ *
+ * Step 2 had no user interface at all. `WithdrawsProvider` was never mounted,
+ * nothing called the claim path, and the toast after step 1 said the funds
+ * "will be credited in a few minutes" - which is not true and cannot become
+ * true on its own. The money is not lost; it sits claimable and the app gives
+ * no way to claim it. That is worse than an error, because nothing looks wrong.
+ *
+ * WHY GROUPED BY SNAPSHOT AND NOT BY ASSET
+ * `claimWithdraw` takes a snapshot id, not an asset. One signature releases
+ * every asset queued in that snapshot, so the unit the user acts on is the
+ * snapshot. Listing per asset with a button on each would imply a choice that
+ * does not exist and charge several fees for what is one transaction.
+ *
+ * Import-free.
+ */
+
+/** One asset inside a claimable snapshot. Mirrors core's WithdrawGroupItem. */
+export type ClaimItem = {
+  asset: { ticker?: string; symbol?: string; id?: string } | null;
+  amount: string;
+  status: string;
+};
+
+/** A snapshot, which is the thing `claimWithdraw` actually acts on. */
+export type ClaimGroup = {
+  sid: number;
+  items: ClaimItem[];
+};
+
+export type ClaimState =
+  /** Nothing is waiting. */
+  | { kind: "none" }
+  /** At least one snapshot can be claimed right now. */
+  | { kind: "claimable"; groups: ClaimGroup[]; assetCount: number }
+  /**
+   * Withdrawals exist but none are READY yet. NOT the same as "none": the user
+   * has money in flight and needs to know it is coming rather than gone.
+   */
+  | { kind: "settling"; pending: number };
+
+/**
+ * A withdrawal is claimable only at `READY`.
+ *
+ * Compared case-insensitively and trimmed because this value arrives from the
+ * engine as a string and has already varied in shape once across backends - the
+ * Lambda and Rust engines disagreed about response envelopes (see
+ * userActionResponse.ts). A status that arrives as "ready" must not silently
+ * mean "not claimable", because the failure is invisible: the user simply never
+ * sees a Claim button.
+ */
+export const isClaimable = (status: unknown): boolean =>
+  typeof status === "string" && status.trim().toUpperCase() === "READY";
+
+/** Still on its way. Anything not READY and not failed is money in flight. */
+export const isSettling = (status: unknown): boolean => {
+  if (typeof status !== "string") return false;
+  const s = status.trim().toUpperCase();
+  return s === "PENDING" || s === "INQUEUE" || s === "CONFIRMED";
+};
+
+/**
+ * What the wallet should say about withdrawals right now.
+ *
+ * Takes the raw withdrawal list rather than core's pre-grouped output so the
+ * settling case is visible: `groupWithdrawsBySnapShotIds` filters to READY
+ * first, so anything still in flight has already been discarded by the time
+ * that function returns. Reading only its output is exactly how "you have
+ * nothing" gets shown to someone whose money is mid-transfer.
+ */
+export const claimState = (
+  withdrawals: ReadonlyArray<{ snapshot_id?: unknown; status?: unknown }> | null | undefined
+): ClaimState => {
+  if (!withdrawals || withdrawals.length === 0) return { kind: "none" };
+
+  const ready = withdrawals.filter((w) => isClaimable(w?.status));
+  const settling = withdrawals.filter((w) => isSettling(w?.status)).length;
+
+  if (ready.length === 0) {
+    return settling > 0 ? { kind: "settling", pending: settling } : { kind: "none" };
+  }
+
+  // Group by snapshot, preserving first-seen order so the list does not
+  // reshuffle under the user between polls.
+  const order: number[] = [];
+  const bySid = new Map<number, ClaimItem[]>();
+  for (const w of ready) {
+    const sid = Number(w?.snapshot_id);
+    if (!Number.isFinite(sid)) continue;
+    if (!bySid.has(sid)) {
+      bySid.set(sid, []);
+      order.push(sid);
+    }
+    bySid.get(sid)!.push(w as unknown as ClaimItem);
+  }
+
+  const groups = order.map((sid) => ({ sid, items: bySid.get(sid)! }));
+  const assetCount = groups.reduce((n, g) => n + g.items.length, 0);
+  if (groups.length === 0) return { kind: "none" };
+  return { kind: "claimable", groups, assetCount };
+};
+
+/**
+ * The sentence shown after a withdrawal is accepted.
+ *
+ * The old one said the funds "will be credited in a few minutes". They will
+ * not: they become claimable and then wait indefinitely for a signature. UX
+ * learnings 5.11 is about naming the constraint that actually binds, and the
+ * binding constraint here is an action the USER still has to take.
+ */
+export const withdrawAcceptedMessage = (): string =>
+  "Withdrawal submitted. Once it settles you will need to claim it in Activity " +
+  "to release the funds to your funding account.";
+
+/**
+ * What to show beside a claimable snapshot.
+ *
+ * Names the fee, because claiming is an extrinsic and someone who has just
+ * emptied their trading balance may not be holding the native token needed to
+ * pay for it. Better to say so next to the button than to let the signature
+ * fail.
+ */
+export const claimHint = (assetCount: number, nativeSymbol: string): string =>
+  assetCount === 1
+    ? `One signature releases this to your funding account. It is a transaction, so it costs a small ${nativeSymbol} fee.`
+    : `One signature releases all ${assetCount} to your funding account. It is a single transaction, so you pay one small ${nativeSymbol} fee, not one each.`;

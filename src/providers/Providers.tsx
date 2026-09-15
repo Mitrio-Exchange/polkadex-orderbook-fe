@@ -20,6 +20,7 @@ import {
   NativeApiProvider,
   SettingProvider,
   ConnectWalletProvider,
+  WithdrawsProvider,
 } from "@orderbook/core/providers";
 
 import { isUnusableTitle, toastTitle } from "@/lib/notify/toastTitle";
@@ -124,7 +125,23 @@ export const Providers = ({ children }: { children: ReactNode }) => {
                       <SessionProvider>
                         <SubscriptionProvider marketId={marketId}>
                           <TransactionManagerProvider>
-                            <ConnectWalletProvider>{children}</ConnectWalletProvider>
+                            <ConnectWalletProvider>
+                              {/*
+                                WITHOUT THIS, WITHDRAWN FUNDS CANNOT BE
+                                REACHED. Moving trading -> funding is two
+                                steps: the engine queues the withdrawal, and
+                                then `ocex.claimWithdraw` releases it. This
+                                provider owns the second step, and it was never
+                                mounted - so the app did the first, told the
+                                user the money "will be credited in a few
+                                minutes", and offered nothing that could ever
+                                make that true.
+
+                                Inside ConnectWalletProvider because claiming
+                                needs the signing account.
+                              */}
+                              <WithdrawsProvider>{children}</WithdrawsProvider>
+                            </ConnectWalletProvider>
                           </TransactionManagerProvider>
                         </SubscriptionProvider>
                       </SessionProvider>

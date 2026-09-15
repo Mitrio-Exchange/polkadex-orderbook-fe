@@ -118,8 +118,25 @@ with gas handled.*
   fallback (D-4). - M
 - **E5-S5** Dev-only funding utility against the integration backend
   (faucet client; excluded from production builds by env flag). - S
-- **E5-S6** Withdraw / ready-to-claim surfaced inside activity + balance
-  settling (no orphaned claim page). - M
+- **E5-S6** ✅ DONE 2026-09-15. Withdraw / ready-to-claim surfaced inside
+  activity + balance settling (no orphaned claim page). - M
+
+  This was not a missing convenience, it was a MISSING HALF. Moving trading ->
+  funding is two actions: the engine queues the withdrawal, then
+  `ocex.claimWithdraw(sid)` releases it. The app only ever did the first.
+  `WithdrawsProvider` was never mounted, nothing called the claim path, and the
+  success toast said the money "will be credited in a few minutes". Withdrawn
+  funds were claimable and unreachable, with nothing on screen looking wrong.
+
+  Provider mounted inside `ConnectWalletProvider` (claiming needs the signer),
+  `ReadyToClaim` added to the Withdrawals tab, and the toast now names the
+  action the user still has to take. `src/lib/wallet/claims.ts` owns the
+  decision logic and is tested.
+
+  Settling is reported separately from claimable, because core's
+  `groupWithdrawsBySnapShotIds` filters to READY before grouping - so reading
+  only its output makes a withdrawal in flight indistinguishable from no
+  withdrawal, which is an empty panel shown to the person who just moved money.
 
 ## E6 - Simple trade + activity ⭐
 *As a CEX migrant I buy/sell with an amount and read my history in sentences.*

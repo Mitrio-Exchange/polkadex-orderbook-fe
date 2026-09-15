@@ -14,6 +14,7 @@ import { ListState } from "@/components/common/ListState";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
+import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 
 const TABS = [
   { value: "open", label: "Open Orders" },
@@ -203,7 +204,22 @@ function Withdrawals() {
     />
   );
   if (state) return state;
-  return <TxList items={allWithdrawals} />;
+  return (
+    <>
+      {/*
+        THE SECOND HALF OF A WITHDRAWAL, WHICH USED TO HAVE NO UI AT ALL.
+        The engine queues a withdrawal; `ocex.claimWithdraw` releases it. Until
+        this was added the app only ever did the first step, so the money sat
+        claimable and unreachable behind a toast saying it was on its way.
+
+        It sits ABOVE the list, and inside Activity rather than on a claim page
+        of its own (E5-S6). An action nobody navigates to is how this stayed
+        invisible in the first place.
+      */}
+      <ReadyToClaim withdrawals={allWithdrawals} />
+      <TxList items={allWithdrawals} />
+    </>
+  );
 }
 function TxList({ items }: { items: any[] }) {
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
