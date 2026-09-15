@@ -18,18 +18,48 @@ const require = createRequire(import.meta.url);
 // esbuild wraps with correct named + default interop (these were always consumed as
 // CJS in the original webpack/Next app). require.resolve() returns the CJS `main`.
 // Exact-match (^name$) so any future subpath import still resolves normally.
-const FORCE_CJS = [
-  "@aksumite/utils",
-  "@aksumite/chain-api",
-  "@aksumite/local-wallets",
-  "@aksumite/numericals",
-  "@aksumite/react-providers",
-  "@mitrabook/react-hooks",
+// Each entry is a list of ACCEPTABLE NAMES for one package, best first. Normally
+// that is a single name. The react-hooks entry carries two because the scope is
+// mid-migration from @mitrabook to @mitrioapp, and which one is on disk depends
+// on whether @aksumite/react-providers 1.0.5 has been installed yet.
+//
+// This is not defensive padding. require.resolve() THROWS, and it runs at config
+// load, so a name that is briefly wrong does not produce a warning - it takes the
+// whole build down before Vite starts, with a stack trace that points here rather
+// than at the dependency that moved. Listing the alternatives makes the window
+// survivable in both directions: before the publish and after it.
+//
+// Still strict about the thing that matters. If NONE of a group resolves, that is
+// a real missing dependency and it throws, because silently dropping a pin loses
+// the CJS interop fix and reappears later as a runtime interop bug, which is far
+// more expensive to find than a failed build.
+const FORCE_CJS: string[][] = [
+  ["@aksumite/utils"],
+  ["@aksumite/chain-api"],
+  ["@aksumite/local-wallets"],
+  ["@aksumite/numericals"],
+  ["@aksumite/react-providers"],
+  ["@mitrioapp/react-hooks", "@mitrabook/react-hooks"],
 ];
-const cjsPins = FORCE_CJS.map((name) => ({
-  find: new RegExp(`^${name.replace(/[/\\^$*+?.()|[\]{}]/g, "\\$&")}$`),
-  replacement: require.resolve(name),
-}));
+const cjsPins = FORCE_CJS.map((candidates) => {
+  for (const name of candidates) {
+    let resolved: string;
+    try {
+      resolved = require.resolve(name);
+    } catch {
+      continue;
+    }
+    return {
+      find: new RegExp(`^${name.replace(/[/\\^$*+?.()|[\]{}]/g, "\\$&")}$`),
+      replacement: resolved,
+    };
+  }
+  throw new Error(
+    `vite.config: none of [${candidates.join(", ")}] could be resolved. ` +
+      `If a package was renamed, add the new name to FORCE_CJS; otherwise this ` +
+      `is a missing dependency and the CJS interop pin would have been lost.`,
+  );
+});
 
 // The real backend logic from @orderbook/core is vendored into this app at src/core
 // (and @orderbook/format at src/format), so the app is fully self-contained - it has
