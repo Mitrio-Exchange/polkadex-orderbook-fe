@@ -79,7 +79,15 @@ export const listExtensions = (
         usable: false,
         // Names the missing piece. "Unavailable" would send someone off to
         // reinstall MetaMask, which is not the problem.
-        reason: `Needs the ${CHAIN.name} snap installed in MetaMask.`,
+        //
+        // THE SNAP NAME IS A THIRD-PARTY ARTIFACT AND DOES NOT FOLLOW OUR
+        // RENAME. It is ChainSafe's "MetaMask Polkadot Snap", listed at
+        // snaps.metamask.io/snap/npm/chainsafe/polkadot-snap - the same thing
+        // the wire id `metamask-polkadot-snap` names. The chain rename briefly
+        // turned this into "Needs the Aksum Network snap", which sends someone
+        // searching MetaMask's directory for a snap that does not exist under
+        // any name. Same class as the POLKADEX_* env keys: not ours to rename.
+        reason: "Needs the MetaMask Polkadot Snap installed.",
       };
     }
 

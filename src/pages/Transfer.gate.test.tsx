@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 import { Transfer } from "./Transfer";
+import { CHAIN } from "@/config/brand";
 
 /*
  * The unlock gate, moved from Deposit to Transfer along with the operation it
@@ -96,11 +97,19 @@ describe("transfer", () => {
     expect(await screen.findByLabelText(/password/i)).toBeTruthy();
   });
 
-  it("says both directions stay on Polkadex", async () => {
+  it("says both directions stay on the settlement chain", async () => {
     // The sentence that stops someone reading this as an exit - which is what
     // the direction used to be called.
+    //
+    // Reads the name from CHAIN rather than spelling it. Pinned to the literal
+    // "Polkadex", this broke on the rename even though the copy was correct.
     render("/wallet/transfer?direction=to-funding");
-    expect(screen.getByText(/stay on Polkadex/i)).toBeTruthy();
+    // Asserted against the whole body, not getByText. The chain name is a JSX
+    // expression, so it is its OWN text node and the sentence is split across
+    // three - which is exactly what the old failure message said. A function
+    // matcher would fix the split and introduce a worse bug: it matches every
+    // ancestor too, and getByText throws when more than one element matches.
+    expect(document.body.textContent).toContain(`stay on ${CHAIN.name}`);
   });
 
   it("limits each direction by the balance it spends", async () => {

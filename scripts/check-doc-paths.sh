@@ -23,7 +23,17 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-mapfile -t docs < <(
+# PORTABILITY: read loop, NOT mapfile.
+#
+# macOS ships bash 3.2.57 and `mapfile` arrived in bash 4.0. On a Mac this
+# script did not "find nothing" - `mapfile` was not a command, the array was
+# never set, and `${#arr[@]}` under `set -u` then died with "unbound variable",
+# so the guard reported FAILURE on a clean tree. Three guards did this and the
+# CI/sandbox never caught it, because Linux bash is 5.x.
+docs=()
+while IFS= read -r __line; do
+  [ -n "$__line" ] && docs+=("$__line")
+done < <(
   {
     git ls-files 'docs/*.md' '*.md' 2>/dev/null
     git ls-files --others --exclude-standard 'docs/*.md' '*.md' 2>/dev/null

@@ -35,7 +35,11 @@ describe("listExtensions", () => {
     );
 
     expect(mm.usable).toBe(false);
-    expect(mm.reason).toContain("Polkadex snap");
+    // The snap is ChainSafe's "MetaMask Polkadot Snap", a third-party artifact
+    // at snaps.metamask.io/snap/npm/chainsafe/polkadot-snap. Its name is NOT
+    // ours and does not follow the chain rename - this assertion is a literal
+    // on purpose, because the string a user has to search for is fixed.
+    expect(mm.reason).toContain("Polkadot Snap");
     // Must not send someone off to reinstall MetaMask - that is not the fault.
     expect(mm.reason).not.toContain("Install MetaMask");
   });

@@ -5,6 +5,20 @@ import {
   groupByPayer,
   type BridgeCostInput,
 } from "./feeBreakdown";
+import { CHAIN } from "@/config/brand";
+
+/*
+ * These assertions read the chain's DISPLAY names from CHAIN rather than
+ * spelling them. They were written as literals ("Polkadex", "PDEX") and every
+ * one of them broke on the Aksum rename, which is four failures reporting one
+ * fact: the copy is allowed to change and the test was pinned to a wordmark.
+ *
+ * Deriving from the same constant the code uses could make a test vacuous, so
+ * these keep asserting the STRUCTURE that must hold - which sentence comes
+ * first, that two notes differ, that three distinct payer groups exist - and
+ * use CHAIN only for the noun inside it. A sentence that stops naming the chain
+ * at all still fails.
+ */
 
 /*
  * Ground truth: a first bridge has three costs in three different tokens paid
@@ -100,12 +114,12 @@ describe("bridgeCosts", () => {
     expect(withGas.gas.state).toBe("has-gas");
   });
 
-  it("SHOWS the PDEX line, with a different note, in each unmet case", () => {
+  it("SHOWS the native-token line, with a different note, in each unmet case", () => {
     const auto = bridgeCosts(input({ autoGasEnabled: true }));
     const manual = bridgeCosts(input({ autoGasEnabled: false }));
 
-    const autoLine = auto.lines.find((l) => l.token === "PDEX");
-    const manualLine = manual.lines.find((l) => l.token === "PDEX");
+    const autoLine = auto.lines.find((l) => l.token === CHAIN.nativeSymbol);
+    const manualLine = manual.lines.find((l) => l.token === CHAIN.nativeSymbol);
 
     expect(autoLine?.note).toContain("automatically");
     expect(manualLine?.note).toContain("do not hold any");
@@ -120,7 +134,9 @@ describe("gasExplanation - the sentence that decides whether someone gives up", 
 
   it("explains WHY before the remedy, and ends with nothing to do", () => {
     const msg = gasExplanation({ state: "will-auto-convert", needed: 1.5 }, "USDC")!;
-    expect(msg).toContain("Polkadex charges network fees in PDEX");
+    expect(msg).toContain(
+      `${CHAIN.name} charges network fees in ${CHAIN.nativeSymbol}`,
+    );
     expect(msg.toLowerCase()).toContain("nothing to do");
   });
 
@@ -167,7 +183,7 @@ describe("groupByPayer", () => {
     const headings = groups.map((g) => g.heading);
     expect(headings).toContain("Paid from your wallet");
     expect(headings).toContain("Taken from the amount");
-    expect(headings).toContain("Paid on Polkadex");
+    expect(headings).toContain(`Paid on ${CHAIN.name}`);
   });
 
   it("omits a group with no lines rather than showing an empty heading", () => {

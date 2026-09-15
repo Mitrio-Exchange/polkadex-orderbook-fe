@@ -51,7 +51,17 @@ cd "$(dirname "$0")/.."
 # the PNGs) without needing an extension list, so that is not a second allowlist
 # smuggled back in. Build output is already absent: dist/ is gitignored, and
 # --exclude-standard honours that.
-mapfile -t files < <(
+# PORTABILITY: read loop, NOT mapfile.
+#
+# macOS ships bash 3.2.57 and `mapfile` arrived in bash 4.0. On a Mac this
+# script did not "find nothing" - `mapfile` was not a command, the array was
+# never set, and `${#arr[@]}` under `set -u` then died with "unbound variable",
+# so the guard reported FAILURE on a clean tree. Three guards did this and the
+# CI/sandbox never caught it, because Linux bash is 5.x.
+files=()
+while IFS= read -r __line; do
+  [ -n "$__line" ] && files+=("$__line")
+done < <(
   {
     git ls-files 2>/dev/null
     git ls-files --others --exclude-standard 2>/dev/null

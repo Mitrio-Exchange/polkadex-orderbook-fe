@@ -24,7 +24,17 @@ cd "$(dirname "$0")/.."
 # Files allowed to reach for the EVM stack: the bridge feature and its config.
 ALLOWED='^src/(components/bridge/|pages/Bridge\.tsx|pages/Swap\.tsx|config/wagmi\.ts|config/walletAuthPolicy)'
 
-mapfile -t offenders < <(
+# PORTABILITY: read loop, NOT mapfile.
+#
+# macOS ships bash 3.2.57 and `mapfile` arrived in bash 4.0. On a Mac this
+# script did not "find nothing" - `mapfile` was not a command, the array was
+# never set, and `${#arr[@]}` under `set -u` then died with "unbound variable",
+# so the guard reported FAILURE on a clean tree. Three guards did this and the
+# CI/sandbox never caught it, because Linux bash is 5.x.
+offenders=()
+while IFS= read -r __line; do
+  [ -n "$__line" ] && offenders+=("$__line")
+done < <(
   grep -rln 'from "wagmi"\|from "@web3modal\|@wagmi/core\|@wagmi/connectors' src \
     --include=*.ts --include=*.tsx 2>/dev/null \
   | grep -vE "$ALLOWED" \

@@ -24,6 +24,10 @@ run() { # label command...
 }
 
 # Not skippable. A failed build costs minutes; a leaked key costs a rotation.
+# FIRST. If the guards themselves cannot run on this shell, every result
+# below is meaningless - and the way that failed was guards reporting FAILURE
+# on a clean tree, which is the confusing direction.
+run "bash32"   bash scripts/check-bash32.sh
 run "secrets"  bash scripts/check-secrets.sh
 run "network"  bash scripts/check-hardcoded-network.sh
 run "core"     bash scripts/check-core-purity.sh
