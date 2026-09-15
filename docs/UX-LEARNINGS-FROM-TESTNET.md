@@ -1691,6 +1691,45 @@ not extended to `src/`: the architecture documents describe modules that are
 planned and not yet built, and a guard that fails on an honest plan is a guard
 people learn to skip.
 
+### 10.8 A guard that only checks for the CURRENT name never notices the old one
+
+`check-brand-assets.sh` existed precisely because artwork rots: the favicon had
+survived two rebrands carrying a wordmark and palette from a dead brand. It
+asserted the images contain the current name and the current accent. Both
+assertions passed the entire time `brand/og.svg` read "Settles on Polkadex",
+months after the chain was renamed, because the card also says "Mitrio" and uses
+the right accent. Every positive check was satisfied. Nothing asked the negative
+question. The share card is the most public artefact in the repo and the last
+thing anyone thinks to open.
+
+**The rule: presence checks and absence checks catch different bugs, and a
+rename needs both.** "Contains the new name" catches a file nobody updated.
+"Contains no retired name" catches a file someone updated PARTLY, which is the
+more common and much quieter failure. Retired names have to be listed by hand,
+because by definition nothing in the codebase declares them any more; that is one
+line per rename and it is the cheapest guard there is.
+
+The same blind spot had a second, larger instance found in the same pass. The
+marketing site and the trading app were shipping **different logos** - the app's
+Depth M against a ring-and-ladder mark - in three files, for weeks. Right accent,
+right wordmark, wrong mark, every guard green, because no check compared the
+geometry to anything. Both repos carried a comment saying the mark files had to
+agree and admitting nothing verified it. A comment is not a guard. The fix reads
+the active mark's rects out of the single source and requires every derived asset
+in both repos to contain all of them.
+
+**A corollary about colour.** The site's ladder drew its bids in the functional
+"up" green, so green meant "brand" in the header and "price rose" in the widget
+below it. The rule that functional trading colours are never brand-recoloured was
+already written down; the inverse - brand never borrows the functional colours -
+was not, and is just as load-bearing.
+
+**And one about rasterising**, learned re-exporting the PNGs: the documented
+command used another tool's flag form, so it printed usage, rendered nothing, and
+left the stale PNG on disk with its old timestamp. Exit status and file existence
+both looked fine. Verify a generated asset by mtime and dimensions, and by
+looking at it.
+
 ---
 
 ## Priority order for Mitra Markets
