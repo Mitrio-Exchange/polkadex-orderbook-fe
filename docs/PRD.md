@@ -1,13 +1,13 @@
-# Mitra Markets - Product Requirements Document
+# Mitrio - Product Requirements Document
 
 v0.1 · 2026-08-06 · Owner: Ajeesh · Status: draft for execution starting 2026-08-07
 
 ## 1. What and why
 
-Mitra Markets (MM, domain **mitra.exchange**) is the consumer rebrand of the
-Mitra Markets orderbook frontend. It runs on the **same backend infrastructure as the
+Mitrio (MM, domain **mitrio.exchange**) is the consumer rebrand of the
+Mitrio orderbook frontend. It runs on the **same backend infrastructure as the
 Polkadex Orderbook Frontend (OFE)**: the Rust GraphQL server
-(orderbook-api-test.polkadex.ee), the Polkadex solochain, the Hyperbridge
+(orderbook-api-test.polkadex.ee), the Aksum Network solochain, the Hyperbridge
 cross-chain route, and the UDF datafeed gateway.
 
 The rebrand is not cosmetic. Its purpose is a **radical UX simplification**: a
@@ -123,7 +123,7 @@ before launch day; and because there is no public beta to absorb mistakes,
 the internal quality bar substitutes for it - every launch-blocking behaviour
 must be provable in the private environments of §8 before cutover.
 
-Stealth does NOT mean untested: the existing Polkadex *testnet backend* is
+Stealth does NOT mean untested: the existing Aksum Network *testnet backend* is
 used privately as the integration environment throughout the build. Stealth
 constrains who sees the product, not what it is tested against.
 
@@ -160,7 +160,7 @@ dependency beneath everything else. On top of it: the Rust GraphQL server +
 engine running for mainnet (today's deployment is testnet-only), Hyperbridge
 mainnet routes with HFT contracts deployed per chain per token, relayers, and
 mainnet trading pairs registered. Owner: Tejas/Harsh. Consequence for MM: ALL
-integration testing happens against the **current Polkadex testnet nodes**
+integration testing happens against the **current Aksum Network testnet nodes**
 for the entire build - the frontend must be strictly environment-agnostic
 (registry + env only, zero testnet assumptions in code), so that mainnet
 cutover is configuration, not surgery. The S2 dress rehearsal can only begin
@@ -181,5 +181,5 @@ only.
 S2 (mainnet dress rehearsal): same build pointed at the mainnet backend
 behind access gating; real-money smoke tests with small amounts by the team;
 compliance gate live; D-5/D-6 checklists signed off.
-S3 (launch): DNS cutover to mitra.exchange, access gate removed. Gates: D-1,
+S3 (launch): DNS cutover to mitrio.exchange, access gate removed. Gates: D-1,
 D-2, D-5, D-6 resolved + security review of proxy-key handling.

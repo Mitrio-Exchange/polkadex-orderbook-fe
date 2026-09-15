@@ -38,7 +38,7 @@ bundle: **user steps 7 → 3, signatures 4+ → 1, balances shown 2 → 1.**
 Adopted as the spine of the walk-through, because a tour should teach the model
 the product is actually built around.
 
-### 2. Plain-language activity, grouped by day - from `Mitra Markets App`
+### 2. Plain-language activity, grouped by day - from `Mitrio App`
 
 > "Bought 200 PDEX" · Today, 2:32 PM · -$569.40
 > "Added money" · Today, 11:04 AM · +$500.00
@@ -48,12 +48,12 @@ Beats `Polkadex Orderbook`'s type-filtered table (`All / Deposits / Withdrawals
 / Swaps / Trades` with Type and Status columns). A person asks "what did I do",
 not "show me records of type withdrawal".
 
-**But take Polkadex's status vocabulary.** Mitra's rows are all hardcoded
+**But take Polkadex's status vocabulary.** Mitrio's rows are all hardcoded
 `✓ Done`; it models no pending state at all. Bridging takes minutes, so
 `Processing` has to exist or the UI will lie during exactly the wait that makes
 people anxious.
 
-### 3. "Your money" over "Account balance" - from `Mitra Markets App`
+### 3. "Your money" over "Account balance" - from `Mitrio App`
 
 One number, personal framing, `"What you own"` rather than `"Your assets"`.
 
@@ -63,7 +63,7 @@ percent; on a small balance a dollar change means nothing without one.
 ### 4. "Explore trading" - from `Polkadex Orderbook`, and it is the best idea in the bundle
 
 Polkadex's connect flow ends with **two** exits: `"Deposit funds"` and
-`"Explore trading"`. Mitra's ends with `"Later"` and `"Add money"`.
+`"Explore trading"`. Mitrio's ends with `"Later"` and `"Add money"`.
 
 A person who has just connected a wallet to an exchange they have never used is
 not necessarily ready to send it money. "Explore trading" lets them look around
@@ -72,7 +72,7 @@ first. `"Later"` does the same thing while sounding like a failure.
 Adopted, and the walk-through must be usable in this state - a tour that demands
 a funded balance to make sense is a tour nobody finishes.
 
-### 5. Bottom sheets and back affordances - from `Mitra Markets App Mobile`
+### 5. Bottom sheets and back affordances - from `Mitrio App Mobile`
 
 The mobile file is more evolved than its desktop sibling in two ways worth
 copying **to desktop**:
@@ -82,13 +82,13 @@ copying **to desktop**:
 - **Real back navigation** on pushed screens (`‹ Add money`). On desktop those
   same screens are dead ends reachable only from a header button.
 
-### 6. Wallet rows that say `Detected` / `Not installed` - from `Mitra Markets App`
+### 6. Wallet rows that say `Detected` / `Not installed` - from `Mitrio App`
 
 Polkadex's wallet list shows generic subtitles ("Browser extension"). Mitra
 shows live status per row. The failure this prevents is a person clicking a
 wallet they do not have and getting nothing.
 
-### 7. The optional trading PIN - from `Mitra Markets App`
+### 7. The optional trading PIN - from `Mitrio App`
 
 > "Optional and off by default - trades normally confirm instantly. Turn it on
 > and you'll enter a 5-digit PIN each time you place an order, for extra

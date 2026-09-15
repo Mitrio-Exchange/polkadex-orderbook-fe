@@ -1633,6 +1633,64 @@ Several of these were verified by reproducing the exact reported input - Suresh'
 predicate in isolation. A validator being right proves nothing if the form does
 not use it.
 
+### 10.6 A guard that selects files by path allowlist goes stale silently
+
+`check-dashes.sh` picked its inputs with the globs
+`src/* docs/* scripts/* *.md *.html`. It reported OK for weeks while
+`vite.config.ts` carried four em dashes and `.npmrc` carried a fifth, because no
+root-level file in any other extension was ever in scope. The guard was not
+wrong about the files it read. It was wrong about which files existed.
+
+This is the second hole of this shape in the same script. The first was
+tracked-only selection, blind to a brand-new file, and was fixed by adding
+`git ls-files --others`. That fix made the guard honest about *which files git
+knows*; it left it dishonest about *which paths we thought to name*. The second
+is worse, because a path allowlist decays on its own: every new top-level file
+or directory is silently out of scope from the moment it is created, and nothing
+in the output distinguishes "scanned and clean" from "never looked".
+
+**The rule: a guard enumerates what it SKIPS, never what it covers.** Selection
+is every file git knows about, minus a list of stated exemptions, each with the
+reason written next to it. Binary files are dropped with `grep -I` rather than
+an extension allowlist, or the allowlist walks straight back in through the
+side door.
+
+**And the corollary that actually catches it: a guard you have not watched fail
+is not a guard, it is a message that says OK.** Both holes here were found the
+same way, by planting the thing it hunts in a file it was not looking at. That
+probe belongs in the same session as any change to a guard's file selection -
+extending the globs and re-running to a green OK would have proved nothing at
+all, since green was the bug. Same rule as 10.5, applied to the tooling instead
+of the code.
+
+### 10.7 A rename sweep does not know a filename from a brand name
+
+Renaming the product to Mitrio rewrote `design/Mitra Markets Brand Guide.dc.html`
+to the new name inside two architecture documents. The export on disk never
+moved, so both documents pointed at a file that did not exist, and nothing
+noticed: markdown does not resolve paths, so a dead link in prose costs nothing
+until the one person who needs that artefact goes to open it - which is exactly
+the moment they are least able to guess what it used to be called.
+
+The sweep had already been taught to protect three categories that look like
+brand names and are not: the prototype proper nouns, the `~/Projects/...`
+directories, and the wire values (`*.polkadex.ee`, `POLKADEX_*`, the `PDEX`
+asset id). It missed the fourth, which is the same shape as the second: **a
+filename is a path even when it reads like prose, and one written with spaces
+inside a sentence does not look like a path at all.**
+
+**The rule: before renaming any proper noun in a document, ask whether it is
+also a path, and if it is, confirm the thing on disk moved too.** Artefacts
+under `design/` keep the name they were handed over under, for the same reason
+the dash guard skips that directory - they are a record of what was delivered,
+not prose we author.
+
+The durable half of the fix is `scripts/check-doc-paths.sh`, which asserts every
+`design/` and `deploy/` path mentioned in the docs resolves. It is deliberately
+not extended to `src/`: the architecture documents describe modules that are
+planned and not yet built, and a guard that fails on an honest plan is a guard
+people learn to skip.
+
 ---
 
 ## Priority order for Mitra Markets

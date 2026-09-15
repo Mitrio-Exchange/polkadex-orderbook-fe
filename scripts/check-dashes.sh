@@ -35,14 +35,31 @@ cd "$(dirname "$0")/.."
 # planting a dash in one and watching it pass. The same hole existed in
 # check-brand.sh and was found the same way. A file git would happily add is a
 # file about to ship, so it gets checked now rather than one commit later.
+#
+# SECOND HOLE, SAME SHAPE, FOUND 2026-09-14. The globs were
+# 'src/* docs/* scripts/* *.md *.html' - an ALLOWLIST OF PATHS. Root-level files
+# carrying prose were therefore never scanned at all: vite.config.ts held four em
+# dashes in its comments and this script reported OK. The first hole was about
+# WHICH FILES GIT KNOWS. This one was about WHICH PATHS WE THOUGHT TO NAME, and
+# that is the worse of the two, because a path allowlist goes quietly stale every
+# time the repo grows a directory and nothing tells you.
+#
+# So the selection is now an EXCLUDE LIST, not an include list. Everything git
+# knows about is scanned unless there is a stated reason not to, which means a
+# new directory is covered on the day it appears rather than the day someone
+# remembers this file. `grep -I` drops binary files (the screenshots, the fonts,
+# the PNGs) without needing an extension list, so that is not a second allowlist
+# smuggled back in. Build output is already absent: dist/ is gitignored, and
+# --exclude-standard honours that.
 mapfile -t files < <(
   {
-    git ls-files 'src/*' 'docs/*' 'scripts/*' '*.md' '*.html' 2>/dev/null
-    git ls-files --others --exclude-standard 'src/*' 'docs/*' 'scripts/*' '*.md' '*.html' 2>/dev/null
+    git ls-files 2>/dev/null
+    git ls-files --others --exclude-standard 2>/dev/null
   } \
     | grep -v '^design/' \
     | grep -v '^docs/UX-LEARNINGS-FROM-TESTNET\.md$' \
     | grep -v '^docs/FUNDS-UX-PROPOSAL\.md$' \
+    | grep -v '^yarn\.lock$' \
     | sort -u \
     || true
 )
@@ -65,7 +82,7 @@ fi
 # anywhere in this file, so it passes its own check honestly.
 pattern=$(printf '\xe2\x80\x94|\xe2\x80\x93')
 
-hits=$(grep -nE "$pattern" ${files[@]+"${files[@]}"} 2>/dev/null || true)
+hits=$(grep -I -nE "$pattern" ${files[@]+"${files[@]}"} 2>/dev/null || true)
 
 if [ -n "$hits" ]; then
   echo "check-dashes: FAIL - em or en dashes found. Use a plain hyphen."

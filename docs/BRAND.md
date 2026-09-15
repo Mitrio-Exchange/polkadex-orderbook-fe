@@ -1,6 +1,6 @@
 # Brand
 
-Third name for this product. DexiFi, then Mitra Markets, now the current one.
+Third name for this product. DexiFi, then Mitrio, now the current one.
 Every value below is either in `src/config/brand.ts` or `src/index.css`; nothing
 here is decoration you can safely ignore, and nothing here should be retyped into
 a component.
@@ -112,6 +112,25 @@ the accent; the wordmark stays in `--text`.
 
 ## What is not brand
 
-`Polkadex` and `PDEX` are facts about where this exchange settles. They live in
-`CHAIN`, deliberately apart, so a rebrand cannot rewrite a chain name and a chain
-migration cannot rewrite the product name. A test asserts they stay separate.
+The settlement chain is a fact about where this exchange settles, not a brand.
+It lives in `CHAIN`, deliberately apart, so a rebrand cannot rewrite a chain name
+and a chain rename cannot rewrite the product name. A test asserts they stay
+separable.
+
+`CHAIN` carries three fields, and the last two are not interchangeable:
+
+| field | meaning |
+|---|---|
+| `name` | the chain, as shown: **Aksum Network** |
+| `nativeSymbol` | the token, **as shown**: `AKSUM` |
+| `nativeAssetId` | the token, **as transmitted**: `PDEX` |
+
+Polkadex is being renamed to Aksum Network and the front end is going first. The
+runtime and the off-chain engine still identify the native token by the old id,
+and market names are still `PDEXUSDT`. So the app displays one string and sends
+another, via `src/lib/chain/displaySymbol.ts`, which maps **one way only** and
+exports no inverse - if there is nothing to call, nothing can send a display
+string to the chain.
+
+When the runtime catches up, set `nativeAssetId` equal to `nativeSymbol`. A test
+fails that day to say the mapping is now an identity and should be deleted.

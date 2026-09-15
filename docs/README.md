@@ -1,6 +1,6 @@
 # MM documentation
 
-Codename **MM**. The product name is provisional (DexiFi, then Mitra Markets)
+Codename **MM**. The product name is provisional (DexiFi, then Mitrio)
 and lives in exactly one file, `src/config/brand.ts`. Documents here use "MM"
 so a rebrand does not invalidate them.
 
@@ -86,3 +86,43 @@ a broken feature rather than a config problem.
 `README.md` and `GETTING_STARTED.md` have been rewritten for MM.
 `CLOUDFLARE_DEPLOY.md` is deleted: MM deploys to a VPS (AD-14), and a second,
 wrong deploy document is worse than none.
+
+## Naming in these documents
+
+Two renames are in flight and the documents here do not all say the same thing,
+on purpose.
+
+**Current-state documents** describe how the system is now, and carry the current
+names: the product, and **Aksum Network** for the settlement chain.
+
+**Records keep their original wording.** `BACKLOG.md`, `DECISIONS.md`,
+`QUESTIONS-FOR-TEJAS.md`, the sprint logs and the synced handover documents say
+what was decided, asked and observed at the time. Rewriting a decision from
+August so it uses September's names would falsify the record, and the questions
+put to Tejas were asked in the words that are written there.
+
+**Four kinds of reference are NOT the brand or the chain and never change:**
+
+- `Polkadex Orderbook` in `UX-PATTERNS.md` is the name of a design prototype
+  being compared against. It is a proper noun for an artifact.
+- `~/Projects/Polkadex/...` are real directory paths.
+- `*.polkadex.ee` hostnames, the `POLKADEX_*` env keys, `SUBSTRATE-PDEX` and the
+  `PDEX` asset id are wire values. They move when DNS and the runtime move, not
+  when the brand does. `.env.example` says so at the point of use.
+- **Filenames under `design/`** keep the name they were exported under:
+  `design/Mitra Markets Brand Guide.dc.html`, `design/DexiFi Trade.dc.html`,
+  `design/Polkadex Orderbook.dc.html`. These are the artefacts as handed over,
+  and `check-dashes.sh` skips the whole directory for the same reason.
+
+That last one has already been got wrong once. A brand sweep rewrote the brand
+guide's filename to the new product name in two architecture documents, while
+the export on disk kept the old one. Nothing resolves a path written in prose,
+so both documents silently pointed at a file that does not exist and every
+check still passed. **Before renaming a proper noun in these docs, ask whether
+it is also a path** - and if it is, check that the thing on disk moved too.
+`scripts/check-doc-paths.sh` now enforces this, which is why the broken path is
+described above rather than quoted: the guard would flag the example.
+
+The app displays the new names through `CHAIN` in `src/config/brand.ts` while
+continuing to transmit the old identifiers. `docs/BRAND.md` has the detail.
+

@@ -1,4 +1,4 @@
-# Mitra Markets - Low-Level Architecture
+# Mitrio - Low-Level Architecture
 
 v0.1 · 2026-08-06 · implementation companion to ARCHITECTURE-HL.md.
 File paths cite today's tree; "OFE" = `../Orderbook-Frontend`.
@@ -122,11 +122,13 @@ your funds" not "trading account withdrawal"); logic identical.
 
 ## 4. UI kit and branding
 
-- `src/ui` is 1 file today; build the Mitra kit as tokens-first:
-  `tokens.css` (from `design/Mitra Markets Brand Guide.dc.html`, re-colored for
-  Mitra), then ~15 primitives (Button, Card, Input, Segmented, Tabs, Modal,
-  Toast via sonner, Table, Stat, Skeleton, EmptyState...). Functional trading
-  colors (`--up`/`--down`) are never brand-recolored.
+- `src/ui` is 1 file today; build the Mitrio kit as tokens-first:
+  `tokens.css`, re-colored for Mitrio, derived from
+  `design/Mitra Markets Brand Guide.dc.html` (the export keeps its handover
+  filename - see README, "Naming in these documents"). Then ~15 primitives
+  (Button, Card, Input, Segmented, Tabs, Modal, Toast via sonner, Table, Stat,
+  Skeleton, EmptyState...). Functional trading colors (`--up`/`--down`) are
+  never brand-recolored.
 - Every empty state uses the three-reason contract from OFE
   (`empty | disconnected | failed`) - port `listState.ts` + tests.
 - Number rendering: ONLY through `@orderbook/format`'s `formatDisplay`
@@ -154,8 +156,12 @@ your funds" not "trading account withdrawal"); logic identical.
   chain selector read the registry; adding a Hyperbridge chain = adding a
   JSON block. Per-chain RPC lists follow the settled failover policy (free
   endpoints first, keyed last, `retryCount: 1` when >1 endpoint).
-- `wrangler.toml` recreated: workers route for staging.mitra.exchange, SPA
-  fallback to index.html, immutable asset caching.
+- `deploy/nginx.conf.example`: a 443 server block for `mitrio.exchange` plus a
+  80-to-443 redirect, `try_files $uri $uri/ /index.html` for the SPA fallback,
+  `Cache-Control: no-store, must-revalidate` on `index.html`, and
+  `public, immutable` + `expires 1y` on `/assets/`. Staging is the same block
+  with the host swapped. Superseded the planned `wrangler.toml` when AD-14
+  moved the deploy target to a VPS.
 
 ## 6. Testing layout
 

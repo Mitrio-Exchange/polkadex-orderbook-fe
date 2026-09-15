@@ -37,12 +37,14 @@ PATTERN='Mitrio|mitrio\.exchange|DexiFi|dexifi|Mitra Markets|mitra\.exchange'
 #   index.html      - static shell; Vite cannot read TS at transform time, so
 #                     the title here is generic and set at runtime (see main.tsx)
 #   package.json    - npm identity, not user-facing copy
-#   wrangler.jsonc  - deploy target name, not user-facing copy
 #   docs/, design/  - prose about the product, which is meant to say the name
+#
+# wrangler.jsonc was excluded here as a deploy-target name. AD-14 deleted the
+# file; the exemption is gone with it. An exemption for a path nobody recognises
+# is how a real leak gets waved through, so exclusions die with what they excuse.
 EXCLUDES=(
   ":(exclude)$BRAND_FILE"
   ":(exclude)package.json"
-  ":(exclude)wrangler.jsonc"
   ":(exclude)docs/*"
   ":(exclude)design/*"
   ":(exclude)scripts/check-brand.sh"

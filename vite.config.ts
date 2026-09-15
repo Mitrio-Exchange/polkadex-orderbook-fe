@@ -32,10 +32,10 @@ const cjsPins = FORCE_CJS.map((name) => ({
 }));
 
 // The real backend logic from @orderbook/core is vendored into this app at src/core
-// (and @orderbook/format at src/format), so the app is fully self-contained — it has
+// (and @orderbook/format at src/format), so the app is fully self-contained - it has
 // NO dependency on the sibling Polkadex-Orderbook-Frontend repo and builds/deploys
-// standalone (e.g. on Cloudflare Workers CI). To pull upstream changes, re-copy those
-// two folders from packages/core/src and packages/format/src.
+// standalone from a clean checkout on any CI box. To pull upstream changes, re-copy
+// those two folders from packages/core/src and packages/format/src.
 const CORE = path.resolve(__dirname, "src/core");
 const FORMAT = path.resolve(__dirname, "src/format");
 
@@ -83,8 +83,8 @@ export default defineConfig(({ mode }) => {
         { find: "next/navigation", replacement: path.resolve(__dirname, "src/shims/next-navigation.tsx") },
         // Pin broken-ESM @aksumite packages to their CJS build (see FORCE_CJS above).
         ...cjsPins,
-        // Vendored core/format. Directory aliases (not index.ts) so EVERY subpath —
-        // e.g. @orderbook/core/utils/orderbookService, @orderbook/core/API — resolves
+        // Vendored core/format. Directory aliases (not index.ts) so EVERY subpath -
+        // e.g. @orderbook/core/utils/orderbookService, @orderbook/core/API - resolves
         // to the right source file via Vite's index/extension resolution.
         { find: "@orderbook/core", replacement: CORE },
         { find: "@orderbook/format", replacement: FORMAT },
@@ -121,7 +121,7 @@ export default defineConfig(({ mode }) => {
         "@aksumite/chain-api", "@aksumite/react-providers",
         "@aksumite/local-wallets", "@aksumite/utils", "@aksumite/numericals",
         "@aksumite/blockchain-api",
-        // assets ships no root entry — only pre-bundle the subpath core actually uses.
+        // assets ships no root entry - only pre-bundle the subpath core actually uses.
         "@polkadot-cloud/assets/extensions",
         "bignumber.js", "lodash", "date-fns", "file-saver", "formik", "yup",
         "styled-components", "styled-system", "@tanstack/react-query", "react-i18next",

@@ -70,9 +70,14 @@ export const BRIDGE_CHAINS: Record<string, BridgeChainConfig> = {
 
   polkadex: {
     id: "polkadex",
-    name: "Polkadex Testnet",
+    /*
+      DISPLAY ONLY - rendered in ChainBox and the gas note. The id below, the
+      state machine, the consensus id and the RPC host are all wire values and
+      do not move until the runtime and DNS do.
+    */
+    name: "Aksum Network Testnet",
     type: "Substrate",
-    logo: "Polkadex",
+    logo: "Polkadex", // asset key, not a label - see the logo map
     stateMachineId:
       import.meta.env.VITE_POLKADEX_STATE_MACHINE ?? "SUBSTRATE-PDEX",
     wsUrl:
@@ -85,7 +90,7 @@ export const BRIDGE_CHAINS: Record<string, BridgeChainConfig> = {
 };
 
 // ─── Token definitions ────────────────────────────────────────────────────────
-// Single source of truth for all Sepolia ↔ Polkadex bridgeable tokens.
+// Single source of truth for all Sepolia to Aksum Network bridgeable tokens.
 // When the backend API is ready, replace this array with the API response -
 // the shape of each entry must match BridgeTokenConfig.
 export const SEPOLIA_PDEX_TOKENS: BridgeTokenConfig[] = [

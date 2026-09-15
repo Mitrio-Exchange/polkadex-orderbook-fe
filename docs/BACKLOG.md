@@ -16,9 +16,12 @@ the integration lab throughout.
 - **E0-S1** Re-initialise git (rename detached it), first commit of current
   tree, push to renamed remote. - S
   AC: `git log` works; remote matches the renamed repo.
-- **E0-S2** Recreate `wrangler.toml` (missing; deploy script dangles): staging
-  route, SPA fallback, asset caching. - S
-  AC: `yarn deploy` publishes to a workers.dev URL.
+- **E0-S2** ~~Recreate `wrangler.toml`~~ **DROPPED 2026-08-07 by AD-14.** MM
+  deploys to a VPS, so the Workers config, the `deploy` script and `cf:dev` are
+  all gone. The two behaviours this story existed to guarantee did not go with
+  them - they moved to `deploy/nginx.conf.example` (SPA fallback, and the
+  `index.html` no-store / hashed-asset immutable split). Do not resurrect this
+  as written; a second deploy path is the thing AD-14 was avoiding.
 - **E0-S3** Test harness: jest (core/format) + vitest (lib/features) + `tsc`
   in one `yarn test`; CI script. - M
   AC: all three run green locally on a clean checkout.

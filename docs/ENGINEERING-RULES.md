@@ -71,7 +71,7 @@ Endpoints, chain ids, state-machine ids and contract addresses live in the env
 layer and the bridge registry. Never in a component, never as a default in a
 helper.
 
-*Why:* MM is built against the Polkadex testnet and launches on mainnet, and
+*Why:* MM is built against the Aksum Network testnet and launches on mainnet, and
 the mainnet runtime upgrade is outside our control. The cutover must be a
 config change, not surgery.
 
@@ -95,8 +95,8 @@ from untracked-unignored (move or ignore, no rotation).
 
 Import from `src/config/brand.ts`.
 
-*Why:* the name has been DexiFi and Mitra Markets and is still provisional.
-Note that "Polkadex" is the settlement chain, a fact rather than a brand, and
+*Why:* the name has been DexiFi and Mitrio and is still provisional.
+Note that the settlement chain is a fact rather than a brand, and
 lives separately in `CHAIN` so a rebrand cannot rename a blockchain.
 
 *Enforced by:* `scripts/check-brand.sh`.

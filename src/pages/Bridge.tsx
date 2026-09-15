@@ -262,7 +262,7 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
           <BridgeFees
             amount={amt}
             assetTicker={display(token.ticker)}
-            sourceNativeTicker={sourceChain.nativeCurrency.symbol}
+            sourceNativeTicker={display(sourceChain.nativeCurrency.symbol)}
             relayerFeeRate={relayerRate}
             minPdexForGas={AUTOSWAP_PDEX}
             pdexBalance={pdexBalance}

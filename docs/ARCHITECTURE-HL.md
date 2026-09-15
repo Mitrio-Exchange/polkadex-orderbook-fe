@@ -1,4 +1,4 @@
-# Mitra Markets - High-Level Architecture
+# Mitrio - High-Level Architecture
 
 v0.1 · 2026-08-06 · companion to PRD.md and ARCHITECTURE-LL.md
 
@@ -12,8 +12,8 @@ v0.1 · 2026-08-06 · companion to PRD.md and ARCHITECTURE-LL.md
   │ (hestia) │  ws+http │  │    server     │   │  DynamoDB tables  │  │
   └──────────┘          │  └───────────────┘   └───────────────────┘  │
   ┌──────────┐          │  ┌───────────────┐   ┌───────────────────┐  │
-  │  MITRA   │─GraphQL──┼─▶│ same server   │   │ Polkadex solochain│  │
-  │ MARKETS  │──wss─────┼──┼───────────────┼──▶│ (ocex, assets,    │  │
+  │  MITRIO  │─GraphQL──┼─▶│ same server   │   │ Aksum solochain   │  │
+  │          │──wss─────┼──┼───────────────┼──▶│ (ocex, assets,    │  │
   │ (this    │          │  └───────────────┘   │  pallet-hyperbridge)│ │
   │  repo)   │─UDF──────┼─▶ datafeed.polkadex.ee (candles)          │  │
   └──────────┘          │     Hyperbridge (ISMP) ⇄ Sepolia/EVM +    │  │
@@ -39,10 +39,11 @@ token pairs listed. The chain/route/token set is a config registry, not code
 ## 2. The five governing decisions
 
 ### AD-1 Keep the Vite SPA; do not port to Next.js
-MM is a Vite + React 18 + react-router SPA deployed to Cloudflare Workers. It
-has no SSR need (a trading app is auth-gated and data-live; SEO applies only to
-the landing page). Porting to Next.js would buy consistency with OFE at the
-cost of weeks, and OFE's Next-specific scars (build-time env baking, PWA
+MM is a Vite + React 18 + react-router SPA, built to static files and served by
+nginx on a VPS (AD-14). It has no SSR need (a trading app is auth-gated and
+data-live; SEO applies only to the landing page). Porting to Next.js would buy
+consistency with OFE at the cost of weeks, and OFE's Next-specific scars
+(build-time env baking, PWA
 fallback quirks) are problems MM simply doesn't have. The landing page can be
 pre-rendered by Vite at build time if SEO demands it.
 
@@ -105,8 +106,8 @@ src/
                     registration, gas seed) with resumable state machine
   features/    ← page-level flows: connect, simple-trade, pro-terminal,
                  add-money, activity, advanced
-  ui/          ← Mitra component kit (tokens from design/Mitra Markets Brand Guide,
-                 re-skinned to Mitra brand)
+  ui/          ← Mitrio component kit (tokens from the design-package brand
+                 guide, re-skinned to the Mitrio palette)
   pages/       ← thin route shells only
   config/      ← env access in ONE module; Vite define allowlist
 ```
@@ -114,15 +115,18 @@ src/
 ## 4. Environments and deployment
 
 - **Dev**: `vite dev` against testnet backend; faucet enabled.
-- **Staging**: Cloudflare Workers, `staging.mitra.exchange`, testnet backend,
+- **Staging**: VPS + nginx, `staging.mitrio.exchange`, testnet backend,
   Sentry env `mm-staging`.
-- **Prod**: `mitra.exchange`, mainnet backend (post R3 gate), Sentry `mm-prod`.
+- **Prod**: `mitrio.exchange`, mainnet backend (post R3 gate), Sentry `mm-prod`.
 - Env conventions ported from OFE (NFR-3): reference env file outside the
   repo, keyed RPC URLs only there, free-first failover order, a credential
   scan in the build script, and an env-key completeness check against the
   Vite define allowlist (the SPA analogue of the Dockerfile-ARG guard).
-- Wrangler config is currently **missing** from the repo and must be
-  recreated (deploy script references it; see backlog E1-S3).
+- Deploy is `yarn build` plus an nginx vhost; `deploy/nginx.conf.example`
+  carries the two settings that fail like app bugs (the SPA fallback, and
+  `no-store` on `index.html` against long-cached hashed assets). There is no
+  wrangler config and no `yarn deploy`: AD-14 removed that path rather than
+  leave a second, wrong one in the repo.
 
 ## 5. Security posture
 
@@ -131,8 +135,8 @@ src/
   encrypted Drive backup. Its scope is trade-signing only, until/unless D-1
   widens it - any widening requires explicit security review (R3 gate).
 - Proxy revocation is a first-class Advanced action.
-- WalletConnect/Reown project domains must include mitra.exchange (OFE's CSP
-  lesson); Google RPC key referrer allowlist gains `https://*.mitra.exchange/*`
+- WalletConnect/Reown project domains must include mitrio.exchange (OFE's CSP
+  lesson); Google RPC key referrer allowlist gains `https://*.mitrio.exchange/*`
   when the domain goes live.
 - Compliance gate (excluded jurisdictions) before any mainnet exposure.
 

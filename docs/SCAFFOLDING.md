@@ -1,4 +1,4 @@
-# Mitra Markets - Scaffolding Handoff
+# Mitrio - Scaffolding Handoff
 
 2026-08-06. For the implementing model/developer. Read WITH: PRD.md,
 ARCHITECTURE-HL.md, ARCHITECTURE-LL.md, BACKLOG.md. This file says what is
@@ -72,7 +72,8 @@ Full list: run tsc. Clusters, in order:
 ## 4. Work queue B - scaffolding to build (specs in ARCHITECTURE-LL)
 
 In dependency order:
-1. E0-S2 `wrangler.toml` (missing; `yarn deploy` dangles).
+1. ~~E0-S2 `wrangler.toml`~~ - dropped by AD-14. The deploy is `yarn build`
+   plus `deploy/nginx.conf.example`; nothing to scaffold here.
 2. E0-S3 test harness: jest for src/core+src/format (copy OFE's plain-JS
    jest.config pattern - a .ts config needs ts-node, known trap), vitest for
    src/lib+src/features; one `yarn test`.
