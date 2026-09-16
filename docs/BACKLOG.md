@@ -301,8 +301,15 @@ layer, so almost everything is present and unreachable.
   it, and the copy names the real exit - arrive holding PDEX.
 
 - **E12-S7** Notifications centre. - M
-- **E12-S8** Funding-to-trading transfer + ready-to-claim withdrawals. - M
-- **E12-S9** Limit orders (MM has Market only). - M
+- **E12-S8** 🟡 PARTIAL 2026-09-15. Both halves now exist but neither has run
+  against a chain. The transfer form ships with a real quoted fee (E17-S13) and
+  ready-to-claim ships as `ReadyToClaim` in Activity (E5-S6). What remains is
+  the walkthrough: `docs/E1-S4-WALKTHROUGH.md` sections 4 and 5.
+- **E12-S9** ✅ ALREADY DONE, claim was stale. Verified 2026-09-15: `Trade.tsx`
+  has a LIMIT/MARKET toggle and LIMIT is the DEFAULT. The Pro form has a price
+  field gated on `type === "LIMIT"`. The backlog said "MM has Market only",
+  which was true of the simple view only - that one is market-by-design and
+  says so.
 - **E12-S10** Order-book click-to-fill, and move-and-trade auto top-up. - M
 - **E12-S11** CSV export on history tabs. - S
 - **E12-S12** Favourites that persist (MM's star is read-only). - S
@@ -678,7 +685,17 @@ sessions and can name an account this browser has never held.
 
 ### Still open from this batch
 
-- **E12-S1** cancel ALL: `useCancelAllOrders` has no caller. Single cancel ships.
+- **E12-S1** ✅ DONE 2026-09-15. cancel ALL now has a caller.
+  `CancelAllOrdersButton` sits in the Trade open-orders panel, behind the same
+  signing gate as single cancel and behind a confirmation that names the count
+  and the market.
+
+  **Scope was the risk, not the cancelling.** `useCancelAllOrders` takes
+  `{ market }` - it is per-market, not global. A control labelled "Cancel all"
+  beside a list showing several markets would cancel a subset and report
+  success, leaving the user believing they are flat. `src/lib/orders/cancelAll.ts`
+  computes what one call would really do and returns `ambiguous` when no single
+  market is in view, which is why Activity does NOT get this button.
 - **E14-S5** the `"latest"` keyring range - P2, unchanged.
 - **E14-S1** replay masking - P1, unchanged and now more pressing, since the
   unlock modal puts a password field on screen during exactly the sessions

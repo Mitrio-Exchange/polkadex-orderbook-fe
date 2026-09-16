@@ -18,6 +18,7 @@ import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "@/lib/
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useIsConnected } from "@/lib/account/useIsConnected";
+import { CancelAllOrdersButton } from "@/components/trading/CancelAllOrdersButton";
 
 export function Trade() {
   const { id = "PDEXUSDT" } = useParams();
@@ -523,7 +524,7 @@ function OrdersPanel({ market }: { market: any }) {
 
   return (
     <Card className="flex flex-col min-h-[160px]">
-      <div className="px-3 py-2 border-b border-border">
+      <div className="px-3 py-2 border-b border-border flex items-center justify-between gap-3">
         <Tabs
           value={tab}
           onChange={setTab}
@@ -532,6 +533,29 @@ function OrdersPanel({ market }: { market: any }) {
             { value: "balances", label: "Balances" },
           ]}
         />
+        {/*
+          Cancel-all lives here because THIS screen has exactly one market in
+          view, which is the only context in which one call can honestly claim
+          to cancel everything shown. It renders nothing when there is nothing
+          to cancel, so the panel header is unchanged in the common case.
+
+          Activity deliberately does NOT get this control: it lists every
+          market, and `cancelAllScope` returns `ambiguous` there rather than
+          cancelling whichever market happened to be first.
+        */}
+        {tab === "open" && (
+          <CancelAllOrdersButton
+            orders={(openOrders || []).map((o: any) => ({
+              orderId: o.orderId ?? o.id,
+              // The market is an OBJECT here, not a string - passing it straight
+              // through is what left single-cancel permanently disabled once.
+              market: marketId(o.market) ?? market?.id,
+              status: o.status,
+            }))}
+            market={market?.id ?? null}
+            marketLabel={market?.name}
+          />
+        )}
       </div>
       <div className="flex-1 overflow-auto">
         {tab === "open" && (
