@@ -330,8 +330,9 @@ layer, so almost everything is present and unreachable.
   because the alternative is trusting that every negative-looking string is
   really a number. If a finance user reports totals not summing, that is why.
 
-  Deposits and Withdrawals do not have it yet - their row shape differs and
-  Withdrawals now carries the claim panel, so it wants its own pass.
+  Deposits and Withdrawals now have it too. They share `TxList`, so they share
+  one export; the filename label is passed in rather than derived, so the two
+  tabs cannot produce identically-named downloads.
 - **E12-S12** ✅ DONE 2026-09-15. The star toggles and persists.
 
   The mechanism already existed in core - `onUserFavoriteMarketPush` toggles
@@ -352,7 +353,15 @@ layer, so almost everything is present and unreachable.
   string, `.includes()` matched substrings, and the toggle then spread it into
   one entry per character and wrote that back. `parseFavourites` returns [] for
   both, with 19 assertions.
-- **E12-S13** Rewards claim (`useClaimReward` has no caller). - M
+- **E12-S13** ⛔ BLOCKED on the feature, not on the UI. Verified 2026-09-15:
+  `useClaimReward` still has no caller, and it should not get one yet.
+  `ENABLE_LMP` is `false` in every config, and `Rewards.tsx` already does the
+  right thing under learnings 5.8 row one - it SHOWS the page with a "Coming
+  soon" badge rather than hiding it, so the feature is anticipatable.
+
+  Building a claim button against a disabled feature means shipping a control
+  nobody can exercise and I cannot test. Reopen when LMP is turned on; the story
+  is then small.
 - **E12-S14** Legal pages, maintenance mode, geoblock page. - M
 
 **Explicitly NOT pursued** (reasons in the parity matrix): marketing landing

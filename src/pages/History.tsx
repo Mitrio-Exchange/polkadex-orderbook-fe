@@ -216,7 +216,7 @@ function Deposits() {
     />
   );
   if (state) return state;
-  return <TxList items={deposits} />;
+  return <TxList items={deposits} label="deposits" />;
 }
 function Withdrawals() {
   const connected = useIsConnected();
@@ -247,14 +247,33 @@ function Withdrawals() {
         invisible in the first place.
       */}
       <ReadyToClaim withdrawals={allWithdrawals} />
-      <TxList items={allWithdrawals} />
+      <TxList items={allWithdrawals} label="withdrawals" />
     </>
   );
 }
-function TxList({ items }: { items: any[] }) {
+/**
+ * Deposits and withdrawals share a shape, so they share a list and one export.
+ *
+ * `label` names the file. Passing it rather than deriving it keeps the two tabs
+ * from producing identically-named downloads, which is how a user ends up with
+ * `(1)` suffixes and no idea which is which.
+ */
+function TxList({ items, label }: { items: any[]; label: string }) {
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
   return (
     <Table cols="3">
+      <div className="flex justify-end px-3 pt-2">
+        <ExportCsvButton
+          rows={items}
+          filenameLabel={label}
+          headers={["Asset", "Amount", "Status"]}
+          toRow={(t: any) => [
+            t.asset?.ticker ?? t.asset ?? t.ticker,
+            t.amount,
+            t.status ?? "",
+          ]}
+        />
+      </div>
       <HeadRow grid={grid} items={["Asset", "~Amount", "~Status"]} />
       {items.map((t: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
