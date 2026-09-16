@@ -243,7 +243,8 @@ layer, so almost everything is present and unreachable.
   a write uses), and it RESUMES the held action after unlocking rather than
   making the user click again. Dismissing discards the held write.
   Export is still ungated because export is not built - see E12-S4.
-- **E12-S3** 🟡 PARTIAL 2026-08-09. **Add is done and it was broken in a way
+- **E12-S3** ✅ DONE. Add 2026-08-09, remove and the slot rule verified
+  2026-09-15 (below). **Add was broken in a way
   nothing would have caught:** the connect flow generated a fresh mnemonic and
   fed it to the IMPORT path, which asks the engine whether the address is
   already registered and refuses when it is not. A key generated a millisecond
