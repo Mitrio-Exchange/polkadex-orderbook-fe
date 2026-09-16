@@ -1,18 +1,22 @@
-// @vitest-environment node
-//
-// THIS FILE READS ITS OWN SOURCE TREE, so it needs node, not jsdom. The suite
-// default is jsdom (vitest.config.ts), where the node builtins are shimmed and
-// `readFileSync` is not a function - the file failed to LOAD, which vitest
-// reports as a failed suite with zero tests rather than as a failing assertion.
-//
-// Worth noting how that got through: I verified this guard by executing its
-// logic in a standalone node script and watching it catch the reintroduced bug.
-// That proved the LOGIC and said nothing about whether vitest could load the
-// file. Executing a module is not running its tests - the same lesson as
-// learnings 10.5, one level up.
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+
+// THE SOURCE, AS A STRING, VIA VITE - not via node's fs.
+//
+// `?raw` is a Vite feature and runs through the same transform pipeline as
+// everything else, so this works in the suite's default jsdom environment with
+// no node builtins involved at all.
+//
+// TWO FAILED ATTEMPTS GOT HERE, AND THE SHAPE OF THEM IS THE LESSON.
+//   1. `readFileSync(join(__dirname, ...))` - jsdom shims the node builtins, so
+//      `readFileSync is not a function` and the file failed to LOAD. vitest
+//      reports that as a failed suite with zero tests, not a failing assertion.
+//   2. `@vitest-environment node` plus `import.meta.url` - which fixed the
+//      builtins and then hit vite-plugin-node-polyfills aliasing `node:url` to
+//      node-stdlib-browser, whose proxy cannot be resolved as an ES module.
+//
+// Both attempts were me configuring my way around the bundler. `?raw` asks the
+// bundler for the file instead, which is what it is for.
+import SOURCE from "./provider.tsx?raw";
 
 /*
  * A SOURCE-LEVEL TEST, BECAUSE THIS DEFECT LIVES IN THE SHAPE OF THE CODE.
@@ -37,16 +41,9 @@ import { fileURLToPath } from "node:url";
  *
  * The LOGIC was verified by reintroducing the bug and watching it be caught, per
  * learnings 10.5. That check ran in a standalone node script, not in vitest, and
- * it is why the environment problem above went unnoticed: proving what a guard
- * decides says nothing about whether the runner can load it.
+ * is why two loading failures went unnoticed: proving what a guard DECIDES says
+ * nothing about whether the runner can LOAD it.
  */
-
-// `__dirname` does not exist in an ES module, which would have been the NEXT
-// failure after the environment one. Resolved relative to this file's own URL.
-const SOURCE = readFileSync(
-  fileURLToPath(new URL("./provider.tsx", import.meta.url)),
-  "utf8"
-);
 
 /** The handlers passed to subscriber.subscribe* calls in this provider. */
 const HANDLERS = [

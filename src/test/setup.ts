@@ -15,18 +15,21 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 
 /*
- * THE SUITE IS NOT ALL ONE ENVIRONMENT ANY MORE.
+ * WHY THESE HOOKS CHECK FOR A DOM THEY ALMOST CERTAINLY HAVE.
  *
- * vitest.config.ts sets jsdom for everything, but a source-level test - one that
- * reads the repo's own files to assert something about the SHAPE of the code -
- * needs node, and declares it with `@vitest-environment node`. setup.ts still
- * runs for those files, and in node there is no localStorage, no sessionStorage
- * and no document to clean up.
+ * Every test file today runs in jsdom, per vitest.config.ts, so `hasDom` is
+ * true every time. The guard is here because a file can opt out with
+ * `@vitest-environment node`, and setup.ts still runs for it - where there is
+ * no localStorage, no sessionStorage and no document to clean up.
  *
- * So the hooks below check before they reach. This is exactly the single point
- * of failure the note above warns about: an unguarded global assumption here
- * fails files that never asked for it, and the failure looks like the test's
- * fault rather than the setup's.
+ * That is not hypothetical. A source-level test briefly declared node to get at
+ * `readFileSync`, and unguarded hooks here would have failed it for a reason
+ * having nothing to do with what it asserts. It now reads its source through
+ * Vite's `?raw` instead and needs no special environment, so nothing currently
+ * depends on this - but the cost of keeping it is two comparisons, and the cost
+ * of omitting it is the single point of failure the note above warns about:
+ * a global assumption here fails files that never asked for it, and the failure
+ * looks like the test's fault rather than the setup's.
  */
 const hasDom = typeof window !== "undefined" && typeof document !== "undefined";
 
