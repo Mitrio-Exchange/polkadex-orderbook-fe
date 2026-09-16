@@ -1,0 +1,351 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useProfile } from "@orderbook/core/providers/user/profile";
+import { RiExternalLinkLine } from "@remixicon/react";
+import { toast } from "sonner";
+
+import { Page, PageTitle } from "./_shared";
+import { Card, Button, Input, Field, Select, Spinner, EmptyState } from "@/ui";
+import { WALLET } from "@/lib/routes/wallet";
+import { CHAIN } from "@/config/brand";
+import {
+  FAUCET_NETWORKS,
+  DEFAULT_FAUCET_NETWORK,
+  findFaucetNetwork,
+  tokensFor,
+  tokenLabel,
+  isNativeToken,
+  addressProblem,
+  primaryAction,
+  faucetErrorMessage,
+  dripSummary,
+  nativeTokenNote,
+  remainingCopy,
+  type FaucetNetwork,
+  type FaucetToken,
+} from "@/lib/faucet/faucet";
+import {
+  faucetEnabled,
+  faucetRegister,
+  faucetDrip,
+  faucetDripSepolia,
+} from "@/lib/faucet/api";
+
+const NETWORK_STORAGE_KEY = "mm.faucet.network";
+const ADDRESS_FIELD_ID = "faucet-wallet-address";
+const TOKEN_FIELD_ID = "faucet-token";
+
+/**
+ * Test tokens, which on testnet is the only way in.
+ *
+ * WHY THIS ROUTE EXISTS AT ALL. Nothing can be bought on a test chain, so
+ * without a faucet a new tester has an account, a working exchange, and no way
+ * to reach the second screen. E12-S5 sits in the blocking group for that
+ * reason.
+ *
+ * WHAT IS DELIBERATELY NOT HERE. No wagmi, no EVM connector. OFE autofills the
+ * Sepolia address from the connected EVM wallet, which is a real convenience -
+ * but this app lazy-loads the entire wallet stack on the two routes that use it
+ * (learnings 7.3a), and importing `useAccount` here would drag WalletConnect,
+ * the Coinbase SDK and the injected connector onto a form whose only job is to
+ * post an address to an HTTP endpoint. The Sepolia address is pasted instead.
+ * The Polkadex address autofills, because the profile is already mounted.
+ */
+export function Faucet() {
+  if (!faucetEnabled()) return <FaucetUnavailable />;
+  return (
+    <Page className="max-w-lg">
+      <PageTitle
+        title="Test tokens"
+        subtitle="Free tokens for testing. They have no value and exist only on the test networks."
+      />
+      <FaucetForm />
+    </Page>
+  );
+}
+
+/**
+ * What a build with no faucet says.
+ *
+ * NOT A 404, AND NOT A HIDDEN ROUTE. The link is shared in testing chats and a
+ * broken link is worse than a missing one (learnings 5.2), so the URL keeps
+ * working and explains itself. It also names the real route in - the bridge -
+ * because "there is no faucet" on its own is a dead end, and an empty state
+ * should offer the action that resolves it (learnings 5.3).
+ */
+function FaucetUnavailable() {
+  return (
+    <Page className="max-w-lg">
+      <PageTitle title="Test tokens" />
+      <EmptyState
+        title="There is no faucet on this network"
+        desc={`Free test tokens exist only on the test networks. On ${CHAIN.name} mainnet, funds arrive by bridging real assets from Ethereum.`}
+        action={
+          <Link to={WALLET.bridge}>
+            <Button>Go to Bridge</Button>
+          </Link>
+        }
+      />
+    </Page>
+  );
+}
+
+type LastResult = {
+  title: string;
+  body: string;
+  remaining: string | null;
+  explorerUrl?: string;
+};
+
+function FaucetForm() {
+  const { selectedAddresses } = useProfile();
+
+  const [network, setNetwork] = useState<FaucetNetwork>(DEFAULT_FAUCET_NETWORK);
+  const [token, setToken] = useState<FaucetToken | undefined>();
+  const [address, setAddress] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<LastResult | null>(null);
+
+  /*
+   * Whether the address in the box is the USER'S, rather than one we filled in.
+   *
+   * OFE shipped this field without the flag and then with only half of it, and
+   * both halves are load-bearing. Refilling only on [network, address] change
+   * meant anything that blanked the field left it blank forever, with no route
+   * back short of a reload - the reported bug was "once the box resets it never
+   * repopulates". Refilling unconditionally on empty makes the field impossible
+   * to CLEAR, because deleting the last character snaps the old value back.
+   *
+   * So: refill whenever it is empty and the user has not taken it over.
+   */
+  const [addressEdited, setAddressEdited] = useState(false);
+
+  const tokens = useMemo(() => tokensFor(network.id), [network.id]);
+
+  // Only the Polkadex side can be autofilled - see the note on Faucet above.
+  const connectedAddress =
+    network.id === "polkadex" ? selectedAddresses?.mainAddress : undefined;
+
+  useEffect(() => {
+    if (addressEdited || !connectedAddress) return;
+    if (address !== connectedAddress) setAddress(connectedAddress);
+  }, [addressEdited, connectedAddress, address]);
+
+  // Restore the last network once, after mount. Storage is user-controlled, so
+  // the value goes through findFaucetNetwork rather than being trusted.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    try {
+      const stored = findFaucetNetwork(localStorage.getItem(NETWORK_STORAGE_KEY));
+      if (stored && stored.id !== network.id) selectNetwork(stored);
+    } catch {
+      // Storage can throw in a locked-down browser. A remembered dropdown is
+      // not worth failing the page for.
+    }
+    // Mount only: re-running would stamp the stored value over a fresh choice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const selectNetwork = (next: FaucetNetwork) => {
+    setNetwork(next);
+    try {
+      localStorage.setItem(NETWORK_STORAGE_KEY, next.id);
+    } catch {
+      // See above.
+    }
+    // A Polkadex address is meaningless on Sepolia and the reverse, so an
+    // address typed for the old network must not survive the switch. Handing
+    // control back to the autofill effect is what refills it, or leaves it
+    // empty when there is nothing to fill it with.
+    setToken(undefined);
+    setAddress("");
+    setAddressEdited(false);
+    setResult(null);
+  };
+
+  const addressError = addressProblem(network.id, address);
+  const action = primaryAction({ token, address, addressError, submitting });
+
+  const request = async () => {
+    if (!token) return;
+    const trimmed = address.trim();
+    setSubmitting(true);
+    setResult(null);
+    try {
+      if (network.id === "polkadex") {
+        // Register first. It is idempotent, and the drip refuses an address the
+        // service has never seen.
+        await faucetRegister(trimmed);
+        const drip = await faucetDrip(trimmed, token.wire);
+        const summary = dripSummary({ amount: drip.amount, token, network: network.id });
+        setResult({ ...summary, remaining: remainingCopy(drip) });
+        toast.success(summary.title, { description: summary.body });
+      } else {
+        const drip = await faucetDripSepolia(trimmed, token.wire);
+        const summary = dripSummary({ amount: drip.amount, token, network: network.id });
+        setResult({
+          ...summary,
+          remaining: null,
+          explorerUrl: drip.explorerUrl || undefined,
+        });
+        toast.success(summary.title, { description: summary.body });
+      }
+    } catch (error) {
+      // Never `error.message`: this catches whatever the service, the proxy or
+      // fetch itself threw, and the annotation would be a claim rather than a
+      // check. See faucetErrorMessage.
+      const message = faucetErrorMessage(error);
+      toast.error("Request failed", { description: message });
+      setResult(null);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  /**
+   * Perform the step the button names.
+   *
+   * A native `<select>` cannot be opened programmatically - no browser exposes
+   * it - so focusing and scrolling to it is the honest maximum here. That is
+   * still performing the step rather than describing it: the control is under
+   * the cursor and one keystroke from open, which is what the user was going to
+   * do next anyway.
+   */
+  const perform = () => {
+    const id = action.kind === "open-token" ? TOKEN_FIELD_ID : ADDRESS_FIELD_ID;
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus();
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="p-5">
+        <Field label="Network" hint={network.purpose}>
+          <Select
+            value={network.id}
+            onChange={(e) => {
+              const next = findFaucetNetwork(e.target.value);
+              if (next) selectNetwork(next);
+            }}
+          >
+            {FAUCET_NETWORKS.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        <Field label="Token">
+          <Select
+            id={TOKEN_FIELD_ID}
+            value={token?.wire ?? ""}
+            onChange={(e) =>
+              setToken(tokens.find((t) => t.wire === e.target.value))
+            }
+          >
+            {/* An explicit empty option, so the control opens saying what it
+                wants rather than pre-selecting a token the user did not pick.
+                A financial form that chooses for you is how someone requests
+                the wrong asset and does not notice. */}
+            <option value="">Choose a token</option>
+            {tokens.map((t) => (
+              <option key={t.wire} value={t.wire}>
+                {tokenLabel(t)} - {t.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        {/* Learnings 5.11, said BEFORE the request rather than at a disabled
+            button two screens later. */}
+        {isNativeToken(token) && (
+          <p className="text-xs text-muted -mt-1 mb-3.5 leading-relaxed">
+            {nativeTokenNote()}
+          </p>
+        )}
+
+        <Field
+          label={`${network.name} wallet address`}
+          hint={
+            connectedAddress && !addressEdited
+              ? "Filled in from your connected wallet. You can paste a different one."
+              : undefined
+          }
+        >
+          <Input
+            id={ADDRESS_FIELD_ID}
+            value={address}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={
+              network.id === "sepolia"
+                ? "0x0000000000000000000000000000000000000000"
+                : "5..."
+            }
+            onChange={(e) => {
+              setAddressEdited(true);
+              setAddress(e.target.value);
+            }}
+          />
+        </Field>
+
+        {/* Shown only once there is something in the box. Validating an empty
+            field while someone is still typing reads as though the form is
+            broken (learnings 2.1). */}
+        {address.trim() !== "" && addressError && (
+          <p className="text-xs text-down">{addressError}</p>
+        )}
+      </Card>
+
+      <Button
+        full
+        size="lg"
+        type="button"
+        disabled={action.kind === "blocked"}
+        onClick={action.kind === "submit" ? request : perform}
+      >
+        {submitting && <Spinner className="w-4 h-4" />}
+        {action.label}
+      </Button>
+
+      {result && (
+        <Card className="p-5 flex flex-col gap-2">
+          <div className="font-semibold text-sm">{result.title}</div>
+          <p className="text-sm text-muted">{result.body}</p>
+          {result.remaining && (
+            <p className="text-xs text-muted">{result.remaining}</p>
+          )}
+          {result.explorerUrl && (
+            <a
+              href={result.explorerUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="text-xs text-accent inline-flex items-center gap-1 self-start hover:underline"
+            >
+              View the transaction
+              <RiExternalLinkLine className="w-3.5 h-3.5" />
+            </a>
+          )}
+          {/* The next step, named. A success screen that stops at "sent" leaves
+              the user to work out that funding and trading are two balances -
+              which section 6 of the learnings calls the hardest thing here to
+              explain. */}
+          {network.id === "polkadex" && (
+            <Link to={WALLET.transfer} className="text-xs text-accent self-start hover:underline">
+              Move it to your trading balance
+            </Link>
+          )}
+          {network.id === "sepolia" && (
+            <Link to={WALLET.bridge} className="text-xs text-accent self-start hover:underline">
+              Bridge it to {CHAIN.name}
+            </Link>
+          )}
+        </Card>
+      )}
+    </div>
+  );
+}

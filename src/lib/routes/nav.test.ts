@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NAV_ITEMS, desktopNav, mobileNav } from "./nav";
+import { NAV_ITEMS, desktopNav, mobileNav, visible, type NavItem } from "./nav";
 import { LEGACY_ROUTES } from "./wallet";
 
 describe("navigation", () => {
@@ -47,5 +47,72 @@ describe("navigation", () => {
     // Learnings 5.5: default to excluding. This is a tripwire, not a law - if
     // it fails, the question is whether the new link earns its place.
     expect(desktopNav().length).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("availability", () => {
+  const item = (to: string, available?: () => boolean): NavItem => ({
+    to,
+    label: to,
+    available,
+  });
+
+  it("keeps an item with no opinion about availability", () => {
+    /*
+      The default is what matters here. Omitting the field must SHOW the link:
+      a link wrongly shown is visible and gets reported, a link wrongly hidden
+      is invisible and does not. Most items will never set this.
+    */
+    expect(visible([item("/a")]).map((i) => i.to)).toEqual(["/a"]);
+  });
+
+  it("drops an item whose feature this build does not have", () => {
+    // The faucet case: there is no faucet on mainnet, so a mainnet build must
+    // not offer one. Learnings 5.8 row three - remove it, do not disable it.
+    const out = visible([item("/a"), item("/faucet", () => false), item("/b")]);
+    expect(out.map((i) => i.to)).toEqual(["/a", "/b"]);
+  });
+
+  it("keeps one whose feature IS present, without reordering the rest", () => {
+    const out = visible([item("/a"), item("/faucet", () => true), item("/b")]);
+    expect(out.map((i) => i.to)).toEqual(["/a", "/faucet", "/b"]);
+  });
+
+  it("applies the same filter to both navs", () => {
+    /*
+      The 5.9 failure wearing a new hat. If availability were filtered in one
+      nav and not the other, the faucet would vanish from the drawer and stay
+      in the bar, and which product you saw would again depend on width.
+    */
+    const desktop = new Set(desktopNav().map((i) => i.to));
+    const mobile = new Set(mobileNav().map((i) => i.to));
+    for (const nav of [desktop, mobile]) {
+      for (const it of NAV_ITEMS) {
+        if (it.available && !it.available()) expect(nav.has(it.to)).toBe(false);
+      }
+    }
+  });
+
+  it("puts the faucet at EVERY width, not just in the drawer", () => {
+    /*
+      Learnings 3.6, and this test exists because I shipped the bug first. As a
+      mobileOnly item the faucet had no desktop link at any width - and on
+      testnet it is the only route from "I have an account" to "I have
+      something to trade", so that band covered every laptop.
+
+      Asserted on the item rather than on desktopNav(), so it fails for the
+      right reason on a build where the faucet is switched off entirely.
+    */
+    const faucet = NAV_ITEMS.find((i) => i.to === "/faucet");
+    expect(faucet?.mobileOnly).toBeFalsy();
+  });
+
+  it("gates the faucet link on the faucet existing", () => {
+    // Not a test of which way it resolves - that is a build setting. A test of
+    // the fact that SOMETHING gates it, so the link cannot be freed by a later
+    // edit without this failing.
+    const faucet = NAV_ITEMS.find((i) => i.to === "/faucet");
+    expect(faucet).toBeDefined();
+    expect(typeof faucet!.available).toBe("function");
   });
 });

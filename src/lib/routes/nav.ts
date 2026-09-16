@@ -1,6 +1,8 @@
 import { WALLET } from "./wallet";
 import { defaultConfig } from "@orderbook/core/config";
 
+import { faucetEnabled } from "@/lib/faucet/api";
+
 /**
  * The navigation, once, for every viewport.
  *
@@ -37,6 +39,16 @@ export type NavItem = {
    * stated here rather than emerging from two files being edited apart.
    */
   mobileOnly?: boolean;
+  /**
+   * Whether this deployment has the thing the link points at.
+   *
+   * Only for a route that CANNOT EVER work on this build, which is the third
+   * row of the learnings 5.8 table: remove it, do not disable it. The faucet is
+   * the case - there is no faucet on mainnet, so a mainnet build must not offer
+   * one. Anything merely unfinished or blocked on a prior step belongs in the
+   * nav with the page explaining itself, not behind this.
+   */
+  available?: () => boolean;
 };
 
 export const NAV_ITEMS: NavItem[] = [
@@ -46,10 +58,40 @@ export const NAV_ITEMS: NavItem[] = [
   { to: WALLET.activity, label: "Activity" },
   { to: "/rewards", label: "Rewards", mobileOnly: true },
   { to: "/swap", label: "Buy / Swap", mobileOnly: true },
+  /*
+    DELIBERATELY NOT mobileOnly, and I had it wrong first.
+
+    Learnings 3.6: hiding something at a breakpoint assumes the smaller screen
+    has another route to the same thing. Here it was the larger screen that
+    lost it - as a drawer-only item, a desktop user had NO link to the faucet
+    at any width, and on testnet the faucet is the only way to get funds at
+    all. That is the "band where it is unreachable" failure with the band
+    covering every laptop.
+
+    It does not fight learnings 5.5 either. This entry exists only while
+    ENABLE_FAUCET is on, so it is absent from mainnet entirely rather than
+    being one more permanent link competing with the trading screen.
+  */
+  { to: "/faucet", label: "Test tokens", available: faucetEnabled },
 ];
 
+/**
+ * Drop items this deployment does not have.
+ *
+ * Exported so it can be tested against synthetic items: the real predicates
+ * read build-time env, which is fixed by the time a test runs, so testing
+ * through `NAV_ITEMS` would only ever exercise one branch.
+ *
+ * An item with no `available` is always present. That default matters - it
+ * means forgetting the field shows the link rather than hiding it, and a link
+ * that should have been hidden is visible and reportable, where one wrongly
+ * hidden is invisible and is not.
+ */
+export const visible = (items: NavItem[]): NavItem[] =>
+  items.filter((i) => !i.available || i.available());
+
 export const desktopNav = (): NavItem[] =>
-  NAV_ITEMS.filter((i) => !i.mobileOnly);
+  visible(NAV_ITEMS).filter((i) => !i.mobileOnly);
 
 /** Everything, in one order, so the two navs cannot disagree about sequence. */
-export const mobileNav = (): NavItem[] => NAV_ITEMS;
+export const mobileNav = (): NavItem[] => visible(NAV_ITEMS);

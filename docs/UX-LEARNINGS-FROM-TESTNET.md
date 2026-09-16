@@ -1783,6 +1783,132 @@ while the copy was correct. Those are the cheap kind: they fail loudly and the
 fix is to assert the structure and read the noun from the single source. The
 snap was the expensive kind, because every test agreed with the bug.
 
+### 10.11 A guard's failure message is the least-tested line in the script
+
+The vaul patch guard in OFE's `build-release.sh` was proved both ways before it
+shipped: exit 0 against patched `node_modules`, exit 1 against pristine. The
+verdict was correct. Nobody ever looked at what it PRINTS when it fails, and the
+message contained this:
+
+```
+  Run \\`yarn install\\` (which runs patch-package) and re-run this script.
+```
+
+Inside a double-quoted shell string `\\` collapses to one literal backslash and
+leaves the backtick **live**, so the backtick opened command substitution. The
+first time a developer hit this guard, the script did not describe the problem -
+it EXECUTED `yarn install\`, yarn answered `Command "install\" not found`, and
+yarn's banner was spliced into the middle of the sentence. The advice the
+developer needed arrived as fragments wrapped around the output of a command
+they never asked to run.
+
+**The rule: a failure message only ever runs in the failure path, which is the
+path nobody exercises. Render it, do not just trigger it.** Asserting an exit
+code proves the guard can tell right from wrong. It proves nothing about the
+sentence, and the sentence is the entire product - a guard that stops the build
+without saying why has converted a silent bug into a mystery.
+
+Two corollaries, both of which bit on the same fix:
+
+- **Any message quoting a shell command is code.** Backticks and `$(...)` inside
+  double quotes execute. Escape every one, or use single quotes for the literal
+  and concatenate.
+- **Under `set -euo pipefail`, a bare failing command never reaches the line
+  that reads `$?`.** The rewrite that separated the two failure causes began
+  `node -e "..."` on its own line followed by `check=$?`, which under `-e` aborts
+  at the node call and prints NOTHING - strictly worse than the garbled message
+  it replaced. Keep the call on the left of `||` (`check=0; node -e "..." ||
+  check=$?`) so `-e` exempts it, and initialise the variable so `-u` is happy on
+  the success path. Caught only by running it.
+
+While it was open, a third defect was visible: exit 1 (patch missing) and exit 2
+(could not locate the handler at all) collapsed into one message telling you to
+run `yarn install`. For exit 2 that advice is wrong - the library changed shape,
+usually an upgrade, and re-installing cannot fix it. **Distinct causes need
+distinct messages even when they share an exit status**, or the guard sends you
+to do the wrong thing with confidence.
+
+### 10.12 A pre-flight on the build host is checking the wrong machine
+
+The same guard, one day later, blocked a deploy. It was correct about what it
+saw and wrong about whether it mattered.
+
+`scripts/deploy.sh` runs on the deploy host: `git pull`, build the image, pack a
+tarball, install. Step 1 pulled the fixed script onto that host, step 2 ran it,
+and the guard reported the vaul patch missing from `node_modules`. It was. That
+host had never run an install carrying `patch-package`. **But the image is not
+built from that directory** - the Dockerfile does its own
+`yarn install --frozen-lockfile` with `COPY patches ./patches` ahead of it, and
+asserts the patch afterwards. The host's `node_modules` was never going to reach
+the artifact.
+
+So a fatal check fired over a property of a directory that does not ship, and
+the advice it printed was "run `yarn install`" - which on a deploy checkout is
+exactly what must not be done, because that tree is read-only by standing rule.
+The guard told someone to break a rule to fix a problem that did not exist.
+
+**The rule: a check must state which machine's state it is asserting, and be
+fatal only where that state reaches the artifact.** Two separate questions, kept
+separate in the code:
+
+```
+WHAT is wrong    ->  exit 1 unpatched, exit 2 cannot even look
+DOES IT MATTER   ->  does THIS host's node_modules ship?
+```
+
+Fatal is the conjunction. Here the host's modules ship only for a local tarball
+build, so docker mode and `--tarball --from-image` warn and continue, and the
+warning says plainly not to "fix" it locally.
+
+**The general shape, worth carrying into any containerised build:** a host
+pre-flight is an OPTIMISATION - it fails in seconds instead of minutes. The
+check inside the container is the GATE. When the two run the same assertion it
+is tempting to treat them as interchangeable, and they are not: they describe
+different filesystems, and only one of them becomes the release. Keep both, make
+only the gate fatal, and never let the optimisation give instructions that are
+wrong for the machine it is running on.
+
+The costs are asymmetric, which settles where the strictness belongs: a host
+check that is too strict blocks a deploy loudly and wastes an hour. A container
+check that is missing ships a silent bug.
+
+### 9.9 A single-page app has nowhere to keep a secret, so the CLIENT must not assume it has one
+
+**Case.** Porting the faucet. OFE reads
+`process.env.NEXT_PUBLIC_FAUCET_API_KEY` and puts it in an `X-API-Key` header
+on every request. `NEXT_PUBLIC_` is inlined at build time, so that key ships in
+the bundle and anyone who opens devtools has it. It is a testnet rate-limit
+token, so publishing it may well be fine - but nothing in the code says that was
+a decision rather than the only shape anyone tried.
+
+Copying it into a static SPA makes it worse in one specific way: OFE at least
+HAS a server, so moving the call behind a route was always available. A Vite
+build served by nginx has no such option in the app at all, and a key written
+into `.env` looks exactly as private as one that is not published.
+
+**Rule.** Where a browser must authenticate to a third party and the product has
+no backend of its own, the choice is between a proxy and a public credential.
+Write the client so it does not make that choice: send the credential header
+**only when a credential is configured**, so the same build works both ways.
+
+```
+FAUCET_URL=/faucet-api      and nginx adds X-API-Key   -> key never shipped
+FAUCET_URL=https://...      and FAUCET_API_KEY=...     -> key is public, knowingly
+```
+
+Two details that made this cheap. An EMPTY credential must not be sent as an
+empty header: some gateways reject an empty value differently from a missing
+one, and the resulting error names authentication rather than configuration.
+And the env allowlist entry is where the warning belongs - it is the file
+someone edits when they set the value, which is the one moment they are in a
+position to think about it.
+
+**A second, unrelated trap from the same port.** With the base URL empty, a
+relative `fetch("/api/drip")` hits the SPA's own origin and gets `index.html`
+back with a **200**, so the failure surfaces as malformed JSON and reads as a
+broken faucet rather than a broken build. Any client for an external service
+should refuse to run with an unset base URL, and say which setting is missing.
+
 ---
 
 ## Priority order for Mitra Markets

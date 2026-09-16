@@ -94,6 +94,34 @@ export const APP_ENV_KEYS: EnvKey[] = [
   { name: "BRIDGE_MIN_PDEX", fallback: "" },
   { name: "BRIDGE_RELAYER_FEE", fallback: "" },
   { name: "BRIDGE_MAINNET_FEES", fallback: "" },
+  {
+    name: "ENABLE_FAUCET",
+    fallback: "false",
+    note:
+      "Testnet only. MAINNET HAS NO FAUCET - that fact is what makes E12-S16 a " +
+      "launch gate - so the default is off and a mainnet build that leaves it " +
+      "off renders an explanation instead of a form that cannot work.",
+  },
+  {
+    name: "FAUCET_URL",
+    fallback: "",
+    note:
+      "Origin of the faucet service, OR a same-origin path that a reverse proxy " +
+      "forwards to it. The second form is what keeps FAUCET_API_KEY off the " +
+      "client; see .env.example. Empty disables the faucet regardless of " +
+      "ENABLE_FAUCET, because a form pointed at this app's own origin returns " +
+      "index.html with a 200 and fails as malformed JSON.",
+  },
+  {
+    name: "FAUCET_API_KEY",
+    fallback: "",
+    note:
+      "LEAVE THIS EMPTY unless you have decided otherwise. Declaring a key here " +
+      "INLINES IT INTO THE PUBLIC BUNDLE - this app is a static SPA with no " +
+      "server of its own, so there is nowhere else a header could be added. The " +
+      "supported alternative is a reverse proxy that adds X-API-Key server-side, " +
+      "which is why src/lib/faucet/api.ts sends the header only when a key is set.",
+  },
   ...[
     "AAVE", "LINK", "UNI", "USDC", "USDT", "WBTC", "WETH", "WSTETH",
   ].flatMap((t) => [

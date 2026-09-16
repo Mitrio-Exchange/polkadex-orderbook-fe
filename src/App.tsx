@@ -30,6 +30,7 @@ import { Wallet } from "@/pages/Wallet";
 import { TradingAccounts } from "@/pages/TradingAccounts";
 import { History } from "@/pages/History";
 import { Rewards } from "@/pages/Rewards";
+import { Faucet } from "@/pages/Faucet";
 import { LEGACY_ROUTES, WALLET } from "@/lib/routes/wallet";
 import { defaultConfig } from "@orderbook/core/config";
 
@@ -103,6 +104,13 @@ export function App() {
           <Route key={from} path={from} element={<LegacyRedirect to={to} />} />
         ))}
         <Route path="/rewards" element={<Rewards />} />
+        {/*
+          Registered unconditionally, even on a build with no faucet. The link
+          gets shared in testing chats, and a 404 on a URL someone was told to
+          use is worse than a page that explains itself (learnings 5.2). The
+          page decides what to render; the NAV entry is what disappears.
+        */}
+        <Route path="/faucet" element={<Faucet />} />
         <Route path="*" element={<Navigate to="/markets" replace />} />
       </Route>
     </Routes>

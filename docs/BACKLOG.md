@@ -255,8 +255,39 @@ layer, so almost everything is present and unreachable.
   now doubly load-bearing: recovery-phrase import is the remedy MM offers a user
   whose trading account was created in a different browser, so it is on the
   critical path for a real, reported failure rather than a hypothetical one.*
-- **E12-S5** Faucet. - M
+- **E12-S5** ✅ DONE 2026-09-15. Faucet, at `/faucet`.
   *MM develops against testnet; without it there is no way to get funds in-app.*
+
+  `src/lib/faucet/faucet.ts` (39 assertions) and `api.ts`. Four things in it
+  are not ports of OFE's version:
+
+  - **The API key is optional, and empty by default.** This is a static SPA:
+    nothing of ours sits between the browser and the faucet, so a key set here
+    is inlined into the public bundle, which is what OFE does. The client now
+    sends `X-API-Key` only when a key is configured, so the same code supports
+    a reverse proxy that attaches the credential server-side. `.env.example`
+    carries the nginx block. The decision is the deployment's, not the code's.
+  - **Token ids are WIRE values, and the label is derived from them.** The
+    native token displays as AKSUM and transmits as PDEX (learnings 1.9), so a
+    list built from display symbols would fail for exactly one token and look
+    fine in any test that used USDT.
+  - **The primary button performs the step it names.** OFE shipped the label
+    half of learnings 5.8 row two and left the button `disabled`, so "Select a
+    token" rendered grey and did nothing.
+  - **The existential-deposit note is shown BEFORE the request**, when the
+    native token is picked, rather than being discovered at a disabled transfer
+    button later (learnings 5.11). It is phrased as a fact about the chain, not
+    a claim about the drip: the service returns `amount` as a string with no
+    confirmed contract on whether it carries a unit, so it is never parsed.
+
+  No wagmi. OFE autofills the Sepolia address from the connected EVM wallet;
+  importing `useAccount` would drag WalletConnect and the Coinbase SDK onto this
+  route, against learnings 7.3a. The Polkadex address autofills from the
+  profile, which is already mounted; Sepolia is pasted.
+
+  **Unverified:** no request has been made against the real service from this
+  app. The endpoints, field names and header are read from OFE's `api.ts`, not
+  guessed, but the round trip is E1-S4 walkthrough work.
 - **E12-S6** Chart on the UDF datafeed gateway. - L
   *Large and visible, but blocks nobody - deliberately after the four above.*
 
