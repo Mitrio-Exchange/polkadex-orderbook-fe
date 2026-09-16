@@ -31,6 +31,8 @@ import { TradingAccounts } from "@/pages/TradingAccounts";
 import { History } from "@/pages/History";
 import { Rewards } from "@/pages/Rewards";
 import { Faucet } from "@/pages/Faucet";
+import { Maintenance } from "@/components/layout/Maintenance";
+import { maintenanceState, reachableDuringMaintenance } from "@/lib/maintenance";
 import { LEGACY_ROUTES, WALLET } from "@/lib/routes/wallet";
 import { defaultConfig } from "@orderbook/core/config";
 
@@ -47,6 +49,32 @@ function LegacyRedirect({ to }: { to: string }) {
 }
 
 export function App() {
+  /*
+    MAINTENANCE IS CHECKED BEFORE ANY ROUTE MOUNTS.
+
+    Read once, at render, from the same runtime config the data layer uses. Two
+    env keys for this already existed in the allowlist and NOTHING READ THEM, so
+    setting MAINTENACE_MODE=true on the server did nothing at all - which is the
+    worst possible state for a switch whose entire purpose is to be reached for
+    in a hurry. See lib/maintenance.ts, including why both spellings are taken.
+
+    Returning early rather than rendering a banner is the point: every route
+    below this line talks to the engine or moves money.
+
+    `useLocation`, not `window.location.pathname`. App does not otherwise
+    consume router context, so with the global it would read the path ONCE and
+    not re-evaluate on a client-side navigation - a user who reached an
+    always-reachable route could then click through to a closed one and find it
+    rendering. Unreachable today, since no legal routes exist and this screen
+    has no links, which is exactly the kind of latent wrong that surfaces months
+    later as "maintenance mode does not work properly".
+  */
+  const { pathname } = useLocation();
+  const maintenance = maintenanceState(__MM_RUNTIME_CONFIG__);
+  if (maintenance.down && !reachableDuringMaintenance(pathname)) {
+    return <Maintenance message={maintenance.message} />;
+  }
+
   return (
     /*
       One boundary around the routes, not one per lazy route. A lazy route with

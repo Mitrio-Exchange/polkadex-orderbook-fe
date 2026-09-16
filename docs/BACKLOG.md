@@ -452,7 +452,45 @@ layer, so almost everything is present and unreachable.
   Building a claim button against a disabled feature means shipping a control
   nobody can exercise and I cannot test. Reopen when LMP is turned on; the story
   is then small.
-- **E12-S14** Legal pages, maintenance mode, geoblock page. - M
+- **E12-S14** 🟡 PARTIAL 2026-09-15. Maintenance mode shipped. The other two
+  are blocked on a decision, not on engineering - see below. - M
+
+  **Maintenance mode is live.** `src/lib/maintenance.ts` (15 assertions) plus
+  `components/layout/Maintenance.tsx`, checked in `App` before any route mounts.
+
+  It existed as configuration that nothing read. `MAINTENACE_MODE` and
+  `UNDER_MAINTENACE` were both in the env allowlist and had no callers, so
+  setting the flag on the server did nothing whatsoever - the worst state for a
+  switch whose only job is to be reached for in a hurry.
+
+  Three decisions in it:
+
+  - **Both spellings work.** The env key is misspelled ("maintenace"), kept from
+    OFE so one env file feeds both apps. The predictable failure is an operator
+    mid-incident typing the word correctly, seeing nothing happen, and
+    concluding the feature is broken. Accepting both is one `||`.
+  - **An unreadable value means UP.** A false negative costs a slower incident
+    response; a false positive is an outage nobody ordered.
+  - **It returns early instead of showing a banner**, and the notice renders
+    outside `AppShell`. A maintenance message framed by a full navigation
+    invites the user to go and confirm it themselves, one dead route at a time.
+
+  `reachableDuringMaintenance` is written and currently matches nothing, because
+  the legal routes it names do not exist. Deliberate: that question is easy to
+  answer now and easy to miss when the legal pages are added later by someone
+  not thinking about maintenance.
+
+  **Legal pages need CONTENT, not code.** Terms and a privacy policy for an
+  exchange are a legal document and a business decision. The page furniture is
+  an afternoon; nobody should invent the text. Ajeesh to supply, or say which
+  jurisdiction and counsel.
+
+  **Geoblock needs an infrastructure decision first.** A browser cannot
+  determine a user's country honestly - anything client-side is a guess that
+  both fails for real users and stops nobody who does not want to be stopped. It
+  has to come from a CDN or reverse-proxy header, or an IP service called
+  server-side. Until that source exists there is nothing truthful for the
+  frontend to render, so this stays open rather than being faked.
 
 **Explicitly NOT pursued** (reasons in the parity matrix): marketing landing
 page, cexOnRamp, stop-limit, portfolio fiat valuation, the native-chart toggle,
