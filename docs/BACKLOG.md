@@ -311,7 +311,27 @@ layer, so almost everything is present and unreachable.
   which was true of the simple view only - that one is market-by-design and
   says so.
 - **E12-S10** Order-book click-to-fill, and move-and-trade auto top-up. - M
-- **E12-S11** CSV export on history tabs. - S
+- **E12-S11** ✅ DONE 2026-09-15. Export on Order history and Trade history.
+
+  `src/lib/export/csv.ts`, 27 assertions. Two failure modes, and the second is
+  the one that usually gets skipped:
+
+  - **Escaping.** A comma or a quote in a market name shifts every column after
+    it, so the file opens with the price under "status" and nothing tells the
+    user to distrust it.
+  - **Spreadsheet injection.** Excel, LibreOffice and Sheets execute a cell
+    starting with `=`, `+`, `-`, `@`, tab or CR. These files are built from
+    engine data and are meant to be opened in a spreadsheet and forwarded to an
+    accountant, which is precisely the path that makes it matter. Dangerous
+    leads get a `'` prefix.
+
+  Known trade, written into the tests: a negative NUMBER is prefixed too, so it
+  lands as text and will not sum. Correctness of the file beat convenience,
+  because the alternative is trusting that every negative-looking string is
+  really a number. If a finance user reports totals not summing, that is why.
+
+  Deposits and Withdrawals do not have it yet - their row shape differs and
+  Withdrawals now carries the claim panel, so it wants its own pass.
 - **E12-S12** ✅ DONE 2026-09-15. The star toggles and persists.
 
   The mechanism already existed in core - `onUserFavoriteMarketPush` toggles

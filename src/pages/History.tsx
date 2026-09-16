@@ -15,6 +15,7 @@ import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
+import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 
 const TABS = [
   { value: "open", label: "Open Orders" },
@@ -124,6 +125,22 @@ function OrderHistory() {
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
   return (
     <Table cols="5">
+      {/* Exports exactly the rows rendered below, so a filtered view exports
+          the filtered thing. Renders nothing when the list is empty. */}
+      <div className="flex justify-end px-3 pt-2">
+        <ExportCsvButton
+          rows={orderHistory}
+          filenameLabel="order history"
+          headers={["Pair", "Side", "Price", "Amount", "Status"]}
+          toRow={(o: any) => [
+            marketLabel(o.market, o.symbol),
+            o.side === "Bid" ? "Buy" : "Sell",
+            o.price,
+            o.qty ?? o.filledQuantity ?? o.amount,
+            o.status,
+          ]}
+        />
+      </div>
       <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount", "~Status"]} />
       {orderHistory.map((o: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
@@ -157,6 +174,19 @@ function TradeHistory() {
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr]";
   return (
     <Table cols="4">
+      <div className="flex justify-end px-3 pt-2">
+        <ExportCsvButton
+          rows={trades}
+          filenameLabel="trade history"
+          headers={["Pair", "Side", "Price", "Amount"]}
+          toRow={(t: any) => [
+            marketLabel(t.market, t.symbol),
+            t.side === "Bid" ? "Buy" : "Sell",
+            t.price,
+            t.qty ?? t.amount,
+          ]}
+        />
+      </div>
       <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount"]} />
       {trades.map((t: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
