@@ -229,9 +229,11 @@ layer, so almost everything is present and unreachable.
 
 **Blocking - MM is not usable without these**
 
-- **E12-S1** 🟡 PARTIAL 2026-08-07. Cancel SINGLE order shipped: one
-  `CancelOrderButton` used by both open-orders surfaces, eligibility and error
-  wording in a tested import-free module. Cancel ALL still to do.
+- **E12-S1** ✅ DONE. Single 2026-08-07, cancel ALL 2026-09-15 - the fuller
+  note is in the sprint section below; this entry said PARTIAL for a day after
+  that shipped, which is how a backlog starts lying. One `CancelOrderButton`
+  used by both open-orders surfaces, eligibility and error wording in a tested
+  import-free module, and `lib/orders/cancelAll.ts` for the scope question.
   *The only item where MM's current state is worse than having no feature: it
   lets a user create an obligation and gives them no way to retract it.*
 - **E12-S2** ✅ DONE 2026-08-09. Trading-account unlock, gating cancel,
@@ -248,9 +250,32 @@ layer, so almost everything is present and unreachable.
   earlier never is, so creation failed 100% of the time with "No funding account
   linked to this trade account." It now calls `onRegisterTradeAccount`, which
   submits `register_proxy` and stores the key only after.
-  Still to do: REMOVE, and the max-3 rule - neither exists in the UI. - M
-- **E12-S4** 🟡 PARTIAL. Mnemonic IMPORT is wired (the advanced step). EXPORT is
-  not, in any form, and JSON import is not. - M
+  ✅ **DONE, claim was stale. Verified 2026-09-15.** Remove and the max-3 rule
+  both exist on `/wallet/accounts`. Removal is two DIFFERENT actions, not one:
+  `onRemoveTradingAccountFromDevice` forgets the key here, and
+  `onRemoveTradingAccountFromChain` unregisters the proxy - and only the second
+  frees a slot. `lib/account/removal.ts` (30 assertions) decides which needs
+  typed confirmation and which also ends the session. The slot count reads
+  ProxyLimit from the runtime rather than assuming 3, and is shown always, since
+  someone about to create their third account benefits more from knowing than
+  someone who already cannot.
+- **E12-S4** ✅ DONE, claim was stale. Verified 2026-09-15. Export and JSON
+  import both ship on `/wallet/accounts`, wired to `onExportTradeAccount` and
+  `onImportFromFile`, with `lib/account/backup.ts` (17) and `importBackup.ts`
+  (25) behind them.
+
+  Two details worth keeping. The provider's own export swallows its failure in
+  `catch (error) { console.log(...) }`, so a wrong password produced no file, no
+  message and no clue - a button that looks broken rather than a password that
+  was rejected. The page unlocks the pair itself first, so the failure surfaces
+  somewhere it can be shown. And an account registered on chain whose key is in
+  another browser is LISTED and explained but offered no export button, because
+  that file cannot be produced from here (learnings 6.1: hiding it would make
+  "does not exist" and "not usable here" look identical).
+
+  There is no MNEMONIC export and there cannot be: a mnemonic is not recoverable
+  from a stored keypair. The encrypted JSON file is the escape hatch, and the
+  mnemonic is offered once at creation.
   *The custody escape hatch. Non-negotiable for a self-custodial exchange - and
   now doubly load-bearing: recovery-phrase import is the remedy MM offers a user
   whose trading account was created in a different browser, so it is on the
