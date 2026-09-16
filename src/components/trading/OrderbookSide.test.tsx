@@ -1,0 +1,110 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { OrderbookSide } from "./OrderbookSide";
+
+/*
+ * clickToFill.test.ts proves what a click SHOULD do. This proves the click
+ * reaches it.
+ *
+ * That gap is a defect this repo has shipped before: the Pro order form
+ * computed both validation messages and rendered neither, and OFE's favourite
+ * star toggled a value nothing had ever called. A tested decision plus an
+ * untested wire is indistinguishable from a feature that does nothing.
+ */
+
+const BIDS = [
+  [1234.5, 10],
+  [1200, 5],
+];
+
+describe("clicking a row", () => {
+  it("hands the RAW row to the caller, not the rendered text", async () => {
+    /*
+      THE POINT OF THE WHOLE MODULE. The row shows "1,234.50" because `num()`
+      groups thousands. The caller must receive the row itself, so it can take
+      the ungrouped value - a comma reaching the engine is a rejected order.
+    */
+    const onPick = vi.fn();
+    render(<OrderbookSide rows={BIDS} tone="up" onPick={onPick} quoteTicker="USDT" />);
+
+    await userEvent.click(screen.getByRole("button", { name: /1234\.5/ }));
+
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenCalledWith(BIDS[0]);
+  });
+
+  it("renders a real button, so a keyboard can reach it", async () => {
+    // A div with onClick looks identical and cannot be tabbed to or pressed
+    // with Enter, which on a trading control is a functional gap.
+    const onPick = vi.fn();
+    render(<OrderbookSide rows={BIDS} tone="up" onPick={onPick} />);
+
+    const rows = screen.getAllByRole("button");
+    expect(rows).toHaveLength(2);
+
+    rows[0].focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onPick).toHaveBeenCalledWith(BIDS[0]);
+  });
+
+  it("names the action for a screen reader, with the ungrouped price", async () => {
+    render(<OrderbookSide rows={BIDS} tone="up" onPick={vi.fn()} quoteTicker="USDT" />);
+    // "1,234.50 10" announces two numbers and no purpose.
+    expect(screen.getByRole("button", { name: "Use bid price 1234.5 USDT" })).toBeTruthy();
+  });
+
+  it("distinguishes a bid from an ask in that name", () => {
+    render(<OrderbookSide rows={BIDS} tone="down" onPick={vi.fn()} quoteTicker="USDT" />);
+    // Every row on this side, not just one: the tone is a property of the side,
+    // so a per-row inconsistency would be the interesting failure.
+    const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names).toHaveLength(2);
+    for (const name of names) expect(name).toMatch(/ask price/);
+  });
+
+  it("still SHOWS the grouped price to the eye", () => {
+    render(<OrderbookSide rows={BIDS} tone="up" onPick={vi.fn()} />);
+    // Display and wire differ on purpose; this is the display half.
+    expect(screen.getByText("1,234.5")).toBeTruthy();
+  });
+});
+
+describe("rows that cannot be priced", () => {
+  it("renders no button, so there is nothing to press that would do nothing", () => {
+    /*
+      Learnings 5.8a. A control that responds and achieves nothing is reported
+      as broken, twice, and survives two retest rounds. A zero-priced row is not
+      a price, so it simply is not a control.
+    */
+    const onPick = vi.fn();
+    render(
+      <OrderbookSide
+        rows={[
+          [0, 10],
+          [null, 10],
+          [1.5, 10],
+        ]}
+        tone="up"
+        onPick={onPick}
+      />
+    );
+    // Only the third row is pressable.
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("still displays the unpriced rows rather than dropping them", () => {
+    // Hiding them would change the shape of the book, which is information.
+    const { container } = render(
+      <OrderbookSide rows={[[0, 10], [1.5, 10]]} tone="up" onPick={vi.fn()} />
+    );
+    expect(container.querySelectorAll(".grid-cols-2")).toHaveLength(2);
+  });
+
+  it("shows the empty-book placeholder when there are no rows at all", () => {
+    render(<OrderbookSide rows={[]} tone="up" onPick={vi.fn()} />);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByText("-")).toBeTruthy();
+  });
+});

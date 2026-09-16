@@ -19,6 +19,8 @@ import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelAllOrdersButton } from "@/components/trading/CancelAllOrdersButton";
+import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToFill";
+import { OrderbookSide } from "@/components/trading/OrderbookSide";
 
 export function Trade() {
   const { id = "PDEXUSDT" } = useParams();
@@ -86,14 +88,65 @@ function ProGate({
 }
 
 function ProTerminal({ market, id }: { market: any; id: string }) {
+  /*
+    PRICE AND TYPE LIVE HERE, NOT IN THE ORDER FORM.
+
+    They were PlaceOrder's own state. Click-to-fill (E12-S10) needs the order
+    book to set them, and the book is a sibling - so they are lifted to the
+    nearest common parent rather than pushed sideways through a ref or an event
+    bus. Everything else about the form stays where it was.
+  */
+  const [price, setPrice] = useState("");
+  const [type, setType] = useState<OrderType>("LIMIT");
+  /*
+    Announced to assistive technology only.
+
+    A sighted user SEES the type tab move to Limit and the price field appear,
+    which is what makes changing it on their behalf acceptable at all. A screen
+    reader user sees none of that, so the same change has to be spoken. Empty
+    unless a click actually changed something (`switchedType`), because a live
+    region that fires on every click becomes noise and gets tuned out.
+  */
+  const [announcement, setAnnouncement] = useState("");
+
+  const pickPrice = (row: BookRow) => {
+    const intent = fillIntent(row, type);
+    // Null means the row has no usable price. Doing nothing is deliberate:
+    // filling "0" would put a real number in a price field, and filling ""
+    // would wipe a price the user had already typed. See clickToFill.ts.
+    if (!intent) return;
+    setPrice(intent.price);
+    setType(intent.type);
+    setAnnouncement(
+      intent.switchedType
+        ? `Price set to ${intent.price}. Order type switched to limit.`
+        : ""
+    );
+  };
+
   return (
     <div className="flex-1 grid gap-2 p-2 lg:grid-cols-[1fr_320px_300px] grid-cols-1">
       <div className="flex flex-col gap-2 min-w-0">
         <Chart market={market} />
         <OrdersPanel market={market} />
       </div>
-      <OrderbookPanel market={market} id={id} />
-      <PlaceOrder market={market} id={id} />
+      <OrderbookPanel
+        market={market}
+        id={id}
+        onPickPrice={pickPrice}
+        quoteTicker={market?.quoteAsset?.ticker}
+      />
+      <PlaceOrder
+        market={market}
+        id={id}
+        price={price}
+        setPrice={setPrice}
+        type={type}
+        setType={setType}
+      />
+      <span aria-live="polite" className="sr-only">
+        {announcement}
+      </span>
     </div>
   );
 }
@@ -318,7 +371,17 @@ function Chart({ market }: { market: any }) {
   );
 }
 
-function OrderbookPanel({ market, id }: { market: any; id: string }) {
+function OrderbookPanel({
+  market,
+  id,
+  onPickPrice,
+  quoteTicker,
+}: {
+  market: any;
+  id: string;
+  onPickPrice: (row: BookRow) => void;
+  quoteTicker?: string | null;
+}) {
   const ob = useOrderbook(market?.id || id) as any;
   const { list: trades } = useRecentTrades(market?.id || id) as any;
   const asks: any[] = (ob?.asks || []).slice(0, 12).reverse();
@@ -334,7 +397,7 @@ function OrderbookPanel({ market, id }: { market: any; id: string }) {
         <span>Price</span>
         <span className="text-right">Size</span>
       </div>
-      <Side rows={asks} tone="down" />
+      <OrderbookSide rows={asks} tone="down" onPick={onPickPrice} quoteTicker={quoteTicker} />
       {/*
         The mid-price sits between the asks and the bids, so a "0" here reads as
         a real quote rather than a gap. It was showing 0 on a book that had
@@ -343,7 +406,7 @@ function OrderbookPanel({ market, id }: { market: any; id: string }) {
       <div className="px-3 py-2 text-center font-bold mono border-y border-border">
         {tickerNumber(market?.last)}
       </div>
-      <Side rows={bids} tone="up" />
+      <OrderbookSide rows={bids} tone="up" onPick={onPickPrice} quoteTicker={quoteTicker} />
       <div className="px-3 py-2 text-xs font-semibold text-muted border-t border-border">Recent trades</div>
       <div className="max-h-40 overflow-y-auto no-scrollbar">
         {(trades || []).slice(0, 20).map((t: any, i: number) => (
@@ -359,31 +422,26 @@ function OrderbookPanel({ market, id }: { market: any; id: string }) {
   );
 }
 
-function Side({ rows, tone }: { rows: any[]; tone: "up" | "down" }) {
-  return (
-    <div>
-      {rows.map((r, i) => {
-        const price = Array.isArray(r) ? r[0] : r.price;
-        const size = Array.isArray(r) ? r[1] : r.amount ?? r.qty;
-        return (
-          <div key={i} className="grid grid-cols-2 px-3 py-0.5 text-xs">
-            <span className={cn("mono", tone === "up" ? "text-up" : "text-down")}>{num(price)}</span>
-            <span className="text-right mono text-muted">{num(size)}</span>
-          </div>
-        );
-      })}
-      {rows.length === 0 && <div className="text-center text-muted text-xs py-3">-</div>}
-    </div>
-  );
-}
-
-function PlaceOrder({ market, id }: { market: any; id: string }) {
+function PlaceOrder({
+  market,
+  id,
+  price,
+  setPrice,
+  type,
+  setType,
+}: {
+  market: any;
+  id: string;
+  // Owned by ProTerminal so the order book can fill them. See E12-S10.
+  price: string;
+  setPrice: (v: string) => void;
+  type: OrderType;
+  setType: (v: OrderType) => void;
+}) {
   const { onToogleConnectExtension } = useSettingsProvider();
   const create = useCreateOrder();
   const gate = useSigningGate();
   const [side, setSide] = useState<"Bid" | "Ask">("Bid");
-  const [type, setType] = useState<"LIMIT" | "MARKET">("LIMIT");
-  const [price, setPrice] = useState("");
   const [amount, setAmount] = useState("");
   const connected = useIsConnected();
   const total = amountForDisplay(price) * amountForDisplay(amount);

@@ -341,7 +341,40 @@ layer, so almost everything is present and unreachable.
   field gated on `type === "LIMIT"`. The backlog said "MM has Market only",
   which was true of the simple view only - that one is market-by-design and
   says so.
-- **E12-S10** Order-book click-to-fill, and move-and-trade auto top-up. - M
+- **E12-S10** 🟡 PARTIAL 2026-09-15. Click-to-fill shipped. Auto top-up not.
+
+  `src/lib/trading/clickToFill.ts` (19 assertions) plus
+  `components/trading/OrderbookSide.tsx` (8). The feature is four lines of
+  behaviour; the reasons are the value:
+
+  - **The row shows one value and fills another.** `num()` groups thousands for
+    legibility, so handing the RENDERED price to the form sends "1,234.50" to
+    the engine - and it looks correct on screen the entire time, which is why it
+    would survive review. Same display-versus-wire split as learnings 1.9, and
+    easier to miss here because both are the same number.
+  - **No scientific notation, ever.** `String(0.0000001)` is `"1e-7"` and
+    `rust_decimal` rejects it (learnings 7.2d). A low-priced pair produces
+    exactly those numbers, so `toPlainDecimal` is what stands between the book
+    and a rejected order.
+  - **A click forces LIMIT.** The price field is not even rendered on MARKET, so
+    a click there would set an invisible value and the feature would read as
+    doing nothing - the 5.8a defect. Switching type is visible, which is what
+    makes doing it on the user's behalf acceptable; it is also announced to a
+    screen reader, which cannot see the tab move.
+  - **It never touches side or amount.** Flipping side would mean someone who
+    clicked to READ a price finds Buy has become Sell with submit as the next
+    thing they press. Filling amount too would leave a complete order on screen
+    after one stray click. `fillableSize` exists for a future explicit control.
+
+  A row with no usable price renders as plain text, not a dead button
+  (learnings 5.8a again). All four properties were proved by planting the
+  defect and watching the suite fail.
+
+  **Still to do: move-and-trade auto top-up.** Placing an order with too little
+  trading balance should offer to move the difference from funding rather than
+  failing. Deliberately not bundled in: it moves money, so it needs the
+  capacity rules in `lib/wallet/capacity.ts` and a confirmation, and that is a
+  separate piece of work from filling a number into a field.
 - **E12-S11** ✅ DONE 2026-09-15. Export on Order history and Trade history.
 
   `src/lib/export/csv.ts`, 27 assertions. Two failure modes, and the second is
