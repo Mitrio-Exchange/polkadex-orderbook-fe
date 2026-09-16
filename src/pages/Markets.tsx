@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMarkets } from "@orderbook/core/hooks";
-import { RiSearchLine, RiStarFill } from "@remixicon/react";
+import { RiSearchLine, RiStarFill, RiStarLine } from "@remixicon/react";
 
 import { Page, PageTitle } from "./_shared";
 import { Card, Input } from "@/ui";
@@ -14,10 +14,15 @@ import { useTourFacts } from "@/lib/onboarding/useTourFacts";
 import { bodyConnectCta } from "@/lib/onboarding/connectCta";
 import { tourVisibility } from "@/lib/onboarding/tour";
 import { loadPreferences } from "@/lib/onboarding/tourStorage";
+import { useProfile } from "@orderbook/core/providers/user/profile";
+import { favouriteLabel } from "@/lib/markets/favourites";
 
 export function Markets() {
   const navigate = useNavigate();
   const { list, loading, isError } = useMarkets();
+  // The toggle and its localStorage persistence already existed in core;
+  // nothing had ever called them. Despite the "Push" name it toggles.
+  const { onUserFavoriteMarketPush } = useProfile();
   const [q, setQ] = useState("");
   // Bumped when the tour is dismissed, so the CTA decision is re-made and the
   // banner takes over in the same render rather than after a reload.
@@ -117,14 +122,45 @@ export function Markets() {
         {rows.map((m: any) => {
           const change = tickerChange(m.price_change_percent_num);
           return (
-            <button
+            /*
+              THE ROW WAS A <button>, AND A BUTTON CANNOT CONTAIN A BUTTON.
+              The star had to become interactive - it rendered filled or not and
+              did nothing, which is the "does nothing" defect of learnings 5.8a -
+              so the row is a div now and the two actions are two real buttons.
+
+              The trade, stated rather than hidden: clicking anywhere on the row
+              used to navigate; now the NAME navigates. Keeping whole-row click
+              would have meant a div with role="button" wrapping another button,
+              which is invalid in the same way and worse for a screen reader.
+            */
+            <div
               key={m.id}
-              onClick={() => navigate(`/trading/${m.id}`)}
               className="grid grid-cols-[2fr_1fr_1fr_1fr] gap-2 px-4 py-3.5 w-full items-center hover:bg-surface-2 transition border-b border-border/60 text-sm"
             >
               <span className="flex items-center gap-2 font-semibold">
-                {m.isFavourite && <RiStarFill className="w-3.5 h-3.5 text-accent-2" />}
-                {m.name}
+                <button
+                  type="button"
+                  onClick={() => onUserFavoriteMarketPush(m.id)}
+                  aria-pressed={!!m.isFavourite}
+                  // Names the ACTION, not the state. "Favourite" is a state; a
+                  // button has to say what pressing it does.
+                  aria-label={favouriteLabel(!!m.isFavourite, m.name ?? m.id)}
+                  title={favouriteLabel(!!m.isFavourite, m.name ?? m.id)}
+                  className="shrink-0 text-muted hover:text-accent-2 transition"
+                >
+                  {m.isFavourite ? (
+                    <RiStarFill className="w-3.5 h-3.5 text-accent-2" />
+                  ) : (
+                    <RiStarLine className="w-3.5 h-3.5" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/trading/${m.id}`)}
+                  className="text-left hover:text-accent-2 transition"
+                >
+                  {m.name}
+                </button>
               </span>
               <span className="text-right font-semibold mono">{tickerNumber(m.last)}</span>
               {/*
@@ -144,7 +180,7 @@ export function Markets() {
                 {change.text}
               </span>
               <span className="text-right text-muted mono">{tickerNumber(m.volume, 0)}</span>
-            </button>
+            </div>
           );
         })}
       </Card>

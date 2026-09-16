@@ -5,6 +5,7 @@ import {
   FAVORITE_MARKET_KEY,
 } from "@orderbook/core/providers/user/profile/constants";
 import { isValidAddress } from "@orderbook/core/helpers";
+import { parseFavourites } from "@/lib/markets/favourites";
 
 export const setLastUsedAccount = (account: UserAddressTuple) => {
   localStorage.setItem(ACTIVE_ACCOUNT_KEY, JSON.stringify(account));
@@ -28,10 +29,23 @@ export const setFavoriteMarkets = (markets: string[]) => {
   localStorage.setItem(FAVORITE_MARKET_KEY, JSON.stringify(markets));
 };
 
-export const getFavoriteMarkets = () => {
-  const markets = localStorage.getItem(FAVORITE_MARKET_KEY);
-  if (!markets) return [];
-  return JSON.parse(markets);
+export const getFavoriteMarkets = (): string[] => {
+  /*
+    THIS RAN A BARE JSON.parse AND IT RUNS INSIDE THE PROFILE PROVIDER, near the
+    root of the tree. A corrupt value - a tab closed mid-write is enough - threw
+    a SyntaxError during init, nothing caught it, and the app did not render.
+    The bad value then sits in the user's own browser with no screen left to
+    clear it from.
+
+    Valid JSON of the wrong shape was the quieter half: JSON.parse('"PDEX-2"')
+    is a string, `"PDEX-2".includes("PDEX")` is true, so it passed as a list and
+    marked the wrong markets - and the toggle then spread it into one entry per
+    character and wrote that back.
+
+    parseFavourites returns [] for both. Losing your stars costs one click;
+    losing the app costs the session.
+  */
+  return parseFavourites(localStorage.getItem(FAVORITE_MARKET_KEY));
 };
 
 export const setAvatar = (avatar: string) => {

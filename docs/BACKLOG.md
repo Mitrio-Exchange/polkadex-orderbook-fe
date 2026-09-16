@@ -312,7 +312,26 @@ layer, so almost everything is present and unreachable.
   says so.
 - **E12-S10** Order-book click-to-fill, and move-and-trade auto top-up. - M
 - **E12-S11** CSV export on history tabs. - S
-- **E12-S12** Favourites that persist (MM's star is read-only). - S
+- **E12-S12** ✅ DONE 2026-09-15. The star toggles and persists.
+
+  The mechanism already existed in core - `onUserFavoriteMarketPush` toggles
+  despite the name, and writes to localStorage. Nothing had ever called it, so
+  the star rendered filled or hollow and did nothing: the "does nothing" defect
+  of learnings 5.8a, reported twice in OFE before anyone traced it.
+
+  **The row had to stop being a `<button>`**, because a button cannot contain a
+  button. Two real buttons now: the star, and the name to navigate. The trade is
+  that clicking anywhere on the row no longer navigates, and it is written into
+  the code rather than left to be discovered.
+
+  **A crash was fixed alongside it.** `getFavoriteMarkets` did a bare
+  `JSON.parse` INSIDE THE PROFILE PROVIDER. Corrupt storage - a tab closed
+  mid-write is enough - threw during init and the app did not render, with the
+  bad value in the user's own browser and no screen left to clear it from.
+  Valid JSON of the wrong shape was quieter: `JSON.parse('"PDEX-2"')` is a
+  string, `.includes()` matched substrings, and the toggle then spread it into
+  one entry per character and wrote that back. `parseFavourites` returns [] for
+  both, with 19 assertions.
 - **E12-S13** Rewards claim (`useClaimReward` has no caller). - M
 - **E12-S14** Legal pages, maintenance mode, geoblock page. - M
 
