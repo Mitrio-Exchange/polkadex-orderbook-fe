@@ -357,7 +357,43 @@ layer, so almost everything is present and unreachable.
   *Until it ships:* `autoGasEnabled` stays `false` so the app does not promise
   it, and the copy names the real exit - arrive holding PDEX.
 
-- **E12-S7** Notifications centre. - M
+- **E12-S7** ✅ DONE 2026-09-21. Notifications centre, in the header at every
+  width.
+
+  **A UI story only, and that is the finding.** The store, the persistence and
+  the producers all already existed in the vendored core: the subscription
+  provider has been pushing fills, cancellations, transfers and claims into
+  `onPushNotification` the whole time, and they persist across reloads. Nothing
+  rendered any of it. Third instance of this exact shape - the favourite star
+  toggled a value nothing called (E12-S12), and withdrawn funds were claimable
+  by a provider that was never mounted (E5-S6).
+
+  `src/lib/notify/notificationLog.ts` (27 assertions) plus
+  `components/common/NotificationsPanel.tsx` (17). The display layer exists
+  because of three MEASURED properties of that store, not three suspicions:
+
+  - **Duplicates are guaranteed.** Per learnings 7.2d the engine publishes every
+    order event to both the trade-address and main-address channels and the
+    frontend subscribes to both, and `onPushNotification` does not dedupe. So
+    one fill was going to appear twice with a badge reading 2. Collapsed on
+    message, description and tone within two seconds - on STATE, not on channel,
+    since gating on subscription would silence anyone who only has one. The
+    collapse is shown as `x2` rather than hidden, because a fill that really
+    happened twice is indistinguishable from one published twice.
+  - **Ids collide, and ids are the dismissal key.** Written up with the
+    reproduction in `KNOWN-ISSUES.md`. React keys are built here instead.
+  - **Array order is unreliable**, because the 16-entry cap evicts the
+    second-newest. Also in `KNOWN-ISSUES.md`. Sorting by date is what makes the
+    survivors presentable; the lost entries cannot be recovered from here.
+
+  Also: the unread count is in the button's accessible NAME, not only in the
+  badge, since a badge is a coloured dot to a screen reader. No badge at zero.
+  A lost timestamp renders no time rather than "just now", which here would be a
+  claim about when an order filled. A corrupt store renders the empty state
+  rather than taking the app down, which is the favourites defect again
+  (localStorage is user-controlled and there is no server to blame).
+
+  Five planted defects, each caught.
 - **E12-S8** 🟡 PARTIAL 2026-09-15. Both halves now exist but neither has run
   against a chain. The transfer form ships with a real quoted fee (E17-S13) and
   ready-to-claim ships as `ReadyToClaim` in Activity (E5-S6). What remains is

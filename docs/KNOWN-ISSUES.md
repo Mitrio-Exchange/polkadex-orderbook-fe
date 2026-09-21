@@ -186,3 +186,88 @@ OFE has the same defect and this work does not touch it. OFE will keep listing
 and accepting accounts it cannot sign with until the same treatment is applied
 there - worth doing while the testnet programme is still running, since it is
 the app people are actually using.
+
+## Two defects in the vendored notification store
+
+**Found 2026-09-21, while building the notifications centre (E12-S7). Both are
+in `src/core/providers/public/settings/reducer.ts`, which is a mechanical copy
+of OFE and must not be hand-edited - so both are worked around at the display
+layer and recorded here for the next core sync.**
+
+Both were reproduced before being written down, not inferred from reading.
+
+### 1. The 16-entry cap evicts the SECOND-NEWEST, not the oldest
+
+`NOTIFICATION_PUSH` stores newest-first and then trims like this:
+
+```js
+if (prevObj?.length >= 16) prevObj.shift();
+setNotifications([data, ...prevObj]);
+```
+
+`prevObj` is already newest-first, so `shift()` removes the most recent of the
+previous entries. It should be `pop()`.
+
+Reproduced with the exact expression, twenty pushes:
+
+```
+kept: n20, n15, n14, n13, n12, n11, n10, n9, n8, n7, n6, n5, n4, n3, n2, n1
+```
+
+So past sixteen notifications a user keeps **the one that just arrived plus the
+fifteen oldest they ever received**, and everything in between is destroyed one
+entry at a time. The list looks full and plausible the whole time, which is why
+nobody reported it: the only way to notice is to look for something you know
+happened an hour ago.
+
+**Fix at the source:** `pop()`.
+
+### 2. Notification ids collide, and ids are the dismissal key
+
+```js
+id: new Date().getTime().toString(36) +
+    new Date().getUTCMilliseconds() * Math.floor(Math.random() * 100)
+```
+
+The second term is `0` whenever `Math.random() < 0.01`, and **also** whenever
+`getUTCMilliseconds()` happens to be 0 - in which case the random factor is
+irrelevant. So two entries created in the same millisecond can produce an
+identical id:
+
+```
+same ms, random -> 0 twice:            mftvmvsw0 == mftvmvsw0
+millisecond field 0, any random:       mftvmvsw0 == mftvmvsw0
+```
+
+200,000 calls in a tight loop produced **5,863 distinct ids**.
+
+Two entries in the same millisecond is not a corner case here: per UX learnings
+7.2d the engine publishes every order event to BOTH the trade-address and the
+main-address channel and the frontend subscribes to both, so every fill is
+pushed twice, milliseconds apart, by construction.
+
+Because the id is what `NOTIFICATION_DELETE_BY_ID` and
+`NOTIFICATION_MARK_AS_READ` match on, a collision means dismissing one entry
+dismisses both, and marking one read marks both. React also receives duplicate
+keys.
+
+**Fix at the source:** `crypto.randomUUID()`, or a monotonic counter. Anything
+whose uniqueness does not depend on `Math.random()` avoiding zero.
+
+### What the app does about them meanwhile
+
+`src/lib/notify/notificationLog.ts`, with the reasoning in its header:
+
+- **sorts by date** rather than trusting array order, so what survives issue 1
+  is at least presented truthfully. The lost entries cannot be recovered.
+- **collapses duplicates** on message, description and tone within a two-second
+  window, and shows the collapse as `x2` rather than hiding it - a fill that
+  really happened twice and a fill published twice are indistinguishable here,
+  so a silent collapse would be a claim about how many times something
+  happened.
+- **builds its own React keys** from id, date and index, so issue 2 cannot
+  reorder rows.
+
+The workaround does NOT protect the dismissal path: `onRemoveNotification` and
+`onReadNotification` still pass the store's id, so a genuine collision still
+dismisses both entries. Fixing that needs the id fixed at the source.

@@ -1,0 +1,232 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+
+/*
+ * The store, the persistence and the producers all already existed in the
+ * vendored core. E12-S7 is only the wiring - so the wiring is what this tests.
+ *
+ * That gap has bitten this app three times: the favourite-market star toggled a
+ * value nothing had ever called, withdrawn funds were claimable by a provider
+ * that was never mounted, and the Pro order form computed two validation
+ * messages and rendered neither. A tested decision behind an untested wire is
+ * indistinguishable from a feature that does nothing.
+ */
+
+const onReadNotification = vi.fn();
+const onReadAllNotifications = vi.fn();
+const onRemoveNotification = vi.fn();
+const onClearNotifications = vi.fn();
+
+let notifications: unknown[] = [];
+
+vi.mock("@orderbook/core/providers/public/settings", () => ({
+  useSettingsProvider: () => ({
+    notifications,
+    onReadNotification,
+    onReadAllNotifications,
+    onRemoveNotification,
+    onClearNotifications,
+  }),
+}));
+
+import { NotificationsPanel } from "./NotificationsPanel";
+
+const T = Date.now();
+
+const entry = (over: Record<string, unknown> = {}) => ({
+  id: "n1",
+  date: T,
+  message: "Order filled",
+  description: "0.5 PDEX at 1.20 USDT",
+  type: "Success",
+  category: "General",
+  active: true,
+  ...over,
+});
+
+const open = async () => {
+  render(
+    <MemoryRouter>
+      <NotificationsPanel />
+    </MemoryRouter>
+  );
+  await userEvent.click(screen.getByRole("button", { name: /notifications/i }));
+};
+
+beforeEach(() => {
+  notifications = [];
+  vi.clearAllMocks();
+});
+
+describe("the bell", () => {
+  it("puts the unread count in the ACCESSIBLE NAME, not only the badge", async () => {
+    // A badge is a coloured dot to a screen reader. The count has to be in the
+    // name, or that user does not have the information the sighted one does.
+    notifications = [entry({ id: "a" }), entry({ id: "b", date: T - 60_000, message: "Order cancelled" })];
+    render(
+      <MemoryRouter>
+        <NotificationsPanel />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("button", { name: "Notifications, 2 unread" })).toBeTruthy();
+  });
+
+  it("says none unread rather than showing a zero badge", async () => {
+    notifications = [entry({ active: false })];
+    render(
+      <MemoryRouter>
+        <NotificationsPanel />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("button", { name: "Notifications, none unread" })).toBeTruthy();
+    // A badge reading 0 is a decoration that says nothing.
+    expect(screen.queryByText("0")).toBeNull();
+  });
+
+  it("counts a two-channel duplicate ONCE", async () => {
+    /*
+      Learnings 7.2d: the engine publishes every order event to both the
+      trade-address and main-address channels and the frontend subscribes to
+      both, so one fill arrives twice with different ids. A badge saying 2 for
+      one fill is how a user learns to ignore the badge.
+    */
+    notifications = [entry({ id: "a", date: T }), entry({ id: "b", date: T + 11 })];
+    render(
+      <MemoryRouter>
+        <NotificationsPanel />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("button", { name: "Notifications, 1 unread" })).toBeTruthy();
+  });
+});
+
+describe("the panel", () => {
+  it("is closed until asked for", () => {
+    notifications = [entry()];
+    render(
+      <MemoryRouter>
+        <NotificationsPanel />
+      </MemoryRouter>
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("explains what will appear when it is empty", async () => {
+    // Learnings 5.3: an empty state names the reason. "No notifications" alone
+    // cannot be told apart from a broken feature.
+    await open();
+    expect(screen.getByText(/fills, cancellations and completed transfers/i)).toBeTruthy();
+    // And offers nothing to press, since there is nothing to clear.
+    expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
+  });
+
+  it("lists an event with its detail", async () => {
+    notifications = [entry()];
+    await open();
+    expect(screen.getByText("Order filled")).toBeTruthy();
+    expect(screen.getByText("0.5 PDEX at 1.20 USDT")).toBeTruthy();
+  });
+
+  it("SHOWS a collapse rather than hiding it", async () => {
+    // A fill published twice and a fill that happened twice look identical
+    // here, so the collapse is surfaced instead of being a silent claim.
+    notifications = [entry({ id: "a", date: T }), entry({ id: "b", date: T + 8 })];
+    await open();
+    expect(screen.getByText("x2")).toBeTruthy();
+  });
+
+  it("shows newest first, whatever order the store was in", async () => {
+    /*
+      The store's 16-entry cap shifts the wrong end of a newest-first array, so
+      after enough pushes the order means nothing. Sorting by date is what makes
+      the survivors presentable.
+    */
+    notifications = [
+      entry({ id: "old", date: T - 100_000, message: "Older event" }),
+      entry({ id: "new", date: T, message: "Newer event" }),
+    ];
+    await open();
+    const rows = screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(rows[0]).toContain("Newer event");
+    expect(rows[1]).toContain("Older event");
+  });
+});
+
+describe("the actions reach the store", () => {
+  it("marks one read", async () => {
+    notifications = [entry({ id: "n1" })];
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Mark read" }));
+    expect(onReadNotification).toHaveBeenCalledWith("n1");
+  });
+
+  it("dismisses one, naming it so the control is not ambiguous", async () => {
+    notifications = [entry({ id: "n1" })];
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss: Order filled" }));
+    expect(onRemoveNotification).toHaveBeenCalledWith("n1");
+  });
+
+  it("marks all read, and offers that only when something is unread", async () => {
+    notifications = [entry({ active: false })];
+    await open();
+    expect(screen.queryByRole("button", { name: "Mark all as read" })).toBeNull();
+  });
+
+  it("marks all read when something IS unread", async () => {
+    notifications = [entry()];
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Mark all as read" }));
+    expect(onReadAllNotifications).toHaveBeenCalled();
+  });
+
+  it("clears the list", async () => {
+    notifications = [entry()];
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(onClearNotifications).toHaveBeenCalled();
+  });
+
+  it("offers no Mark read on an already-read entry", async () => {
+    notifications = [entry({ active: false })];
+    await open();
+    // A control that does nothing is the 5.8a defect.
+    expect(screen.queryByRole("button", { name: "Mark read" })).toBeNull();
+  });
+});
+
+describe("it survives a corrupt store", () => {
+  it("renders the empty state rather than crashing on junk", async () => {
+    /*
+      This list is read from the user's own localStorage. The favourites list
+      had exactly this bug: a bare JSON.parse in a provider, so a corrupt value
+      did not degrade a feature, it stopped the app rendering - with the bad
+      data in the one place the user cannot reach without the app.
+    */
+    notifications = [null, "nope", 42, {}, { message: "" }] as unknown[];
+    await open();
+    expect(screen.getByText(/fills, cancellations and completed transfers/i)).toBeTruthy();
+  });
+
+  it("does not crash when notifications is not an array at all", () => {
+    notifications = undefined as unknown as unknown[];
+    expect(() =>
+      render(
+        <MemoryRouter>
+          <NotificationsPanel />
+        </MemoryRouter>
+      )
+    ).not.toThrow();
+  });
+
+  it("shows no time rather than a plausible wrong one", async () => {
+    // Learnings 1.4. An entry whose timestamp was lost gets no time, not
+    // "just now" - which here would be a claim about when an order filled.
+    notifications = [entry({ date: "nonsense" })];
+    await open();
+    expect(screen.getByText("Order filled")).toBeTruthy();
+    expect(screen.queryByText("just now")).toBeNull();
+  });
+});

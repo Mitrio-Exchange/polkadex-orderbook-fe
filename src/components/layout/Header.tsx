@@ -18,6 +18,7 @@ import { useIsConnected } from "@/lib/account/useIsConnected";
 import { WALLET } from "@/lib/routes/wallet";
 import { desktopNav } from "@/lib/routes/nav";
 import { Logo } from "./Logo";
+import { NotificationsPanel } from "@/components/common/NotificationsPanel";
 
 // No "Home" entry. "/" redirects to /markets (AD-15), so a Home link is a
 // no-op that returns you to the page you are already on - it looked broken
@@ -63,6 +64,17 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
             Add money
           </Button>
         )}
+        {/*
+          AT EVERY WIDTH, not hidden on mobile. Learnings 3.6: hiding something
+          at a breakpoint assumes the other size has another route to it, and
+          there is no other route to the notification history. It is a 36px icon
+          button, the same footprint as the hamburger beside it.
+
+          Shown whether or not a wallet is connected. The panel explains what
+          will appear in it, which is more use than a control that comes and
+          goes (learnings 5.8 row one).
+        */}
+        <NotificationsPanel />
         {connected ? (
           <div className="relative">
             <button

@@ -1,0 +1,232 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
+import {
+  RiNotification3Line,
+  RiCheckDoubleLine,
+  RiCloseLine,
+} from "@remixicon/react";
+
+import { Button, cn } from "@/ui";
+import {
+  buildLog,
+  unreadCount,
+  badgeLabel,
+  entryKey,
+  relativeTime,
+  EMPTY_LOG_MESSAGE,
+  type LogEntry,
+  type LogTone,
+} from "@/lib/notify/notificationLog";
+
+/**
+ * The notifications centre (E12-S7).
+ *
+ * WHY THIS IS A UI STORY AND NOTHING ELSE. The store, the persistence and the
+ * producers all already exist in the vendored core: the subscription provider
+ * has been pushing fills, cancellations, transfers and claims into
+ * `onPushNotification` the whole time, and it persists across reloads. Nothing
+ * rendered it. That is the third instance of this exact shape in this app -
+ * the favourite-market star toggled a value nothing called, and withdrawn funds
+ * were claimable by a provider that was never mounted.
+ *
+ * WHAT IT IS FOR, IN ONE SENTENCE. Learnings 4.3: traders watch the book, not
+ * the corner of the screen. A toast is necessary and not sufficient, because it
+ * is gone in four seconds and gone entirely if the tab was in the background.
+ * This is where it still is afterwards.
+ *
+ * The messy properties of the store - guaranteed duplicates, colliding ids,
+ * unreliable order - are handled in `lib/notify/notificationLog.ts`, which is
+ * where the reasoning and the measurements live.
+ */
+export function NotificationsPanel() {
+  const {
+    notifications,
+    onReadNotification,
+    onReadAllNotifications,
+    onRemoveNotification,
+    onClearNotifications,
+  } = useSettingsProvider();
+
+  const [open, setOpen] = useState(false);
+
+  const entries = useMemo(() => buildLog(notifications), [notifications]);
+  const unread = unreadCount(entries);
+  const badge = badgeLabel(unread);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        /*
+          The count is IN the accessible name, not only in the badge. A badge is
+          a coloured dot to a screen reader; "Notifications, 3 unread" is the
+          same information the sighted user gets from looking at it.
+        */
+        aria-label={
+          unread > 0 ? `Notifications, ${unread} unread` : "Notifications, none unread"
+        }
+        aria-expanded={open}
+        className="relative grid place-items-center w-9 h-9 rounded-lg text-muted hover:text-text hover:bg-surface-2 transition"
+      >
+        <RiNotification3Line className="w-5 h-5" />
+        {badge && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 grid place-items-center rounded-full bg-accent text-on-accent text-[10px] font-bold"
+          >
+            {badge}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <>
+          {/*
+            A full-viewport click-catcher, so clicking anywhere closes the
+            panel. Sits BELOW the panel in z-order and is not focusable, so it
+            cannot swallow a click meant for a row - the mistake that made a
+            consent checkbox untickable in OFE (learnings 7.4a) was a listener
+            at the document root, and this is deliberately not that: it is an
+            element in the tree, at a z-index the panel beats.
+          */}
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div
+            className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
+            role="dialog"
+            aria-label="Notifications"
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+              <span className="text-sm font-bold">Notifications</span>
+              <div className="flex items-center gap-1">
+                {unread > 0 && (
+                  <button
+                    type="button"
+                    onClick={onReadAllNotifications}
+                    aria-label="Mark all as read"
+                    title="Mark all as read"
+                    className="grid place-items-center w-8 h-8 rounded-lg text-muted hover:text-text hover:bg-surface-2"
+                  >
+                    <RiCheckDoubleLine className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close notifications"
+                  className="grid place-items-center w-8 h-8 rounded-lg text-muted hover:text-text hover:bg-surface-2"
+                >
+                  <RiCloseLine className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {entries.length === 0 ? (
+              /* Learnings 5.3: an empty state names the reason. */
+              <p className="px-4 py-6 text-xs text-muted leading-relaxed">
+                {EMPTY_LOG_MESSAGE}
+              </p>
+            ) : (
+              <>
+                <ul className="max-h-80 overflow-y-auto divide-y divide-border">
+                  {entries.map((entry, i) => (
+                    <Row
+                      key={entryKey(entry, i)}
+                      entry={entry}
+                      onRead={() => entry.id && onReadNotification(entry.id)}
+                      onRemove={() => entry.id && onRemoveNotification(entry.id)}
+                      onNavigate={() => setOpen(false)}
+                    />
+                  ))}
+                </ul>
+                <div className="px-4 py-3 border-t border-border">
+                  <Button variant="ghost" size="sm" full onClick={onClearNotifications}>
+                    Clear all
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const TONE_DOT: Record<LogTone, string> = {
+  Success: "bg-up",
+  Error: "bg-down",
+  Attention: "bg-accent",
+  Loading: "bg-muted",
+  Information: "bg-muted",
+};
+
+function Row({
+  entry,
+  onRead,
+  onRemove,
+  onNavigate,
+}: {
+  entry: LogEntry;
+  onRead: () => void;
+  onRemove: () => void;
+  onNavigate: () => void;
+}) {
+  const when = relativeTime(entry.date);
+
+  return (
+    <li className={cn("px-4 py-3 flex gap-3", entry.active && "bg-surface-2/40")}>
+      <span
+        aria-hidden="true"
+        className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", TONE_DOT[entry.tone])}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2">
+          <span className="text-xs font-semibold truncate">{entry.message}</span>
+          {/* The collapse is shown, not hidden - see notificationLog.ts. */}
+          {entry.count > 1 && (
+            <span className="text-[10px] text-muted shrink-0">x{entry.count}</span>
+          )}
+        </div>
+        {entry.description && (
+          <p className="text-xs text-muted mt-0.5 break-words">{entry.description}</p>
+        )}
+        <div className="flex items-center gap-3 mt-1">
+          {/* No time at all when the timestamp did not survive storage, rather
+              than a plausible wrong one. */}
+          {when && <span className="text-[10px] text-muted">{when}</span>}
+          {entry.href && (
+            <Link
+              to={entry.href}
+              onClick={() => {
+                onRead();
+                onNavigate();
+              }}
+              className="text-[10px] text-accent hover:underline"
+            >
+              View
+            </Link>
+          )}
+          {entry.active && (
+            <button
+              type="button"
+              onClick={onRead}
+              className="text-[10px] text-muted hover:text-text hover:underline"
+            >
+              Mark read
+            </button>
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Dismiss: ${entry.message}`}
+        className="grid place-items-center w-6 h-6 shrink-0 rounded text-muted hover:text-text"
+      >
+        <RiCloseLine className="w-3.5 h-3.5" />
+      </button>
+    </li>
+  );
+}
