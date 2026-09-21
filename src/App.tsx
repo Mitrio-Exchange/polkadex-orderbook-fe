@@ -33,6 +33,8 @@ import { Rewards } from "@/pages/Rewards";
 import { Faucet } from "@/pages/Faucet";
 import { Maintenance } from "@/components/layout/Maintenance";
 import { maintenanceState, reachableDuringMaintenance } from "@/lib/maintenance";
+import { Legal, Terms, Privacy } from "@/pages/Legal";
+import { LEGAL } from "@/lib/routes/legal";
 import { LEGACY_ROUTES, WALLET } from "@/lib/routes/wallet";
 import { defaultConfig } from "@orderbook/core/config";
 
@@ -63,11 +65,15 @@ export function App() {
 
     `useLocation`, not `window.location.pathname`. App does not otherwise
     consume router context, so with the global it would read the path ONCE and
-    not re-evaluate on a client-side navigation - a user who reached an
-    always-reachable route could then click through to a closed one and find it
-    rendering. Unreachable today, since no legal routes exist and this screen
-    has no links, which is exactly the kind of latent wrong that surfaces months
-    later as "maintenance mode does not work properly".
+    not re-evaluate on a client-side navigation: a user on an always-reachable
+    route could click through to a closed one and find it rendering. That was
+    latent when this was written and is LIVE now that the legal pages exist -
+    they render inside AppShell, so its nav is right there to click.
+
+    Which is also why clicking it behaves: the navigation re-renders App, the
+    new path is not in the allowlist, and the notice appears. A nav that leads
+    to a clear explanation is fine; one that leads to a half-loaded trading
+    screen is not.
   */
   const { pathname } = useLocation();
   const maintenance = maintenanceState(__MM_RUNTIME_CONFIG__);
@@ -139,6 +145,14 @@ export function App() {
           page decides what to render; the NAV entry is what disappears.
         */}
         <Route path="/faucet" element={<Faucet />} />
+        {/*
+          Legal pages stay reachable during maintenance, which is why their
+          paths come from routes/legal.ts rather than being written twice - see
+          lib/maintenance.ts.
+        */}
+        <Route path={LEGAL.root} element={<Legal />} />
+        <Route path={LEGAL.terms} element={<Terms />} />
+        <Route path={LEGAL.privacy} element={<Privacy />} />
         <Route path="*" element={<Navigate to="/markets" replace />} />
       </Route>
     </Routes>

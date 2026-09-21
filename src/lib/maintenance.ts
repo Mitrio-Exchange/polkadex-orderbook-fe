@@ -1,4 +1,5 @@
 import { BRAND } from "@/config/brand";
+import { LEGAL_ROUTES } from "@/lib/routes/legal";
 
 /**
  * Whether the exchange is deliberately closed, and what to say about it.
@@ -74,22 +75,20 @@ export const maintenanceState = (
 /**
  * Routes that keep working while the exchange is closed.
  *
- * INERT TODAY, AND DELIBERATELY WRITTEN ANYWAY. None of these routes exists
- * yet - legal pages are the unbuilt half of E12-S14 - so this list currently
- * matches nothing.
+ * A maintenance page that swallows every route also swallows the terms and the
+ * privacy policy, which are exactly the documents someone may want at the
+ * moment they cannot reach their account.
  *
- * It is here because of the order things will happen in. A maintenance page
- * that swallows every route also swallows the terms and the privacy policy,
- * which are exactly the documents someone may want at the moment they cannot
- * reach their account. That question is easy to answer now, while maintenance
- * mode is being written, and easy to MISS later, when the legal pages are added
- * by someone not thinking about maintenance at all.
+ * READ FROM THE SAME PLACE THE ROUTER READS. This list was written a commit
+ * before the legal pages existed, so it named three paths that resolved to
+ * nothing - a list referring to nothing, which rots as quietly as config
+ * nothing reads. It now comes from `routes/legal.ts`, and a test asserts the
+ * allowlist and the registered routes are the same set, so adding a legal page
+ * without keeping it reachable during maintenance fails rather than surprises.
  *
- * Short and explicit rather than a pattern, so adding a route is a decision
- * somebody makes. The test for membership: it touches neither funds nor the
- * engine.
+ * The test for membership: it touches neither funds nor the engine.
  */
-export const ALWAYS_REACHABLE: readonly string[] = ["/legal", "/terms", "/privacy"] as const;
+export const ALWAYS_REACHABLE: readonly string[] = LEGAL_ROUTES;
 
 export const reachableDuringMaintenance = (pathname: string): boolean =>
   ALWAYS_REACHABLE.some(

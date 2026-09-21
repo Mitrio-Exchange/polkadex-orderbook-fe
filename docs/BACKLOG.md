@@ -480,10 +480,36 @@ layer, so almost everything is present and unreachable.
   answer now and easy to miss when the legal pages are added later by someone
   not thinking about maintenance.
 
-  **Legal pages need CONTENT, not code.** Terms and a privacy policy for an
-  exchange are a legal document and a business decision. The page furniture is
-  an afternoon; nobody should invent the text. Ajeesh to supply, or say which
-  jurisdiction and counsel.
+  **Legal pages ship with interim copy, on Ajeesh's instruction (2026-09-21):
+  scaffolding plus default wording until counsel-reviewed text exists.**
+  `/legal`, `/terms`, `/privacy`, content in `src/config/legal.ts`, 19
+  assertions.
+
+  - `LEGAL_INTERIM` is true and every page carries a non-dismissible notice
+    above the content saying this is not a final agreement. Replacing the text
+    means swapping the `sections` arrays and setting that flag false; the banner
+    disappears on its own.
+  - **The privacy text is factually about THIS codebase, not a template.** It
+    states that replays hide all text, all inputs and all media, and a test pins
+    that claim to `REPLAY_POLICY` - so relaxing a mask flag for debugging fails
+    the suite instead of turning the page into a false statement about privacy.
+    It also states that no analytics script is loaded, which is true:
+    `GA_MEASUREMENT_ID` is declared and read by nothing.
+  - The terms say the things a template would get backwards: no custody, no
+    counterparty, the trading key is unrecoverable and lives in one browser
+    (learnings 6.1), test tokens have no value, and fees are not refunded on a
+    failed transaction.
+  - A test refuses TODO, TBD, `[insert`, `{{` and similar, so a placeholder
+    cannot ship looking finished.
+  - **Links live in the settings modal and the nav drawer, not a footer.** A
+    footer costs vertical pixels on the trading screen, which learnings 3.1
+    measured at about 660 usable on a common Windows laptop. Overlays are
+    reachable at every width (learnings 3.6) and cost no layout. They open in a
+    new tab because a legal page is a reference lookup: navigating in place
+    unmounts the trading view (learnings 5.10).
+  - `LEGAL_ROUTES` is the single source for the router AND the maintenance
+    allowlist, with a test asserting they are the same set. The allowlist
+    previously named three paths that did not exist.
 
   **Geoblock needs an infrastructure decision first.** A browser cannot
   determine a user's country honestly - anything client-side is a guess that

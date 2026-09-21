@@ -8,6 +8,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { ConnectWallet } from "@/features/connect/ConnectWallet";
 import { cn } from "@/ui";
 import { mobileNav } from "@/lib/routes/nav";
+import { LegalLinks } from "@/components/common/LegalLinks";
 
 
 export function AppShell() {
@@ -54,6 +55,10 @@ export function AppShell() {
                 {n.label}
               </NavLink>
             ))}
+            {/* Pushed to the bottom of the drawer: present, and not competing
+                with the navigation above it. See LegalLinks for why these are
+                in the overlays rather than a footer. */}
+            <LegalLinks className="mt-auto px-3 pt-4 border-t border-border" />
           </div>
         </div>
       )}

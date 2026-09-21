@@ -1,5 +1,6 @@
 import { Modal, Segmented, Select } from "@/ui";
 import { useTheme, useUpDown } from "@/lib/theme";
+import { LegalLinks } from "@/components/common/LegalLinks";
 
 /**
  * In-app settings - moved here (post-connect) instead of cluttering the top-level menu.
@@ -43,6 +44,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           />
         </Row>
       </div>
+      <LegalLinks className="pt-4 border-t border-border" />
     </Modal>
   );
 }
