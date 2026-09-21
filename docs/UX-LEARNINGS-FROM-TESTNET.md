@@ -1911,6 +1911,54 @@ should refuse to run with an unset base URL, and say which setting is missing.
 
 ---
 
+### 4.6 A history that trims the wrong end looks full the entire time
+
+**Case.** The notification store keeps sixteen entries, newest first, and trims
+with `if (prev.length >= 16) prev.shift()`. On a newest-first array that removes
+the most recent of the old ones; it wants `pop()`. Twenty pushes leave:
+
+```
+n20, n15, n14, n13, n12, n11, n10, n9, n8, n7, n6, n5, n4, n3, n2, n1
+```
+
+The newest, plus the fifteen OLDEST ever received. Everything in between is
+destroyed one entry at a time, and the list is sixteen items long and
+chronologically ordered throughout - so there is no visible symptom. The only
+way to notice is to go looking for something you know happened an hour ago,
+which nobody does until they need it.
+
+**Rule.** For any bounded history, write down which end is dropped and test it
+by filling the buffer past its limit and naming what survived. A cap is one line
+and both directions compile; "it keeps the last N" is an assumption, not a
+reading of the code. And prefer the operation whose name states the end
+(`pop`/`shift` on a list whose order you have just written down in a comment).
+
+**The companion defect in the same reducer, because they compound.** The entry
+id was `getTime().toString(36) + getUTCMilliseconds() * floor(random() * 100)`.
+That second term is 0 whenever `random() < 0.01` **and** whenever the
+millisecond field happens to be 0, so two entries created in the same
+millisecond can be identical: 200,000 calls produced 5,863 distinct ids. The id
+was also the delete key, so a collision meant dismissing one entry dismissed
+two.
+
+Same-millisecond writes were not a corner case, they were the design: per 7.2d
+the engine publishes each order event to two channels and the frontend
+subscribes to both, so every fill is pushed twice, milliseconds apart. **A
+uniqueness scheme that relies on a random factor being non-zero is not one**,
+and when the id doubles as an identity the failure is silent data loss rather
+than a duplicate row.
+
+**And the reason both survived so long.** Nothing rendered the store. The
+producers, the persistence and the reducer had all been shipping for months with
+no consumer, so neither bug had a surface on which to show itself. That is the
+third time in this app: the favourite-market star wrote to a store nothing read,
+and withdrawn funds were claimable through a provider that was never mounted.
+**Code with no caller is not "already done", it is untested** - and when
+something finally renders it, its bugs arrive all at once and look like the new
+feature's fault.
+
+---
+
 ## Priority order for Mitra Markets
 
 If only some of this can be adopted before launch:
