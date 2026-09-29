@@ -1872,6 +1872,41 @@ The costs are asymmetric, which settles where the strictness belongs: a host
 check that is too strict blocks a deploy loudly and wastes an hour. A container
 check that is missing ships a silent bug.
 
+### 10.13 A status that fires on every healthy run is not a status
+
+A hardening pass was given a ledger so a partial run could not read as a
+complete one. Each step recorded `applied`, `skipped` or `failed`, and anything
+not `applied` marked the run INCOMPLETE.
+
+Then an optional step was added to it. `--harden-ssh` is off by default, so
+every ordinary deploy recorded `ssh skipped`, which meant every ordinary deploy
+ended with a red INCOMPLETE warning, advice to re-run, and a marker saying
+`complete=no` that made the next deploy nag as well. The ledger existed to make
+a real partial run stand out, and within one change it had made every run look
+partial.
+
+The missing distinction is between **could not** and **chose not**. A fourth
+status, `not-requested`, renders in the ledger for honesty but does not count
+against completeness:
+
+```
+[ok]      firewall
+[SKIPPED] fail2ban   the package manager stayed locked for 180s
+[off]     ssh        pass --harden-ssh to enforce key-only SSH
+```
+
+**The rule: before adding a case to a warning, ask what fraction of healthy
+runs will now emit it. If the answer is "all of them", the warning is now
+decoration and it has taken the real ones down with it.** This is the same
+economics as the six `SecretsUsedInArgOrEnv` warnings on every build of the
+orderbook image: each one individually defensible, collectively a wall that
+guarantees the seventh goes unread.
+
+Caught by rendering the ledger for the ordinary case, not the failing one. The
+failing case had already been tested and looked perfect. Test your guard
+against SUCCESS too, because that is the path that runs a hundred times more
+often and the one where noise actually costs you something.
+
 ### 9.9 A single-page app has nowhere to keep a secret, so the CLIENT must not assume it has one
 
 **Case.** Porting the faucet. OFE reads
