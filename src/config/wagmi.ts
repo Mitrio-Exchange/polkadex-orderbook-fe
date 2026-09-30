@@ -5,27 +5,28 @@ import type { Chain } from "viem";
 import { SUPPORTED_EVM_CHAIN_IDS } from "@/config/bridge";
 import { BRAND } from "./brand";
 import { WALLET_AUTH_POLICY } from "./walletAuthPolicy";
+import { bridgeProjectId, walletMetadataUrl } from "./walletMetadata";
 
 /**
  * EVM wallet config for the Hyperbridge execution layer.
  *
- * Set VITE_WALLETCONNECT_PROJECT_ID (from https://cloud.walletconnect.com) to turn the
- * bridge's on-chain execution ON. Without it, the app still boots normally and the
- * Bridge screen falls back to the config-only preview - nothing throws at module load.
+ * `PROJECT_ID` in the env (the Reown / WalletConnect project id) turns the
+ * bridge's on-chain execution ON. Without it, the app still boots normally and
+ * the Bridge screen falls back to the config-only preview - nothing throws at
+ * module load.
+ *
+ * Both values below were wrong in every build until 2026-09-29; the reasons are
+ * in walletMetadata.ts, where the decisions now live and are tested.
  */
-export const projectId = ((import.meta as unknown as { env: Record<string, string | undefined> })
-  .env.VITE_WALLETCONNECT_PROJECT_ID ?? "") as string;
+export const projectId = bridgeProjectId(import.meta.env.VITE_PROJECT_ID);
 
 export const bridgeExecutionEnabled = projectId.length > 0;
-
-const appUrl =
-  ((import.meta as unknown as { env: Record<string, string | undefined> }).env.VITE_APP_URL ??
-    `https://${BRAND.domain}`) as string;
 
 const metadata = {
   name: BRAND.bridgeAppName,
   description: "Cross-chain bridge powered by Hyperbridge",
-  url: appUrl,
+  // The page's own origin, never a configured one: see walletMetadata.ts.
+  url: walletMetadataUrl(typeof window !== "undefined" ? window.location.origin : null),
   icons: ["https://avatars.githubusercontent.com/u/37784886"],
 };
 
