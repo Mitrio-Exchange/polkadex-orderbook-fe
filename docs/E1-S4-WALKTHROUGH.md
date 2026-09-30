@@ -56,8 +56,9 @@ are easy to miss.
       the chart reads "could not be loaded" and the console names the missing
       proxy. Check: `curl -sI https://<host>/datafeed/gateway/history` returns
       JSON-ish headers, not `text/html`.
-- [ ] `/faucet-api/` proxy on testnet builds, with `FAUCET_URL=/faucet-api`
-      and `FAUCET_API_KEY` empty.
+- [ ] `/faucet-api/` proxy on testnet builds, with the key in
+      `/etc/nginx/mm-secrets/faucet.conf`. `FAUCET_URL` in the build env stays
+      the service URL; the browser always calls `/faucet-api`.
 - [ ] This host is on the Reown project's allowed domains. WalletConnect was
       silently off in every build until 2026-09-29 (a misnamed env key), so
       this has never actually been exercised.

@@ -1,0 +1,44 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+
+import { faucetEnabled, faucetDrip, faucetRegister } from "./api";
+
+/*
+ * What leaves the browser. The faucet key is the service's only protection, so
+ * the browser must never send it - a server-side proxy does.
+ */
+
+afterEach(() => vi.restoreAllMocks());
+
+const reply = (body: unknown, status = 200) =>
+  ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) }) as Response;
+
+describe("faucet client", () => {
+  it("is enabled in this (testnet) build", () => {
+    // If this fails, the tests below are testing the "not configured" path.
+    expect(faucetEnabled()).toBe(true);
+  });
+
+  it("calls its own origin, with no credential header", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, amount: "1" }));
+    await faucetDrip("5Grw...", "PDEX");
+    const [url, init] = spy.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/faucet-api/api/drip");
+    const headers = new Headers(init.headers);
+    expect(headers.has("X-API-Key")).toBe(false);
+    expect(JSON.parse(String(init.body))).toEqual({ address: "5Grw...", asset: "PDEX" });
+  });
+
+  it("names the missing proxy rather than blaming the faucet for bad JSON", async () => {
+    // A host with no /faucet-api route serves index.html with a 200.
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true, status: 200,
+      json: async () => { throw new SyntaxError("Unexpected token <"); },
+    } as unknown as Response);
+    await expect(faucetRegister("5Grw...")).rejects.toThrow(/could not be reached from this site/);
+  });
+
+  it("carries the service's own error text", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ error: "Daily limit reached" }, 429));
+    await expect(faucetDrip("5Grw...", "PDEX")).rejects.toThrow("Daily limit reached");
+  });
+});

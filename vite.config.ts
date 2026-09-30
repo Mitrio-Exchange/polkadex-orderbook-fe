@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 import { buildDefines, findMissingRequired, findUnknownKeys } from "./src/config/envKeys";
-import { DATAFEED_PATH, datafeedProxy } from "./src/config/datafeedProxy";
+import { devProxies } from "./src/config/datafeedProxy";
 import { brandHtml } from "./scripts/viteBrandHtml";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -94,11 +94,11 @@ export default defineConfig(({ mode }) => {
     console.info(`[env] ${unknown.length} key(s) present but not injected: ${unknown.join(", ")}`);
   }
 
-  // The chart's same-origin datafeed route. The secret is read inside
-  // datafeedProxy and handed to the dev server, a Node process - never to
-  // `define`, so it cannot reach the bundle. Production does the same in nginx.
-  const feed = datafeedProxy(env);
-  const proxy = feed ? { [DATAFEED_PATH]: feed } : undefined;
+  // Same-origin routes for the chart's datafeed and the faucet. Their secrets
+  // are read inside src/config/datafeedProxy.ts and handed to the dev server, a
+  // Node process - never to `define`, so they cannot reach the bundle.
+  // Production does the same in nginx.
+  const proxy = devProxies(env);
 
   return {
     plugins: [

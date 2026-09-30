@@ -1,33 +1,37 @@
 import { resolveEnvValue, type EnvSource } from "./envKeys";
 
 /**
- * The same-origin path the browser uses for price history, and the proxy that
- * serves it in development.
+ * The same-origin paths the browser uses for the two services that need a
+ * credential, and the proxies that serve them in development.
  *
- * WHY THE BROWSER NEVER CALLS THE GATEWAY DIRECTLY. The gateway authenticates
- * with an `X-Gateway-Secret` header, and that secret is its only protection.
- * OFE sends it from the browser, so it ships in the bundle and anyone with
- * devtools has it. Engineering rule 7 allows bundled values only where "the
- * protection is provider-side restriction, not secrecy", which this is not.
+ * WHY THE BROWSER NEVER CALLS THESE SERVICES DIRECTLY. Both authenticate with a
+ * header whose value is their only protection:
  *
- * So the browser asks `/datafeed/...` on its own origin, and something with a
- * server adds the header:
+ *   price chart   datafeed gateway   X-Gateway-Secret
+ *   faucet        faucet service     X-API-Key
+ *
+ * OFE sends both from the browser, so both ship in its bundle and anyone with
+ * devtools has them. Engineering rule 7 allows bundled values only where "the
+ * protection is provider-side restriction, not secrecy", which neither is.
+ *
+ * So the browser asks `/datafeed/...` and `/faucet-api/...` on its own origin,
+ * and something with a server adds the header:
  *
  *   dev / preview   vite's proxy, configured here, from the same .env
  *   production      nginx, see deploy/nginx.conf.example
  *
- * Two side benefits, both real. OFE's env file still works verbatim -
- * `SERVER_BASE_URL` keeps meaning "the gateway", exactly as OFE uses it. And a
- * same-origin request needs no CORS preflight, which OFE's custom header
- * forced on every poll: half the requests against a feed capped at 100,000 a
- * month for everyone.
+ * `SERVER_BASE_URL` and `FAUCET_URL` keep OFE's meaning (the upstream), so
+ * OFE's env file still works verbatim. And a same-origin request needs no CORS
+ * preflight, which OFE's custom headers forced on every call - half the
+ * requests against a datafeed capped at 100,000 a month for everyone.
  *
  * Import-free apart from envKeys, so vite.config.ts and the tests can use it.
  */
 
 export const DATAFEED_PATH = "/datafeed";
+export const FAUCET_PATH = "/faucet-api";
 
-export type DatafeedProxy = {
+export type DevProxy = {
   target: string;
   changeOrigin: true;
   rewrite: (path: string) => string;
@@ -35,22 +39,49 @@ export type DatafeedProxy = {
 };
 
 /**
- * The proxy entry for vite's `server.proxy` / `preview.proxy`, or null when no
- * gateway is configured.
+ * One proxy entry, or null when its upstream is not configured.
  *
- * `GATEWAY_SECRET` is read here and ONLY here. This function's output goes to
- * the dev server, which is a Node process; it is never part of `define`, so it
- * cannot reach the bundle. A test asserts that the secret does not appear in
- * `buildDefines` output, because that is the one way this could quietly break.
+ * The secret is read here and ONLY here. This output goes to the dev server, a
+ * Node process; it is never part of `define`, so it cannot reach the bundle. A
+ * test asserts neither secret appears in `buildDefines` output, because that is
+ * the one way this could quietly break.
  */
-export const datafeedProxy = (env: EnvSource): DatafeedProxy | null => {
-  const target = resolveEnvValue(env, { name: "SERVER_BASE_URL", fallback: "" });
+const proxyFor = (
+  env: EnvSource,
+  path: string,
+  upstreamKey: string,
+  secretKey: string,
+  header: string
+): DevProxy | null => {
+  const target = resolveEnvValue(env, { name: upstreamKey, fallback: "" });
   if (!target) return null;
-  const secret = resolveEnvValue(env, { name: "GATEWAY_SECRET", fallback: "" });
+  const secret = resolveEnvValue(env, { name: secretKey, fallback: "" });
   return {
     target: target.replace(/\/+$/, ""),
     changeOrigin: true,
-    rewrite: (path) => path.replace(new RegExp(`^${DATAFEED_PATH}`), "") || "/",
-    ...(secret ? { headers: { "X-Gateway-Secret": secret } } : {}),
+    rewrite: (p) => p.replace(new RegExp(`^${path}`), "") || "/",
+    // No header rather than an empty one: some gateways reject an empty
+    // credential differently from a missing one, and the error would then name
+    // authentication instead of configuration.
+    ...(secret ? { headers: { [header]: secret } } : {}),
   };
 };
+
+export const datafeedProxy = (env: EnvSource): DevProxy | null =>
+  proxyFor(env, DATAFEED_PATH, "SERVER_BASE_URL", "GATEWAY_SECRET", "X-Gateway-Secret");
+
+export const faucetProxy = (env: EnvSource): DevProxy | null =>
+  proxyFor(env, FAUCET_PATH, "FAUCET_URL", "FAUCET_API_KEY", "X-API-Key");
+
+/** Every dev/preview proxy route this app needs, keyed by path. */
+export const devProxies = (env: EnvSource): Record<string, DevProxy> | undefined => {
+  const out: Record<string, DevProxy> = {};
+  const feed = datafeedProxy(env);
+  if (feed) out[DATAFEED_PATH] = feed;
+  const faucet = faucetProxy(env);
+  if (faucet) out[FAUCET_PATH] = faucet;
+  return Object.keys(out).length ? out : undefined;
+};
+
+/** Kept for existing imports. */
+export type DatafeedProxy = DevProxy;

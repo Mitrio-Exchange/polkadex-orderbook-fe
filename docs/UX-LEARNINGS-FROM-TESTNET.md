@@ -1944,6 +1944,15 @@ back with a **200**, so the failure surfaces as malformed JSON and reads as a
 broken faucet rather than a broken build. Any client for an external service
 should refuse to run with an unset base URL, and say which setting is missing.
 
+**Addendum, 2026-09-29: "let the deployment decide" did not survive contact.**
+The optional-header design left inlining the key one env edit away, and a local
+demo needed the key anyway. So the app now always proxies: the browser only
+ever calls `/faucet-api` and `/datafeed` on its own origin, the dev server adds
+the credential from the untracked `.env`, nginx adds it in production, and the
+key names are absent from the env allowlist with a test that fails if either is
+added. When one of the two options is a leak, supporting both is not neutral -
+it is a standing invitation. Pick the safe one and make the other hard.
+
 ---
 
 ### 4.6 A history that trims the wrong end looks full the entire time

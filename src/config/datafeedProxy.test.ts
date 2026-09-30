@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import { buildDefines, buildRuntimeConfig } from "./envKeys";
-import { datafeedProxy, DATAFEED_PATH } from "./datafeedProxy";
+import { datafeedProxy, faucetProxy, devProxies, DATAFEED_PATH, FAUCET_PATH } from "./datafeedProxy";
 
 /*
  * The first test here is the one this file exists for. Everything else is
@@ -74,5 +74,44 @@ describe("datafeedProxy", () => {
     // A route at /datafeed would be swallowed by the proxy in dev and by
     // nginx in production.
     expect(DATAFEED_PATH).toBe("/datafeed");
+  });
+});
+
+describe("the faucet key stays on the server too", () => {
+  const KEY = "faucet-key-that-must-not-ship-19bd";
+  const fenv = { FAUCET_URL: "https://faucet.example", FAUCET_API_KEY: KEY, ENABLE_FAUCET: "true" };
+
+  it("never appears in the bundle's define map or runtime config", () => {
+    // OFE ships it as NEXT_PUBLIC_FAUCET_API_KEY. Declaring it here, an easy
+    // well-meaning edit, would do the same - and fails this test.
+    const bundled = JSON.stringify(buildDefines(fenv)) + JSON.stringify(buildRuntimeConfig(fenv));
+    expect(bundled).not.toContain(KEY);
+  });
+
+  it("goes to the dev proxy as X-API-Key instead", () => {
+    expect(faucetProxy(fenv)?.headers).toEqual({ "X-API-Key": KEY });
+    expect(faucetProxy(fenv)?.rewrite(`${FAUCET_PATH}/api/drip`)).toBe("/api/drip");
+  });
+
+  it("finds the key under OFE's spelling as well", () => {
+    const p = faucetProxy({ FAUCET_URL: "https://faucet.example", NEXT_PUBLIC_FAUCET_API_KEY: KEY });
+    expect(p?.headers?.["X-API-Key"]).toBe(KEY);
+  });
+});
+
+describe("devProxies", () => {
+  it("serves both routes when both upstreams are configured", () => {
+    const all = devProxies({ SERVER_BASE_URL: "https://feed.example", FAUCET_URL: "https://faucet.example" });
+    expect(Object.keys(all ?? {}).sort()).toEqual([DATAFEED_PATH, FAUCET_PATH].sort());
+  });
+
+  it("serves only what is configured, and nothing at all when nothing is", () => {
+    expect(Object.keys(devProxies({ SERVER_BASE_URL: "https://feed.example" }) ?? {})).toEqual([DATAFEED_PATH]);
+    expect(devProxies({})).toBeUndefined();
+  });
+
+  it("uses two paths that cannot collide with each other or an app route", () => {
+    expect(DATAFEED_PATH).not.toBe(FAUCET_PATH);
+    expect(FAUCET_PATH).toBe("/faucet-api");
   });
 });

@@ -1,28 +1,19 @@
-/**
- * The faucet service, and the one decision in it that is about secrets.
- *
- * THE API KEY IS OPTIONAL HERE, AND THAT IS THE POINT.
- *
- * This is a static SPA. There is no server of ours between the browser and the
- * faucet, so anything this file needs in a header is in the bundle, and a
- * bundle is public. OFE ships its key that way (`NEXT_PUBLIC_FAUCET_API_KEY`),
- * which is a decision someone made about a testnet rate-limit token.
- *
- * Rather than inherit that decision silently, the header is sent only when a
- * key is actually configured. That leaves two deployments, both supported:
- *
- *   1. FAUCET_URL points at a SAME-ORIGIN path that nginx proxies to the faucet,
- *      adding `X-API-Key` server-side. FAUCET_API_KEY stays unset here, so the
- *      key never enters the bundle. This is the default the env file documents.
- *   2. FAUCET_API_KEY is set, and is inlined into the bundle exactly as OFE does.
- *      Choose this knowingly: anyone who opens devtools has the key.
- *
- * Nothing in this file can tell which one is in force, so nothing in it decides.
- * See `.env.example` for the nginx block.
- */
+import { FAUCET_PATH } from "@/config/datafeedProxy";
 
-const BASE_URL = (import.meta.env.VITE_FAUCET_URL ?? "").replace(/\/+$/, "");
-const API_KEY = import.meta.env.VITE_FAUCET_API_KEY ?? "";
+/**
+ * The faucet service, reached only through this app's own origin.
+ *
+ * THE BROWSER NEVER HOLDS THE API KEY. The faucet authenticates with
+ * `X-API-Key`, and OFE ships that key in its bundle (`NEXT_PUBLIC_FAUCET_API_KEY`)
+ * where anyone with devtools can read it. Here the browser asks `/faucet-api/...`
+ * on its own origin, and a server adds the header: vite's proxy in development
+ * (from FAUCET_API_KEY in the local .env), nginx in production. Same shape and
+ * same reasoning as the price chart's datafeed - see src/config/datafeedProxy.ts.
+ *
+ * The first version of this file sent the header whenever a key was configured,
+ * which left "inline it like OFE" one env edit away. FAUCET_API_KEY is no longer
+ * in the env allowlist at all, and a test fails if it returns.
+ */
 
 /**
  * Whether the faucet exists on this deployment.
@@ -32,36 +23,37 @@ const API_KEY = import.meta.env.VITE_FAUCET_API_KEY ?? "";
  * it is a statement about which chain the build is pointed at, and the screen
  * says something different rather than rendering a form that cannot work
  * (learnings 5.8 row three).
+ *
+ * FAUCET_URL reaches the bundle only to answer this question; the browser
+ * never requests it.
  */
 export const faucetEnabled = (): boolean =>
-  (import.meta.env.VITE_ENABLE_FAUCET ?? "") === "true" && BASE_URL !== "";
+  (import.meta.env.VITE_ENABLE_FAUCET ?? "") === "true" &&
+  (import.meta.env.VITE_FAUCET_URL ?? "").trim() !== "";
 
 /**
- * Configured but unreachable is a third state, and it needs its own message.
- *
- * With an empty base URL, `fetch("/api/drip")` hits this app's own origin and
- * returns the SPA's index.html with a 200, so `response.json()` fails on a
- * syntax error and the user is told the faucet sent malformed data. That is a
- * uselessly misleading error for a misconfigured deploy, so fail on the cause.
+ * Configured-but-unreachable needs its own message. A host with no /faucet-api
+ * proxy route serves the SPA's index.html with a 200 for that path, so the
+ * reply fails to parse as JSON - which would otherwise read as the faucet
+ * sending malformed data.
  */
+const NOT_JSON =
+  "The faucet could not be reached from this site. This is a deployment " +
+  "setting, not something you can fix from here.";
+
 const assertConfigured = () => {
-  if (!BASE_URL) {
+  if (!faucetEnabled()) {
     throw new Error(
-      "The faucet is not configured for this deployment (FAUCET_URL is empty). " +
+      "The faucet is not configured for this deployment. " +
         "This is a build setting, not something you can fix from here."
     );
   }
 };
 
-const headers = (): Record<string, string> => {
-  const out: Record<string, string> = { "Content-Type": "application/json" };
-  // Absent key means the proxy is adding it. Sending an empty X-API-Key would
-  // be worse than sending none: some gateways reject an empty credential
-  // differently from a missing one, and the error would name authentication
-  // rather than configuration.
-  if (API_KEY) out["X-API-Key"] = API_KEY;
-  return out;
-};
+const BASE_URL = FAUCET_PATH;
+
+/** No credential, ever: the proxy adds it. */
+const headers = (): Record<string, string> => ({ "Content-Type": "application/json" });
 
 export type RegisterResult = {
   success: boolean;
@@ -124,7 +116,11 @@ const post = async <T>(path: string, body: unknown): Promise<T> => {
     body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error(await errorFrom(response));
-  return response.json() as Promise<T>;
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new Error(NOT_JSON);
+  }
 };
 
 /**

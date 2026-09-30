@@ -126,21 +126,12 @@ export const APP_ENV_KEYS: EnvKey[] = [
     name: "FAUCET_URL",
     fallback: "",
     note:
-      "Origin of the faucet service, OR a same-origin path that a reverse proxy " +
-      "forwards to it. The second form is what keeps FAUCET_API_KEY off the " +
-      "client; see .env.example. Empty disables the faucet regardless of " +
-      "ENABLE_FAUCET, because a form pointed at this app's own origin returns " +
-      "index.html with a 200 and fails as malformed JSON.",
-  },
-  {
-    name: "FAUCET_API_KEY",
-    fallback: "",
-    note:
-      "LEAVE THIS EMPTY unless you have decided otherwise. Declaring a key here " +
-      "INLINES IT INTO THE PUBLIC BUNDLE - this app is a static SPA with no " +
-      "server of its own, so there is nowhere else a header could be added. The " +
-      "supported alternative is a reverse proxy that adds X-API-Key server-side, " +
-      "which is why src/lib/faucet/api.ts sends the header only when a key is set.",
+      "The faucet service, same meaning as in OFE's env file. The BROWSER NEVER " +
+      "CALLS IT: it asks /faucet-api on its own origin, and vite's proxy (dev) or " +
+      "nginx (production) forwards with X-API-Key added server-side - see " +
+      "src/config/datafeedProxy.ts. FAUCET_API_KEY is deliberately NOT declared " +
+      "in this list: declaring it would inline it into the bundle, which is what " +
+      "OFE does. Empty disables the faucet regardless of ENABLE_FAUCET.",
   },
   ...[
     "AAVE", "LINK", "UNI", "USDC", "USDT", "WBTC", "WETH", "WSTETH",

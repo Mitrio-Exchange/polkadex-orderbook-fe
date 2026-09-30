@@ -98,8 +98,9 @@ server {
 
   # PROXY 2: the testnet faucet (E12-S5). Testnet builds only; delete on
   # mainnet, where there is no faucet. Same shape and the same reason: the key
-  # would otherwise ship in the bundle. Set FAUCET_URL=/faucet-api and leave
-  # FAUCET_API_KEY empty. Replace FAUCET_HOST with the faucet service's host.
+  # would otherwise ship in the bundle. The browser always calls /faucet-api;
+  # FAUCET_URL in the build env stays the service URL (it only switches the
+  # faucet on). Replace FAUCET_HOST with that URL's host.
   #
   #   /etc/nginx/mm-secrets/faucet.conf
   #     proxy_set_header X-API-Key "<the faucet key>";
