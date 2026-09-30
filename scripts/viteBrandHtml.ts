@@ -70,9 +70,21 @@ export function brandHtml(): Plugin {
 
   return {
     name: "brand-html",
-    // `pre` so the placeholders are gone before any other HTML plugin sees them.
+    /*
+      ORDER, NOT ENFORCE. This used to be `enforce: "pre"` with a comment saying
+      that cleared the placeholders "before any other HTML plugin sees them".
+      It did not: in Vite 5, `enforce` orders a plugin's other hooks but
+      `transformIndexHtml` only runs early when the HOOK carries `order: "pre"`.
+      So Vite's own HTML pass reached `<link rel="canonical" href="%BRAND_URL%">`
+      first, tried to decode `%BR` as a URL escape, and threw "URI malformed" -
+      every production build failed from 2026-09-14, the day the canonical link
+      was added. Nothing noticed, because nothing ran a build: tests, tsc and
+      the dev server all pass through this hook in a different order.
+    */
     enforce: "pre",
-    transformIndexHtml(html) {
+    transformIndexHtml: {
+      order: "pre",
+      handler(html) {
       let out = html;
       for (const [token, value] of Object.entries(tokens)) {
         out = out.split(token).join(value);
@@ -91,6 +103,7 @@ export function brandHtml(): Plugin {
         );
       }
       return out;
+      },
     },
     generateBundle() {
       this.emitFile({

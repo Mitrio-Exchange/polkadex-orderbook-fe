@@ -49,6 +49,13 @@ bash scripts/check-upstream.sh || true
 run "typecheck" node node_modules/typescript/bin/tsc --noEmit
 run "tests"     node node_modules/vitest/vitest.mjs run
 
+# LAST, because it is the slowest - and it has to exist. From 2026-09-14 to
+# 2026-09-29 every production build failed while everything above passed,
+# because nothing above runs the production pipeline. This builds into a temp
+# dir and then checks the artifact: no brand placeholder left, and no value
+# from .env whose key the allowlist does not declare. See the script header.
+run "build"     node scripts/check-build.mjs
+
 printf '\n'
 if [ ${#failed[@]} -eq 0 ]; then
   echo "preflight: all checks passed"
