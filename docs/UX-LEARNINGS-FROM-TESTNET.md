@@ -1994,6 +1994,59 @@ feature's fault.
 
 ---
 
+### 10.14 A check suite that never runs the production pipeline certifies a tree that cannot deploy
+
+**Case.** Every `vite build` failed for fifteen days with
+`[vite:build-html] URI malformed`. Typecheck, 806 tests, nine guards and the dev
+server were green the whole time, and preflight printed "all checks passed" on
+a tree that could not be deployed.
+
+The cause was one word. A plugin that replaces `%BRAND_URL%` placeholders in
+`index.html` declared `enforce: "pre"`, with a comment saying that ran it
+"before any other HTML plugin sees them". In Vite 5 `enforce` orders a plugin's
+other hooks; `transformIndexHtml` runs early only when the HOOK itself carries
+`order: "pre"`. So Vite's own HTML pass met `href="%BRAND_URL%"` first and tried
+to decode `%BR` as a URL escape. The dev server applies the same hooks in a
+different order, which is why nothing else noticed.
+
+**Rule.** If the suite does not run the command that produces the artifact, it
+is certifying something other than what ships. Build in preflight, last because
+it is slowest, into a temp directory. And once there is an artifact, check it:
+it is the only place a leak can be seen for certain. Ours now asserts no
+placeholder survived, and no `.env` value whose key the allowlist does not
+declare appears in any shipped file - reading the allowlist from the real
+module, naming keys and never printing values.
+
+**Plant realistically.** The first leak planted to prove that check was an
+unused export, and it passed: the bundler tree-shook it out, so nothing reached
+the artifact. A plant has to be code the app actually executes, or it proves
+only that dead code does not ship.
+
+### 9.10 A key read under a name the build never injects fails silently, forever
+
+**Case.** The bridge read `VITE_WALLETCONNECT_PROJECT_ID`. The env allowlist
+declares `PROJECT_ID` and injects `VITE_PROJECT_ID`. The built bundle said
+`projectId=""`, and "empty disables bridge execution" is documented behaviour,
+so the bridge ran in preview mode on every deploy while `.env` held a valid id.
+No error, no warning, a feature that looked deliberately switched off. A week
+earlier the maintenance switch had the mirror image: declared, injected, and
+read by nothing.
+
+The same file declared the app's URL to wallets from `APP_URL`, which OFE's env
+file sets to OFE's own host. Copying an env file between two products copies
+one product's identity into the other.
+
+**Rule.** Declaring a key and reading a key are two lists, and they drift
+apart in both directions. Assert the relationship in a source-level test: every
+env read names a declared key. Match the shapes code actually uses - the first
+version of ours matched only `import.meta.env.VITE_X`, and the bug read the key
+through a cast, `(import.meta as unknown as {...}).env.VITE_X`, so the guard
+passed on the exact file it was written for. And anything that identifies the
+running site - an origin, a metadata URL - comes from the browser, never from
+configuration.
+
+---
+
 ## Priority order for Mitra Markets
 
 If only some of this can be adopted before launch:

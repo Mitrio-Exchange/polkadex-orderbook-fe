@@ -314,7 +314,47 @@ layer, so almost everything is present and unreachable.
   **Unverified:** no request has been made against the real service from this
   app. The endpoints, field names and header are read from OFE's `api.ts`, not
   guessed, but the round trip is E1-S4 walkthrough work.
-- **E12-S6** Chart on the UDF datafeed gateway. - L
+- **E12-S6** ✅ DONE 2026-09-29. Price chart on the UDF datafeed.
+
+  `lib/chart/udf.ts` (parser, windows, polling, precision, states),
+  `lib/chart/datafeed.ts`, `lib/chart/theme.ts`, `config/datafeedProxy.ts`,
+  `components/trading/PriceChart.tsx`. 71 assertions across five files.
+
+  - **The gateway secret never reaches the browser.** The browser asks
+    `/datafeed` on its own origin; vite's proxy (dev, preview) and nginx
+    (production, secret in a root-only include) add `X-Gateway-Secret`. OFE
+    bundles it. A test fails if `GATEWAY_SECRET` is ever added to the allowlist.
+  - **Built for the 100k-requests-a-month cap, which is shared.** Same-origin
+    means no CORS preflight (half the requests). Windows are floored to 15s so
+    every viewer sends the same URL, and the nginx example caches 15s with
+    `proxy_cache_lock`. No polling while hidden; 429 backs off to 5 minutes.
+  - **The parser refuses to lie**: a missing price drops the bar rather than
+    drawing it at zero, bars are sorted and deduped, axis precision comes from
+    the prices so a 0.00012 pair is not a flat line at 0.00.
+  - Candle colours read `--up`/`--down`, so the light theme and red-up apply.
+
+  **Unverified:** nginx syntax (none in the sandbox), and no request has reached
+  the real gateway through either proxy. **Deploy step:** the `/datafeed/` block
+  in `deploy/nginx.conf.example` must be added on the VPS, or the chart shows
+  "could not be loaded" with a console line naming the missing proxy.
+
+  **Found while building it, fixed in their own commits:**
+  - Every production build had failed since 2026-09-14 (`URI malformed`, brand
+    plugin hook ordering). preflight now builds and inspects the artifact
+    (`scripts/check-build.mjs`).
+  - Bridge execution was off in every build: the code read an env key nothing
+    injects. And the bridge declared OFE's host to wallets. `envReads.test.ts`
+    now fails on any read of an undeclared key.
+
+  **Follow-ups, not done:**
+  - The cap still does not fit real traffic without streaming or a shared
+    cache; the nginx cache is what makes it plausible, and it is untested.
+  - The env allowlist's `note` strings ship in the bundle (main.tsx imports
+    envKeys for the runtime check). Documentation only, no values, a few KB.
+  - A Google API key ships in the bundle inside an RPC URL. Allowed by rule 7
+    only if referrer-restricted; SPRINT-03 lists that restriction as pending.
+  - Every host this app is served from must be on the Reown project's allowed
+    domains, now that WalletConnect is actually on.
   *Large and visible, but blocks nobody - deliberately after the four above.*
 
 **Significant**
