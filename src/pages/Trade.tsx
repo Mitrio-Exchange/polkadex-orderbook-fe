@@ -21,6 +21,7 @@ import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelAllOrdersButton } from "@/components/trading/CancelAllOrdersButton";
 import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToFill";
 import { OrderbookSide } from "@/components/trading/OrderbookSide";
+import { PriceChart } from "@/components/trading/PriceChart";
 
 export function Trade() {
   const { id = "PDEXUSDT" } = useParams();
@@ -355,20 +356,12 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "up
 }
 
 function Chart({ market }: { market: any }) {
-  // Placeholder chart surface. The production app embeds the TradingView charting
-  // library (proprietary, license-gated); swap a real datafeed in here.
-  return (
-    <Card className="relative h-[340px] overflow-hidden grid place-items-center">
-      <div className="absolute inset-0 bg-surface-2" />
-      <div className="relative text-center">
-        <div className="text-3xl font-bold mono">{tickerNumber(market?.last)}</div>
-        <div className="text-sm text-muted mt-1">{marketLabel(market)} price chart</div>
-        <div className="text-xs text-muted mt-2 max-w-xs">
-          Connect the TradingView datafeed (or lightweight-charts) for live candles.
-        </div>
-      </div>
-    </Card>
-  );
+  /*
+    `market.name` is built from the engine tickers ("PDEX/USDT"), which is
+    what the price feed resolves. Not `market.id` (the feed 404s on asset ids)
+    and not a display pair (AKSUM where the feed only knows PDEX).
+  */
+  return <PriceChart marketName={market?.name} />;
 }
 
 function OrderbookPanel({

@@ -1,0 +1,209 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { CHART_COPY, type Bar } from "@/lib/chart/udf";
+
+/*
+ * The wiring. lib/chart/udf.test.ts proves what the chart SHOULD do with a
+ * reply; this proves the reply reaches the library, the states reach the
+ * screen, and a failed refresh does not take a good chart down.
+ *
+ * The library is mocked because jsdom has no canvas. What is asserted is the
+ * data handed to it, which is the part this component owns.
+ */
+
+const setData = vi.fn();
+const applySeries = vi.fn();
+const fitContent = vi.fn();
+const remove = vi.fn();
+
+vi.mock("lightweight-charts", () => ({
+  createChart: () => ({
+    addCandlestickSeries: () => ({ setData, applyOptions: applySeries }),
+    applyOptions: vi.fn(),
+    timeScale: () => ({ fitContent }),
+    remove,
+  }),
+}));
+
+type Reply =
+  | { kind: "bars"; bars: Bar[]; dropped: number; status: number | null }
+  | { kind: "empty"; status: number | null }
+  | { kind: "error"; message: string; status: number | null };
+
+const fetchHistory = vi.fn<(a: { resolution: string; fromMs: number; toMs: number }) => Promise<Reply>>();
+let configured = true;
+
+vi.mock("@/lib/chart/datafeed", () => ({
+  chartConfigured: () => configured,
+  fetchHistory: (a: { resolution: string; fromMs: number; toMs: number }) => fetchHistory(a),
+}));
+
+import { PriceChart } from "./PriceChart";
+
+const T = 1_758_470_400;
+const bars = (n: number, close = 2): Bar[] =>
+  Array.from({ length: n }, (_, i) => ({
+    time: T + i * 3600, open: 1, high: 3, low: 0.5, close, volume: 1,
+  }));
+
+const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  configured = true;
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => vi.useRealTimers());
+
+describe("first load", () => {
+  it("shows loading, then hands the bars to the chart", async () => {
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(3), dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    expect(screen.getByText(CHART_COPY.loading)).toBeTruthy();
+
+    await flush();
+    expect(screen.queryByText(CHART_COPY.loading)).toBeNull();
+    const last = setData.mock.calls.at(-1)?.[0];
+    expect(last).toHaveLength(3);
+    // Seconds go to the library unchanged - it takes UTC seconds.
+    expect(last[0]).toMatchObject({ time: T, open: 1, high: 3, low: 0.5, close: 2 });
+  });
+
+  it("sets a price precision that shows a low-priced pair moving", async () => {
+    const cheap = bars(2).map((b) => ({ ...b, open: 0.00012, high: 0.00013, low: 0.00011, close: 0.00012 }));
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: cheap, dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    const opts = applySeries.mock.calls.map((c) => c[0]).filter((o) => o?.priceFormat).at(-1);
+    expect(opts.priceFormat.precision).toBeGreaterThanOrEqual(7);
+  });
+
+  it("says FAILED, not empty, when the first load fails - and retries on demand", async () => {
+    // Engineering rule 3: "No trades yet" over a chart that could not load is
+    // a false claim about the market.
+    fetchHistory.mockResolvedValueOnce({ kind: "error", message: "[chart] HTTP 500", status: 500 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+
+    expect(screen.getByRole("alert").textContent).toBe(CHART_COPY.failed);
+    expect(screen.queryByText(CHART_COPY.empty)).toBeNull();
+    // The technical detail goes to the console, not the trader.
+    expect(screen.queryByText(/HTTP 500/)).toBeNull();
+
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+    await userEvent.click(screen.getByRole("button", { name: CHART_COPY.retry }));
+    await flush();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says empty, with the next step, for a market with no trades", async () => {
+    fetchHistory.mockResolvedValueOnce({ kind: "empty", status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    expect(screen.getByText(CHART_COPY.empty)).toBeTruthy();
+  });
+
+  it("makes no request for a market it cannot express", async () => {
+    render(<PriceChart marketName="8-6" />);
+    await flush();
+    expect(fetchHistory).not.toHaveBeenCalled();
+    expect(screen.getByText(CHART_COPY.unsupported)).toBeTruthy();
+  });
+
+  it("explains itself on a build with no feed, and makes no request", async () => {
+    configured = false;
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    expect(fetchHistory).not.toHaveBeenCalled();
+    expect(screen.getByText(CHART_COPY.unconfigured)).toBeTruthy();
+  });
+});
+
+describe("intervals", () => {
+  it("offers exactly the four the feed serves, and refetches on change", async () => {
+    fetchHistory.mockResolvedValue({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+
+    const group = screen.getByRole("group", { name: "Candle interval" });
+    const labels = Array.from(group.querySelectorAll("button")).map((b) => b.textContent);
+    expect(labels).toEqual(["1m", "5m", "1h", "1D"]);
+
+    await userEvent.click(screen.getByRole("button", { name: "1D" }));
+    await flush();
+    expect(fetchHistory.mock.calls.at(-1)?.[0].resolution).toBe("1D");
+    expect(screen.getByRole("button", { name: "1D" }).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("polling", () => {
+  it("merges a poll into the chart and does not wipe it when a poll fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(3), dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+
+    // A failed refresh: the chart must stay, with a quiet note.
+    fetchHistory.mockResolvedValueOnce({ kind: "error", message: "[chart] timeout", status: null });
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(setData.mock.calls.at(-1)?.[0]).toHaveLength(3);
+    expect(screen.getByText(CHART_COPY.stale)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // A good refresh brings a new bar and clears the note.
+    const next = { ...bars(1)[0], time: T + 3 * 3600 };
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: [next], dropped: 0, status: 200 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(setData.mock.calls.at(-1)?.[0]).toHaveLength(4);
+    expect(screen.queryByText(CHART_COPY.stale)).toBeNull();
+  });
+
+  it("does not poll while the tab is hidden", async () => {
+    /*
+      The feed's 100k-a-month cap is shared by everyone. A background tab left
+      open overnight would otherwise spend a noticeable slice of it.
+    */
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fetchHistory.mockResolvedValue({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    const afterFirstLoad = fetchHistory.mock.calls.length;
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+    expect(fetchHistory.mock.calls.length).toBe(afterFirstLoad);
+    visibility.mockRestore();
+  });
+
+  it("stops polling when unmounted, even with a request IN FLIGHT", async () => {
+    /*
+      The case that matters. Clearing the timer handles an idle poller; it does
+      nothing for a request already sent. That reply arrives after unmount, and
+      without the stopped flag it schedules the next poll - so a market the user
+      navigated away from keeps polling forever, spending the shared cap.
+
+      The first version of this test unmounted between polls, and passed with
+      the stopped flag deleted. It was testing the timer, not the flag.
+    */
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+    const { unmount } = render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+
+    let release!: (r: Reply) => void;
+    fetchHistory.mockImplementationOnce(() => new Promise<Reply>((r) => { release = r; }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    const callsWithPollInFlight = fetchHistory.mock.calls.length;
+
+    unmount();
+    fetchHistory.mockResolvedValue({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+    await act(async () => { release({ kind: "bars", bars: bars(2), dropped: 0, status: 200 }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+
+    expect(fetchHistory.mock.calls.length).toBe(callsWithPollInFlight);
+    expect(remove).toHaveBeenCalled();
+  });
+});

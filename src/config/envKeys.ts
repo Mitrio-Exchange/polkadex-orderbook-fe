@@ -95,6 +95,19 @@ export const APP_ENV_KEYS: EnvKey[] = [
   { name: "BRIDGE_RELAYER_FEE", fallback: "" },
   { name: "BRIDGE_MAINNET_FEES", fallback: "" },
   {
+    name: "SERVER_BASE_URL",
+    fallback: "",
+    note:
+      "The price chart's datafeed gateway, same meaning as in OFE's env file. " +
+      "The BROWSER NEVER CALLS IT: it asks /datafeed on its own origin, and vite's " +
+      "proxy (dev) or nginx (production) forwards with X-Gateway-Secret added " +
+      "server-side - see src/config/datafeedProxy.ts and deploy/nginx.conf.example. " +
+      "In the bundle this only answers 'is there a chart here'. GATEWAY_SECRET is " +
+      "deliberately NOT declared in this list: declaring it would inline it into " +
+      "every build that copies OFE's env file. Empty shows an explanation instead " +
+      "of a chart.",
+  },
+  {
     name: "ENABLE_FAUCET",
     fallback: "false",
     note:

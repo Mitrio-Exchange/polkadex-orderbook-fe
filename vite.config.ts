@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 import { buildDefines, findMissingRequired, findUnknownKeys } from "./src/config/envKeys";
+import { DATAFEED_PATH, datafeedProxy } from "./src/config/datafeedProxy";
 import { brandHtml } from "./scripts/viteBrandHtml";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -93,6 +94,12 @@ export default defineConfig(({ mode }) => {
     console.info(`[env] ${unknown.length} key(s) present but not injected: ${unknown.join(", ")}`);
   }
 
+  // The chart's same-origin datafeed route. The secret is read inside
+  // datafeedProxy and handed to the dev server, a Node process - never to
+  // `define`, so it cannot reach the bundle. Production does the same in nginx.
+  const feed = datafeedProxy(env);
+  const proxy = feed ? { [DATAFEED_PATH]: feed } : undefined;
+
   return {
     plugins: [
       // Injects title, description and share metadata from src/config/brand.ts.
@@ -141,9 +148,14 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 3000,
+      proxy,
       // Everything is now inside this app; no need to allow sibling-repo paths.
       fs: { allow: [__dirname] },
     },
+    // `vite preview` serves the production build locally; without the same
+    // route the chart works in dev and fails in preview, which reads as a
+    // build bug.
+    preview: { proxy },
     optimizeDeps: {
       // core is TS source imported from outside root; pre-bundle its (mostly CJS) deps so
       // the dep scanner doesn't miss them and esbuild can interop-wrap them.

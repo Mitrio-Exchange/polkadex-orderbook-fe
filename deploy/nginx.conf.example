@@ -1,7 +1,19 @@
 # MM - nginx site config for the VPS.
 #
 # Two lines here are load-bearing, and both fail in ways that look like an app
-# bug rather than a config one.
+# bug rather than a config one. The two proxy routes further down are the only
+# places a credential is involved, and it never appears in this file.
+
+# A small cache for the price chart's datafeed. Must sit OUTSIDE the server
+# block (it is http-level; site files are included inside http {}).
+#
+# Why a cache: the datafeed is capped at 100,000 requests a month for EVERYONE,
+# and one tab polling every 15s is 172,800 a month on its own. The app floors
+# its request windows to 15-second steps precisely so that every visitor
+# watching the same market and interval sends the SAME URL; this cache is what
+# turns that into one upstream call per step instead of one per visitor.
+proxy_cache_path /var/cache/nginx/mm-datafeed levels=1:2 keys_zone=mm_datafeed:1m
+                 max_size=50m inactive=10m use_temp_path=off;
 
 server {
   listen 443 ssl http2;
@@ -42,9 +54,68 @@ server {
     expires 0;
   }
 
-  # No server-side secrets here: everything the SPA needs is baked into the
-  # bundle at build time, which is why credentials must never be build inputs
-  # beyond the ones that are public by nature (see docs/ENGINEERING-RULES.md 7).
+  # PROXY 1: the price chart's datafeed (E12-S6).
+  #
+  # The browser asks /datafeed/... on this origin and never sees the gateway's
+  # secret; nginx adds it. The secret is the gateway's only protection, so it
+  # cannot go in the bundle (docs/ENGINEERING-RULES.md 7 allows bundled values
+  # only where protection is provider-side). Same route vite serves in dev,
+  # from src/config/datafeedProxy.ts.
+  #
+  # Replace GATEWAY_HOST with the host in SERVER_BASE_URL. Put the secret in
+  # the include file, root-owned and mode 600, never in this file:
+  #
+  #   /etc/nginx/mm-secrets/datafeed.conf
+  #     proxy_set_header X-Gateway-Secret "<the GATEWAY_SECRET value>";
+  #
+  # The trailing slash on proxy_pass is load-bearing: it strips /datafeed so
+  # the gateway sees /gateway/history. proxy_ssl_server_name sends SNI; without
+  # it, a CDN-fronted upstream fails the TLS handshake and the chart reports a
+  # generic 502 that looks like the gateway being down.
+  location /datafeed/ {
+    proxy_pass https://GATEWAY_HOST/;
+    proxy_set_header Host GATEWAY_HOST;
+    proxy_ssl_server_name on;
+    include /etc/nginx/mm-secrets/datafeed.conf;
+
+    # Nothing of the visitor's reaches the gateway beyond the request itself.
+    proxy_set_header Cookie "";
+    proxy_set_header Authorization "";
+
+    proxy_cache mm_datafeed;
+    proxy_cache_valid 200 15s;
+    # Concurrent identical misses wait for one upstream call instead of each
+    # making their own - the case a page full of viewers produces.
+    proxy_cache_lock on;
+    # A slow or failing gateway serves the last good answer briefly rather than
+    # blanking every chart at once.
+    proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+    add_header X-Cache-Status $upstream_cache_status always;
+
+    # The gateway has been seen taking 45s cold; the app gives up at 20s.
+    proxy_read_timeout 25s;
+  }
+
+  # PROXY 2: the testnet faucet (E12-S5). Testnet builds only; delete on
+  # mainnet, where there is no faucet. Same shape and the same reason: the key
+  # would otherwise ship in the bundle. Set FAUCET_URL=/faucet-api and leave
+  # FAUCET_API_KEY empty. Replace FAUCET_HOST with the faucet service's host.
+  #
+  #   /etc/nginx/mm-secrets/faucet.conf
+  #     proxy_set_header X-API-Key "<the faucet key>";
+  location /faucet-api/ {
+    proxy_pass https://FAUCET_HOST/;
+    proxy_set_header Host FAUCET_HOST;
+    proxy_ssl_server_name on;
+    include /etc/nginx/mm-secrets/faucet.conf;
+    proxy_set_header Cookie "";
+    # Never cached: every drip is a write.
+  }
+
+  # Everything else the SPA needs is baked into the bundle at build time, which
+  # is why credentials must never be build inputs beyond the ones that are
+  # public by nature (see docs/ENGINEERING-RULES.md 7). The two secrets above
+  # live only in /etc/nginx/mm-secrets on the host.
 }
 
 server {
