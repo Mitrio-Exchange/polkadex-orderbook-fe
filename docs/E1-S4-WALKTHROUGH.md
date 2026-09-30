@@ -41,6 +41,27 @@ running a different build than you think.
       release stamp matches what you just deployed.
 - [ ] If anything below behaves inconsistently between reloads, **check this
       first** before debugging the symptom.
+- [ ] `yarn preflight` passed on the commit you deployed, **including its
+      `build` step**. Until 2026-09-29 preflight did not build, and every
+      production build failed for fifteen days while it reported success.
+
+### Host setup this build needs (added 2026-09-29)
+
+Two proxy routes on the VPS nginx, from `deploy/nginx.conf.example`. Without
+them the features degrade honestly rather than break, which is exactly why they
+are easy to miss.
+
+- [ ] `/datafeed/` proxy, with the gateway secret in
+      `/etc/nginx/mm-secrets/datafeed.conf` (root-owned, mode 600). Without it
+      the chart reads "could not be loaded" and the console names the missing
+      proxy. Check: `curl -sI https://<host>/datafeed/gateway/history` returns
+      JSON-ish headers, not `text/html`.
+- [ ] `/faucet-api/` proxy on testnet builds, with `FAUCET_URL=/faucet-api`
+      and `FAUCET_API_KEY` empty.
+- [ ] This host is on the Reown project's allowed domains. WalletConnect was
+      silently off in every build until 2026-09-29 (a misnamed env key), so
+      this has never actually been exercised.
+- [ ] `nginx -t` passes. The example has not been syntax-checked anywhere yet.
 
 ## 1. Cold load, signed out
 
