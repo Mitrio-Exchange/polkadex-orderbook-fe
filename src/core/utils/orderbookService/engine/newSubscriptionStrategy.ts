@@ -45,6 +45,22 @@ import {
 import { orderFromEvent } from "./orderFromEvent";
 
 /**
+ * An event naming an asset or market this session does not know about.
+ *
+ * Returns null so the caller's `filter` drops the ONE event. These used to
+ * `throw` inside the rxjs `map`, and a throw there is an error notification:
+ * it terminates the observable, and the teardown unsubscribes the websocket
+ * stream. The asset and market lists are loaded once at init, so a single
+ * event for anything listed later (or any asset the engine knows and the list
+ * omits) silently ended live balances, trades or transactions for the rest of
+ * the session - no reconnect, no message, just numbers that stopped moving.
+ */
+const unknownEntity = (where: string, kind: "asset" | "market", id: unknown): null => {
+  console.warn(`[${where}] dropped an event for unknown ${kind} ${String(id)}`);
+  return null;
+};
+
+/**
  * New GraphQL WebSocket-based subscriptions
  * Uses Apollo Client with graphql-ws protocol
  */
@@ -133,22 +149,22 @@ class GraphQLWebSocketSubscriptions implements OrderbookSubscriptionStrategy {
       filter((data: any) =>
         this.filterUserEventType(data.data, USER_EVENTS.SetBalance)
       ),
-      map((data: any) => {
+      map((data: any): Balance | null => {
         const eventData = JSON.parse(
           data.data.websocket_streams.data
         ) as BalanceUpdateEvent;
         const asset = this._assetList.find(
-          (item) => item.id === eventData.asset.asset
+          (item) => item.id === eventData.asset?.asset
         );
-        if (!asset) {
-          throw new Error(`Asset ${eventData.asset.asset} not found`);
-        }
+        // DROP, never throw: see unknownEntity() above the class.
+        if (!asset) return unknownEntity("subscribeBalances", "asset", eventData.asset?.asset);
         return {
           asset,
           free: Number(eventData.free),
           reserved: Number(eventData.reserved),
         };
-      })
+      }),
+      filter((b): b is Balance => b !== null)
     );
 
     return observable.subscribe(cb);
@@ -190,16 +206,12 @@ class GraphQLWebSocketSubscriptions implements OrderbookSubscriptionStrategy {
       filter((data: any) =>
         this.filterUserEventType(data.data, USER_EVENTS.TradeFormat)
       ),
-      map((data: any): Trade => {
+      map((data: any): Trade | null => {
         const eventData = JSON.parse(
           data.data.websocket_streams.data
         ) as UserTradeEvent;
         const market = this._marketList.find((x) => x.id === eventData?.m);
-        if (!market) {
-          throw new Error(
-            `[${this.constructor.name}:subscribeUserTrades] cannot find market`
-          );
-        }
+        if (!market) return unknownEntity("subscribeUserTrades", "market", eventData?.m);
         return {
           market,
           tradeId: eventData.trade_id.toString(),
@@ -211,7 +223,8 @@ class GraphQLWebSocketSubscriptions implements OrderbookSubscriptionStrategy {
           timestamp: new Date(eventData.t),
           side: eventData.s,
         };
-      })
+      }),
+      filter((t): t is Trade => t !== null)
     );
 
     return observable.subscribe(cb);
@@ -351,7 +364,7 @@ class GraphQLWebSocketSubscriptions implements OrderbookSubscriptionStrategy {
       filter((data: any) =>
         this.filterUserEventType(data.data, USER_EVENTS.SetTransaction)
       ),
-      map((data: any): Transaction => {
+      map((data: any): Transaction | null => {
         const item = JSON.parse(
           data.data.websocket_streams.data
         ) as TransactionUpdateEvent;
@@ -360,9 +373,7 @@ class GraphQLWebSocketSubscriptions implements OrderbookSubscriptionStrategy {
           typeof item?.asset === "string" ? item?.asset : item?.asset?.asset;
 
         const asset = this._assetList.find((a) => a.id === itemAssetId);
-        if (!asset) {
-          throw new Error(`Asset ${itemAssetId} not found`);
-        }
+        if (!asset) return unknownEntity("subscribeTransactions", "asset", itemAssetId);
         return {
           stid: Number(item.stid),
           snapshot_id: Number(item.snapshot_id),
@@ -374,7 +385,8 @@ class GraphQLWebSocketSubscriptions implements OrderbookSubscriptionStrategy {
           txType: item.txn_type === "DEPOSIT" ? "DEPOSIT" : "WITHDRAW",
           asset,
         };
-      })
+      }),
+      filter((t): t is Transaction => t !== null)
     );
 
     return observable.subscribe(onUpdate);
