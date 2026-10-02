@@ -2187,3 +2187,10 @@ Recorded as learnings 1.9.
 
 `PDEXUSDT` as the landing market, `POLKADEX_ASSET`, `isAssetPDEX`, and the six
 `tokenFeeId !== "PDEX"` checks. All wire. They move when the runtime moves.
+
+## Carried from Sprint 4 (2026-10-02)
+
+See `SPRINT-04.md`, "Not done, carried forward": a reconnecting indicator
+(P1), book sequence-gap detection (P2), unpriced markets showing `0` in the
+Markets list (P2), validating the remembered trading account (P3), and the
+first live testnet run of the Sprint 4 fixes.
