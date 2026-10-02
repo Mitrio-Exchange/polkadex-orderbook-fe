@@ -45,8 +45,17 @@ vi.mock("@orderbook/core/providers/public/nativeApi", () => ({
   }),
 }));
 
+// Throws for a missing key, as @polkadot/ui-keyring does (learnings 7.9). The
+// old mock returned undefined, which is the type's claim, not the behaviour.
 vi.mock("@aksumite/react-providers", () => ({
-  useUserAccounts: () => ({ wallet: { getPair: () => pair } }),
+  useUserAccounts: () => ({
+    wallet: {
+      getPair: (address: string) => {
+        if (!pair) throw new Error(`Unable to retrieve keypair '${address}'`);
+        return pair;
+      },
+    },
+  }),
 }));
 
 vi.mock("@orderbook/core/providers/user/profile", () => ({

@@ -1,0 +1,75 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+
+import { Trade } from "./Trade";
+import { marketUnavailableMessage } from "@/lib/trading/marketState";
+
+/*
+ * A link to a market that does not exist. Before 2026-10-02 the lookup fell
+ * back to the first market in the list, so /trading/ETHUSDT on a list without
+ * ETH opened PDEX/USDT, tradeable, under the wrong name. Simple mode (the
+ * default) never had a "not found" state at all.
+ */
+let marketsLoading = false;
+const PDEX = {
+  id: "PDEX-1",
+  name: "PDEX/USDT",
+  baseAsset: { id: "PDEX", ticker: "PDEX" },
+  quoteAsset: { id: "1", ticker: "USDT" },
+};
+
+vi.mock("@orderbook/core/hooks", () => ({
+  useMarkets: () => ({ list: [PDEX], loading: marketsLoading }),
+  useOrderbook: () => ({}),
+  useRecentTrades: () => ({ list: [] }),
+  useOpenOrders: () => ({ data: [] }),
+  useCreateOrder: () => ({ mutateAsync: vi.fn(), loading: false }),
+}));
+
+// Wallet stack: imported by the page, never reached on the unknown path.
+vi.mock("@aksumite/react-providers", () => ({
+  useUserAccounts: () => ({
+    wallet: {
+      getPair: (address: string) => {
+        throw new Error(`Unable to retrieve keypair '${address}'`);
+      },
+    },
+  }),
+}));
+vi.mock("@orderbook/core/providers/user/profile", () => ({
+  useProfile: () => ({ selectedAddresses: { mainAddress: "", tradeAddress: "" } }),
+}));
+vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({
+  useConnectWalletProvider: () => ({ localTradingAccounts: [], selectedWallet: undefined }),
+}));
+vi.mock("@orderbook/core/providers/public/settings", () => ({
+  useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }),
+}));
+
+const renderAt = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/trading/:id" element={<Trade />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+describe("Trade on a market that does not exist", () => {
+  it("says so, offers the way out, and offers no order form", () => {
+    marketsLoading = false;
+    renderAt("/trading/ETHUSDT");
+    expect(screen.getByRole("alert").textContent).toBe(marketUnavailableMessage("ETHUSDT"));
+    expect(screen.getByRole("link", { name: /browse markets/i })).toHaveAttribute("href", "/markets");
+    expect(screen.queryByRole("button", { name: /^buy/i })).toBeNull();
+    // And it is not quietly showing the first market instead.
+    expect(screen.queryByText("PDEX/USDT")).toBeNull();
+  });
+
+  it("does not claim 'not found' while the list is still loading", () => {
+    marketsLoading = true;
+    renderAt("/trading/ETHUSDT");
+    expect(screen.queryByText(marketUnavailableMessage("ETHUSDT"))).toBeNull();
+  });
+});

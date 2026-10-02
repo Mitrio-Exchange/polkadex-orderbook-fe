@@ -30,22 +30,49 @@ export function Trade() {
   // Default to the Simple view - an amount-only buy/sell in front of the Pro terminal.
   // Both share the SAME useCreateOrder data layer; Simple just hides the precision controls.
   const [mode, setMode] = useState<"simple" | "pro">("simple");
+  /*
+    Decided once, for BOTH modes. Until 2026-10-02 the market lookup never said
+    "not found" (it fell back to the first market), so an unknown id never
+    reached Pro's own check. Now that it does, Simple - the default - must not
+    render an empty form whose Buy button silently does nothing.
+  */
+  const unknown = marketReadiness(market, id, marketsLoading).state === "unknown";
 
   return (
     <div className="flex-1 flex flex-col">
       <MarketBar market={market} id={id} mode={mode} setMode={setMode} />
-      {/*
-        The Pro subtree assumes a RESOLVED market - its order form reads
-        market.baseAsset.id unguarded, where Simple guards every access. That
-        asymmetry produced a black page: mounting Pro before the market list
-        arrived threw, and an uncaught render error unmounts the whole tree.
-        ProGate answers the question once, before anything that depends on it.
-      */}
-      {mode === "simple" ? (
-        <SimpleTrade market={market} onPro={() => setMode("pro")} />
+      {unknown ? (
+        <MarketUnavailable id={id} />
       ) : (
-        <ProGate market={market} id={id} isLoading={marketsLoading} />
+        <>
+          {/*
+            The Pro subtree assumes a RESOLVED market - its order form reads
+            market.baseAsset.id unguarded, where Simple guards every access. That
+            asymmetry produced a black page: mounting Pro before the market list
+            arrived threw, and an uncaught render error unmounts the whole tree.
+            ProGate answers the question once, before anything that depends on it.
+          */}
+          {mode === "simple" ? (
+            <SimpleTrade market={market} onPro={() => setMode("pro")} />
+          ) : (
+            <ProGate market={market} id={id} isLoading={marketsLoading} />
+          )}
+        </>
       )}
+    </div>
+  );
+}
+
+/** A link to a market that does not exist: say so, and offer the way out. */
+function MarketUnavailable({ id }: { id: string }) {
+  return (
+    <div className="flex-1 px-6 py-20 text-center">
+      <p role="alert" className="text-sm text-down">
+        {marketUnavailableMessage(id)}
+      </p>
+      <Link to="/markets" className="inline-block mt-4 text-sm text-accent hover:underline">
+        Browse markets
+      </Link>
     </div>
   );
 }

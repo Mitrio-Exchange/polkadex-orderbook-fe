@@ -631,6 +631,29 @@ If the faucet drips exactly 1 PDEX, every new user arrives unable to move it.
 The drip must exceed ED + fees by something tradable - that is a faucet-side
 change.
 
+### 5.13 A lookup that never says "not found" makes every not-found screen unreachable
+
+**Case (MM, 2026-10-02).** The Trade page had a careful "We could not find the
+market" state, with tests. It could never appear. The market lookup matched
+names by substring and, failing that, returned the first market in the list.
+So a stale bookmark, a delisted pair or a typo opened a DIFFERENT market,
+fully tradeable, under a URL naming another; and `ETHUSDT` opened `WETH/USDT`
+whenever WETH was listed first, because "wethusdt" contains "ethusdt".
+
+**Rules.**
+
+1. A fallback inside a lookup is a decision about the user's money made where
+   nobody can see it. Lookups return "none"; the screen decides what "none"
+   means.
+2. When you build a not-found state, check that the function feeding it can
+   actually produce "not found". A tested empty state behind a lookup that
+   never fails is dead code that looks like coverage.
+3. Identifier matching is exact, after normalising punctuation and case.
+   Substring matching on tickers is wrong as soon as one ticker is a suffix of
+   another, and wrapped assets guarantee that it will be.
+4. A not-found state offers the way out (here, Browse markets), and it applies
+   to every mode of the page, not just the one that happened to have it.
+
 ## 6. The two-account model is the hardest thing to explain
 
 This deserves its own section because it produced more confusion than anything
