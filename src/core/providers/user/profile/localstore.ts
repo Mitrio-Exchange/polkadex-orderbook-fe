@@ -11,17 +11,29 @@ export const setLastUsedAccount = (account: UserAddressTuple) => {
   localStorage.setItem(ACTIVE_ACCOUNT_KEY, JSON.stringify(account));
 };
 
-export const getLastUsedAccount = () => {
-  const account = localStorage.getItem(ACTIVE_ACCOUNT_KEY);
-  if (!account) return null;
-  const accounts: UserAddressTuple = JSON.parse(account);
+export const getLastUsedAccount = (): UserAddressTuple | null => {
+  /*
+    Same defect as getFavoriteMarkets below, in the function above it, and it
+    survived that fix: a bare JSON.parse, run from the profile provider's mount
+    effect. Corrupt storage threw and the app did not render; valid JSON of the
+    wrong shape (`null`, a string) threw a TypeError on `.tradeAddress`. A
+    remembered account is a convenience - losing it costs one reconnect.
+  */
+  const raw = localStorage.getItem(ACTIVE_ACCOUNT_KEY);
+  if (!raw) return null;
+  let accounts: Partial<Record<keyof UserAddressTuple, unknown>>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    accounts = parsed as typeof accounts;
+  } catch {
+    return null;
+  }
+  const valid = (v: unknown): string =>
+    typeof v === "string" && isValidAddress(v) ? v : "";
   return {
-    tradeAddress: isValidAddress(accounts.tradeAddress)
-      ? accounts.tradeAddress
-      : "",
-    mainAddress: isValidAddress(accounts.mainAddress)
-      ? accounts.mainAddress
-      : "",
+    tradeAddress: valid(accounts.tradeAddress),
+    mainAddress: valid(accounts.mainAddress),
   };
 };
 
