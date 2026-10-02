@@ -47,6 +47,7 @@ import {
   useSingleProxyAccount,
 } from "../../../hooks";
 import { useSettingsProvider } from "../../public/settings";
+import { pairOrUndefined } from "../../../helpers/keyringPair";
 const { googleDriveStore } = enabledFeatures;
 
 // Mirrors react-query's status union. v5 renamed the in-flight state from
@@ -390,7 +391,9 @@ export const ConnectWalletProvider = ({
   const localTradingAccounts = useMemo(
     () =>
       isReady
-        ? localAddresses?.map((value) => wallet.getPair(value) as KeyringPair)
+        ? (localAddresses ?? [])
+            .map((value) => pairOrUndefined(wallet, value))
+            .filter((pair): pair is KeyringPair => pair !== undefined)
         : [],
     [localAddresses, wallet, isReady]
   );

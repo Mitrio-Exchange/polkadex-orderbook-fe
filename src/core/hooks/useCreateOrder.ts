@@ -20,6 +20,7 @@ import { useProfile } from "../providers/user/profile";
 import { useNativeApi } from "../providers/public/nativeApi";
 import { NOTIFICATIONS } from "../constants";
 import { signRawOrThrow } from "../helpers/rawSigningPayload";
+import { pairOrUndefined } from "../helpers/keyringPair";
 
 type CreateOrderArgs = {
   symbol: string[];
@@ -76,7 +77,7 @@ export const useCreateOrder = () => {
         );
         signature = { Sr25519: result.signature.slice(2) };
       } else {
-        const keyringPair = wallet.getPair(tradeAddress);
+        const keyringPair = pairOrUndefined(wallet, tradeAddress);
         if (!keyringPair) throw new Error("Invalid trading account");
 
         if (keyringPair?.isLocked)

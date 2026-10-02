@@ -12,6 +12,7 @@ import { useSettingsProvider } from "../providers/public/settings";
 import { useProfile } from "../providers/user/profile";
 import { useNativeApi } from "../providers/public/nativeApi";
 import { signRawOrThrow } from "../helpers/rawSigningPayload";
+import { pairOrUndefined } from "../helpers/keyringPair";
 
 export const useCancelAllOrders = () => {
   const { wallet } = useUserAccounts();
@@ -51,7 +52,7 @@ export const useCancelAllOrders = () => {
         );
         signature = { Sr25519: result.signature.slice(2) };
       } else {
-        const keyringPair = wallet.getPair(tradeAddress);
+        const keyringPair = pairOrUndefined(wallet, tradeAddress);
 
         if (!isValidAddress(tradeAddress) || !keyringPair)
           throw new Error("Invalid trading account");

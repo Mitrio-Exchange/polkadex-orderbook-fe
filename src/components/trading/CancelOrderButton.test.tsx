@@ -39,8 +39,23 @@ let addresses: { mainAddress: string; tradeAddress: string } = {
 };
 let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
 
+/*
+ * `keyringThrows` reproduces what the REAL keyring does for a missing key:
+ * @polkadot/ui-keyring throws "Unable to retrieve keypair". The provider's type
+ * says it returns undefined, and this mock used to believe the type, which is
+ * why the missing-key test below passed while the real page crashed.
+ */
+let keyringThrows = false;
+
 vi.mock("@aksumite/react-providers", () => ({
-  useUserAccounts: () => ({ wallet: { getPair: () => pair } }),
+  useUserAccounts: () => ({
+    wallet: {
+      getPair: (address: string) => {
+        if (keyringThrows) throw new Error(`Unable to retrieve keypair '${address}'`);
+        return pair;
+      },
+    },
+  }),
 }));
 
 vi.mock("@orderbook/core/providers/user/profile", () => ({
@@ -68,6 +83,7 @@ beforeEach(() => {
   isPending = false;
   addresses = { mainAddress: "5Main", tradeAddress: "" };
   pair = undefined;
+  keyringThrows = false;
 });
 
 describe("CancelOrderButton - the regression that shipped", () => {
@@ -327,6 +343,23 @@ describe("the unlock gate", () => {
     */
     const alert = screen.getByRole("alert").textContent ?? "";
     expect(alert).toBe(keyElsewhereMessage());
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("renders and blocks, not crashes, when the keyring THROWS for the key", async () => {
+    /*
+      What the real keyring does when the trading account was created in
+      another browser. The gate read the pair during render, so this threw out
+      of render and took the Trade page down with it, instead of showing the
+      message above.
+    */
+    addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
+    keyringThrows = true;
+
+    render(<CancelOrderButton order={OPEN_ORDER} />);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(screen.getByRole("alert").textContent).toBe(keyElsewhereMessage());
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 });

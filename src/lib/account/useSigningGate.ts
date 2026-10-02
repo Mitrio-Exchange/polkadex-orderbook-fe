@@ -4,6 +4,7 @@ import { useUserAccounts } from "@aksumite/react-providers";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { gateDecision, signingRoute } from "./signingGate";
+import { pairOrUndefined } from "@orderbook/core/helpers/keyringPair";
 
 /**
  * Run a write, unlocking the trading account first if it needs one, and then
@@ -41,7 +42,7 @@ export function useSigningGate() {
 
   // `undefined` when the keyring has no pair for this address, which
   // gateDecision treats as blocking rather than as "unlocked".
-  const pair = route === "local" && address ? wallet.getPair(address) : undefined;
+  const pair = route === "local" ? pairOrUndefined(wallet, address) : undefined;
   const isLocked = route === "local" ? pair?.isLocked : undefined;
 
   const run = useCallback(

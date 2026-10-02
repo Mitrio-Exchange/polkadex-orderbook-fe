@@ -1469,6 +1469,32 @@ By planting a violation and checking the guard actually failed. A guard nobody
 has seen fail is a guard nobody has tested, and the first three times this was
 done in this repo it found one real hole and confirmed two.
 
+### 7.9 A mock written from a type inherits the type's lie
+
+**Case (MM, 2026-10-02).** The wallet provider types `getPair(address)` as
+`KeyringPair | undefined`. It forwards to @polkadot/ui-keyring, which THROWS
+"Unable to retrieve keypair" when the key is not in this browser. Every caller
+was written against the type (`if (!pair) ...`), so none of those branches ever
+ran. The worst caller read the pair during render: a trading account
+registered on chain but created in another browser (registration is
+on chain, the key is in one browser only) crashed the Trade page instead of showing the gate's own
+"your key is in another browser" message.
+
+The test for that message passed throughout, because its mock was
+`getPair: () => undefined`: written from the type, so it reproduced the
+contract the code assumed rather than the one it got.
+
+**Rules.**
+
+1. At a library boundary, read the implementation of anything that can fail,
+   not its type. "Returns undefined" and "throws" need different code, and
+   only one of them is in the `.d.ts`.
+2. A mock for an external dependency should fail the way the real one fails.
+   Write it from the implementation or from an observed error, never from the
+   signature.
+3. When the boundary lies, wrap it once (`pairOrUndefined`) and scan the source
+   so nothing calls around the wrapper.
+
 ## 8. Observability discipline
 
 Not UX directly, but it determines whether you find out about UX problems.

@@ -14,6 +14,7 @@ import { Codec } from "@polkadot/types/types";
 import { engineOrderbookService } from "../utils/orderbookService";
 import { withdrawAcceptedMessage } from "@/lib/wallet/claims";
 import { signRawOrThrow } from "../helpers/rawSigningPayload";
+import { pairOrUndefined } from "../helpers/keyringPair";
 
 type WithdrawArgs = {
   asset: string;
@@ -60,7 +61,7 @@ export const useWithdraw = () => {
         );
         signature = { Sr25519: result.signature.slice(2) };
       } else {
-        const keyringPair = wallet.getPair(tradeAddress);
+        const keyringPair = pairOrUndefined(wallet, tradeAddress);
 
         if (!isValidAddress(tradeAddress) || !keyringPair)
           throw new Error("Invalid trading account");

@@ -23,6 +23,7 @@ import {
   slotLimitMessage,
   type RemovalKind,
 } from "@/lib/account/removal";
+import { pairOrUndefined } from "@orderbook/core/helpers/keyringPair";
 
 /**
  * Trading accounts: what exists, what can sign here, and how to get a key out.
@@ -96,7 +97,7 @@ function AccountList() {
 
   const doExport = (address: string) => {
     setError(null);
-    const pair = wallet.getPair(address);
+    const pair = pairOrUndefined(wallet, address);
     if (!pair) {
       setError("The key for this account is not in this browser.");
       return;

@@ -11,6 +11,7 @@ import { useSettingsProvider } from "../providers/public/settings";
 import { useProfile } from "../providers/user/profile";
 import { useNativeApi } from "../providers/public/nativeApi";
 import { signRawOrThrow } from "../helpers/rawSigningPayload";
+import { pairOrUndefined } from "../helpers/keyringPair";
 
 export type CancelOrderArgs = {
   orderId: string;
@@ -54,7 +55,7 @@ export const useCancelOrder = () => {
         if (!isValidAddress(tradeAddress))
           throw new Error("Invalid trading account");
 
-        const keyringPair = wallet.getPair(tradeAddress);
+        const keyringPair = pairOrUndefined(wallet, tradeAddress);
 
         if (!keyringPair) throw new Error("Invalid trading account");
 
