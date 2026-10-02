@@ -125,12 +125,14 @@ export function useMarkets(market?: string) {
         // null into this list's display-only consumers.
         last: (ticker || defaultTicker).close ?? 0,
         volume: (ticker || defaultTicker).quoteVolume ?? 0,
-        price_change_percent: (
-          ticker || defaultTicker
-        ).priceChangePercent24Hr?.toString(),
-        price_change_percent_num: Number.parseFloat(
-          String((ticker || defaultTicker).priceChangePercent24Hr)
-        ),
+        // No ticker, or no computable change, is UNKNOWN: NaN here is rendered
+        // as a hyphen by tickerChange. It used to fall back to defaultTicker's
+        // 0, a flat "0.00%" for a market nobody had priced.
+        price_change_percent: ticker?.priceChangePercent24Hr?.toString() ?? "",
+        price_change_percent_num:
+          typeof ticker?.priceChangePercent24Hr === "number"
+            ? ticker.priceChangePercent24Hr
+            : Number.NaN,
         isFavourite: favoriteMarkets.includes(item.id),
       };
     });

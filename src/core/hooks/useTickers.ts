@@ -1,4 +1,3 @@
-import _ from "lodash";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -6,6 +5,7 @@ import { QUERY_KEYS, defaultTicker } from "../constants";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
 import { engineOrderbookService } from "../utils/orderbookService";
 import { decimalPlaces, getCurrentMarket } from "../helpers";
+import { dayChange } from "../helpers/dayChange";
 
 import { useRecentTrades } from "./useRecentTrades";
 
@@ -20,29 +20,24 @@ export function useTickers(defaultMarket?: string) {
     queryKey: QUERY_KEYS.tickers(),
     enabled: shouldFetchTickers,
     queryFn: async () => {
-      const tickersPromises = markets.map(({ id }) =>
-        engineOrderbookService.query.getTicker(id)
+      /*
+        allSettled, not all: with Promise.all one market whose ticker fails
+        (new listing, no trades, a 500) failed the whole query, and EVERY
+        market lost its price and change. Now that market alone is absent.
+      */
+      const settled = await Promise.allSettled(
+        markets.map(({ id }) => engineOrderbookService.query.getTicker(id))
       );
-      const tickersData = await Promise.all(tickersPromises);
+      const tickersData = settled.flatMap((r) =>
+        r.status === "fulfilled" && r.value ? [r.value] : []
+      );
 
       return tickersData.map((item) => {
-        const priceChange = Number(item.close) - Number(item.open);
-        const priceChangePercent = (priceChange / Number(item.open)) * 100;
-
         const market = markets?.find((market) => market.id === item.market);
-
         const pricePrecision = decimalPlaces(market?.price_tick_size || 0);
-
-        const priceChange24Hr = _.round(priceChange, pricePrecision);
-        const priceChangePercent24Hr = _.round(
-          isNaN(priceChangePercent) ? 0 : priceChangePercent,
-          pricePrecision
-        );
-
         return {
           ...item,
-          priceChange24Hr,
-          priceChangePercent24Hr,
+          ...dayChange(item.open, item.close, pricePrecision),
         };
       });
     },
@@ -54,10 +49,11 @@ export function useTickers(defaultMarket?: string) {
       (x) => x.market === defaultMarket
     );
     if (!currentTickerSelected) {
+      // Unknown, not flat: no ticker means no change figure (learnings 1.4).
       return {
         ...defaultTicker,
-        priceChange24Hr: 0,
-        priceChangePercent24Hr: 0,
+        priceChange24Hr: null,
+        priceChangePercent24Hr: null,
       };
     }
     return {

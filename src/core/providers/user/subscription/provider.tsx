@@ -48,6 +48,7 @@ import { useNativeApi } from "../../public/nativeApi";
 import { Provider } from "./context";
 import * as T from "./types";
 import { useRefetchOnReconnect } from "../../../hooks/useRefetchOnReconnect";
+import { dayChange } from "../../../helpers/dayChange";
 import { orderUpdateNotice } from "./orderUpdateNotice";
 import { createNoticeDedupeStore, shouldAnnounceOrderState } from "./noticeDedupe";
 
@@ -341,21 +342,12 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
         const newTickers = [...(prevData || [])];
         const idx = newTickers?.findIndex((x) => x.market === ticker.market);
 
-        const priceChange = Number(ticker.close) - Number(ticker.open);
-        const priceChangePercent = (priceChange / Number(ticker.open)) * 100;
         const market = markets?.find((market) => market.id === ticker.market);
         const pricePrecision = decimalPlaces(market?.price_tick_size || 0);
-
-        const priceChange24Hr = _.round(priceChange, pricePrecision);
-        const priceChangePercent24Hr = _.round(
-          isNaN(priceChangePercent) ? 0 : priceChangePercent,
-          pricePrecision
-        );
-
+        // Same rule as the initial fetch: see helpers/dayChange.ts.
         const newTickersData = {
           ...ticker,
-          priceChange24Hr,
-          priceChangePercent24Hr,
+          ...dayChange(ticker.open, ticker.close, pricePrecision),
         };
 
         if (idx < 0) newTickers.push(newTickersData);

@@ -84,6 +84,13 @@ nothing. Neither is honest when the truth is "this network has no prices".
 
 **Reference.** commits `64188b86`, `a9fa7dd9`, `89d93906`
 
+**MM case (2026-10-02).** The display layer rendered an unknown 24h change as
+a hyphen, correctly, and never got the chance: the DATA layer had already
+turned every unknowable change into `0` (and a zero open into `Infinity`,
+which slipped past an `isNaN` guard). A rule enforced only at the display edge
+is defeated by any layer above it that "helpfully" fills the gap. Unknown has
+to travel as `null` from the place it is discovered.
+
 ### 1.5 Distinguish "zero" from "could not read"
 
 **Case.** Tickers printed `0` for markets that had never traded and for markets
