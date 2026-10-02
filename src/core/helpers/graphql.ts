@@ -25,9 +25,10 @@ import {
 import { GraphQLWsLink } from "@apollo/client/link/subscriptions";
 import { getMainDefinition } from "@apollo/client/utilities";
 import { createClient } from "graphql-ws";
-import { onError } from "@apollo/client/link/error";
+import { onError, type ErrorLink } from "@apollo/client/link/error";
 
 import { getGraphQLConfig, getAuthToken } from "../config/graphql";
+import { describeGraphQLFailure } from "./graphqlError";
 
 /**
  * Create HTTP link for queries and mutations
@@ -82,60 +83,22 @@ const createWsLink = (token?: string): GraphQLWsLink | null => {
 };
 
 /**
- * Create error link for centralized error handling.
+ * Create error link for centralized error handling: exactly ONE console.error
+ * per failure, with the operation name and the server's own reason inside it.
  *
- * Every failure logs exactly ONE console.error, with the operation name inside
- * it. Previously the operation name was a separate `console.error` emitted
- * after the details, so Next's dev overlay - which surfaces the most recent
- * console error - always showed `[Operation]: GetKlinesByMarketInterval` and
- * never the message explaining why it failed. The useful line was in the
- * console, just not the one anything pointed at.
- *
- * Network errors also get unpacked rather than template-stringified. Apollo
- * wraps a non-2xx GraphQL response as a ServerError carrying `statusCode` and
- * `result` (the parsed response body); `${networkError}` throws all of that
- * away and yields a bare "Response not successful: Received status code 400",
- * which is indistinguishable from a dozen different server-side causes.
+ * APOLLO 4 SIGNATURE, AND TYPED. The handler receives `{ error, result,
+ * operation }`. It used to destructure Apollo 3's `{ graphQLErrors,
+ * networkError }` behind a `: any`, so both were always undefined and every
+ * failure - a GraphQL error, a 500, a dropped connection - was reported as a
+ * missing transport, with the real reason thrown away (UX learnings 8.5). The
+ * parameter now carries Apollo's own type, so the next major that renames
+ * these fields fails `tsc` instead of going quiet. The wording lives in
+ * graphqlError.ts, where it is tested through a real client.
  */
-const createErrorLink = (): ApolloLink => {
-  return onError(({ graphQLErrors, networkError, operation }: any) => {
-    const op = operation?.operationName ?? "unknown operation";
-
-    if (graphQLErrors?.length) {
-      graphQLErrors.forEach(({ message, path }: any) => {
-        console.error(
-          `[GraphQL] ${op} failed: ${message}${
-            path
-              ? ` (path: ${Array.isArray(path) ? path.join(".") : path})`
-              : ""
-          }`
-        );
-      });
-    }
-
-    if (networkError) {
-      const status = (networkError as any).statusCode;
-      // ServerError.result holds the parsed body, which is where a GraphQL
-      // server puts the actual reason for a 400/500.
-      const body = (networkError as any).result;
-      console.error(
-        `[GraphQL] ${op} network error${status ? ` (HTTP ${status})` : ""}: ${
-          networkError.message
-        }`,
-        body ?? networkError
-      );
-    }
-
-    // Neither bucket populated means the failure is in the link chain itself
-    // (bad URL, CORS preflight, no transport) - worth saying so explicitly
-    // rather than logging a bare operation name and leaving it a mystery.
-    if (!graphQLErrors?.length && !networkError) {
-      console.error(
-        `[GraphQL] ${op} failed with no graphQLErrors and no networkError - check the endpoint URL, CORS, and that a transport exists for this operation type.`
-      );
-    }
+export const createErrorLink = (): ApolloLink =>
+  onError(({ error, operation }: ErrorLink.ErrorHandlerOptions) => {
+    console.error(describeGraphQLFailure(error, operation.operationName));
   });
-};
 
 /**
  * Create split link that routes operations to appropriate transport
