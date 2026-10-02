@@ -119,4 +119,23 @@ describe("subscription effects", () => {
     // this only proves the provider still calls it, which nothing else would.
     expect(SOURCE).toMatch(/^\s*useRefetchOnReconnect\(queryClient\);/m);
   });
+
+  it("decides order notices outside the cache updater, from the payload", () => {
+    /*
+      The behaviour lives in orderUpdateNotice.ts and noticeDedupe.ts, tested
+      there. This proves the provider still uses them, and that the three
+      shapes they replaced have not come back: a notice pushed from inside the
+      Open Orders updater, a fill gated on the cached row, and a STRING
+      comparison of filled quantities ("10" > "9" is false).
+    */
+    expect(SOURCE).toContain("shouldAnnounceOrderState(noticeDedupe.current, payload)");
+    expect(SOURCE).toContain("orderUpdateNotice(payload, previousOrder)");
+    const start = SOURCE.indexOf("queryClient.setQueryData(openOrdersKey");
+    expect(start).toBeGreaterThan(-1);
+    const updater = SOURCE.slice(start, SOURCE.indexOf("});", start));
+    expect(updater).not.toMatch(/onPushNotification|onHandleInfo/);
+    expect(SOURCE).not.toMatch(/filledQuantity\s*>\s*\w+\.filledQuantity/);
+    expect(SOURCE).not.toMatch(/findOrder\s*&&\s*payload\.status\s*===\s*"CLOSED"/);
+  });
 });
+

@@ -5,6 +5,14 @@ import {
   Transaction,
 } from "@orderbook/core/utils/orderbookService";
 import { NotificationPayload } from "@orderbook/core/providers/public/settings";
+import { describeFill, fillTitle } from "@orderbook/core/helpers/fillReport";
+
+/*
+ * Fill notices report `filledQuantity`, never `quantity` (the size the order was
+ * PLACED at). Both used `quantity`, so a partial fill with a cancelled remainder
+ * was announced as a complete one. Ported from OFE 2026-10-02; see
+ * helpers/fillReport.ts.
+ */
 export const NOTIFICATIONS = {
   placeOrder: (
     _side: OrderSide,
@@ -42,8 +50,13 @@ export const NOTIFICATIONS = {
     const side = isSell ? "Sell" : "Buy";
     return {
       category: "General",
-      message: `${type} ${side} Order Partially Filled`,
-      description: `Partial filled exchange ${type.toLowerCase()} ${side.toLowerCase()} order for ${order.quantity} ${order.market.baseAsset.ticker} by using ${order.market.quoteAsset.ticker}.`,
+      message: fillTitle({ order, typeLabel: type, sideLabel: side, closed: false }),
+      description: describeFill({
+        order,
+        baseTicker: order.market.baseAsset.ticker,
+        quoteTicker: order.market.quoteAsset.ticker,
+        closed: false,
+      }),
       type: "Information",
       href: "/history?tab=openOrders",
     };
@@ -54,8 +67,14 @@ export const NOTIFICATIONS = {
     const side = isSell ? "Sell" : "Buy";
     return {
       category: "General",
-      message: `${type} ${side} Order Filled 🎉`,
-      description: `Filled exchange ${type.toLowerCase()} ${side.toLowerCase()} order for ${order.quantity} ${order.market.baseAsset.ticker} by using ${order.market.quoteAsset.ticker}.`,
+      // closed: any shortfall is a remainder the engine cancelled.
+      message: fillTitle({ order, typeLabel: type, sideLabel: side, closed: true }),
+      description: describeFill({
+        order,
+        baseTicker: order.market.baseAsset.ticker,
+        quoteTicker: order.market.quoteAsset.ticker,
+        closed: true,
+      }),
       type: "Information",
       href: "/history?tab=orderHistory",
     };

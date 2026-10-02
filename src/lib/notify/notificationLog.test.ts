@@ -17,9 +17,10 @@ import {
  * This module exists because of three measured properties of the
  * store, not three suspicions. Each has a test below.
  *
- *   - one fill produces TWO identical entries, because the engine publishes to
+ *   - one fill produced TWO identical entries, because the engine publishes to
  *     both the trade-address and main-address channels and the frontend
- *     subscribes to both (learnings 7.2d)
+ *     subscribes to both (learnings 7.2d). Deduped at the source since
+ *     2026-10-02; stored lists from before that still carry the pairs.
  *   - ids collide, because the store's id is
  *     `getTime().toString(36) + getUTCMilliseconds() * floor(random() * 100)`
  *     and that second term is 0 whenever random() < 0.01 or the millisecond

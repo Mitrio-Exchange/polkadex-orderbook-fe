@@ -933,6 +933,12 @@ now pinned in a test (the old mapper fails all six).
    file is read on behalf of a fork, every "fixed" in it is a question - is it
    fixed HERE? - answered by grepping the fork for the defect, not by reading
    the entry.
+6. Wire quantities are strings; compare them as numbers. With the payload
+   parsed, MM's partial-fill check still compared `filledQuantity` strings,
+   and "10" > "9" is false. Same port, same day: OFE's `orderUpdateNotice`
+   (decides from the payload, so instant fills are announced),
+   `noticeDedupe` (one notice per state, not per channel) and `fillReport`
+   (reports what traded, not what was placed).
 
 ### 7.2c A service worker that caches documents can serve your users last week's bugs
 

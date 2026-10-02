@@ -48,6 +48,8 @@ import { useNativeApi } from "../../public/nativeApi";
 import { Provider } from "./context";
 import * as T from "./types";
 import { useRefetchOnReconnect } from "../../../hooks/useRefetchOnReconnect";
+import { orderUpdateNotice } from "./orderUpdateNotice";
+import { createNoticeDedupeStore, shouldAnnounceOrderState } from "./noticeDedupe";
 
 export const SubscriptionProvider: T.SubscriptionComponent = ({
   children,
@@ -70,49 +72,57 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   const marketName = isTradingPage ? marketId : null;
   const market = getCurrentMarket(markets, marketName)?.id;
 
+  // Caller-owned dedupe state for order notices: one per provider, never per render.
+  const noticeDedupe = useRef(createNoticeDedupeStore());
+
   const onOrderUpdates = useCallback(
     (payload: Order, fromMainAddress?: boolean) => {
       try {
-        // Update OpenOrders Realtime
-        queryClient.setQueryData(
-          fromMainAddress
-            ? QUERY_KEYS.openOrders(mainAddress, true)
-            : QUERY_KEYS.openOrders(tradeAddress),
-          (oldOpenOrders?: Order[]) => {
-            const prevOpenOrders = [...(oldOpenOrders || [])];
+        const openOrdersKey = fromMainAddress
+          ? QUERY_KEYS.openOrders(mainAddress, true)
+          : QUERY_KEYS.openOrders(tradeAddress);
 
-            let updatedOpenOrders: Order[] = [];
+        /*
+         * WHAT TO TELL THE USER IS DECIDED HERE, OUTSIDE THE CACHE UPDATER.
+         * Ported from OFE 2026-10-02 (orderUpdateNotice.ts, noticeDedupe.ts).
+         *
+         * Three defects in the version this replaces, all in the notice:
+         *   - fills were announced only for an order already in Open Orders, so
+         *     an order that filled INSTANTLY (never resting) got no notice and
+         *     simply vanished from every view
+         *   - partial fills compared `filledQuantity` STRINGS: "10" > "9" is
+         *     false, so the notice misfired as soon as sizes had two digits
+         *   - notices were pushed from inside the setQueryData updater, a pure
+         *     function react-query may run twice or not at all
+         * Plus the engine publishes every order event on two channels, so each
+         * notice fired twice; noticeDedupe collapses copies of the same state.
+         */
+        const previousOrder = (
+          queryClient.getQueryData<Order[]>(openOrdersKey) ?? []
+        ).find((order) => order.orderId === payload.orderId);
 
-            const findOrder = prevOpenOrders.find(
-              (order) => order.orderId === payload.orderId
-            );
+        const notice = shouldAnnounceOrderState(noticeDedupe.current, payload)
+          ? orderUpdateNotice(payload, previousOrder)
+          : ({ kind: "none", reason: "duplicate delivery" } as const);
 
-            if (payload.status === "OPEN") {
-              if (
-                findOrder &&
-                payload.filledQuantity > findOrder.filledQuantity
-              ) {
-                const notf = NOTIFICATIONS.partialFilledOrder(findOrder);
-                onPushNotification(notf);
-                onHandleInfo?.(notf.message, notf.description);
-              }
-              updatedOpenOrders = replaceOrPushOrder(prevOpenOrders, payload);
-            } else {
-              if (payload.status === "CANCELLED") {
-                onPushNotification(NOTIFICATIONS.cancelOrder(payload));
-              }
-              if (findOrder && payload.status === "CLOSED") {
-                const notf = NOTIFICATIONS.filledOrder(findOrder);
-                onPushNotification(notf);
-                onHandleInfo?.(notf.message, notf.description);
-              }
+        if (notice.kind === "cancelled") {
+          onPushNotification(NOTIFICATIONS.cancelOrder(payload));
+        } else if (notice.kind !== "none") {
+          const notf =
+            notice.kind === "filled"
+              ? NOTIFICATIONS.filledOrder(payload)
+              : NOTIFICATIONS.partialFilledOrder(payload);
+          onPushNotification(notf);
+          onHandleInfo?.(notf.message, notf.description);
+        }
 
-              // Remove from Open Orders if it is closed
-              updatedOpenOrders = removeOrderFromList(prevOpenOrders, payload);
-            }
-            return updatedOpenOrders;
-          }
-        );
+        // Update Open Orders. PURE from here on: the updater only rearranges.
+        queryClient.setQueryData(openOrdersKey, (oldOpenOrders?: Order[]) => {
+          const prevOpenOrders = [...(oldOpenOrders || [])];
+          return payload.status === "OPEN"
+            ? replaceOrPushOrder(prevOpenOrders, payload)
+            : removeOrderFromList(prevOpenOrders, payload);
+        });
 
         // Update OrderHistory Realtime
         queryClient.setQueryData(

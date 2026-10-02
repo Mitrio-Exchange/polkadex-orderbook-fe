@@ -10,12 +10,12 @@
  * fixed at the source (2026-10-02, `notificationStore.ts`), once FORK.md was read:
  * `src/core` is MM's own code. What this layer still does, and why:
  *
- * 1. DUPLICATES ARE GUARANTEED, NOT OCCASIONAL. Learnings 7.2d: the engine
- *    publishes every order event to BOTH the trade-address and main-address
- *    channels, and the frontend subscribes to both, so one fill is pushed twice.
- *    Collapsed here on order STATE rather than on channel, because gating on
- *    which subscription delivered it would silence users who only have the
- *    main-address subscription. Still needed: the store records what it is told.
+ * 1. DUPLICATES USED TO BE GUARANTEED. Learnings 7.2d: the engine publishes
+ *    every order event to BOTH the trade-address and main-address channels,
+ *    and the frontend subscribes to both, so one fill was pushed twice. Since
+ *    2026-10-02 the subscription provider dedupes order notices at the source
+ *    (`noticeDedupe.ts`). Still collapsed here, because browsers keep lists
+ *    stored before that fix, and any future producer could double-push.
  *
  * 2. IDS USED TO COLLIDE. The store now issues unique ids. Keys are still built
  *    here from id, date and index, because browsers keep lists written by older
