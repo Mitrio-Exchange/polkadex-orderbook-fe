@@ -26,10 +26,7 @@ import {
   Trade,
   Transaction,
   Order,
-  OrderType,
-  OrderStatus,
   MarketBase,
-  OrderSide,
 } from "./../types";
 import {
   OrderbookReadStrategy,
@@ -40,12 +37,12 @@ import { convertBookUpdatesToPriceLevels, toNullableNumber } from "./helpers";
 import {
   BalanceUpdateEvent,
   BookUpdateEvent,
-  OrderUpdateEvent,
   CandleStickUpdateEvent,
   TradeEvent,
   TransactionUpdateEvent,
   UserTradeEvent,
 } from "./types";
+import { orderFromEvent } from "./orderFromEvent";
 
 /**
  * New GraphQL WebSocket-based subscriptions
@@ -292,29 +289,17 @@ class GraphQLWebSocketSubscriptions implements OrderbookSubscriptionStrategy {
       filter((data: any) =>
         this.filterUserEventType(data.data, USER_EVENTS.Order)
       ),
-      map((data: any): Order => {
-        const item = JSON.parse(
-          data.data.websocket_streams.data
-        ) as OrderUpdateEvent;
-        const marketId =
-          item?.pair?.base?.asset + "-" + item?.pair?.quote?.asset;
-        const market = this._marketList.find((item) => item.id === marketId);
-        return {
-          tradeAddress: item.user,
-          market: market || ({} as MarketBase),
-          orderId: item.id?.toString(),
-          price: Number(item.price),
-          averagePrice: item.avg_filled_price,
-          type: item.order_type as OrderType,
-          status: item.status as OrderStatus,
-          isReverted: false,
-          fee: Number(item.fee),
-          timestamp: new Date(item.timestamp),
-          side: item.side as OrderSide,
-          filledQuantity: String(item.filled_quantity),
-          quantity: String(item.qty),
-        };
-      })
+      // Shape handling and its history: see orderFromEvent.ts. An event in no
+      // known shape is dropped inside the stream, so nothing downstream ever
+      // sees a half-parsed order.
+      map((data: any): Order | null => {
+        const order = orderFromEvent(data.data.websocket_streams.data, this._marketList);
+        if (!order) {
+          console.warn("[subscribeOrders] dropped an Order event in an unknown shape");
+        }
+        return order;
+      }),
+      filter((order): order is Order => order !== null)
     );
 
     return observable.subscribe(onUpdate);

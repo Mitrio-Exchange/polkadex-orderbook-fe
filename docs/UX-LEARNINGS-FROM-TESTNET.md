@@ -922,6 +922,18 @@ is far more durable than one that crashes.
    type for this event was wrong in every field that mattered and compiled
    perfectly.
 
+**MM addendum (2026-10-02).** MM carried this entry, word for word, for six
+weeks while its own forked `subscribeOrders` still read the long names. The
+lesson was copied; the fix was not, because the fork predates it and nothing
+tied the two together. Fixed by porting OFE's parser and moving the mapper into
+`orderFromEvent.ts`, a function of a string, so the engine's real payload is
+now pinned in a test (the old mapper fails all six).
+
+5. A learnings entry that names a fix is a claim about ONE codebase. When this
+   file is read on behalf of a fork, every "fixed" in it is a question - is it
+   fixed HERE? - answered by grepping the fork for the defect, not by reading
+   the entry.
+
 ### 7.2c A service worker that caches documents can serve your users last week's bugs
 
 **Case.** The "Page Unresponsive" freeze that survived SIX fixes, each of which
