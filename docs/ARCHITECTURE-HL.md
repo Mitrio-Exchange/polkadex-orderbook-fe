@@ -48,6 +48,8 @@ fallback quirks) are problems MM simply doesn't have. The landing page can be
 pre-rendered by Vite at build time if SEO demands it.
 
 ### AD-2 Data layer: re-sync the vendored core from OFE, keep it vendored, add a drift guard
+
+> **Superseded 2026-08-07 by the fork (FORK.md).** `src/core` is MM's own code now and is edited directly; the sync script and drift guard below were deleted. Kept as the record of what was decided at the time.
 MM vendored `@orderbook/core` at `src/core` and the copy is now stale against a
 backend that no longer exists (AppSync-era transport, pre-fix error handling -
 see PARITY-MATRIX.md). Three options were considered:
@@ -95,9 +97,9 @@ reach the user verbatim.
 
 ```
 src/
-  core/        ← re-vendored @orderbook/core (AD-2): providers, hooks,
+  core/        ← data layer, forked from OFE 2026-08-07 (FORK.md): providers, hooks,
                  orderbookService (read/write strategies), graphql, validations
-  format/      ← re-vendored @orderbook/format (tested display formatting)
+  format/      ← display formatting, forked with core (tested)
   lib/
     hyperbridge/  ← bridge clients + rpcTransport failover (synced from OFE)
     balance/      ← NEW: one-balance selectors (available/settling), hop

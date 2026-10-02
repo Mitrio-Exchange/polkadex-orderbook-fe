@@ -187,7 +187,19 @@ and accepting accounts it cannot sign with until the same treatment is applied
 there - worth doing while the testnet programme is still running, since it is
 the app people are actually using.
 
-## Two defects in the vendored notification store
+## Two defects in the notification store - FIXED 2026-10-02
+
+> **Fixed at the source on 2026-10-02**, in
+> `src/core/providers/public/settings/notificationStore.ts`, with the real
+> reducer tested through localStorage (both tests fail on the old reducer).
+> A third defect in the same path was fixed with them: `getNotifications` ran a
+> bare `JSON.parse` on stored data, so corrupt storage stopped the app rendering.
+>
+> **The premise below was wrong, and is kept so the correction is visible.** It
+> says `src/core` "must not be hand-edited". MM forked the data layer on
+> 2026-08-07 (FORK.md) and `src/core` has been MM's own code since. I took the
+> rule from two stale code comments instead of the fork record, and the two bugs
+> stayed live for eleven days behind a display-layer workaround.
 
 **Found 2026-09-21, while building the notifications centre (E12-S7). Both are
 in `src/core/providers/public/settings/reducer.ts`, which is a mechanical copy

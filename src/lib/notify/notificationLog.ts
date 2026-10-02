@@ -3,35 +3,27 @@
  *
  * WHY A DISPLAY LAYER AT ALL, RATHER THAN RENDERING THE STORE DIRECTLY.
  *
- * The store lives in the vendored core (`core/providers/public/settings`), which
- * is a mechanical copy of OFE and must not be hand-edited. It works, it
- * persists, and it is already fed by the subscription provider - which is why
- * E12-S7 is a UI story at all. But it has three properties the UI has to cope
- * with, and all three were measured rather than assumed:
+ * The store (`core/providers/public/settings`) works, persists, and is already
+ * fed by the subscription provider - which is why E12-S7 was a UI story. When
+ * this file was written it had three measured defects, and the store was wrongly
+ * believed to be off limits, so all three were handled here. Two have since been
+ * fixed at the source (2026-10-02, `notificationStore.ts`), once FORK.md was read:
+ * `src/core` is MM's own code. What this layer still does, and why:
  *
  * 1. DUPLICATES ARE GUARANTEED, NOT OCCASIONAL. Learnings 7.2d: the engine
  *    publishes every order event to BOTH the trade-address and main-address
- *    channels, and the frontend subscribes to both. `onPushNotification` does
- *    no deduplication, so one fill produces two identical entries. The toast
- *    layer was fixed by deduping on order STATE rather than on channel, and the
- *    same reasoning applies here: gating on which subscription delivered it
- *    would silence users who only have the main-address subscription.
+ *    channels, and the frontend subscribes to both, so one fill is pushed twice.
+ *    Collapsed here on order STATE rather than on channel, because gating on
+ *    which subscription delivered it would silence users who only have the
+ *    main-address subscription. Still needed: the store records what it is told.
  *
- * 2. IDS COLLIDE. The store's id is
- *    `getTime().toString(36) + getUTCMilliseconds() * floor(random() * 100)`.
- *    The second term is 0 whenever `random() < 0.01` OR the millisecond field is
- *    0, so two entries created in the same millisecond collide outright. A tight
- *    loop of 200,000 produced 5,863 distinct ids. Since ids are the dismissal
- *    key, a collision means dismissing one dismisses both - and React gets
- *    duplicate keys. So keys are made here instead.
+ * 2. IDS USED TO COLLIDE. The store now issues unique ids. Keys are still built
+ *    here from id, date and index, because browsers keep lists written by older
+ *    versions, whose ids can repeat.
  *
- * 3. THE ORDER IS UNRELIABLE. The 16-entry cap calls `shift()` on a
- *    newest-first array, which evicts the SECOND-NEWEST. After twenty pushes the
- *    list is "the newest, plus the fifteen oldest ever", with everything in
- *    between destroyed. This layer cannot recover the lost entries; it can sort
- *    by date so what survives is at least presented truthfully.
- *
- * Both 2 and 3 are written up in docs/KNOWN-ISSUES.md for the next core sync.
+ * 3. ORDER USED TO BE UNRELIABLE. The store's cap evicted the second-newest; it
+ *    now keeps the newest sixteen. Sorting by date here is still right for the
+ *    same reason as 2: stored lists from before the fix.
  *
  * Import-free.
  */

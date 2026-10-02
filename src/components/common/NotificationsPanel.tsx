@@ -23,7 +23,7 @@ import {
  * The notifications centre (E12-S7).
  *
  * WHY THIS IS A UI STORY AND NOTHING ELSE. The store, the persistence and the
- * producers all already exist in the vendored core: the subscription provider
+ * producers all already exist in `src/core`: the subscription provider
  * has been pushing fills, cancellations, transfers and claims into
  * `onPushNotification` the whole time, and it persists across reloads. Nothing
  * rendered it. That is the third instance of this exact shape in this app -
@@ -35,9 +35,9 @@ import {
  * is gone in four seconds and gone entirely if the tab was in the background.
  * This is where it still is afterwards.
  *
- * The messy properties of the store - guaranteed duplicates, colliding ids,
- * unreliable order - are handled in `lib/notify/notificationLog.ts`, which is
- * where the reasoning and the measurements live.
+ * Two-channel duplicates, and lists stored by older versions, are handled in
+ * `lib/notify/notificationLog.ts`. The store's own id and ordering defects were
+ * fixed at the source on 2026-10-02 (`core/.../settings/notificationStore.ts`).
  */
 export function NotificationsPanel() {
   const {

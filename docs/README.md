@@ -38,11 +38,13 @@ a rebrand aimed at a better user experience, not a new system. Three
 consequences follow, and they replace what used to be listed here as missing
 documentation:
 
-1. **The contract is the vendored core, and the core is a mechanical copy of
-   OFE.** There is no separate spec to obtain because there is no separate
-   integration. `scripts/sync-core.sh` is what keeps the contract current, and
-   `--check` is what proves it. If the backend changes, OFE finds out first and
-   MM inherits the fix through a re-sync.
+1. **The contract is the data layer in `src/core`, forked from OFE on
+   2026-08-07 and MM's own code since (FORK.md).** There is no separate spec to
+   obtain because there is no separate integration. There is no sync script any
+   more: while OFE is still the live testnet lab, a backend-contract fix may be
+   discovered there first, and `scripts/check-upstream.sh` reports what moved so
+   it can be read and applied by hand. Learnings 8.5 is the worked example: OFE
+   fixed its Apollo 4 error link, and MM applied the essential part, adapted.
 2. **The env reference is OFE's file, used verbatim.** `src/config/envKeys.ts`
    resolves every key under `VITE_`, bare, and `NEXT_PUBLIC_` spellings, so
    `~/Projects/Polkadex/orderbook-fe.env.testnet` (68 keys) satisfies MM with

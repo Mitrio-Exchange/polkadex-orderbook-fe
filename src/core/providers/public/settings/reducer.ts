@@ -3,6 +3,7 @@ import { getFromStorage, setToStorage } from "@orderbook/core/helpers";
 
 import * as T from "./types";
 import * as C from "./constants";
+import { newNotificationId, withPushed } from "./notificationStore";
 import {
   getNotifications,
   removeAllNotifications,
@@ -106,9 +107,8 @@ export const settingReducer = (
     case C.NOTIFICATION_PUSH: {
       const prevObj = getNotifications();
       const data: T.Notification = {
-        id:
-          new Date().getTime().toString(36) +
-          new Date().getUTCMilliseconds() * Math.floor(Math.random() * 100),
+        // Unique even for two pushes in one millisecond - see notificationStore.ts.
+        id: newNotificationId(),
         active: true,
         date: Date.now(),
         category: action.payload.category,
@@ -118,13 +118,14 @@ export const settingReducer = (
         href: action.payload.href,
       };
 
-      if (prevObj?.length >= 16) prevObj.shift();
-
-      setNotifications([data, ...prevObj]);
+      // Keeps the newest 16. This was `shift()` on a newest-first list, which
+      // evicted the second-newest - see notificationStore.ts.
+      const next = withPushed(prevObj ?? [], data);
+      setNotifications(next);
 
       return {
         ...state,
-        notifications: [data, ...prevObj],
+        notifications: next,
       };
     }
 

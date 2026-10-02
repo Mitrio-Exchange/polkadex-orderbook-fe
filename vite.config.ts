@@ -65,11 +65,11 @@ const cjsPins = FORCE_CJS.map((candidates) => {
   );
 });
 
-// The real backend logic from @orderbook/core is vendored into this app at src/core
-// (and @orderbook/format at src/format), so the app is fully self-contained - it has
-// NO dependency on the sibling Polkadex-Orderbook-Frontend repo and builds/deploys
-// standalone from a clean checkout on any CI box. To pull upstream changes, re-copy
-// those two folders from packages/core/src and packages/format/src.
+// The data layer lives in this app at src/core (and display formatting at src/format),
+// forked from OFE on 2026-08-07 and MM's own code since (FORK.md). The app is fully
+// self-contained: NO dependency on the sibling Orderbook-Frontend repo, builds and
+// deploys standalone from a clean checkout. Upstream fixes are applied by hand, not
+// re-copied; scripts/check-upstream.sh reports what moved.
 const CORE = path.resolve(__dirname, "src/core");
 const FORMAT = path.resolve(__dirname, "src/format");
 

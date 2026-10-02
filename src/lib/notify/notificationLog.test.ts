@@ -14,7 +14,7 @@ import {
 } from "./notificationLog";
 
 /*
- * This module exists because of three measured properties of the vendored
+ * This module exists because of three measured properties of the
  * store, not three suspicions. Each has a test below.
  *
  *   - one fill produces TWO identical entries, because the engine publishes to

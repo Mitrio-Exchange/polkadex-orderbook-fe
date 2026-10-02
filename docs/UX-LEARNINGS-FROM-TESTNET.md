@@ -1503,6 +1503,50 @@ you already were.
 Report **once per stall, not once per render**, or one stuck user becomes forty
 events and the signal is discarded as noise.
 
+### 8.5 An error reporter can be the thing that is lying
+
+**Case.** `ORDERBOOK-TESTNET-W` collected 156 events over a month, all reading
+"FindUserByMainAccount returned HTTP 200 with no data and no errors". An earlier
+issue said the same of `GetMarketTickers`, and a backend root cause was written
+up on the strength of it. Both were produced by our own error link. It read
+Apollo 3's callback fields (`graphQLErrors`, `networkError`, `response`) after the
+upgrade to Apollo 4, which passes `{ error, result, operation }`. A `: any` on
+the callback kept the compiler quiet, so all three names were always undefined.
+Every failure fell into the "neither bucket" branch and was called an empty 200.
+Whatever the server actually said was thrown away, and every network failure
+with no response was classed "cancelled" and not reported.
+
+The classifier had passing tests the whole time. They fed it hand-built facts;
+nothing tested the link that was supposed to produce those facts.
+
+**Rules.**
+
+1. When telemetry keeps saying something surprising about another system, check
+   the instrument before the system. "The server says nothing" was a claim
+   about the backend made entirely by frontend code.
+2. After a major-version upgrade of any library that hands you a callback, grep
+   for every callback you give it and check its parameter against the new
+   types. `: any` on a callback parameter turns a rename into silence.
+3. Test the reporter end to end: real client, real link, fake only the network
+   (a `fetch` that returns real `Response` objects). A replay of a 200 carrying
+   an `errors` array through the old link reproduced the production message
+   word for word, which is the proof that this was the cause.
+4. Write the correction where the wrong claim was written, dated, and keep the
+   original. A root cause built on a broken instrument gets re-cited otherwise.
+
+MM check: `mitrio-exchange-fe/src/core/helpers/graphql.ts` has the same
+Apollo 3 destructuring on Apollo 4, so the same silence.
+
+**MM: fixed 2026-10-02.** Applied by hand, not copied: OFE's fix also rebuilt a
+450-line classifier and imports `@sentry/nextjs`, neither of which MM has. MM
+took the essential part - read Apollo 4's `{ error, operation }`, typed with
+Apollo's own `ErrorLink.ErrorHandlerOptions`, and tell the four error classes
+apart with their `is()` guards (`core/helpers/graphqlError.ts`). Tested per rule
+3: real client, real link, fake fetch returning real `Response` objects. Against
+the old link the 200-with-errors case printed "failed with no graphQLErrors and
+no networkError - check the endpoint URL, CORS, and that a transport exists",
+word for word. Renaming the destructured field back now fails `tsc`.
+
 ---
 
 ## 9. Release integrity: a UX fix that does not ship is not a fix
@@ -2053,6 +2097,29 @@ through a cast, `(import.meta as unknown as {...}).env.VITE_X`, so the guard
 passed on the exact file it was written for. And anything that identifies the
 running site - an origin, a metadata URL - comes from the browser, never from
 configuration.
+
+---
+
+### 10.15 A comment that forbids an edit outlives the decision that made it true
+
+**Case.** MM forked its data layer from OFE on 2026-08-07, and `FORK.md` says so
+in its first paragraph: `src/core` is MM's own code, edit it freely. Two code
+comments written before the fork still said `src/core` was "a mechanical copy of
+OFE and must not be hand-edited". On 2026-09-21 two real defects turned up in
+the notification store under `src/core`. I believed the comments, built a
+display-layer workaround, and filed the defects "for the next core sync" - a
+sync that no longer existed. They stayed live for eleven days. The workaround
+had passing tests the whole time, because it was tested, not the store.
+
+**Rule.** A prohibition in a comment is a claim about a decision, and decisions
+change. Before obeying "do not edit X", find the record that decided it - a
+decisions log, a fork record, an ADR - and check its date against the comment's.
+When reversing such a decision, grep for the old prohibition and change every
+copy in the same commit; the comments are what the next reader will believe.
+
+**And the cost shape.** A workaround around code you think you cannot touch
+looks like diligence: it is careful, documented, and tested. It is still the
+wrong fix, and its tests make it look finished.
 
 ---
 

@@ -2,6 +2,7 @@ import { additionalNotifications } from "./notifications";
 import { pruneStoredNotifications } from "./pruneStored";
 import * as T from "./types";
 import * as C from "./constants";
+import { parseStoredList } from "./notificationStore";
 
 export const selectNotifications = (
   allNotifications: T.Notification[]
@@ -73,8 +74,13 @@ const isAnnouncementId = (id: string) =>
   allAnnouncements().some((n) => n.id === id);
 
 export const getNotifications = (): T.Notification[] => {
-  let localNotifications: T.Notification[] =
-    JSON.parse(localStorage.getItem(C.DEFAULTNOTIFICATIONNAME) as string) || [];
+  // Never throws: a corrupt stored value used to stop the app rendering. Non-object
+  // entries are dropped here, before the `e.message` reads below can throw on them.
+  let localNotifications: T.Notification[] = parseStoredList(
+    localStorage.getItem(C.DEFAULTNOTIFICATIONNAME)
+  ).filter(
+    (e): e is T.Notification => !!e && typeof e === "object"
+  );
 
   const dismissed = getDismissedAnnouncements();
 

@@ -38,10 +38,14 @@ export type EnvKey = {
 };
 
 /**
- * Keys the VENDORED CORE reads as `process.env.<name>`.
+ * Keys the data layer in `src/core` reads, through the runtime config store
+ * (E10-S1 removed every `process.env` read there).
  *
- * Never rename these: they are read inside `src/core`, which is a mechanical
- * copy of OFE and must not be hand-edited.
+ * The names are OFE's, and stay OFE's so that OFE's env file keeps working
+ * verbatim. That is the only reason not to rename them. `src/core` itself is MM's
+ * own code since the fork on 2026-08-07 (FORK.md) and is edited like any other
+ * file; an earlier version of this comment said it must not be, and that stale
+ * claim kept two store bugs unfixed for a fortnight.
  */
 export const CORE_ENV_KEYS: EnvKey[] = [
   { name: "GRAPHQL_URL", note: "Rust GraphQL server. Required - no useful fallback exists." },
