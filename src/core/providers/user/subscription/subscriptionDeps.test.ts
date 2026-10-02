@@ -113,4 +113,10 @@ describe("subscription effects", () => {
       expect(bareCall.test(SOURCE)).toBe(false);
     }
   });
+
+  it("refetches snapshots after a dropped connection", () => {
+    // The hook is tested end to end in hooks/useRefetchOnReconnect.test.tsx;
+    // this only proves the provider still calls it, which nothing else would.
+    expect(SOURCE).toMatch(/^\s*useRefetchOnReconnect\(queryClient\);/m);
+  });
 });

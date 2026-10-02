@@ -1036,6 +1036,41 @@ have failed at parse time on every wallet. Rules from the port:
 2. A source scan proves a rule only if a planted violation fails it. The first
    "no literal signRaw outside the helper" scan matched `.signRaw(` and passed
    `signer.signRaw!(`; it now matches any reference.
+### 7.2e A live screen that stops moving says nothing, so it must never stop
+
+**Case (MM, 2026-10-02, found by reading, not by report).** Two ways every
+live number in the app could freeze for the rest of a session, with no error
+on screen:
+
+1. The websocket client had `retryAttempts: 5`, about thirty seconds of
+   backoff. Close the laptop over lunch and every subscription was errored
+   when it woke, and nothing resubscribed. Book, balances, open orders: all
+   still on screen, all stale, until a reload.
+2. Three stream mappers `throw` when an event named an asset or market not in
+   the list loaded at startup. A throw inside an rxjs `map` is an error
+   notification: it ends the stream. One event for a newly listed asset ended
+   live balances.
+
+And a reconnect that DID succeed still lost everything sent while the socket
+was down. Book diffs here are absolute levels, so a missed diff leaves a stale
+level, possibly a crossed book, until that price changes again.
+
+**Rules.**
+
+1. A stale live view is worse than an error, because it looks exactly like a
+   quiet market. Anything that can end a live stream - a retry budget, a
+   throw, an unhandled error - is a freeze bug, even when every individual
+   piece is "working as configured".
+2. Reconnecting is half the job. Subscriptions resume; missed events do not.
+   Every reconnect has to refetch the snapshots it was diffing against.
+3. Unlimited retries need a capped wait. graphql-ws's default backoff is
+   uncapped exponential: with unlimited attempts the tenth wait is 17 minutes,
+   which is a freeze with extra steps.
+4. Inside a stream, an unknown entity costs one event, never the stream: drop
+   it, say so in the console, carry on.
+
+Not yet done: nothing on screen says "reconnecting". Rule 1 argues it should.
+
 ### 7.3a Mount a wallet stack on the pages that use it, not on all of them
 
 **Case.** `Web3ModalProvider` wrapped the whole app from the root layout, so

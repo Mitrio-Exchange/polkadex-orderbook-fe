@@ -24,11 +24,12 @@ import {
 } from "@apollo/client";
 import { GraphQLWsLink } from "@apollo/client/link/subscriptions";
 import { getMainDefinition } from "@apollo/client/utilities";
-import { createClient } from "graphql-ws";
+import { createClient, type ClientOptions } from "graphql-ws";
 import { onError, type ErrorLink } from "@apollo/client/link/error";
 
 import { getGraphQLConfig, getAuthToken } from "../config/graphql";
 import { describeGraphQLFailure } from "./graphqlError";
+import { notifyStreamReconnected, retryDelayMs } from "./streamHealth";
 
 /**
  * Create HTTP link for queries and mutations
@@ -64,23 +65,36 @@ const createWsLink = (token?: string): GraphQLWsLink | null => {
 
   const authToken = getAuthToken(token);
 
-  return new GraphQLWsLink(
-    createClient({
-      url: config.wsEndpoint,
-      connectionParams: {
-        Authorization: authToken,
-      },
-      // Reconnection configuration
-      retryAttempts: 5,
-      shouldRetry: () => true,
-      on: {
-        connected: () => console.log("[GraphQL WS] Connected"),
-        closed: () => console.log("[GraphQL WS] Closed"),
-        error: (error) => console.error("[GraphQL WS] Error:", error),
-      },
-    })
-  );
+  return new GraphQLWsLink(createClient(wsClientOptions(config.wsEndpoint, authToken)));
 };
+
+/**
+ * The websocket client's options. Exported so the reconnect behaviour is tested
+ * as configured, not as remembered - see streamHealth.ts for why it matters.
+ */
+export const wsClientOptions = (url: string, authToken: string): ClientOptions => ({
+  url,
+  connectionParams: {
+    Authorization: authToken,
+  },
+  // NEVER give up. This was 5, which stranded every live stream after about
+  // half a minute offline. The wait is capped, so unlimited attempts cost one
+  // small connection try every 30 seconds at worst.
+  retryAttempts: Infinity,
+  retryWait: (retries) =>
+    new Promise((resolve) => setTimeout(resolve, retryDelayMs(retries))),
+  shouldRetry: () => true,
+  on: {
+    connected: (_socket, _payload, wasRetry) => {
+      console.log("[GraphQL WS] Connected");
+      // Subscriptions resume by themselves; the events sent while we were
+      // away do not. Tell the snapshot holders to refetch.
+      if (wasRetry) notifyStreamReconnected();
+    },
+    closed: () => console.log("[GraphQL WS] Closed"),
+    error: (error) => console.error("[GraphQL WS] Error:", error),
+  },
+});
 
 /**
  * Create error link for centralized error handling: exactly ONE console.error

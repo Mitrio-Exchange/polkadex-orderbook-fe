@@ -47,6 +47,7 @@ import { useNativeApi } from "../../public/nativeApi";
 
 import { Provider } from "./context";
 import * as T from "./types";
+import { useRefetchOnReconnect } from "../../../hooks/useRefetchOnReconnect";
 
 export const SubscriptionProvider: T.SubscriptionComponent = ({
   children,
@@ -561,6 +562,9 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
 
     return () => subscription.unsubscribe();
   }, [isReady, market]);
+
+  // Refetch snapshots after a dropped connection (missed events are gone).
+  useRefetchOnReconnect(queryClient);
 
   // Orderbook subscription
   useEffect(() => {
