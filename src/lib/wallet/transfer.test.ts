@@ -84,7 +84,19 @@ describe("transferReadiness", () => {
   };
 
   it("accepts a good move", () => {
-    expect(transferReadiness(base)).toEqual({ ok: true, amount: 10 });
+    expect(transferReadiness(base)).toEqual({ ok: true, amount: 10, text: "10" });
+  });
+
+  it("carries the amount as TEXT for the payload, with no float round trip", () => {
+    /*
+      The withdraw payload's amount is a String on the server and the
+      signature is verified over its exact bytes. This value used to be sent
+      as the number, which the server's parse rejected outright; and a number
+      this small would print as "1e-8" if anything ever stringified it.
+    */
+    const r = transferReadiness({ ...base, direction: "to-funding", raw: "0.00000001" });
+    expect(r).toMatchObject({ ok: true, text: "0.00000001" });
+    expect(transferReadiness({ ...base, raw: ".5" })).toMatchObject({ ok: true, text: "0.5" });
   });
 
   it("names the missing trading account before the amount is typed", () => {

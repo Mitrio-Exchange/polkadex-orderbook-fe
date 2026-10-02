@@ -93,3 +93,26 @@ export const isAmountLike = (value: unknown): boolean => {
  */
 export const amountValue = (value: unknown): number =>
   isAmountLike(value) ? Number(value) : Number.NaN;
+
+/**
+ * The amount as a canonical decimal STRING, or null if it is not an amount.
+ *
+ * For payloads whose amount field is a string on the server (the withdraw
+ * payload's `amount: String`, which the backend re-serialises and verifies the
+ * signature over). Two properties matter and Number() breaks both:
+ *
+ *   - no float round trip: Number("0.00000001").toString() is "1e-8", which a
+ *     decimal parser rejects, and long inputs lose digits
+ *   - one spelling per value the user meant: ".5" -> "0.5", "1." -> "1",
+ *     "007" -> "7". The input regex accepts all of those; a server-side decimal
+ *     parser need not. Trailing fractional zeros are kept, because "1.50" is
+ *     what was typed and every decimal parser accepts it.
+ *
+ * Text in, text out. Never goes through a Number.
+ */
+export const canonicalAmountText = (value: unknown): string | null => {
+  if (!isAmountLike(value)) return null;
+  const [rawInt, rawFrac = ""] = (value as string).split(".");
+  const int = rawInt.replace(/^0+(?=\d)/, "") || "0";
+  return rawFrac.length > 0 ? `${int}.${rawFrac}` : int;
+};

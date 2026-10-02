@@ -17,7 +17,8 @@ import { signRawOrThrow } from "../helpers/rawSigningPayload";
 
 type WithdrawArgs = {
   asset: string;
-  amount: string | number;
+  /** A decimal string, never a number - see createWithdrawHelpers.ts. */
+  amount: string;
 };
 
 export const useWithdraw = () => {

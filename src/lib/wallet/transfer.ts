@@ -1,4 +1,4 @@
-import { amountValue, isAmountLike } from "@/lib/amount/amountFormat";
+import { amountValue, canonicalAmountText, isAmountLike } from "@/lib/amount/amountFormat";
 
 /**
  * Moving funds between the funding account and the trading balance.
@@ -74,7 +74,13 @@ export const sourceBalance = (
 ): number | null => (d === "to-trading" ? balances.funding : balances.trading);
 
 export type TransferReadiness =
-  | { ok: true; amount: number }
+  /**
+   * `amount` is for comparisons and display. `text` is what gets SENT: the
+   * withdraw payload's amount is a String on the server and the signature is
+   * verified over its exact bytes, so a Number there failed the parse outright
+   * (see createWithdrawHelpers.ts).
+   */
+  | { ok: true; amount: number; text: string }
   | { ok: false; reason: string };
 
 /**
@@ -131,5 +137,5 @@ export const transferReadiness = ({
     };
   }
 
-  return { ok: true, amount };
+  return { ok: true, amount, text: canonicalAmountText(raw) as string };
 };

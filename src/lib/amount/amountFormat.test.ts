@@ -1,4 +1,4 @@
-import { amountValue, isAmountLike } from "./amountFormat";
+import { amountValue, canonicalAmountText, isAmountLike } from "./amountFormat";
 
 /*
  * Tests for the amount predicate. Runner is JEST (packages/core "test": "jest"),
@@ -147,5 +147,35 @@ describe("amountValue", () => {
     expect(amountValue("12.5")).toBe(12.5);
     expect(amountValue(".12")).toBe(0.12);
     expect(amountValue("0")).toBe(0);
+  });
+});
+
+describe("canonicalAmountText", () => {
+  it("never goes through a Number", () => {
+    // Number("0.00000001").toString() is "1e-8".
+    expect(canonicalAmountText("0.00000001")).toBe("0.00000001");
+    // Beyond double precision: a Number would round this.
+    expect(canonicalAmountText("12345678901234567.123456789012")).toBe(
+      "12345678901234567.123456789012"
+    );
+  });
+
+  it("gives one spelling per value", () => {
+    expect(canonicalAmountText(".5")).toBe("0.5");
+    expect(canonicalAmountText("1.")).toBe("1");
+    expect(canonicalAmountText("007")).toBe("7");
+    expect(canonicalAmountText("00.25")).toBe("0.25");
+    expect(canonicalAmountText("0")).toBe("0");
+    expect(canonicalAmountText("000")).toBe("0");
+  });
+
+  it("keeps what was typed after the point", () => {
+    expect(canonicalAmountText("1.50")).toBe("1.50");
+  });
+
+  it("returns null for anything that is not an amount", () => {
+    for (const v of ["", "1e5", "1,000", " 1", "-1", "Infinity", "abc", 5, null, undefined]) {
+      expect(canonicalAmountText(v)).toBeNull();
+    }
   });
 });

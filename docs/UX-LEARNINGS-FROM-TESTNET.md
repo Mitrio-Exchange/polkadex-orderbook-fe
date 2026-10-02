@@ -1021,6 +1021,21 @@ library-managed layer from inside the dismissal of another; and any branch that
 redirects a user's action into a different flow must SAY so - a silent branch
 plus a lost race equals an unfalsifiable "nothing happened".
 
+
+**MM addendum (2026-10-02).** Neither of the two critical fixes above had
+reached MM's fork. Ported both, and the second went further than OFE's: OFE
+stringifies `amount` on the extension branch only, but the same object is what
+gets POSTED on both branches, and serde rejects a number for a String field
+before any signature is checked. MM's Transfer page passed the parsed number
+through an `as never` cast, so every trading -> funding transfer from MM would
+have failed at parse time on every wallet. Rules from the port:
+
+1. A cast that silences the compiler at a call site (`as never`, `as any`) on a
+   money path is a defect report waiting to be filed. Removing this one turned
+   the bug into a compile error, which is the guard now.
+2. A source scan proves a rule only if a planted violation fails it. The first
+   "no literal signRaw outside the helper" scan matched `.signRaw(` and passed
+   `signer.signRaw!(`; it now matches any reference.
 ### 7.3a Mount a wallet stack on the pages that use it, not on all of them
 
 **Case.** `Web3ModalProvider` wrapped the whole app from the root layout, so

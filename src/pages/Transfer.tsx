@@ -198,7 +198,9 @@ function TransferForm() {
             account: selectedWallet as never,
           });
         } else {
-          await withdraw.mutateAsync({ asset: row.id, amount: readiness.amount } as never);
+          // The TEXT, not the number, and no `as never`: that cast is what hid
+          // a Number reaching a String field on the server.
+          await withdraw.mutateAsync({ asset: row.id, amount: readiness.text });
         }
         setAmount("");
         toast.success(copy.result);
