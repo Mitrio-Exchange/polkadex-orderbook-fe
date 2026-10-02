@@ -19,6 +19,7 @@ import { useSettingsProvider } from "../providers/public/settings";
 import { useProfile } from "../providers/user/profile";
 import { useNativeApi } from "../providers/public/nativeApi";
 import { NOTIFICATIONS } from "../constants";
+import { signRawOrThrow } from "../helpers/rawSigningPayload";
 
 type CreateOrderArgs = {
   symbol: string[];
@@ -68,12 +69,11 @@ export const useCreateOrder = () => {
       );
       let signature: { Sr25519: string };
       if (isSignedByExtension) {
-        const signer = getSigner(mainAddress);
-        if (!signer) throw new Error("No signer for main account found");
-        const result = await signer.signRaw({
-          address: mainAddress,
-          data: JSON.stringify(signingPayload),
-        });
+        const result = await signRawOrThrow(
+          getSigner(mainAddress),
+          mainAddress,
+          JSON.stringify(signingPayload)
+        );
         signature = { Sr25519: result.signature.slice(2) };
       } else {
         const keyringPair = wallet.getPair(tradeAddress);

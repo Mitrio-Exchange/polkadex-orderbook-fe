@@ -10,6 +10,7 @@ import { engineOrderbookService } from "../utils/orderbookService";
 import { useSettingsProvider } from "../providers/public/settings";
 import { useProfile } from "../providers/user/profile";
 import { useNativeApi } from "../providers/public/nativeApi";
+import { signRawOrThrow } from "../helpers/rawSigningPayload";
 
 export type CancelOrderArgs = {
   orderId: string;
@@ -43,13 +44,12 @@ export const useCancelOrder = () => {
 
       let signature: { Sr25519: string };
       if (isSignedByExtension) {
-        const signer = getSigner(mainAddress);
-        if (!signer) throw new Error("No signer for main account found");
-        const result = await signer.signRaw({
-          address: mainAddress,
-          data: orderId.slice(2),
-        });
-        signature = { Sr25519: result?.signature.slice(2) };
+        const result = await signRawOrThrow(
+          getSigner(mainAddress),
+          mainAddress,
+          orderId.slice(2)
+        );
+        signature = { Sr25519: result.signature.slice(2) };
       } else {
         if (!isValidAddress(tradeAddress))
           throw new Error("Invalid trading account");

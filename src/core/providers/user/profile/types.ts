@@ -1,5 +1,6 @@
 import { FC, PropsWithChildren } from "react";
 import { ExtensionsArray } from "@polkadot-cloud/assets/extensions";
+import type { Signer } from "@polkadot/types/types";
 
 export interface UserAddressTuple {
   mainAddress: string; // the main address linked to the trade address
@@ -34,7 +35,11 @@ export type ProfileContextInterface = ProfileContextState & {
   onUserChangeInitBanner: (value?: boolean) => void;
   onUserSetAvatar: (value?: string) => void;
   onUserFavoriteMarketPush: (value: string) => void;
-  getSigner: (address: string) => any;
+  /**
+   * Typed, not `any`: the `any` here is what let four call sites omit the
+   * `type` field SignerPayloadRaw requires, which broke all trading on Enkrypt.
+   */
+  getSigner: (address: string) => Signer | undefined;
   setSelectedExtension: (value: (typeof ExtensionsArray)[0]) => void;
 };
 

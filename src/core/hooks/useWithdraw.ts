@@ -13,6 +13,7 @@ import { Codec } from "@polkadot/types/types";
 
 import { engineOrderbookService } from "../utils/orderbookService";
 import { withdrawAcceptedMessage } from "@/lib/wallet/claims";
+import { signRawOrThrow } from "../helpers/rawSigningPayload";
 
 type WithdrawArgs = {
   asset: string;
@@ -49,13 +50,13 @@ export const useWithdraw = () => {
       let signature: { Sr25519: string };
 
       if (isSignedByExtension) {
-        const signer = getSigner(mainAddress);
-        if (!signer) throw new Error("No signer for main account found");
-
-        const result = await signer.signRaw({
-          data: JSON.stringify(signingPayload),
-          address: mainAddress,
-        });
+        // signRawOrThrow, never a literal: Enkrypt rejects a payload without
+        // type "bytes" (see helpers/rawSigningPayload.ts).
+        const result = await signRawOrThrow(
+          getSigner(mainAddress),
+          mainAddress,
+          JSON.stringify(signingPayload)
+        );
         signature = { Sr25519: result.signature.slice(2) };
       } else {
         const keyringPair = wallet.getPair(tradeAddress);
