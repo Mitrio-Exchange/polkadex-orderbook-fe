@@ -35,6 +35,17 @@ commit.
 UX learnings added or extended: 1.4 (MM case), 5.13, 7.2b (rules 5 and 6),
 7.2d (MM addendum), 7.2e, 7.9.
 
+## Found in self-review
+
+Removing the first-market fallback (`cbbada2`) also removed what had been
+quietly rescuing every link to a pair the network does not list. Onboarding's
+last step navigated to a hard-coded `/trading/PDEXUSDT` rather than the
+configured landing pair; it now uses `LANDING_PAGE` like the nav and the `/`
+redirect. The consequence to know before a demo: **`LANDING_PAGE` must name a
+pair that testnet actually lists.** If it does not, the app now says "We could
+not find the market" on its landing page, where before it silently showed
+whichever market came first.
+
 ## Checked and not a defect
 
 - **Balance, trade and transaction event shapes** match the engine's structs

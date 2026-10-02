@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { useMarkets, useOrderbook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
 import { getCurrentMarket } from "@orderbook/core/helpers";
+import { defaultConfig } from "@orderbook/core/config";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 
 import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
@@ -24,7 +25,7 @@ import { OrderbookSide } from "@/components/trading/OrderbookSide";
 import { PriceChart } from "@/components/trading/PriceChart";
 
 export function Trade() {
-  const { id = "PDEXUSDT" } = useParams();
+  const { id = defaultConfig.landingPageMarket } = useParams();
   const { list, loading: marketsLoading } = useMarkets();
   const market = useMemo(() => getCurrentMarket(list, id), [list, id]);
   // Default to the Simple view - an amount-only buy/sell in front of the Pro terminal.

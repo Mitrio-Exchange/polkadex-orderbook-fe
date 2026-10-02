@@ -6,6 +6,7 @@ import { listExtensions } from "@/lib/connect/extensionList";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useNavigate } from "react-router-dom";
+import { defaultConfig } from "@orderbook/core/config";
 import {
   RiWallet3Line,
   RiShieldKeyholeLine,
@@ -92,7 +93,11 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
   const finish = () => {
     onClose();
-    navigate("/trading/PDEXUSDT");
+    // The CONFIGURED landing pair, like the nav and the "/" redirect. A
+    // hard-coded pair that the network does not list used to be hidden by the
+    // market lookup's first-market fallback; since that fallback was removed
+    // (2026-10-02), it would end onboarding on a "not found" screen.
+    navigate(`/trading/${defaultConfig.landingPageMarket}`);
   };
 
   /*
