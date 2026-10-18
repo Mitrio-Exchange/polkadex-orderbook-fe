@@ -1,0 +1,242 @@
+// The five streams (api.md §12): a snapshot first, then updates in log order, a resync when lagged,
+// and a reconnect that never gives up (UX learnings 7.2e).
+import { retryDelayMs } from "@orderbook/core/helpers/streamHealth";
+
+import { MARKET } from "./codec";
+import { VenueError, asVenueError, isTransient } from "./errors";
+import { parseStreamMessage, type StreamData, type StreamName, type Ticker, type Trade } from "./wire";
+
+export type StreamState = {
+  book: StreamData["book"];
+  trades: StreamData["trades"];
+  ticker: { seq: number; tickers: Record<string, Ticker & { seq: number }> };
+  orders: StreamData["orders"];
+  balances: StreamData["balances"];
+};
+
+// Fills kept per trades stream; the oldest go first (UX learnings 4.6).
+export const TRADES_KEPT = 100;
+
+// One entry can fill against several makers, so a fill is its seq and both order ids.
+const tradeKey = (t: Trade) => `${t.seq}:${t.maker_order_id}:${t.taker_order_id}`;
+
+type Reducer<N extends StreamName> = (
+  state: StreamState[N] | null,
+  message: StreamData[N],
+  snapshot: boolean,
+  kept: number
+) => StreamState[N];
+
+// api.md §12: book, orders and balances messages are whole; an older one than the state is stale.
+const whole = <S extends { seq: number }>(state: S | null, message: S, snapshot: boolean): S =>
+  snapshot || state === null || message.seq >= state.seq ? message : state;
+
+const REDUCERS: { [N in StreamName]: Reducer<N> } = {
+  book: whole,
+  orders: whole,
+  balances: whole,
+  // The all-markets ticker interleaves markets, so the seq rule holds per market.
+  ticker: (state, message, snapshot) => {
+    const tickers = snapshot || state === null ? {} : { ...state.tickers };
+    for (const t of message.tickers) {
+      const held = tickers[t.market];
+      if (snapshot || !held || message.seq >= held.seq) tickers[t.market] = { ...t, seq: message.seq };
+    }
+    return { seq: Math.max(snapshot || state === null ? 0 : state.seq, message.seq), tickers };
+  },
+  // Fills are events, not state: merged by identity, kept in log order, the oldest dropped first.
+  trades: (state, message, snapshot, kept) => {
+    const held = snapshot || state === null ? [] : state.trades;
+    const seen = new Set(held.map(tradeKey));
+    const fresh = message.trades.filter((t) => !seen.has(tradeKey(t)));
+    if (state !== null && !snapshot && fresh.length === 0) return state;
+    const trades = [...held, ...fresh].sort((a, b) => a.seq - b.seq).slice(-kept);
+    const seq = Math.max(snapshot || state === null ? 0 : state.seq, message.seq);
+    return { seq, market: message.market, trades };
+  },
+};
+
+// A connection's first message is a snapshot and replaces what was held (api.md §12).
+export const reduce = <N extends StreamName>(
+  name: N,
+  state: StreamState[N] | null,
+  message: StreamData[N],
+  snapshot: boolean,
+  kept = TRADES_KEPT
+): StreamState[N] => REDUCERS[name](state, message, snapshot, kept);
+
+const invalid = (message: string): never => {
+  throw new VenueError({ kind: "invalid", message });
+};
+
+// api.md §12: market= is required for book and trades; an account stream given one would match nothing.
+export const streamUrl = (wsBase: string, name: StreamName, market?: string): string => {
+  const perMarket = name === "book" || name === "trades";
+  const perAccount = name === "orders" || name === "balances";
+  if (market === undefined && perMarket) invalid(`the ${name} stream needs a market`);
+  if (market !== undefined && perAccount) invalid(`the ${name} stream is one account's, not one market's`);
+  if (market !== undefined && !MARKET.test(market)) invalid(`${market} is not a market id <base>_<quote>`);
+  return `${wsBase.replace(/\/+$/, "")}/v1/ws/${name}${market === undefined ? "" : `?market=${market}`}`;
+};
+
+export type SocketLike = Pick<WebSocket, "onmessage" | "onclose" | "onerror" | "close">;
+
+// Opens one socket. An account stream's token has to reach the gateway as `authorization: Bearer`.
+export type Transport = (url: string, token: string | null) => SocketLike;
+
+// api.md §4, §12: the gateway takes the token from that header only, which a browser cannot set.
+export const ACCOUNT_STREAM_TRANSPORT =
+  "an account stream needs its session token in the authorization header, which a browser WebSocket " +
+  "cannot send; it needs a transport that can (api.md §4)";
+
+export const browserTransport: Transport = (url, token) => {
+  if (token !== null) throw new VenueError({ kind: "config", message: ACCOUNT_STREAM_TRANSPORT });
+  return new WebSocket(url);
+};
+
+// failed is final: the transport or the token cannot work as configured, so it is not retried.
+export type StreamStatus = "connecting" | "live" | "reconnecting" | "failed" | "closed";
+
+export type StreamView<N extends StreamName> = {
+  state: StreamState[N] | null;
+  status: StreamStatus;
+  // Lagged or reconnecting: what is held may be behind the log (UX learnings 7.2e).
+  stale: boolean;
+  error: VenueError | null;
+};
+
+export type StreamOptions<N extends StreamName> = {
+  name: N;
+  url: string;
+  onChange: (view: StreamView<N>) => void;
+  // api.md §4: the account streams need a session token, asked for again before every connection.
+  token?: () => Promise<string>;
+  // api.md §12: the matching GET; without one the stream is reopened, whose first message is a snapshot.
+  resync?: () => Promise<StreamData[N]>;
+  transport?: Transport;
+  kept?: number;
+  delay?: (attempt: number) => number;
+};
+
+export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
+  const transport = o.transport ?? browserTransport;
+  const delay = o.delay ?? retryDelayMs;
+  let view: StreamView<N> = { state: null, status: "connecting", stale: false, error: null };
+  let socket: SocketLike | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let generation = 0;
+  let attempt = 0;
+  let snapshot = true;
+  let resyncing = false;
+  let closed = false;
+  let warned = false;
+
+  // UX learnings 7.2e: a listener that throws must not stop the reconnect that follows it.
+  const emit = (next: Partial<StreamView<N>>) => {
+    view = { ...view, ...next };
+    try {
+      o.onChange(view);
+    } catch (error) {
+      console.error(`[venue] a listener of the ${o.name} stream failed:`, error);
+    }
+  };
+
+  const drop = () => {
+    clearTimeout(timer);
+    if (!socket) return;
+    socket.onmessage = socket.onclose = socket.onerror = null;
+    socket.close();
+    socket = null;
+  };
+
+  // UX learnings 7.2e: retry for ever, with the capped backoff of core/helpers/streamHealth.
+  const retry = (error: VenueError) => {
+    drop();
+    if (closed) return;
+    emit({ status: view.state ? "reconnecting" : "connecting", stale: view.state !== null, error });
+    timer = setTimeout(() => void connect(), delay(attempt++));
+  };
+
+  const connect = async () => {
+    const mine = ++generation;
+    let token: string | null = null;
+    if (o.token) {
+      try {
+        token = await o.token();
+      } catch (error) {
+        const failure = asVenueError(error);
+        if (closed || mine !== generation) return;
+        return isTransient(failure) ? retry(failure) : emit({ status: "failed", error: failure });
+      }
+    }
+    if (closed || mine !== generation) return;
+    try {
+      socket = transport(o.url, token);
+    } catch (error) {
+      return emit({ status: "failed", error: asVenueError(error, "config") });
+    }
+    snapshot = true;
+    socket.onmessage = (event) => receive(event.data);
+    socket.onclose = () => retry(new VenueError({ kind: "network", message: `the ${o.name} stream closed` }));
+    // A close event follows every error, and the close does the work.
+    socket.onerror = () => undefined;
+  };
+
+  // api.md §12: a lagged subscriber resynchronises with the matching GET, or by reopening.
+  const resync = () => {
+    if (!o.resync) {
+      drop();
+      attempt = 0;
+      emit({ status: "reconnecting", stale: true });
+      return void connect();
+    }
+    emit({ stale: true });
+    if (resyncing) return;
+    resyncing = true;
+    o.resync().then(
+      (message) => {
+        resyncing = false;
+        if (closed) return;
+        emit({ state: reduce(o.name, view.state, message, false, o.kept), stale: view.status !== "live" });
+      },
+      (error) => {
+        resyncing = false;
+        if (!closed) emit({ error: asVenueError(error) });
+      }
+    );
+  };
+
+  const receive = (data: unknown) => {
+    let message: StreamData[N] | { lagged: number };
+    try {
+      message = parseStreamMessage(o.name, data);
+    } catch (error) {
+      // UX learnings 7.2e and 8.0: an unreadable message costs that message, said once per stream.
+      if (!warned) {
+        console.warn(`[venue] the ${o.name} stream dropped a message: ${asVenueError(error).message}`);
+      }
+      warned = true;
+      return;
+    }
+    if ("lagged" in message) return resync();
+    const state = reduce(o.name, view.state, message, snapshot, o.kept);
+    if (snapshot) {
+      snapshot = false;
+      attempt = 0;
+      emit({ state, status: "live", stale: false, error: null });
+    } else if (state !== view.state) {
+      emit({ state });
+    }
+  };
+
+  void connect();
+
+  return {
+    view: (): StreamView<N> => view,
+    close: (): void => {
+      closed = true;
+      drop();
+      emit({ status: "closed" });
+    },
+  };
+};
