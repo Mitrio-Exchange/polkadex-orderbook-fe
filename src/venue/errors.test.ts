@@ -1,0 +1,112 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+
+import { VenueError, asVenueError, classify, entryState, isTransient, refusal, type VenueErrorKind } from "./errors";
+
+/*
+ * Every refusal sentence the gateway writes, copied from its source (gateway/venue.rs GatewayError
+ * and auth.rs AuthError Display, and the literals in gateway/mod.rs), with the status it is served
+ * with. A sentence this client does not recognise must still land on a kind, never on undefined.
+ */
+const REAL: [number, string, VenueErrorKind][] = [
+  [503, "order entry is closed: the last snapshot has not been accepted and the venue takes no new risk until it is. Reads and cancels still work.", "order_entry_closed"],
+  [503, "this venue has stopped: the engine saw something it cannot account for and an operator must resolve it. Reads and withdrawal proofs still work.", "venue_stopped"],
+  [503, "new withdrawals are closed: the venue cannot commit a snapshot, so it takes no new debit. Withdrawals already in accepted snapshots stay claimable on chain. Reads and withdrawal proofs still work.", "withdrawals_closed"],
+  [503, "the entry budget of this snapshot interval is reached: new orders and withdrawals reopen at the next marker. Cancels and reads still work.", "entry_budget_reached"],
+  [503, "the chain revoked a snapshot and this venue waits for governance's recovery snapshot: new orders and withdrawals are closed until it arrives. Cancels and reads still work.", "awaiting_recovery"],
+  [429, "this account already has 500 orders resting, which is the cap", "too_many_open_orders"],
+  [401, "the signature is not the named signer's over this request", "bad_signature"],
+  [401, "the signature is not that key's", "bad_signature"],
+  [403, "that main account has not registered with the settlement pallet", "not_registered"],
+  [403, "that proxy is not registered under that main account on chain", "proxy_not_registered"],
+  [409, "the nonce must be greater than the last one this account used", "bad_nonce"],
+  [404, "no order of that id is resting in the book for this account. A cancel of an order that is not there is refused here and never becomes a log entry.", "no_such_order"],
+  [409, "the withdrawal is refused: ZeroAmount", "bad_withdrawal"],
+  [500, "the log could not be written: No space left on device", "log_failed"],
+  [403, "this proxy's scope does not include that market", "out_of_scope_market"],
+  [403, "the order's notional is over this proxy's single-order cap", "order_notional_exceeded"],
+  [401, "this endpoint needs a session token", "missing_token"],
+  [401, "the session token is unknown or has expired", "bad_token"],
+  [401, "the challenge is unknown or has expired", "bad_challenge"],
+  [403, "that key is not a trading proxy of any registered account", "unregistered_proxy"],
+  [403, "this session is for another account", "wrong_account"],
+  [403, "this key's scope has expired", "scope_expired"],
+  [429, "too many requests from this address", "rate_limited"],
+  [429, "too many requests for this key", "rate_limited"],
+  [429, "too many challenges from this address", "rate_limited"],
+  [413, "the body may be at most 16384 bytes", "too_large"],
+  [404, "no such market", "not_found"],
+  [404, "no such withdrawal in a proposed snapshot", "not_found"],
+  [400, "the body is not what this endpoint takes: missing field `nonce`", "bad_request"],
+  [503, "this gateway is serving as many streams as it will", "unavailable"],
+  [403, "this origin may not open a stream on this venue", "forbidden"],
+];
+
+describe("classify (api.md §2, §13)", () => {
+  it.each(REAL)("%i %s", (status, message, kind) => {
+    expect(classify(status, message)).toBe(kind);
+  });
+
+  it("falls back on the status when the sentence is new, and on server or bad_request beyond that", () => {
+    expect(classify(503, "a sentence from a later build")).toBe("unavailable");
+    expect(classify(409, "a sentence from a later build")).toBe("conflict");
+    expect(classify(502, "")).toBe("server");
+    expect(classify(418, "")).toBe("bad_request");
+  });
+
+  it("does not take a sentence served with another status for its kind", () => {
+    expect(classify(400, "the nonce must be greater than the last one this account used")).toBe("bad_request");
+  });
+});
+
+describe("refusal", () => {
+  it("keeps the gateway's sentence verbatim and says where it came from", () => {
+    const [status, message] = REAL[0];
+    const error = refusal(status, { error: message }, "POST /v1/orders");
+    expect(error).toBeInstanceOf(VenueError);
+    expect(error).toMatchObject({ kind: "order_entry_closed", status: 503, endpoint: "POST /v1/orders", message });
+  });
+
+  it("reads the open-order cap out of a 429, and only out of that one", () => {
+    expect(refusal(429, { error: "this account already has 500 orders resting, which is the cap" }, "x").cap).toBe(500);
+    expect(refusal(429, { error: "too many requests for this key" }, "x").cap).toBeNull();
+  });
+
+  it("says the status when the body carries no reason, rather than an empty message", () => {
+    for (const body of [undefined, null, "<html>", { error: "" }, { error: 7 }]) {
+      const error = refusal(502, body, "GET /v1/markets");
+      expect(error.message).toBe("the gateway answered 502 with no reason");
+      expect(error.kind).toBe("server");
+    }
+  });
+});
+
+describe("what clears by itself (api.md §13)", () => {
+  const of = (kind: VenueErrorKind) => new VenueError({ kind, message: kind });
+
+  it("the floor, the budget, a busy gateway and a lost connection do; a stop and a bad signature do not", () => {
+    for (const kind of ["order_entry_closed", "entry_budget_reached", "rate_limited", "unavailable", "network", "bad_token"] as const) {
+      expect(isTransient(of(kind))).toBe(true);
+    }
+    for (const kind of ["venue_stopped", "awaiting_recovery", "bad_signature", "bad_nonce", "malformed", "config"] as const) {
+      expect(isTransient(of(kind))).toBe(false);
+    }
+    expect(isTransient(new Error("plain"))).toBe(false);
+  });
+
+  it("asVenueError keeps a VenueError and names anything else as a lost answer", () => {
+    const own = of("bad_nonce");
+    expect(asVenueError(own)).toBe(own);
+    expect(asVenueError(new TypeError("Failed to fetch"))).toMatchObject({ kind: "network", message: "Failed to fetch" });
+    expect(asVenueError(undefined).message).toBe("no answer");
+  });
+});
+
+describe("entryState (api.md §14)", () => {
+  it("has three states, and fatal wins over everything", () => {
+    expect(entryState({ order_entry_open: true, fatal: false })).toBe("open");
+    expect(entryState({ order_entry_open: false, fatal: false })).toBe("paused");
+    expect(entryState({ order_entry_open: false, fatal: true })).toBe("stopped");
+    expect(entryState({ order_entry_open: true, fatal: true })).toBe("stopped");
+  });
+});
