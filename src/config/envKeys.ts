@@ -137,6 +137,43 @@ export const APP_ENV_KEYS: EnvKey[] = [
       "in this list: declaring it would inline it into the bundle, which is what " +
       "OFE does. Empty disables the faucet regardless of ENABLE_FAUCET.",
   },
+  // The venue's own gateway and settlement chain, read by src/config/venue.ts for src/venue/.
+  // Optional here so a build without them still runs; the venue client names any that are empty.
+  {
+    name: "VENUE_GATEWAY_URL",
+    fallback: "",
+    note:
+      "The venue gateway's HTTP base, without /v1. It sends no CORS headers, so a browser " +
+      "reaches it through a same-origin proxy, and this may be that proxy's path.",
+  },
+  {
+    name: "VENUE_GATEWAY_WS_URL",
+    fallback: "",
+    note: "The gateway's WebSocket base. Empty derives it from VENUE_GATEWAY_URL.",
+  },
+  {
+    name: "VENUE_RPC_URL",
+    fallback: "",
+    note: "The settlement chain's node, ws(s), for the settlement pallet's calls.",
+  },
+  {
+    name: "VENUE_GENESIS_HASH",
+    fallback: "",
+    note:
+      "The settled chain's genesis hash, bound into every signed request and session. " +
+      "No default: a wrong one makes every signature invalid, and a session is refused " +
+      "when the gateway names another.",
+  },
+  {
+    name: "VENUE_ID",
+    fallback: "",
+    note: "The venue's VenueId on that chain, a u32, bound into every signature. No default.",
+  },
+  {
+    name: "VENUE_PALLET",
+    fallback: "",
+    note: "The settlement pallet's instance name in the runtime metadata.",
+  },
   ...[
     "AAVE", "LINK", "UNI", "USDC", "USDT", "WBTC", "WETH", "WSTETH",
   ].flatMap((t) => [
