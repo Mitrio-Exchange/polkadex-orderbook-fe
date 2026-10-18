@@ -1,4 +1,5 @@
 // @vitest-environment node
+// Node, not jsdom: under jsdom util-crypto computes SS58 checksums wrongly (two Uint8Array realms).
 import { u8aToHex } from "@polkadot/util";
 import { decodeAddress } from "@polkadot/util-crypto";
 import { describe, expect, it } from "vitest";
@@ -272,6 +273,12 @@ describe("§12 stream messages", () => {
 
   it("reads a lag notice, which carries no seq", () => {
     expect(parseStreamMessage("book", text({ stream: "book", lagged: 12 }))).toEqual({ lagged: 12 });
+  });
+
+  it("reads a heartbeat on any stream, and refuses one without a seq", () => {
+    expect(parseStreamMessage("orders", text({ stream: "heartbeat", seq: 30 }))).toEqual({ heartbeat: 30 });
+    expect(parseStreamMessage("ticker", text({ stream: "heartbeat", seq: 0 }))).toEqual({ heartbeat: 0 });
+    expect(malformed(() => parseStreamMessage("book", text({ stream: "heartbeat" })))).toMatch(/heartbeat\.seq/);
   });
 
   it("refuses another stream's message, a binary frame and text that is not JSON", () => {

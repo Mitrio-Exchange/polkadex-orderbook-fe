@@ -1,10 +1,12 @@
 // @vitest-environment node
+// Node, not jsdom: under jsdom util-crypto computes SS58 checksums wrongly (two Uint8Array realms).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { VenueError } from "./errors";
 import {
-  ACCOUNT_STREAM_TRANSPORT,
+  SILENCE_MS,
   browserTransport,
+  headerTransport,
   openStream,
   reduce,
   streamUrl,
@@ -286,11 +288,83 @@ describe("openStream: the account streams (api.md §4, §12)", () => {
     expect(FakeSocket.made).toHaveLength(0);
   });
 
-  it("fails, and says why, when the browser's WebSocket would have to carry the token", async () => {
-    const { last } = open("orders", { token: async () => "t", transport: browserTransport });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(last()).toMatchObject({ status: "failed", error: { kind: "config", message: ACCOUNT_STREAM_TRANSPORT } });
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(last().status).toBe("failed");
+  it("in a browser, carries the token as the subprotocol list venue-session, <token>", async () => {
+    const opened: unknown[][] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        constructor(...args: unknown[]) {
+          opened.push(args);
+        }
+        close() {}
+      }
+    );
+    try {
+      open("orders", { token: async () => "0xab", transport: browserTransport });
+      open("book", { transport: browserTransport });
+      await vi.advanceTimersByTimeAsync(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(opened).toEqual([[`${WS}/v1/ws/book?market=${M}`], [`${WS}/v1/ws/orders`, ["venue-session", "0xab"]]]);
+  });
+
+  it("outside a browser, carries the token in the authorization header", () => {
+    const opened: unknown[][] = [];
+    const Socket = class {
+      constructor(...args: unknown[]) {
+        opened.push(args);
+      }
+    } as never;
+    headerTransport(Socket)(`${WS}/v1/ws/balances`, "0xab");
+    headerTransport(Socket)(`${WS}/v1/ws/ticker`, null);
+    expect(opened).toEqual([
+      [`${WS}/v1/ws/balances`, { headers: { authorization: "Bearer 0xab" } }],
+      [`${WS}/v1/ws/ticker`, { headers: {} }],
+    ]);
+  });
+});
+
+describe("openStream: heartbeats and silence", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    FakeSocket.made = [];
+    delay.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("takes a heartbeat as life, changing nothing, on any stream", () => {
+    const { views, last } = open("book");
+    latest().send({ stream: "book", ...book(10) });
+    const seen = views.length;
+    latest().send({ stream: "heartbeat", seq: 12 });
+    expect(views.length).toBe(seen);
+    expect(last()).toMatchObject({ status: "live", state: book(10) });
+  });
+
+  it("reconnects after 45 s without any message, and not while heartbeats come", async () => {
+    const { last } = open("book");
+    latest().send({ stream: "book", ...book(10) });
+    for (let i = 0; i < 4; i += 1) {
+      await vi.advanceTimersByTimeAsync(15_000);
+      latest().send({ stream: "heartbeat", seq: 10 });
+    }
+    expect(FakeSocket.made).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(SILENCE_MS - 1);
+    expect(FakeSocket.made).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeSocket.made[0].closed).toBe(true);
+    expect(last()).toMatchObject({ status: "reconnecting", stale: true, error: { kind: "network" } });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.made).toHaveLength(2);
+  });
+
+  it("gives up on a socket that never says anything, snapshot included", async () => {
+    open("ticker");
+    await vi.advanceTimersByTimeAsync(SILENCE_MS + 1_000);
+    expect(FakeSocket.made).toHaveLength(2);
+    expect(FakeSocket.made[0].closed).toBe(true);
   });
 });

@@ -81,18 +81,26 @@ export const streamUrl = (wsBase: string, name: StreamName, market?: string): st
 
 export type SocketLike = Pick<WebSocket, "onmessage" | "onclose" | "onerror" | "close">;
 
-// Opens one socket. An account stream's token has to reach the gateway as `authorization: Bearer`.
+// Opens one socket; an account stream also carries its session token (api.md §4).
 export type Transport = (url: string, token: string | null) => SocketLike;
 
-// api.md §4, §12: the gateway takes the token from that header only, which a browser cannot set.
-export const ACCOUNT_STREAM_TRANSPORT =
-  "an account stream needs its session token in the authorization header, which a browser WebSocket " +
-  "cannot send; it needs a transport that can (api.md §4)";
+// A browser cannot set the authorization header, so the token rides in the subprotocol list
+// `venue-session, <token>`, which the gateway takes as the header and answers with `venue-session`.
+export const SESSION_PROTOCOL = "venue-session";
 
-export const browserTransport: Transport = (url, token) => {
-  if (token !== null) throw new VenueError({ kind: "config", message: ACCOUNT_STREAM_TRANSPORT });
-  return new WebSocket(url);
-};
+export const browserTransport: Transport = (url, token) =>
+  token === null ? new WebSocket(url) : new WebSocket(url, [SESSION_PROTOCOL, token]);
+
+type HeaderSocket = new (url: string, options: { headers: Record<string, string> }) => SocketLike;
+
+// Outside a browser the token goes in the authorization header (api.md §4), for example with ws.
+export const headerTransport =
+  (Socket: HeaderSocket): Transport =>
+  (url, token) =>
+    new Socket(url, { headers: token === null ? {} : { authorization: `Bearer ${token}` } });
+
+// The gateway sends a heartbeat after 15 s of quiet, so 45 s without any message is a dead socket.
+export const SILENCE_MS = 45_000;
 
 // failed is final: the transport or the token cannot work as configured, so it is not retried.
 export type StreamStatus = "connecting" | "live" | "reconnecting" | "failed" | "closed";
@@ -124,6 +132,7 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
   let view: StreamView<N> = { state: null, status: "connecting", stale: false, error: null };
   let socket: SocketLike | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let silence: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
   let attempt = 0;
   let snapshot = true;
@@ -143,6 +152,7 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
 
   const drop = () => {
     clearTimeout(timer);
+    clearTimeout(silence);
     if (!socket) return;
     socket.onmessage = socket.onclose = socket.onerror = null;
     socket.close();
@@ -155,6 +165,13 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
     if (closed) return;
     emit({ status: view.state ? "reconnecting" : "connecting", stale: view.state !== null, error });
     timer = setTimeout(() => void connect(), delay(attempt++));
+  };
+
+  // Any message proves the socket alive; 45 s of none closes it and reconnects.
+  const listen = () => {
+    clearTimeout(silence);
+    const message = `the ${o.name} stream was silent for ${SILENCE_MS / 1000} s`;
+    silence = setTimeout(() => retry(new VenueError({ kind: "network", message })), SILENCE_MS);
   };
 
   const connect = async () => {
@@ -176,6 +193,7 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
       return emit({ status: "failed", error: asVenueError(error, "config") });
     }
     snapshot = true;
+    listen();
     socket.onmessage = (event) => receive(event.data);
     socket.onclose = () => retry(new VenueError({ kind: "network", message: `the ${o.name} stream closed` }));
     // A close event follows every error, and the close does the work.
@@ -207,7 +225,8 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
   };
 
   const receive = (data: unknown) => {
-    let message: StreamData[N] | { lagged: number };
+    listen();
+    let message: StreamData[N] | { lagged: number } | { heartbeat: number };
     try {
       message = parseStreamMessage(o.name, data);
     } catch (error) {
@@ -218,6 +237,7 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
       warned = true;
       return;
     }
+    if ("heartbeat" in message) return;
     if ("lagged" in message) return resync();
     const state = reduce(o.name, view.state, message, snapshot, o.kept);
     if (snapshot) {

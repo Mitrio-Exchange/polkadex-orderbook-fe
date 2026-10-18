@@ -313,15 +313,17 @@ const READERS: { [N in StreamName]: Read<StreamData[N]> } = {
   balances: parseBalances,
 };
 
-// api.md §12: each message names its stream and its seq; {"lagged": n} asks for a resync.
+// api.md §12: each message names its stream and its seq; {"lagged": n} asks for a resync, and
+// {"stream": "heartbeat", "seq": n}, sent after 15 s of quiet on any stream, only says it is alive.
 export const parseStreamMessage = <N extends StreamName>(
   name: N,
   data: unknown
-): StreamData[N] | { lagged: number } => {
+): StreamData[N] | { lagged: number } | { heartbeat: number } => {
   if (typeof data !== "string") return bad(name, "message is not text");
   const parsed = attemptJson(data);
   if ("problem" in parsed) return bad(name, `message is not JSON: ${parsed.problem}`);
   const o = object(parsed.value, name);
+  if (o.stream === "heartbeat") return { heartbeat: int(o.seq, `${name}.heartbeat.seq`) };
   if (o.stream !== name) return bad(`${name}.stream`, `names ${String(o.stream)}`);
   if ("lagged" in o) return { lagged: int(o.lagged, `${name}.lagged`) };
   return READERS[name](o, name);
