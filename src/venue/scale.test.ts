@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from "vitest";
 
 import { bool, concat, option, reader, u128, u32, u64, u8, uint } from "./scale";

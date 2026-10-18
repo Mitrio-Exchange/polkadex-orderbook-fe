@@ -1,4 +1,5 @@
 // @vitest-environment node
+// Node, not jsdom: under jsdom util-crypto computes SS58 checksums wrongly (two Uint8Array realms).
 import { describe, expect, it, vi } from "vitest";
 
 import { VenueError } from "./errors";

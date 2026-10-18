@@ -1,4 +1,5 @@
 // @vitest-environment node
+// Node, not jsdom: under jsdom util-crypto computes SS58 checksums wrongly (two Uint8Array realms).
 import { hexToU8a, u8aToHex } from "@polkadot/util";
 import { cryptoWaitReady, sr25519Verify } from "@polkadot/util-crypto";
 import { beforeAll, describe, expect, it } from "vitest";

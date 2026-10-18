@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from "vitest";
 
 import { APP_ENV_KEYS, buildRuntimeConfig, findMissingRequired } from "@/config/envKeys";

@@ -1,4 +1,5 @@
 // @vitest-environment node
+// Node, not jsdom: under jsdom util-crypto computes SS58 checksums wrongly (two Uint8Array realms).
 import { Keyring } from "@polkadot/keyring";
 import { hexToU8a, u8aToHex } from "@polkadot/util";
 import { blake2AsHex, cryptoWaitReady, sr25519Verify } from "@polkadot/util-crypto";
@@ -37,7 +38,7 @@ beforeAll(async () => {
  * api.md §5.1 to §5.3, each the output of `venue-engine client ... --dry-run`. The signatures are
  * real ones from that run: sr25519 is randomised, so they are verified rather than reproduced.
  *
- * The order's SCALE is NOT pinned from api.md: its rendering there is 144 bytes with the order type
+ * The order's SCALE is NOT pinned from api.md: at bce9c5f it renders 144 bytes with the order type
  * tag missing, while formats.md §4 and every order the engine wrote into the determinism fixture
  * are 143. The message and the signature pin it instead, and the fixture test below pins the bytes.
  */

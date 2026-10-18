@@ -1,0 +1,1 @@
+Test vectors from the venue repository at bce9c5f: signing-vectors.json is its docs/signing-vectors.json, determinism.json its docs/engine/fixtures/determinism segments as hex, and dry-run.json the output of its release venue-engine binary; GPL-3.0-or-later, as that repository.

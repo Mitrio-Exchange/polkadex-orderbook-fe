@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from "vitest";
 
 import { VenueError, asVenueError, classify, entryState, isTransient, refusal, type VenueErrorKind } from "./errors";
