@@ -1,0 +1,43 @@
+{
+  "block_number": "last_block is a u64 on every runtime (spec section 18.13)",
+  "description": "Snapshot signing vectors for pallet-venue-settlement, SPECS/pallet-venue-settlement-spec.md v0.6.6 sections 5, 18.4, 18.10 and 18.14 rulings 28 and 53. The summary's last field is state_root, the blake2_256 of the canonical encoding of the whole engine state at the marker. The signed message is blake2_256(b\"vsop-snapshot\" ++ genesis_hash ++ SCALE(venue_id: u32) ++ SCALE(SnapshotSummary)) and the signature is sr25519 over those 32 bytes. venue_id is the instance's Config::VenueId, a metadata constant distinct per instance, so a signature made for one venue is invalid on every other venue of the same chain. On chain and in calls a signature is the versioned enum OperatorSignature, whose only variant today is Sr25519([u8; 64]) at index 0, so its SCALE is 0x00 followed by the 64 signature bytes. sr25519 signing is randomised, so the signatures here are valid signatures among many: verify them, do not try to reproduce them.",
+  "dispute": {
+    "description": "A signer's dispute (spec section 18.4 item 3, section 18.14 ruling 28): sr25519 over blake2_256(b\"vsop-dispute\" ++ genesis_hash ++ SCALE(venue_id: u32) ++ SCALE(snapshot_id: u64) ++ SCALE(set_id: u64)), here for the summary's snapshot_id and set_id.",
+    "domain_prefix": "0x76736f702d64697370757465",
+    "message": "0x2d1ece50271996595df0a7043f4a0dda613cea03f8a5d447f959239e21e1b9ec",
+    "set_id": 3,
+    "signature_versioned": "0x0010bbe4c450cbfcbea15390f7d527f6df2400358de901d068d6114538ed19d104e89d30505f6e4a6b4000f02875c87d49c8bb649a306b40cf3d40b23225b22c8c",
+    "snapshot_id": 42,
+    "venue_id": 0
+  },
+  "domain_prefix": "0x76736f702d736e617073686f74",
+  "genesis_hash": "0x76656e75652d736574746c656d656e742d6d6f636b2d67656e657369732d3031",
+  "genesis_hash_note": "v0.4 amendment 3: the 32 bytes of frame_system block_hash(0), taken from storage by the pallet and never from the message. This value is the mock runtime's genesis hash, which the tests write into BlockHash[0]; a real chain substitutes its own and every message and signature below changes with it.",
+  "key_type": "vsop",
+  "public_key": "0x60485061849387dc677e9262502ec694486aada2b504a36ea94281b9e039e410",
+  "second_venue": {
+    "description": "The same summary and the same dispute for the runtime's second instance, whose venue_id differs: both messages differ, so nothing signed above verifies there (spec section 18.14 ruling 28).",
+    "dispute_message": "0xaa350ba24b683aa6ea9b7edae586cc63a9e318f2cada58e35da5c92f11f8a910",
+    "signed_message": "0x1f11ecf12641d2810f9b6de4dbc58095982658e9a33626454fd242b9e44036bc",
+    "venue_id": 1
+  },
+  "seed": "//VenueSigningVector",
+  "signature": "0x94e402fdd1d95642e0e15fb51bcebb2c957822ba88fb6bce007cbdf4e0c1367c32db1717c952fe3f2b2ba6400ecf83fdaf6cd68b90cb57007fbfa9dcea018d81",
+  "signature_versioned": "0x0094e402fdd1d95642e0e15fb51bcebb2c957822ba88fb6bce007cbdf4e0c1367c32db1717c952fe3f2b2ba6400ecf83fdaf6cd68b90cb57007fbfa9dcea018d81",
+  "signed_message": "0x7cc726e0644143bcc0aeb3b35ad907e629a58657a4dfd68ff80eddb09d621bdc",
+  "summary": {
+    "balance_root": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "last_block": 12345,
+    "last_ingress_nonce": 987,
+    "order_log_hash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "set_id": 3,
+    "snapshot_id": 42,
+    "state_root": "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "state_version": 2,
+    "withdrawal_count": 5,
+    "withdrawals_root": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "summary_scale": "0x2a000000000000000300000000000000db030000000000003930000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc050000000200dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "venue_id": 0,
+  "venue_id_scale": "0x00000000"
+}
