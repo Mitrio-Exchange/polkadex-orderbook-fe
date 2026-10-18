@@ -174,6 +174,18 @@ export const APP_ENV_KEYS: EnvKey[] = [
     fallback: "",
     note: "The settlement pallet's instance name in the runtime metadata.",
   },
+  // The dev chain's properties declare no token symbol or decimals, and polkadot.js then shows
+  // "Unit" and 12, so these defaults keep the app and the wallet showing the same balance.
+  {
+    name: "VENUE_NATIVE_SYMBOL",
+    fallback: "Unit",
+    note: "The native token's display symbol. Set it on a chain that declares its own.",
+  },
+  {
+    name: "VENUE_NATIVE_DECIMALS",
+    fallback: "12",
+    note: "The native token's decimals. Set it on a chain that declares its own.",
+  },
   ...[
     "AAVE", "LINK", "UNI", "USDC", "USDT", "WBTC", "WETH", "WSTETH",
   ].flatMap((t) => [

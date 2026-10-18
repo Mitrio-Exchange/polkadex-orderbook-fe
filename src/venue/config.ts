@@ -1,4 +1,4 @@
-// The venue's six settings, checked once, each problem named by its env key (UX learnings 9.9).
+// The venue's settings, checked once, each problem named by its env key (UX learnings 9.9).
 // Import-free.
 
 export const VENUE_KEYS = [
@@ -8,6 +8,8 @@ export const VENUE_KEYS = [
   "VENUE_GENESIS_HASH",
   "VENUE_ID",
   "VENUE_PALLET",
+  "VENUE_NATIVE_SYMBOL",
+  "VENUE_NATIVE_DECIMALS",
 ] as const;
 
 export type VenueEnv = Partial<Record<(typeof VENUE_KEYS)[number], string>>;
@@ -19,6 +21,8 @@ export type VenueConfig = {
   genesisHash: string;
   venueId: number;
   pallet: string;
+  nativeSymbol: string;
+  nativeDecimals: number;
 };
 
 export type VenueConfigResult = { ok: true; config: VenueConfig } | { ok: false; problems: string[] };
@@ -74,13 +78,31 @@ export const resolveVenueConfig = (env: VenueEnv, origin?: string): VenueConfigR
     (v) => (/^[A-Za-z][A-Za-z0-9_]*$/.test(v) ? v : null),
     "is not a pallet name"
   );
+  // The defaults live in envKeys.ts, so an unset key arrives here already filled.
+  const nativeSymbol = check(
+    "VENUE_NATIVE_SYMBOL",
+    (v) => (/^[A-Za-z0-9]{1,12}$/.test(v) ? v : null),
+    "is not a symbol of 1 to 12 letters and digits"
+  );
+  // api.md §2: amounts are u128 smallest units, 39 digits, so 38 decimals still leave whole tokens.
+  const nativeDecimals = check(
+    "VENUE_NATIVE_DECIMALS",
+    (v) => (/^(0|[1-9][0-9]?)$/.test(v) && Number(v) <= 38 ? Number(v) : null),
+    "is not a whole number from 0 to 38"
+  );
 
-  return gatewayUrl === null ||
+  if (
+    gatewayUrl === null ||
     wsUrl === null ||
     rpcUrl === null ||
     genesisHash === null ||
     venueId === null ||
-    pallet === null
-    ? { ok: false, problems }
-    : { ok: true, config: { gatewayUrl, wsUrl, rpcUrl, genesisHash, venueId, pallet } };
+    pallet === null ||
+    nativeSymbol === null ||
+    nativeDecimals === null
+  ) {
+    return { ok: false, problems };
+  }
+  const config = { gatewayUrl, wsUrl, rpcUrl, genesisHash, venueId, pallet, nativeSymbol, nativeDecimals };
+  return { ok: true, config };
 };
