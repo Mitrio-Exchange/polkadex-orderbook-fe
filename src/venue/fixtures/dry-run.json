@@ -1,5 +1,5 @@
 {
-  "source": "venue-engine client --dry-run, the release binary installed for the private testnet redeploy at bce9c5f",
+  "source": "venue-engine client --dry-run, the release binary of the private testnet redeploy at bce9c5f (sha256 in SHA256SUMS of its artifacts)",
   "binary": {
     "path": "/usr/local/bin/venue-engine",
     "version": "venue-engine 0.1.0",
@@ -40,7 +40,7 @@
       "venue_id": "0 (0x00000000)",
       "scale": "0x8eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a4802785930bc990faf593e741435801a0834842618025b6e4aece5b4b0969869500001070000000000000000000000000000000000e803000000000000000000000000000000f2052a010000000000000000000000000000000000000000000000000000000000070000000000000000",
       "message": "0x373454a3ab12bca223e0752da35e1677da8d64a645db1877332a3d9359ebae27",
-      "signature": "0xec3df03f65c89b254c976e081c7518c85c8fc29d5555ee70c8380b2b07221651ba307eac79965d9665bb8685dad939eb34a293c17819f38132338d8fee4f9380",
+      "signature": "0x70e00275ed196d0b27829b302349b06fc1789bc5d05d26c26c7ba12fc81324665d6d22d17182f3899767190057d929526cf0477cde61b168663a551cf9f0ac8b",
       "body": {
         "main": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
         "proxy": "5C7whn5ZMJjkA74e51jMLK99RbqCo4BFKpLse5zgcU8zry3a",
@@ -56,7 +56,7 @@
         "client_id": "0x00000000000000000000000000000000",
         "nonce": 7,
         "expires_at_ms": null,
-        "signature": "0xec3df03f65c89b254c976e081c7518c85c8fc29d5555ee70c8380b2b07221651ba307eac79965d9665bb8685dad939eb34a293c17819f38132338d8fee4f9380"
+        "signature": "0x70e00275ed196d0b27829b302349b06fc1789bc5d05d26c26c7ba12fc81324665d6d22d17182f3899767190057d929526cf0477cde61b168663a551cf9f0ac8b"
       }
     },
     {
@@ -93,7 +93,7 @@
       "venue_id": "1 (0x01000000)",
       "scale": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27da0977133dfc5dec94ac92c2c2dc9795b41c6d57bd523cb33a953b7e84eeca05001010000000000000000000000000000000102000000000000000000000000000000010007000000000000000000000000000000b80b0000000000000000000000000000010100000000000000000000000000000000010000000000000000",
       "message": "0x302a0a37f572ae568e9c64b92260b967892a2699558d278583beba05ca818395",
-      "signature": "0xe4af4a1f3c769b9c4068cce8e70d78cb224546fb258bd65b4b41613d1f4635258b7fa199cca8b2a08d53fd01252f7e3ce63c9eb23007dc3402c5534f13940788",
+      "signature": "0x425eecb824da953bf64c7708c94a61820f622e91e2aabc6477bc1f2c526931067d7578e7349e457baad525f3276c79283ddf90dfd77fa665e31461eef5793f83",
       "body": {
         "main": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
         "proxy": "5FhGWKvivA9bJ6edxSRGTFwfv8HHGJ9ZU2WMT2rRKSLhpM8u",
@@ -109,7 +109,7 @@
         "client_id": "0x00000000000000000000000000000000",
         "nonce": 1,
         "expires_at_ms": null,
-        "signature": "0xe4af4a1f3c769b9c4068cce8e70d78cb224546fb258bd65b4b41613d1f4635258b7fa199cca8b2a08d53fd01252f7e3ce63c9eb23007dc3402c5534f13940788"
+        "signature": "0x425eecb824da953bf64c7708c94a61820f622e91e2aabc6477bc1f2c526931067d7578e7349e457baad525f3276c79283ddf90dfd77fa665e31461eef5793f83"
       }
     },
     {
@@ -141,7 +141,7 @@
       "venue_id": "4294967295 (0xffffffff)",
       "scale": "0x90b5ab205c6974c9ea841be688864633dc9ca8a357843eeacf2314649965fe22c8a7080b624dd7a21c49afcc4da522a8dd7e0283111d89129fae9bbe27a4853b00010700000000000000000000000000000000010010a5d4e8000000000000000000000000000000000000000000000000000000ffffffffffff1f0000",
       "message": "0x19a6b429f3f22a7839c02996a617e144a75e32d3aa4c448e79ed21d47d0a4117",
-      "signature": "0x92e834a3bb37ddc81ac5193220640856588ee8669c846cbc40d973aa9e74f712df762e02612eab23ae8348869591eac22e26a82e2cbf12944f1ffc4f3b04a28d",
+      "signature": "0x283080995e73f6ee4b8f872f41872a48354add33bd4453d229746fe7b04c9579ac281b1a09f2de8c26b073b80734640be22633abfb4d150986be4f762c3baf83",
       "body": {
         "main": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
         "proxy": "5Gbo41sFjd4FacaPQZz6KtNGpRS8SUNjGYVDUL3NB1CkQ84t",
@@ -154,7 +154,7 @@
         "client_id": "0x00000000000000000000000000000000",
         "nonce": 9007199254740991,
         "expires_at_ms": null,
-        "signature": "0x92e834a3bb37ddc81ac5193220640856588ee8669c846cbc40d973aa9e74f712df762e02612eab23ae8348869591eac22e26a82e2cbf12944f1ffc4f3b04a28d"
+        "signature": "0x283080995e73f6ee4b8f872f41872a48354add33bd4453d229746fe7b04c9579ac281b1a09f2de8c26b073b80734640be22633abfb4d150986be4f762c3baf83"
       }
     },
     {
@@ -190,7 +190,7 @@
       "venue_id": "7 (0x07000000)",
       "scale": "0x306721211d5404bd9da88e0204360a1a9ab8b87c66c1bc2fcdd37f3c2222cc20aa7c447ed264a0a8b790341c49830d74d424450d560311bb1b63bd85cbd061150100000000000000000000000000000000000100ffffffffffffffffffffffffffffffff01000000000000000000000000000000020000000000000000000000000000000000000000000000000000",
       "message": "0xbff560ac27800a9691c8b13e54c3f4b2fd212dae637821a0d554c33ca8476eee",
-      "signature": "0x227c45b35a06295cb1787eb58ecfa4e7c91f520d1af02d1a559156f2718a9070cac5e113b157eaaa6b80fa25496bed1d7da2bc4651bbdf86fbe43ea853b11683",
+      "signature": "0x1ca71ed4ab449da37f6cb74f1409cfe7336145baaf49050395e22a0d44c36c4771f5596a939a18cf120a6c8bd54913ff12158c6600717b655d5cc0e404cfa789",
       "body": {
         "main": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
         "proxy": "5FvEuthTarzkcnfGc4E2E3iwwFCKGoCH6zNswXeTW3B5WVxV",
@@ -206,7 +206,7 @@
         "client_id": "0x00000000000000000000000000000000",
         "nonce": 0,
         "expires_at_ms": null,
-        "signature": "0x227c45b35a06295cb1787eb58ecfa4e7c91f520d1af02d1a559156f2718a9070cac5e113b157eaaa6b80fa25496bed1d7da2bc4651bbdf86fbe43ea853b11683"
+        "signature": "0x1ca71ed4ab449da37f6cb74f1409cfe7336145baaf49050395e22a0d44c36c4771f5596a939a18cf120a6c8bd54913ff12158c6600717b655d5cc0e404cfa789"
       }
     },
     {
@@ -232,12 +232,12 @@
       "venue_id": "0 (0x00000000)",
       "scale": "0x8eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a4802785930bc990faf593e741435801a0834842618025b6e4aece5b4b0969869502a000000000000000800000000000000",
       "message": "0xe15e6a3c07143d80ae3e947b6f00e62607d5aff84f5425f169308cce8d8080e8",
-      "signature": "0x0ed832922850ef4e5fe2e558efa4ed757ebd00fbd6cba0e4436dc11bd2032c309a9af662fde7c8256d149a67fa0481cdaad45556ce188ec1410e047204883281",
+      "signature": "0xb4192928edc0f8c6d767e4a301583603c69368fa4f331fb6018f22179d6760567cca12e49b73416e8a5b2d16bf2e6b693ae389758f6db62c39a8488c1b75aa83",
       "body": {
         "main": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
         "proxy": "5C7whn5ZMJjkA74e51jMLK99RbqCo4BFKpLse5zgcU8zry3a",
         "nonce": 8,
-        "signature": "0x0ed832922850ef4e5fe2e558efa4ed757ebd00fbd6cba0e4436dc11bd2032c309a9af662fde7c8256d149a67fa0481cdaad45556ce188ec1410e047204883281"
+        "signature": "0xb4192928edc0f8c6d767e4a301583603c69368fa4f331fb6018f22179d6760567cca12e49b73416e8a5b2d16bf2e6b693ae389758f6db62c39a8488c1b75aa83"
       }
     },
     {
@@ -263,12 +263,12 @@
       "venue_id": "3 (0x03000000)",
       "scale": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27da0977133dfc5dec94ac92c2c2dc9795b41c6d57bd523cb33a953b7e84eeca050ffffffffffff1f000000000000000000",
       "message": "0xf47419704d7161ab5ac73dba9f922c90afe7e521b3c0031ec1965c4985cc0fff",
-      "signature": "0xb6b53789e773467ff9a8946f670c2d977ccb508e193865eed370044f1a9b1d6321af831868e4379790f98439aa9a4615989e298dd12eac5f81b65ddaa5973d8e",
+      "signature": "0x16a2ae9bf212d7e7244b538d365bb1002beb7fb31ca0a11582125684530db405b0c57b69b309afce4808599bd1003a63768da0f4a2cdd38deb4a3a0edeb60f83",
       "body": {
         "main": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
         "proxy": "5FhGWKvivA9bJ6edxSRGTFwfv8HHGJ9ZU2WMT2rRKSLhpM8u",
         "nonce": 0,
-        "signature": "0xb6b53789e773467ff9a8946f670c2d977ccb508e193865eed370044f1a9b1d6321af831868e4379790f98439aa9a4615989e298dd12eac5f81b65ddaa5973d8e"
+        "signature": "0x16a2ae9bf212d7e7244b538d365bb1002beb7fb31ca0a11582125684530db405b0c57b69b309afce4808599bd1003a63768da0f4a2cdd38deb4a3a0edeb60f83"
       }
     },
     {
@@ -294,13 +294,13 @@
       "venue_id": "0 (0x00000000)",
       "scale": "0x8eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a480000ca9a3b0000000000000000000000000900000000000000",
       "message": "0x3dcb47088d657b0059141929d0672d67c29c2646a8d1e6d5393a459a0c665a76",
-      "signature": "0x328d0194e54f1c63784b7e03a5f1682cafc5dea8cf0332d514445311ad835a6c9f2c7c556d2216ccd19755b3de66e3e8958903b063abc428c543303ff1157381",
+      "signature": "0xc24c8c3db9f4837530bdf69609437840d6b299bb6593c26258052246f0eb9c182174922156890f74a2679be3f7759d9e8f45ea27cd0defd1bbd1065cdb7ca089",
       "body": {
         "main": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
         "asset": "native",
         "amount": "1000000000",
         "nonce": 9,
-        "signature": "0x328d0194e54f1c63784b7e03a5f1682cafc5dea8cf0332d514445311ad835a6c9f2c7c556d2216ccd19755b3de66e3e8958903b063abc428c543303ff1157381"
+        "signature": "0xc24c8c3db9f4837530bdf69609437840d6b299bb6593c26258052246f0eb9c182174922156890f74a2679be3f7759d9e8f45ea27cd0defd1bbd1065cdb7ca089"
       }
     },
     {
@@ -326,13 +326,226 @@
       "venue_id": "2 (0x02000000)",
       "scale": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d0107000000000000000000000000000000ffffffffffffffffffffffffffffffff0c00000000000000",
       "message": "0x07f7499d9c7cf7d623f0edc2322e3b24daf310df13f430e4095fa2003ae47eea",
-      "signature": "0x0c9db1984c1241b3c45c898a50136405a44cba7c3953cf19dd662efd0b52cc06e2e14f98a16928abbcfd0ecbb643930347cc51a75ff5e9b405992a3ea472378f",
+      "signature": "0x3009930597c09f8ccfbb1818af76f735878e7b5fdd9273ee1650982efa259c32ef66947e2fe1fad680a8a5dd02ee5140cab791228d8de1308116db4debc50c8c",
       "body": {
         "main": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
         "asset": "local:7",
         "amount": "340282366920938463463374607431768211455",
         "nonce": 12,
-        "signature": "0x0c9db1984c1241b3c45c898a50136405a44cba7c3953cf19dd662efd0b52cc06e2e14f98a16928abbcfd0ecbb643930347cc51a75ff5e9b405992a3ea472378f"
+        "signature": "0x3009930597c09f8ccfbb1818af76f735878e7b5fdd9273ee1650982efa259c32ef66947e2fe1fad680a8a5dd02ee5140cab791228d8de1308116db4debc50c8c"
+      }
+    },
+    {
+      "argv": [
+        "client",
+        "--genesis",
+        "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+        "--venue-id",
+        "0",
+        "order",
+        "--main",
+        "//Bob",
+        "--proxy",
+        "//Bob//proxy",
+        "--base",
+        "native",
+        "--quote",
+        "local:7",
+        "--side",
+        "buy",
+        "--price",
+        "1000",
+        "--qty",
+        "2000000000",
+        "--tif",
+        "gtc",
+        "--nonce",
+        "5",
+        "--dry-run"
+      ],
+      "domain": "venue-order",
+      "genesis_hash": "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+      "venue_id": "0 (0x00000000)",
+      "scale": "0x8eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a4802785930bc990faf593e741435801a0834842618025b6e4aece5b4b0969869500001070000000000000000000000000000000000e803000000000000000000000000000000943577000000000000000000000000000000000000000000000000000000000000050000000000000000",
+      "message": "0xa52c952f9b166eae408f5ae6da5db69834d247cf59482d4425b2626f6c7f2ab7",
+      "signature": "0x58fa8ffa635a4709ec47378455ec02fd09cb0d6fc224765cc17257a9eda8322b2859daa9483c38de4ed80343e4663822e79df61685f12a0c030a1e9e3013e98e",
+      "body": {
+        "main": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+        "proxy": "5C7whn5ZMJjkA74e51jMLK99RbqCo4BFKpLse5zgcU8zry3a",
+        "market": "native_local:7",
+        "side": "buy",
+        "order_type": {
+          "type": "limit",
+          "price": "1000",
+          "qty": "2000000000",
+          "tif": "gtc",
+          "post_only": false
+        },
+        "client_id": "0x00000000000000000000000000000000",
+        "nonce": 5,
+        "expires_at_ms": null,
+        "signature": "0x58fa8ffa635a4709ec47378455ec02fd09cb0d6fc224765cc17257a9eda8322b2859daa9483c38de4ed80343e4663822e79df61685f12a0c030a1e9e3013e98e"
+      }
+    },
+    {
+      "argv": [
+        "client",
+        "--genesis",
+        "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+        "--venue-id",
+        "0",
+        "order",
+        "--main",
+        "//Charlie",
+        "--proxy",
+        "//Charlie//proxy",
+        "--base",
+        "native",
+        "--quote",
+        "local:7",
+        "--side",
+        "sell",
+        "--qty",
+        "1000000000",
+        "--nonce",
+        "6",
+        "--dry-run"
+      ],
+      "domain": "venue-order",
+      "genesis_hash": "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+      "venue_id": "0 (0x00000000)",
+      "scale": "0x90b5ab205c6974c9ea841be688864633dc9ca8a357843eeacf2314649965fe22c8a7080b624dd7a21c49afcc4da522a8dd7e0283111d89129fae9bbe27a4853b000107000000000000000000000000000000010100ca9a3b00000000000000000000000000000000000000000000000000000000060000000000000000",
+      "message": "0x708bf6fff320534a6c56a0a49affc8bf4f58c4f9dae81ec604bb81e20f0320f0",
+      "signature": "0x840d1188032a6fb6424a9fb3221095dd78cfaf20e802cf4411ac390a3027186c367e5e907db3b445a611df048d99db6e72ec4f970ae7d8c4c46498f7ddc33e82",
+      "body": {
+        "main": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+        "proxy": "5Gbo41sFjd4FacaPQZz6KtNGpRS8SUNjGYVDUL3NB1CkQ84t",
+        "market": "native_local:7",
+        "side": "sell",
+        "order_type": {
+          "type": "market",
+          "qty": "1000000000"
+        },
+        "client_id": "0x00000000000000000000000000000000",
+        "nonce": 6,
+        "expires_at_ms": null,
+        "signature": "0x840d1188032a6fb6424a9fb3221095dd78cfaf20e802cf4411ac390a3027186c367e5e907db3b445a611df048d99db6e72ec4f970ae7d8c4c46498f7ddc33e82"
+      }
+    },
+    {
+      "argv": [
+        "client",
+        "--genesis",
+        "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+        "--venue-id",
+        "0",
+        "order",
+        "--main",
+        "//Tester1",
+        "--proxy",
+        "//Tester1//proxy",
+        "--base",
+        "native",
+        "--quote",
+        "local:7",
+        "--side",
+        "sell",
+        "--price",
+        "1001",
+        "--qty",
+        "3000000000",
+        "--tif",
+        "gtc",
+        "--post-only",
+        "--nonce",
+        "1",
+        "--dry-run"
+      ],
+      "domain": "venue-order",
+      "genesis_hash": "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+      "venue_id": "0 (0x00000000)",
+      "scale": "0x3a7e7ab9080ec9a98ee90e6f85c5cee7a18cceebea7ece39cdf8b4ec3389ec0498820821d2b71dee96eb602898e6b537da481ad107f6b004e5e77bd38898186f0001070000000000000000000000000000000100e9030000000000000000000000000000005ed0b2000000000000000000000000000100000000000000000000000000000000010000000000000000",
+      "message": "0xc1646d5cc929ce17c3a570a0a2284b03439e1a75aab322d7885e91a753580acf",
+      "signature": "0x62feca620ec817af848a9cecc17251f7173a047839a62be677d75ad083b7790bb0dc0477f49b27ced81e63e330de617837d78a20b511e87fda883238c42d1788",
+      "body": {
+        "main": "5DPQCwb5mmfyR8Ugf54TFoTwu7SMsXUwRqxQJpT8eYnQcdgF",
+        "proxy": "5FWfmDT88qLPSKT4iUQTryNVwPxyBc43NHuyDV8cSsxxjPR6",
+        "market": "native_local:7",
+        "side": "sell",
+        "order_type": {
+          "type": "limit",
+          "price": "1001",
+          "qty": "3000000000",
+          "tif": "gtc",
+          "post_only": true
+        },
+        "client_id": "0x00000000000000000000000000000000",
+        "nonce": 1,
+        "expires_at_ms": null,
+        "signature": "0x62feca620ec817af848a9cecc17251f7173a047839a62be677d75ad083b7790bb0dc0477f49b27ced81e63e330de617837d78a20b511e87fda883238c42d1788"
+      }
+    },
+    {
+      "argv": [
+        "client",
+        "--genesis",
+        "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+        "--venue-id",
+        "0",
+        "cancel",
+        "--main",
+        "//Bob",
+        "--proxy",
+        "//Bob//proxy",
+        "--order-id",
+        "16",
+        "--nonce",
+        "7",
+        "--dry-run"
+      ],
+      "domain": "venue-cancel",
+      "genesis_hash": "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+      "venue_id": "0 (0x00000000)",
+      "scale": "0x8eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a4802785930bc990faf593e741435801a0834842618025b6e4aece5b4b09698695010000000000000000700000000000000",
+      "message": "0xb0618110c04f6390dfdf24cf01e2a2d707b347e99e6e957a44b5d03ff799af73",
+      "signature": "0xea1e79f44fd3e64d4764329bda526d1c29d8dc56ac7b634508f49be39d89017ad527d196ad39f254b730bf8d721ca364eba3791c5ee39495b4a40ceab0d9b988",
+      "body": {
+        "main": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+        "proxy": "5C7whn5ZMJjkA74e51jMLK99RbqCo4BFKpLse5zgcU8zry3a",
+        "nonce": 7,
+        "signature": "0xea1e79f44fd3e64d4764329bda526d1c29d8dc56ac7b634508f49be39d89017ad527d196ad39f254b730bf8d721ca364eba3791c5ee39495b4a40ceab0d9b988"
+      }
+    },
+    {
+      "argv": [
+        "client",
+        "--genesis",
+        "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+        "--venue-id",
+        "0",
+        "withdraw",
+        "--main",
+        "//Charlie",
+        "--asset",
+        "local:7",
+        "--amount",
+        "1000000",
+        "--nonce",
+        "8",
+        "--dry-run"
+      ],
+      "domain": "venue-withdraw",
+      "genesis_hash": "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
+      "venue_id": "0 (0x00000000)",
+      "scale": "0x90b5ab205c6974c9ea841be688864633dc9ca8a357843eeacf2314649965fe22010700000000000000000000000000000040420f000000000000000000000000000800000000000000",
+      "message": "0xba63e9a796e86090b8653dbf48fd9aa5bbeebc7c784fc93c460e44fa43a2a7d0",
+      "signature": "0xf6108812a8cf6c19591af8e87591033a1776181d7a3fbba815c5f29d2daafe236f7b017f01f84da3bf5c0c8f57f061bd09cbbd4b9ea690dd1763e9d47beca182",
+      "body": {
+        "main": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+        "asset": "local:7",
+        "amount": "1000000",
+        "nonce": 8,
+        "signature": "0xf6108812a8cf6c19591af8e87591033a1776181d7a3fbba815c5f29d2daafe236f7b017f01f84da3bf5c0c8f57f061bd09cbbd4b9ea690dd1763e9d47beca182"
       }
     }
   ]

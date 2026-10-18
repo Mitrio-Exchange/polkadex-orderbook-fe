@@ -11,10 +11,12 @@ import { signCancel, signOrder, signWithdraw, type VenueKey } from "./signer";
 /*
  * `venue-engine client --dry-run`, run with the release binary installed for the private testnet
  * redeploy at bce9c5f (its sha256 is in the fixture), over two genesis hashes, venue ids from 0 to
- * u32::MAX, every order form the CLI offers, and the largest amounts and nonces a body can carry.
- * The gateway rebuilds the request from the body and checks the signature over it (api.md §5), so
- * our bytes, our message and our body must be the binary's, and its signature must verify on ours.
+ * u32::MAX, every order form the CLI offers, and the largest amounts and nonces a body can carry;
+ * and the requests a tester sends on the testnet itself, under its genesis and venue 0. The gateway
+ * rebuilds the request from the body and checks the signature over it (api.md §5), so our bytes,
+ * our message and our body must be the binary's, and its signature must verify on ours.
  */
+const TESTNET = "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c";
 beforeAll(async () => {
   await cryptoWaitReady();
 });
@@ -38,17 +40,12 @@ const ours = async (c: Case) => {
 };
 
 describe("venue-engine client --dry-run (release binary)", () => {
-  it("covers orders, cancels and withdrawals under this client's three domains", () => {
-    expect(DRY.cases.map((c) => c.domain)).toEqual([
-      "venue-order",
-      "venue-order",
-      "venue-order",
-      "venue-order",
-      "venue-cancel",
-      "venue-cancel",
-      "venue-withdraw",
-      "venue-withdraw",
-    ]);
+  it("covers every domain, under made-up genesis hashes and under the testnet's own", () => {
+    const domains = (testnet: boolean) =>
+      new Set(DRY.cases.filter((c) => (c.genesis_hash === TESTNET) === testnet).map((c) => c.domain));
+    expect(DRY.cases).toHaveLength(13);
+    expect(domains(true)).toEqual(new Set(["venue-order", "venue-cancel", "venue-withdraw"]));
+    expect(domains(false)).toEqual(new Set(["venue-order", "venue-cancel", "venue-withdraw"]));
     expect([DOMAIN.order, DOMAIN.cancel, DOMAIN.withdraw]).toEqual(["venue-order", "venue-cancel", "venue-withdraw"]);
   });
 
