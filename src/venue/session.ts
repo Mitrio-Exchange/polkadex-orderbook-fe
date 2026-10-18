@@ -1,0 +1,88 @@
+// Sessions prove a registered proxy key without logging a signature, and authorise reads of its
+// own account only (api.md §4).
+import { u8aToHex } from "@polkadot/util";
+
+import { sameAccount, ss58, type Binding } from "./codec";
+import { VenueError, type VenueErrorKind } from "./errors";
+import type { VenueRest } from "./rest";
+import { signSession, type VenueKey } from "./signer";
+import type { SessionGrant } from "./wire";
+
+export type Session = SessionGrant;
+
+// api.md §4: sign only a challenge issued for this chain and this venue, and check who it was for.
+export const openSession = async (
+  rest: Pick<VenueRest, "challenge" | "session">,
+  binding: Binding,
+  proxy: VenueKey
+): Promise<Session> => {
+  const issued = await rest.challenge(ss58(proxy.address));
+  if (issued.chain_genesis_hash !== u8aToHex(binding.genesisHash) || issued.venue_id !== binding.venueId) {
+    throw new VenueError({
+      kind: "config",
+      endpoint: "POST /v1/auth/challenge",
+      message:
+        `the gateway settles on chain ${issued.chain_genesis_hash} as venue ${issued.venue_id}, ` +
+        "not the VENUE_GENESIS_HASH and VENUE_ID this app was built with, so its challenge is not signed",
+    });
+  }
+  const granted = await rest.session(await signSession(binding, proxy, issued.challenge));
+  if (!sameAccount(granted.proxy, proxy.address)) {
+    const message = "the session was granted to another proxy";
+    throw new VenueError({ kind: "malformed", endpoint: "POST /v1/auth/session", message });
+  }
+  return granted;
+};
+
+// api.md §4: a removed proxy, an expired scope or a wrong chain is refused again however often it is asked.
+const FINAL = new Set<VenueErrorKind>(["unregistered_proxy", "scope_expired", "config"]);
+const RENEW = new Set<VenueErrorKind>(["bad_token", "missing_token"]);
+
+// One live token per proxy, reused until it nears expiry and opened once for concurrent callers.
+export const sessionKeeper = (
+  open: () => Promise<Session>,
+  { now = Date.now, marginMs = 30_000 }: { now?: () => number; marginMs?: number } = {}
+) => {
+  let current: Session | null = null;
+  let pending: Promise<Session> | null = null;
+  let final: VenueError | null = null;
+
+  const settle = (error: unknown): never => {
+    if (error instanceof VenueError && FINAL.has(error.kind)) {
+      current = null;
+      final = error;
+    }
+    throw error;
+  };
+
+  const token = async (): Promise<string> => {
+    if (final) throw final;
+    if (current && current.expires_at_ms - marginMs > now()) return current.token;
+    pending ??= open()
+      .then((session) => (current = session), settle)
+      .finally(() => {
+        pending = null;
+      });
+    return (await pending).token;
+  };
+
+  // api.md §4: a token the gateway no longer knows earns one fresh session; nothing else is retried.
+  const read = async <T>(use: (token: string) => Promise<T>): Promise<T> => {
+    const used = await token();
+    try {
+      return await use(used);
+    } catch (error) {
+      if (!(error instanceof VenueError) || !RENEW.has(error.kind)) return settle(error);
+      if (current?.token === used) current = null;
+      return use(await token()).catch(settle);
+    }
+  };
+
+  // After the proxy is registered again on chain, so a final refusal stops being final.
+  const reset = (): void => {
+    current = null;
+    final = null;
+  };
+
+  return { token, read, reset };
+};
