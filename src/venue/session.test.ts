@@ -100,6 +100,43 @@ describe("sessionKeeper (api.md §4)", () => {
     expect(open).toHaveBeenCalledTimes(2);
   });
 
+  it("starts from a stored session, keeps every new one, and drops one the gateway refuses", async () => {
+    const stored: Session[] = [];
+    const store = {
+      load: vi.fn(() => session(1)),
+      save: vi.fn((s: Session) => void stored.push(s)),
+      clear: vi.fn(),
+    };
+    const open = vi.fn().mockResolvedValue(session(2));
+    const keeper = sessionKeeper(open, { now: () => 0, store });
+    // A reload: the stored token is used without asking the key for a new session.
+    expect(await keeper.token()).toBe(session(1).token);
+    expect(open).not.toHaveBeenCalled();
+    // The gateway no longer knows it: it goes from the store, and the new one is kept.
+    expect(await keeper.read(vi.fn().mockRejectedValueOnce(refused("bad_token")).mockResolvedValueOnce("read"))).toBe("read");
+    expect(store.clear).toHaveBeenCalledTimes(1);
+    expect(stored).toEqual([session(2)]);
+  });
+
+  it("does not use a stored session that has expired", async () => {
+    const store = { load: () => session(1, 10_000), save: vi.fn(), clear: vi.fn() };
+    const open = vi.fn().mockResolvedValue(session(2));
+    const keeper = sessionKeeper(open, { now: () => 0, marginMs: 30_000, store });
+    expect(await keeper.token()).toBe(session(2).token);
+    expect(store.save).toHaveBeenCalledWith(session(2));
+  });
+
+  it("empties the store on a final refusal and on reset", async () => {
+    const store = { load: () => null, save: vi.fn(), clear: vi.fn() };
+    const keeper = sessionKeeper(vi.fn().mockResolvedValue(session(1)), { now: () => 0, store });
+    await expect(keeper.read(vi.fn().mockRejectedValue(refused("unregistered_proxy")))).rejects.toMatchObject({
+      kind: "unregistered_proxy",
+    });
+    expect(store.clear).toHaveBeenCalledTimes(1);
+    keeper.reset();
+    expect(store.clear).toHaveBeenCalledTimes(2);
+  });
+
   it("opens once for callers that ask at the same time", async () => {
     const open = vi.fn().mockResolvedValue(session(1));
     const keeper = sessionKeeper(open, { now: () => 0 });

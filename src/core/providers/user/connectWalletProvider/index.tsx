@@ -48,6 +48,7 @@ import {
 } from "../../../hooks";
 import { useSettingsProvider } from "../../public/settings";
 import { pairOrUndefined } from "../../../helpers/keyringPair";
+import { venueService } from "../../../utils/orderbookService/venue/service";
 const { googleDriveStore } = enabledFeatures;
 
 // Mirrors react-query's status union. v5 renamed the in-flight state from
@@ -293,6 +294,8 @@ export const ConnectWalletProvider = ({
   const onRemoveTradingAccountFromDevice = async (value: string) => {
     if (selectedAddresses.tradeAddress === value) onUserResetTradingAddress();
     wallet.remove(value);
+    // The key's session goes with the key: nothing in this tab reads with it any more.
+    venueService().forget(value);
     onHandleAlert("Trading account removed from device");
   };
 

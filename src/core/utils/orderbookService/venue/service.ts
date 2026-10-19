@@ -19,10 +19,17 @@ import type { VenueConfig } from "@/venue/config";
 import { VenueError, rejection, rejectionText } from "@/venue/errors";
 import { nonceKeeper, withNonce, type NonceKeeper } from "@/venue/nonce";
 import { createVenueRest } from "@/venue/rest";
-import { openSession, sessionKeeper } from "@/venue/session";
+import { openSession, sessionKeeper, type Session, type SessionStore } from "@/venue/session";
 import { keyFromPair, signBulkCancel, signCancel, signOrder, type VenueKey } from "@/venue/signer";
 import { browserTransport, openStream, streamUrl, type StreamOptions, type Transport } from "@/venue/stream";
-import type { AccountOrders, Balance as WireBalance, StreamName, Trade as WireTrade, WriteReply } from "@/venue/wire";
+import {
+  parseSession,
+  type AccountOrders,
+  type Balance as WireBalance,
+  type StreamName,
+  type Trade as WireTrade,
+  type WriteReply,
+} from "@/venue/wire";
 
 import type { Asset, Balance, Market, Order, OrderSide, OrderType, PublicTrade, Ticker, Trade } from "../types";
 import { chainReader, type ChainReader } from "./chain";
@@ -167,6 +174,47 @@ export const createVenueService = (deps: {
     return keyFromPair(pair);
   };
 
+  // A granted session is kept per tab in sessionStorage, never localStorage, until it expires or
+  // its key is removed, so a reload reads the account without unlocking the key again. The token
+  // authorises reads of this one account only (api.md §4).
+  const sessionKey = (id: string) => `venue-session:${config.genesisHash}:${config.venueId}:${id}`;
+  const tab = (): Storage | null => {
+    try {
+      return globalThis.sessionStorage ?? null;
+    } catch {
+      // A tab that refuses storage keeps the session in memory, as before.
+      return null;
+    }
+  };
+  const unstore = (id: string): void => {
+    try {
+      tab()?.removeItem(sessionKey(id));
+    } catch {
+      // Nothing was stored where nothing can be.
+    }
+  };
+  const storeOf = (id: string, held: { trader: Trader }): SessionStore => ({
+    load: () => {
+      let kept: Session | null = null;
+      try {
+        const text = tab()?.getItem(sessionKey(id));
+        kept = text ? parseSession(JSON.parse(text), "the stored session") : null;
+      } catch (error) {
+        console.warn(`[venue] a stored session could not be read, so a new one is opened: ${toastTitle(error)}`);
+      }
+      // Only the account this key was granted for: another account's session is not this one's.
+      return kept && sameAccount(kept.proxy, id) && sameAccount(kept.main, held.trader.mainAddress) ? kept : null;
+    },
+    save: (session) => {
+      try {
+        tab()?.setItem(sessionKey(id), JSON.stringify(session));
+      } catch (error) {
+        console.warn(`[venue] the session is kept for this page only: ${toastTitle(error)}`);
+      }
+    },
+    clear: () => unstore(id),
+  });
+
   type Held<K> = { trader: Trader; keeper: K };
   const sessions = new Map<string, Held<ReturnType<typeof sessionKeeper>>>();
   // api.md §4: one session per trading key, opened with its key and checked against the account.
@@ -176,16 +224,23 @@ export const createVenueService = (deps: {
     let held = sessions.get(id);
     if (!held) {
       const entry = { trader: t } as Held<ReturnType<typeof sessionKeeper>>;
-      entry.keeper = sessionKeeper(async () => {
+      const open = async () => {
         const grant = await openSession(rest, binding, keyOf(entry.trader, unlockToReadMessage()));
         // api.md §4: main is the chain's record of the key, never what the app assumed.
         if (!sameAccount(grant.main, entry.trader.mainAddress)) refuse(otherAccountMessage());
         return grant;
-      });
+      };
+      entry.keeper = sessionKeeper(open, { store: storeOf(id, entry) });
       sessions.set(id, (held = entry));
     }
     held.trader = t;
     return held.keeper;
+  };
+  // A key removed from the chain or from this browser takes its session with it.
+  const forget = (tradeAddress: string): void => {
+    const id = ss58(tradeAddress);
+    sessions.delete(id);
+    unstore(id);
   };
   const read = async <T>(t: Trader, use: (token: string) => Promise<T>): Promise<T> => sessionOf(t).read(use);
 
@@ -439,6 +494,7 @@ export const createVenueService = (deps: {
     },
     account,
     watch,
+    forget,
     // The chain's record of trading keys, in the SS58 format the app's address was written in.
     fundingAccount: (tradeAddress: string) => chain.ownerOf(tradeAddress),
     tradingAccounts: (mainAddress: string) => chain.proxiesOf(mainAddress),

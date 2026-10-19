@@ -285,6 +285,50 @@ describe("account reads (api.md §4, §9)", () => {
   });
 });
 
+describe("a session kept for the tab", () => {
+  const storage = () => {
+    const items = new Map<string, string>();
+    return {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => void items.set(k, v),
+      removeItem: (k: string) => void items.delete(k),
+      items,
+    };
+  };
+
+  it("reads after a reload without the key, until the key is removed", async () => {
+    const tab = storage();
+    vi.stubGlobal("sessionStorage", tab);
+    try {
+      await service().account(trader).balances();
+      expect([...tab.items.keys()]).toEqual([`venue-session:${G}:0:${ss58(proxy.address)}`]);
+      // A fresh service is a reloaded page; the key is locked or elsewhere, and the read still works.
+      const reloaded = service();
+      await reloaded.account({ ...trader, pair: () => undefined }).balances();
+      expect(called("POST", "/auth/challenge")).toHaveLength(1);
+      reloaded.forget(trader.tradeAddress);
+      expect(tab.items.size).toBe(0);
+      await expect(reloaded.account({ ...trader, pair: () => undefined }).balances()).rejects.toMatchObject({
+        message: keyElsewhereMessage(),
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not lend one account's stored session to another", async () => {
+    const tab = storage();
+    vi.stubGlobal("sessionStorage", tab);
+    try {
+      await service().account(trader).balances();
+      const other = { ...trader, mainAddress: keyring.addFromUri("//Tester2").address, pair: () => undefined };
+      await expect(service().account(other).balances()).rejects.toMatchObject({ message: keyElsewhereMessage() });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("writes (api.md §5, §6)", () => {
   const market = async () => (await service().markets()).markets[0] as Market;
 

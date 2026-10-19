@@ -38,30 +38,52 @@ export const openSession = async (
 const FINAL = new Set<VenueErrorKind>(["unregistered_proxy", "scope_expired", "config"]);
 const RENEW = new Set<VenueErrorKind>(["bad_token", "missing_token"]);
 
+// Where a granted session outlives the keeper: the app keeps it per tab (core venue service).
+export type SessionStore = {
+  load: () => Session | null;
+  save: (session: Session) => void;
+  clear: () => void;
+};
+
 // One live token per proxy, reused until it nears expiry and opened once for concurrent callers.
 export const sessionKeeper = (
   open: () => Promise<Session>,
-  { now = Date.now, marginMs = 30_000 }: { now?: () => number; marginMs?: number } = {}
+  {
+    now = Date.now,
+    marginMs = 30_000,
+    store,
+  }: { now?: () => number; marginMs?: number; store?: SessionStore } = {}
 ) => {
-  let current: Session | null = null;
+  let current: Session | null = store?.load() ?? null;
   let pending: Promise<Session> | null = null;
   let final: VenueError | null = null;
 
+  const drop = (): void => {
+    current = null;
+    store?.clear();
+  };
+
   const settle = (error: unknown): never => {
     if (error instanceof VenueError && FINAL.has(error.kind)) {
-      current = null;
+      drop();
       final = error;
     }
     throw error;
   };
 
+  const keep = (session: Session): Session => {
+    current = session;
+    store?.save(session);
+    return session;
+  };
+
   // A token a stream could not use is dropped before another is given (stream.ts).
   const token = async (refused?: string): Promise<string> => {
     if (final) throw final;
-    if (refused !== undefined && current?.token === refused) current = null;
+    if (refused !== undefined && current?.token === refused) drop();
     if (current && current.expires_at_ms - marginMs > now()) return current.token;
     pending ??= open()
-      .then((session) => (current = session), settle)
+      .then(keep, settle)
       .finally(() => {
         pending = null;
       });
@@ -75,14 +97,14 @@ export const sessionKeeper = (
       return await use(used);
     } catch (error) {
       if (!(error instanceof VenueError) || !RENEW.has(error.kind)) return settle(error);
-      if (current?.token === used) current = null;
+      if (current?.token === used) drop();
       return use(await token()).catch(settle);
     }
   };
 
   // After the proxy is registered again on chain, so a final refusal stops being final.
   const reset = (): void => {
-    current = null;
+    drop();
     final = null;
   };
 
