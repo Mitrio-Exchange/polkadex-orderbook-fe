@@ -118,7 +118,9 @@ export type StreamOptions<N extends StreamName> = {
   url: string;
   onChange: (view: StreamView<N>) => void;
   // api.md §4: the account streams need a session token, asked for again before every connection.
-  token?: () => Promise<string>;
+  // A gateway that no longer knows a token refuses the upgrade, which a browser cannot read, so
+  // the token of a connection that ended before its first message is named as refused.
+  token?: (refused?: string) => Promise<string>;
   // api.md §12: the matching GET; without one the stream is reopened, whose first message is a snapshot.
   resync?: () => Promise<StreamData[N]>;
   transport?: Transport;
@@ -139,6 +141,9 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
   let resyncing = false;
   let closed = false;
   let warned = false;
+  // The token the last connection used, and whether that connection heard anything.
+  let used: string | null = null;
+  let heard = false;
 
   // UX learnings 7.2e: a listener that throws must not stop the reconnect that follows it.
   const emit = (next: Partial<StreamView<N>>) => {
@@ -179,7 +184,7 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
     let token: string | null = null;
     if (o.token) {
       try {
-        token = await o.token();
+        token = await o.token(used !== null && !heard ? used : undefined);
       } catch (error) {
         const failure = asVenueError(error);
         if (closed || mine !== generation) return;
@@ -193,11 +198,14 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
       return emit({ status: "failed", error: asVenueError(error, "config") });
     }
     snapshot = true;
+    used = token;
+    heard = false;
     listen();
     socket.onmessage = (event) => receive(event.data);
     socket.onclose = () => retry(new VenueError({ kind: "network", message: `the ${o.name} stream closed` }));
-    // A close event follows every error, and the close does the work.
-    socket.onerror = () => undefined;
+    // A browser follows an error with a close; the WebSocket built into Node sends no close after
+    // a refused upgrade. Either starts the retry, and the first detaches both.
+    socket.onerror = () => retry(new VenueError({ kind: "network", message: `the ${o.name} stream failed` }));
   };
 
   // api.md §12: a lagged subscriber resynchronises with the matching GET, or by reopening.
@@ -225,6 +233,7 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
   };
 
   const receive = (data: unknown) => {
+    heard = true;
     listen();
     let message: StreamData[N] | { lagged: number } | { heartbeat: number };
     try {

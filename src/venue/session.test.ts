@@ -89,6 +89,17 @@ describe("sessionKeeper (api.md §4)", () => {
     expect(open).toHaveBeenCalledTimes(2);
   });
 
+  it("replaces a token a stream could not use, and only that one", async () => {
+    const open = vi.fn().mockResolvedValueOnce(session(1)).mockResolvedValueOnce(session(2));
+    const keeper = sessionKeeper(open, { now: () => 0 });
+    expect(await keeper.token()).toBe(session(1).token);
+    // A refusal naming a token that is no longer the current one changes nothing.
+    expect(await keeper.token(session(9).token)).toBe(session(1).token);
+    expect(await keeper.token(session(1).token)).toBe(session(2).token);
+    expect(await keeper.token()).toBe(session(2).token);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
   it("opens once for callers that ask at the same time", async () => {
     const open = vi.fn().mockResolvedValue(session(1));
     const keeper = sessionKeeper(open, { now: () => 0 });

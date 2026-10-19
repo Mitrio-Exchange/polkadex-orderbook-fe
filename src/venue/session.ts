@@ -55,8 +55,10 @@ export const sessionKeeper = (
     throw error;
   };
 
-  const token = async (): Promise<string> => {
+  // A token a stream could not use is dropped before another is given (stream.ts).
+  const token = async (refused?: string): Promise<string> => {
     if (final) throw final;
+    if (refused !== undefined && current?.token === refused) current = null;
     if (current && current.expires_at_ms - marginMs > now()) return current.token;
     pending ??= open()
       .then((session) => (current = session), settle)

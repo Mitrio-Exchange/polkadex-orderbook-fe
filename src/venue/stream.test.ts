@@ -273,6 +273,30 @@ describe("openStream: the account streams (api.md §4, §12)", () => {
     expect(latest().token).toBe("t2");
   });
 
+  it("names the token of a connection that ended before its first message, so it is replaced", async () => {
+    const token = vi.fn().mockResolvedValueOnce("t1").mockResolvedValueOnce("t2").mockResolvedValueOnce("t3");
+    open("orders", { token });
+    await vi.advanceTimersByTimeAsync(0);
+    // Refused at the upgrade: nothing was heard on t1.
+    latest().drop();
+    await vi.advanceTimersByTimeAsync(1_000);
+    latest().send({ stream: "orders", seq: 3, main: ALICE, orders: [] });
+    // Dropped after its snapshot: t2 worked, so nothing is named.
+    latest().drop();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(token.mock.calls).toEqual([[undefined], ["t1"], [undefined]]);
+  });
+
+  it("retries on an error alone, which is all Node's own WebSocket sends after a refused upgrade", async () => {
+    const { last } = open("balances", { token: async () => "t1" });
+    await vi.advanceTimersByTimeAsync(0);
+    latest().onerror?.({});
+    expect(latest().closed).toBe(true);
+    expect(last()).toMatchObject({ status: "connecting", error: { kind: "network" } });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.made).toHaveLength(2);
+  });
+
   it("retries a token that failed for a passing reason, and stops on a final one", async () => {
     const token = vi
       .fn()
