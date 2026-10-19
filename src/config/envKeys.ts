@@ -2,12 +2,15 @@
  * The env allowlist, and the rule for finding a value.
  *
  * WHY THIS EXISTS
- * MM runs on the same backend as OFE, with the same keys - it is a rebrand, not
- * a new system. The consequence worth designing for is that OFE's env reference
- * file (`~/Projects/Polkadex/orderbook-fe.env.testnet`, 68 keys) should be
- * usable by MM VERBATIM. Two apps maintaining two spellings of the same
- * settings is how a bridge contract address ends up correct in one and stale in
- * the other, and nobody notices until a transfer goes to the wrong place.
+ * MM began as a rebrand of OFE and still shares most of its keys (the bridge,
+ * the chart's datafeed, Sentry, the faucet). Its backend is now the venue, whose
+ * VENUE_* keys are MM's own and the only required ones. The consequence worth
+ * designing for is that OFE's env reference file
+ * (`~/Projects/Polkadex/orderbook-fe.env.testnet`) should still be usable by MM
+ * VERBATIM for the keys they share. Two apps maintaining two spellings of the
+ * same settings is how a bridge contract address ends up correct in one and
+ * stale in the other, and nobody notices until a transfer goes to the wrong
+ * place.
  *
  * The obstacle is that three naming conventions meet here:
  *
