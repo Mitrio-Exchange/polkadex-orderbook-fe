@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest";
+
+import type { HistoryOrder, Market as WireMarket, RestingOrder, Trade as WireTrade } from "@/venue/wire";
+
+import type { Asset } from "../types";
+import {
+  appMarketId,
+  toBalance,
+  toLevels,
+  toMarket,
+  toOpenOrder,
+  toPastOrder,
+  toPublicTrade,
+  toTicker,
+  toUserTrade,
+  venueMarketId,
+} from "./mapping";
+
+const UNIT: Asset = { id: "native", ticker: "Unit", name: "Unit", decimal: 12 };
+const VQ: Asset = { id: "local:7", ticker: "VQ", name: "Venue Quote", decimal: 6 };
+const WIRE: WireMarket = {
+  id: "native_local:7",
+  base: "native",
+  quote: "local:7",
+  tick: "1",
+  lot: "1000000000",
+  min_notional: "1",
+  maker_fee_bps: 10,
+  taker_fee_bps: 20,
+  enabled: true,
+};
+const { market, terms } = toMarket(WIRE, UNIT, VQ);
+const ME = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
+const THEM = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
+const TRADER = "5FWfmDT88qLPSKT4iUQTryNVwPxyBc43NHuyDV8cSsxxjPR6";
+
+const fill = (o: Partial<WireTrade> = {}): WireTrade => ({
+  seq: 19,
+  ts_ms: 1_759_159_000_000,
+  market: WIRE.id,
+  price: "1000",
+  lots: "2",
+  base_amount: "2000000000",
+  quote_amount: "2000",
+  maker_order_id: 13,
+  taker_order_id: 19,
+  maker_side: "sell",
+  maker: ME,
+  taker: THEM,
+  maker_fee: "2",
+  taker_fee: "4000000",
+  ...o,
+});
+const past = (o: Partial<HistoryOrder> = {}): HistoryOrder => ({
+  order_id: 13,
+  ts_ms: 1_790_000_000_000,
+  market: WIRE.id,
+  side: "sell",
+  price: "1000",
+  qty: "6000000000",
+  tif: "gtc",
+  post_only: false,
+  outcome: "resting",
+  filled_lots: "0",
+  client_id: `0x${"00".repeat(16)}`,
+  ...o,
+});
+const resting: RestingOrder = {
+  order_id: 13,
+  market: WIRE.id,
+  side: "sell",
+  price: "1000",
+  remaining_lots: "4",
+  reserved: "4000000000",
+  client_id: `0x${"00".repeat(16)}`,
+  expires_at_ms: null,
+};
+
+describe("market ids (api.md §2)", () => {
+  it("join the same asset ids with '-' in the app, the form lib/orders/cancellable splits", () => {
+    expect(appMarketId("native_local:7")).toBe("native-local:7");
+    expect(venueMarketId("native-local:7")).toBe("native_local:7");
+    expect(venueMarketId(appMarketId("local:1_local:22"))).toBe("local:1_local:22");
+  });
+});
+
+describe("toMarket (api.md §8)", () => {
+  it("gives the steps a person reads: one tick of price and one lot of size", () => {
+    expect(market).toMatchObject({
+      id: "native-local:7",
+      name: "Unit/VQ",
+      price_tick_size: 0.001,
+      qty_step_size: 0.001,
+      minPrice: 0.001,
+      minQty: 0.001,
+      minVolume: 0.000001,
+      basePrecision: 3,
+      quotePrecision: 3,
+    });
+    expect(market.maxVolume).toBe(Number.POSITIVE_INFINITY);
+    expect(terms).toMatchObject({ venueId: WIRE.id, lot: 1_000_000_000n, tick: 1n, minNotional: 1n, enabled: true });
+  });
+});
+
+describe("book and trades", () => {
+  it("shows levels as [price, size] text in whole tokens", () => {
+    expect(toLevels([{ price: "1500", lots: "2500" }], terms)).toEqual([["1.5", "2.5"]]);
+  });
+
+  it("shows a fill at its price and size, with its time", () => {
+    expect(toPublicTrade(fill(), terms)).toEqual({ price: 1, qty: 0.002, isReverted: false, timestamp: new Date(1_759_159_000_000) });
+  });
+
+  it("reads my side and my fee from whether I made or took the fill", () => {
+    const made = toUserTrade(fill(), terms, market, ME);
+    // The maker sold, so received quote, and its fee is in quote units.
+    expect(made).toMatchObject({ side: "Ask", fee: 0.000002, qty: 0.002, price: 1, quote_qty: "0.002", tradeId: "19:13:19" });
+    const took = toUserTrade(fill(), terms, market, THEM);
+    // The taker bought, so received base, and its fee is in base units.
+    expect(took).toMatchObject({ side: "Bid", fee: 0.000004 });
+  });
+});
+
+describe("toTicker (api.md §12)", () => {
+  it("keeps the last fill and leaves the 24-hour figures unknown, never zero", () => {
+    const t = toTicker({ market: WIRE.id, bid: "900", ask: "1000", last_price: "1500", last_lots: "1" }, terms);
+    expect(t).toEqual({
+      market: "native-local:7",
+      open: null,
+      close: 1.5,
+      high: null,
+      low: null,
+      baseVolume: null,
+      quoteVolume: null,
+      currentPrice: 1.5,
+    });
+    expect(toTicker({ market: WIRE.id, bid: null, ask: null, last_price: null, last_lots: null }, terms).close).toBeNull();
+  });
+});
+
+describe("orders (api.md §9)", () => {
+  it("sizes an open order from its history row: placed 6 lots, 4 left, 2 filled", () => {
+    const o = toOpenOrder(resting, past(), terms, market, TRADER);
+    expect(o).toMatchObject({
+      orderId: "13",
+      price: 1,
+      side: "Ask",
+      status: "OPEN",
+      type: "LIMIT",
+      quantity: "0.006",
+      filledQuantity: "0.002",
+      tradeAddress: TRADER,
+    });
+    expect(o.timestamp.getTime()).toBe(1_790_000_000_000);
+    // The venue reports neither, so neither is invented.
+    expect(o.averagePrice).toBeNaN();
+    expect(o.fee).toBeNaN();
+  });
+
+  it("without a history row knows only what is left, and not when it was placed", () => {
+    const o = toOpenOrder(resting, undefined, terms, market, TRADER);
+    expect(o).toMatchObject({ quantity: "0.004", filledQuantity: "0" });
+    expect(o.timestamp.getTime()).toBeNaN();
+  });
+
+  it("names each outcome as the app's statuses do", () => {
+    const status = (o: Partial<HistoryOrder>) => toPastOrder(past(o), terms, market, TRADER).status;
+    expect(status({ outcome: "resting" })).toBe("OPEN");
+    expect(status({ outcome: "filled", filled_lots: "6" })).toBe("CLOSED");
+    expect(status({ outcome: "rejected" })).toBe("REJECTED");
+    // Closed after a fill is a cancelled remainder; closed with nothing filled is a cancel.
+    expect(status({ outcome: "closed", filled_lots: "2" })).toBe("CLOSED");
+    expect(status({ outcome: "closed", filled_lots: "0" })).toBe("CANCELLED");
+  });
+
+  it("shows a market order with no price as unknown, never 0", () => {
+    const o = toPastOrder(past({ price: null, tif: null, post_only: null, outcome: "filled", filled_lots: "6" }), terms, market, TRADER);
+    expect(o.type).toBe("MARKET");
+    expect(o.price).toBeNaN();
+    expect(o).toMatchObject({ quantity: "0.006", filledQuantity: "0.006" });
+  });
+});
+
+describe("toBalance", () => {
+  it("shows free and reserved in whole tokens", () => {
+    expect(toBalance({ asset: "local:7", free: "100000000", reserved: "1500000" }, VQ)).toEqual({ asset: VQ, free: 100, reserved: 1.5 });
+  });
+});

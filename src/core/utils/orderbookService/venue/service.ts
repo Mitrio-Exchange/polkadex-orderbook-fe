@@ -1,0 +1,450 @@
+// The venue behind the trading screens (src/venue): its markets once, a session per trading key and a
+// nonce per account. The hooks and providers call this; nothing else in the app calls the gateway.
+import type { KeyringPair } from "@polkadot/keyring/types";
+
+import { notifyStreamReconnected } from "@orderbook/core/helpers/streamHealth";
+import { venueConfig } from "@/config/venue";
+import { keyElsewhereMessage } from "@/lib/account/backup";
+import { attemptUnlock } from "@/lib/account/lockState";
+import {
+  otherAccountMessage,
+  signingRoute,
+  tradingKeyMessage,
+  unlockToReadMessage,
+  unlockToSignMessage,
+} from "@/lib/account/signingGate";
+import { toastTitle } from "@/lib/notify/toastTitle";
+import { sameAccount, ss58, toBinding } from "@/venue/codec";
+import type { VenueConfig } from "@/venue/config";
+import { VenueError, rejection, rejectionText } from "@/venue/errors";
+import { nonceKeeper, withNonce, type NonceKeeper } from "@/venue/nonce";
+import { createVenueRest } from "@/venue/rest";
+import { openSession, sessionKeeper } from "@/venue/session";
+import { keyFromPair, signBulkCancel, signCancel, signOrder, type VenueKey } from "@/venue/signer";
+import { browserTransport, openStream, streamUrl, type StreamOptions, type Transport } from "@/venue/stream";
+import type { AccountOrders, Balance as WireBalance, StreamName, WriteReply } from "@/venue/wire";
+
+import type { Asset, Balance, Market, Order, OrderSide, OrderType, PublicTrade, Ticker, Trade } from "../types";
+import { chainReader, type ChainReader } from "./chain";
+import {
+  toBalance,
+  toLevels,
+  toMarket,
+  toOpenOrder,
+  toPastOrder,
+  toPublicTrade,
+  toTicker,
+  toUserTrade,
+  venueMarketId,
+  type Terms,
+} from "./mapping";
+import { lotsText, numberText, perLotPrice, priceText, textUnits } from "./units";
+
+// api.md §12: a book message carries the best 20 levels a side, so a read asks for as many.
+export const BOOK_DEPTH = 20;
+// api.md §9: `limit` bounds both halves of GET /orders, and the gateway caps it at max_orders_page.
+const PAGE = 100;
+
+// Who trades: the account, its trading key's address, and that key when this browser holds it,
+// looked up when it is needed so an unlock in between is seen.
+export type Trader = { mainAddress: string; tradeAddress: string; pair: () => KeyringPair | undefined };
+export type Catalogue = {
+  markets: Market[];
+  assets: Asset[];
+  lookup: Map<string, { market: Market; terms: Terms }>;
+};
+export type OrderArgs = { market: Market; side: OrderSide; type: OrderType; price: string; amount: number };
+export type Book = { bids: string[][]; asks: string[][] };
+// The account's resting orders and its newest orders of every outcome, newest first (api.md §9).
+export type AccountOrdersView = { seq: number; open: Order[]; history: Order[] };
+
+export const amountStepMessage = (lot: string, ticker: string): string =>
+  `The amount must be a whole multiple of ${lot} ${ticker}.`;
+export const priceStepMessage = (tick: string, ticker: string): string =>
+  `The price must be a whole multiple of ${tick} ${ticker}.`;
+
+const refuse = (message: string): never => {
+  throw new VenueError({ kind: "invalid", message });
+};
+
+// api.md §5.1: a quantity of whole lots in base units, and a price per lot of whole ticks, checked
+// before anything is signed so a nonce is not spent on an order the core would reject.
+export const orderFields = (o: OrderArgs, terms: Terms) => {
+  const text = numberText(o.amount);
+  const qty = text === null ? null : textUnits(text, terms.baseDecimals);
+  if (qty === 0n) refuse(rejectionText("ZeroQty"));
+  if (qty === null || qty % terms.lot !== 0n) {
+    return refuse(amountStepMessage(lotsText(1n, terms), o.market.baseAsset.ticker));
+  }
+  const side = o.side === "Bid" ? ("buy" as const) : ("sell" as const);
+  if (o.type === "MARKET") return { market: terms.venueId, side, order_type: { type: "market" as const, qty } };
+  const price = perLotPrice(o.price, terms);
+  if (price === 0n) refuse(rejectionText("ZeroPrice"));
+  if (price === null || price % terms.tick !== 0n) {
+    return refuse(priceStepMessage(priceText(terms.tick, terms), o.market.quoteAsset.ticker));
+  }
+  const order_type = { type: "limit" as const, price, qty, tif: "gtc" as const, post_only: false };
+  return { market: terms.venueId, side, order_type };
+};
+
+export const createVenueService = (deps: {
+  config: VenueConfig;
+  fetch?: typeof fetch;
+  chain?: ChainReader;
+  transport?: Transport;
+}) => {
+  const { config } = deps;
+  const rest = createVenueRest({ baseUrl: config.gatewayUrl, fetch: deps.fetch });
+  const binding = toBinding(config.genesisHash, config.venueId);
+  const chain = deps.chain ?? chainReader(config.rpcUrl, config.pallet);
+  const transport = deps.transport ?? browserTransport;
+  const native: Asset = { id: "native", ticker: config.nativeSymbol, name: config.nativeSymbol, decimal: config.nativeDecimals };
+
+  // api.md §8: the markets, with each asset's symbol and decimals from the chain, native's from settings.
+  const load = async (): Promise<Catalogue> => {
+    const listed = (await rest.markets()).markets;
+    const ids = [...new Set(listed.flatMap((m) => [m.base, m.quote]))];
+    const found = await Promise.all(
+      ids.map(async (id): Promise<Asset | null> => {
+        if (id === "native") return native;
+        const meta = await chain.assetMeta(BigInt(id.slice("local:".length)));
+        if (!meta) console.warn(`[venue] ${id} has no metadata on chain, so its markets are left out`);
+        return meta && { id, ticker: meta.symbol, name: meta.name, decimal: meta.decimals };
+      })
+    );
+    const assets = new Map(found.flatMap((asset) => (asset ? [[asset.id, asset] as const] : [])));
+    const lookup = new Map<string, { market: Market; terms: Terms }>();
+    const markets: Market[] = [];
+    for (const w of listed) {
+      const base = assets.get(w.base);
+      const quote = assets.get(w.quote);
+      // One unknown asset costs its markets, never the list.
+      if (!base || !quote) continue;
+      const entry = toMarket(w, base, quote);
+      lookup.set(entry.market.id, entry).set(w.id, entry);
+      // A disabled market takes no orders, so it is not offered; orders in it still resolve.
+      if (w.enabled) markets.push(entry.market);
+    }
+    return { markets, assets: [...assets.values()], lookup };
+  };
+
+  let catalogue: Promise<Catalogue> | null = null;
+  let loaded: Catalogue | null = null;
+  // Loaded once and shared; a failed load is asked again by the next caller.
+  const markets = (): Promise<Catalogue> =>
+    (catalogue ??= load().then(
+      (c) => (loaded = c),
+      (error) => {
+        catalogue = null;
+        throw error;
+      }
+    ));
+  const entryOf = async (id: string) => (await markets()).lookup.get(id) ?? refuse(`${id} is not a market of this venue`);
+
+  const unknown = new Set<string>();
+  const resolve = <T>(c: Catalogue, market: string, make: (hit: { market: Market; terms: Terms }) => T): T[] => {
+    const hit = c.lookup.get(market);
+    if (!hit && !unknown.has(market)) console.warn(`[venue] ${market} is not a known market, so its rows are left out`);
+    if (!hit) unknown.add(market);
+    return hit ? [make(hit)] : [];
+  };
+  const balancesOf = (c: Catalogue, balances: WireBalance[]): Balance[] => {
+    const assets = new Map(c.assets.map((asset) => [asset.id, asset]));
+    return balances.flatMap((b) => {
+      const asset = assets.get(b.asset);
+      return asset ? [toBalance(b, asset)] : [];
+    });
+  };
+
+  // Every venue request and every session is signed by the trading key this browser holds; the
+  // extension signs extrinsics only. A key saved without a password opens with "" (lib/account/lockState).
+  const keyOf = (t: Trader, locked: string): VenueKey => {
+    if (signingRoute(t) !== "local") refuse(tradingKeyMessage());
+    const pair = t.pair() ?? refuse(keyElsewhereMessage());
+    if (pair.isLocked && !attemptUnlock(pair, "").ok) throw new VenueError({ kind: "locked", message: locked });
+    return keyFromPair(pair);
+  };
+
+  type Held<K> = { trader: Trader; keeper: K };
+  const sessions = new Map<string, Held<ReturnType<typeof sessionKeeper>>>();
+  // api.md §4: one session per trading key, opened with its key and checked against the account.
+  const sessionOf = (t: Trader) => {
+    if (signingRoute(t) !== "local") refuse(tradingKeyMessage());
+    const id = ss58(t.tradeAddress);
+    let held = sessions.get(id);
+    if (!held) {
+      const entry = { trader: t } as Held<ReturnType<typeof sessionKeeper>>;
+      entry.keeper = sessionKeeper(async () => {
+        const grant = await openSession(rest, binding, keyOf(entry.trader, unlockToReadMessage()));
+        // api.md §4: main is the chain's record of the key, never what the app assumed.
+        if (!sameAccount(grant.main, entry.trader.mainAddress)) refuse(otherAccountMessage());
+        return grant;
+      });
+      sessions.set(id, (held = entry));
+    }
+    held.trader = t;
+    return held.keeper;
+  };
+  const read = async <T>(t: Trader, use: (token: string) => Promise<T>): Promise<T> => sessionOf(t).read(use);
+
+  const nonces = new Map<string, Held<NonceKeeper>>();
+  // api.md §6: one nonce per account, counted from what GET /orders reports.
+  const nonceOf = (t: Trader): NonceKeeper => {
+    const id = ss58(t.mainAddress);
+    let held = nonces.get(id);
+    if (!held) {
+      const entry = { trader: t } as Held<NonceKeeper>;
+      entry.keeper = nonceKeeper(() => read(entry.trader, (token) => rest.orders(token, { limit: 1 })).then((r) => r.nonce));
+      nonces.set(id, (held = entry));
+    }
+    held.trader = t;
+    return held.keeper;
+  };
+
+  // api.md §9: the resting orders page by offset; the history half is the account's newest orders.
+  const ordersOf = async (t: Trader): Promise<AccountOrders> => {
+    const first = await read(t, (token) => rest.orders(token, { limit: PAGE }));
+    nonceOf(t).observe(first.nonce);
+    const orders = [...first.orders];
+    while (orders.length < first.total_orders) {
+      const next = await read(t, (token) => rest.orders(token, { limit: PAGE, offset: orders.length }));
+      if (!next.orders.length) break;
+      orders.push(...next.orders);
+    }
+    return { ...first, orders };
+  };
+  const viewOf = (c: Catalogue, page: AccountOrders, t: Trader): AccountOrdersView => {
+    const past = new Map(page.history.map((h) => [h.order_id, h]));
+    const open = page.orders.flatMap((o) =>
+      resolve(c, o.market, (hit) => toOpenOrder(o, past.get(o.order_id), hit.terms, hit.market, t.tradeAddress))
+    );
+    const history = page.history.flatMap((h) =>
+      resolve(c, h.market, (hit) => toPastOrder(h, hit.terms, hit.market, t.tradeAddress))
+    );
+    return { seq: page.seq, open, history: history.reverse() };
+  };
+
+  // api.md §5: a 202 the core rejected was logged and refused; it never reads as done.
+  const settled = (reply: WriteReply, endpoint: string): WriteReply => {
+    if (reply.rejected) throw rejection(reply.rejected, endpoint);
+    return reply;
+  };
+
+  const account = (t: Trader) => ({
+    orders: async (): Promise<AccountOrdersView> => {
+      const [c, page] = await Promise.all([markets(), ordersOf(t)]);
+      return viewOf(c, page, t);
+    },
+    // api.md §9: the account's recent fills, newest first.
+    trades: async (): Promise<Trade[]> => {
+      const c = await markets();
+      const main = ss58(t.mainAddress);
+      const page = await read(t, (token) => rest.accountTrades(token, { limit: PAGE }));
+      const mine = page.trades.flatMap((w) =>
+        resolve(c, w.market, (hit) =>
+          toUserTrade({ ...w, maker: ss58(w.maker), taker: ss58(w.taker) }, hit.terms, hit.market, main)
+        )
+      );
+      return mine.reverse();
+    },
+    balances: async (): Promise<Balance[]> => {
+      const c = await markets();
+      return balancesOf(c, (await read(t, (token) => rest.balances(token))).balances);
+    },
+    place: async (o: OrderArgs): Promise<WriteReply> => {
+      const key = keyOf(t, unlockToSignMessage());
+      const fields = orderFields(o, (await entryOf(o.market.id)).terms);
+      const reply = await withNonce(nonceOf(t), async (nonce) =>
+        rest.placeOrder(await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce }))
+      );
+      return settled(reply, "POST /v1/orders");
+    },
+    // api.md §5.2: an order is named by the seq of the entry that created it.
+    cancel: async (orderId: string): Promise<WriteReply> => {
+      const key = keyOf(t, unlockToSignMessage());
+      const order_id = Number(orderId);
+      const reply = await withNonce(nonceOf(t), async (nonce) =>
+        rest.cancelOrder(await signCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, order_id, nonce }))
+      );
+      return settled(reply, `DELETE /v1/orders/${orderId}`);
+    },
+    // api.md §5.2a: one market's resting orders, or every market's when none is named.
+    cancelAll: async (marketId?: string): Promise<WriteReply> => {
+      const key = keyOf(t, unlockToSignMessage());
+      const market = marketId === undefined ? undefined : venueMarketId(marketId);
+      const reply = await withNonce(nonceOf(t), async (nonce) =>
+        rest.cancelAll(await signBulkCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, market, nonce }))
+      );
+      return settled(reply, "DELETE /v1/orders");
+    },
+  });
+
+  type Failure = (error: VenueError) => void;
+  // Streams back after a drop are announced once, together (helpers/streamHealth), so what no
+  // stream carries is read again in one round.
+  let reconnected: ReturnType<typeof setTimeout> | undefined;
+  const announce = () => {
+    clearTimeout(reconnected);
+    reconnected = setTimeout(notifyStreamReconnected, 1_000);
+  };
+  // api.md §12: a stream rides out what clears by itself, and says once when it has stopped for good.
+  const follow = <N extends StreamName>(o: StreamOptions<N>, onFailure?: Failure) => {
+    let said = false;
+    let dropped = false;
+    return openStream({
+      ...o,
+      transport,
+      onChange: (view) => {
+        if (view.status === "failed" && view.error && !said) onFailure?.(view.error);
+        if (view.status === "failed") said = true;
+        if (view.status === "reconnecting") dropped = true;
+        if (view.status === "live" && dropped) announce();
+        if (view.status === "live") dropped = false;
+        o.onChange(view);
+      },
+    });
+  };
+  const url = (name: StreamName, marketId?: string) =>
+    streamUrl(config.wsUrl, name, marketId === undefined ? undefined : venueMarketId(marketId));
+  const hitOf = (market: string) => loaded?.lookup.get(market);
+
+  // api.md §12: each stream's state in the app's types, every time it changes. The market streams
+  // need the catalogue loaded first, as every screen that shows them already has it.
+  const watch = {
+    book: (marketId: string, onBook: (book: Book) => void, onFailure?: Failure) =>
+      follow(
+        {
+          name: "book",
+          url: url("book", marketId),
+          resync: () => rest.book(venueMarketId(marketId), BOOK_DEPTH),
+          onChange: ({ state }) => {
+            const hit = hitOf(marketId);
+            if (state && hit) onBook({ bids: toLevels(state.bids, hit.terms), asks: toLevels(state.asks, hit.terms) });
+          },
+        },
+        onFailure
+      ),
+    // The fills newest first, as recentTrades gives them.
+    trades: (marketId: string, onTrades: (trades: PublicTrade[]) => void, onFailure?: Failure) =>
+      follow(
+        {
+          name: "trades",
+          url: url("trades", marketId),
+          resync: () => rest.trades(venueMarketId(marketId)),
+          onChange: ({ state }) => {
+            const hit = hitOf(marketId);
+            if (state && hit) onTrades(state.trades.map((w) => toPublicTrade(w, hit.terms)).reverse());
+          },
+        },
+        onFailure
+      ),
+    // Every market's ticker, on one socket.
+    tickers: (onTickers: (tickers: Ticker[]) => void, onFailure?: Failure) =>
+      follow(
+        {
+          name: "ticker",
+          url: url("ticker"),
+          onChange: ({ state }) => {
+            if (!state) return;
+            const tickers = Object.values(state.tickers).flatMap((w) => {
+              const hit = hitOf(w.market);
+              return hit ? [toTicker(w, hit.terms)] : [];
+            });
+            onTickers(tickers);
+          },
+        },
+        onFailure
+      ),
+    // The orders stream says when; GET /orders, with its history, is what is shown. Reads are
+    // coalesced, and a page never replaces a newer one.
+    orders: (t: Trader, onOrders: (orders: AccountOrdersView) => void, onFailure?: Failure) => {
+      let shown = -1;
+      let running: Promise<AccountOrders> | null = null;
+      let again = false;
+      const missed = (error: unknown) => console.warn(`[venue] the account's orders were not read: ${toastTitle(error)}`);
+      const pull = (): Promise<AccountOrders> => {
+        if (running) {
+          again = true;
+          return running;
+        }
+        const reading = Promise.all([markets(), ordersOf(t)]).then(([c, page]) => {
+          if (page.seq >= shown) {
+            shown = page.seq;
+            onOrders(viewOf(c, page, t));
+          }
+          return page;
+        });
+        running = reading.finally(() => {
+          running = null;
+          if (!again) return;
+          again = false;
+          pull().catch(missed);
+        });
+        return running;
+      };
+      return follow(
+        {
+          name: "orders",
+          url: url("orders"),
+          token: () => sessionOf(t).token(),
+          resync: () => pull().then((page) => ({ seq: page.seq, main: page.main, orders: page.orders })),
+          onChange: ({ state }) => {
+            if (state && state.seq > shown) pull().catch(missed);
+          },
+        },
+        onFailure
+      );
+    },
+    balances: (t: Trader, onBalances: (balances: Balance[]) => void, onFailure?: Failure) =>
+      follow(
+        {
+          name: "balances",
+          url: url("balances"),
+          token: () => sessionOf(t).token(),
+          resync: () => read(t, (token) => rest.balances(token)),
+          onChange: ({ state }) => {
+            if (state && loaded) onBalances(balancesOf(loaded, state.balances));
+          },
+        },
+        onFailure
+      ),
+  };
+
+  return {
+    markets,
+    ticker: async (marketId: string): Promise<Ticker> => {
+      const { terms } = await entryOf(marketId);
+      return toTicker(await rest.ticker(terms.venueId), terms);
+    },
+    book: async (marketId: string): Promise<Book> => {
+      const { terms } = await entryOf(marketId);
+      const book = await rest.book(terms.venueId, BOOK_DEPTH);
+      return { bids: toLevels(book.bids, terms), asks: toLevels(book.asks, terms) };
+    },
+    // api.md §8: a market's fills arrive oldest first; the app lists the newest first.
+    recentTrades: async (marketId: string, limit: number): Promise<PublicTrade[]> => {
+      const { terms } = await entryOf(marketId);
+      return (await rest.trades(terms.venueId, limit)).trades.map((w) => toPublicTrade(w, terms)).reverse();
+    },
+    account,
+    watch,
+    // The chain's record of trading keys, in the SS58 format the app's address was written in.
+    fundingAccount: (tradeAddress: string) => chain.ownerOf(tradeAddress),
+    tradingAccounts: (mainAddress: string) => chain.proxiesOf(mainAddress),
+    holdings: async (mainAddress: string) => chain.holdings(mainAddress, (await markets()).assets),
+  };
+};
+
+export type VenueService = ReturnType<typeof createVenueService>;
+
+let instance: VenueService | null = null;
+
+// The app's venue, from src/config/venue.ts; a setting that is missing or malformed is named.
+export const venueService = (): VenueService => {
+  if (instance) return instance;
+  if (!venueConfig.ok) {
+    throw new VenueError({ kind: "config", message: `The venue is not configured: ${venueConfig.problems.join("; ")}.` });
+  }
+  instance = createVenueService({ config: venueConfig.config });
+  return instance;
+};

@@ -1,0 +1,166 @@
+// The venue's markets, trades, orders and balances in the app's own types (../types.ts), from the
+// gateway's wire forms (src/venue/wire.ts). Import-free apart from types.
+import type {
+  Balance as WireBalance,
+  HistoryOrder,
+  Level,
+  Market as WireMarket,
+  RestingOrder,
+  Ticker as WireTicker,
+  Trade as WireTrade,
+} from "@/venue/wire";
+
+import type { Asset, Balance, Market, Order, OrderSide, OrderStatus, PublicTrade, Ticker, Trade } from "../types";
+import { lotsText, priceText, unitsText, type Scale } from "./units";
+
+// A market's terms in integers, kept beside the app's Market to convert both ways.
+export type Terms = Scale & { venueId: string; minNotional: bigint; enabled: boolean };
+
+// api.md §2: a market is `<base>_<quote>`; the app's ids join the same asset ids with "-", the form
+// lib/orders/cancellable splits. Neither asset form contains either separator.
+export const appMarketId = (venueId: string): string => venueId.replace("_", "-");
+export const venueMarketId = (appId: string): string => appId.replace("-", "_");
+
+const sideOf = (side: "buy" | "sell"): OrderSide => (side === "buy" ? "Bid" : "Ask");
+const places = (text: string): number => (text.split(".")[1] ?? "").length;
+
+// The venue reports no average price and no fee per order: NaN, never a made-up 0 (CLAUDE.md).
+const UNKNOWN = Number.NaN;
+
+// api.md §8: tick and lot in integers become the price step and size step a person reads.
+export const toMarket = (w: WireMarket, base: Asset, quote: Asset): { market: Market; terms: Terms } => {
+  const terms: Terms = {
+    venueId: w.id,
+    lot: BigInt(w.lot),
+    tick: BigInt(w.tick),
+    minNotional: BigInt(w.min_notional),
+    baseDecimals: base.decimal,
+    quoteDecimals: quote.decimal,
+    enabled: w.enabled,
+  };
+  const tick = priceText(terms.tick, terms);
+  const lot = lotsText(1n, terms);
+  return {
+    terms,
+    market: {
+      id: appMarketId(w.id),
+      name: `${base.ticker}/${quote.ticker}`,
+      baseAsset: base,
+      quoteAsset: quote,
+      minPrice: Number(tick),
+      minQty: Number(lot),
+      minVolume: Number(unitsText(terms.minNotional, quote.decimal)),
+      // The venue caps no order's size.
+      maxVolume: Number.POSITIVE_INFINITY,
+      basePrecision: places(lot),
+      quotePrecision: places(tick),
+      price_tick_size: Number(tick),
+      qty_step_size: Number(lot),
+    },
+  };
+};
+
+// api.md §8: lots at a price per lot, as [price, size] text in whole tokens, the book cache's form.
+export const toLevels = (levels: Level[], t: Terms): string[][] =>
+  levels.map((level) => [priceText(level.price, t), lotsText(level.lots, t)]);
+
+export const toPublicTrade = (w: WireTrade, t: Terms): PublicTrade => ({
+  price: Number(priceText(w.price, t)),
+  qty: Number(lotsText(w.lots, t)),
+  isReverted: false,
+  timestamp: new Date(w.ts_ms),
+});
+
+// api.md §8: the maker's fee is in what the maker received and the taker's in what the taker did.
+export const toUserTrade = (w: WireTrade, t: Terms, market: Market, main: string): Trade => {
+  const maker = w.maker === main;
+  const mine = maker ? w.maker_side : w.maker_side === "buy" ? "sell" : "buy";
+  return {
+    market,
+    tradeId: `${w.seq}:${w.maker_order_id}:${w.taker_order_id}`,
+    price: Number(priceText(w.price, t)),
+    qty: Number(lotsText(w.lots, t)),
+    isReverted: false,
+    fee: Number(unitsText(maker ? w.maker_fee : w.taker_fee, mine === "buy" ? t.baseDecimals : t.quoteDecimals)),
+    timestamp: new Date(w.ts_ms),
+    side: sideOf(mine),
+    quote_qty: unitsText(w.quote_amount, t.quoteDecimals),
+  };
+};
+
+// api.md §12: bid, ask and the last fill only; the venue keeps no 24 hour figures, so they are unknown.
+export const toTicker = (w: WireTicker, t: Terms): Ticker => {
+  const last = w.last_price === null ? null : Number(priceText(w.last_price, t));
+  return {
+    market: appMarketId(t.venueId),
+    open: null,
+    close: last,
+    high: null,
+    low: null,
+    baseVolume: null,
+    quoteVolume: null,
+    currentPrice: last,
+  };
+};
+
+// api.md §9: the order as the book holds it, sized from its history row when the page carries one.
+export const toOpenOrder = (
+  o: RestingOrder,
+  h: HistoryOrder | undefined,
+  t: Terms,
+  market: Market,
+  tradeAddress: string
+): Order => {
+  const remaining = BigInt(o.remaining_lots) * t.lot;
+  const quantity = h ? BigInt(h.qty) : remaining;
+  return {
+    tradeAddress,
+    orderId: String(o.order_id),
+    price: Number(priceText(o.price, t)),
+    averagePrice: UNKNOWN,
+    type: "LIMIT",
+    status: "OPEN",
+    isReverted: false,
+    fee: UNKNOWN,
+    timestamp: new Date(h ? h.ts_ms : Number.NaN),
+    market,
+    side: sideOf(o.side),
+    quantity: unitsText(quantity, t.baseDecimals),
+    filledQuantity: unitsText(quantity - remaining, t.baseDecimals),
+  };
+};
+
+// api.md §6: closed is a remainder, a cancel, a self-trade or an expiry; filled first, it was a fill.
+const statusOf = (h: HistoryOrder): OrderStatus =>
+  h.outcome === "resting"
+    ? "OPEN"
+    : h.outcome === "filled"
+      ? "CLOSED"
+      : h.outcome === "rejected"
+        ? "REJECTED"
+        : BigInt(h.filled_lots) > 0n
+          ? "CLOSED"
+          : "CANCELLED";
+
+export const toPastOrder = (h: HistoryOrder, t: Terms, market: Market, tradeAddress: string): Order => ({
+  tradeAddress,
+  orderId: String(h.order_id),
+  // A market order carries no price.
+  price: h.price === null ? UNKNOWN : Number(priceText(h.price, t)),
+  averagePrice: UNKNOWN,
+  type: h.price === null ? "MARKET" : "LIMIT",
+  status: statusOf(h),
+  isReverted: false,
+  fee: UNKNOWN,
+  timestamp: new Date(h.ts_ms),
+  market,
+  side: sideOf(h.side),
+  quantity: unitsText(h.qty, t.baseDecimals),
+  filledQuantity: lotsText(h.filled_lots, t),
+});
+
+export const toBalance = (b: WireBalance, asset: Asset): Balance => ({
+  asset,
+  free: Number(unitsText(b.free, asset.decimal)),
+  reserved: Number(unitsText(b.reserved, asset.decimal)),
+});
