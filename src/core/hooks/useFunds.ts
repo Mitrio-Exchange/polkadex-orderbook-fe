@@ -73,10 +73,10 @@ export function useFunds() {
       // the same free/reserved pair: identical balances across unrelated tokens,
       // which reads as "the balances are wrong" because they are.
       //
-      // It only fires when the engine returns a balance whose asset did not
-      // resolve against assetsList - the same unresolvable-asset condition
-      // knownMarkets.ts handles for markets - so it is data-dependent and
-      // invisible until it isn't.
+      // It only fires when a balance arrives whose asset did not resolve
+      // against assetsList - the same unresolvable-asset condition the venue
+      // service handles for markets - so it is data-dependent and invisible
+      // until it isn't.
       const tradingBalance = matchTradingBalance(
         tradingBalances,
         currentAssetId

@@ -6,11 +6,7 @@ import {
   sendMutation as sendMutationNew,
 } from "@orderbook/core/helpers";
 
-import { Websocket_streamsSubscription } from "../../../API";
-
-import { BookUpdateEvent } from "./types";
 import { readGqlPage } from "./pageEnvelope";
-import { PriceLevel, Order } from "./../types";
 
 /**
  * Shape of a GraphQL response envelope.
@@ -74,35 +70,6 @@ export async function sendEngineQuery<T = any>({
   return (await sendQueryNew({ query, variables, token })) as T;
 }
 
-export const fetchFullListFromEngine = async <T = any>(
-  query: string,
-  variables: Record<string, unknown>,
-  key: string
-): Promise<T[]> => {
-  let fullResponse: unknown[] = [];
-  // Explicit annotation, not decoration: `nextToken` is seeded with null and
-  // then reassigned from a value whose type is being inferred inside the same
-  // loop, so inference is circular and TS falls back to an implicit `any`
-  // (TS7022). That was one of the two errors the file's @ts-nocheck was hiding.
-  let nextToken: string | null = null;
-  do {
-    const res: GqlEnvelope<unknown> = await sendEngineQuery({
-      query,
-      variables: nextToken ? { ...variables, nextToken } : variables,
-    });
-
-    // readGqlPage guards the null-field case and raises the server's own error
-    // message. It lives in its own import-free module so it can be unit tested
-    // without dragging the Apollo transport into the test - see
-    // pageEnvelope.test.ts for the cases this used to get wrong.
-    const page = readGqlPage<unknown>(res, key);
-
-    fullResponse = [...fullResponse, ...page.items];
-    nextToken = (page.nextToken as string | null) ?? null;
-  } while (nextToken);
-  return fullResponse as T[];
-};
-
 export const fetchListFromEngine = async <T = any[]>(
   query: string,
   variables: Record<string, unknown>,
@@ -142,63 +109,4 @@ export const fetchBatchFromEngine = async <T = any[]>(
     nextToken = newNextToken;
   } while (response.length < LIST_LIMIT && nextToken);
   return { response, nextToken };
-};
-
-export const convertBookUpdatesToPriceLevels = (
-  data: BookUpdateEvent
-): PriceLevel[] => {
-  const { b, a } = data;
-  const bids = Object.entries(b).map(([p, q]): PriceLevel => ({
-    side: "Bid",
-    price: Number(p),
-    qty: Number(q),
-    seqNum: data.i,
-  }));
-  const asks = Object.entries(a).map(([p, q]): PriceLevel => ({
-    side: "Ask",
-    price: Number(p),
-    qty: Number(q),
-    seqNum: data.i,
-  }));
-  return [...bids, ...asks];
-};
-
-export function filterUserSubscriptionType(
-  data: GraphQLResponse<Websocket_streamsSubscription>,
-  type: string
-) {
-  return Boolean(
-    data?.data?.websocket_streams?.data &&
-    JSON.parse(data?.data.websocket_streams.data).type === type
-  );
-}
-
-export const replaceOrPushOrder = (
-  orders: Order[],
-  newOrder: Order
-): Order[] => {
-  const index = orders.findIndex((order) => order.orderId === newOrder.orderId);
-  if (index === -1) {
-    return [...orders, newOrder];
-  }
-  return [...orders.slice(0, index), newOrder, ...orders.slice(index + 1)];
-};
-
-// Converts a GraphQL numeric-string field to a number, preserving null/undefined
-// instead of coercing them to 0 - a genuinely missing value (no trades in the
-// ticker window) must stay distinguishable from a real value of zero.
-export const toNullableNumber = (
-  value: string | number | null | undefined
-): number | null =>
-  value === null || value === undefined ? null : Number(value);
-
-export const removeOrderFromList = (
-  orders: Order[],
-  newOrder: Order
-): Order[] => {
-  const index = orders.findIndex((order) => order.orderId === newOrder.orderId);
-  if (index === -1) {
-    return orders;
-  }
-  return [...orders.slice(0, index), ...orders.slice(index + 1)];
 };

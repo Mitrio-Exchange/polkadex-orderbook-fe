@@ -1,8 +1,6 @@
 // number type can be used for all calculations as it supports up to 15 digits after decimal point
 // while max precision of backend is 8 digits after decimal point
 
-import { USER_EVENTS } from "@orderbook/core/constants";
-
 export interface MarketBase {
   id: string; // eg: "123-231"
   name: string; // eg: "BTC/USDT"
@@ -27,17 +25,6 @@ export type Asset = {
   name: string;
   decimal: number;
 };
-
-export type BookLevel = { price: number; qty: number };
-export type Orderbook = {
-  bids: BookLevel[];
-  asks: BookLevel[];
-};
-
-export enum OrderTypeEnum {
-  LIMIT = "LIMIT",
-  MARKET = "MARKET",
-}
 
 export type OrderType = "LIMIT" | "MARKET";
 // REJECTED: logged and refused by the venue core for a trading rule (venue api.md §5.1).
@@ -96,25 +83,6 @@ export type Balance = {
   free: number;
   reserved: number;
 };
-export type AccountUpdates =
-  | typeof USER_EVENTS.AddProxy
-  | typeof USER_EVENTS.RemoveProxy
-  | typeof USER_EVENTS.RegisterAccount;
-
-export type AccountUpdateEvent = {
-  main: string;
-  proxy: string;
-  type: AccountUpdates;
-};
-export type Kline = {
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  baseVolume: number;
-  quoteVolume: number;
-  timestamp: Date;
-};
 export type TransactionType = "DEPOSIT" | "WITHDRAW";
 export type TransactionStatus = "PENDING" | "CONFIRMED" | "FAILED" | "READY";
 export type Transaction = {
@@ -129,36 +97,6 @@ export type Transaction = {
   snapshot_id?: number;
 };
 
-export type PriceLevel = {
-  price: number;
-  qty: number;
-  side: OrderSide;
-  seqNum?: number;
-};
-export interface Subscription {
-  unsubscribe: () => void;
-}
-
-// `pageParams` is forwarded to the GraphQL query as `nextToken`, i.e. a
-// pagination cursor: a string on subsequent pages, null on the first one.
-// (It previously defaulted to `null`, which no call site could satisfy once
-// react-query v5 started inferring the page-param type from initialPageParam.)
-export interface UserHistoryProps<T = string | null> {
-  address: string;
-  from: string;
-  to: string;
-  limit: number;
-  pageParams: T;
-  market?: string;
-  batchLimit: number;
-  basedOnFundingAccount?: boolean;
-}
-export interface UserAllHistoryProps {
-  address: string;
-  from: Date;
-  to: Date;
-}
-
 export interface TransactionHistoryProps<T = null> {
   address: string;
   from: string;
@@ -168,24 +106,3 @@ export interface TransactionHistoryProps<T = null> {
   transaction_type: "DEPOSIT" | "WITHDRAW";
 }
 
-export interface OpenOrdersProps {
-  address: string;
-  basedOnFundingAccount?: boolean;
-}
-export interface MarketHistoryProps<T = null> {
-  market: string;
-  from: Date;
-  to: Date;
-  limit: number;
-  pageParams: T;
-}
-export interface LatestTradesPropsForMarket {
-  market: string;
-  limit: number;
-}
-export interface KlineHistoryProps {
-  market: string;
-  from: Date;
-  to: Date;
-  interval: string;
-}

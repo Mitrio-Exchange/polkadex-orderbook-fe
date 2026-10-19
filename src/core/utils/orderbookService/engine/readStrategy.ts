@@ -1,60 +1,31 @@
-import { unknownAsset } from "@orderbook/core/utils/orderbookService/engine/constants";
-import {
-  DEFAULT_BATCH_LIMIT,
-  RECENT_TRADES_LIMIT,
-} from "@orderbook/core/constants";
+import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 
 import {
   FindUserByMainAccountQuery,
-  FindUserByTradeAccountQuery,
   GetAllAssetsQuery,
-  GetAllBalancesByMainAccountQuery,
   GetAllMarketsQuery,
-  GetKlinesByMarketIntervalQuery,
-  GetMarketTickersQuery,
-  Order as APIOrder,
-  Trade as APITrade,
   Transaction as APITransaction,
-  PriceLevel,
-  UserTrade,
 } from "../../../API";
 import * as QUERIES from "../../../graphql/queries";
 
 import { OrderbookReadStrategy } from "./../interfaces";
 import {
   Asset,
-  Kline,
-  UserHistoryProps,
-  Balance,
   Market,
-  Order,
-  Orderbook,
-  Ticker,
-  Trade,
-  PublicTrade,
   Transaction,
-  KlineHistoryProps,
-  OrderStatus,
-  OrderType,
-  BookLevel,
   MaybePaginated,
-  LatestTradesPropsForMarket,
-  OrderSide,
   TransactionHistoryProps,
-  UserAllHistoryProps,
-  OpenOrdersProps,
 } from "./../types";
 import {
   fetchBatchFromEngine,
-  fetchFullListFromEngine,
   sendEngineQuery,
-  toNullableNumber,
-  // Aliased so the ~8 usages below read unchanged: same two-field GraphQL
+  // Aliased so the usages below read unchanged: same two-field GraphQL
   // envelope, declared locally now that Amplify is gone.
   GraphQLResponse as GraphQLResult,
 } from "./helpers";
-import { splitByKnownMarket, describeSkippedMarkets } from "./knownMarkets";
 
+// What the funds and trading-account screens still read from the engine until they move to the
+// venue: its assets and markets, an account's trading keys, and its deposits and withdrawals.
 class EngineReader implements OrderbookReadStrategy {
   ready = false;
   _assetsList: Asset[] = [];
@@ -87,68 +58,6 @@ class EngineReader implements OrderbookReadStrategy {
       };
     });
     return assets || [];
-  }
-
-  public async getBalance(fundingAddress: string): Promise<Balance[]> {
-    // make sure assets are already fetched
-    if (!this.isReady()) {
-      await this.init();
-    }
-    const balancesQueryResult = await sendEngineQuery<
-      GraphQLResult<GetAllBalancesByMainAccountQuery>
-    >({
-      query: QUERIES.getAllBalancesByMainAccount,
-      variables: {
-        main_account: fundingAddress,
-      },
-    });
-    const balances =
-      balancesQueryResult?.data?.getAllBalancesByMainAccount?.items?.map(
-        (item): Balance => {
-          const asset =
-            this._assetsList.find((x) => x.id === item?.a) || unknownAsset;
-          if (!asset) {
-            throw new Error(
-              `[${this.constructor.name}:getBalance] cannot find asset: ${item?.a}`
-            );
-          }
-          return {
-            asset,
-            free: Number(item?.f) || 0,
-            reserved: Number(item?.r) || 0,
-          };
-        }
-      );
-    return balances || [];
-  }
-
-  async getCandles(args: KlineHistoryProps): Promise<Kline[]> {
-    const candlesQueryResult = await sendEngineQuery<
-      GraphQLResult<GetKlinesByMarketIntervalQuery>
-    >({
-      query: QUERIES.getKlinesByMarketInterval,
-      variables: {
-        from: args.from.toISOString(),
-        to: args.to.toISOString(),
-        market: args.market,
-        interval: args.interval,
-      },
-    });
-    const candles =
-      candlesQueryResult?.data?.getKlinesByMarketInterval?.items?.map(
-        (item): Kline => {
-          return {
-            high: Number(item?.h) || 0,
-            low: Number(item?.l) || 0,
-            open: Number(item?.o) || 0,
-            close: Number(item?.c) || 0,
-            baseVolume: Number(item?.vb) || 0,
-            quoteVolume: Number(item?.vq) || 0,
-            timestamp: new Date(item?.t || 0),
-          };
-        }
-      );
-    return candles || [];
   }
 
   async getMarkets(): Promise<Market[]> {
@@ -195,225 +104,6 @@ class EngineReader implements OrderbookReadStrategy {
       });
     });
     return markets || [];
-  }
-
-  async getOpenOrders(args: OpenOrdersProps): Promise<Order[]> {
-    if (!this.isReady()) {
-      await this.init();
-    }
-
-    const queryKey = args.basedOnFundingAccount
-      ? "listOpenOrdersByMainAccount"
-      : "listOpenOrdersByTradeAccount";
-
-    const variables = {
-      [args.basedOnFundingAccount ? "main_account" : "trade_account"]:
-        args.address,
-    };
-
-    const openOrderQueryResult = await fetchFullListFromEngine<APIOrder>(
-      QUERIES[queryKey],
-      variables,
-      queryKey
-    );
-
-    // Drop rows whose market this client cannot resolve, INSTEAD of mapping them.
-    //
-    // mapApiOrderToOrder throws on an unresolvable market id. This used to be a
-    // bare `.map`, so one such row threw out of the map, rejected the whole query
-    // and emptied the order list - while the rows sat in the SpotOrders table.
-    // getOrderHistory and getTrades below already filtered first; open orders was
-    // the one that did not, which is why it was the one that broke.
-    //
-    // A market id can be absent legitimately: a closed (or closed and
-    // re-registered) pair still has orders referencing it, and a pair added since
-    // the market list was cached is unknown until the next refresh.
-    const split = splitByKnownMarket(
-      openOrderQueryResult,
-      this._marketList.map((m) => m.id)
-    );
-
-    // Warn, do not swallow. Silently returning fewer orders than exist is the
-    // same class of bug as this fix - the user must be able to find out why.
-    const skipped = describeSkippedMarkets(split, "getOpenOrders");
-    if (skipped) console.warn(skipped);
-
-    return split.known.map((item) =>
-      this.mapApiOrderToOrder(item, this._marketList)
-    );
-  }
-
-  async getOrderHistory(
-    args: UserHistoryProps
-  ): Promise<MaybePaginated<Order[]>> {
-    if (!this.isReady()) {
-      await this.init();
-    }
-
-    const queryKey = args.basedOnFundingAccount
-      ? "listOrderHistoryByMainAccount"
-      : "listOrderHistoryByTradeAccount";
-
-    const variables = {
-      [args.basedOnFundingAccount ? "main_account" : "trade_account"]:
-        args.address,
-      limit: args.limit,
-      from: args.from.toString(),
-      to: args.to.toString(),
-      nextToken: args.pageParams,
-    };
-
-    const orderHistoryQueryResult = await fetchBatchFromEngine<APIOrder>(
-      QUERIES[queryKey],
-      variables,
-      queryKey,
-      args.batchLimit
-    );
-
-    if (!orderHistoryQueryResult) {
-      return { data: [], nextToken: null };
-    }
-
-    const orderHistory = orderHistoryQueryResult?.response?.map(
-      (item): Order => {
-        return this.mapApiOrderToOrder(item, this._marketList);
-      }
-    );
-    return {
-      data: orderHistory || [],
-      nextToken: orderHistoryQueryResult?.nextToken,
-    };
-  }
-
-  async getOrderbook(market: string): Promise<Orderbook> {
-    const queryResult = await fetchFullListFromEngine<PriceLevel | null>(
-      QUERIES.getOrderbook,
-      {
-        market,
-      },
-      "getOrderbook"
-    );
-    const bids: BookLevel[] = [];
-    const asks: BookLevel[] = [];
-    if (queryResult) {
-      queryResult.forEach((item) => {
-        if (item) {
-          const level: BookLevel = {
-            price: Number(item.p),
-            qty: Number(item.q),
-          };
-          if (item.s === "Bid") {
-            bids.push(level);
-          } else {
-            asks.push(level);
-          }
-        }
-      });
-    }
-    return {
-      bids: bids || [],
-      asks: asks || [],
-    };
-  }
-
-  async getTicker(market: string): Promise<Ticker> {
-    // get tickers for the last 24 hours
-    const to = new Date();
-    // subtract 1 day
-    const from = new Date(new Date().setDate(new Date().getDate() - 1));
-    const tickersQueryResult = await sendEngineQuery<
-      GraphQLResult<GetMarketTickersQuery>
-    >({
-      query: QUERIES.getMarketTickers,
-      variables: { market, from: from.toISOString(), to: to.toISOString() },
-    });
-    const tickerItem = tickersQueryResult?.data?.getMarketTickers?.items;
-    return {
-      market,
-      open: toNullableNumber(tickerItem?.o),
-      close: toNullableNumber(tickerItem?.c),
-      high: toNullableNumber(tickerItem?.h),
-      low: toNullableNumber(tickerItem?.l),
-      baseVolume: toNullableNumber(tickerItem?.vb),
-      quoteVolume: toNullableNumber(tickerItem?.vq),
-      currentPrice: toNullableNumber(tickerItem?.c),
-    };
-  }
-
-  async getTradeHistory(
-    args: UserHistoryProps
-  ): Promise<MaybePaginated<Trade[]>> {
-    if (!this.isReady()) {
-      await this.init();
-    }
-
-    const queryKey = args.basedOnFundingAccount
-      ? "listTradesByMainAccount"
-      : "listTradesByTradeAccount";
-
-    const variables = {
-      [args.basedOnFundingAccount ? "main_account" : "trade_account"]:
-        args.address,
-      limit: args.limit,
-      from: args.from.toString(),
-      to: args.to.toString(),
-      nextToken: args.pageParams,
-    };
-
-    const queryResult = await fetchBatchFromEngine<UserTrade>(
-      QUERIES[queryKey],
-      variables,
-      queryKey,
-      args.batchLimit
-    );
-    if (!queryResult) {
-      return { data: [], nextToken: null };
-    }
-    const trades = queryResult.response.map((item: UserTrade): Trade => {
-      const market = this._marketList.find((x) => x.id === item?.m);
-      if (!market) {
-        throw new Error(
-          `[${this.constructor.name}:getTradeHistory] cannot find market`
-        );
-      }
-      return {
-        market,
-        price: Number(item.p) || 0,
-        qty: Number(item.q) || 0,
-        isReverted: item?.isReverted || false,
-        timestamp: new Date(Number(item?.t) || 0),
-        tradeId: item?.trade_id || "",
-        fee: 0,
-        side: item.s as OrderSide,
-        quote_qty: String(Number(item.p) * Number(item.q)),
-      };
-    });
-    return { data: trades, nextToken: queryResult.nextToken };
-  }
-
-  async getLatestTradesForMarket(
-    args: LatestTradesPropsForMarket
-  ): Promise<PublicTrade[]> {
-    const queryResult = await fetchBatchFromEngine<APITrade>(
-      QUERIES.listRecentTrades,
-      {
-        m: args.market,
-        limit: args.limit,
-      },
-      "listRecentTrades",
-      RECENT_TRADES_LIMIT
-    );
-    if (!queryResult) {
-      return [];
-    }
-    return queryResult.response.map((item: APITrade): PublicTrade => {
-      return {
-        price: Number(item?.p) || 0,
-        qty: Number(item?.q) || 0,
-        isReverted: item?.isReverted || false,
-        timestamp: new Date(Number(item?.t) || 0),
-      };
-    });
   }
 
   async getTradingAddresses(fundingAddress: string): Promise<string[]> {
@@ -474,111 +164,6 @@ class EngineReader implements OrderbookReadStrategy {
     return { data: transactions, nextToken: queryResult.nextToken };
   }
 
-  async getFundingAddress(
-    tradeAddress: string
-  ): Promise<string | null | undefined> {
-    const queryResult = await sendEngineQuery<
-      GraphQLResult<FindUserByTradeAccountQuery>
-    >({
-      query: QUERIES.findUserByTradeAccount,
-      variables: {
-        trade_account: tradeAddress,
-      },
-    });
-    return queryResult?.data?.findUserByTradeAccount?.items?.[0]?.main;
-  }
-
-  // For export purpose only
-  async getAllOrderHistory(args: UserAllHistoryProps): Promise<Order[]> {
-    if (!this.isReady()) {
-      await this.init();
-    }
-    const orderHistoryQueryResult = await fetchFullListFromEngine<APIOrder>(
-      QUERIES.listOrderHistoryByMainAccount,
-      {
-        main_account: args.address,
-        from: args.from.toString(),
-        to: args.to.toString(),
-      },
-      "listOrderHistoryByMainAccount"
-    );
-    if (!orderHistoryQueryResult) {
-      return [];
-    }
-    const orderHistory = orderHistoryQueryResult
-      ?.filter((item) => this._marketList.find((x) => x.id === item?.m))
-      ?.map((item): Order => {
-        return this.mapApiOrderToOrder(item, this._marketList);
-      });
-    return orderHistory || [];
-  }
-
-  // For export purpose only
-  async getAllTradeHistory(args: UserAllHistoryProps): Promise<Trade[]> {
-    if (!this.isReady()) {
-      await this.init();
-    }
-    const queryResult = await fetchFullListFromEngine<UserTrade>(
-      QUERIES.listTradesByMainAccount,
-      {
-        main_account: args.address,
-        from: args.from.toString(),
-        to: args.to.toString(),
-      },
-      "listTradesByMainAccount"
-    );
-    if (!queryResult) {
-      return [];
-    }
-    const trades = queryResult
-      ?.filter((item) => this._marketList.find((x) => x.id === item?.m))
-      ?.map((item: UserTrade): Trade => {
-        const market = this._marketList.find((x) => x.id === item?.m);
-        if (!market) {
-          throw new Error(
-            `[${this.constructor.name}:getTradeHistory] cannot find market`
-          );
-        }
-        return {
-          market,
-          price: Number(item.p) || 0,
-          qty: Number(item.q) || 0,
-          isReverted: item?.isReverted || false,
-          timestamp: new Date(Number(item?.t) || 0),
-          tradeId: item?.trade_id || "",
-          fee: 0,
-          side: item.s as OrderSide,
-          quote_qty: String(Number(item.p) * Number(item.q)),
-        };
-      });
-    return trades || [];
-  }
-
-  private mapApiOrderToOrder(item: APIOrder, marketList: Market[]): Order {
-    const market = marketList.find((x) => x.id === item?.m);
-    if (!market) {
-      throw new Error(
-        `[${this.constructor.name}:getOpenOrders] cannot find market`
-      );
-    }
-    const marketBuyHistory =
-      item.st !== "OPEN" && item.ot === "MARKET" && item.s === "Bid";
-    return {
-      market,
-      tradeAddress: item?.u || "",
-      orderId: item?.id || "",
-      price: Number(item?.p) || 0,
-      averagePrice: Number(item?.afp) || 0,
-      type: (item?.ot as OrderType) || "LIMIT",
-      status: (item?.st as OrderStatus) || "CLOSED",
-      isReverted: item?.isReverted || false,
-      fee: Number(item?.fee) || 0,
-      timestamp: new Date(Number(item?.t) || 0),
-      side: item.s as OrderSide,
-      filledQuantity: String(item.fq),
-      quantity: marketBuyHistory ? item.qoq : item.q,
-    };
-  }
 }
 
 export const engineReader = new EngineReader();

@@ -43,32 +43,6 @@ export const LOCAL_STORAGE_ID = {
   DEFAULT_DISCLAIMER: "default_disclaimer",
 };
 
-export const USER_EVENTS = {
-  // Trade address update for the user
-  // send to main address
-  AddProxy: "AddProxy",
-  RemoveProxy: "RemoveProxy",
-  // Register address update for the user
-  // send to main address
-  RegisterAccount: "RegisterAccount",
-  // Order update for the user
-  // send to trade address
-  Order: "Order",
-  // Deposit and withdrawal update for the user
-  // send to main address
-  SetTransaction: "SetTransaction",
-  // balance update for the user
-  // send to main address
-  SetBalance: "SetBalance",
-  // Trade update for the user
-  // send to trade address
-  TradeFormat: "TradeFormat",
-  // Errors from server
-  error: "error",
-};
-
-export type UserEvents = keyof typeof USER_EVENTS;
-
 export const ErrorMessages = (existential = "0", minAmount = "0") => ({
   OCEX_ALREADY_REGISTERED: "ocex.MainAccountAlreadyRegistered: ",
 
@@ -103,7 +77,6 @@ export const TradingView = {
 };
 
 export const SUBSCAN_PER_PAGE_LIMIT = 10;
-export const TRADE_HISTORY_PER_PAGE_LIMIT = 25;
 export const RECENT_TRADES_LIMIT = 30;
 export const DEFAULT_BATCH_LIMIT = 15;
 
@@ -133,4 +106,3 @@ export const EVM_TOKENS = ["GLMR"];
 export const MINIMUM_PDEX_REQUIRED = 1;
 export const ESTIMATED_FEE = 0.02;
 
-export const SS58_DEFAULT_FORMAT = 42;

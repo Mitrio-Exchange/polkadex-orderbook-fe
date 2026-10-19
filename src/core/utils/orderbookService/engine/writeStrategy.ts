@@ -8,11 +8,7 @@ import { ISubmittableResult } from "@polkadot/types/types";
 import { SubmittableExtrinsic } from "@polkadot/api/types";
 import { signAndSendExtrinsic } from "@orderbook/core/helpers";
 
-import {
-  Cancel_allMutation,
-  Place_orderMutation,
-  WithdrawMutation,
-} from "../../../API";
+import { WithdrawMutation } from "../../../API";
 import * as mutation from "../../../graphql/mutations";
 
 // GraphQLResponse aliased to GraphQLResult so the usages below read unchanged;
@@ -28,7 +24,6 @@ import {
   ClaimWithdrawArgs,
   CreateProxyAcccountArgs,
   DepositArgs,
-  ExecuteArgs,
   OrderbookOperationStrategy,
   RemoveAccountArgs,
   TransferArgs,
@@ -42,81 +37,6 @@ class EngineOperations implements OrderbookOperationStrategy {
 
   isReady(): boolean {
     return true;
-  }
-
-  async cancelOrder(data: ExecuteArgs): Promise<void> {
-    try {
-      // INFO: Temporary fix => It's actually a backend issue
-      const result = await sendEngineQuery<GraphQLResult<any>>({
-        query: mutation.place_order,
-        variables: { input: { payload: data.payload } },
-        token: data.token,
-      });
-      // The reply is an opaque string. The retired Lambda backend put a JSON
-      // envelope in it; the Rust backend returns a bare identifier, so the old
-      // `JSON.parse(result.data.place_order)` threw "Unexpected non-whitespace
-      // character after JSON at position 1" on a value like 0xabc123 - AFTER the
-      // engine had already accepted and matched the order. Both shapes are
-      // accepted now; see userActionResponse.test.ts.
-      const outcome = interpretUserActionResponse(
-        result?.data?.place_order,
-        result?.errors
-      );
-      if (!outcome.ok)
-        throw new Error(
-          outcome.message ??
-            "Cancel order failed: No valid response from server"
-        );
-    } catch (error) {
-      // RETHROW UNCONDITIONALLY.
-      //
-      // This block used to rethrow only when `(error as GraphQLResult).errors`
-      // was a non-empty array. A plain Error has no `.errors`, so the strategy's
-      // OWN failures - `throw new Error(resp.body)` when the engine reports
-      // is_success: false, and the "No valid response from server" throw above -
-      // fell through and were discarded. The async method then resolved, React
-      // Query ran onSuccess, and the UI announced "Order Placed" for an order
-      // that did not exist.
-      throw new Error(describeWriteError(error));
-    }
-  }
-
-  async placeOrder(data: ExecuteArgs): Promise<void> {
-    try {
-      const result = await sendEngineQuery<
-        GraphQLResult<Place_orderMutation>
-      >({
-        query: mutation.place_order,
-        variables: { input: { payload: data.payload } },
-        token: data.token,
-      });
-
-      // The reply is an opaque string. The retired Lambda backend put a JSON
-      // envelope in it; the Rust backend returns a bare identifier, so the old
-      // `JSON.parse(result.data.place_order)` threw "Unexpected non-whitespace
-      // character after JSON at position 1" on a value like 0xabc123 - AFTER the
-      // engine had already accepted and matched the order. Both shapes are
-      // accepted now; see userActionResponse.test.ts.
-      const outcome = interpretUserActionResponse(
-        result?.data?.place_order,
-        result?.errors
-      );
-      if (!outcome.ok)
-        throw new Error(
-          outcome.message ?? "Place order failed: No valid response from server"
-        );
-    } catch (error) {
-      // RETHROW UNCONDITIONALLY.
-      //
-      // This block used to rethrow only when `(error as GraphQLResult).errors`
-      // was a non-empty array. A plain Error has no `.errors`, so the strategy's
-      // OWN failures - `throw new Error(resp.body)` when the engine reports
-      // is_success: false, and the "No valid response from server" throw above -
-      // fell through and were discarded. The async method then resolved, React
-      // Query ran onSuccess, and the UI announced "Order Placed" for an order
-      // that did not exist.
-      throw new Error(describeWriteError(error));
-    }
   }
 
   async withdraw(data: WithdrawArgs): Promise<void> {
@@ -140,43 +60,6 @@ class EngineOperations implements OrderbookOperationStrategy {
       if (!outcome.ok)
         throw new Error(
           outcome.message ?? "withdraw failed: No valid response from server"
-        );
-    } catch (error) {
-      // RETHROW UNCONDITIONALLY.
-      //
-      // This block used to rethrow only when `(error as GraphQLResult).errors`
-      // was a non-empty array. A plain Error has no `.errors`, so the strategy's
-      // OWN failures - `throw new Error(resp.body)` when the engine reports
-      // is_success: false, and the "No valid response from server" throw above -
-      // fell through and were discarded. The async method then resolved, React
-      // Query ran onSuccess, and the UI announced "Order Placed" for an order
-      // that did not exist.
-      throw new Error(describeWriteError(error));
-    }
-  }
-
-  async cancelAll({ payload, token }: ExecuteArgs): Promise<void> {
-    try {
-      const result = await sendEngineQuery<
-        GraphQLResult<Cancel_allMutation>
-      >({
-        query: mutation.cancel_all,
-        variables: { input: { payload } },
-        token,
-      });
-      // The reply is an opaque string. The retired Lambda backend put a JSON
-      // envelope in it; the Rust backend returns a bare identifier, so the old
-      // `JSON.parse(result.data.cancel_all)` threw "Unexpected non-whitespace
-      // character after JSON at position 1" on a value like 0xabc123 - AFTER the
-      // engine had already accepted and matched the order. Both shapes are
-      // accepted now; see userActionResponse.test.ts.
-      const outcome = interpretUserActionResponse(
-        result?.data?.cancel_all,
-        result?.errors
-      );
-      if (!outcome.ok)
-        throw new Error(
-          outcome.message ?? "cancelAll failed: No valid response from server"
         );
     } catch (error) {
       // RETHROW UNCONDITIONALLY.
