@@ -52,6 +52,8 @@ const venue = {
   calls: {
     register: vi.fn(async () => extrinsic("register")),
     addProxy: vi.fn(async (proxy: string) => extrinsic(`addProxy:${proxy}`)),
+    // The testnet's runtime has no utility.batchAll.
+    batch: vi.fn(async (_calls: { name: string }[]): Promise<ReturnType<typeof extrinsic> | null> => null),
     removeProxy: vi.fn(async (proxy: string) => extrinsic(`removeProxy:${proxy}`)),
     deposit: vi.fn(async (asset: string, units: bigint) => extrinsic(`deposit:${asset}:${units}`)),
   },
@@ -174,11 +176,22 @@ describe("trading accounts on the settlement pallet", () => {
   it("registers an unregistered account first, then adds the key, keeps it and selects it", async () => {
     const { result } = renderHook(() => useAddProxyAccount(hooks()), { wrapper });
     await act(() => result.current.mutateAsync({ mnemonic: MNEMONIC, name: "Trading account", password: "", selectedWallet: funding as never }));
+    // No batch call on this runtime: two signatures.
+    expect(venue.calls.batch).toHaveBeenCalledOnce();
     expect(sent).toEqual(["register", "addProxy:5NewKey"]);
     expect(signedBy).toEqual(["5Main", "5Main"]);
     expect(wallet.addFromMnemonic).toHaveBeenCalledWith(MNEMONIC, "Trading account", "");
     expect(profile.onUserSelectTradingAddress).toHaveBeenCalledWith({ tradeAddress: "5NewKey", isNew: true });
     expect(stale(QUERY_KEYS.proxyAccounts(["5Main"]))).toBe(true);
+  });
+
+  it("registers and adds the key in one signature where the runtime has utility.batchAll", async () => {
+    venue.calls.batch.mockImplementationOnce(async (calls) => extrinsic(`batch:${calls.map((c) => c.name).join("+")}`));
+    const { result } = renderHook(() => useAddProxyAccount(hooks()), { wrapper });
+    await act(() => result.current.mutateAsync({ mnemonic: MNEMONIC, name: "Trading account", password: "", selectedWallet: funding as never }));
+    expect(sent).toEqual(["batch:register+addProxy:5NewKey"]);
+    expect(signedBy).toEqual(["5Main"]);
+    expect(profile.onUserSelectTradingAddress).toHaveBeenCalledWith({ tradeAddress: "5NewKey", isNew: true });
   });
 
   it("only adds the key for an account already registered, and keeps no key the chain refused", async () => {

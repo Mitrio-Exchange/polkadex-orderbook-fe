@@ -237,8 +237,9 @@ balances and book messages, a bulk cancel's too (pallet spec §18.14 ruling 67).
 
 ### 8.5 Funds and trading accounts
 - A trading account: `register` the first time, then `add_proxy`, both signed
-  by the funding wallet (two signatures: the runtime has no batch call);
-  `remove_proxy` to revoke it.
+  by the funding wallet: in one `utility.batchAll` where the runtime has it,
+  as two signatures where it does not (the testnet's runtime has no Utility
+  pallet), and the onboarding copy says which. `remove_proxy` to revoke it.
 - A deposit: the pallet's `deposit`, in the asset's smallest units, credited by
   the venue at finality. The venue keeps no deposit history; the deposits list
   shows what the pallet's deposit log holds, since the last snapshot.

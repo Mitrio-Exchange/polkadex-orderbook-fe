@@ -5,6 +5,7 @@ import {
   type TourFacts,
   currentStep,
   isStepComplete,
+  tourCopy,
   tourProgress,
   tourVisibility,
 } from "./tour";
@@ -148,9 +149,14 @@ describe("copy", () => {
     // not appear on connect, which is the one step that DOES ask for a
     // signature.
     expect(TOUR_COPY.trade.body).toContain("no wallet pop-up");
-    // The settlement pallet registers an account and adds its trading key in two calls, and the
-    // chain has no batch call, so a first setup is two signatures, and the copy says so.
-    expect(TOUR_COPY.connect.body).toContain("twice the first time");
-    expect(TOUR_COPY.connect.body).not.toMatch(/one signature/i);
+    // The settlement pallet registers an account and adds its trading key in two calls: one
+    // transaction where the runtime batches calls, two the first time where it does not.
+    expect(tourCopy("connect", false).body).toContain("twice the first time");
+    expect(tourCopy("connect", false).body).not.toMatch(/one transaction/i);
+    expect(tourCopy("connect", true).body).toContain("once, in one transaction that registers you and adds the account");
+    expect(tourCopy("connect", true).body).not.toMatch(/twice/i);
+    // The default is the runtime without a batch call, and the other steps do not depend on it.
+    expect(TOUR_COPY.connect).toEqual(tourCopy("connect", false));
+    for (const step of ["fund", "trade"] as const) expect(tourCopy(step, true)).toEqual(TOUR_COPY[step]);
   });
 });

@@ -136,10 +136,25 @@ export type TourCopy = {
   secondary: string;
 };
 
+/**
+ * What the wallet signs to set up a trading account. The settlement pallet
+ * registers an account and adds its trading key in two calls: one transaction
+ * where the runtime batches calls (utility.batchAll), two the first time where
+ * it does not.
+ */
+export const setupSignatures = (batched: boolean): string =>
+  batched
+    ? "once, in one transaction that registers you and adds the account"
+    : "twice the first time, once to register you and once to add the account";
+
+const connectBody = (batched: boolean): string =>
+  `Your wallet signs to set up your trading account: ${setupSignatures(batched)}. After that, orders don't ask your wallet for a signature at all.`;
+
 export const TOUR_COPY: Record<TourStep, TourCopy> = {
   connect: {
     title: "Connect a wallet to begin",
-    body: "Your wallet signs to set up your trading account: twice the first time, once to register you and once to add the account. After that, orders don't ask your wallet for a signature at all.",
+    // Without a batch call, as on the venue's testnet; `tourCopy` gives the runtime's own.
+    body: connectBody(false),
     action: "Connect wallet",
     secondary: "Look around first",
   },
@@ -156,6 +171,10 @@ export const TOUR_COPY: Record<TourStep, TourCopy> = {
     secondary: "Look around first",
   },
 };
+
+/** A step's copy for this runtime: the connect step says how many signatures it takes. */
+export const tourCopy = (step: TourStep, batched: boolean): TourCopy =>
+  step === "connect" ? { ...TOUR_COPY.connect, body: connectBody(batched) } : TOUR_COPY[step];
 
 /**
  * Progress for a "step 2 of 3" indicator.

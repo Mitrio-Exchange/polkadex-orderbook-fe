@@ -40,8 +40,9 @@ interface UseAddProxyAccount extends MutateHookProps {
 }
 
 // A new trading key, made in this browser and added on chain by the funding wallet: the settlement
-// pallet's `register` the first time, then `add_proxy` (pallet README). This chain has no batch
-// call, so a first key is two signatures. The key is kept only once the chain has it.
+// pallet's `register` the first time, then `add_proxy` (pallet README), in one signature where the
+// runtime has utility.batchAll and in two where it does not. The key is kept only once the chain
+// has it.
 export function useAddProxyAccount({
   onSetTempMnemonic,
   onSuccess,
@@ -74,9 +75,13 @@ export function useAddProxyAccount({
       };
 
       const proxy = getAddressFromMnemonic(mnemonic);
-      if (!(await venue.registered(selectedWallet.address)))
-        await send(await venue.calls.register());
-      await send(await venue.calls.addProxy(proxy));
+      const add = await venue.calls.addProxy(proxy);
+      if (await venue.registered(selectedWallet.address)) await send(add);
+      else {
+        const register = await venue.calls.register();
+        const both = await venue.calls.batch([register, add]);
+        for (const call of both ? [both] : [register, add]) await send(call);
+      }
 
       const { pair } = wallet.addFromMnemonic(mnemonic, name, password);
       if (importType === "GDrive" && googleDriveStore) {

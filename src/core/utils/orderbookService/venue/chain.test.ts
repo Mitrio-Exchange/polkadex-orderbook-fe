@@ -89,7 +89,7 @@ vi.mock("@polkadot/api", () => ({
   WsProvider: vi.fn(),
 }));
 
-const { assetArg, chainConnection, chainReader, inFormatOf, palletKey } = await import("./chain");
+const { assetArg, batches, chainConnection, chainReader, existentialDeposit, inFormatOf, palletKey } = await import("./chain");
 
 const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
 const BOB = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
@@ -234,6 +234,31 @@ describe("the calls the funding wallet signs", () => {
       call: "claimWithdrawal",
       args: [2, "0xleaf", ["0xa", "0xb"]],
     });
+  });
+
+  it("batches calls into one only where the runtime has utility.batchAll", async () => {
+    const { calls } = reader();
+    const pair = [await calls.register(), await calls.addProxy(BOB)];
+    // The testnet's runtime has no Utility pallet.
+    expect(batches(api as never)).toBe(false);
+    expect(await calls.batch(pair)).toBeNull();
+    Object.assign(api.tx, { utility: { batchAll: tx("batchAll") } });
+    try {
+      expect(batches(api as never)).toBe(true);
+      expect(await calls.batch(pair)).toEqual({ call: "batchAll", args: [pair] });
+    } finally {
+      delete (api.tx as { utility?: unknown }).utility;
+    }
+    expect(batches(undefined)).toBe(false);
+  });
+});
+
+describe("the existential deposit", () => {
+  it("is the chain's constant in whole native tokens, and unknown before the metadata is in", () => {
+    const withConstant = { consts: { balances: { existentialDeposit: text(1_000_000_000) } } };
+    expect(existentialDeposit(withConstant as never, 12)).toBe(0.001);
+    expect(existentialDeposit({ consts: {} } as never, 12)).toBeNull();
+    expect(existentialDeposit(undefined, 12)).toBeNull();
   });
 });
 

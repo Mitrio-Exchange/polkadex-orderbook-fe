@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
+import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
+import { batches } from "@orderbook/core/utils/orderbookService/venue/chain";
 
 import { Card, Button } from "@/ui";
-import { TOUR_COPY, type TourFacts, tourProgress, tourVisibility } from "@/lib/onboarding/tour";
+import { tourCopy, type TourFacts, tourProgress, tourVisibility } from "@/lib/onboarding/tour";
 import { loadPreferences, savePreferences } from "@/lib/onboarding/tourStorage";
 import { WALLET } from "@/lib/routes/wallet";
 
@@ -42,6 +44,8 @@ export function TourCard({
   onDismissed?: () => void;
 }) {
   const { onToogleConnectExtension } = useSettingsProvider();
+  // Whether this runtime batches calls decides how many signatures the connect step names.
+  const { api } = useNativeApi();
   const [prefs, setPrefs] = useState(() => loadPreferences());
   const [saveFailed, setSaveFailed] = useState(false);
 
@@ -64,7 +68,7 @@ export function TourCard({
   const visibility = tourVisibility(facts, prefs);
   if (!visibility.visible) return null;
 
-  const copy = TOUR_COPY[visibility.step];
+  const copy = tourCopy(visibility.step, batches(api));
   const { completed, total } = tourProgress(facts);
 
   // Connect is a MODAL, not a route - it is triggered the same way the header

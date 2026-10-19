@@ -47,6 +47,7 @@ export type ChainReader = {
 export type ChainCalls = {
   register: () => Promise<Extrinsic>;
   addProxy: (proxy: string) => Promise<Extrinsic>;
+  batch: (calls: Extrinsic[]) => Promise<Extrinsic | null>;
   removeProxy: (proxy: string) => Promise<Extrinsic>;
   deposit: (asset: string, units: bigint) => Promise<Extrinsic>;
   claimWithdrawal: (snapshotId: number, withdrawal: string, proof: string[]) => Promise<Extrinsic>;
@@ -104,6 +105,9 @@ export const chainConnection = (rpcUrl: string): ApiPromise => {
   }
   return api;
 };
+
+// Whether the runtime has utility.batchAll, so several calls take one signature, all or none.
+export const batches = (api: ApiPromise | undefined): boolean => typeof api?.tx.utility?.batchAll === "function";
 
 // pallet_balances' ExistentialDeposit, what an account must keep to stay open, in whole native
 // tokens; null until the connection has the chain's metadata.
@@ -233,6 +237,12 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
     register: () => call("register"),
     // An unscoped key: the venue's widest scope (pallet spec §18.11).
     addProxy: (proxy) => call("addProxy", proxy, null),
+    // One extrinsic for the calls where the runtime batches them, else null: each is then sent alone.
+    batch: (list) =>
+      timed(
+        ready().then((api) => (batches(api) ? api.tx.utility.batchAll(list) : null)),
+        "for a batch"
+      ),
     removeProxy: (proxy) => call("removeProxy", proxy),
     deposit: (asset, units) => call("deposit", assetArg(asset), units.toString()),
     // api.md §7: the leaf's SCALE goes into the call as it stands, with its proof bottom up.

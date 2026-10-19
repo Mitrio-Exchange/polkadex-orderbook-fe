@@ -2,7 +2,11 @@ import { useMemo, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
+import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
+import { batches } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { listExtensions } from "@/lib/connect/extensionList";
+import { setupSignatures } from "@/lib/onboarding/tour";
+import { venueNative } from "@/config/venue";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useNavigate } from "react-router-dom";
@@ -48,6 +52,8 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const [seedInput, setSeedInput] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // How many signatures a first trading account takes on this runtime.
+  const { api } = useNativeApi();
   const { extensionsStatus } = useExtensions() as { extensionsStatus: Record<string, string> };
   const { extensionAccounts } = useExtensionAccounts() as { extensionAccounts: any[] };
   const {
@@ -339,9 +345,9 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             and then showing them a signature request is how a legitimate
             prompt gets mistaken for a malicious one.
           */}
-          Confirm the transaction in your wallet. This registers your trading key
-          on chain so you can trade without approving every order. It costs a
-          small network fee in PDEX.
+          Confirm in your wallet: it signs {setupSignatures(batches(api))}. This
+          registers your trading key on chain so you can trade without approving
+          every order. It costs a small network fee in {venueNative?.symbol}.
         </p>
       </div>
     );
