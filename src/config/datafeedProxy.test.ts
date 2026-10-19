@@ -1,7 +1,15 @@
 import { describe, it, expect } from "vitest";
 
-import { buildDefines, buildRuntimeConfig } from "./envKeys";
-import { datafeedProxy, faucetProxy, devProxies, DATAFEED_PATH, FAUCET_PATH } from "./datafeedProxy";
+import { buildDefines, buildRuntimeConfig, findUnknownKeys } from "./envKeys";
+import {
+  datafeedProxy,
+  faucetProxy,
+  devProxies,
+  venueGatewayProxy,
+  DATAFEED_PATH,
+  FAUCET_PATH,
+  VENUE_PATH,
+} from "./datafeedProxy";
 
 /*
  * The first test here is the one this file exists for. Everything else is
@@ -60,9 +68,9 @@ describe("datafeedProxy", () => {
 
   it("strips its own prefix so the gateway sees its real path", () => {
     const p = datafeedProxy(env)!;
-    expect(p.rewrite(`${DATAFEED_PATH}/gateway/history?symbol=WETH`)).toBe("/gateway/history?symbol=WETH");
+    expect(p.rewrite?.(`${DATAFEED_PATH}/gateway/history?symbol=WETH`)).toBe("/gateway/history?symbol=WETH");
     // Only a leading match: a path merely containing the word is untouched.
-    expect(p.rewrite("/x/datafeed/y")).toBe("/x/datafeed/y");
+    expect(p.rewrite?.("/x/datafeed/y")).toBe("/x/datafeed/y");
   });
 
   it("is absent when no gateway is configured, so dev fails as 'no chart' not as a proxy error", () => {
@@ -90,12 +98,29 @@ describe("the faucet key stays on the server too", () => {
 
   it("goes to the dev proxy as X-API-Key instead", () => {
     expect(faucetProxy(fenv)?.headers).toEqual({ "X-API-Key": KEY });
-    expect(faucetProxy(fenv)?.rewrite(`${FAUCET_PATH}/api/drip`)).toBe("/api/drip");
+    expect(faucetProxy(fenv)?.rewrite?.(`${FAUCET_PATH}/api/drip`)).toBe("/api/drip");
   });
 
   it("finds the key under OFE's spelling as well", () => {
     const p = faucetProxy({ FAUCET_URL: "https://faucet.example", NEXT_PUBLIC_FAUCET_API_KEY: KEY });
     expect(p?.headers?.["X-API-Key"]).toBe(KEY);
+  });
+});
+
+describe("the venue's gateway on the page's own origin (venue api.md §1)", () => {
+  const venv = { VENUE_GATEWAY_UPSTREAM: "http://127.0.0.1:8081/" };
+
+  it("forwards /v1, WebSocket upgrades included, to the upstream with the path as it is", () => {
+    expect(venueGatewayProxy(venv)).toEqual({ target: "http://127.0.0.1:8081", changeOrigin: true, ws: true });
+    expect(devProxies(venv)).toEqual({ [VENUE_PATH]: venueGatewayProxy(venv) });
+    expect(VENUE_PATH).toBe("/v1");
+  });
+
+  it("is absent without an upstream, and is a setting of the Node process only", () => {
+    expect(venueGatewayProxy({})).toBeNull();
+    // Not declared, so never injected into the bundle.
+    expect(findUnknownKeys(venv)).toEqual(["VENUE_GATEWAY_UPSTREAM"]);
+    expect(JSON.stringify(buildDefines(venv))).not.toContain("8081");
   });
 });
 
@@ -110,8 +135,8 @@ describe("devProxies", () => {
     expect(devProxies({})).toBeUndefined();
   });
 
-  it("uses two paths that cannot collide with each other or an app route", () => {
-    expect(DATAFEED_PATH).not.toBe(FAUCET_PATH);
+  it("uses paths that cannot collide with each other or an app route", () => {
+    expect(new Set([DATAFEED_PATH, FAUCET_PATH, VENUE_PATH]).size).toBe(3);
     expect(FAUCET_PATH).toBe("/faucet-api");
   });
 });

@@ -259,8 +259,12 @@ balances and book messages, a bulk cancel's too (pallet spec §18.14 ruling 67).
 ### 8.6 Settings
 The eight VENUE_* keys (src/config/envKeys.ts) name the gateway, its WebSocket,
 the chain's RPC, the genesis hash, the venue id, the pallet and the native
-token's symbol and decimals; `src/venue/config.ts` checks them once and names
-any that is missing.
+token's symbol and decimals. The five without a default are required: a build
+without one stops and names it, and `src/venue/config.ts` names one that is
+malformed. The gateway answers another origin only when `gateway.cors_origins`
+lists it, so a page reaches it on its own: `VENUE_GATEWAY_URL=/`, with /v1 and
+its WebSocket upgrades forwarded to `VENUE_GATEWAY_UPSTREAM` by the dev and
+preview servers (nginx in production). The chain's node is reached directly.
 
 ### 8.7 Hazards learned on the testnet
 - A browser cannot read why an upgrade was refused; a stream that ends before

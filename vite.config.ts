@@ -93,8 +93,9 @@ export default defineConfig(({ mode }) => {
     console.info(`[env] ${unknown.length} key(s) present but not injected: ${unknown.join(", ")}`);
   }
 
-  // Same-origin routes for the chart's datafeed and the faucet. Their secrets
-  // are read inside src/config/datafeedProxy.ts and handed to the dev server, a
+  // Same-origin routes for the chart's datafeed, the faucet and the venue's
+  // gateway (/v1, WebSocket upgrades included). Their secrets and upstreams are
+  // read inside src/config/datafeedProxy.ts and handed to the dev server, a
   // Node process - never to `define`, so they cannot reach the bundle.
   // Production does the same in nginx.
   const proxy = devProxies(env);

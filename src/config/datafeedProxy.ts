@@ -25,17 +25,23 @@ import { resolveEnvValue, type EnvSource } from "./envKeys";
  * preflight, which OFE's custom headers forced on every call - half the
  * requests against a datafeed capped at 100,000 a month for everyone.
  *
+ * The venue's gateway is forwarded the same way for another reason, its CORS
+ * rule: see `venueGatewayProxy` below.
+ *
  * Import-free apart from envKeys, so vite.config.ts and the tests can use it.
  */
 
 export const DATAFEED_PATH = "/datafeed";
 export const FAUCET_PATH = "/faucet-api";
+// venue api.md §3: the gateway's routes, WebSocket streams included, are all under /v1.
+export const VENUE_PATH = "/v1";
 
 export type DevProxy = {
   target: string;
   changeOrigin: true;
-  rewrite: (path: string) => string;
+  rewrite?: (path: string) => string;
   headers?: Record<string, string>;
+  ws?: true;
 };
 
 /**
@@ -73,6 +79,21 @@ export const datafeedProxy = (env: EnvSource): DevProxy | null =>
 export const faucetProxy = (env: EnvSource): DevProxy | null =>
   proxyFor(env, FAUCET_PATH, "FAUCET_URL", "FAUCET_API_KEY", "X-API-Key");
 
+/**
+ * The venue's gateway on the page's own origin, for VENUE_GATEWAY_URL=/.
+ *
+ * venue api.md §1: the gateway answers a page on another origin only when its
+ * `gateway.cors_origins` lists it (pallet spec §18.14 ruling 68; empty by
+ * default), so the dev and preview servers forward /v1 to
+ * VENUE_GATEWAY_UPSTREAM, WebSocket upgrades included, as nginx does in
+ * production. No rewrite: the routes are under /v1 on both sides. The key is
+ * read here, by the Node process, and is not in the env allowlist.
+ */
+export const venueGatewayProxy = (env: EnvSource): DevProxy | null => {
+  const target = resolveEnvValue(env, { name: "VENUE_GATEWAY_UPSTREAM", fallback: "" });
+  return target ? { target: target.replace(/\/+$/, ""), changeOrigin: true, ws: true } : null;
+};
+
 /** Every dev/preview proxy route this app needs, keyed by path. */
 export const devProxies = (env: EnvSource): Record<string, DevProxy> | undefined => {
   const out: Record<string, DevProxy> = {};
@@ -80,6 +101,8 @@ export const devProxies = (env: EnvSource): Record<string, DevProxy> | undefined
   if (feed) out[DATAFEED_PATH] = feed;
   const faucet = faucetProxy(env);
   if (faucet) out[FAUCET_PATH] = faucet;
+  const venue = venueGatewayProxy(env);
+  if (venue) out[VENUE_PATH] = venue;
   return Object.keys(out).length ? out : undefined;
 };
 

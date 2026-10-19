@@ -139,8 +139,10 @@ export const APP_ENV_KEYS: EnvKey[] = [
   {
     name: "VENUE_GATEWAY_URL",
     note:
-      "The venue gateway's HTTP base, without /v1. It sends no CORS headers, so a browser " +
-      "reaches it through a same-origin proxy, and this may be that proxy's path.",
+      "The venue gateway's HTTP base, without /v1. It answers a page on another origin only " +
+      "when its gateway.cors_origins lists it, so a browser usually reaches it on its own " +
+      "origin: \"/\" here, with /v1 forwarded to VENUE_GATEWAY_UPSTREAM by the dev and preview " +
+      "servers (src/config/datafeedProxy.ts) or by nginx. A path is taken on the page's origin.",
   },
   {
     name: "VENUE_GATEWAY_WS_URL",

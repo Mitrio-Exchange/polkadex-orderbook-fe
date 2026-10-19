@@ -33,9 +33,13 @@ export type VenueConfigResult = { ok: true; config: VenueConfig } | { ok: false;
 
 const unslash = (url: string) => url.replace(/\/+$/, "");
 
-// http(s) becomes ws(s), and a path is taken on the page's own origin (api.md §1, §12).
+// A path is taken on the page's own origin (api.md §1, §12): "/" is this site itself.
+const onSite = (url: string, origin?: string): string =>
+  url.startsWith("/") && origin ? `${unslash(origin)}${url}` : url;
+
+// http(s) becomes ws(s), on the page's own origin for a path.
 const socket = (url: string, origin?: string): string | null => {
-  const absolute = url.startsWith("/") ? (origin ? `${unslash(origin)}${url}` : "") : url;
+  const absolute = url.startsWith("/") ? (origin ? onSite(url, origin) : "") : url;
   const ws = unslash(absolute.replace(/^http(s?):\/\//, "ws$1://"));
   return /^wss?:\/\/[^\s/]+/.test(ws) ? ws : null;
 };
@@ -54,7 +58,7 @@ export const resolveVenueConfig = (env: VenueEnv, origin?: string): VenueConfigR
   // api.md §1: the gateway speaks plain HTTP behind a proxy, so a path on this site is a gateway too.
   const gatewayUrl = check(
     "VENUE_GATEWAY_URL",
-    (v) => (/^(https?:\/\/[^\s/]+|\/\S*)/.test(v) ? unslash(v) : null),
+    (v) => (/^(https?:\/\/[^\s/]+|\/\S*)/.test(v) ? unslash(onSite(v, origin)) : null),
     "is neither an http(s) URL nor a path on this site"
   );
   const wsUrl = text("VENUE_GATEWAY_WS_URL")

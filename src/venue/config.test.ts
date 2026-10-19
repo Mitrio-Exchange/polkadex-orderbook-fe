@@ -43,7 +43,14 @@ describe("resolveVenueConfig", () => {
     const tls = resolveVenueConfig({ ...TESTNET, VENUE_GATEWAY_URL: "https://venue.example/api" });
     expect(tls.ok && tls.config.wsUrl).toBe("wss://venue.example/api");
     const proxied = resolveVenueConfig({ ...TESTNET, VENUE_GATEWAY_URL: "/venue", VENUE_RPC_URL: "/rpc" }, "https://app.example/");
-    expect(proxied.ok && proxied.config).toMatchObject({ gatewayUrl: "/venue", wsUrl: "wss://app.example/venue", rpcUrl: "wss://app.example/rpc" });
+    expect(proxied.ok && proxied.config).toMatchObject({
+      gatewayUrl: "https://app.example/venue",
+      wsUrl: "wss://app.example/venue",
+      rpcUrl: "wss://app.example/rpc",
+    });
+    // "/" is this site itself: the demo's /v1 proxy, whose gateway routes are under /v1 already.
+    const root = resolveVenueConfig({ ...TESTNET, VENUE_GATEWAY_URL: "/" }, "http://127.0.0.1:5173");
+    expect(root.ok && root.config).toMatchObject({ gatewayUrl: "http://127.0.0.1:5173", wsUrl: "ws://127.0.0.1:5173" });
     const explicit = resolveVenueConfig({ ...TESTNET, VENUE_GATEWAY_WS_URL: "ws://10.0.0.2:8081/" });
     expect(explicit.ok && explicit.config.wsUrl).toBe("ws://10.0.0.2:8081");
   });
