@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import {
   useOpenOrders,
   useOrderHistory,
@@ -11,6 +11,7 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Tabs } from "@/ui";
 import { num } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
+import { resolveListState, type ListStateInput } from "@/lib/lists/listState";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
@@ -49,6 +50,10 @@ export function History() {
 }
 
 
+// A <ListState/> element is never null: it renders nothing once its list is ready. So each tab
+// returns it only while the list is not ready, and its rows from then on (lib/lists/listState).
+const notReady = (state: ReactElement<ListStateInput>): boolean => resolveListState(state.props) !== "ready";
+
 function Table({ cols, children }: { cols: string; children: React.ReactNode }) {
   return <div className="text-sm" style={{ ["--cols" as any]: cols }}>{children}</div>;
 }
@@ -78,7 +83,7 @@ function OpenOrders() {
       emptyText="No open orders"
     />
   );
-  if (state) return state;
+  if (notReady(state)) return state;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr_0.8fr]";
   return (
     <Table cols="6">
@@ -121,7 +126,7 @@ function OrderHistory() {
       emptyText="No order history"
     />
   );
-  if (state) return state;
+  if (notReady(state)) return state;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
   return (
     <Table cols="5">
@@ -170,7 +175,7 @@ function TradeHistory() {
       emptyText="No trades yet"
     />
   );
-  if (state) return state;
+  if (notReady(state)) return state;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr]";
   return (
     <Table cols="4">
@@ -217,7 +222,7 @@ function Deposits() {
       emptyText="No recent deposits. Older deposits are on chain."
     />
   );
-  if (state) return state;
+  if (notReady(state)) return state;
   return <TxList items={deposits} label="deposits" />;
 }
 function Withdrawals() {
@@ -235,7 +240,7 @@ function Withdrawals() {
       emptyText="No withdrawals"
     />
   );
-  if (state) return state;
+  if (notReady(state)) return state;
   return (
     <>
       {/*

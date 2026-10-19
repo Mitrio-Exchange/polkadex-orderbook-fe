@@ -1,0 +1,140 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+
+import { History } from "./History";
+
+/*
+ * The Activity page's five tabs: each says why its list is empty, and shows its rows once the list
+ * is ready. They never did: each tab returned its <ListState/> element, which is never null, and
+ * that element renders nothing once the list is ready.
+ */
+
+const MARKET = { id: "native-local:7", name: "Unit/VQ" };
+const ROWS = {
+  openOrders: [{ orderId: "61", market: MARKET, side: "Bid", price: 0.5, qty: 0.002, status: "OPEN" }],
+  orderHistory: [{ orderId: "60", market: MARKET, side: "Ask", price: 0.75, qty: 0.003, status: "FILLED" }],
+  trades: [{ market: MARKET, side: "Bid", price: 0.8, qty: 0.004 }],
+  deposits: [{ asset: { ticker: "VQ" }, amount: 1.5, status: "CONFIRMED" }],
+  allWithdrawals: [
+    { asset: { ticker: "VQ" }, amount: 0.25, status: "READY: fast lane, paid at once", snapshot_id: 38, index: 0 },
+  ],
+};
+const EMPTY = { openOrders: [], orderHistory: [], trades: [], deposits: [], allWithdrawals: [] };
+let lists: Record<keyof typeof ROWS, unknown[]> = ROWS;
+
+vi.mock("@orderbook/core/hooks", () => ({
+  useOpenOrders: () => ({ openOrders: lists.openOrders, isLoading: false, isError: false }),
+  useOrderHistory: () => ({ orderHistory: lists.orderHistory, isLoading: false, isError: false }),
+  useTradeHistory: () => ({ trades: lists.trades, isLoading: false, isError: false }),
+  useTransactions: () => ({
+    deposits: lists.deposits,
+    allWithdrawals: lists.allWithdrawals,
+    loading: false,
+    isDepositError: false,
+    isWithdrawError: false,
+  }),
+}));
+
+// The cancel button has its own tests; here it only has to receive the row's order.
+vi.mock("@/components/trading/CancelOrderButton", () => ({
+  CancelOrderButton: ({ order }: { order: { orderId: string } }) => <button>Cancel order {order.orderId}</button>,
+}));
+
+// Its wallet extension assets do not load under jsdom, and no tab here reaches a wallet.
+vi.mock("@aksumite/react-providers", () => ({}));
+
+vi.mock("@orderbook/core/providers/user/profile", () => ({
+  useProfile: () => ({ selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" } }),
+}));
+
+vi.mock("@orderbook/core/providers/public/settings", () => ({
+  useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }),
+}));
+
+vi.mock("@orderbook/core/providers/user/withdrawsProvider", () => ({
+  useWithdrawsProvider: () => ({ onFetchClaimWithdraw: vi.fn(), claimsInLoading: [] }),
+}));
+
+vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({
+  useConnectWalletProvider: () => ({ selectedWallet: { address: "5Main" } }),
+}));
+
+const open = async (tab: string) => {
+  const view = render(
+    <MemoryRouter>
+      <History />
+    </MemoryRouter>
+  );
+  await userEvent.click(screen.getByRole("button", { name: tab }));
+  return view;
+};
+const text = () => document.body.textContent ?? "";
+
+beforeEach(() => {
+  lists = ROWS;
+});
+
+describe("each Activity tab shows its rows once the list is ready", () => {
+  it("open orders, each with its cancel", async () => {
+    await open("Open Orders");
+    expect(screen.getByRole("button", { name: "Cancel order 61" })).toBeInTheDocument();
+    expect(text()).toContain("Unit/VQ");
+    expect(text()).not.toContain("No open orders");
+  });
+
+  it("order history", async () => {
+    await open("Order History");
+    expect(text()).toContain("Unit/VQ");
+    expect(text()).toContain("Sell");
+    expect(text()).toContain("FILLED");
+    expect(text()).not.toContain("No order history");
+  });
+
+  it("trade history", async () => {
+    await open("Trade History");
+    expect(text()).toContain("Unit/VQ");
+    expect(text()).toContain("0.004");
+    expect(text()).not.toContain("No trades yet");
+  });
+
+  it("deposits", async () => {
+    await open("Deposits");
+    expect(text()).toContain("CONFIRMED");
+    expect(text()).toContain("1.5");
+    expect(text()).not.toContain("No recent deposits");
+  });
+
+  it("withdrawals, with the card that claims the ready ones", async () => {
+    await open("Withdrawals");
+    expect(text()).toContain("READY: fast lane, paid at once");
+    expect(text()).toContain("1 withdrawal is ready to claim");
+    expect(text()).not.toContain("No withdrawals");
+  });
+});
+
+describe("each Activity tab says why it is empty", () => {
+  it("names the empty list, tab by tab", async () => {
+    lists = EMPTY;
+    const said: Record<string, string> = {
+      "Open Orders": "No open orders",
+      "Order History": "No order history",
+      "Trade History": "No trades yet",
+      Withdrawals: "No withdrawals",
+    };
+    for (const [tab, empty] of Object.entries(said)) {
+      const view = await open(tab);
+      expect(text()).toContain(empty);
+      view.unmount();
+    }
+  });
+
+  // The pallet logs an account's deposits only until the next snapshot (venue api.md §11), so an
+  // empty deposits list says they are recent ones, and where the older ones are.
+  it("says no recent deposits and that older ones are on chain, never no deposits", async () => {
+    lists = EMPTY;
+    await open("Deposits");
+    expect(screen.getByText("No recent deposits. Older deposits are on chain.")).toBeInTheDocument();
+    expect(text()).not.toMatch(/No deposits/);
+  });
+});

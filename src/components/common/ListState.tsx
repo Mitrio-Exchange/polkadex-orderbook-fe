@@ -9,14 +9,17 @@ import { listStateMessage, resolveListState } from "@/lib/lists/listState";
  * re-expressed inline in a screen, one of those copies will get the order of
  * the checks wrong and a failed read will render as "you have none".
  *
- * Usage:
+ * Usage: render it above the rows, which show only when there are some.
  *
- *   const state = <ListState isLoading={...} isError={...} count={rows.length}
- *                            emptyText="No open orders" />;
- *   if (state) return state;      // loading, failed or empty
- *   return <Table>...</Table>;    // ready
+ *   <ListState isLoading={...} isError={...} count={rows.length}
+ *              emptyText="No open orders" />
+ *   {rows.map(...)}
  *
- * Returning `null` for "ready" is what makes that early-return read cleanly.
+ * An early return has to ask the rule, not the element. The element is never
+ * null; it RENDERS null once the list is ready, so `if (state) return state`
+ * returns it every time and the rows never show (the Activity tabs did this):
+ *
+ *   if (resolveListState(props) !== "ready") return <ListState {...props} />;
  */
 export function ListState({
   isLoading,
