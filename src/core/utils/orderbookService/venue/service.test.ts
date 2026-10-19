@@ -387,6 +387,28 @@ describe("a session kept for the tab", () => {
     }
   });
 
+  it("asks for a withdrawal with the trading key locked, reading the nonce through the stored session", async () => {
+    const tab = storage();
+    vi.stubGlobal("sessionStorage", tab);
+    try {
+      await service().account(trader).balances();
+      // A reloaded page, its trading key saved with a password and locked: the wallet signs.
+      const sealed = keyring.addFromJson(proxy.toJson("secret"));
+      const signer = {
+        signRaw: vi.fn(async ({ data }: { data: string }) => ({ id: 1, signature: u8aToHex(main.sign(u8aWrapBytes(hexToU8a(data)))) })),
+      };
+      await service()
+        .account({ ...trader, pair: () => sealed })
+        .withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never));
+      expect(sealed.isLocked).toBe(true);
+      expect(called("POST", "/auth/challenge")).toHaveLength(1);
+      expect(called("POST", "/withdrawals")[0].body).toMatchObject({ amount: "1000000", nonce: 5 });
+      expect(signer.signRaw).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("does not lend one account's stored session to another", async () => {
     const tab = storage();
     vi.stubGlobal("sessionStorage", tab);

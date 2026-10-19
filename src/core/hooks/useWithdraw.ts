@@ -14,7 +14,8 @@ type WithdrawArgs = {
 };
 
 // venue api.md §5.3: the main account signs the request, here through the funding wallet, with the
-// account's next nonce, read through the trading key's session.
+// account's next nonce, read through the trading key's session stored for the tab; the trading key
+// is not unlocked for it.
 export const useWithdraw = () => {
   const queryClient = useQueryClient();
   const trader = useTrader();

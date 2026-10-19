@@ -1,10 +1,11 @@
 /**
  * Can this write be signed now, and does it need an unlock first?
  *
- * Every venue request, orders, cancels and withdrawal requests alike, is signed by the trading
- * key this browser holds; the wallet extension signs chain extrinsics only. So a write with no
- * separate trading account is refused here, before anything is signed, and a locked trading key
- * is unlocked and the held action resumed (see `useSigningGate`).
+ * Orders, cancels and sessions are signed by the trading key this browser holds; a withdrawal
+ * request by the main account through the wallet (venue api.md §5.3), which with chain extrinsics
+ * needs no gate. So an order write with no separate trading account is refused here, before
+ * anything is signed, and a locked trading key is unlocked and the held action resumed (see
+ * `useSigningGate`).
  *
  * Import-free: no keyring, no React.
  */

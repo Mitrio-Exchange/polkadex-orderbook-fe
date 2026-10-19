@@ -243,11 +243,14 @@ balances and book messages, a bulk cancel's too (pallet spec §18.14 ruling 67).
   the venue at finality. The venue keeps no deposit history; the deposits list
   shows what the pallet's deposit log holds, since the last snapshot.
 - A withdrawal: a request to the gateway signed by the main account through its
-  wallet; once its snapshot is accepted, each leaf is paid by its own
-  `claim_withdrawal` with the proof the gateway serves. The list shows each
-  leaf's lane as the chain's record says: the fast lane while it has room, the
-  slow lane from the block it opens, held under a dispute, returned to the
-  trading balance when claims close, revoked, or claimed.
+  wallet, with the account's nonce read through the trading key's session
+  stored for the tab, so the key is not unlocked for it (a password-protected
+  key with no session in the tab cannot give the nonce, and the request fails
+  with the read's message). Once its snapshot is accepted, each leaf is paid
+  by its own `claim_withdrawal` with the proof the gateway serves. The list
+  shows each leaf's lane as the chain's record says: the fast lane while it
+  has room, the slow lane from the block it opens, held under a dispute,
+  returned to the trading balance when claims close, revoked, or claimed.
 - Assets come from the pallet's registry, with symbols and decimals from the
   chain's asset metadata; the native token's from VENUE_NATIVE_SYMBOL and
   VENUE_NATIVE_DECIMALS.

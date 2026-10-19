@@ -6,13 +6,10 @@ import { Transfer } from "./Transfer";
 import { CHAIN } from "@/config/brand";
 
 /*
- * The unlock gate, moved from Deposit to Transfer along with the operation it
- * guards.
- *
- * The asymmetry is the point and it survived the rename: funding -> trading is
- * signed by the extension and can never be locked; trading -> funding signs
- * with the local trading key and can. One screen, two directions, and only one
- * of them may ever ask for a password.
+ * No unlock gate on Transfer. The funding wallet signs both directions: the
+ * settlement pallet's deposit one way, and the withdrawal request as the main
+ * account the other (venue api.md §5.3), whose nonce is read through the
+ * trading key's stored session. A locked trading key must not stop either.
  */
 
 const depositMutate = vi.fn();
@@ -114,13 +111,14 @@ describe("transfer", () => {
     expect(depositMutate).toHaveBeenCalledOnce();
   });
 
-  it("holds the other direction when the trading key is locked", async () => {
+  it("never asks for a password moving trading to funding either: the wallet signs it", async () => {
+    // `pair` is locked on purpose; the withdrawal goes ahead without it.
     render("/wallet/transfer?direction=to-funding");
     await typeAmount("1");
     await userEvent.click(screen.getByRole("button", { name: /move to funding/i }));
 
-    expect(withdrawMutate).not.toHaveBeenCalled();
-    expect(await screen.findByLabelText(/password/i)).toBeTruthy();
+    expect(withdrawMutate).toHaveBeenCalledWith({ asset: "PDEX", amount: "1" });
+    expect(screen.queryByLabelText(/password/i)).toBeNull();
   });
 
   it("says both directions stay on the settlement chain", async () => {

@@ -23,8 +23,6 @@ import { describeAmountProblem } from "@/lib/amount/amountInput";
 import { transferCapacity } from "@/lib/wallet/capacity";
 import { transferFee, feeStatus } from "@/lib/wallet/feeQuote";
 import { depositExtrinsic } from "@/lib/wallet/depositExtrinsic";
-import { useSigningGate } from "@/lib/account/useSigningGate";
-import { UnlockModal } from "@/components/account/UnlockModal";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { CHAIN } from "@/config/brand";
 import { venueNative } from "@/config/venue";
@@ -69,7 +67,6 @@ function TransferForm() {
   };
   const deposit = useDeposit();
   const withdraw = useWithdraw();
-  const gate = useSigningGate();
 
   const rows = useMemo(
     () =>
@@ -112,8 +109,8 @@ function TransferForm() {
        nothing; a null propagates.
 
     2. IT WAS CHARGED IN BOTH DIRECTIONS, and only one of them is a
-       transaction. `useWithdraw` signs a payload and posts it to the matching
-       engine over GraphQL - no `api.tx`, no `signAndSend`. Reserving 0.02
+       transaction. `useWithdraw` has the wallet sign a request and posts it to
+       the venue's gateway - no `api.tx`, no `signAndSend`. Reserving 0.02
        against trading -> funding took capacity away for a cost nobody charges.
        `transferFee` owns that asymmetry and is tested.
 
@@ -189,42 +186,35 @@ function TransferForm() {
     setAmount("");
   };
 
+  // The funding wallet signs both directions, so neither asks to unlock the trading key.
   const submit = async () => {
     if (!readiness.ok || !row) return;
-
-    const run = async () => {
-      try {
-        if (direction === "to-trading") {
-          // Signed by the extension, so no unlock gate - see signingGate.ts.
-          // `account` is the EXTENSION account that signs this extrinsic - the
-          // funding wallet. Passing undefined here would have thrown at signing
-          // time, after the user committed.
-          await deposit.mutateAsync({
-            asset: { id: row.id } as never,
-            amount: readiness.amount,
-            account: selectedWallet as never,
-          });
-        } else {
-          // The TEXT, not the number, and no `as never`: that cast is what hid
-          // a Number reaching a String field on the server.
-          await withdraw.mutateAsync({ asset: row.id, amount: readiness.text });
-        }
-        setAmount("");
-        toast.success(copy.result);
-      } catch (e) {
-        // The engine's own words. "Insufficient balance" and "account is locked"
-        // need different responses.
-        toast.error("Transfer failed", {
-          description: e instanceof Error ? e.message : undefined,
+    try {
+      if (direction === "to-trading") {
+        // `account` is the EXTENSION account that signs this extrinsic - the
+        // funding wallet. Passing undefined here would have thrown at signing
+        // time, after the user committed.
+        await deposit.mutateAsync({
+          asset: { id: row.id } as never,
+          amount: readiness.amount,
+          account: selectedWallet as never,
         });
+      } else {
+        // venue api.md §5.3: the wallet signs the request as the main account; its
+        // nonce is read through the trading key's session stored for the tab.
+        // The TEXT, not the number, and no `as never`: that cast is what hid
+        // a Number reaching a String field on the server.
+        await withdraw.mutateAsync({ asset: row.id, amount: readiness.text });
       }
-    };
-
-    // Only the trading -> funding leg signs with the local key, so only it can
-    // meet a locked account. Gating both would prompt for a password the other
-    // direction never needs.
-    if (direction === "to-funding") await gate.run(run);
-    else await run();
+      setAmount("");
+      toast.success(copy.result);
+    } catch (e) {
+      // The venue's or the chain's own words. "Insufficient balance" and a
+      // refused signature need different responses.
+      toast.error("Transfer failed", {
+        description: e instanceof Error ? e.message : undefined,
+      });
+    }
   };
 
   return (
@@ -352,12 +342,6 @@ function TransferForm() {
         {busy ? <Spinner className="w-4 h-4" /> : copy.action}
       </Button>
 
-      {gate.blocked && (
-        <p role="alert" className="text-xs text-down">
-          {gate.blocked}
-        </p>
-      )}
-
       <div className="flex gap-2 text-xs text-muted border-t border-border pt-3">
         <RiInformationLine className="w-4 h-4 shrink-0 text-accent-2" />
         <span>
@@ -370,14 +354,6 @@ function TransferForm() {
           .
         </span>
       </div>
-
-      <UnlockModal
-        open={gate.unlockFor !== null}
-        account={gate.pair}
-        purpose="move funds to your funding account"
-        onClose={gate.onDismiss}
-        onUnlocked={gate.onUnlocked}
-      />
     </Card>
   );
 }
