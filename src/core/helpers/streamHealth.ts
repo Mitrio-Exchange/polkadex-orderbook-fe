@@ -19,6 +19,9 @@
  *     tenth try)
  *   - announce every reconnect that followed a retry, so whoever holds
  *     snapshots can refetch them (the subscription provider does)
+ *
+ * Both rules now serve the venue's streams (src/venue/stream.ts and the venue
+ * service), which replaced that GraphQL client.
  */
 
 export const RETRY_CAP_MS = 30_000;
@@ -47,7 +50,7 @@ export const onStreamReconnected = (listener: Listener): (() => void) => {
   };
 };
 
-/** Called by the websocket client when a connection follows a retry. */
+/** Called when a venue stream is live again after a drop (venue service). */
 export const notifyStreamReconnected = (): void => {
   listeners.forEach((listener) => {
     // One failing listener must not stop the others refetching.

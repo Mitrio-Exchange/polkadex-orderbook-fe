@@ -13,9 +13,9 @@ import "./index.css";
 import { Providers } from "./providers/Providers";
 import { App } from "./App";
 
-// The off-chain engine is reached through the Apollo client in
-// src/core/config/graphql.ts, configured from GRAPHQL_URL. There is no boot-time
-// transport setup to do here.
+// The venue is reached through its gateway and the chain it settles on, both
+// configured from the VENUE_* settings (src/config/venue.ts). There is no
+// boot-time transport setup to do here.
 //
 // This file used to call Amplify.configure(awsconfig) inside a swallowing
 // try/catch - a survival from the retired AWS AppSync backend. The vendored

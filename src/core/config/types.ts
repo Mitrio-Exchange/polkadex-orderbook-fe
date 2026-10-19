@@ -1,6 +1,5 @@
 export type DefaultConfig = {
   polkadexFeature?: string;
-  polkadexChain: string[];
   gaTrackerKey: string;
   landingPageMarket: string;
   incrementalOrderBook: boolean;

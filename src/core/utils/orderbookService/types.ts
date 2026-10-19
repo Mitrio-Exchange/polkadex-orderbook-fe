@@ -102,11 +102,4 @@ export type Transaction = {
   index?: number;
 };
 
-export interface TransactionHistoryProps<T = null> {
-  address: string;
-  from: string;
-  to: string;
-  limit: number;
-  pageParams: T;
-  transaction_type: "DEPOSIT" | "WITHDRAW";
-}
+

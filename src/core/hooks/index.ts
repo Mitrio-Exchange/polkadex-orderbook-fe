@@ -9,7 +9,6 @@ export * from "./useMarketOrder";
 export * from "./types";
 export * from "./useTradeHistory";
 export * from "./useAssets";
-export * from "./useAssetTransfer";
 export * from "./useTransferHistory";
 export * from "./useOrderHistory";
 export * from "./useTickers";

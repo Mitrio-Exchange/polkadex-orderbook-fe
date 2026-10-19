@@ -15,34 +15,13 @@ export * from "./runtime";
  * anything. A getter defers the read to the moment of use, which is what lets
  * configuration be injected at startup instead of substituted at build time.
  *
- * The consequence worth knowing: `defaultConfig.polkadexChain` is now a
- * function call. Do not destructure this object at module scope and expect
- * later changes to show up - read through it.
+ * The consequence worth knowing: every field is now a function call. Do not
+ * destructure this object at module scope and expect later changes to show up -
+ * read through it.
  */
 export const defaultConfig: DefaultConfig = {
   get polkadexFeature() {
     return envValue("POLKADEX_FEATURE") || undefined;
-  },
-  // Single endpoint, from the environment.
-  //
-  // Two hardcoded "backup chain" entries lived here:
-  //   wss://polkadex.public.curie.radiumblock.co/ws
-  //   wss://polkadex.api.onfinality.io/public-ws
-  // Both are decommissioned and produced a steady stream of
-  // "1006:: Abnormal Closure" in the console.
-  //
-  // They were worse than merely dead. @polkadot/api treats an array as a
-  // rotation list and moves to the next entry on disconnect, and both of these
-  // are MAINNET nodes - so on a testnet deployment a dropped testnet
-  // connection would silently fail over to Polkadex mainnet. Different genesis
-  // hash, different assets, and the UI would be talking to the wrong network
-  // with no visible signal. A failed connection is much safer than a
-  // successful connection to the wrong chain.
-  //
-  // Any real fallback must come from POLKADEX_CHAIN itself (comma-separated),
-  // so it can never be a different network than the deployment intends.
-  get polkadexChain() {
-    return envList("POLKADEX_CHAIN");
   },
   get gaTrackerKey() {
     return envValue("GA_MEASUREMENT_ID");
