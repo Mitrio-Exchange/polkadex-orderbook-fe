@@ -22,11 +22,13 @@ import { createVenueRest } from "@/venue/rest";
 import { openSession, sessionKeeper } from "@/venue/session";
 import { keyFromPair, signBulkCancel, signCancel, signOrder, type VenueKey } from "@/venue/signer";
 import { browserTransport, openStream, streamUrl, type StreamOptions, type Transport } from "@/venue/stream";
-import type { AccountOrders, Balance as WireBalance, StreamName, WriteReply } from "@/venue/wire";
+import type { AccountOrders, Balance as WireBalance, StreamName, Trade as WireTrade, WriteReply } from "@/venue/wire";
 
 import type { Asset, Balance, Market, Order, OrderSide, OrderType, PublicTrade, Ticker, Trade } from "../types";
 import { chainReader, type ChainReader } from "./chain";
 import {
+  currentOrder,
+  lotsByOrder,
   toBalance,
   toLevels,
   toMarket,
@@ -213,13 +215,22 @@ export const createVenueService = (deps: {
     }
     return { ...first, orders };
   };
-  const viewOf = (c: Catalogue, page: AccountOrders, t: Trader): AccountOrdersView => {
+  // api.md §9: the account's recent fills, oldest first, the gateway's max_trades at most.
+  const fillsOf = async (t: Trader): Promise<WireTrade[]> =>
+    (await read(t, (token) => rest.accountTrades(token, { limit: PAGE }))).trades;
+  // Each order as it stands now: the history row corrected by the resting orders and the fills.
+  const viewOf = (c: Catalogue, page: AccountOrders, fills: WireTrade[], t: Trader): AccountOrdersView => {
     const past = new Map(page.history.map((h) => [h.order_id, h]));
+    const resting = new Map(page.orders.map((o) => [o.order_id, o]));
+    const traded = lotsByOrder(fills);
     const open = page.orders.flatMap((o) =>
       resolve(c, o.market, (hit) => toOpenOrder(o, past.get(o.order_id), hit.terms, hit.market, t.tradeAddress))
     );
     const history = page.history.flatMap((h) =>
-      resolve(c, h.market, (hit) => toPastOrder(h, hit.terms, hit.market, t.tradeAddress))
+      resolve(c, h.market, (hit) => {
+        const now = currentOrder(h, resting.get(h.order_id), traded.get(h.order_id), hit.terms);
+        return toPastOrder(now, hit.terms, hit.market, t.tradeAddress);
+      })
     );
     return { seq: page.seq, open, history: history.reverse() };
   };
@@ -232,8 +243,8 @@ export const createVenueService = (deps: {
 
   const account = (t: Trader) => ({
     orders: async (): Promise<AccountOrdersView> => {
-      const [c, page] = await Promise.all([markets(), ordersOf(t)]);
-      return viewOf(c, page, t);
+      const [c, page, fills] = await Promise.all([markets(), ordersOf(t), fillsOf(t)]);
+      return viewOf(c, page, fills, t);
     },
     // api.md §9: the account's recent fills, newest first.
     trades: async (): Promise<Trade[]> => {
@@ -367,10 +378,10 @@ export const createVenueService = (deps: {
           again = true;
           return running;
         }
-        const reading = Promise.all([markets(), ordersOf(t)]).then(([c, page]) => {
+        const reading = Promise.all([markets(), ordersOf(t), fillsOf(t)]).then(([c, page, fills]) => {
           if (page.seq >= shown) {
             shown = page.seq;
-            onOrders(viewOf(c, page, t));
+            onOrders(viewOf(c, page, fills, t));
           }
           return page;
         });
@@ -386,7 +397,7 @@ export const createVenueService = (deps: {
         {
           name: "orders",
           url: url("orders"),
-          token: () => sessionOf(t).token(),
+          token: (refused) => sessionOf(t).token(refused),
           resync: () => pull().then((page) => ({ seq: page.seq, main: page.main, orders: page.orders })),
           onChange: ({ state }) => {
             if (state && state.seq > shown) pull().catch(missed);
@@ -400,7 +411,7 @@ export const createVenueService = (deps: {
         {
           name: "balances",
           url: url("balances"),
-          token: () => sessionOf(t).token(),
+          token: (refused) => sessionOf(t).token(refused),
           resync: () => read(t, (token) => rest.balances(token)),
           onChange: ({ state }) => {
             if (state && loaded) onBalances(balancesOf(loaded, state.balances));

@@ -5,6 +5,8 @@ import type { HistoryOrder, Market as WireMarket, RestingOrder, Trade as WireTra
 import type { Asset } from "../types";
 import {
   appMarketId,
+  currentOrder,
+  lotsByOrder,
   toBalance,
   toLevels,
   toMarket,
@@ -178,6 +180,34 @@ describe("orders (api.md §9)", () => {
     expect(o.type).toBe("MARKET");
     expect(o.price).toBeNaN();
     expect(o).toMatchObject({ quantity: "0.006", filledQuantity: "0.006" });
+  });
+});
+
+describe("the order as it stands now (api.md §9)", () => {
+  it("counts each order's lots across its fills, as maker and as taker", () => {
+    const lots = lotsByOrder([fill(), fill({ seq: 20, taker_order_id: 20, lots: "3" })]);
+    expect(lots.get(13)).toBe(5n);
+    expect(lots.get(19)).toBe(2n);
+    expect(lots.get(20)).toBe(3n);
+  });
+
+  it("takes a resting order's fill from the book, not from the row written at entry", () => {
+    const now = currentOrder(past(), resting, undefined, terms);
+    expect(now).toMatchObject({ outcome: "resting", filled_lots: "2" });
+  });
+
+  it("tells an order that rested at entry and has left the book by its fills", () => {
+    // Placed 6 lots, rested, then: all 6 traded; 2 traded and the rest cancelled; none traded.
+    expect(currentOrder(past(), undefined, 6n, terms)).toMatchObject({ outcome: "filled", filled_lots: "6" });
+    expect(currentOrder(past(), undefined, 2n, terms)).toMatchObject({ outcome: "closed", filled_lots: "2" });
+    expect(currentOrder(past(), undefined, undefined, terms)).toMatchObject({ outcome: "closed", filled_lots: "0" });
+    expect(toPastOrder(currentOrder(past(), undefined, undefined, terms), terms, market, TRADER).status).toBe("CANCELLED");
+  });
+
+  it("keeps what the entry settled: a fill, a close or a rejection", () => {
+    for (const row of [past({ outcome: "filled", filled_lots: "6" }), past({ outcome: "rejected" })]) {
+      expect(currentOrder(row, undefined, 9n, terms)).toBe(row);
+    }
   });
 });
 

@@ -159,6 +159,32 @@ export const toPastOrder = (h: HistoryOrder, t: Terms, market: Market, tradeAddr
   filledQuantity: lotsText(h.filled_lots, t),
 });
 
+// The lots each order traded in an account's recent fills, as maker or as taker.
+export const lotsByOrder = (fills: WireTrade[]): Map<number, bigint> => {
+  const lots = new Map<number, bigint>();
+  for (const f of fills) {
+    for (const id of [f.maker_order_id, f.taker_order_id]) lots.set(id, (lots.get(id) ?? 0n) + BigInt(f.lots));
+  }
+  return lots;
+};
+
+// api.md §9: a history row says what became of an order at the entry that carried it, and where
+// it disagrees with the resting orders they are right. An order that rested at entry and rests
+// no longer has left the book since: its fills say whether it filled or was closed.
+export const currentOrder = (
+  h: HistoryOrder,
+  resting: RestingOrder | undefined,
+  traded: bigint | undefined,
+  t: Terms
+): HistoryOrder => {
+  const lots = BigInt(h.qty) / t.lot;
+  if (resting) return { ...h, outcome: "resting", filled_lots: String(lots - BigInt(resting.remaining_lots)) };
+  if (h.outcome !== "resting") return h;
+  const atEntry = BigInt(h.filled_lots);
+  const filled = traded !== undefined && traded > atEntry ? traded : atEntry;
+  return { ...h, outcome: filled >= lots ? "filled" : "closed", filled_lots: String(filled) };
+};
+
 export const toBalance = (b: WireBalance, asset: Asset): Balance => ({
   asset,
   free: Number(unitsText(b.free, asset.decimal)),

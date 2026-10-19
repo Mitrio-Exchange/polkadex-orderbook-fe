@@ -424,6 +424,13 @@ describe("streams (api.md §12)", () => {
     socket.send({ stream: "orders", seq: 32, main: state.granted, orders: [resting(13, "1")] });
     await vi.waitFor(() => expect(views.map((v) => v.seq)).toEqual([30, 32]));
     expect(views[1].open.map((o) => o.filledQuantity)).toEqual(["0.005"]);
+    // 15 and 17 rested at entry and rest no longer, with no fill: their history row is corrected.
+    expect(views[1].history.map((o) => [o.orderId, o.status])).toEqual([
+      ["18", "CLOSED"],
+      ["17", "CANCELLED"],
+      ["15", "CANCELLED"],
+      ["13", "OPEN"],
+    ]);
     stream.close();
   });
 
@@ -454,15 +461,17 @@ describe("streams (api.md §12)", () => {
     const streams = [venue.watch.book("native-local:7", () => undefined), venue.watch.tickers(() => undefined)];
     const book = { stream: "book", seq: 9, market: M, bids: [], asks: [] };
     const tickers = { stream: "ticker", seq: 9, tickers: [] };
-    FakeSocket.made[0].send(book);
-    FakeSocket.made[1].send(tickers);
-    FakeSocket.made[0].drop();
-    FakeSocket.made[1].drop();
+    // The newest socket of each stream: the backoff's jitter decides which reconnects first.
+    const socketOf = (name: string) => [...FakeSocket.made].reverse().find((s) => s.url.includes(`/ws/${name}`))!;
+    socketOf("book").send(book);
+    socketOf("ticker").send(tickers);
+    socketOf("book").drop();
+    socketOf("ticker").drop();
     // The backoff's first wait is at most two seconds.
     await vi.advanceTimersByTimeAsync(2_000);
     expect(FakeSocket.made).toHaveLength(4);
-    FakeSocket.made[2].send(book);
-    FakeSocket.made[3].send(tickers);
+    socketOf("book").send(book);
+    socketOf("ticker").send(tickers);
     expect(reconnected).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(reconnected).toHaveBeenCalledTimes(1);
