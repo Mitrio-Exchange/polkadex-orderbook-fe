@@ -89,20 +89,27 @@ describe("resolveVenueConfig", () => {
 });
 
 describe("the venue keys, declared and read", () => {
-  it("are in the env allowlist and optional, so a build without them still runs", () => {
-    for (const name of VENUE_KEYS) expect(APP_ENV_KEYS.find((key) => key.name === name)?.fallback).toBeDefined();
-    expect(findMissingRequired({ GRAPHQL_URL: "a", POLKADEX_CHAIN: "b" })).toEqual([]);
+  it("are in the env allowlist, and a build without the five that have no default stops and names them", () => {
+    for (const name of VENUE_KEYS) expect(APP_ENV_KEYS.some((key) => key.name === name)).toBe(true);
+    expect(findMissingRequired({})).toEqual([
+      "VENUE_GATEWAY_URL",
+      "VENUE_RPC_URL",
+      "VENUE_GENESIS_HASH",
+      "VENUE_ID",
+      "VENUE_PALLET",
+    ]);
+    expect(findMissingRequired(TESTNET)).toEqual([]);
   });
 
   it("default only the native token's display, to what polkadot.js shows for a chain that declares none", () => {
     const defaults = Object.fromEntries(VENUE_KEYS.map((name) => [name, APP_ENV_KEYS.find((key) => key.name === name)?.fallback]));
     expect(defaults).toEqual({
-      VENUE_GATEWAY_URL: "",
+      VENUE_GATEWAY_URL: undefined,
       VENUE_GATEWAY_WS_URL: "",
-      VENUE_RPC_URL: "",
-      VENUE_GENESIS_HASH: "",
-      VENUE_ID: "",
-      VENUE_PALLET: "",
+      VENUE_RPC_URL: undefined,
+      VENUE_GENESIS_HASH: undefined,
+      VENUE_ID: undefined,
+      VENUE_PALLET: undefined,
       VENUE_NATIVE_SYMBOL: "Unit",
       VENUE_NATIVE_DECIMALS: "12",
     });

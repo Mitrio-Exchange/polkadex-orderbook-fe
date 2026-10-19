@@ -11,17 +11,19 @@ import {
 } from "./envKeys";
 
 /*
- * Ground truth: MM runs on OFE's backend with OFE's keys, so OFE's env
- * reference file must work here UNCHANGED. The invariants below are what make
- * that true, and each one has a failure mode that would otherwise be silent.
+ * Ground truth: a key resolves under its VITE_, bare and NEXT_PUBLIC_ spellings,
+ * so OFE's env reference file still works here UNCHANGED for the keys the two
+ * apps share, and the venue's keys are the required ones. The invariants below
+ * are what make that true, and each one has a failure mode that would otherwise
+ * be silent.
  */
 
 const key = (name: string, fallback?: string) => ({ name, fallback });
 
 describe("lookup order", () => {
   it("prefers a local VITE_ override over the shared file", () => {
-    const env = { VITE_GRAPHQL_URL: "http://local", GRAPHQL_URL: "http://shared" };
-    expect(resolveEnvValue(env, key("GRAPHQL_URL"))).toBe("http://local");
+    const env = { VITE_VENUE_GATEWAY_URL: "http://local", VENUE_GATEWAY_URL: "http://shared" };
+    expect(resolveEnvValue(env, key("VENUE_GATEWAY_URL"))).toBe("http://local");
   });
 
   it("reads OFE's NEXT_PUBLIC_ spelling - the whole point of the exercise", () => {
@@ -30,8 +32,8 @@ describe("lookup order", () => {
   });
 
   it("prefers the bare name over NEXT_PUBLIC_ when both are set", () => {
-    const env = { POLKADEX_CHAIN: "wss://bare", NEXT_PUBLIC_POLKADEX_CHAIN: "wss://next" };
-    expect(resolveEnvValue(env, key("POLKADEX_CHAIN"))).toBe("wss://bare");
+    const env = { VENUE_RPC_URL: "wss://bare", NEXT_PUBLIC_VENUE_RPC_URL: "wss://next" };
+    expect(resolveEnvValue(env, key("VENUE_RPC_URL"))).toBe("wss://bare");
   });
 });
 
@@ -42,38 +44,48 @@ describe("empty means unset", () => {
   });
 
   it("falls back rather than yielding an empty string", () => {
-    // `GRAPHQL_WS_URL=` in a file means "left blank", not "use empty string".
+    // `VENUE_GATEWAY_WS_URL=` in a file means "left blank", not "use empty string".
     // Treating it as set is how a documented fallback silently stops applying.
-    expect(resolveEnvValue({ GRAPHQL_WS_URL: "" }, key("GRAPHQL_WS_URL", "derived"))).toBe(
+    expect(resolveEnvValue({ VENUE_GATEWAY_WS_URL: "" }, key("VENUE_GATEWAY_WS_URL", "derived"))).toBe(
       "derived"
     );
   });
 });
 
+// The venue is the app's only backend, so its keys are the required ones.
+const VENUE = {
+  VENUE_GATEWAY_URL: "https://venue.example",
+  VENUE_RPC_URL: "wss://node.example",
+  VENUE_GENESIS_HASH: `0x${"ab".repeat(32)}`,
+  VENUE_ID: "0",
+  VENUE_PALLET: "VenueSettlement",
+};
+
 describe("required keys", () => {
-  it("names every required key that is missing", () => {
-    expect(findMissingRequired({})).toEqual(
-      expect.arrayContaining(["GRAPHQL_URL", "POLKADEX_CHAIN"])
-    );
+  it("names every required key that is missing, and only the venue's", () => {
+    expect(findMissingRequired({})).toEqual(Object.keys(VENUE));
   });
 
-  it("is satisfied by OFE's spelling alone", () => {
-    const env = {
-      NEXT_PUBLIC_GRAPHQL_URL: "https://api",
-      NEXT_PUBLIC_POLKADEX_CHAIN: "wss://node",
-    };
+  it("is satisfied by any accepted spelling", () => {
+    const env = Object.fromEntries(Object.entries(VENUE).map(([k, v]) => [`NEXT_PUBLIC_${k}`, v]));
     expect(findMissingRequired(env)).toEqual([]);
   });
 
   it("does not treat a key with a fallback as required", () => {
-    expect(findMissingRequired({ GRAPHQL_URL: "a", POLKADEX_CHAIN: "b" })).toEqual([]);
+    expect(findMissingRequired(VENUE)).toEqual([]);
+  });
+
+  it("no longer declares the old backend's keys", () => {
+    const names = [...CORE_ENV_KEYS, ...APP_ENV_KEYS].map((k) => k.name);
+    for (const old of ["GRAPHQL_URL", "GRAPHQL_WS_URL", "POLKADEX_CHAIN", "READ_ONLY_TOKEN"]) {
+      expect(names).not.toContain(old);
+    }
   });
 });
 
 describe("buildDefines", () => {
   const env = {
-    GRAPHQL_URL: "https://api.example",
-    POLKADEX_CHAIN: "wss://node.example",
+    ...VENUE,
     NEXT_PUBLIC_BRIDGE_WETH_ADDRESS: "0xweth",
   };
 
@@ -83,9 +95,9 @@ describe("buildDefines", () => {
     // store and the store is fed from VITE_ - so the core half would be silently
     // empty, which is exactly the failure this asserts against.
     const d = buildDefines(env);
-    expect(d["import.meta.env.VITE_GRAPHQL_URL"]).toBe('"https://api.example"');
+    expect(d["import.meta.env.VITE_VENUE_GATEWAY_URL"]).toBe('"https://venue.example"');
     expect(d["import.meta.env.VITE_BRIDGE_WETH_ADDRESS"]).toBe('"0xweth"');
-    expect(d["process.env.GRAPHQL_URL"]).toBeUndefined();
+    expect(d["process.env.VENUE_GATEWAY_URL"]).toBeUndefined();
   });
 
   it("JSON-encodes every value", () => {
@@ -140,14 +152,14 @@ describe("unknown keys", () => {
   });
 
   it("surfaces a typo instead of swallowing it", () => {
-    expect(findUnknownKeys({ GRAPHQL_UR: "oops" })).toContain("GRAPHQL_UR");
+    expect(findUnknownKeys({ VENUE_PALET: "oops" })).toContain("VENUE_PALET");
   });
 
   it("does not flag any of the three accepted spellings", () => {
     const env = {
-      VITE_GRAPHQL_URL: "a",
-      GRAPHQL_URL: "b",
-      NEXT_PUBLIC_GRAPHQL_URL: "c",
+      VITE_VENUE_PALLET: "a",
+      VENUE_PALLET: "b",
+      NEXT_PUBLIC_VENUE_PALLET: "c",
     };
     expect(findUnknownKeys(env)).toEqual([]);
   });
@@ -183,17 +195,14 @@ describe("the aggregate define - regression guard", () => {
    * The store fell back to defaults, GRAPHQL_URL was empty, and it looked like a
    * backend outage. These assertions are what make that impossible to repeat.
    */
-  const env = {
-    GRAPHQL_URL: "https://api.example",
-    POLKADEX_CHAIN: "wss://node.example",
-  };
+  const env = VENUE;
 
   it("emits the whole config as ONE constant the define map can replace", () => {
     const d = buildDefines(env);
     expect(d.__MM_RUNTIME_CONFIG__).toBeDefined();
     const parsed = JSON.parse(d.__MM_RUNTIME_CONFIG__);
-    expect(parsed.GRAPHQL_URL).toBe("https://api.example");
-    expect(parsed.POLKADEX_CHAIN).toBe("wss://node.example");
+    expect(parsed.VENUE_GATEWAY_URL).toBe("https://venue.example");
+    expect(parsed.VENUE_RPC_URL).toBe("wss://node.example");
   });
 
   it("resolves every declared key, not just the ones that were set", () => {
@@ -207,9 +216,7 @@ describe("the aggregate define - regression guard", () => {
     // findMissingRequired checks the env file at build time. This checks what
     // actually reached the bundle - a different question, and the one the
     // defect passed.
-    expect(findEmptyRequired(buildRuntimeConfig({}))).toEqual(
-      expect.arrayContaining(["GRAPHQL_URL", "POLKADEX_CHAIN"])
-    );
+    expect(findEmptyRequired(buildRuntimeConfig({}))).toEqual(Object.keys(VENUE));
   });
 
   it("is satisfied when the config is complete", () => {

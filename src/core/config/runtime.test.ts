@@ -56,12 +56,12 @@ describe("injection", () => {
   });
 
   it("a second injection replaces the first rather than merging", () => {
-    setRuntimeConfig({ MAIN_URL: "/a", GRAPHQL_URL: "https://one" });
+    setRuntimeConfig({ MAIN_URL: "/a", VENUE_GATEWAY_URL: "https://one" });
     setRuntimeConfig({ MAIN_URL: "/b" });
     expect(envValue("MAIN_URL")).toBe("/b");
     // Not carried over: a stale endpoint surviving a reconfiguration is worse
     // than an empty one, because it points at the previous environment.
-    expect(envValue("GRAPHQL_URL")).toBe("");
+    expect(envValue("VENUE_GATEWAY_URL")).toBe("");
   });
 
   it("does not mutate RUNTIME_DEFAULTS", () => {
@@ -94,10 +94,10 @@ describe("envFlag", () => {
 
 describe("envList", () => {
   it("splits, trims and drops empties", () => {
-    setRuntimeConfig({ POLKADEX_CHAIN: " wss://a , , wss://b ," });
-    // A phantom empty entry here is a connection attempt to "" - and in a
-    // failover list @polkadot/api would treat it as a rotation target.
-    expect(envList("POLKADEX_CHAIN")).toEqual(["wss://a", "wss://b"]);
+    setRuntimeConfig({ BLOCKED_ASSETS: " local:7 , , native ," });
+    // A phantom empty entry here would block an asset named "", and in a
+    // failover list it would be a connection attempt to "".
+    expect(envList("BLOCKED_ASSETS")).toEqual(["local:7", "native"]);
   });
 
   it("returns the fallback for an unset key", () => {

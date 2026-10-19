@@ -11,7 +11,7 @@
  *
  * The obstacle is that three naming conventions meet here:
  *
- *   1. the vendored core reads bare `process.env.GRAPHQL_URL` (in OFE, Next's
+ *   1. the vendored core reads bare `process.env.LANDING_PAGE` (in OFE, Next's
  *      `env:` block maps these in at build time)
  *   2. OFE's env file spells the browser-exposed half `NEXT_PUBLIC_*`
  *   3. MM's own app layer reads Vite's `import.meta.env.VITE_*`
@@ -48,10 +48,6 @@ export type EnvKey = {
  * claim kept two store bugs unfixed for a fortnight.
  */
 export const CORE_ENV_KEYS: EnvKey[] = [
-  { name: "GRAPHQL_URL", note: "Rust GraphQL server. Required - no useful fallback exists." },
-  { name: "GRAPHQL_WS_URL", fallback: "", note: "Derived from GRAPHQL_URL when empty." },
-  { name: "POLKADEX_CHAIN", note: "Substrate RPC endpoint. Required." },
-  { name: "READ_ONLY_TOKEN", fallback: "" },
   { name: "SUBQUERY_URL", fallback: "" },
   { name: "SUBSCAN_API", fallback: "" },
   {
@@ -137,11 +133,11 @@ export const APP_ENV_KEYS: EnvKey[] = [
       "in this list: declaring it would inline it into the bundle, which is what " +
       "OFE does. Empty disables the faucet regardless of ENABLE_FAUCET.",
   },
-  // The venue's own gateway and settlement chain, read by src/config/venue.ts for src/venue/.
-  // Optional here so a build without them still runs; the venue client names any that are empty.
+  // The venue's own gateway and settlement chain, read by src/config/venue.ts for src/venue/. The
+  // app has no other backend, so these are the required keys: a build without one stops and names
+  // it, and src/venue/config.ts names one that is set but malformed.
   {
     name: "VENUE_GATEWAY_URL",
-    fallback: "",
     note:
       "The venue gateway's HTTP base, without /v1. It sends no CORS headers, so a browser " +
       "reaches it through a same-origin proxy, and this may be that proxy's path.",
@@ -153,12 +149,10 @@ export const APP_ENV_KEYS: EnvKey[] = [
   },
   {
     name: "VENUE_RPC_URL",
-    fallback: "",
     note: "The settlement chain's node, ws(s), for the settlement pallet's calls.",
   },
   {
     name: "VENUE_GENESIS_HASH",
-    fallback: "",
     note:
       "The settled chain's genesis hash, bound into every signed request and session. " +
       "No default: a wrong one makes every signature invalid, and a session is refused " +
@@ -166,12 +160,10 @@ export const APP_ENV_KEYS: EnvKey[] = [
   },
   {
     name: "VENUE_ID",
-    fallback: "",
     note: "The venue's VenueId on that chain, a u32, bound into every signature. No default.",
   },
   {
     name: "VENUE_PALLET",
-    fallback: "",
     note: "The settlement pallet's instance name in the runtime metadata.",
   },
   // The dev chain's properties declare no token symbol or decimals, and polkadot.js then shows
@@ -211,7 +203,7 @@ export const candidatesFor = (name: string): string[] => [
  * Resolve one key.
  *
  * An empty string counts as UNSET. That is deliberate and matches OFE's
- * `rate()` lesson: `GRAPHQL_WS_URL=` in an env file means "I left this blank",
+ * `rate()` lesson: `VENUE_GATEWAY_WS_URL=` in an env file means "I left this blank",
  * not "I want the empty string", and treating it as a set value turns a
  * fallback into silence.
  */
@@ -306,7 +298,7 @@ export const findEmptyRequired = (
  *
  * Not an error - OFE's file legitimately carries build-only settings such as
  * SENTRY_*, NODE_HEAP_MB and TURBO_CONCURRENCY that never reach the browser.
- * Reported so that a typo like GRAPHQL_UR is visible rather than silent.
+ * Reported so that a typo like VENUE_PALET is visible rather than silent.
  */
 export const findUnknownKeys = (env: EnvSource): string[] => {
   const known = new Set(

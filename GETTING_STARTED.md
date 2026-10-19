@@ -33,8 +33,8 @@ cp .env.example .env
 ```
 
 Then fill the values left blank in the tracked file - they are credentials and
-belong only in your untracked `.env`. `GRAPHQL_URL` and `POLKADEX_CHAIN` are
-required; the app starts without them but loads no data.
+belong only in your untracked `.env`. The `VENUE_*` keys without a default are
+required: the build stops and names any that is missing.
 
 **Values are injected at build time.** Editing `.env` while the dev server is
 running changes nothing. Restart it.
@@ -79,9 +79,9 @@ like app bugs - the SPA fallback and the `index.html` cache rule.
 ## If something looks broken
 
 **Every list is empty.** Check the console for the `[config]` error first, then
-whether `GRAPHQL_URL` is reachable. A list saying "Could not load" is the app
-working correctly; a list saying "No open orders" when you have some is not,
-and is worth reporting.
+whether the venue gateway (`VENUE_GATEWAY_URL`) is reachable. A list saying
+"Could not load" is the app working correctly; a list saying "No open orders"
+when you have some is not, and is worth reporting.
 
 **Wallet connection fails with "not authorized".** MM's origin is missing from
 the Reown allowlist (AD-12). Config, not code.

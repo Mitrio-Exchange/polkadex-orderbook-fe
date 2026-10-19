@@ -39,11 +39,10 @@ cd mitrio-exchange-fe
 # 1. Install. The Polkadot/Polkadex dependency tree needs legacy peer resolution.
 npm install --legacy-peer-deps
 
-# 2. Configure the backend endpoints.
+# 2. Configure the venue.
 cp .env.example .env
-#   Fill at least:
-#     VITE_GRAPHQL_URL   = AWS AppSync endpoint of the order engine (for live markets/orders)
-#     VITE_POLKADEX_CHAIN= wss node RPC (optional; public backups are baked into core config)
+#   The VENUE_* keys without a default are required: the build stops and names any
+#   that is missing. The values there are the private testnet's.
 
 # 3. Run.
 npm run dev          # http://localhost:3000
@@ -51,9 +50,8 @@ npm run dev          # http://localhost:3000
 
 `npm run build` produces a static bundle in `dist/`; `npm run preview` serves it.
 
-The UI **boots and is fully navigable without any env** (wallet connect, all routes, the new
-flows render). Live market data, balances and order placement light up once
-`VITE_GRAPHQL_URL` / RPC are set and a wallet extension is installed.
+Markets, balances and orders come from the venue the `VENUE_*` keys name, and signing
+needs a wallet extension.
 
 ---
 

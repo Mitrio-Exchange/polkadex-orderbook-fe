@@ -45,7 +45,6 @@ export const RUNTIME_DEFAULTS: RuntimeConfig = {
   ENABLE_LMP: "false",
   SUBQUERY_URL:
     "https://api.subquery.network/sq/Polkadex-Substrate/polkadex-mainnet",
-  READ_ONLY_TOKEN: "READ_ONLY",
 };
 
 let store: RuntimeConfig = { ...RUNTIME_DEFAULTS };

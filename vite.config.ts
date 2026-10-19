@@ -76,15 +76,14 @@ const FORMAT = path.resolve(__dirname, "src/format");
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
 
-  // MM runs on OFE's backend with OFE's keys, so OFE's env reference file is
-  // usable here VERBATIM: every key is resolved under VITE_, bare and
-  // NEXT_PUBLIC_ spellings (src/config/envKeys.ts). Two apps maintaining two
-  // spellings of the same bridge address is a defect waiting for a transfer.
+  // Every key is resolved under its VITE_, bare and NEXT_PUBLIC_ spellings
+  // (src/config/envKeys.ts), so OFE's env file still works for the keys the two
+  // apps share. The required keys are the venue's: it is the only backend.
   const missing = findMissingRequired(env);
   if (missing.length) {
     throw new Error(
       `Missing required env: ${missing.join(", ")}\n` +
-        "Copy ~/Projects/Polkadex/orderbook-fe.env.testnet to .env - it works unchanged."
+        "Copy .env.example to .env: its VENUE_* values are the private testnet's."
     );
   }
   const unknown = findUnknownKeys(env);

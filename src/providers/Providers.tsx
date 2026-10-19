@@ -133,9 +133,8 @@ function useMarketIdFromPath(): string {
 }
 
 /**
- * Replicates apps/hestia's DynamicProviders tree so this app is wired to the real
- * Polkadex backend (on-chain via @aksumite/chain-api + off-chain engine via the
- * Apollo GraphQL client in src/core/config/graphql.ts).
+ * Replicates apps/hestia's DynamicProviders tree, wired to the venue: its gateway
+ * and the chain it settles on, through src/core/utils/orderbookService/venue.
  */
 export const Providers = ({ children }: { children: ReactNode }) => {
   const marketId = useMarketIdFromPath();
