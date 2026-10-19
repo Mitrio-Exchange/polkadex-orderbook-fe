@@ -55,6 +55,50 @@ needs a wallet extension.
 
 ---
 
+## Demo on the private testnet
+
+The app is built and served on the testnet's host, as the user `build`, with the values in
+`.env.example`:
+
+```bash
+cd ~/mitrio-exchange-fe
+cp .env.example .env
+yarn install --frozen-lockfile
+yarn build
+yarn vite preview --host 127.0.0.1 --port 5173 --strictPort
+```
+
+`vite preview` serves `dist/` and forwards `/v1`, WebSocket upgrades included, to the
+gateway at `VENUE_GATEWAY_UPSTREAM`, because the testnet's gateway answers no other origin
+(its `gateway.cors_origins` is empty, venue api.md §1). The page reaches the chain's node
+itself, over WebSocket at `VENUE_RPC_URL`.
+
+From a browser on a Mac, one tunnel carries the page and the node (ports 5173 and 9944 must
+be free on the Mac):
+
+```bash
+ssh -N -L 5173:127.0.0.1:5173 -L 9944:127.0.0.1:9944 build@68.168.218.97
+```
+
+Then open http://127.0.0.1:5173.
+
+**A funded account.** The testnet funds the public development account `//Tester1`: it
+holds the native token (Unit) and VQ, and is registered with one trading key. To use it,
+import the public development mnemonic into a wallet extension that takes a derivation
+path, as sr25519 (polkadot{.js}: "Import account from pre-existing seed"):
+
+```
+bottom drive obey lake curtain smoke basket hold race lonely fit walk
+```
+
+with the derivation path `//Tester1` (polkadot{.js}: under Advanced). The account is
+`5DPQCwb5mmfyR8Ugf54TFoTwu7SMsXUwRqxQJpT8eYnQcdgF`, shown by the app as
+`esn669D4Wxv9MQz4FCE2NmPPVdRjothiGQHHXS6RD24qApS59`. The seed is public: use it on this
+testnet only. In the app, connect that account and create a trading account; it is
+registered already, so the wallet signs once.
+
+---
+
 ## What the redesign changes (vs. the community feedback)
 
 | # | Feedback | In this build |
