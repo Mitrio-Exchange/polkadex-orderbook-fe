@@ -327,6 +327,13 @@ describe("writes (api.md §5, §6)", () => {
     expect(() => orderFields({ market: m, side: "Bid", type: "LIMIT", price: "1.0005", amount: 1 }, terms)).toThrow(
       "The price must be a whole multiple of 0.001 VQ."
     );
+    // A whole number of quote units a lot, and still off a tick of 5 units.
+    expect(() => orderFields({ market: m, side: "Bid", type: "LIMIT", price: "1.001", amount: 1 }, { ...terms, tick: 5n })).toThrow(
+      "The price must be a whole multiple of 0.005 VQ."
+    );
+    expect(orderFields({ market: m, side: "Bid", type: "LIMIT", price: "1.005", amount: 1 }, { ...terms, tick: 5n }).order_type).toMatchObject({
+      price: 1005n,
+    });
     expect(() => orderFields({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 0 }, terms)).toThrow("Enter an amount above zero.");
     expect(() => orderFields({ market: m, side: "Bid", type: "LIMIT", price: "0", amount: 1 }, terms)).toThrow("Enter a price above zero.");
     await expect(service().account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 0.0015 })).rejects.toMatchObject({

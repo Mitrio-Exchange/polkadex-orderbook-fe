@@ -1,0 +1,105 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+
+import { VenueError } from "@/venue/errors";
+
+import { QUERY_KEYS } from "../constants";
+
+/*
+ * The three order writes on the venue: what each sends, what it says, and that
+ * every one of them, done or refused, leaves the account's reads stale - the
+ * engine sends no stream message after a bulk cancel, so nothing may wait on one.
+ */
+const place = vi.fn();
+const cancel = vi.fn();
+const cancelAll = vi.fn();
+const toast = { onHandleError: vi.fn(), onHandleAlert: vi.fn(), onHandleInfo: vi.fn(), onPushNotification: vi.fn() };
+const TRADER = { mainAddress: "5Main", tradeAddress: "5Trade", pair: () => undefined };
+
+vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({}) }));
+vi.mock("../providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: TRADER }) }));
+vi.mock("../providers/public/settings", () => ({ useSettingsProvider: () => toast }));
+vi.mock("./venueQueries", async (actual) => ({
+  ...(await actual<typeof import("./venueQueries")>()),
+  useTrader: () => TRADER,
+}));
+vi.mock("../utils/orderbookService/venue/service", () => ({
+  venueService: () => ({ account: () => ({ place, cancel, cancelAll }) }),
+}));
+
+const { useCreateOrder } = await import("./useCreateOrder");
+const { useCancelOrder } = await import("./useCancelOrder");
+const { useCancelAllOrders } = await import("./useCancelAllOrders");
+
+const MARKET = {
+  id: "native-local:7",
+  name: "Unit/VQ",
+  baseAsset: { id: "native", ticker: "Unit", name: "Unit", decimal: 12 },
+  quoteAsset: { id: "local:7", ticker: "VQ", name: "Venue Quote", decimal: 6 },
+  minPrice: 0.001,
+  minQty: 0.001,
+  maxVolume: Number.POSITIVE_INFINITY,
+  minVolume: 0.000001,
+  basePrecision: 3,
+  quotePrecision: 3,
+  price_tick_size: 0.001,
+  qty_step_size: 0.001,
+};
+
+let client: QueryClient;
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+const stale = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
+const reply = { seq: 61, logged: true, rejected: null, outcome: [] };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  client.setQueryData(QUERY_KEYS.openOrders("5Trade"), []);
+  client.setQueryData(QUERY_KEYS.tickers(), []);
+});
+
+describe("useCreateOrder", () => {
+  it("sends the form's order to the venue and says it was placed", async () => {
+    place.mockResolvedValue(reply);
+    const { result } = renderHook(() => useCreateOrder(), { wrapper });
+    await act(() =>
+      result.current.mutateAsync({ symbol: ["native", "local:7"], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 0.002, market: MARKET })
+    );
+    expect(place).toHaveBeenCalledWith({ market: MARKET, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 });
+    expect(toast.onHandleAlert).toHaveBeenCalledWith("Order placed");
+    expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(true);
+    expect(stale(QUERY_KEYS.tickers())).toBe(false);
+  });
+
+  it("reports a refused order in the core's words, and never as placed", async () => {
+    place.mockRejectedValue(new VenueError({ kind: "rejected", message: "Your trading balance does not cover this order." }));
+    const { result } = renderHook(() => useCreateOrder(), { wrapper });
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ symbol: [], side: "Ask", price: "0", orderType: "MARKET", amount: 1, market: MARKET })
+      ).rejects.toThrow("does not cover");
+    });
+    expect(toast.onHandleError).toHaveBeenCalledWith("Your trading balance does not cover this order.");
+    expect(toast.onHandleAlert).not.toHaveBeenCalled();
+    expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(true);
+  });
+});
+
+describe("useCancelOrder and useCancelAllOrders", () => {
+  it("cancel an order by its id, and one market's orders by its id", async () => {
+    cancel.mockResolvedValue(reply);
+    cancelAll.mockResolvedValue(reply);
+    const one = renderHook(() => useCancelOrder(), { wrapper });
+    await act(() => one.result.current.mutateAsync({ orderId: "61", base: "native", quote: "local:7" }));
+    expect(cancel).toHaveBeenCalledWith("61");
+    expect(toast.onHandleAlert).toHaveBeenCalledWith("Order cancelled: 61");
+
+    const all = renderHook(() => useCancelAllOrders(), { wrapper });
+    await act(() => all.result.current.mutateAsync({ market: "native-local:7" }));
+    expect(cancelAll).toHaveBeenCalledWith("native-local:7");
+    expect(toast.onHandleAlert).toHaveBeenCalledWith("Orders cancelled");
+    expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(true);
+  });
+});
