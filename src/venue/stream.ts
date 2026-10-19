@@ -1,4 +1,4 @@
-// The five streams (api.md §12): a snapshot first, then updates in log order, a resync when lagged,
+// The six streams (api.md §12): a snapshot first, then updates in log order, a resync when lagged,
 // and a reconnect that never gives up (UX learnings 7.2e).
 import { retryDelayMs } from "@orderbook/core/helpers/streamHealth";
 
@@ -12,6 +12,7 @@ export type StreamState = {
   ticker: { seq: number; tickers: Record<string, Ticker & { seq: number }> };
   orders: StreamData["orders"];
   balances: StreamData["balances"];
+  withdrawals: StreamData["withdrawals"];
 };
 
 // Fills kept per trades stream; the oldest go first (UX learnings 4.6).
@@ -35,6 +36,8 @@ const REDUCERS: { [N in StreamName]: Reducer<N> } = {
   book: whole,
   orders: whole,
   balances: whole,
+  // A lane can move on chain without a log entry, so a newer message may carry the same seq.
+  withdrawals: whole,
   // The all-markets ticker interleaves markets, so the seq rule holds per market.
   ticker: (state, message, snapshot) => {
     const tickers = snapshot || state === null ? {} : { ...state.tickers };
@@ -72,7 +75,7 @@ const invalid = (message: string): never => {
 // api.md §12: market= is required for book and trades; an account stream given one would match nothing.
 export const streamUrl = (wsBase: string, name: StreamName, market?: string): string => {
   const perMarket = name === "book" || name === "trades";
-  const perAccount = name === "orders" || name === "balances";
+  const perAccount = name === "orders" || name === "balances" || name === "withdrawals";
   if (market === undefined && perMarket) invalid(`the ${name} stream needs a market`);
   if (market !== undefined && perAccount) invalid(`the ${name} stream is one account's, not one market's`);
   if (market !== undefined && !MARKET.test(market)) invalid(`${market} is not a market id <base>_<quote>`);
@@ -269,3 +272,32 @@ export const openStream = <N extends StreamName>(o: StreamOptions<N>) => {
     },
   };
 };
+
+// One state of a stream, for a read with no GET behind it (api.md §12, the withdrawals): open,
+// take the snapshot, close. An error before it ends the read; nothing in `ms` is a network error.
+export const readOnce = <N extends StreamName>(
+  o: Omit<StreamOptions<N>, "onChange">,
+  ms = 15_000
+): Promise<StreamState[N]> =>
+  new Promise((resolve, reject) => {
+    let done = false;
+    let stream: { close: () => void } | null = null;
+    const finish = (settle: () => void) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      stream?.close();
+      settle();
+    };
+    const message = `the ${o.name} stream sent nothing in ${ms / 1000} s`;
+    const timer = setTimeout(() => finish(() => reject(new VenueError({ kind: "network", message }))), ms);
+    stream = openStream<N>({
+      ...o,
+      onChange: (view) => {
+        const { state, error } = view;
+        if (state) finish(() => resolve(state));
+        else if (error) finish(() => reject(error));
+      },
+    });
+    if (done) stream.close();
+  });

@@ -70,3 +70,12 @@ export const perLotPrice = (text: string, s: Scale): bigint | null => {
 
 // Lots as base tokens.
 export const lotsText = (lots: bigint | string, s: Scale): string => unitsText(BigInt(lots) * s.lot, s.baseDecimals);
+
+// An amount as whole smallest units, cut (never rounded up) to the asset's decimals: a Max computed
+// in floating point may carry more places than the asset has, and one unit over the balance fails.
+export const floorUnits = (amount: number | string, decimals: number): bigint | null => {
+  const text = typeof amount === "number" ? numberText(amount) : amount.trim();
+  if (text === null) return null;
+  const [whole, fraction = ""] = text.split(".");
+  return textUnits(fraction ? `${whole}.${fraction.slice(0, decimals)}` : whole, decimals);
+};

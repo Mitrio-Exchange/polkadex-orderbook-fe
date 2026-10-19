@@ -2,19 +2,32 @@
 // Node, not jsdom: under jsdom util-crypto computes SS58 checksums wrongly (two Uint8Array realms).
 import { Keyring } from "@polkadot/keyring";
 import type { KeyringPair } from "@polkadot/keyring/types";
+import { hexToU8a, u8aToHex, u8aWrapBytes } from "@polkadot/util";
 import { cryptoWaitReady, sr25519Verify } from "@polkadot/util-crypto";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { onStreamReconnected } from "@orderbook/core/helpers/streamHealth";
 import { keyElsewhereMessage } from "@/lib/account/backup";
 import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/lib/account/signingGate";
-import { DOMAIN, encodeBulkCancel, encodeCancel, encodeOrder, signingMessage, ss58, toBinding } from "@/venue/codec";
+import {
+  DOMAIN,
+  accountBytes,
+  assetBytes,
+  encodeBulkCancel,
+  encodeCancel,
+  encodeOrder,
+  encodeWithdraw,
+  signingMessage,
+  ss58,
+  toBinding,
+} from "@/venue/codec";
+import { concat, u128, u32, u64 } from "@/venue/scale";
 import type { VenueConfig } from "@/venue/config";
 import type { HistoryOrder, Market as WireMarket, RestingOrder, Trade as WireTrade } from "@/venue/wire";
 
 import type { Market } from "../types";
-import type { ChainReader } from "./chain";
-import { createVenueService, orderFields, type AccountOrdersView, type Trader } from "./service";
+import type { ChainCalls, ChainReader, ClaimRecord } from "./chain";
+import { createVenueService, orderFields, walletKey, type AccountOrdersView, type Trader } from "./service";
 
 const G = "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c";
 const CONFIG: VenueConfig = {
@@ -116,7 +129,30 @@ const routes: Record<string, Route> = {
   "POST /orders": () => [202, { seq: 31, logged: true, rejected: null, outcome: [{ accepted: 31, market: M, side: "buy", lots: "2" }] }],
   "DELETE /orders/13": () => [202, { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] }],
   "DELETE /orders": () => [202, { seq: 33, logged: true, rejected: null, outcome: [{ bulk_cancelled: 3, market: M }] }],
+  "GET /healthz": () => [200, { role: "sequencer", last_ingress_nonce: 40, chain_lag: 0, order_entry_open: true, fatal: false }],
+  "POST /withdrawals": () => [202, { seq: 34, logged: true, rejected: null, outcome: [] }],
+  "GET /withdrawals/2/0/proof": () => [
+    200,
+    {
+      seq: 41,
+      snapshot_id: 2,
+      index: 0,
+      accepted: true,
+      status: "accepted",
+      slow_lane_opens_at: 1240,
+      withdrawal: leafHex(),
+      account: state.granted,
+      asset: "native",
+      amount: "1000000000",
+      proof: [`0x${"11".repeat(32)}`],
+    },
+  ],
 };
+// formats.md §1, Withdrawal { index, withdrawal_id { account, nonce }, account, asset, amount }.
+const leafHex = () =>
+  u8aToHex(
+    concat(u32(0), accountBytes(main.address), u64(9), accountBytes(main.address), assetBytes("native"), u128(1_000_000_000n))
+  );
 const calls: Call[] = [];
 const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(String(input));
@@ -140,8 +176,38 @@ const fakeChain = (): ChainReader => ({
   ),
   ownerOf: vi.fn(async () => null),
   proxiesOf: vi.fn(async () => []),
+  registered: vi.fn(async () => true),
+  allowlist: vi.fn(async () => [
+    { asset: "native", cap: 0n, enabled: true },
+    { asset: "local:7", cap: 0n, enabled: true },
+  ]),
   holdings: vi.fn(async () => new Map()),
+  depositLog: vi.fn(async () => [
+    { asset: "local:7", ingressNonce: 30n, amount: 5_000_000n },
+    { asset: "native", ingressNonce: 41n, amount: 1_000_000_000_000n },
+  ]),
+  claimRecord: vi.fn(async ({ snapshotId }: { snapshotId: number }) => records[snapshotId]),
 });
+const record = (o: Partial<ClaimRecord> = {}): ClaimRecord => ({
+  status: "accepted",
+  publicDispute: false,
+  slowLaneOpensAt: 1300n,
+  claimsClosed: false,
+  claimed: false,
+  fastLaneRoom: 0n,
+  now: 1100n,
+  ...o,
+});
+// Snapshot 2 has room on its fast lane; snapshot 3 does not, and its slow lane opens at 1300.
+const records: Record<number, ClaimRecord> = { 2: record({ fastLaneRoom: 10n ** 18n }), 3: record() };
+const fakeCalls = (): ChainCalls => ({
+  register: vi.fn(),
+  addProxy: vi.fn(),
+  removeProxy: vi.fn(),
+  deposit: vi.fn(),
+  claimWithdrawal: vi.fn(async (...args: unknown[]) => ({ claim: args }) as never),
+});
+let chainCalls: ChainCalls;
 
 class FakeSocket {
   static made: FakeSocket[] = [];
@@ -154,7 +220,10 @@ class FakeSocket {
   ) {
     FakeSocket.made.push(this);
   }
-  close() {}
+  closed = false;
+  close() {
+    this.closed = true;
+  }
   send(message: unknown) {
     this.onmessage?.({ data: JSON.stringify(message) });
   }
@@ -168,6 +237,7 @@ const service = () =>
     config: CONFIG,
     fetch: fakeFetch as typeof fetch,
     chain: fakeChain(),
+    calls: (chainCalls = fakeCalls()),
     transport: (url, token) => new FakeSocket(url, token) as never,
   });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -196,7 +266,7 @@ describe("the catalogue (api.md §8)", () => {
     expect(markets.map((m) => [m.id, m.name])).toEqual([["native-local:7", "Unit/VQ"]]);
     expect(assets.map((a) => [a.id, a.ticker, a.decimal])).toEqual([["native", "Unit", 12], ["local:7", "VQ", 6], ["local:8", "VE", 6]]);
     expect(lookup.get("native-local:8")?.terms.enabled).toBe(false);
-    expect(warn).toHaveBeenCalledWith("[venue] local:9 has no metadata on chain, so its markets are left out");
+    expect(warn).toHaveBeenCalledWith("[venue] local:9 has no metadata on chain, so it and its markets are left out");
     await venue.markets();
     expect(called("GET", "/markets")).toHaveLength(1);
   });
@@ -531,3 +601,77 @@ describe("streams (api.md §12)", () => {
     vi.useRealTimers();
   });
 });
+
+describe("funds (api.md §5.3, §7, §11)", () => {
+  it("lists the withdrawals once from their stream, each accepted leaf with its lane", async () => {
+    const venue = service();
+    const read = venue.account(trader).withdrawals();
+    await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+    const socket = FakeSocket.made[0];
+    expect([socket.url, socket.token]).toEqual(["ws://gateway.test/v1/ws/withdrawals", TOKEN]);
+    socket.send({
+      stream: "withdrawals",
+      seq: 40,
+      main: state.granted,
+      withdrawals: [
+        { snapshot_id: 2, index: 0, asset: "native", amount: "1000000000", accepted: true, status: "accepted", slow_lane_opens_at: 1240 },
+        { snapshot_id: 3, index: 1, asset: "local:7", amount: "3000000", accepted: true, status: "accepted", slow_lane_opens_at: 1300 },
+        // Proposed, not yet accepted: it is also among the pending, and listed once, there.
+        { snapshot_id: 4, index: 0, asset: "native", amount: "5000000000", accepted: false, status: null, slow_lane_opens_at: null },
+      ],
+      pending: [{ asset: "native", amount: "5000000000", status: "pending" }],
+    });
+    const rows = await read;
+    expect(rows.map((r) => [r.snapshot_id, r.index, r.amount, r.asset.ticker, r.status])).toEqual([
+      [undefined, undefined, 0.005, "Unit", "PENDING: waiting for the next snapshot"],
+      [3, 1, 3, "VQ", "WAITING: slow lane opens at block 1300 (now 1100)"],
+      [2, 0, 0.001, "Unit", "READY: fast lane, paid at once"],
+    ]);
+    expect(socket.closed).toBe(true);
+  });
+
+  it("lists the deposits the pallet logs, each applied by the venue or not yet", async () => {
+    const rows = await service().account(trader).deposits();
+    expect(rows.map((r) => [r.asset.ticker, r.amount, r.status])).toEqual([
+      ["Unit", 1, "PENDING: the venue has not applied it yet"],
+      ["VQ", 5, "CONFIRMED"],
+    ]);
+    // Read from the chain and /healthz: no session is opened for it.
+    expect(called("POST", "/auth/challenge")).toHaveLength(0);
+  });
+
+  it("asks for a withdrawal the wallet signs over the wrapped message, with the account's next nonce", async () => {
+    const signer = {
+      signRaw: vi.fn(async ({ data }: { data: string }) => ({ id: 1, signature: u8aToHex(main.sign(u8aWrapBytes(hexToU8a(data)))) })),
+    };
+    await service()
+      .account(trader)
+      .withdraw({ asset: "local:7", amount: "2.5000009" }, walletKey(main.address, signer as never));
+    const body = called("POST", "/withdrawals")[0].body!;
+    // Cut to VQ's six places, never rounded up.
+    expect(body).toMatchObject({ main: ss58(main.address), asset: "local:7", amount: "2500000", nonce: 5 });
+    const message = signingMessage(
+      DOMAIN.withdraw,
+      BINDING,
+      encodeWithdraw({ main: main.address, asset: "local:7", amount: 2_500_000n, nonce: 5 })
+    );
+    expect(signer.signRaw).toHaveBeenCalledWith({ address: main.address, data: u8aToHex(message), type: "bytes" });
+    expect(sr25519Verify(u8aWrapBytes(message), body.signature as string, main.publicKey)).toBe(true);
+  });
+
+  it("refuses a withdrawal of nothing before the wallet is asked", async () => {
+    const signer = { signRaw: vi.fn() };
+    await expect(
+      service().account(trader).withdraw({ asset: "native", amount: "0.0000000000001" }, walletKey(main.address, signer as never))
+    ).rejects.toMatchObject({ message: "Enter an amount above zero." });
+    expect(signer.signRaw).not.toHaveBeenCalled();
+  });
+
+  it("builds a leaf's claim from the proof the gateway serves this account", async () => {
+    const venue = service();
+    await venue.account(trader).claim({ snapshotId: 2, index: 0 });
+    expect(called("GET", "/withdrawals/2/0/proof")[0].auth).toBe(`Bearer ${TOKEN}`);
+    expect(chainCalls.claimWithdrawal).toHaveBeenCalledWith(2, leafHex(), [`0x${"11".repeat(32)}`]);
+  });
+});
+

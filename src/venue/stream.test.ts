@@ -8,6 +8,7 @@ import {
   browserTransport,
   headerTransport,
   openStream,
+  readOnce,
   reduce,
   streamUrl,
   type StreamOptions,
@@ -346,6 +347,43 @@ describe("openStream: the account streams (api.md §4, §12)", () => {
       [`${WS}/v1/ws/balances`, { headers: { authorization: "Bearer 0xab" } }],
       [`${WS}/v1/ws/ticker`, { headers: {} }],
     ]);
+  });
+});
+
+describe("readOnce: a stream's snapshot as a read", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    FakeSocket.made = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const withdrawals = { stream: "withdrawals", seq: 9, main: ALICE, withdrawals: [], pending: [] };
+
+  it("gives the first message and closes the socket", async () => {
+    const read = readOnce({ name: "withdrawals", url: streamUrl(WS, "withdrawals"), transport, token: async () => "t1" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(latest()).toMatchObject({ url: `${WS}/v1/ws/withdrawals`, token: "t1" });
+    latest().send(withdrawals);
+    await expect(read).resolves.toEqual({ seq: 9, main: ALICE, withdrawals: [], pending: [] });
+    expect(latest().closed).toBe(true);
+  });
+
+  it("ends on the first error, so a locked key is said at once rather than retried", async () => {
+    const locked = new VenueError({ kind: "locked", message: "Unlock your trading account" });
+    const read = readOnce({ name: "withdrawals", url: streamUrl(WS, "withdrawals"), transport, token: async () => Promise.reject(locked) });
+    await expect(read).rejects.toBe(locked);
+    expect(FakeSocket.made).toHaveLength(0);
+  });
+
+  it("gives up on a stream that says nothing", async () => {
+    const read = expect(readOnce({ name: "withdrawals", url: streamUrl(WS, "withdrawals"), transport }, 5_000)).rejects.toMatchObject({
+      kind: "network",
+    });
+    await vi.advanceTimersByTimeAsync(5_000);
+    await read;
+    expect(latest().closed).toBe(true);
   });
 });
 

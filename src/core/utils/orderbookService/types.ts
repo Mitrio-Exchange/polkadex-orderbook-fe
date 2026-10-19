@@ -84,7 +84,10 @@ export type Balance = {
   reserved: number;
 };
 export type TransactionType = "DEPOSIT" | "WITHDRAW";
-export type TransactionStatus = "PENDING" | "CONFIRMED" | "FAILED" | "READY";
+// A venue withdrawal's status leads with its state and says why after a colon, in the record's
+// terms: "READY: fast lane, paid at once", "WAITING: slow lane opens at block 1240" (venue/funds.ts).
+type LaneWord = "PENDING" | "READY" | "WAITING" | "DISPUTED" | "RETURNED" | "REVOKED";
+export type TransactionStatus = "PENDING" | "CONFIRMED" | "FAILED" | "READY" | "CLAIMED" | `${LaneWord}: ${string}`;
 export type Transaction = {
   txType: TransactionType;
   amount: number;
@@ -95,6 +98,8 @@ export type Transaction = {
   isReverted: boolean;
   stid: number;
   snapshot_id?: number;
+  // A venue withdrawal's position in its snapshot's tree, which its claim names (api.md §7).
+  index?: number;
 };
 
 export interface TransactionHistoryProps<T = null> {
@@ -105,4 +110,3 @@ export interface TransactionHistoryProps<T = null> {
   pageParams: T;
   transaction_type: "DEPOSIT" | "WITHDRAW";
 }
-

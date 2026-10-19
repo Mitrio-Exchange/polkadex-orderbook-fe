@@ -12,11 +12,29 @@ const chain = {
   record: null as Record<string, unknown> | null,
   native: { free: 3_000_000_000_000n, frozen: 1_000_000_000_000n },
   held: new Map<string, bigint>(),
+  snapshot: { status: "Accepted", slowLaneOpensAt: 1240, claimsClosed: false } as Record<string, unknown> | null,
+  dispute: null as Record<string, unknown> | null,
+  claimed: false,
   hang: false,
 };
 const answer = <T>(value: T): Promise<T> => (chain.hang ? new Promise<T>(() => undefined) : Promise.resolve(value));
 const json = (value: unknown) => answer({ toJSON: () => value });
+const text = (value: unknown) => ({ toString: () => String(value) });
+const assetCodec = (type: "Native" | "Local", id?: number) => ({ type, value: text(id) });
+
+const allowlist = Object.assign(vi.fn(), {
+  entries: vi.fn(async () => [
+    [{ args: [assetCodec("Native")] }, { toJSON: () => ({ cap: 1_000_000, enabled: true }) }],
+    [{ args: [assetCodec("Local", 7)] }, { toJSON: () => ({ cap: "0x0de0b6b3a7640000", enabled: false }) }],
+  ]),
+});
+const tx = (name: string) => vi.fn((...args: unknown[]) => ({ call: name, args }));
 const api = {
+  // As polkadot.js does, readiness resolves to the api itself.
+  get isReady(): Promise<unknown> {
+    return Promise.resolve(api);
+  },
+  on: vi.fn(),
   query: {
     assets: {
       metadata: vi.fn((_id: bigint) =>
@@ -35,23 +53,52 @@ const api = {
       account: vi.fn((_who: string) =>
         answer({ data: { free: { toBigInt: () => chain.native.free }, frozen: { toBigInt: () => chain.native.frozen } } })
       ),
+      number: vi.fn(() => answer(text(1100))),
     },
     venueSettlement: {
       proxyOwner: vi.fn((_proxy: string) => json(chain.owner)),
       accounts: vi.fn((_main: string) => json(chain.record)),
+      allowlist,
+      depositLog: vi.fn(([, asset]: [string, unknown]) =>
+        answer(JSON.stringify(asset) === JSON.stringify({ Local: "7" }) ? [[text(5), text(2_000_000)], [text(9), text(1)]] : [])
+      ),
+      snapshots: vi.fn((_id: number) => json(chain.snapshot)),
+      disputes: vi.fn((_id: number) => json(chain.dispute)),
+      claimedIndex: vi.fn((_id: number, _index: number) => answer({ isNone: !chain.claimed })),
+      fastLanePaid: vi.fn((_id: number, _asset: unknown) => answer(text(100))),
+      fastLaneBps: vi.fn(() => answer(text(1000))),
+      pool: vi.fn((_asset: unknown) => answer(text(5000))),
+    },
+  },
+  tx: {
+    venueSettlement: {
+      register: tx("register"),
+      addProxy: tx("addProxy"),
+      removeProxy: tx("removeProxy"),
+      deposit: tx("deposit"),
+      claimWithdrawal: tx("claimWithdrawal"),
     },
   },
 };
-const create = vi.fn(async () => api);
-vi.mock("@polkadot/api", () => ({ ApiPromise: { create: () => create() }, WsProvider: vi.fn() }));
+const made = vi.fn();
+vi.mock("@polkadot/api", () => ({
+  ApiPromise: vi.fn(function (options: unknown) {
+    made(options);
+    return api;
+  }),
+  WsProvider: vi.fn(),
+}));
 
-const { chainReader, inFormatOf, palletKey } = await import("./chain");
+const { assetArg, chainConnection, chainReader, inFormatOf, palletKey } = await import("./chain");
 
 const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
 const BOB = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
 const in88 = (address: string) => encodeAddress(decodeAddress(address), 88);
 const UNIT: Asset = { id: "native", ticker: "Unit", name: "Unit", decimal: 12 };
 const VQ: Asset = { id: "local:7", ticker: "VQ", name: "Venue Quote", decimal: 6 };
+// Each test reaches its own node, since connections are kept per endpoint for the whole app.
+let node = 0;
+const reader = (pallet = "VenueSettlement") => chainReader(`ws://node-${(node += 1)}`, pallet);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -61,13 +108,16 @@ beforeEach(() => {
     record: null,
     native: { free: 3_000_000_000_000n, frozen: 1_000_000_000_000n },
     held: new Map(),
+    snapshot: { status: "Accepted", slowLaneOpensAt: 1240, claimsClosed: false },
+    dispute: null,
+    claimed: false,
     hang: false,
   });
 });
 afterEach(() => vi.useRealTimers());
 
 describe("names and formats", () => {
-  it("finds a pallet's storage under polkadot.js's lower camel name", () => {
+  it("finds a pallet under polkadot.js's lower camel name", () => {
     expect(palletKey("VenueSettlement")).toBe("venueSettlement");
   });
 
@@ -77,59 +127,122 @@ describe("names and formats", () => {
     // A hex address carries no format, so the gateway's 42 is used.
     expect(inFormatOf(`0x${"01".repeat(32)}`, in88(BOB))).toBe(BOB);
   });
+
+  it("names an asset as the pallet's AssetId, and refuses what is not one", () => {
+    expect(assetArg("native")).toEqual({ Native: null });
+    expect(assetArg("local:7")).toEqual({ Local: "7" });
+    expect(() => assetArg("local:07")).toThrow(/not an asset/);
+  });
 });
 
-describe("chainReader", () => {
+describe("the reads", () => {
   it("reads an asset's symbol, name and decimals, and nothing for an asset without a symbol", async () => {
-    const reader = chainReader("ws://127.0.0.1:9944", "VenueSettlement");
-    expect(await reader.assetMeta(7n)).toEqual({ symbol: "VQ", name: "Venue Quote", decimals: 6 });
-    expect(api.query.assets.metadata).toHaveBeenCalledWith(7n);
+    const { reader: r } = reader();
+    expect(await r.assetMeta(7n)).toEqual({ symbol: "VQ", name: "Venue Quote", decimals: 6 });
     chain.meta = { symbol: "", name: "", decimals: 0 };
-    expect(await reader.assetMeta(8n)).toBeNull();
+    expect(await r.assetMeta(8n)).toBeNull();
   });
 
-  it("names a trading key's account in the key's own format, and nobody for an unknown key", async () => {
-    const reader = chainReader("ws://127.0.0.1:9944", "VenueSettlement");
+  it("names a trading key's account in the key's own format, and lists an account's keys in its", async () => {
+    const { reader: r } = reader();
     chain.owner = { main: ALICE, scope: null };
-    expect(await reader.ownerOf(in88(BOB))).toBe(in88(ALICE));
+    expect(await r.ownerOf(in88(BOB))).toBe(in88(ALICE));
+    chain.record = { proxies: [BOB], registeredAt: 997 };
+    expect(await r.proxiesOf(in88(ALICE))).toEqual([in88(BOB)]);
+    expect(await r.registered(ALICE)).toBe(true);
     chain.owner = null;
-    expect(await reader.ownerOf(in88(BOB))).toBeNull();
+    chain.record = null;
+    expect(await r.ownerOf(in88(BOB))).toBeNull();
+    expect(await r.proxiesOf(in88(ALICE))).toEqual([]);
+    expect(await r.registered(ALICE)).toBe(false);
   });
 
-  it("lists an account's trading keys in the account's format, and none for an unregistered one", async () => {
-    const reader = chainReader("ws://127.0.0.1:9944", "VenueSettlement");
-    chain.record = { proxies: [BOB] };
-    expect(await reader.proxiesOf(in88(ALICE))).toEqual([in88(BOB)]);
-    chain.record = null;
-    expect(await reader.proxiesOf(in88(ALICE))).toEqual([]);
+  it("lists the pallet's registry, with each asset's cap and whether it takes deposits", async () => {
+    const { reader: r } = reader();
+    expect(await r.allowlist()).toEqual([
+      { asset: "native", cap: 1_000_000n, enabled: true },
+      { asset: "local:7", cap: 1_000_000_000_000_000_000n, enabled: false },
+    ]);
   });
 
   it("counts what can leave: native free less frozen, an asset's balance, and 0 with no account", async () => {
-    const reader = chainReader("ws://127.0.0.1:9944", "VenueSettlement");
+    const { reader: r } = reader();
     chain.held.set("7", 5_000_000n);
-    const held = await reader.holdings(ALICE, [UNIT, VQ, { ...VQ, id: "local:9" }]);
+    const held = await r.holdings(ALICE, [UNIT, VQ, { ...VQ, id: "local:9" }]);
     expect(held).toEqual(new Map([["native", 2], ["local:7", 5], ["local:9", 0]]));
     chain.native = { free: 1n, frozen: 5n };
-    expect((await reader.holdings(ALICE, [UNIT])).get("native")).toBe(0);
+    expect((await r.holdings(ALICE, [UNIT])).get("native")).toBe(0);
   });
 
-  it("opens one connection for every read", async () => {
-    const reader = chainReader("ws://127.0.0.1:9944", "VenueSettlement");
-    await Promise.all([reader.assetMeta(7n), reader.ownerOf(BOB), reader.proxiesOf(ALICE)]);
-    expect(create).toHaveBeenCalledTimes(1);
+  it("reads the deposits the pallet still logs, per asset", async () => {
+    const { reader: r } = reader();
+    expect(await r.depositLog(ALICE, ["native", "local:7"])).toEqual([
+      { asset: "local:7", ingressNonce: 5n, amount: 2_000_000n },
+      { asset: "local:7", ingressNonce: 9n, amount: 1n },
+    ]);
+  });
+
+  it("reads a leaf's claim record: status, slow lane, paid or not, and the fast lane's room", async () => {
+    const { reader: r } = reader();
+    // FastLaneBps 1000 of a pool of 5000 is a cap of 500, of which the lane has paid 100.
+    expect(await r.claimRecord({ snapshotId: 2, index: 0, asset: "native" })).toEqual({
+      status: "accepted",
+      publicDispute: false,
+      slowLaneOpensAt: 1240n,
+      claimsClosed: false,
+      claimed: false,
+      fastLaneRoom: 400n,
+      now: 1100n,
+    });
+    expect(api.query.venueSettlement.claimedIndex).toHaveBeenCalledWith(2, 0);
+    chain.snapshot = { status: "Disputed", slowLaneOpensAt: 1240, claimsClosed: true };
+    chain.dispute = { by: { public: ALICE }, bond: 1 };
+    chain.claimed = true;
+    expect(await r.claimRecord({ snapshotId: 2, index: 0, asset: "native" })).toMatchObject({
+      status: "disputed",
+      publicDispute: true,
+      claimsClosed: true,
+      claimed: true,
+    });
+    chain.snapshot = null;
+    expect((await r.claimRecord({ snapshotId: 3, index: 0, asset: "native" })).status).toBeNull();
   });
 
   it("names the setting when the chain has no such pallet", async () => {
-    const reader = chainReader("ws://127.0.0.1:9944", "OtherPallet");
-    await expect(reader.ownerOf(BOB)).rejects.toMatchObject({ kind: "config", message: expect.stringContaining("VENUE_PALLET") });
+    const { reader: r } = reader("OtherPallet");
+    await expect(r.ownerOf(BOB)).rejects.toMatchObject({ kind: "config", message: expect.stringContaining("VENUE_PALLET") });
   });
 
   it("gives up on a read the node never answers, rather than waiting for ever", async () => {
     vi.useFakeTimers();
-    const reader = chainReader("ws://127.0.0.1:9944", "VenueSettlement");
+    const { reader: r } = reader();
     chain.hang = true;
-    const late = expect(reader.proxiesOf(ALICE)).rejects.toMatchObject({ kind: "network" });
+    const late = expect(r.proxiesOf(ALICE)).rejects.toMatchObject({ kind: "network" });
     await vi.advanceTimersByTimeAsync(20_000);
     await late;
+  });
+});
+
+describe("the calls the funding wallet signs", () => {
+  it("builds each call with the pallet's own argument forms", async () => {
+    const { calls } = reader();
+    expect(await calls.register()).toEqual({ call: "register", args: [] });
+    expect(await calls.addProxy(BOB)).toEqual({ call: "addProxy", args: [BOB, null] });
+    expect(await calls.removeProxy(BOB)).toEqual({ call: "removeProxy", args: [BOB] });
+    expect(await calls.deposit("local:7", 2_000_000n)).toEqual({ call: "deposit", args: [{ Local: "7" }, "2000000"] });
+    expect(await calls.claimWithdrawal(2, "0xleaf", ["0xa", "0xb"])).toEqual({
+      call: "claimWithdrawal",
+      args: [2, "0xleaf", ["0xa", "0xb"]],
+    });
+  });
+});
+
+describe("the connection", () => {
+  it("is one per endpoint for every read and call, whoever asks", async () => {
+    const url = `ws://node-${(node += 1)}`;
+    const { reader: r, calls } = chainReader(url, "VenueSettlement");
+    await Promise.all([r.assetMeta(7n), r.ownerOf(BOB), calls.register()]);
+    expect(chainConnection(url)).toBe(api);
+    expect(made).toHaveBeenCalledTimes(1);
   });
 });

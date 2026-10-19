@@ -271,6 +271,20 @@ describe("§12 stream messages", () => {
     expect(parseStreamMessage("orders", text({ stream: "orders", seq: 26, main: ALICE, orders: [] }))).toEqual({ seq: 26, main: ALICE, orders: [] });
   });
 
+  it("reads the withdrawals stream: the leaves with their lanes, and the requests still pending", () => {
+    const leaf = { snapshot_id: 2, index: 0, asset: "native", amount: "1000000000", accepted: true, status: "accepted", slow_lane_opens_at: 1240 };
+    const unread = { ...leaf, snapshot_id: 3, accepted: false, status: null, slow_lane_opens_at: null };
+    const message = { stream: "withdrawals", seq: 26, main: ALICE, withdrawals: [leaf, unread], pending: [{ asset: "local:7", amount: "5", status: "pending" }] };
+    expect(parseStreamMessage("withdrawals", text(message))).toEqual({
+      seq: 26,
+      main: ALICE,
+      withdrawals: [leaf, unread],
+      pending: [{ asset: "local:7", amount: "5" }],
+    });
+    const wrong = { ...message, withdrawals: [{ ...leaf, status: "paid" }] };
+    expect(malformed(() => parseStreamMessage("withdrawals", text(wrong)))).toMatch(/status/);
+  });
+
   it("reads a lag notice, which carries no seq", () => {
     expect(parseStreamMessage("book", text({ stream: "book", lagged: 12 }))).toEqual({ lagged: 12 });
   });

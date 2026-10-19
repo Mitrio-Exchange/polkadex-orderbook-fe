@@ -1,23 +1,58 @@
-// Reads from the chain the venue settles on: an asset's metadata (pallet_assets Metadata), who a
-// trading key belongs to and which keys an account has (the settlement pallet's ProxyOwner and
-// Accounts), and what an account holds on chain. Writes are the funds step's.
+// The chain the venue settles on (VENUE_RPC_URL), through @polkadot/api: an asset's metadata
+// (pallet_assets Metadata), the settlement pallet's registry, keys, deposit log and claim records,
+// what an account holds, and the calls the funding wallet signs (pallet README; api.md §7, §11).
+// Types for the storage and calls of a standard runtime (system, balances, assets), as this one has.
+import "@polkadot/api/augment";
 import { ApiPromise, WsProvider } from "@polkadot/api";
+import type { SubmittableExtrinsic } from "@polkadot/api/types";
+import type { Codec } from "@polkadot/types/types";
 import { base58Decode, checkAddressChecksum, decodeAddress, encodeAddress } from "@polkadot/util-crypto";
 
+import { ASSET } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
 
 import type { Asset } from "../types";
 import { unitsText } from "./units";
 
-// The calls this module makes, so a test can stand in for a node.
+export type Extrinsic = SubmittableExtrinsic<"promise">;
+
+// An allowlisted asset: deposits stop when it is disabled, withdrawals never do (pallet types.rs).
+export type Listed = { asset: string; cap: bigint; enabled: boolean };
+// One deposit the pallet still logs, since the last snapshot, by its ingress nonce (pallet spec §18.5).
+export type LoggedDeposit = { asset: string; ingressNonce: bigint; amount: bigint };
+// What the chain says about one leaf (pallet `verify_claim`): its snapshot's status and slow lane,
+// whether claims are closed, whether the leaf was paid, and the fast lane's room now.
+export type ClaimRecord = {
+  status: "accepted" | "disputed" | "revoked" | null;
+  publicDispute: boolean;
+  slowLaneOpensAt: bigint | null;
+  claimsClosed: boolean;
+  claimed: boolean;
+  fastLaneRoom: bigint;
+  now: bigint;
+};
+
+// The reads this module makes, so a test can stand in for a node.
 export type ChainReader = {
   assetMeta: (id: bigint) => Promise<{ symbol: string; name: string; decimals: number } | null>;
   ownerOf: (proxy: string) => Promise<string | null>;
   proxiesOf: (main: string) => Promise<string[]>;
+  registered: (main: string) => Promise<boolean>;
+  allowlist: () => Promise<Listed[]>;
   holdings: (main: string, assets: Asset[]) => Promise<Map<string, number>>;
+  depositLog: (main: string, assets: string[]) => Promise<LoggedDeposit[]>;
+  claimRecord: (leaf: { snapshotId: number; index: number; asset: string }) => Promise<ClaimRecord>;
+};
+// The calls the funding wallet signs; the hooks sign and send them.
+export type ChainCalls = {
+  register: () => Promise<Extrinsic>;
+  addProxy: (proxy: string) => Promise<Extrinsic>;
+  removeProxy: (proxy: string) => Promise<Extrinsic>;
+  deposit: (asset: string, units: bigint) => Promise<Extrinsic>;
+  claimWithdrawal: (snapshotId: number, withdrawal: string, proof: string[]) => Promise<Extrinsic>;
 };
 
-// polkadot.js names a pallet's storage in lower camel case: VenueSettlement is api.query.venueSettlement.
+// polkadot.js names a pallet in lower camel case: VenueSettlement is api.query.venueSettlement.
 export const palletKey = (pallet: string): string => pallet.charAt(0).toLowerCase() + pallet.slice(1);
 
 // An address in the SS58 format another was written in, so the app's string comparisons hold.
@@ -31,6 +66,20 @@ export const inFormatOf = (asked: string, address: string): string => {
   return encodeAddress(decodeAddress(address), prefix);
 };
 
+// api.md §2 text as the pallet's `AssetId`: `native` is Native, `local:<id>` is Local(id).
+export const assetArg = (asset: string): { Native: null } | { Local: string } => {
+  if (!ASSET.test(asset)) throw new VenueError({ kind: "invalid", message: `${asset} is not an asset` });
+  return asset === "native" ? { Native: null } : { Local: asset.slice("local:".length) };
+};
+// The pallet's `AssetId` back as api.md §2 text.
+const assetText = (codec: Codec): string => {
+  const e = codec as unknown as { type: string; value: Codec };
+  return e.type === "Native" ? "native" : `local:${e.value.toString()}`;
+};
+// A u128 or a block number as polkadot.js renders it in JSON: a number, or hex when it is large.
+const big = (value: unknown): bigint | null =>
+  typeof value === "number" || (typeof value === "string" && value !== "") ? BigInt(value) : null;
+
 const timed = <T>(read: Promise<T>, what: string, ms = 20_000): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
@@ -40,52 +89,87 @@ const timed = <T>(read: Promise<T>, what: string, ms = 20_000): Promise<T> => {
   return Promise.race([read, late]).finally(() => clearTimeout(timer));
 };
 
-type Json = Record<string, unknown> | null;
+const connections = new Map<string, ApiPromise>();
 
-// One connection, made on first use (VENUE_RPC_URL); every read waits for it, for at most 20 s.
-export const chainReader = (rpcUrl: string, pallet: string): ChainReader => {
-  let connecting: Promise<ApiPromise> | null = null;
-  const api = () => (connecting ??= ApiPromise.create({ provider: new WsProvider(rpcUrl), noInitWarn: true }));
-  const storage = async (name: string, ...keys: unknown[]): Promise<Json> => {
-    const chain = await api();
-    const entry = chain.query[palletKey(pallet)]?.[name];
-    if (!entry) throw new VenueError({ kind: "config", message: `the chain has no ${pallet}.${name}: check VENUE_PALLET` });
-    return (await entry(...keys)).toJSON() as Json;
+// One connection per endpoint for the whole app, made on first use: the venue service's reads and
+// writes, and the chain provider the screens read (providers/public/nativeApi).
+export const chainConnection = (rpcUrl: string): ApiPromise => {
+  let api = connections.get(rpcUrl);
+  if (!api) {
+    api = new ApiPromise({ provider: new WsProvider(rpcUrl), noInitWarn: true });
+    // An error event with no listener is thrown by the emitter. The chain provider and `timed`
+    // report the failure; the socket reconnects by itself.
+    api.on("error", () => undefined);
+    connections.set(rpcUrl, api);
+  }
+  return api;
+};
+
+type Storage = ((...keys: unknown[]) => Promise<Codec>) & {
+  entries: () => Promise<[{ args: Codec[] }, Codec][]>;
+};
+
+export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainReader; calls: ChainCalls } => {
+  const ready = () => chainConnection(rpcUrl).isReady;
+  const named = (api: ApiPromise, kind: "query" | "tx", name: string) => {
+    const found = (api[kind] as unknown as Record<string, Record<string, unknown>>)[palletKey(pallet)]?.[name];
+    if (!found) throw new VenueError({ kind: "config", message: `the chain has no ${pallet}.${name}: check VENUE_PALLET` });
+    return found;
   };
+  const entry = async (name: string) => named(await ready(), "query", name) as Storage;
+  const json = async (name: string, ...keys: unknown[]) =>
+    (await (await entry(name))(...keys)).toJSON() as Record<string, unknown> | null;
+  const call = (name: string, ...args: unknown[]): Promise<Extrinsic> =>
+    timed(
+      ready().then((api) => (named(api, "tx", name) as (...a: unknown[]) => Extrinsic)(...args)),
+      `for the ${name} call`
+    );
 
-  return {
+  const reader: ChainReader = {
     assetMeta: (id) =>
       timed(
-        api().then(async (chain) => {
-          const meta = await chain.query.assets.metadata(id);
+        ready().then(async (api) => {
+          const meta = await api.query.assets.metadata(id);
           const symbol = meta.symbol.toUtf8();
           return symbol ? { symbol, name: meta.name.toUtf8() || symbol, decimals: meta.decimals.toNumber() } : null;
         }),
         `for asset ${id}`
       ),
     ownerOf: async (proxy) => {
-      const record = await timed(storage("proxyOwner", proxy), "for a trading key's account");
+      const record = await timed(json("proxyOwner", proxy), "for a trading key's account");
       return record && typeof record.main === "string" ? inFormatOf(proxy, record.main) : null;
     },
     proxiesOf: async (main) => {
-      const info = await timed(storage("accounts", main), "for an account's trading keys");
+      const info = await timed(json("accounts", main), "for an account's trading keys");
       const proxies = Array.isArray(info?.proxies) ? (info.proxies as string[]) : [];
       return proxies.map((proxy) => inFormatOf(main, proxy));
     },
+    registered: async (main) => (await timed(json("accounts", main), "for an account's registration")) !== null,
+    // The settlement pallet's registry: every asset it takes, and whether its deposits are open.
+    allowlist: () =>
+      timed(
+        entry("allowlist").then(async (map) =>
+          (await map.entries()).map(([key, value]) => {
+            const config = value.toJSON() as { cap?: unknown; enabled?: unknown } | null;
+            return { asset: assetText(key.args[0]), cap: big(config?.cap) ?? 0n, enabled: config?.enabled === true };
+          })
+        ),
+        "for the assets it takes"
+      ),
     // What leaves freely: native free less frozen, and each asset's balance.
     holdings: (main, assets) =>
       timed(
-        api().then(async (chain) => {
+        ready().then(async (api) => {
           const held = new Map<string, number>();
           for (const asset of assets) {
             let units: bigint;
             if (asset.id === "native") {
-              const { data } = await chain.query.system.account(main);
+              const { data } = await api.query.system.account(main);
               const free = data.free.toBigInt();
               const frozen = data.frozen.toBigInt();
               units = free > frozen ? free - frozen : 0n;
             } else {
-              const account = await chain.query.assets.account(BigInt(asset.id.slice("local:".length)), main);
+              const account = await api.query.assets.account(BigInt(asset.id.slice("local:".length)), main);
               units = account.isSome ? account.unwrap().balance.toBigInt() : 0n;
             }
             held.set(asset.id, Number(unitsText(units, asset.decimal)));
@@ -94,5 +178,59 @@ export const chainReader = (rpcUrl: string, pallet: string): ChainReader => {
         }),
         "for an account's balances"
       ),
+    depositLog: (main, assets) =>
+      timed(
+        entry("depositLog").then(async (log) => {
+          const out: LoggedDeposit[] = [];
+          for (const asset of assets) {
+            const rows = (await log([main, assetArg(asset)])) as unknown as [Codec, Codec][];
+            for (const [nonce, amount] of rows) {
+              out.push({ asset, ingressNonce: BigInt(nonce.toString()), amount: BigInt(amount.toString()) });
+            }
+          }
+          return out;
+        }),
+        "for an account's deposits"
+      ),
+    claimRecord: ({ snapshotId, index, asset }) =>
+      timed(
+        Promise.all([
+          json("snapshots", snapshotId),
+          json("disputes", snapshotId),
+          entry("claimedIndex").then((q) => q(snapshotId, index)),
+          entry("fastLanePaid").then((q) => q(snapshotId, assetArg(asset))),
+          entry("fastLaneBps").then((q) => q()),
+          entry("pool").then((q) => q(assetArg(asset))),
+          ready().then((api) => api.query.system.number()),
+        ]).then(([record, dispute, claimed, paid, bps, pool, number]) => {
+          const status = typeof record?.status === "string" ? record.status.toLowerCase() : null;
+          const by = dispute?.by;
+          // pallet `fast_lane_cap`: FastLaneBps of the pool as it stands now, less what the lane paid.
+          const cap = (BigInt(bps.toString()) * BigInt(pool.toString())) / 10_000n;
+          const room = cap - BigInt(paid.toString());
+          return {
+            status: status === "accepted" || status === "disputed" || status === "revoked" ? status : null,
+            publicDispute: typeof by === "object" && by !== null && "public" in by,
+            slowLaneOpensAt: big(record?.slowLaneOpensAt),
+            claimsClosed: record?.claimsClosed === true,
+            claimed: !(claimed as unknown as { isNone: boolean }).isNone,
+            fastLaneRoom: room > 0n ? room : 0n,
+            now: BigInt(number.toString()),
+          };
+        }),
+        `for snapshot ${snapshotId}`
+      ),
   };
+
+  const calls: ChainCalls = {
+    register: () => call("register"),
+    // An unscoped key: the venue's widest scope (pallet spec §18.11).
+    addProxy: (proxy) => call("addProxy", proxy, null),
+    removeProxy: (proxy) => call("removeProxy", proxy),
+    deposit: (asset, units) => call("deposit", assetArg(asset), units.toString()),
+    // api.md §7: the leaf's SCALE goes into the call as it stands, with its proof bottom up.
+    claimWithdrawal: (snapshotId, withdrawal, proof) => call("claimWithdrawal", snapshotId, withdrawal, proof),
+  };
+
+  return { reader, calls };
 };

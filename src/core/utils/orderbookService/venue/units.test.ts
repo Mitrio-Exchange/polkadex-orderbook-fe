@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { lotsText, numberText, parseDecimal, perLotPrice, priceText, ratioText, textUnits, unitsText, type Scale } from "./units";
+import {
+  floorUnits,
+  lotsText,
+  numberText,
+  parseDecimal,
+  perLotPrice,
+  priceText,
+  ratioText,
+  textUnits,
+  unitsText,
+  type Scale,
+} from "./units";
 
 // The testnet's market native_local:7: lot 10^9 of a 12-decimal base, tick 1 of a 6-decimal quote.
 const S: Scale = { lot: 1_000_000_000n, tick: 1n, baseDecimals: 12, quoteDecimals: 6 };
@@ -74,5 +85,18 @@ describe("prices per lot (api.md §2)", () => {
   it("shows lots as base tokens", () => {
     expect(lotsText(1n, S)).toBe("0.001");
     expect(lotsText("2500", S)).toBe("2.5");
+  });
+});
+
+describe("floorUnits", () => {
+  it("cuts an amount to the asset's places, never rounding it up past what was there", () => {
+    expect(floorUnits(0.1 + 0.2, 6)).toBe(300_000n);
+    expect(floorUnits("1.9999999", 6)).toBe(1_999_999n);
+    expect(floorUnits(2, 12)).toBe(2_000_000_000_000n);
+    expect(floorUnits("0.0000001", 6)).toBe(0n);
+  });
+
+  it("has no units for what is not an amount", () => {
+    for (const bad of [Number.NaN, -1, "abc", "1e-7"]) expect(floorUnits(bad, 6)).toBeNull();
   });
 });

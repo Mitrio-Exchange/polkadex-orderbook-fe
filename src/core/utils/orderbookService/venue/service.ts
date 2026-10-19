@@ -1,8 +1,11 @@
 // The venue behind the trading screens (src/venue): its markets once, a session per trading key and a
 // nonce per account. The hooks and providers call this; nothing else in the app calls the gateway.
 import type { KeyringPair } from "@polkadot/keyring/types";
+import type { Signer } from "@polkadot/types/types";
+import { hexToU8a, u8aToHex } from "@polkadot/util";
 
 import { notifyStreamReconnected } from "@orderbook/core/helpers/streamHealth";
+import { signRawOrThrow } from "@orderbook/core/helpers/rawSigningPayload";
 import { venueConfig } from "@/config/venue";
 import { keyElsewhereMessage } from "@/lib/account/backup";
 import { attemptUnlock } from "@/lib/account/lockState";
@@ -20,8 +23,8 @@ import { VenueError, rejection, rejectionText } from "@/venue/errors";
 import { nonceKeeper, withNonce, type NonceKeeper } from "@/venue/nonce";
 import { createVenueRest } from "@/venue/rest";
 import { openSession, sessionKeeper, type Session, type SessionStore } from "@/venue/session";
-import { keyFromPair, signBulkCancel, signCancel, signOrder, type VenueKey } from "@/venue/signer";
-import { browserTransport, openStream, streamUrl, type StreamOptions, type Transport } from "@/venue/stream";
+import { keyFromPair, signBulkCancel, signCancel, signOrder, signWithdraw, type VenueKey } from "@/venue/signer";
+import { browserTransport, openStream, readOnce, streamUrl, type StreamOptions, type Transport } from "@/venue/stream";
 import {
   parseSession,
   type AccountOrders,
@@ -31,8 +34,9 @@ import {
   type WriteReply,
 } from "@/venue/wire";
 
-import type { Asset, Balance, Market, Order, OrderSide, OrderType, PublicTrade, Ticker, Trade } from "../types";
-import { chainReader, type ChainReader } from "./chain";
+import type { Asset, Balance, Market, Order, OrderSide, OrderType, PublicTrade, Ticker, Trade, Transaction } from "../types";
+import { chainConnection, chainReader, type ChainCalls, type ChainReader, type Extrinsic } from "./chain";
+import { toDeposit, toPendingWithdrawal, toWithdrawal } from "./funds";
 import {
   currentOrder,
   lotsByOrder,
@@ -47,7 +51,7 @@ import {
   venueMarketId,
   type Terms,
 } from "./mapping";
-import { lotsText, numberText, perLotPrice, priceText, textUnits } from "./units";
+import { floorUnits, lotsText, numberText, perLotPrice, priceText, textUnits } from "./units";
 
 // api.md §12: a book message carries the best 20 levels a side, so a read asks for as many.
 export const BOOK_DEPTH = 20;
@@ -71,6 +75,13 @@ export const amountStepMessage = (lot: string, ticker: string): string =>
   `The amount must be a whole multiple of ${lot} ${ticker}.`;
 export const priceStepMessage = (tick: string, ticker: string): string =>
   `The price must be a whole multiple of ${tick} ${ticker}.`;
+
+// The funding wallet as the signer of a main account's venue request: a wallet's raw signature wraps
+// the bytes in <Bytes></Bytes>, the form the gateway takes for a main account (pallet spec ruling 66).
+export const walletKey = (address: string, signer: Signer | undefined): VenueKey => ({
+  address,
+  sign: async (message) => hexToU8a((await signRawOrThrow(signer, address, u8aToHex(message))).signature),
+});
 
 const refuse = (message: string): never => {
   throw new VenueError({ kind: "invalid", message });
@@ -100,24 +111,28 @@ export const createVenueService = (deps: {
   config: VenueConfig;
   fetch?: typeof fetch;
   chain?: ChainReader;
+  calls?: ChainCalls;
   transport?: Transport;
 }) => {
   const { config } = deps;
   const rest = createVenueRest({ baseUrl: config.gatewayUrl, fetch: deps.fetch });
   const binding = toBinding(config.genesisHash, config.venueId);
-  const chain = deps.chain ?? chainReader(config.rpcUrl, config.pallet);
+  const onChain = chainReader(config.rpcUrl, config.pallet);
+  const chain = deps.chain ?? onChain.reader;
+  const calls = deps.calls ?? onChain.calls;
   const transport = deps.transport ?? browserTransport;
   const native: Asset = { id: "native", ticker: config.nativeSymbol, name: config.nativeSymbol, decimal: config.nativeDecimals };
 
-  // api.md §8: the markets, with each asset's symbol and decimals from the chain, native's from settings.
+  // api.md §8: the markets, and the assets the settlement pallet's registry takes, each with its
+  // symbol and decimals from the chain's asset metadata, the native token's from settings.
   const load = async (): Promise<Catalogue> => {
-    const listed = (await rest.markets()).markets;
-    const ids = [...new Set(listed.flatMap((m) => [m.base, m.quote]))];
+    const [listed, allowed] = await Promise.all([rest.markets().then((m) => m.markets), chain.allowlist()]);
+    const ids = [...new Set([...allowed.map((a) => a.asset), ...listed.flatMap((m) => [m.base, m.quote])])];
     const found = await Promise.all(
       ids.map(async (id): Promise<Asset | null> => {
         if (id === "native") return native;
         const meta = await chain.assetMeta(BigInt(id.slice("local:".length)));
-        if (!meta) console.warn(`[venue] ${id} has no metadata on chain, so its markets are left out`);
+        if (!meta) console.warn(`[venue] ${id} has no metadata on chain, so it and its markets are left out`);
         return meta && { id, ticker: meta.symbol, name: meta.name, decimal: meta.decimals };
       })
     );
@@ -290,6 +305,58 @@ export const createVenueService = (deps: {
     return { seq: page.seq, open, history: history.reverse() };
   };
 
+  const url = (name: StreamName, marketId?: string) =>
+    streamUrl(config.wsUrl, name, marketId === undefined ? undefined : venueMarketId(marketId));
+  const assetOf = (c: Catalogue, id: string): Asset | undefined => {
+    const asset = c.assets.find((a) => a.id === id);
+    if (!asset && !unknown.has(id)) console.warn(`[venue] ${id} is not a known asset, so its rows are left out`);
+    if (!asset) unknown.add(id);
+    return asset;
+  };
+
+  // api.md §12: the account's withdrawals come only on their stream, so a read takes its snapshot;
+  // each leaf of an accepted snapshot is then read on chain for its lane. A leaf whose snapshot is
+  // not yet accepted is still among the pending requests, so it is listed once, as pending.
+  const withdrawalsOf = async (t: Trader): Promise<Transaction[]> => {
+    const [c, view] = await Promise.all([
+      markets(),
+      readOnce({
+        name: "withdrawals",
+        url: url("withdrawals"),
+        transport,
+        token: (refused) => sessionOf(t).token(refused),
+      }),
+    ]);
+    const accepted = view.withdrawals.filter((leaf) => leaf.accepted);
+    const leaves = await Promise.all(
+      accepted.map(async (leaf) => {
+        const asset = assetOf(c, leaf.asset);
+        if (!asset) return [];
+        const record = await chain.claimRecord({ snapshotId: leaf.snapshot_id, index: leaf.index, asset: leaf.asset });
+        return [toWithdrawal(leaf, asset, record)];
+      })
+    );
+    const pending = view.pending.flatMap((p) => {
+      const asset = assetOf(c, p.asset);
+      return asset ? [toPendingWithdrawal(p.amount, asset)] : [];
+    });
+    // Newest first: the pending requests, then the leaves by snapshot.
+    return [...pending, ...leaves.flat().reverse()];
+  };
+
+  // api.md §11: the venue keeps no deposit history; the pallet logs an account's deposits since
+  // the last snapshot, and /healthz says how far the venue has applied them.
+  const depositsOf = async (main: string): Promise<Transaction[]> => {
+    const c = await markets();
+    const [logged, health] = await Promise.all([chain.depositLog(main, c.assets.map((a) => a.id)), rest.health()]);
+    const applied = BigInt(health.last_ingress_nonce);
+    const rows = logged.flatMap((d) => {
+      const asset = assetOf(c, d.asset);
+      return asset ? [toDeposit(d, asset, applied)] : [];
+    });
+    return rows.sort((a, b) => b.stid - a.stid);
+  };
+
   // api.md §5: a 202 the core rejected was logged and refused; it never reads as done.
   const settled = (reply: WriteReply, endpoint: string): WriteReply => {
     if (reply.rejected) throw rejection(reply.rejected, endpoint);
@@ -343,6 +410,25 @@ export const createVenueService = (deps: {
       );
       return settled(reply, "DELETE /v1/orders");
     },
+    withdrawals: () => withdrawalsOf(t),
+    deposits: () => depositsOf(t.mainAddress),
+    // api.md §5.3: signed by the main account, here its wallet, with the account's next nonce.
+    withdraw: async (w: { asset: string; amount: string }, main: VenueKey): Promise<WriteReply> => {
+      const c = await markets();
+      const asset = c.assets.find((a) => a.id === w.asset) ?? refuse(`${w.asset} is not an asset of this venue`);
+      // Cut to the asset's places, never rounded up past the balance it came from.
+      const amount = floorUnits(w.amount, asset.decimal) ?? refuse(`${w.amount} is not an amount of ${asset.ticker}`);
+      if (amount === 0n) refuse(rejectionText("ZeroAmount"));
+      const reply = await withNonce(nonceOf(t), async (nonce) =>
+        rest.requestWithdrawal(await signWithdraw(binding, main, { main: t.mainAddress, asset: w.asset, amount, nonce }))
+      );
+      return settled(reply, "POST /v1/withdrawals");
+    },
+    // api.md §7: a leaf's claim, with the proof the gateway serves this account; any wallet may submit it.
+    claim: async (leaf: { snapshotId: number; index: number }): Promise<Extrinsic> => {
+      const proof = await read(t, (token) => rest.withdrawalProof(token, leaf.snapshotId, leaf.index));
+      return calls.claimWithdrawal(proof.snapshot_id, proof.withdrawal, proof.proof);
+    },
   });
 
   type Failure = (error: VenueError) => void;
@@ -370,8 +456,6 @@ export const createVenueService = (deps: {
       },
     });
   };
-  const url = (name: StreamName, marketId?: string) =>
-    streamUrl(config.wsUrl, name, marketId === undefined ? undefined : venueMarketId(marketId));
   const hitOf = (market: string) => loaded?.lookup.get(market);
 
   // api.md §12: each stream's state in the app's types, every time it changes. The market streams
@@ -495,6 +579,12 @@ export const createVenueService = (deps: {
     account,
     watch,
     forget,
+    // The settlement pallet's calls, for the funding wallet to sign, and the chain's one connection.
+    calls,
+    connection: () => chainConnection(config.rpcUrl),
+    // An asset of the loaded catalogue, for what must answer at once (a fee quote's call).
+    loadedAsset: (id: string) => loaded?.assets.find((a) => a.id === id),
+    registered: (mainAddress: string) => chain.registered(mainAddress),
     // The chain's record of trading keys, in the SS58 format the app's address was written in.
     fundingAccount: (tradeAddress: string) => chain.ownerOf(tradeAddress),
     tradingAccounts: (mainAddress: string) => chain.proxiesOf(mainAddress),

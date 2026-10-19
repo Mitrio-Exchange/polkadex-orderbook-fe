@@ -284,7 +284,22 @@ export const parseWriteReply = shape({
 });
 export type WriteReply = ReturnType<typeof parseWriteReply>;
 
-export type StreamName = "book" | "trades" | "ticker" | "orders" | "balances";
+export type StreamName = "book" | "trades" | "ticker" | "orders" | "balances" | "withdrawals";
+
+// api.md §7, §12: one account's leaves in the snapshots the venue holds, where each snapshot stands
+// for a claim (null until the sequencer has read the chain), and its requests still pending.
+const leaf = shape({
+  snapshot_id: int,
+  index: int,
+  asset,
+  amount: amt,
+  accepted: flag,
+  status: nullable(oneOf("accepted", "disputed", "revoked")),
+  slow_lane_opens_at: nullable(int),
+});
+const pendingWithdrawal = shape({ asset, amount: amt });
+export const parseWithdrawals = shape({ seq: int, main: account, withdrawals: list(leaf), pending: list(pendingWithdrawal) });
+export type WithdrawalLeafView = ReturnType<typeof leaf>;
 
 // api.md §12, one message of each stream; a single fill or ticker arrives as a list of one.
 export type StreamData = {
@@ -293,6 +308,7 @@ export type StreamData = {
   ticker: { seq: number; tickers: Ticker[] };
   orders: { seq: number; main: string; orders: RestingOrder[] };
   balances: { seq: number; main: string; balances: Balance[] };
+  withdrawals: ReturnType<typeof parseWithdrawals>;
 };
 
 const READERS: { [N in StreamName]: Read<StreamData[N]> } = {
@@ -311,6 +327,7 @@ const READERS: { [N in StreamName]: Read<StreamData[N]> } = {
   },
   orders: shape({ seq: int, main: account, orders: list(restingOrder) }),
   balances: parseBalances,
+  withdrawals: parseWithdrawals,
 };
 
 // api.md §12: each message names its stream and its seq; {"lagged": n} asks for a resync, and

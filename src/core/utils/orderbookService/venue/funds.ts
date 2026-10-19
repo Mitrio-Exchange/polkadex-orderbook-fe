@@ -1,0 +1,65 @@
+// A withdrawal and a deposit as the app lists them, from the venue's withdrawals stream and the
+// chain's records (api.md §7, §11; the pallet's `verify_claim`). Import-free apart from types.
+import type { WithdrawalLeafView } from "@/venue/wire";
+
+import type { Asset, Transaction, TransactionStatus } from "../types";
+import type { ClaimRecord, LoggedDeposit } from "./chain";
+import { unitsText } from "./units";
+
+// Neither carries a time or a fee: unknown, never a made-up 0 (CLAUDE.md).
+const UNKNOWN_TIME = new Date(Number.NaN);
+const UNKNOWN = Number.NaN;
+
+// The leading word decides what the claim panel offers (lib/wallet/claims); the rest says why,
+// in the record's own terms. In the order the pallet checks a claim.
+export const laneStatus = (amount: bigint, r: ClaimRecord): TransactionStatus => {
+  if (r.claimed) return "CLAIMED";
+  if (r.status === "revoked") return "REVOKED: governance's recovery snapshot holds it";
+  if (r.status === null) return "PENDING: the chain's record of its snapshot is not read yet";
+  if (r.status === "disputed" && !r.publicDispute) return "DISPUTED: no lane pays while a signer's dispute stands";
+  if (r.claimsClosed) return "RETURNED: credited back to your trading balance";
+  if (amount <= r.fastLaneRoom) return "READY: fast lane, paid at once";
+  if (r.status === "disputed") return "DISPUTED: the fast lane has no room and the slow lane waits for the dispute";
+  if (r.slowLaneOpensAt !== null && r.now >= r.slowLaneOpensAt) return "READY: slow lane";
+  return r.slowLaneOpensAt === null
+    ? "WAITING: for the slow lane"
+    : `WAITING: slow lane opens at block ${r.slowLaneOpensAt} (now ${r.now})`;
+};
+
+// An accepted leaf: claimable, waiting or done, as `laneStatus` says.
+export const toWithdrawal = (leaf: WithdrawalLeafView, asset: Asset, record: ClaimRecord): Transaction => ({
+  txType: "WITHDRAW",
+  amount: Number(unitsText(leaf.amount, asset.decimal)),
+  fee: UNKNOWN,
+  timestamp: UNKNOWN_TIME,
+  status: laneStatus(BigInt(leaf.amount), record),
+  asset,
+  isReverted: false,
+  stid: leaf.index,
+  snapshot_id: leaf.snapshot_id,
+  index: leaf.index,
+});
+
+// A request the core holds until a snapshot with it is accepted (api.md §7 item 2).
+export const toPendingWithdrawal = (amount: string, asset: Asset): Transaction => ({
+  txType: "WITHDRAW",
+  amount: Number(unitsText(amount, asset.decimal)),
+  fee: UNKNOWN,
+  timestamp: UNKNOWN_TIME,
+  status: "PENDING: waiting for the next snapshot",
+  asset,
+  isReverted: false,
+  stid: -1,
+});
+
+// api.md §11: the venue credits a deposit once its ingress entry is applied.
+export const toDeposit = (d: LoggedDeposit, asset: Asset, appliedIngress: bigint): Transaction => ({
+  txType: "DEPOSIT",
+  amount: Number(unitsText(d.amount, asset.decimal)),
+  fee: UNKNOWN,
+  timestamp: UNKNOWN_TIME,
+  status: d.ingressNonce <= appliedIngress ? "CONFIRMED" : "PENDING: the venue has not applied it yet",
+  asset,
+  isReverted: false,
+  stid: Number(d.ingressNonce),
+});
