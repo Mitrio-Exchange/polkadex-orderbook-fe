@@ -1,5 +1,5 @@
 // What the venue hooks share: the selected trader, which reads are worth repeating, and what a
-// write leaves stale (src/core/utils/orderbookService/venue).
+// transfer leaves stale (src/core/utils/orderbookService/venue).
 import { useMemo } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { useUserAccounts } from "@aksumite/react-providers";
@@ -25,13 +25,6 @@ export const useTrader = (): Trader => {
 // api.md §13: repeat what clears by itself; a locked key waits for its owner, not for a timer.
 export const retryRead = (failures: number, error: Error): boolean =>
   failures < 3 && isTransient(error) && !(error instanceof VenueError && error.kind === "locked");
-
-// A write changes the account's orders, balances and fills and the book. The engine sends no
-// stream message after a bulk cancel, so no write waits on one.
-const AFTER_WRITE = new Set(["openOrders", "orderHistory", "tradeHistory", "tradingBalances", "orderbook"]);
-
-export const refreshAfterWrite = (queryClient: QueryClient): Promise<void> =>
-  queryClient.invalidateQueries({ predicate: ({ queryKey }) => AFTER_WRITE.has(String(queryKey[1])) });
 
 // A deposit, a withdrawal or a claim moves both balances and the account's transfers.
 const AFTER_TRANSFER = new Set(["tradingBalances", "onChainBalances", "transactions"]);

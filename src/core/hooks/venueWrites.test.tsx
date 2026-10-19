@@ -9,8 +9,8 @@ import { QUERY_KEYS } from "../constants";
 
 /*
  * The three order writes on the venue: what each sends, what it says, and that
- * every one of them, done or refused, leaves the account's reads stale - the
- * engine sends no stream message after a bulk cancel, so nothing may wait on one.
+ * none of them reads the account again - the account streams carry every write,
+ * a bulk cancel's too since pallet spec §18.14 ruling 67.
  */
 const place = vi.fn();
 const cancel = vi.fn();
@@ -69,7 +69,7 @@ describe("useCreateOrder", () => {
     );
     expect(place).toHaveBeenCalledWith({ market: MARKET, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 });
     expect(toast.onHandleAlert).toHaveBeenCalledWith("Order placed");
-    expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(true);
+    expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(false);
     expect(stale(QUERY_KEYS.tickers())).toBe(false);
   });
 
@@ -83,7 +83,7 @@ describe("useCreateOrder", () => {
     });
     expect(toast.onHandleError).toHaveBeenCalledWith("Your trading balance does not cover this order.");
     expect(toast.onHandleAlert).not.toHaveBeenCalled();
-    expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(true);
+    expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(false);
   });
 });
 
@@ -100,6 +100,6 @@ describe("useCancelOrder and useCancelAllOrders", () => {
     await act(() => all.result.current.mutateAsync({ market: "native-local:7" }));
     expect(cancelAll).toHaveBeenCalledWith("native-local:7");
     expect(toast.onHandleAlert).toHaveBeenCalledWith("Orders cancelled");
-    expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(true);
+    expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(false);
   });
 });

@@ -231,9 +231,9 @@ withdrawals stream has no GET behind it, so a read takes its snapshot.
 ### 8.4 Orders
 An order is checked for whole lots and whole ticks before it is signed, signed
 by the trading key with the account's next nonce (one retry on a stale one),
-and a 202 the core rejected is an error with the core's reason. After every
-write the account's reads and the book are read again; the engine sends no
-stream message after a bulk cancel until the gateway's fix for it lands.
+and a 202 the core rejected is an error with the core's reason. Nothing is
+read again after a write: the account streams carry every write's orders,
+balances and book messages, a bulk cancel's too (pallet spec §18.14 ruling 67).
 
 ### 8.5 Funds and trading accounts
 - A trading account: `register` the first time, then `add_proxy`, both signed

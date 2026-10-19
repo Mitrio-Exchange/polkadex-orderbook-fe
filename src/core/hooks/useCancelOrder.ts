@@ -1,9 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useSettingsProvider } from "../providers/public/settings";
 
-import { refreshAfterWrite, useTrader } from "./venueQueries";
+import { useTrader } from "./venueQueries";
 
 // base and quote stay for the callers (lib/orders/cancellable); the venue names an order by id.
 export type CancelOrderArgs = {
@@ -12,9 +12,8 @@ export type CancelOrderArgs = {
   quote: string;
 };
 
-// venue api.md §5.2: signed by the trading key in this browser.
+// venue api.md §5.2: signed by the trading key in this browser; the account streams carry the result.
 export const useCancelOrder = () => {
-  const queryClient = useQueryClient();
   const trader = useTrader();
   const { onHandleError, onHandleAlert, onHandleInfo } = useSettingsProvider();
 
@@ -24,7 +23,6 @@ export const useCancelOrder = () => {
       await venueService().account(trader).cancel(orderId);
       return orderId;
     },
-    onSettled: () => refreshAfterWrite(queryClient),
     onError: (error: Error) => onHandleError?.(error.message),
     onSuccess: (e) => onHandleAlert(`Order cancelled: ${e}`),
   });

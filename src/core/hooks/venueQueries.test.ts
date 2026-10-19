@@ -9,7 +9,7 @@ import { QUERY_KEYS } from "../constants";
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({}) }));
 vi.mock("../providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: {} }) }));
 
-const { refreshAfterWrite, retryRead, within } = await import("./venueQueries");
+const { refreshFunds, retryRead, within } = await import("./venueQueries");
 
 const of = (kind: VenueErrorKind) => new VenueError({ kind, message: kind });
 
@@ -27,23 +27,20 @@ describe("retryRead (venue api.md §13)", () => {
   });
 });
 
-describe("refreshAfterWrite", () => {
-  it("leaves the account's reads and the book stale, and nothing else", async () => {
+describe("refreshFunds", () => {
+  it("leaves both balances and the account's transfers stale, and not its orders or the book", async () => {
     const client = new QueryClient();
     const keys = {
-      open: QUERY_KEYS.openOrders("5Trade"),
-      orders: QUERY_KEYS.orderHistory(new Date(0), new Date(1), "5Trade", 15),
-      trades: QUERY_KEYS.tradeHistory(new Date(0), new Date(1), "5Trade", 15),
       balances: QUERY_KEYS.tradingBalances("5Main"),
-      book: QUERY_KEYS.orderBook("native-local:7"),
-      tickers: QUERY_KEYS.tickers(),
       chain: QUERY_KEYS.onChainBalances("5Main"),
+      open: QUERY_KEYS.openOrders("5Trade"),
+      book: QUERY_KEYS.orderBook("native-local:7"),
     };
     for (const key of Object.values(keys)) client.setQueryData(key, []);
-    await refreshAfterWrite(client);
+    await refreshFunds(client);
     const stale = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
-    expect([keys.open, keys.orders, keys.trades, keys.balances, keys.book].map(stale)).toEqual([true, true, true, true, true]);
-    expect([keys.tickers, keys.chain].map(stale)).toEqual([false, false]);
+    expect([keys.balances, keys.chain].map(stale)).toEqual([true, true]);
+    expect([keys.open, keys.book].map(stale)).toEqual([false, false]);
   });
 });
 

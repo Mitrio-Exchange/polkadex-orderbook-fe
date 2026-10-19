@@ -1,11 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
 import { OrderSide, OrderType, Market } from "../utils/orderbookService";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useSettingsProvider } from "../providers/public/settings";
 import { NOTIFICATIONS } from "../constants";
 
-import { refreshAfterWrite, useTrader } from "./venueQueries";
+import { useTrader } from "./venueQueries";
 
 type CreateOrderArgs = {
   symbol: string[];
@@ -16,9 +16,9 @@ type CreateOrderArgs = {
   market: Market;
 };
 
-// venue api.md §5.1: signed by the trading key in this browser; a logged rejection is an error.
+// venue api.md §5.1: signed by the trading key in this browser; a logged rejection is an error. The
+// account streams carry what it changes (api.md §12), so nothing is read again after it.
 export const useCreateOrder = () => {
-  const queryClient = useQueryClient();
   const trader = useTrader();
   const { onHandleError, onHandleAlert, onPushNotification } =
     useSettingsProvider();
@@ -31,7 +31,6 @@ export const useCreateOrder = () => {
         .place({ market, side, type: orderType, price, amount });
       return args;
     },
-    onSettled: () => refreshAfterWrite(queryClient),
     onError: (error: Error) => onHandleError?.(error.message),
     onSuccess: (order: CreateOrderArgs) => {
       const { side, orderType, amount, market } = order;
