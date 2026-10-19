@@ -4,10 +4,11 @@ import { amountValue, canonicalAmountText, isAmountLike } from "@/lib/amount/amo
  * Moving funds between the funding account and the trading balance.
  *
  * WHAT THIS IS, AND WHY THE APP HAS BEEN CALLING IT SOMETHING ELSE
- * `api.tx.ocex.deposit` moves assets from the funding account, on chain, into
- * the trading balance, off chain. That is the internal transfer - not a deposit
- * in the sense any exchange user means, which is "put money in from outside".
- * `useWithdraw` is the same move reversed, not an exit from Polkadex.
+ * The settlement pallet's `deposit` moves assets from the funding account, on
+ * chain, into the trading balance on the venue. That is the internal transfer -
+ * not a deposit in the sense any exchange user means, which is "put money in
+ * from outside". `useWithdraw` is the same move reversed, not an exit from the
+ * chain.
  *
  * MM shipped those two as screens called Deposit and Withdraw, and a third
  * screen called Transfer whose copy said transfers were no longer needed. So

@@ -73,19 +73,19 @@ export const feeStatus = (r: FeeQuoteResult | null | undefined): FeeStatus => {
  * THE TWO DIRECTIONS ARE NOT SYMMETRIC, AND THE FORM TREATED THEM AS IF THEY
  * WERE. Both were charged a flat 0.02.
  *
- *   to-trading (funding -> trading) is `ocex.deposit`, a real extrinsic that is
- *   signed and submitted to the chain. It costs a transaction fee. That is the
- *   one worth quoting.
+ *   to-trading (funding -> trading) is the settlement pallet's `deposit`, a real
+ *   extrinsic that is signed and submitted to the chain. It costs a transaction
+ *   fee. That is the one worth quoting.
  *
- *   to-funding (trading -> funding) is NOT a transaction. `useWithdraw` builds a
- *   payload, signs it, and posts it to the matching engine over GraphQL - there
- *   is no `api.tx` and no `signAndSend` anywhere in that path. Reserving a chain
- *   fee against it took capacity away from the user for a cost nobody charges.
+ *   to-funding (trading -> funding) is NOT a transaction. `useWithdraw` signs a
+ *   request and posts it to the venue's gateway - there is no `api.tx` and no
+ *   `signAndSend` anywhere in that path. Reserving a chain fee against it took
+ *   capacity away from the user for a cost nobody charges.
  *
- * ONE THING THIS DOES NOT MODEL, DELIBERATELY. The withdrawn funds are credited
- * after the engine processes them, and releasing them involves `ocex.claimWithdraw`,
- * which IS an extrinsic and does cost a fee. So a user who empties their trading
- * balance still needs PDEX in the funding account later. That is a real
+ * ONE THING THIS DOES NOT MODEL, DELIBERATELY. The withdrawn funds are released
+ * by the pallet's `claim_withdrawal` once their snapshot is accepted, which IS
+ * an extrinsic and does cost a fee. So a user who empties their trading balance
+ * still needs the native token in the funding account later. That is a real
  * constraint and it belongs to the ready-to-claim screen (backlog E5-S6), not to
  * this form: charging it here would name the wrong step, which is the mistake
  * learnings 5.11 is entirely about.

@@ -7,10 +7,11 @@
  *   and keeps working in any other browser that holds the key. Recoverable here
  *   only from a backup file. Costs nothing, signs nothing.
  *
- * FROM THE EXCHANGE - `ocex.removeProxyAccount`
+ * FROM THE EXCHANGE - the settlement pallet's `remove_proxy`
  *   An on-chain extrinsic. The account can no longer sign for the funding
  *   account ANYWHERE, in any browser, forever. Frees one of the three proxy
- *   slots. Costs a transaction fee in PDEX.
+ *   slots, and the deposit held for it. Costs a transaction fee in the chain's
+ *   native token.
  *
  * A user who clicks "Remove" meaning the first and gets the second has lost the
  * account everywhere, permanently, having been offered no reason to think that
@@ -19,7 +20,9 @@
  *
  * THE SLOT LIMIT IS REAL AND IT IS THREE.
  * `ProxyLimit` in `primitives/polkadex/src/lib.rs` returns 3. Read from source
- * 2026-08-15 rather than assumed - the figure had been folklore until then.
+ * 2026-08-15 rather than assumed - the figure had been folklore until then. The
+ * venue's runtime sets the settlement pallet's `MaxProxies` to 3 as well
+ * (`runtime/src/lib.rs`, read 2026-10-19).
  *
  * Import-free.
  */

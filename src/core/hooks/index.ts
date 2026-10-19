@@ -27,7 +27,6 @@ export * from "./useCreateOrder";
 export * from "./useCancelOrder";
 export * from "./useCancelAllOrders";
 export * from "./useTransactionFee";
-export * from "./useCall";
 export * from "./useTransactionFeeModal";
 export * from "./useImportGoogleAccount";
 export * from "./useBackupTradingAccount";
