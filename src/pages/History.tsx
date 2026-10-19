@@ -212,7 +212,9 @@ function Deposits() {
       isLoading={loading}
       isError={isDepositError}
       count={deposits?.length ?? 0}
-      emptyText="No deposits"
+      // The pallet logs an account's deposits only until the next snapshot (venue api.md §11), so
+      // an empty list is no RECENT deposits, never no deposits.
+      emptyText="No recent deposits. Older deposits are on chain."
     />
   );
   if (state) return state;
