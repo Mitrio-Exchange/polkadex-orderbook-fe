@@ -81,16 +81,13 @@ export const defaultConfig: DefaultConfig = {
 };
 
 /**
- * Third-party endpoints that used to be hardcoded inside helpers.
+ * A third-party endpoint that used to be hardcoded inside a helper.
  *
- * `subscan.ts` and `indexer.ts` each carried a literal hostname at the call
- * site - including a `polkadex.ee` one as a fallback. Rule 6 exists because the
- * mainnet cutover has to be a config change rather than surgery, and a hostname
- * buried in a helper is a place someone has to FIND on cutover day. These are
- * still defaults, but they are defaults in one place that the guard can see.
+ * `subscan.ts` carried a literal hostname at the call site - a `polkadex.ee`
+ * one as a fallback. Rule 6 exists because the mainnet cutover has to be a
+ * config change rather than surgery, and a hostname buried in a helper is a
+ * place someone has to FIND on cutover day. This is still a default, but it is
+ * a default in one place that the guard can see.
  */
 export const subscanTransfersUrl = (): string =>
   envValue("SUBSCAN_API", "https://polkadex.webapi.subscan.io");
-
-export const subqueryIndexerUrl = (): string =>
-  envValue("SUBQUERY_URL", "https://sq-indexer.polkadex.ee");

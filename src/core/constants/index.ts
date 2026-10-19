@@ -63,7 +63,6 @@ export const TradingView = {
   lastResolution: "tradingview.chart.lastUsedTimeBasedResolution",
 };
 
-export const SUBSCAN_PER_PAGE_LIMIT = 10;
 export const RECENT_TRADES_LIMIT = 30;
 export const DEFAULT_BATCH_LIMIT = 15;
 
