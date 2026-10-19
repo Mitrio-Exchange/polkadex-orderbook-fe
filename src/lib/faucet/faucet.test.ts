@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 
 import { CHAIN } from "@/config/brand";
-import { EXISTENTIAL_PDEX } from "@/lib/wallet/capacity";
 import {
   FAUCET_NETWORKS,
   DEFAULT_FAUCET_NETWORK,
@@ -341,15 +340,6 @@ describe("nativeTokenNote", () => {
     expect(note).toMatch(/fee/i);
     // And the remedy, not just the rule.
     expect(note).toMatch(/more than once|request/i);
-  });
-
-  it("quotes the same existential deposit the transfer form enforces", () => {
-    /*
-      Two components stating two versions of one chain rule is how they end up
-      disagreeing - the third rule of 5.11. This copy is duplicated for import
-      weight, so the duplication is pinned here instead.
-    */
-    expect(EXISTENTIAL_NOTE_AMOUNT).toBe(EXISTENTIAL_PDEX);
   });
 });
 

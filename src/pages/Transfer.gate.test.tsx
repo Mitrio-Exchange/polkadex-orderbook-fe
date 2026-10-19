@@ -37,11 +37,14 @@ vi.mock("@orderbook/core/hooks", () => ({
 }));
 
 vi.mock("@orderbook/core/providers/public/nativeApi", () => ({
-  // The form prices ocex.deposit to get a real fee. It only needs the call to
-  // BUILD; nothing is signed or sent, so an object that records the arguments
-  // is enough.
+  // The form prices the settlement pallet's deposit to get a real fee, and reads
+  // the chain's existential deposit. The call only needs to BUILD; nothing is
+  // signed or sent, so an object that records the arguments is enough.
   useNativeApi: () => ({
-    api: { tx: { ocex: { deposit: (asset: string, amount: string) => ({ asset, amount }) } } },
+    api: {
+      tx: { venueSettlement: { deposit: (asset: unknown, amount: string) => ({ asset, amount }) } },
+      consts: { balances: { existentialDeposit: { toString: () => "1000000000" } } },
+    },
   }),
 }));
 

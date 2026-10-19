@@ -95,6 +95,13 @@ export const BRAND = {
  * the env layer and the bridge registry (ARCHITECTURE-LL section 5), never here
  * and never in a component, so that the mainnet cutover stays configuration
  * rather than surgery.
+ *
+ * `nativeSymbol` and `nativeAssetId` are the OLD chain's native token, kept for
+ * what still serves that chain: the bridge, the faucet, the chart's datafeed
+ * and the legal copy. The venue's native token is not read from here: it is
+ * identified by the venue's asset id and named by VENUE_NATIVE_SYMBOL
+ * (src/config/venue.ts), and what an account must keep is the chain's own
+ * constant.
  */
 export const CHAIN = {
   /**

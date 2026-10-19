@@ -4,7 +4,7 @@ import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 
 import { Button, Card, Spinner } from "@/ui";
 import { num } from "@/lib/format";
-import { CHAIN } from "@/config/brand";
+import { venueNative } from "@/config/venue";
 import { displaySymbol } from "@/lib/chain/displaySymbol";
 import { claimState, claimHint, type ClaimItem } from "@/lib/wallet/claims";
 
@@ -94,7 +94,8 @@ export function ReadyToClaim({
           {state.assetCount === 1 ? "1 withdrawal is ready to claim" : `${state.assetCount} withdrawals are ready to claim`}
         </p>
         <p className="text-muted text-xs mt-1">
-          {claimHint(state.assetCount, displaySymbol(CHAIN.nativeAssetId))}
+          {/* A claim is a transaction on the venue's chain, paid in its native token. */}
+          {claimHint(state.assetCount, venueNative?.symbol ?? "")}
         </p>
       </div>
 

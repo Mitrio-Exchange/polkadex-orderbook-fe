@@ -105,6 +105,13 @@ export const chainConnection = (rpcUrl: string): ApiPromise => {
   return api;
 };
 
+// pallet_balances' ExistentialDeposit, what an account must keep to stay open, in whole native
+// tokens; null until the connection has the chain's metadata.
+export const existentialDeposit = (api: ApiPromise | undefined, decimals: number): number | null => {
+  const units = api?.consts.balances?.existentialDeposit;
+  return units ? Number(unitsText(units.toString(), decimals)) : null;
+};
+
 type Storage = ((...keys: unknown[]) => Promise<Codec>) & {
   entries: () => Promise<[{ args: Codec[] }, Codec][]>;
 };

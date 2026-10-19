@@ -18,34 +18,30 @@
  * When several constraints share a gate, the message must name the one that
  * actually bound and state the number that would work.
  *
- * VERIFIED CHAIN FACTS (read from polkadex-node, 2026-08-15)
- *   - `ExistentialDeposit: Balance = PDEX`, so 1 PDEX. An account holding a
- *     native balance below it is reaped.
- *   - There is no USDT/PDEX conversion pool, so fees are payable in PDEX only.
+ * THE CHAIN'S FIGURES ARE READ, NOT WRITTEN DOWN
+ *   - The existential deposit comes from the runtime constant
+ *     (pallet_balances `ExistentialDeposit`) through the caller: 10^9 units,
+ *     0.001 of the native token, on the venue's testnet. It was 1 PDEX on the
+ *     chain where 5.11 was found. An account holding less is reaped.
+ *   - There is no conversion pool, so fees are payable in the native token only.
  *
  * ONE ASSUMPTION, FLAGGED RATHER THAN HIDDEN
  * Both transfer directions are assumed to draw their fee from the funding
- * account's PDEX, since the trading key signs as a proxy for it. If that is
- * wrong for the trading -> funding leg, this module is the only place to change.
+ * account's native token. If that is wrong for the trading -> funding leg,
+ * this module is the only place to change.
  *
  * Import-free.
  */
-
-import { CHAIN } from "@/config/brand";
-
-
-/** 1 PDEX, from `ExistentialDeposit` in the mainnet runtime. */
-export const EXISTENTIAL_PDEX = 1;
 
 export type CapacityInput = {
   /** The asset being moved. */
   isNative: boolean;
   /** Balance of that asset on the side being spent. Null when unknown. */
   sourceBalance: number | null;
-  /** PDEX held by the funding account, which is what pays fees. */
+  /** The native token held by the funding account, which is what pays fees. */
   nativeBalance: number | null;
   /**
-   * The network fee in PDEX, or NULL when it cannot be quoted.
+   * The network fee in the native token, or NULL when it cannot be quoted.
    *
    * NULL IS NOT ZERO, AND THIS IS THE WHOLE POINT OF THE TYPE. The quote comes
    * from `useTransactionFee`, which returns `fee: 0` while loading and on
@@ -60,6 +56,14 @@ export type CapacityInput = {
   fee: number | null;
   /** True when the source side is the funding account, which must stay alive. */
   spendingFromFunding: boolean;
+  /**
+   * The chain's existential deposit in whole native tokens, from its runtime
+   * constant, or NULL before the chain has answered. Null is not zero, for the
+   * fee's reason: the native maximum from funding is then not offered.
+   */
+  existential: number | null;
+  /** The native token's symbol (VENUE_NATIVE_SYMBOL), for the messages. */
+  symbol: string;
 };
 
 export type Capacity =
@@ -94,6 +98,8 @@ export const transferCapacity = ({
   nativeBalance,
   fee,
   spendingFromFunding,
+  existential,
+  symbol,
 }: CapacityInput): Capacity => {
   /*
     NO QUOTE. Handled before anything else, because every branch below either
@@ -101,16 +107,16 @@ export const transferCapacity = ({
 
     What is still knowable without it:
 
-    - A NON-NATIVE asset is unaffected. Its balance and the PDEX that pays the
-      fee are different balances, so the whole asset balance is movable exactly
-      as it would be with a quote. If the funding account cannot cover the fee,
-      the chain refuses with its own accurate message - the same position
-      `bridgeCapacity` takes when gas comes from elsewhere.
+    - A NON-NATIVE asset is unaffected. Its balance and the native token that
+      pays the fee are different balances, so the whole asset balance is
+      movable exactly as it would be with a quote. If the funding account
+      cannot cover the fee, the chain refuses with its own accurate message -
+      the same position `bridgeCapacity` takes when gas comes from elsewhere.
 
-    - The EXISTENTIAL DEPOSIT is a fixed chain constant, not a quote. So for
-      native spending from funding we can still say, with certainty, that an
-      account at or below 1 PDEX has nothing spare - the ED alone settles it,
-      and that message is the one 5.11 says to give.
+    - The EXISTENTIAL DEPOSIT is a chain constant, not a quote. So for native
+      spending from funding we can still say, with certainty, that an account
+      at or below it has nothing spare - the ED alone settles it, and that
+      message is the one 5.11 says to give.
 
     - What is NOT knowable is the MAXIMUM, whenever the fee and the amount come
       out of the same balance. `max: null` says so, and the caller disables Max
@@ -125,11 +131,11 @@ export const transferCapacity = ({
         : { movable: false, reason: "You have none of this asset to move." };
     }
 
-    if (spendingFromFunding && sourceBalance <= EXISTENTIAL_PDEX) {
+    if (spendingFromFunding && existential !== null && sourceBalance <= existential) {
       return {
         movable: false,
         reason:
-          `Your funding account must keep ${EXISTENTIAL_PDEX} ${CHAIN.nativeSymbol} to stay open. ` +
+          `Your funding account must keep ${existential} ${symbol} to stay open. ` +
           `You have ${sourceBalance}, so there is nothing spare to move.`,
       };
     }
@@ -139,13 +145,13 @@ export const transferCapacity = ({
       : { movable: false, reason: "You have none of this asset to move." };
   }
 
-  // A fee has to be payable in PDEX whatever is being moved, because there is
-  // no conversion pool. Checked first, and separately from the amount, so the
-  // message can say "you need PDEX" rather than something about this asset.
+  // A fee has to be payable in the native token whatever is being moved,
+  // because there is no conversion pool. Checked first, and separately from the
+  // amount, so the message can name the native token rather than this asset.
   if (nativeBalance !== null && nativeBalance < fee) {
     return {
       movable: false,
-      reason: `You need about ${fee} ${CHAIN.nativeSymbol} in your funding account for the network fee. You have ${nativeBalance}.`,
+      reason: `You need about ${fee} ${symbol} in your funding account for the network fee. You have ${nativeBalance}.`,
     };
   }
 
@@ -155,7 +161,7 @@ export const transferCapacity = ({
     return { movable: true, max: null };
   }
 
-  // Moving a non-native asset does not touch the PDEX balance that keeps the
+  // Moving a non-native asset does not touch the native balance that keeps the
   // account alive, so the whole balance is movable.
   if (!isNative) {
     return sourceBalance > 0
@@ -163,8 +169,15 @@ export const transferCapacity = ({
       : { movable: false, reason: "You have none of this asset to move." };
   }
 
-  // Native, and spending from the account that must stay above ED.
-  const reserved = spendingFromFunding ? EXISTENTIAL_PDEX + fee : fee;
+  // Native: spending from the account that must stay above ED keeps the ED.
+  // Without the chain's figure there is no safe maximum, as without a fee.
+  const keep = spendingFromFunding ? existential : 0;
+  if (keep === null) {
+    return sourceBalance > 0
+      ? { movable: true, max: null }
+      : { movable: false, reason: "You have none of this asset to move." };
+  }
+  const reserved = keep + fee;
   const max = round(sourceBalance - reserved);
 
   if (max <= 0) {
@@ -179,15 +192,15 @@ export const transferCapacity = ({
       return {
         movable: false,
         reason:
-          `Your funding account must keep ${EXISTENTIAL_PDEX} ${CHAIN.nativeSymbol} to stay open, ` +
+          `Your funding account must keep ${keep} ${symbol} to stay open, ` +
           `plus about ${fee} for the fee. You have ${sourceBalance}, so there is nothing spare to move. ` +
-          `Add about ${shortfall > 0 ? shortfall : 0.01} ${CHAIN.nativeSymbol} to move any.`,
+          `Add about ${shortfall > 0 ? shortfall : 0.01} ${symbol} to move any.`,
       };
     }
 
     return {
       movable: false,
-      reason: `You have ${sourceBalance} ${CHAIN.nativeSymbol}, and about ${fee} is needed for the network fee.`,
+      reason: `You have ${sourceBalance} ${symbol}, and about ${fee} is needed for the network fee.`,
     };
   }
 

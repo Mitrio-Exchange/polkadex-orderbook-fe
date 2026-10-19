@@ -299,12 +299,9 @@ const titleFor = (network: FaucetNetworkId): string =>
   network === "sepolia" ? "Sent to Sepolia" : "Tokens sent";
 
 /**
- * The existential deposit, for copy only.
- *
- * Duplicated from `lib/wallet/capacity.ts` rather than imported, because that
- * module pulls the whole transfer-capacity calculation in behind it and this is
- * one number in one sentence. The number is a chain constant; a test pins this
- * copy to `EXISTENTIAL_PDEX` so the two cannot drift apart silently.
+ * The existential deposit of the chain this faucet serves, for copy only: 1 of
+ * its native token. The transfer form reads its own chain's figure from the
+ * runtime (`lib/wallet/capacity.ts`), so there is no constant to pin this to.
  */
 export const EXISTENTIAL_NOTE_AMOUNT = 1;
 

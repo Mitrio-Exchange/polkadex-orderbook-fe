@@ -16,3 +16,9 @@ export const venueConfig = resolveVenueConfig(
   // UX learnings 9.6: the page's own origin, never a configured one.
   typeof window === "undefined" ? undefined : window.location.origin
 );
+
+// The venue's native token as the screens name it: its asset id and VENUE_NATIVE_SYMBOL. Null when
+// the settings are unusable, which the venue service names on its first use.
+export const venueNative = venueConfig.ok
+  ? { id: venueConfig.config.nativeAssetId, symbol: venueConfig.config.nativeSymbol, decimals: venueConfig.config.nativeDecimals }
+  : null;

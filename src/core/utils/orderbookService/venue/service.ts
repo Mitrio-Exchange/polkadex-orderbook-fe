@@ -121,7 +121,7 @@ export const createVenueService = (deps: {
   const chain = deps.chain ?? onChain.reader;
   const calls = deps.calls ?? onChain.calls;
   const transport = deps.transport ?? browserTransport;
-  const native: Asset = { id: "native", ticker: config.nativeSymbol, name: config.nativeSymbol, decimal: config.nativeDecimals };
+  const native: Asset = { id: config.nativeAssetId, ticker: config.nativeSymbol, name: config.nativeSymbol, decimal: config.nativeDecimals };
 
   // api.md §8: the markets, and the assets the settlement pallet's registry takes, each with its
   // symbol and decimals from the chain's asset metadata, the native token's from settings.
@@ -130,7 +130,7 @@ export const createVenueService = (deps: {
     const ids = [...new Set([...allowed.map((a) => a.asset), ...listed.flatMap((m) => [m.base, m.quote])])];
     const found = await Promise.all(
       ids.map(async (id): Promise<Asset | null> => {
-        if (id === "native") return native;
+        if (id === native.id) return native;
         const meta = await chain.assetMeta(BigInt(id.slice("local:".length)));
         if (!meta) console.warn(`[venue] ${id} has no metadata on chain, so it and its markets are left out`);
         return meta && { id, ticker: meta.symbol, name: meta.name, decimal: meta.decimals };

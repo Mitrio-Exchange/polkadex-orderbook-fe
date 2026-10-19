@@ -14,6 +14,9 @@ export const VENUE_KEYS = [
 
 export type VenueEnv = Partial<Record<(typeof VENUE_KEYS)[number], string>>;
 
+// api.md §2: the native token's asset id, fixed by the wire format rather than set by a key.
+export const NATIVE_ASSET_ID = "native";
+
 export type VenueConfig = {
   gatewayUrl: string;
   wsUrl: string;
@@ -21,6 +24,7 @@ export type VenueConfig = {
   genesisHash: string;
   venueId: number;
   pallet: string;
+  nativeAssetId: string;
   nativeSymbol: string;
   nativeDecimals: number;
 };
@@ -103,6 +107,7 @@ export const resolveVenueConfig = (env: VenueEnv, origin?: string): VenueConfigR
   ) {
     return { ok: false, problems };
   }
-  const config = { gatewayUrl, wsUrl, rpcUrl, genesisHash, venueId, pallet, nativeSymbol, nativeDecimals };
+  const nativeAssetId = NATIVE_ASSET_ID;
+  const config = { gatewayUrl, wsUrl, rpcUrl, genesisHash, venueId, pallet, nativeAssetId, nativeSymbol, nativeDecimals };
   return { ok: true, config };
 };

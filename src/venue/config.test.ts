@@ -32,6 +32,7 @@ describe("resolveVenueConfig", () => {
         genesisHash: "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c",
         venueId: 0,
         pallet: "VenueSettlement",
+        nativeAssetId: "native",
         nativeSymbol: "Unit",
         nativeDecimals: 12,
       },

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
+import { existentialDeposit } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
 import { RiArrowLeftRightLine, RiInformationLine } from "@remixicon/react";
 import { toast } from "sonner";
@@ -25,8 +26,8 @@ import { depositExtrinsic } from "@/lib/wallet/depositExtrinsic";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
-import { displaySymbol } from "@/lib/chain/displaySymbol";
 import { CHAIN } from "@/config/brand";
+import { venueNative } from "@/config/venue";
 
 /**
  * Move funds between the funding account and the trading balance.
@@ -91,8 +92,9 @@ function TransferForm() {
 
     The first version of this form checked only `amount > balance`, so it would
     have let someone move their entire funding balance - leaving nothing for the
-    fee, and on PDEX nothing for the 1 PDEX the chain requires an account to
-    hold. The chain would then reject it, or reap the account.
+    fee, and on the native token nothing for the existential deposit the chain
+    requires an account to hold. The chain would then reject it, or reap the
+    account. That deposit is the runtime's own constant, read below.
 
     `transferCapacity` owns the rule, names whichever limit bound, and states
     the number that would work.
@@ -120,13 +122,16 @@ function TransferForm() {
     the amount moves the figure by a rounding error at most, and quoting per
     keystroke would refetch on every character for no gain.
   */
-  const { api } = useNativeApi() as { api?: { tx?: Record<string, never> } | null };
+  const { api } = useNativeApi();
   const senderAddress =
     (selectedWallet as { address?: string } | undefined)?.address ?? "";
 
-  // Compared against the WIRE id, not the displayed symbol. This is a lookup,
-  // not a label.
-  const nativeRow = rows.find((r) => r.ticker === CHAIN.nativeAssetId);
+  // The venue's native token by its asset id from configuration (api.md §2), never by a symbol;
+  // what it must keep from the chain's constant, named by VENUE_NATIVE_SYMBOL. No usable settings
+  // means no rows at all, so nothing here is shown without them.
+  const nativeRow = rows.find((r) => r.id === venueNative?.id);
+  const nativeSymbol = venueNative?.symbol ?? "";
+  const existential = venueNative ? existentialDeposit(api, venueNative.decimals) : null;
 
   const quote = useTransactionFee({
     sender: senderAddress,
@@ -145,11 +150,13 @@ function TransferForm() {
 
   const capacity = row
     ? transferCapacity({
-        isNative: row.ticker === CHAIN.nativeAssetId,
+        isNative: row.id === venueNative?.id,
         sourceBalance: available,
         nativeBalance: nativeRow?.funding ?? null,
         fee,
         spendingFromFunding: direction === "to-trading",
+        existential,
+        symbol: nativeSymbol,
       })
     : null;
 
@@ -168,7 +175,7 @@ function TransferForm() {
 
   const amountProblem = describeAmountProblem(amount, {
     balance: available,
-    ticker: displaySymbol(row?.ticker),
+    ticker: row?.ticker,
   });
 
   const busy = deposit.loading || withdraw.loading;
@@ -242,7 +249,7 @@ function TransferForm() {
           {rows.length === 0 && <option value="">No assets</option>}
           {rows.map((r) => (
             <option key={r.id} value={r.id}>
-              {displaySymbol(r.ticker)}
+              {r.ticker}
             </option>
           ))}
         </Select>
@@ -318,7 +325,7 @@ function TransferForm() {
         <p className="text-xs text-muted">
           {feeStatus(quote) === "pending"
             ? "Working out the network fee, so the maximum is not available yet."
-            : `The network fee could not be quoted, so there is no safe maximum to fill in. You can still enter an amount - leave a little ${displaySymbol(CHAIN.nativeAssetId)} spare for the fee.`}
+            : `The network fee could not be quoted, so there is no safe maximum to fill in. You can still enter an amount - leave a little ${nativeSymbol} spare for the fee.`}
         </p>
       )}
 

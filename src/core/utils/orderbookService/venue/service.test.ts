@@ -37,6 +37,7 @@ const CONFIG: VenueConfig = {
   genesisHash: G,
   venueId: 0,
   pallet: "VenueSettlement",
+  nativeAssetId: "native",
   nativeSymbol: "Unit",
   nativeDecimals: 12,
 };

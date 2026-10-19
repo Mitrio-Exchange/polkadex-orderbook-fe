@@ -1,20 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { CHAIN } from "@/config/brand";
 import {
-  EXISTENTIAL_PDEX,
   bridgeCapacity,
   maxMovable,
   remainingAfter,
   transferCapacity,
 } from "./capacity";
 
+// The existential deposit and the symbol come from the chain and VENUE_NATIVE_SYMBOL. 1 is the
+// figure of the chain where 5.11 was found, and keeps these cases readable.
 const base = {
   isNative: true,
   sourceBalance: 10,
   nativeBalance: 10,
   fee: 0.0128,
   spendingFromFunding: true,
+  existential: 1,
+  symbol: "Unit",
 };
 
 const blocked = (c: ReturnType<typeof transferCapacity>): string => {
@@ -22,7 +24,7 @@ const blocked = (c: ReturnType<typeof transferCapacity>): string => {
   return c.reason;
 };
 
-describe("the 1 PDEX new-user case", () => {
+describe("the new user holding exactly the existential deposit", () => {
   it("names the existential deposit, NOT the fee", () => {
     /*
       UX learnings 5.11. A user holding exactly 1 PDEX was told "your balance is
@@ -34,9 +36,7 @@ describe("the 1 PDEX new-user case", () => {
       transferCapacity({ ...base, sourceBalance: 1, nativeBalance: 1 })
     );
 
-    // Imported, not restated: the displayed symbol is mid-rename and this
-    // assertion is about the existential deposit, not about the ticker.
-    expect(reason).toContain(`must keep 1 ${CHAIN.nativeSymbol}`);
+    expect(reason).toContain("must keep 1 Unit");
     // The lie: fee-only phrasing.
     expect(reason).not.toMatch(/^Your balance is not enough to pay the fee/);
   });
@@ -63,7 +63,7 @@ describe("transferCapacity", () => {
   });
 
   it("lets a non-native asset move in full", () => {
-    // Moving USDT does not touch the PDEX that keeps the account alive.
+    // Moving another asset does not touch the native token that keeps the account alive.
     const c = transferCapacity({
       ...base,
       isNative: false,
@@ -73,15 +73,16 @@ describe("transferCapacity", () => {
     expect(c.movable && c.max).toBe(250);
   });
 
-  it("blocks a non-native move when there is no PDEX for the fee, and says so", () => {
+  it("blocks a non-native move when there is no native token for the fee, and says so", () => {
     /*
-      Q1a came back No - there is no USDT/PDEX pool - so a fee cannot be paid in
-      the asset being moved. The message has to say PDEX, not talk about USDT.
+      Q1a came back No - there is no conversion pool - so a fee cannot be paid
+      in the asset being moved. The message has to name the native token, not
+      talk about the asset.
     */
     const reason = blocked(
       transferCapacity({ ...base, isNative: false, sourceBalance: 250, nativeBalance: 0 })
     );
-    expect(reason).toContain(`${CHAIN.nativeSymbol} in your funding account for the network fee`);
+    expect(reason).toContain("Unit in your funding account for the network fee");
     expect(reason).toContain("You have 0");
   });
 
@@ -131,8 +132,22 @@ describe("transferCapacity", () => {
     expect(b.movable && b.max).toBe(0.144);
   });
 
-  it("uses the existential deposit read from the runtime", () => {
-    expect(EXISTENTIAL_PDEX).toBe(1);
+  it("keeps the existential deposit it is given and names the symbol it is given", () => {
+    // The venue testnet's: 10^9 units of a 12-decimal token.
+    const c = transferCapacity({ ...base, existential: 0.001, symbol: "VEN", sourceBalance: 10 });
+    expect(c).toEqual({ movable: true, max: 9.9862 });
+    const reason = blocked(transferCapacity({ ...base, existential: 0.001, symbol: "VEN", sourceBalance: 0.01 }));
+    expect(reason).toContain("must keep 0.001 VEN to stay open");
+  });
+
+  it("offers no native maximum from funding before the chain has given its existential deposit", () => {
+    // Null is not zero: a zero ED would offer the whole balance and the chain would reap the account.
+    expect(transferCapacity({ ...base, existential: null, sourceBalance: 10 })).toEqual({ movable: true, max: null });
+    expect(blocked(transferCapacity({ ...base, existential: null, sourceBalance: 0 }))).toContain("none of this asset");
+    // Neither another asset nor the trading side keeps it, so both still have a maximum.
+    expect(transferCapacity({ ...base, existential: null, isNative: false, sourceBalance: 250 })).toEqual({ movable: true, max: 250 });
+    expect(transferCapacity({ ...base, existential: null, spendingFromFunding: false, sourceBalance: 10 })).toEqual({ movable: true, max: 9.9872 });
+    expect(transferCapacity({ ...base, existential: null, fee: null, sourceBalance: 10 })).toEqual({ movable: true, max: null });
   });
 });
 
@@ -267,6 +282,8 @@ describe("remainingAfter", () => {
       nativeBalance: 10,
       fee: 0.02,
       spendingFromFunding: true,
+      existential: 1,
+      symbol: "Unit",
     });
     const remaining = remainingAfter({ balance: 10, amountLeaving: 5, costLeaving: 0.02 });
 
@@ -308,10 +325,10 @@ describe("no fee quote - the state that used to be impossible to express", () =>
     // The ED is a chain constant, not a quote, so this stays knowable and the
     // 5.11 message is still the right one to give.
     const msg = blocked(
-      transferCapacity({ ...base, fee: null, sourceBalance: EXISTENTIAL_PDEX })
+      transferCapacity({ ...base, fee: null, sourceBalance: base.existential })
     );
-    expect(msg).toContain(String(EXISTENTIAL_PDEX));
-    expect(msg).toContain(CHAIN.nativeSymbol);
+    expect(msg).toContain(String(base.existential));
+    expect(msg).toContain(base.symbol);
     // Must not invent a fee figure it does not have.
     expect(msg).not.toContain("0.02");
     expect(msg.toLowerCase()).not.toContain("fee");
@@ -342,14 +359,14 @@ describe("no fee quote - the state that used to be impossible to express", () =>
       My first version of this test expected "none of this asset" here, and it
       was wrong: with a quoted fee, a native balance of 0 spending from funding
       already returns the existential-deposit message, because 0 is below the
-      1 PDEX the account must keep. The null branch has to agree with the quoted
+      1 the account must keep. The null branch has to agree with the quoted
       branch or the message a user sees would change depending on whether a
       network call happened to have come back yet.
     */
     const withQuote = blocked(transferCapacity({ ...base, sourceBalance: 0 }));
     const noQuote = blocked(transferCapacity({ ...base, fee: null, sourceBalance: 0 }));
-    expect(noQuote).toContain(String(EXISTENTIAL_PDEX));
-    expect(withQuote).toContain(String(EXISTENTIAL_PDEX));
+    expect(noQuote).toContain(String(base.existential));
+    expect(withQuote).toContain(String(base.existential));
     // Not identical - the quoted one can also name the fee - but both must name
     // the constraint that actually bound.
     expect(noQuote).toContain("stay open");
