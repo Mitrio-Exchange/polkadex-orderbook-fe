@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { QUERY_KEYS, defaultTicker } from "../constants";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
-import { engineOrderbookService } from "../utils/orderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
 import { decimalPlaces, getCurrentMarket } from "../helpers";
 import { dayChange } from "../helpers/dayChange";
 
@@ -26,7 +26,7 @@ export function useTickers(defaultMarket?: string) {
         market lost its price and change. Now that market alone is absent.
       */
       const settled = await Promise.allSettled(
-        markets.map(({ id }) => engineOrderbookService.query.getTicker(id))
+        markets.map(({ id }) => venueService().ticker(id))
       );
       const tickersData = settled.flatMap((r) =>
         r.status === "fulfilled" && r.value ? [r.value] : []

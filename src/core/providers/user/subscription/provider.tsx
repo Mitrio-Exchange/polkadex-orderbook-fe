@@ -1,57 +1,51 @@
 "use client";
 
-import _ from "lodash";
 import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { useUserAccounts } from "@aksumite/react-providers";
 import {
-  PublicTrade,
-  engineOrderbookService,
-  Order,
-  MaybePaginated,
-  PriceLevel,
-  Trade,
-  Transaction,
-  Ticker,
   Balance,
-  Kline,
-  AccountUpdateEvent,
+  Order,
+  PublicTrade,
+  Ticker,
 } from "@orderbook/core/utils/orderbookService";
-import { InfiniteData, useQueryClient } from "@tanstack/react-query";
 import {
-  DEFAULT_BATCH_LIMIT,
+  venueService,
+  type AccountOrdersView,
+  type Book,
+  type Trader,
+} from "@orderbook/core/utils/orderbookService/venue/service";
+import { useQueryClient } from "@tanstack/react-query";
+import {
   QUERY_KEYS,
   NOTIFICATIONS,
   RECENT_TRADES_LIMIT,
 } from "@orderbook/core/constants";
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
-import {
-  decimalPlaces,
-  deleteFromBook,
-  fetchOnChainBalance,
-  getAbsoluteResolution,
-  getCorrectTimestamp,
-  getCurrentMarket,
-  getResolutionInMilliSeconds,
-  replaceOrAddToBook,
-} from "@orderbook/core/helpers";
-import {
-  removeOrderFromList,
-  replaceOrPushOrder,
-} from "@orderbook/core/utils/orderbookService/engine/helpers";
-import { useExtensionAccounts } from "@aksumite/react-providers";
+import { decimalPlaces, getCurrentMarket } from "@orderbook/core/helpers";
 
-import { UserAddressTuple, useProfile } from "../profile";
+import type { VenueError } from "@/venue/errors";
+
+import { useProfile } from "../profile";
 import { useSettingsProvider } from "../../public/settings";
-import { useSessionProvider } from "../sessionProvider";
-import { useNativeApi } from "../../public/nativeApi";
 
-import { Provider } from "./context";
 import * as T from "./types";
 import { useRefetchOnReconnect } from "../../../hooks/useRefetchOnReconnect";
 import { dayChange } from "../../../helpers/dayChange";
+import { pairOrUndefined } from "../../../helpers/keyringPair";
 import { orderUpdateNotice } from "./orderUpdateNotice";
 import { createNoticeDedupeStore, shouldAnnounceOrderState } from "./noticeDedupe";
+import { changedOrders, type OrderBaseline } from "./orderChanges";
 
+// What the orders stream leaves stale for the screens that read it on demand.
+const HISTORY = new Set(["orderHistory", "tradeHistory"]);
+
+/**
+ * The venue's streams, written into the caches the hooks read (venue api.md
+ * §12): the book and the trades of the market in view, every ticker, and the
+ * account's orders and balances. Each stream starts again from its own
+ * snapshot after a drop.
+ */
 export const SubscriptionProvider: T.SubscriptionComponent = ({
   children,
   marketId,
@@ -61,13 +55,10 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   const { onHandleError, onHandleInfo, onPushNotification } =
     useSettingsProvider();
   const { isReady, markets } = useOrderbookService();
-  const { dateFrom, dateTo } = useSessionProvider();
   const {
     selectedAddresses: { tradeAddress, mainAddress },
-    onUserSelectTradingAddress,
   } = useProfile();
-  const { api } = useNativeApi();
-  const { extensionAccounts } = useExtensionAccounts();
+  const { wallet } = useUserAccounts();
 
   const isTradingPage = path.startsWith("/trading");
   const marketName = isTradingPage ? marketId : null;
@@ -75,107 +66,57 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
 
   // Caller-owned dedupe state for order notices: one per provider, never per render.
   const noticeDedupe = useRef(createNoticeDedupeStore());
+  // The account's orders as last shown, so a notice is owed only for what moved.
+  const seenOrders = useRef<OrderBaseline>(null);
+  // The keyring as of the latest render, read when a stream signs its session.
+  const walletRef = useRef(wallet);
+  walletRef.current = wallet;
 
   const onOrderUpdates = useCallback(
-    (payload: Order, fromMainAddress?: boolean) => {
+    (view: AccountOrdersView) => {
       try {
-        const openOrdersKey = fromMainAddress
-          ? QUERY_KEYS.openOrders(mainAddress, true)
-          : QUERY_KEYS.openOrders(tradeAddress);
+        const openOrdersKey = QUERY_KEYS.openOrders(tradeAddress);
 
         /*
          * WHAT TO TELL THE USER IS DECIDED HERE, OUTSIDE THE CACHE UPDATER.
          * Ported from OFE 2026-10-02 (orderUpdateNotice.ts, noticeDedupe.ts).
          *
-         * Three defects in the version this replaces, all in the notice:
-         *   - fills were announced only for an order already in Open Orders, so
-         *     an order that filled INSTANTLY (never resting) got no notice and
-         *     simply vanished from every view
-         *   - partial fills compared `filledQuantity` STRINGS: "10" > "9" is
-         *     false, so the notice misfired as soon as sizes had two digits
-         *   - notices were pushed from inside the setQueryData updater, a pure
-         *     function react-query may run twice or not at all
-         * Plus the engine publishes every order event on two channels, so each
-         * notice fired twice; noticeDedupe collapses copies of the same state.
+         * The venue streams no order events: its orders stream says the
+         * account's orders changed, and the read that follows carries the
+         * account's newest orders. Every row that moved since the last read is
+         * one event, so an order that filled INSTANTLY (never resting) is
+         * announced too, and no fill is decided by the cached row.
          */
-        const previousOrder = (
-          queryClient.getQueryData<Order[]>(openOrdersKey) ?? []
-        ).find((order) => order.orderId === payload.orderId);
+        const held = queryClient.getQueryData<Order[]>(openOrdersKey) ?? [];
+        const { changed, baseline } = changedOrders(seenOrders.current, view.history);
+        seenOrders.current = baseline;
 
-        const notice = shouldAnnounceOrderState(noticeDedupe.current, payload)
-          ? orderUpdateNotice(payload, previousOrder)
-          : ({ kind: "none", reason: "duplicate delivery" } as const);
+        for (const payload of changed) {
+          const previousOrder = held.find(
+            (order) => order.orderId === payload.orderId
+          );
+          const notice = shouldAnnounceOrderState(noticeDedupe.current, payload)
+            ? orderUpdateNotice(payload, previousOrder)
+            : ({ kind: "none", reason: "duplicate delivery" } as const);
 
-        if (notice.kind === "cancelled") {
-          onPushNotification(NOTIFICATIONS.cancelOrder(payload));
-        } else if (notice.kind !== "none") {
-          const notf =
-            notice.kind === "filled"
-              ? NOTIFICATIONS.filledOrder(payload)
-              : NOTIFICATIONS.partialFilledOrder(payload);
-          onPushNotification(notf);
-          onHandleInfo?.(notf.message, notf.description);
+          if (notice.kind === "cancelled") {
+            onPushNotification(NOTIFICATIONS.cancelOrder(payload));
+          } else if (notice.kind !== "none") {
+            const notf =
+              notice.kind === "filled"
+                ? NOTIFICATIONS.filledOrder(payload)
+                : NOTIFICATIONS.partialFilledOrder(payload);
+            onPushNotification(notf);
+            onHandleInfo?.(notf.message, notf.description);
+          }
         }
 
-        // Update Open Orders. PURE from here on: the updater only rearranges.
-        queryClient.setQueryData(openOrdersKey, (oldOpenOrders?: Order[]) => {
-          const prevOpenOrders = [...(oldOpenOrders || [])];
-          return payload.status === "OPEN"
-            ? replaceOrPushOrder(prevOpenOrders, payload)
-            : removeOrderFromList(prevOpenOrders, payload);
+        // Open Orders, whole from the read. PURE from here on: the cache only takes it.
+        queryClient.setQueryData(openOrdersKey, view.open);
+        queryClient.setQueryData(QUERY_KEYS.openOrders(mainAddress, true), view.open);
+        void queryClient.invalidateQueries({
+          predicate: ({ queryKey }) => HISTORY.has(String(queryKey[1])),
         });
-
-        // Update OrderHistory Realtime
-        queryClient.setQueryData(
-          fromMainAddress
-            ? QUERY_KEYS.orderHistory(
-                dateFrom,
-                dateTo,
-                mainAddress,
-                DEFAULT_BATCH_LIMIT,
-                true
-              )
-            : QUERY_KEYS.orderHistory(
-                dateFrom,
-                dateTo,
-                tradeAddress,
-                DEFAULT_BATCH_LIMIT
-              ),
-          (
-            oldOrderHistory: InfiniteData<MaybePaginated<Order[]>> | undefined
-          ) => {
-            const prevOrderHistory = [
-              ...(oldOrderHistory?.pages?.flatMap((page) => page.data) ?? []),
-            ];
-            const oldOrderHistoryLength = oldOrderHistory
-              ? oldOrderHistory?.pages?.length
-              : 0;
-
-            const nextToken =
-              (oldOrderHistoryLength > 0 &&
-                oldOrderHistory?.pages?.at(oldOrderHistoryLength - 1)
-                  ?.nextToken) ||
-              null;
-
-            // Add to OrderHistory for all cases
-            const updatedOrderHistory = replaceOrPushOrder(
-              prevOrderHistory,
-              payload
-            );
-
-            const newOrderHistory = {
-              pages: [
-                {
-                  data: [...updatedOrderHistory],
-                  nextToken,
-                },
-              ],
-              pageParams: [...(oldOrderHistory?.pageParams ?? [])],
-            };
-
-            return newOrderHistory;
-          }
-        );
       } catch (error) {
         onHandleError(
           `Order updates channel ${(error as Error)?.message ?? error}`
@@ -183,8 +124,6 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
       }
     },
     [
-      dateFrom,
-      dateTo,
       onHandleError,
       queryClient,
       tradeAddress,
@@ -195,321 +134,63 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   );
 
   const onRecentTradeUpdates = useCallback(
-    (trade: PublicTrade) => {
-      if (market) {
-        queryClient.setQueryData(QUERY_KEYS.recentTrades(market), (oldData) => {
-          const oldRecentTrades = oldData ? (oldData as PublicTrade[]) : [];
-          // Keep the list bounded to what the initial query fetches.
-          return [trade, ...oldRecentTrades].slice(0, RECENT_TRADES_LIMIT);
-        });
-      }
-    },
-    [market, queryClient]
-  );
-
-  const onOrderbookUpdates = useCallback(
-    (payload: PriceLevel[]) => {
+    (trades: PublicTrade[]) => {
       if (!market) return;
-
-      // Functional update against the CACHE, not component state. The old
-      // version closed over useOrderbook's asks/bids, which (a) made this
-      // callback change identity on every tick, so the websocket
-      // subscription was torn down and re-created continuously - dropping
-      // increments in the gaps - and (b) during a market switch still held
-      // the PREVIOUS market's book, seeding the new market's cache with it
-      // (the "data flaps when clicking through markets" bug). It also wrote
-      // merged numeric tuples into a cache that stores raw string tuples.
+      // The stream's own list, newest first, bounded to what the initial query fetches.
       queryClient.setQueryData(
-        QUERY_KEYS.orderBook(market),
-        (prev?: { asks: string[][]; bids: string[][] }) => {
-          let book = {
-            ask: [...(prev?.asks ?? [])],
-            bid: [...(prev?.bids ?? [])],
-          };
-
-          payload.forEach((item) => {
-            if (Number(item.qty) === 0) {
-              book = deleteFromBook(
-                book,
-                String(item.price),
-                item.side.toLowerCase()
-              );
-            } else
-              book = replaceOrAddToBook(
-                book,
-                String(item.price),
-                String(item.qty),
-                item.side.toLowerCase()
-              );
-          });
-
-          return { asks: book.ask, bids: book.bid };
-        }
+        QUERY_KEYS.recentTrades(market),
+        trades.slice(0, RECENT_TRADES_LIMIT)
       );
     },
     [market, queryClient]
   );
 
-  const onUserTradeUpdate = useCallback(
-    (payload: Trade) => {
-      try {
-        queryClient.setQueryData(
-          QUERY_KEYS.tradeHistory(
-            dateFrom,
-            dateTo,
-            tradeAddress,
-            DEFAULT_BATCH_LIMIT
-          ),
-          (
-            oldTradeHistory: InfiniteData<MaybePaginated<Trade[]>> | undefined
-          ) => {
-            const prevTradeHistory = [
-              ...(oldTradeHistory?.pages?.flatMap((page) => page.data) ?? []),
-            ];
-            const oldTradeHistoryLength = oldTradeHistory?.pages?.length || 0;
-
-            const nextToken =
-              (oldTradeHistoryLength > 0 &&
-                oldTradeHistory?.pages?.at(oldTradeHistoryLength - 1)
-                  ?.nextToken) ||
-              null;
-
-            const newTradeHistory = {
-              pages: [
-                {
-                  data: [payload, ...prevTradeHistory],
-                  nextToken,
-                },
-              ],
-              pageParams: [...(oldTradeHistory?.pageParams ?? [])],
-            };
-
-            return newTradeHistory;
-          }
-        );
-      } catch (error) {
-        onHandleError(
-          `User trades channel error: ${(error as Error)?.message ?? error}`
-        );
-      }
+  const onOrderbookUpdates = useCallback(
+    (book: Book) => {
+      // Every book message is the whole of its best levels (venue api.md §12),
+      // as [price, size] text, the shape useOrderbook's query stores.
+      if (market) queryClient.setQueryData(QUERY_KEYS.orderBook(market), book);
     },
-    [dateFrom, dateTo, onHandleError, queryClient, tradeAddress]
-  );
-
-  const onTransactionsUpdate = useCallback(
-    (payload: Transaction) => {
-      try {
-        if (payload) {
-          queryClient.setQueryData(
-            QUERY_KEYS.transactions(mainAddress, payload.txType),
-            (oldData: MaybePaginated<Transaction[]> | undefined) => {
-              const transactions = _.cloneDeep(
-                (oldData?.data || []) as Transaction[]
-              );
-              const index = transactions.findIndex(
-                ({ stid }) => Number(stid) === Number(payload.stid)
-              );
-              if (index !== -1) {
-                transactions[index] = payload;
-              } else {
-                transactions.push(payload);
-              }
-              return { data: transactions, nextToken: null };
-            }
-          );
-
-          if (payload.txType === "DEPOSIT") {
-            onPushNotification(NOTIFICATIONS.transferToTradingAccount(payload));
-          } else if (payload.txType === "WITHDRAW") {
-            if (payload.status === "READY")
-              onPushNotification(NOTIFICATIONS.claimTransfer(payload));
-            else if (payload.status === "CONFIRMED")
-              onPushNotification(
-                NOTIFICATIONS.transferToFundingAccount(payload)
-              );
-          }
-        }
-      } catch (error) {
-        onHandleError("Something has gone wrong while updating transactions");
-      }
-    },
-    [mainAddress, onHandleError, queryClient, onPushNotification]
+    [market, queryClient]
   );
 
   const onTickerUpdates = useCallback(
-    (ticker: Ticker) => {
+    (tickers: Ticker[]) => {
       queryClient.setQueryData(QUERY_KEYS.tickers(), (prevData?: Ticker[]) => {
         const newTickers = [...(prevData || [])];
-        const idx = newTickers?.findIndex((x) => x.market === ticker.market);
-
-        const market = markets?.find((market) => market.id === ticker.market);
-        const pricePrecision = decimalPlaces(market?.price_tick_size || 0);
-        // Same rule as the initial fetch: see helpers/dayChange.ts.
-        const newTickersData = {
-          ...ticker,
-          ...dayChange(ticker.open, ticker.close, pricePrecision),
-        };
-
-        if (idx < 0) newTickers.push(newTickersData);
-        else newTickers[idx] = newTickersData;
+        for (const ticker of tickers) {
+          const idx = newTickers.findIndex((x) => x.market === ticker.market);
+          const market = markets?.find((market) => market.id === ticker.market);
+          const pricePrecision = decimalPlaces(market?.price_tick_size || 0);
+          // Same rule as the initial fetch: see helpers/dayChange.ts.
+          const newTickersData = {
+            ...ticker,
+            ...dayChange(ticker.open, ticker.close, pricePrecision),
+          };
+          if (idx < 0) newTickers.push(newTickersData);
+          else newTickers[idx] = newTickersData;
+        }
         return newTickers;
       });
     },
     [markets, queryClient]
   );
 
-  const updateBalanceFromEvent = useCallback(
-    async (msg: Balance) => {
-      const assetId = msg.asset.id;
-
-      const payload = {
-        name: msg?.asset?.name || "",
-        symbol: msg?.asset?.ticker || "",
-        assetId: assetId.toString(),
-        free_balance: msg.free,
-        reserved_balance: msg.reserved,
-      };
-
-      if (!api) return { ...payload, onChainBalance: "0" };
-
-      const onChainBalance = await fetchOnChainBalance(
-        api,
-        assetId,
-        mainAddress
-      );
-      return { ...payload, onChainBalance: onChainBalance.toString() };
-    },
-    [api, mainAddress]
-  );
-
-  const onAccountsUpdate = useCallback(
-    async (payload: AccountUpdateEvent) => {
-      if (payload.type === "AddProxy" || payload.type === "RegisterAccount") {
-        // Update for selected extension account
-        queryClient.setQueryData(
-          QUERY_KEYS.singleProxyAccounts(mainAddress),
-          (proxies?: string[]): string[] => {
-            return proxies ? [...proxies, payload.proxy] : [payload.proxy];
-          }
-        );
-
-        // Update for all extension accounts
-        queryClient.setQueryData(
-          QUERY_KEYS.proxyAccounts(
-            extensionAccounts.map(({ address }) => address)
-          ),
-          (userAddresses?: UserAddressTuple[]): UserAddressTuple[] => {
-            return [
-              ...(userAddresses || []),
-              { mainAddress: payload.main, tradeAddress: payload.proxy },
-            ];
-          }
-        );
-
-        // Select newly created trading account
-        await onUserSelectTradingAddress({
-          tradeAddress: payload.proxy,
-          isNew: true,
-        });
-      } else if (payload.type === "RemoveProxy") {
-        // Update for selected extension account
-        queryClient.setQueryData(
-          QUERY_KEYS.singleProxyAccounts(mainAddress),
-          (proxies?: string[]) => {
-            return proxies?.filter((value) => value !== payload.proxy);
-          }
-        );
-
-        // Update for all extension accounts
-        queryClient.setQueryData(
-          QUERY_KEYS.proxyAccounts(
-            extensionAccounts.map(({ address }) => address)
-          ),
-          (userAddresses?: UserAddressTuple[]): UserAddressTuple[] => {
-            return (userAddresses || [])?.filter(
-              (e) => e.tradeAddress !== payload.proxy
-            );
-          }
-        );
-      }
-    },
-    [extensionAccounts, mainAddress, onUserSelectTradingAddress, queryClient]
-  );
-
   const onBalanceUpdate = useCallback(
-    async (payload: Balance) => {
-      try {
-        const { onChainBalance, ...updateBalance } =
-          await updateBalanceFromEvent(payload);
-
-        // Update trading account balance
-        queryClient.refetchQueries({
-          queryKey: QUERY_KEYS.tradingBalances(mainAddress),
-        });
-
-        // Update chain balance
-        queryClient.setQueryData(
-          QUERY_KEYS.onChainBalances(mainAddress),
-          (prevData?: Map<string, number>) => {
-            const oldData = new Map(prevData as Map<string, number>);
-            oldData.set(updateBalance.assetId, Number(onChainBalance));
-            return oldData;
-          }
-        );
-      } catch (error) {
-        onHandleError("Something has gone wrong while updating balance");
-      }
+    (balances: Balance[]) => {
+      // Every balances message is the account's whole list (venue api.md §12).
+      queryClient.setQueryData(QUERY_KEYS.tradingBalances(mainAddress), balances);
     },
-    [mainAddress, onHandleError, queryClient, updateBalanceFromEvent]
+    [mainAddress, queryClient]
   );
 
-  const processKline = (data: Kline, interval: string) => {
-    const kline = {
-      open: Number(data.open),
-      close: Number(data.close),
-      high: Number(data.high),
-      low: Number(data.low),
-      time: getCorrectTimestamp(data.timestamp.toISOString()),
-      volume: Number(data.baseVolume),
-    };
-    const close = kline.close;
-    const resolution = getResolutionInMilliSeconds(interval);
-
-    const currentBucket =
-      Math.floor(new Date().getTime() / resolution) * resolution;
-    if (kline.time < currentBucket) {
-      kline.open = close;
-      kline.low = close;
-      kline.high = close;
-      kline.volume = 0;
-      kline.time = currentBucket;
-    }
-    return kline;
-  };
-
-  const onCandleSubscribe = useCallback(
-    ({
-      market,
-      interval: i,
-      onUpdateTradingViewRealTime,
-    }: T.CandleSubscriptionProps) => {
-      if (!isReady) return;
-
-      const interval = getAbsoluteResolution(i);
-
-      engineOrderbookService.subscriber.subscribeKLines(
-        market,
-        interval.toLowerCase(),
-        (data) => {
-          const kline = processKline(data, interval);
-          onUpdateTradingViewRealTime(kline);
-        }
-      );
-    },
-    [isReady]
+  // A stream that cannot go on as configured: no trading key here, or one the
+  // chain no longer knows. What clears by itself is ridden out, not reported.
+  const onStreamFailure = useCallback(
+    (error: VenueError) => onHandleError(error.message),
+    [onHandleError]
   );
 
-  // Recent Trades subscription
   /*
     HANDLERS ARE READ THROUGH REFS, AND THAT IS THE WHOLE FIX (learnings 7.2a).
 
@@ -540,150 +221,91 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   onOrderbookUpdatesRef.current = onOrderbookUpdates;
   const onOrderUpdatesRef = useRef(onOrderUpdates);
   onOrderUpdatesRef.current = onOrderUpdates;
-  const onUserTradeUpdateRef = useRef(onUserTradeUpdate);
-  onUserTradeUpdateRef.current = onUserTradeUpdate;
-  const onTransactionsUpdateRef = useRef(onTransactionsUpdate);
-  onTransactionsUpdateRef.current = onTransactionsUpdate;
   const onTickerUpdatesRef = useRef(onTickerUpdates);
   onTickerUpdatesRef.current = onTickerUpdates;
   const onBalanceUpdateRef = useRef(onBalanceUpdate);
   onBalanceUpdateRef.current = onBalanceUpdate;
-  const onAccountsUpdateRef = useRef(onAccountsUpdate);
-  onAccountsUpdateRef.current = onAccountsUpdate;
+  const onStreamFailureRef = useRef(onStreamFailure);
+  onStreamFailureRef.current = onStreamFailure;
 
+  // Refetch what no stream carries after a dropped connection (missed events are gone).
+  useRefetchOnReconnect(queryClient);
+
+  // Recent trades
   useEffect(() => {
     if (!isReady || !market) return;
 
-    const subscription =
-      engineOrderbookService.subscriber.subscribeLatestTrades(
-        market,
-        (...args: Parameters<typeof onRecentTradeUpdates>) =>
-
-          onRecentTradeUpdatesRef.current(...args)
-      );
-
-    return () => subscription.unsubscribe();
+    const stream = venueService().watch.trades(
+      market,
+      (...args: Parameters<typeof onRecentTradeUpdates>) =>
+        onRecentTradeUpdatesRef.current(...args),
+      (error) => onStreamFailureRef.current(error)
+    );
+    return () => stream.close();
   }, [isReady, market]);
 
-  // Refetch snapshots after a dropped connection (missed events are gone).
-  useRefetchOnReconnect(queryClient);
-
-  // Orderbook subscription
+  // Orderbook
   useEffect(() => {
-    if (!market || !isReady) return;
+    if (!isReady || !market) return;
 
-    const subscription = engineOrderbookService.subscriber.subscribeOrderbook(
+    const stream = venueService().watch.book(
       market,
       (...args: Parameters<typeof onOrderbookUpdates>) =>
-
-        onOrderbookUpdatesRef.current(...args)
+        onOrderbookUpdatesRef.current(...args),
+      (error) => onStreamFailureRef.current(error)
     );
-    return () => subscription.unsubscribe();
-  }, [isReady, market, queryClient]);
+    return () => stream.close();
+  }, [isReady, market]);
 
-  // Open Orders & Order history subscription (For tradeAddress)
+  // Tickers, every market's on one socket
   useEffect(() => {
-    if (tradeAddress?.length && isReady) {
-      const subscription = engineOrderbookService.subscriber.subscribeOrders(
-        tradeAddress,
-        (...args: Parameters<typeof onOrderUpdates>) =>
+    if (!isReady) return;
 
-          onOrderUpdatesRef.current(...args)
-      );
-
-      return () => subscription.unsubscribe();
-    }
-  }, [tradeAddress, isReady]);
-
-  // Open Orders & Order history subscription (For mainAddress)
-  useEffect(() => {
-    if (mainAddress?.length && isReady) {
-      const subscription = engineOrderbookService.subscriber.subscribeOrders(
-        mainAddress,
-        (e) => onOrderUpdatesRef.current(e, true)
-      );
-
-      return () => subscription.unsubscribe();
-    }
-  }, [mainAddress, isReady]);
-
-  // Trade history subscription
-  useEffect(() => {
-    if (tradeAddress?.length && isReady) {
-      const subscription =
-        engineOrderbookService.subscriber.subscribeUserTrades(
-          tradeAddress,
-          (...args: Parameters<typeof onUserTradeUpdate>) =>
-
-            onUserTradeUpdateRef.current(...args)
-        );
-      return () => {
-        subscription.unsubscribe();
-      };
-    }
-  }, [tradeAddress, isReady]);
-
-  // Transactions subscription
-  useEffect(() => {
-    if (mainAddress && isReady) {
-      const subscription =
-        engineOrderbookService.subscriber.subscribeTransactions(
-          mainAddress,
-          (...args: Parameters<typeof onTransactionsUpdate>) =>
-
-            onTransactionsUpdateRef.current(...args)
-        );
-
-      return () => {
-        subscription.unsubscribe();
-      };
-    }
-  }, [mainAddress, isReady]);
-
-  // Tickers subscription
-  useEffect(() => {
-    if (!market || !isReady) return;
-
-    const subscription = engineOrderbookService.subscriber.subscribeTicker(
-      market,
+    const stream = venueService().watch.tickers(
       (...args: Parameters<typeof onTickerUpdates>) =>
-
-        onTickerUpdatesRef.current(...args)
+        onTickerUpdatesRef.current(...args),
+      (error) => onStreamFailureRef.current(error)
     );
+    return () => stream.close();
+  }, [isReady]);
 
-    return () => subscription.unsubscribe();
-  }, [queryClient, markets, isReady, market]);
-
-  // Balances subscription
+  // Open orders, order history and fills, through the trading key's session
   useEffect(() => {
-    if (mainAddress && isReady) {
-      const subscription = engineOrderbookService.subscriber.subscribeBalances(
-        mainAddress,
-        (...args: Parameters<typeof onBalanceUpdate>) =>
+    if (!isReady || !mainAddress || !tradeAddress) return;
 
-          onBalanceUpdateRef.current(...args)
-      );
-      return () => {
-        subscription.unsubscribe();
-      };
-    }
-  }, [mainAddress, isReady]);
+    const trader: Trader = {
+      mainAddress,
+      tradeAddress,
+      pair: () => pairOrUndefined(walletRef.current, tradeAddress),
+    };
+    // Another account, or the same one after a gap: its first read is the baseline.
+    seenOrders.current = null;
+    const stream = venueService().watch.orders(
+      trader,
+      (...args: Parameters<typeof onOrderUpdates>) =>
+        onOrderUpdatesRef.current(...args),
+      (error) => onStreamFailureRef.current(error)
+    );
+    return () => stream.close();
+  }, [isReady, mainAddress, tradeAddress]);
 
-  // Account update subscription
+  // Balances, through the trading key's session
   useEffect(() => {
-    if (mainAddress && isReady) {
-      const subscription =
-        engineOrderbookService.subscriber.subscribeAccountUpdate(
-          mainAddress,
-          (...args: Parameters<typeof onAccountsUpdate>) =>
+    if (!isReady || !mainAddress || !tradeAddress) return;
 
-            onAccountsUpdateRef.current(...args)
-        );
-      return () => {
-        subscription.unsubscribe();
-      };
-    }
-  }, [isReady, mainAddress]);
+    const trader: Trader = {
+      mainAddress,
+      tradeAddress,
+      pair: () => pairOrUndefined(walletRef.current, tradeAddress),
+    };
+    const stream = venueService().watch.balances(
+      trader,
+      (...args: Parameters<typeof onBalanceUpdate>) =>
+        onBalanceUpdateRef.current(...args),
+      (error) => onStreamFailureRef.current(error)
+    );
+    return () => stream.close();
+  }, [isReady, mainAddress, tradeAddress]);
 
-  return <Provider value={{ onCandleSubscribe }}>{children}</Provider>;
+  return <>{children}</>;
 };

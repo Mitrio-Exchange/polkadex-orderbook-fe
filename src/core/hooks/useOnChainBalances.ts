@@ -1,29 +1,18 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ApiPromise } from "@polkadot/api";
 
 import { QUERY_KEYS } from "../constants";
-import { fetchOnChainBalances } from "../helpers";
-import { useNativeApi } from "../providers/public/nativeApi";
 import { useProfile } from "../providers/user/profile";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
 
+// What the funding account holds on the chain the venue settles on (VENUE_RPC_URL), per asset id.
 export const useOnChainBalances = () => {
-  const { api, connected } = useNativeApi();
-  const { isReady, assets } = useOrderbookService();
+  const { isReady } = useOrderbookService();
   const {
     selectedAddresses: { mainAddress },
   } = useProfile();
 
-  const assetIds = useMemo(() => assets?.map((a) => a.id), [assets]);
-
-  const shouldFetchChainBalance = Boolean(
-    mainAddress &&
-    mainAddress?.length > 0 &&
-    api?.isConnected &&
-    connected &&
-    isReady
-  );
+  const shouldFetchChainBalance = Boolean(mainAddress?.length && isReady);
 
   const {
     isLoading,
@@ -33,8 +22,7 @@ export const useOnChainBalances = () => {
     status,
   } = useQuery({
     queryKey: QUERY_KEYS.onChainBalances(mainAddress),
-    queryFn: async () =>
-      await fetchOnChainBalances(api as ApiPromise, assetIds, mainAddress),
+    queryFn: () => venueService().holdings(mainAddress),
     enabled: shouldFetchChainBalance,
     refetchOnMount: false,
     refetchInterval: 12 * 1000,

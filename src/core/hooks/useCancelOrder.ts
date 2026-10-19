@@ -1,85 +1,30 @@
-import { useMutation } from "@tanstack/react-query";
-import { useUserAccounts } from "@aksumite/react-providers";
-import {
-  isAssetPDEX,
-  isValidAddress,
-  signPayload,
-} from "@orderbook/core/helpers";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { engineOrderbookService } from "../utils/orderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
 import { useSettingsProvider } from "../providers/public/settings";
-import { useProfile } from "../providers/user/profile";
-import { useNativeApi } from "../providers/public/nativeApi";
-import { signRawOrThrow } from "../helpers/rawSigningPayload";
-import { pairOrUndefined } from "../helpers/keyringPair";
 
+import { refreshAfterWrite, useTrader } from "./venueQueries";
+
+// base and quote stay for the callers (lib/orders/cancellable); the venue names an order by id.
 export type CancelOrderArgs = {
   orderId: string;
   base: string;
   quote: string;
 };
 
+// venue api.md §5.2: signed by the trading key in this browser.
 export const useCancelOrder = () => {
-  const { wallet } = useUserAccounts();
+  const queryClient = useQueryClient();
+  const trader = useTrader();
   const { onHandleError, onHandleAlert, onHandleInfo } = useSettingsProvider();
-  const {
-    selectedAddresses: { mainAddress, tradeAddress },
-    getSigner,
-  } = useProfile();
-  const { api } = useNativeApi();
 
   return useMutation({
-    mutationFn: async ({ orderId, base, quote }: CancelOrderArgs) => {
-      if (!api?.isConnected)
-        throw new Error("You are not connected to blockchain");
-
+    mutationFn: async ({ orderId }: CancelOrderArgs) => {
       onHandleInfo?.("Cancelling order...");
-
-      const baseAsset = isAssetPDEX(base) ? "PDEX" : base;
-      const quoteAsset = isAssetPDEX(quote) ? "PDEX" : quote;
-      const pair = `${baseAsset}-${quoteAsset}`;
-
-      // Check if the order needs to be cancelled by the extension
-      const isSignedByExtension =
-        tradeAddress?.trim().length === 0 || mainAddress === tradeAddress;
-
-      let signature: { Sr25519: string };
-      if (isSignedByExtension) {
-        const result = await signRawOrThrow(
-          getSigner(mainAddress),
-          mainAddress,
-          orderId.slice(2)
-        );
-        signature = { Sr25519: result.signature.slice(2) };
-      } else {
-        if (!isValidAddress(tradeAddress))
-          throw new Error("Invalid trading account");
-
-        const keyringPair = pairOrUndefined(wallet, tradeAddress);
-
-        if (!keyringPair) throw new Error("Invalid trading account");
-
-        if (keyringPair?.isLocked)
-          throw new Error("Please unlock your account first");
-
-        signature = signPayload(
-          api,
-          keyringPair,
-          api.createType("order_id", orderId)
-        );
-      }
-
-      const payload = JSON.stringify({
-        CancelOrder: [orderId, mainAddress, tradeAddress, pair, signature],
-      });
-
-      await engineOrderbookService.operation.cancelOrder({
-        payload,
-        token: tradeAddress,
-      });
-
+      await venueService().account(trader).cancel(orderId);
       return orderId;
     },
+    onSettled: () => refreshAfterWrite(queryClient),
     onError: (error: Error) => onHandleError?.(error.message),
     onSuccess: (e) => onHandleAlert(`Order cancelled: ${e}`),
   });

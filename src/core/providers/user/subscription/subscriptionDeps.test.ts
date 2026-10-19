@@ -45,16 +45,14 @@ import SOURCE from "./provider.tsx?raw";
  * nothing about whether the runner can LOAD it.
  */
 
-/** The handlers passed to subscriber.subscribe* calls in this provider. */
+/** The handlers passed to the venue's watch.* streams in this provider. */
 const HANDLERS = [
   "onRecentTradeUpdates",
   "onOrderbookUpdates",
   "onOrderUpdates",
-  "onUserTradeUpdate",
-  "onTransactionsUpdate",
   "onTickerUpdates",
   "onBalanceUpdate",
-  "onAccountsUpdate",
+  "onStreamFailure",
 ] as const;
 
 /** Every `}, [ ... ]);` dependency array in the file. */
@@ -64,8 +62,9 @@ const depsArrays = (): string[] =>
 describe("subscription effects", () => {
   it("has dependency arrays to check, so this test cannot pass vacuously", () => {
     // If the file is restructured and the regex stops matching, every assertion
-    // below would trivially pass over an empty list. Prove the probe first.
-    expect(depsArrays().length).toBeGreaterThanOrEqual(8);
+    // below would trivially pass over an empty list. Prove the probe first: one
+    // array per stream - trades, book, tickers, orders, balances.
+    expect(depsArrays().length).toBeGreaterThanOrEqual(5);
   });
 
   it("never lists a message handler in a dependency array", () => {

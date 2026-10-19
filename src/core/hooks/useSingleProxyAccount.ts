@@ -1,17 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { QUERY_KEYS } from "../constants";
-import { engineOrderbookService } from "../utils/orderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
 
 export const useSingleProxyAccount = (mainAccount: string) => {
   const { data, isLoading, isSuccess, isFetching } = useQuery({
     queryKey: QUERY_KEYS.singleProxyAccounts(mainAccount),
     enabled: !!mainAccount,
-    queryFn: async () => {
-      return await engineOrderbookService.query.getTradingAddresses(
-        mainAccount
-      );
-    },
+    // The chain's record of this account's trading keys (the settlement pallet's Accounts).
+    queryFn: () => venueService().tradingAccounts(mainAccount),
   });
 
   return {

@@ -12,16 +12,14 @@ vi.mock("../providers/public/orderbookServiceProvider/useOrderbookService", () =
   useOrderbookService: () => ({ markets: MARKETS }),
 }));
 vi.mock("./useRecentTrades", () => ({ useRecentTrades: () => ({ list: [] }) }));
-vi.mock("../utils/orderbookService", () => ({
-  engineOrderbookService: {
-    query: {
-      getTicker: async (id: string) => {
-        // A new listing with no trades: the server errors for this one market.
-        if (id === "NEW-1") throw new Error("no ticker");
-        return { market: id, open: 1, close: 1.1, currentPrice: 1.1 };
-      },
+vi.mock("../utils/orderbookService/venue/service", () => ({
+  venueService: () => ({
+    ticker: async (id: string) => {
+      // A new listing with no trades: the server errors for this one market.
+      if (id === "NEW-1") throw new Error("no ticker");
+      return { market: id, open: 1, close: 1.1, currentPrice: 1.1 };
     },
-  },
+  }),
 }));
 
 import { useTickers } from "./useTickers";
@@ -35,7 +33,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 describe("useTickers", () => {
   it("one market's failed ticker does not blank every other market", async () => {
     /*
-      THE DEFECT: Promise.all. One rejected getTicker failed the whole query,
+      THE DEFECT: Promise.all. One rejected ticker read failed the whole query,
       so a single new listing with no trades removed the price and change from
       every market in the list.
     */

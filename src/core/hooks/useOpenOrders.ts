@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 
 import { sortOrdersDescendingTime } from "../helpers";
 import { useProfile } from "../providers/user/profile";
-import { engineOrderbookService } from "../utils/orderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
 import { QUERY_KEYS } from "../constants";
 import { Ifilters } from "../providers/types";
+
+import { retryRead, useTrader } from "./venueQueries";
 
 export const useOpenOrders = (
   filters?: Ifilters,
@@ -14,6 +16,7 @@ export const useOpenOrders = (
   const {
     selectedAddresses: { tradeAddress, mainAddress },
   } = useProfile();
+  const trader = useTrader();
 
   const address = useMemo(
     () => (basedOnFundingAccount ? mainAddress : tradeAddress),
@@ -31,12 +34,9 @@ export const useOpenOrders = (
   } = useQuery({
     queryKey: QUERY_KEYS.openOrders(address, basedOnFundingAccount),
     enabled: shouldFetchOpenOrders,
-    queryFn: async () => {
-      return await engineOrderbookService.query.getOpenOrders({
-        address,
-        basedOnFundingAccount,
-      });
-    },
+    // venue api.md §9: the account's resting orders, whichever of its keys placed them.
+    queryFn: async () => (await venueService().account(trader).orders()).open,
+    retry: retryRead,
     initialData: [],
   });
 

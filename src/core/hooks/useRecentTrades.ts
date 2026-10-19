@@ -1,22 +1,16 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  PublicTrade,
-  engineOrderbookService,
-} from "@orderbook/core/utils/orderbookService";
+import { PublicTrade } from "@orderbook/core/utils/orderbookService";
 
 import { QUERY_KEYS, RECENT_TRADES_LIMIT } from "../constants";
 import { getIsDecreasingArray } from "../helpers";
+import { venueService } from "../utils/orderbookService/venue/service";
 
 export function useRecentTrades(market: string) {
   const { data: recentTradesList, isLoading } = useQuery<PublicTrade[]>({
     queryKey: QUERY_KEYS.recentTrades(market),
     enabled: Boolean(market?.length > 0),
-    queryFn: async () =>
-      await engineOrderbookService.query.getLatestTradesForMarket({
-        market,
-        limit: RECENT_TRADES_LIMIT,
-      }),
+    queryFn: () => venueService().recentTrades(market, RECENT_TRADES_LIMIT),
     refetchOnMount: false,
   });
 

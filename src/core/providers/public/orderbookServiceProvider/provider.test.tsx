@@ -2,19 +2,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useContext } from "react";
 
-const isReady = vi.fn();
-const getMarkets = vi.fn();
-const getAssets = vi.fn();
-const init = vi.fn();
+// The venue service: `configured` fails as an unset VENUE_* setting does, before any read.
+const configured = vi.fn();
+const markets = vi.fn();
 
-vi.mock("@orderbook/core/utils/orderbookService", () => ({
-  engineOrderbookService: {
-    isReady: () => isReady(),
-    init: () => init(),
-    query: {
-      getMarkets: () => getMarkets(),
-      getAssets: () => getAssets(),
-    },
+vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({
+  venueService: () => {
+    configured();
+    return { markets: () => markets() };
   },
 }));
 
@@ -55,13 +50,11 @@ const renderProvider = () =>
 describe("OrderbookServiceProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    isReady.mockReturnValue(true);
-    init.mockResolvedValue(undefined);
+    configured.mockImplementation(() => undefined);
   });
 
   it("records a failed markets read instead of swallowing it", async () => {
-    getMarkets.mockRejectedValue(new Error("Failed to fetch"));
-    getAssets.mockResolvedValue([]);
+    markets.mockRejectedValue(new Error("Failed to fetch"));
 
     renderProvider();
 
@@ -74,8 +67,7 @@ describe("OrderbookServiceProvider", () => {
     // "Something went wrong" would destroy the only clue about WHICH host is
     // unreachable. The UI decides what a user sees; this is what a developer
     // needs at 2am.
-    getMarkets.mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:9944"));
-    getAssets.mockResolvedValue([]);
+    markets.mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:9944"));
 
     renderProvider();
 
@@ -84,22 +76,22 @@ describe("OrderbookServiceProvider", () => {
     );
   });
 
-  it("reports a failure when init itself throws, not just the queries", async () => {
-    isReady.mockReturnValue(false);
-    init.mockRejectedValue(new Error("bad GRAPHQL_URL"));
+  it("reports a failure when the venue is not configured, not just a failed read", async () => {
+    configured.mockImplementation(() => {
+      throw new Error("The venue is not configured: VENUE_GATEWAY_URL is not set.");
+    });
 
     renderProvider();
 
     await waitFor(() =>
-      expect(screen.getByTestId("error").textContent).toBe("true")
+      expect(screen.getByTestId("message").textContent).toContain("VENUE_GATEWAY_URL")
     );
-    // The queries must never have been reached.
-    expect(getMarkets).not.toHaveBeenCalled();
+    // The read must never have been reached.
+    expect(markets).not.toHaveBeenCalled();
   });
 
   it("does not claim failure on a healthy load", async () => {
-    getMarkets.mockResolvedValue([{ id: "PDEX-USDT" }]);
-    getAssets.mockResolvedValue([{ id: "PDEX" }]);
+    markets.mockResolvedValue({ markets: [{ id: "native-local:7" }], assets: [{ id: "native" }] });
 
     renderProvider();
 
@@ -111,8 +103,7 @@ describe("OrderbookServiceProvider", () => {
     // Apollo and the ws transport both reject with plain objects and strings in
     // places. `e.message` on those is undefined, and an undefined message that
     // reads as "no error" would put us straight back to the silent spinner.
-    getMarkets.mockRejectedValue("socket hang up");
-    getAssets.mockResolvedValue([]);
+    markets.mockRejectedValue("socket hang up");
 
     renderProvider();
 

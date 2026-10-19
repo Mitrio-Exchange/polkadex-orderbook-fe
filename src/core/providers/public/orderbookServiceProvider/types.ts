@@ -1,12 +1,7 @@
 import { PropsWithChildren } from "react";
-import {
-  OrderbookService,
-  Market,
-  Asset,
-} from "@orderbook/core/utils/orderbookService";
+import { Market, Asset } from "@orderbook/core/utils/orderbookService";
 
 export type OrderbookServiceState = {
-  service?: OrderbookService;
   markets: Market[];
   assets: Asset[];
   /**

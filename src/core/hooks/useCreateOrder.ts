@@ -1,26 +1,11 @@
-import { useMutation } from "@tanstack/react-query";
-import { useUserAccounts } from "@aksumite/react-providers";
-import {
-  createOrderPayload,
-  createOrderSigningPayload,
-  formatNumber,
-  isValidAddress,
-  signPayload,
-} from "@orderbook/core/helpers";
-import { Codec } from "@polkadot/types/types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import {
-  OrderSide,
-  OrderType,
-  Market,
-  engineOrderbookService,
-} from "../utils/orderbookService";
+import { OrderSide, OrderType, Market } from "../utils/orderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
 import { useSettingsProvider } from "../providers/public/settings";
-import { useProfile } from "../providers/user/profile";
-import { useNativeApi } from "../providers/public/nativeApi";
 import { NOTIFICATIONS } from "../constants";
-import { signRawOrThrow } from "../helpers/rawSigningPayload";
-import { pairOrUndefined } from "../helpers/keyringPair";
+
+import { refreshAfterWrite, useTrader } from "./venueQueries";
 
 type CreateOrderArgs = {
   symbol: string[];
@@ -31,70 +16,22 @@ type CreateOrderArgs = {
   market: Market;
 };
 
+// venue api.md §5.1: signed by the trading key in this browser; a logged rejection is an error.
 export const useCreateOrder = () => {
-  const { wallet } = useUserAccounts();
+  const queryClient = useQueryClient();
+  const trader = useTrader();
   const { onHandleError, onHandleAlert, onPushNotification } =
     useSettingsProvider();
-  const {
-    selectedAddresses: { mainAddress, tradeAddress },
-    getSigner,
-  } = useProfile();
-  const { api } = useNativeApi();
 
   return useMutation({
     mutationFn: async (args: CreateOrderArgs) => {
-      const { symbol, side, price, orderType, amount } = args;
-      if (!api?.isConnected)
-        throw new Error("You are not connected to blockchain");
-
-      if (!isValidAddress(tradeAddress))
-        throw new Error("Invalid trading account");
-
-      const order = createOrderPayload({
-        tradeAddress,
-        type: orderType,
-        side,
-        baseAsset: symbol[0],
-        quoteAsset: symbol[1],
-        quantity: formatNumber(String(amount)),
-        price: formatNumber(price),
-        mainAddress,
-      });
-
-      // Check if the order needs to be signed by the extension
-      const isSignedByExtension = tradeAddress === mainAddress;
-      const signingPayload = createOrderSigningPayload(
-        order,
-        api,
-        isSignedByExtension
-      );
-      let signature: { Sr25519: string };
-      if (isSignedByExtension) {
-        const result = await signRawOrThrow(
-          getSigner(mainAddress),
-          mainAddress,
-          JSON.stringify(signingPayload)
-        );
-        signature = { Sr25519: result.signature.slice(2) };
-      } else {
-        const keyringPair = pairOrUndefined(wallet, tradeAddress);
-        if (!keyringPair) throw new Error("Invalid trading account");
-
-        if (keyringPair?.isLocked)
-          throw new Error("Please unlock your account first");
-
-        signature = signPayload(api, keyringPair, signingPayload as Codec);
-      }
-      const payload = JSON.stringify({
-        PlaceOrder: [signingPayload, signature],
-      });
-      await engineOrderbookService.operation.placeOrder({
-        payload,
-        token: tradeAddress,
-      });
-
+      const { side, price, orderType, amount, market } = args;
+      await venueService()
+        .account(trader)
+        .place({ market, side, type: orderType, price, amount });
       return args;
     },
+    onSettled: () => refreshAfterWrite(queryClient),
     onError: (error: Error) => onHandleError?.(error.message),
     onSuccess: (order: CreateOrderArgs) => {
       const { side, orderType, amount, market } = order;

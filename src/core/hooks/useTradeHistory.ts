@@ -3,9 +3,11 @@ import { Ifilters } from "@orderbook/core/providers/types";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
-import { QUERY_KEYS, TRADE_HISTORY_PER_PAGE_LIMIT } from "../constants";
-import { engineOrderbookService } from "../utils/orderbookService";
+import { QUERY_KEYS } from "../constants";
+import { venueService } from "../utils/orderbookService/venue/service";
 import { useSessionProvider } from "../providers/user/sessionProvider";
+
+import { retryRead, useTrader, within } from "./venueQueries";
 
 export function useTradeHistory(
   rowsPerPage: number,
@@ -16,6 +18,7 @@ export function useTradeHistory(
     selectedAddresses: { tradeAddress, mainAddress },
   } = useProfile();
   const { dateFrom, dateTo } = useSessionProvider();
+  const trader = useTrader();
 
   const address = useMemo(
     () => (basedOnFundingAccount ? mainAddress : tradeAddress),
@@ -40,17 +43,12 @@ export function useTradeHistory(
       basedOnFundingAccount
     ),
     enabled: shouldFetchTradeHistory,
-    queryFn: async ({ pageParam }) => {
-      return await engineOrderbookService.query.getTradeHistory({
-        address,
-        from: dateFrom?.toISOString(),
-        to: dateTo?.toISOString(),
-        pageParams: pageParam,
-        limit: TRADE_HISTORY_PER_PAGE_LIMIT,
-        batchLimit: rowsPerPage,
-        basedOnFundingAccount,
-      });
-    },
+    // venue api.md §9: the account's recent fills arrive whole, so there is one page and no token.
+    queryFn: async () => ({
+      data: within(await venueService().account(trader).trades(), dateFrom, dateTo),
+      nextToken: null as string | null,
+    }),
+    retry: retryRead,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {
       // If the last page contains nextToken as null, don't fetch the next page

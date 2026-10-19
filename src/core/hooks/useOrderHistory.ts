@@ -6,7 +6,9 @@ import { sortOrdersDescendingTime } from "../helpers";
 import { QUERY_KEYS } from "../constants";
 import { useProfile } from "../providers/user/profile";
 import { useSessionProvider } from "../providers/user/sessionProvider";
-import { engineOrderbookService } from "../utils/orderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
+
+import { retryRead, useTrader, within } from "./venueQueries";
 
 export const useOrderHistory = (
   rowsPerPage: number,
@@ -17,6 +19,7 @@ export const useOrderHistory = (
     selectedAddresses: { tradeAddress, mainAddress },
   } = useProfile();
   const { dateFrom, dateTo } = useSessionProvider();
+  const trader = useTrader();
 
   const address = useMemo(
     () => (basedOnFundingAccount ? mainAddress : tradeAddress),
@@ -41,17 +44,12 @@ export const useOrderHistory = (
       basedOnFundingAccount
     ),
     enabled: shouldFetchOrderHistory,
-    queryFn: async ({ pageParam }) => {
-      return await engineOrderbookService.query.getOrderHistory({
-        address,
-        from: dateFrom.getTime().toString(),
-        to: dateTo.getTime().toString(),
-        limit: 25,
-        pageParams: pageParam,
-        batchLimit: rowsPerPage,
-        basedOnFundingAccount,
-      });
-    },
+    // venue api.md §9: the account's newest orders arrive whole, so there is one page and no token.
+    queryFn: async () => ({
+      data: within((await venueService().account(trader).orders()).history, dateFrom, dateTo),
+      nextToken: null as string | null,
+    }),
+    retry: retryRead,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {
       // If the last page contains nextToken as null, don't fetch the next page

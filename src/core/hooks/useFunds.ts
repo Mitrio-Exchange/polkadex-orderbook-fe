@@ -1,46 +1,51 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeEvent, useMemo, useState } from "react";
 import { useProfile } from "@orderbook/core/providers/user/profile";
-import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 
 import { QUERY_KEYS } from "../constants";
-import { engineOrderbookService } from "../utils/orderbookService";
-import { fetchOnChainBalance } from "../helpers";
+import { venueService } from "../utils/orderbookService/venue/service";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
 
 import { useOnChainBalances } from "./useOnChainBalances";
 import { matchTradingBalance } from "./matchTradingBalance";
+import { retryRead, useTrader } from "./venueQueries";
 
 export function useFunds() {
   const queryClient = useQueryClient();
   const { isReady, assets: assetsList } = useOrderbookService();
   const {
-    selectedAddresses: { mainAddress },
+    selectedAddresses: { mainAddress, tradeAddress },
   } = useProfile();
-  const { api } = useNativeApi();
+  const trader = useTrader();
 
   const isAssetsFetched = isReady;
   const [state, setState] = useState("");
   const handleChange = (e: ChangeEvent<HTMLInputElement>) =>
     setState(e.target.value);
 
+  // venue api.md §4: an account's balances are read through its trading key's session.
   const shouldFetchTradingBalance = Boolean(
-    isAssetsFetched && mainAddress && mainAddress?.length > 0
+    isAssetsFetched && mainAddress?.length && tradeAddress?.length
   );
 
   const {
     isLoading: isTradingBalanceLoading,
     isSuccess: isTradingBalanceSuccess,
+    isError: isTradingBalanceError,
     data: tradingBalances,
   } = useQuery({
     queryKey: QUERY_KEYS.tradingBalances(mainAddress),
-    queryFn: async () =>
-      await engineOrderbookService.query.getBalance(mainAddress),
+    queryFn: () => venueService().account(trader).balances(),
     enabled: shouldFetchTradingBalance,
+    retry: retryRead,
   });
 
-  const { onChainBalances, isOnChainBalanceLoading, isOnChainBalanceSuccess } =
-    useOnChainBalances();
+  const {
+    onChainBalances,
+    isOnChainBalanceLoading,
+    isOnChainBalanceSuccess,
+    isOnChainBalanceError,
+  } = useOnChainBalances();
 
   const balances = useMemo(() => {
     if (!isAssetsFetched) return [];
@@ -48,12 +53,14 @@ export function useFunds() {
     return assetsList.map((asset) => {
       const currentAssetId = asset.id;
 
-      // Default Balance Object
+      // Default Balance Object. Zero only once the read has said so: an unread balance is
+      // unknown (NaN), never a 0 nobody measured (CLAUDE.md).
+      const unread = tradingBalances ? 0 : Number.NaN;
       const defaultBalance = {
         asset,
-        reserved: 0,
-        free: 0,
-        onChainBalance: "0",
+        reserved: unread,
+        free: unread,
+        onChainBalance: "",
       };
 
       // Get trading balance object for current assetId
@@ -75,9 +82,9 @@ export function useFunds() {
         currentAssetId
       );
 
-      // Get onChain balances for current assetId
+      // Get onChain balances for current assetId; "" until the chain has been read.
       const onChainBalance =
-        onChainBalances?.get(currentAssetId)?.toString() || "0";
+        onChainBalances?.get(currentAssetId)?.toString() ?? "";
 
       // Merge the data
       return {
@@ -96,24 +103,11 @@ export function useFunds() {
     return balance.free.toFixed(20);
   };
 
-  const onChangeChainBalance = async (assetId: string) => {
-    if (api) {
-      const newOnChainBalance = await fetchOnChainBalance(
-        api,
-        assetId,
-        mainAddress
-      );
-
-      // Update chain balance
-      queryClient.setQueryData(
-        QUERY_KEYS.onChainBalances(mainAddress),
-        (prevData) => {
-          const oldData = new Map(prevData as Map<string, number>);
-          oldData.set(assetId, Number(newOnChainBalance));
-          return oldData;
-        }
-      );
-    }
+  // The venue chain's holdings are read together, so one asset's change reads them all again.
+  const onChangeChainBalance = async (_assetId: string) => {
+    await queryClient.invalidateQueries({
+      queryKey: QUERY_KEYS.onChainBalances(mainAddress),
+    });
   };
 
   return {
@@ -123,6 +117,8 @@ export function useFunds() {
       mainAddress?.length
     ),
     success: isTradingBalanceSuccess || isOnChainBalanceSuccess,
+    // Either read failing leaves its column unknown; the screen says so rather than list zeros.
+    isError: isTradingBalanceError || isOnChainBalanceError,
     getFreeProxyBalance,
     onChangeChainBalance,
 

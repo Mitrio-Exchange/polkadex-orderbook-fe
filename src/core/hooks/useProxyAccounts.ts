@@ -3,7 +3,7 @@ import { ExtensionAccount } from "@aksumite/react-providers";
 
 import { UserAddressTuple } from "../providers/user/profile";
 import { QUERY_KEYS } from "../constants";
-import { engineOrderbookService } from "../utils/orderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
 
 export const useProxyAccounts = (extensionAccounts: ExtensionAccount[]) => {
   const {
@@ -17,20 +17,17 @@ export const useProxyAccounts = (extensionAccounts: ExtensionAccount[]) => {
     queryKey: QUERY_KEYS.proxyAccounts(
       extensionAccounts.map(({ address }) => address)
     ),
+    // Awaited, every account: a forEach with an async callback returned the list before any
+    // account's keys were in it. The keys are the chain's (the settlement pallet's Accounts).
     queryFn: async () => {
-      const accounts: UserAddressTuple[] = [];
-      extensionAccounts.forEach(async ({ address: mainAddress }) => {
-        const proxies =
-          await engineOrderbookService.query.getTradingAddresses(mainAddress);
-
-        proxies.forEach((proxy) => {
-          accounts.push({
-            mainAddress,
-            tradeAddress: proxy,
-          });
-        });
-      });
-      return accounts;
+      const lists = await Promise.all(
+        extensionAccounts.map(async ({ address: mainAddress }) =>
+          (await venueService().tradingAccounts(mainAddress)).map(
+            (tradeAddress): UserAddressTuple => ({ mainAddress, tradeAddress })
+          )
+        )
+      );
+      return lists.flat();
     },
     enabled: !!extensionAccounts?.length,
   });

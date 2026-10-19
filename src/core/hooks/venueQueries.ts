@@ -1,0 +1,38 @@
+// What the venue hooks share: the selected trader, which reads are worth repeating, and what a
+// write leaves stale (src/core/utils/orderbookService/venue).
+import { useMemo } from "react";
+import type { QueryClient } from "@tanstack/react-query";
+import { useUserAccounts } from "@aksumite/react-providers";
+
+import { VenueError, isTransient } from "@/venue/errors";
+
+import { useProfile } from "../providers/user/profile";
+import { pairOrUndefined } from "../helpers/keyringPair";
+import type { Trader } from "../utils/orderbookService/venue/service";
+
+// The profile's accounts, with the trading key looked up only when a request is signed.
+export const useTrader = (): Trader => {
+  const { wallet } = useUserAccounts();
+  const {
+    selectedAddresses: { mainAddress, tradeAddress },
+  } = useProfile();
+  return useMemo(
+    () => ({ mainAddress, tradeAddress, pair: () => pairOrUndefined(wallet, tradeAddress) }),
+    [wallet, mainAddress, tradeAddress]
+  );
+};
+
+// api.md §13: repeat what clears by itself; a locked key waits for its owner, not for a timer.
+export const retryRead = (failures: number, error: Error): boolean =>
+  failures < 3 && isTransient(error) && !(error instanceof VenueError && error.kind === "locked");
+
+// A write changes the account's orders, balances and fills and the book. The engine sends no
+// stream message after a bulk cancel, so no write waits on one.
+const AFTER_WRITE = new Set(["openOrders", "orderHistory", "tradeHistory", "tradingBalances", "orderbook"]);
+
+export const refreshAfterWrite = (queryClient: QueryClient): Promise<void> =>
+  queryClient.invalidateQueries({ predicate: ({ queryKey }) => AFTER_WRITE.has(String(queryKey[1])) });
+
+// Rows dated inside the session's range, as the engine's history reads were asked for.
+export const within = <T extends { timestamp: Date }>(rows: T[], from: Date, to: Date): T[] =>
+  rows.filter((row) => row.timestamp.getTime() >= from.getTime() && row.timestamp.getTime() <= to.getTime());

@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useUserAccounts } from "@aksumite/react-providers";
 
 import { useProfile } from "../providers/user/profile";
-import { engineOrderbookService } from "../utils/orderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
 
 import { MutateHookProps } from "./types";
 
@@ -22,9 +22,7 @@ export const useImportProxyAccountMnemonic = (props: MutateHookProps) => {
 
       const { pair } = wallet.addFromMnemonic(mnemonic, name, password);
 
-      const isValidPair = await engineOrderbookService.query.getFundingAddress(
-        pair.address
-      );
+      const isValidPair = await venueService().fundingAccount(pair.address);
 
       if (!isValidPair) {
         wallet.remove(pair.address);

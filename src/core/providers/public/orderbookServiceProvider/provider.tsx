@@ -1,5 +1,5 @@
 import { FC, PropsWithChildren, useEffect, useState } from "react";
-import { engineOrderbookService } from "@orderbook/core/utils/orderbookService";
+import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
 
 import * as T from "./types";
 import { initialState, Provider } from "./context";
@@ -10,27 +10,18 @@ export const OrderbookServiceProvider: FC<
   }>
 > = ({ children }) => {
   const [state, setState] = useState<T.OrderbookServiceState>(initialState);
+  const [isReady, setIsReady] = useState(false);
 
   const enable = async () => {
     // Clear a previous failure before retrying, or a successful retry would
     // still render as broken.
     setState((prev) => ({ ...prev, isError: false, errorMessage: undefined }));
 
-    if (!engineOrderbookService.isReady()) {
-      await engineOrderbookService.init();
-    }
-    // Markets and Assets are cached, so promise will not take much time
-    const [markets, assets] = await Promise.all([
-      engineOrderbookService.query.getMarkets(),
-      engineOrderbookService.query.getAssets(),
-    ]);
+    // The venue's markets (api.md §8) with their assets from the chain, read once and shared.
+    const { markets, assets } = await venueService().markets();
 
-    setState({
-      service: engineOrderbookService,
-      markets,
-      assets,
-      isError: false,
-    });
+    setState({ markets, assets, isError: false });
+    setIsReady(true);
   };
 
   useEffect(() => {
@@ -55,9 +46,7 @@ export const OrderbookServiceProvider: FC<
     });
   }, []);
   return (
-    <Provider
-      value={{ ...state, enable, isReady: engineOrderbookService?.isReady() }}
-    >
+    <Provider value={{ ...state, enable, isReady }}>
       {children}
     </Provider>
   );
