@@ -54,7 +54,7 @@ export function useFunds() {
       const currentAssetId = asset.id;
 
       // Default Balance Object. Zero only once the read has said so: an unread balance is
-      // unknown (NaN), never a 0 nobody measured (CLAUDE.md).
+      // unknown (NaN), never a 0 nobody measured.
       const unread = tradingBalances ? 0 : Number.NaN;
       const defaultBalance = {
         asset,

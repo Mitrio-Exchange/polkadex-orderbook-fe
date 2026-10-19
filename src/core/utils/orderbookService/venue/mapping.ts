@@ -24,7 +24,8 @@ export const venueMarketId = (appId: string): string => appId.replace("-", "_");
 const sideOf = (side: "buy" | "sell"): OrderSide => (side === "buy" ? "Bid" : "Ask");
 const places = (text: string): number => (text.split(".")[1] ?? "").length;
 
-// The venue reports no average price and no fee per order: NaN, never a made-up 0 (CLAUDE.md).
+// The venue reports no average price and no fee per order: NaN, never a made-up 0, since an unknown
+// is never rendered as a value.
 const UNKNOWN = Number.NaN;
 
 // api.md §8: tick and lot in integers become the price step and size step a person reads.

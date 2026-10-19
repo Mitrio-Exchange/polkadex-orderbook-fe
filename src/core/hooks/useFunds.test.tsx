@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 
 describe("useFunds on the venue", () => {
-  it("shows a balance not read yet as unknown, never as 0 (CLAUDE.md)", () => {
+  it("shows a balance not read yet as unknown, never as 0", () => {
     balances.mockReturnValue(new Promise(() => undefined));
     const { result } = renderHook(() => useFunds(), { wrapper });
     expect(figures(result.current.balances)).toEqual([

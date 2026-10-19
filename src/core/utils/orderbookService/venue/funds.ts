@@ -6,7 +6,8 @@ import type { Asset, Transaction, TransactionStatus } from "../types";
 import type { ClaimRecord, LoggedDeposit } from "./chain";
 import { unitsText } from "./units";
 
-// Neither carries a time or a fee: unknown, never a made-up 0 (CLAUDE.md).
+// Neither carries a time or a fee: unknown, never a made-up 0, since an unknown is never rendered
+// as a value.
 const UNKNOWN_TIME = new Date(Number.NaN);
 const UNKNOWN = Number.NaN;
 
