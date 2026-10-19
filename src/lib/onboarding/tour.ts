@@ -139,7 +139,7 @@ export type TourCopy = {
 export const TOUR_COPY: Record<TourStep, TourCopy> = {
   connect: {
     title: "Connect a wallet to begin",
-    body: "One signature sets up your trading account, registers it on-chain and covers its first fee. After that, orders don't ask for a signature at all.",
+    body: "Your wallet signs to set up your trading account: twice the first time, once to register you and once to add the account. After that, orders don't ask your wallet for a signature at all.",
     action: "Connect wallet",
     secondary: "Look around first",
   },

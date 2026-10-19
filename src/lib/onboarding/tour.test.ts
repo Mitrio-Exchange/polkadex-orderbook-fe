@@ -148,6 +148,9 @@ describe("copy", () => {
     // not appear on connect, which is the one step that DOES ask for a
     // signature.
     expect(TOUR_COPY.trade.body).toContain("no wallet pop-up");
-    expect(TOUR_COPY.connect.body).toContain("One signature");
+    // The settlement pallet registers an account and adds its trading key in two calls, and the
+    // chain has no batch call, so a first setup is two signatures, and the copy says so.
+    expect(TOUR_COPY.connect.body).toContain("twice the first time");
+    expect(TOUR_COPY.connect.body).not.toMatch(/one signature/i);
   });
 });
