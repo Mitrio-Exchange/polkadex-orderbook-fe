@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { VenueError, asVenueError, classify, entryState, isTransient, refusal, type VenueErrorKind } from "./errors";
+import {
+  VenueError,
+  asVenueError,
+  classify,
+  entryState,
+  isTransient,
+  refusal,
+  rejection,
+  rejectionText,
+  type VenueErrorKind,
+} from "./errors";
 
 /*
  * Every refusal sentence the gateway writes, copied from its source (gateway/venue.rs GatewayError
@@ -93,6 +103,11 @@ describe("what clears by itself (api.md §13)", () => {
     expect(isTransient(new Error("plain"))).toBe(false);
   });
 
+  it("a locked trading key clears when its owner unlocks it; a core rejection does not clear", () => {
+    expect(isTransient(of("locked"))).toBe(true);
+    expect(isTransient(of("rejected"))).toBe(false);
+  });
+
   it("asVenueError keeps a VenueError and names anything else as a lost answer", () => {
     const own = of("bad_nonce");
     expect(asVenueError(own)).toBe(own);
@@ -107,5 +122,18 @@ describe("entryState (api.md §14)", () => {
     expect(entryState({ order_entry_open: false, fatal: false })).toBe("paused");
     expect(entryState({ order_entry_open: false, fatal: true })).toBe("stopped");
     expect(entryState({ order_entry_open: true, fatal: true })).toBe("stopped");
+  });
+});
+
+describe("rejection (api.md §5.1)", () => {
+  it("says a logged refusal in words a trader can act on, and keeps it a 202 of its endpoint", () => {
+    const error = rejection("InsufficientFunds", "POST /v1/orders");
+    expect(error).toMatchObject({ kind: "rejected", status: 202, endpoint: "POST /v1/orders" });
+    expect(error.message).toBe("Your trading balance does not cover this order.");
+    expect(rejectionText("PriceNotOnTick")).toMatch(/price step/);
+  });
+
+  it("names a reason it has no words for rather than hiding it", () => {
+    expect(rejection("Overflow", "DELETE /v1/orders").message).toBe("The venue refused it: Overflow.");
   });
 });

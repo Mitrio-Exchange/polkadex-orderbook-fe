@@ -1,32 +1,10 @@
 /**
- * Does this write need a local unlock before it can be attempted?
+ * Can this write be signed now, and does it need an unlock first?
  *
- * WHY THIS IS NOT "IS THE ACCOUNT LOCKED"
- * Polkadex signs a write in one of two completely different ways, and only one
- * of them can be locked:
- *
- *   - BY EXTENSION. When there is no separate trading account - `tradeAddress`
- *     is empty, or it is the same as `mainAddress` - the browser extension
- *     signs. The extension owns its own unlock, prompts for it itself, and the
- *     app has neither the password nor any business asking for one.
- *   - BY LOCAL KEYPAIR. When a distinct trading account exists, the app holds
- *     the keyring pair and must unlock it before signing.
- *
- * `useCancelOrder` picks between these with:
- *
- *     const isSignedByExtension =
- *       tradeAddress?.trim().length === 0 || mainAddress === tradeAddress;
- *
- * so a gate that just asked "is something locked?" would show a password prompt
- * to every extension user - a password they never set, for a door that is not
- * in their way. That is the same failure as the faucet copy: an instruction the
- * person cannot act on.
- *
- * THE OTHER HALF: RESUMPTION
- * A gate that stops an action and then makes the user click again is not much
- * better than the bare "Please unlock your account first" it replaces. Worse,
- * it invites the belief that the cancel already happened. So the decision here
- * is deliberately about ONE action, held and resumed - see `useSigningGate`.
+ * Every venue request, orders, cancels and withdrawal requests alike, is signed by the trading
+ * key this browser holds; the wallet extension signs chain extrinsics only. So a write with no
+ * separate trading account is refused here, before anything is signed, and a locked trading key
+ * is unlocked and the held action resumed (see `useSigningGate`).
  *
  * Import-free: no keyring, no React.
  */
@@ -34,6 +12,19 @@
 import { keyElsewhereMessage } from "./backup";
 
 export type SigningRoute = "extension" | "local" | "none";
+
+// What a venue write needs that a wallet extension alone cannot give it.
+export const tradingKeyMessage = (): string =>
+  "Choose a trading account first. Orders and cancels are signed by your trading account in this browser, not by your wallet.";
+
+// The venue reads an account only through a session its trading key signs (venue api.md §4).
+export const unlockToReadMessage = (): string => "Unlock your trading account to see its orders and balances.";
+
+export const unlockToSignMessage = (): string => "Unlock your trading account to sign this.";
+
+// The chain says the trading key belongs to another account than the one connected.
+export const otherAccountMessage = (): string =>
+  "This trading account belongs to another wallet account. Select the wallet account it was created for.";
 
 /**
  * Which signer this write will use.
@@ -86,9 +77,8 @@ export const gateDecision = ({
     };
   }
 
-  // The extension handles its own unlock. Asking here would be asking for a
-  // password the app does not want and the user may not have.
-  if (route === "extension") return { action: "proceed" };
+  // The extension signs no venue request, so there is nothing it could sign here.
+  if (route === "extension") return { action: "blocked", message: tradingKeyMessage() };
 
   if (!address) {
     return {

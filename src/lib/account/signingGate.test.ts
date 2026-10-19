@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { keyElsewhereMessage } from "./backup";
-import { gateDecision, signingRoute } from "./signingGate";
+import { gateDecision, signingRoute, tradingKeyMessage, unlockToReadMessage } from "./signingGate";
 
 describe("signingRoute", () => {
   it("routes to the extension when there is no separate trading account", () => {
-    // The single most important case: these users must NEVER see a password
-    // prompt from us. The extension owns its own unlock.
+    // These users must never see a password prompt from us: there is no key of
+    // ours to unlock, and the gate refuses the write instead (see below).
     expect(signingRoute({ mainAddress: "5Main", tradeAddress: "" })).toBe("extension");
     expect(signingRoute({ mainAddress: "5Main", tradeAddress: "   " })).toBe("extension");
     expect(signingRoute({ mainAddress: "5Main", tradeAddress: undefined })).toBe("extension");
@@ -31,12 +31,21 @@ describe("signingRoute", () => {
 });
 
 describe("gateDecision", () => {
-  it("lets an extension write straight through even if some pair is locked", () => {
-    // isLocked is deliberately passed as true here. It must be ignored: it
-    // describes a keypair this write is not going to use.
-    expect(gateDecision({ route: "extension", address: "5Main", isLocked: true })).toEqual({
-      action: "proceed",
-    });
+  it("refuses a venue write with no trading account, before anything is signed", () => {
+    // The extension signs no venue request, so whatever isLocked says, there is
+    // no unlock that would let this write through.
+    for (const isLocked of [true, false, undefined]) {
+      expect(gateDecision({ route: "extension", address: "5Main", isLocked })).toEqual({
+        action: "blocked",
+        message: tradingKeyMessage(),
+      });
+    }
+  });
+
+  it("names the remedy, and does not send anyone to their wallet to sign", () => {
+    expect(tradingKeyMessage()).toMatch(/trading account/);
+    expect(tradingKeyMessage()).not.toMatch(/approve|extension popup/i);
+    expect(unlockToReadMessage()).toMatch(/^Unlock your trading account/);
   });
 
   it("asks for an unlock only on the local route", () => {

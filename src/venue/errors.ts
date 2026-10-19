@@ -35,11 +35,14 @@ export type VenueErrorKind =
   | "rate_limited"
   | "unavailable"
   | "server"
+  // api.md §5.1: logged, and refused by the core for a trading rule; the reason is its RejectReason.
+  | "rejected"
   // This side of the wire: no answer, an answer that cannot be read, a request refused before
-  // sending, a setting that is missing or names another venue.
+  // sending, a trading key that is locked, a setting that is missing or names another venue.
   | "network"
   | "malformed"
   | "invalid"
+  | "locked"
   | "config";
 
 export class VenueError extends Error {
@@ -131,6 +134,8 @@ const TRANSIENT = new Set<VenueErrorKind>([
   "withdrawals_closed",
   "bad_token",
   "bad_challenge",
+  // The trading key is locked: unlocking it, a user's act rather than the venue's, lets it through.
+  "locked",
 ]);
 
 export const isTransient = (error: unknown): boolean =>
@@ -141,3 +146,34 @@ export type EntryState = "open" | "paused" | "stopped";
 // api.md §14: fatal is a stop only an operator clears; closed without it reopens by itself.
 export const entryState = (health: { order_entry_open: boolean; fatal: boolean }): EntryState =>
   health.fatal ? "stopped" : health.order_entry_open ? "open" : "paused";
+
+// api.md §5.1, §15: the core's RejectReason for a logged request, as a sentence a trader can act on.
+const REJECTIONS: Record<string, string> = {
+  MarketDisabled: "This market is not trading at the moment.",
+  VenueHalted: "The venue is halted and takes no new orders.",
+  UnknownMarket: "The venue does not list this market.",
+  ZeroPrice: "Enter a price above zero.",
+  PriceNotOnTick: "The price must be a multiple of this market's price step.",
+  ZeroQty: "Enter an amount above zero.",
+  QtyNotOnLot: "The amount must be a whole number of this market's lots.",
+  BelowMinNotional: "The order is below this market's minimum value.",
+  InsufficientFunds: "Your trading balance does not cover this order.",
+  PostOnlyWouldCross: "A post-only order would have traded at once, so it was not placed.",
+  FillOrKillUnfillable: "A fill-or-kill order could not be filled in full, so nothing traded.",
+  AlreadyExpired: "The order had expired before it reached the book.",
+  ProxyExpired: "Your trading key's permission has expired.",
+  DailyNotionalExceeded: "The order would take your trading key over its daily limit.",
+  OutOfScopeMarket: "Your trading key may not trade this market.",
+  OrderNotionalExceeded: "The order is over your trading key's single-order limit.",
+  NotRegistered: "Your account is not registered with the venue.",
+  ProxyNotRegistered: "This trading key is not registered for your account.",
+  OrderNotFound: "That order is no longer in the book.",
+  NotOrderOwner: "That order is not yours.",
+  ZeroAmount: "Enter an amount above zero.",
+};
+
+export const rejectionText = (reason: string): string =>
+  REJECTIONS[reason] ?? `The venue refused it: ${reason}.`;
+
+export const rejection = (reason: string, endpoint: string): VenueError =>
+  new VenueError({ kind: "rejected", status: 202, endpoint, message: rejectionText(reason) });

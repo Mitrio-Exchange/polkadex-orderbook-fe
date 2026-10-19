@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { CancelOrderButton } from "./CancelOrderButton";
 import { keyElsewhereMessage } from "@/lib/account/backup";
+import { tradingKeyMessage } from "@/lib/account/signingGate";
 
 /*
  * This file exists because I claimed cancel worked and it did not.
@@ -28,14 +29,13 @@ vi.mock("@orderbook/core/hooks", () => ({
  * The signing gate's two dependencies.
  *
  * `addresses` and `pair` are let-bound and read inside the factory so each test
- * can pose a different account without re-mocking the module. Default is the
- * EXTENSION case - no separate trading account - because that is the one where
- * a password prompt would be flatly wrong, and it should be the default a
- * careless test falls into.
+ * can pose a different account without re-mocking the module. Default is an
+ * unlocked trading account, the one account that can sign a venue request, so a
+ * test that does not say otherwise is testing the cancel and not the gate.
  */
 let addresses: { mainAddress: string; tradeAddress: string } = {
   mainAddress: "5Main",
-  tradeAddress: "",
+  tradeAddress: "5Trade",
 };
 let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
 
@@ -81,8 +81,8 @@ const MARKET_OBJECT = {
 beforeEach(() => {
   mutateAsync.mockReset().mockResolvedValue("0xabc");
   isPending = false;
-  addresses = { mainAddress: "5Main", tradeAddress: "" };
-  pair = undefined;
+  addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
+  pair = { isLocked: false, unlock: vi.fn() };
   keyringThrows = false;
 });
 
@@ -203,17 +203,13 @@ describe("the unlock gate", () => {
     expect(screen.getByRole("button", { name: /cancel/i })).toBeEnabled();
   });
 
-  it("does not ask an extension user for a password", async () => {
+  it("refuses an account with no trading key, says why, and asks for no password", async () => {
     /*
-      THE CASE THAT MATTERS MOST.
+      The extension signs no venue request, so with no separate trading account
+      there is nothing that could sign this cancel. A password box would ask for
+      something the user never set; sending the cancel would fail later.
 
-      With no separate trading account the extension signs, and it owns its own
-      unlock. A password box here would ask for something the user never set,
-      for a door that is not in their way - and in a self-custodial exchange, an
-      unexplained password prompt is exactly what a careful person should refuse.
-
-      `pair` is left locked on purpose: the gate must ignore a keypair this
-      write will not use.
+      `pair` is left locked on purpose: no unlock would make this write possible.
     */
     addresses = { mainAddress: "5Main", tradeAddress: "" };
     pair = { isLocked: true, unlock: vi.fn() };
@@ -222,17 +218,19 @@ describe("the unlock gate", () => {
     await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
 
     expect(screen.queryByLabelText(/password/i)).toBeNull();
-    expect(mutateAsync).toHaveBeenCalledOnce();
+    expect(screen.getByRole("alert").textContent).toBe(tradingKeyMessage());
+    expect(mutateAsync).not.toHaveBeenCalled();
   });
 
-  it("treats a trade address equal to the main address as the extension case", async () => {
+  it("treats a trade address equal to the main address as no trading key", async () => {
     addresses = { mainAddress: "5Main", tradeAddress: "5Main" };
     pair = { isLocked: true, unlock: vi.fn() };
 
     render(<CancelOrderButton order={OPEN_ORDER} />);
     await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
 
-    expect(mutateAsync).toHaveBeenCalledOnce();
+    expect(screen.getByRole("alert").textContent).toBe(tradingKeyMessage());
+    expect(mutateAsync).not.toHaveBeenCalled();
   });
 
   it("cancels immediately when a local account is already unlocked", async () => {

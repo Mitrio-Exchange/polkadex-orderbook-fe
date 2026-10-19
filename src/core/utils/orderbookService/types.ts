@@ -40,7 +40,8 @@ export enum OrderTypeEnum {
 }
 
 export type OrderType = "LIMIT" | "MARKET";
-export type OrderStatus = "OPEN" | "CLOSED" | "CANCELLED";
+// REJECTED: logged and refused by the venue core for a trading rule (venue api.md §5.1).
+export type OrderStatus = "OPEN" | "CLOSED" | "CANCELLED" | "REJECTED";
 export type OrderSide = "Ask" | "Bid";
 export interface Order {
   tradeAddress: string;
