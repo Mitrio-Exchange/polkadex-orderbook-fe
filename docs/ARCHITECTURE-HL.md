@@ -4,6 +4,26 @@ v0.1 · 2026-08-06 · companion to PRD.md and ARCHITECTURE-LL.md
 
 ## 1. System context
 
+**Since October 2026 the app trades on the venue** (see ARCHITECTURE-LL §8). The
+diagram below this one, and the paragraph on the shared backend after it, are
+the engine era, kept as the record:
+
+```
+  ┌────────────┐  REST + WebSocket, /v1    ┌──────────────────────────────┐
+  │  this app  │─────────────────────────▶│ venue gateway (sequencer)    │
+  │ (Vite SPA) │                           │ markets, books, trades,      │
+  │            │                           │ an account's orders, fills,  │
+  │            │                           │ balances and withdrawals     │
+  │            │  WSS, @polkadot/api       └──────────────┬───────────────┘
+  │            │─────────────────────────▶┌──────────────▼───────────────┐
+  │            │                           │ settlement chain: the venue  │
+  │            │                           │ pallet (keys, deposits,      │
+  │            │                           │ claims), assets, balances    │
+  │            │─UDF──▶ candle datafeed    └──────────────────────────────┘
+  │            │─viem/wagmi──▶ bridge, unchanged
+  └────────────┘
+```
+
 ```
                         ┌─────────────────────────────────────────────┐
                         │              SHARED BACKEND                 │
@@ -93,12 +113,23 @@ re-sync **with their tests**, and MM CI runs them from day one. A failed read
 never renders as empty; a failed write never toasts success; engine messages
 reach the user verbatim.
 
+On the venue the same rules live in the venue client (`src/venue`) and are
+tested there: every refusal is named as the gateway names it, and a request the
+core logged and rejected never reads as done (`errors`); a reply of a shape the
+client does not expect is a malformed reply, never half a value (`wire`); a
+stream starts from its snapshot, keeps log order, resynchronises when lagged and
+reconnects for ever (`stream`). The engine-era modules above went with the
+engine.
+
 ## 3. Component map (target)
 
 ```
 src/
-  core/        ← data layer, forked from OFE 2026-08-07 (FORK.md): providers, hooks,
-                 orderbookService (read/write strategies), graphql, validations
+  venue/       ← the venue client: typed REST, streams, signer, sessions, nonces,
+                 errors and settings (api.md of the venue)
+  core/        ← data layer, forked from OFE 2026-08-07 (FORK.md): providers and
+                 hooks over orderbookService/venue, the adapter from the venue
+                 client and the settlement chain to the app's types
   format/      ← display formatting, forked with core (tested)
   lib/
     hyperbridge/  ← bridge clients + rpcTransport failover (synced from OFE)
@@ -137,6 +168,16 @@ src/
   encrypted Drive backup. Its scope is trade-signing only, until/unless D-1
   widens it - any widening requires explicit security review (R3 gate).
 - Proxy revocation is a first-class Advanced action.
+- Who signs what, on the venue: orders, cancels, bulk cancels and the session
+  challenge are signed by the trading key in this browser; a withdrawal request
+  by the funding wallet, over the wrapped bytes a wallet signs; registration,
+  adding and removing a trading key, deposits and claims are extrinsics the
+  funding wallet signs. The wallet signs no other venue request.
+- A session token is kept in sessionStorage, per tab and never in
+  localStorage, until it expires or its trading key is removed: a reload reads
+  the account's orders and balances without unlocking the key, at the cost of a
+  read-only bearer token for that one account that script in the tab could read
+  until it expires.
 - WalletConnect/Reown project domains must include mitrio.exchange (OFE's CSP
   lesson); Google RPC key referrer allowlist gains `https://*.mitrio.exchange/*`
   when the domain goes live.
@@ -144,6 +185,7 @@ src/
 
 ## 6. What MM explicitly does not do
 
-No Thea, no XCM, no parachain-era assets or copy. No second backend. No
+No Thea, no XCM, no parachain-era assets or copy. No backend of its own: the
+venue's gateway and the settlement chain are the backend. No
 custom candle pipeline (UDF gateway only). No LMP/rewards in v1. No mainnet
 until D-1/D-2 are answered and the proxy-key handling passes review.

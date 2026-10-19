@@ -3,6 +3,10 @@
 v0.1 · 2026-08-06 · implementation companion to ARCHITECTURE-HL.md.
 File paths cite today's tree; "OFE" = `../Orderbook-Frontend`.
 
+**Sections 1, 3.1 and 7 describe the engine era** (the shared GraphQL backend,
+the vendored core and its re-sync) and are kept as the record. Since October
+2026 the app trades on the venue; §8 describes the data layer as it is.
+
 ## 1. Core re-sync mechanics (Phase 0, everything depends on it)
 
 ### 1.1 What gets copied
@@ -186,3 +190,80 @@ your funds" not "trading account withdrawal"); logic identical.
 - `String(1e-8)` renders scientific; always `formatDisplay`.
 - WalletConnect metadata URL + Reown allowlist must match the served domain.
 ```
+
+## 8. The data layer on the venue (October 2026)
+
+### 8.1 Modules
+- `src/venue/`: the venue client, import-light and tested against the
+  gateway's documents and the release binary's dry run. `rest` (the `/v1`
+  surface), `stream` (the six streams), `codec` and `signer` (the SCALE each
+  request is signed over, bound to the genesis hash and the venue id),
+  `session`, `nonce`, `wire` (total parsers), `errors`, `config`.
+- `src/core/utils/orderbookService/venue/`: the adapter. `units` (exact
+  conversions between lots, ticks and smallest units and the decimals a person
+  reads), `mapping` (the gateway's forms as the app's `Market`, `Order`,
+  `Trade`, `Ticker`, `Balance`), `chain` (the settlement chain over one
+  connection: the pallet's registry, keys, deposit log and claim records, and
+  the calls the funding wallet signs), `funds` (a withdrawal's lane and a
+  deposit as list rows), `service` (the one object the hooks and providers
+  call).
+- The hooks keep the interfaces the screens use; no component knows the venue.
+
+### 8.2 Reads and sessions
+Market reads are public. An account's orders, fills, balances and withdrawals
+are read through a session the trading key opens by signing the gateway's
+challenge (api.md §4). The session's main account is checked against the one
+selected; a key saved without a password opens by itself, one with a password
+is reported as locked. The token is kept per tab in sessionStorage until it
+expires or the key is removed (ARCHITECTURE-HL §5). Resting orders are paged in
+full; each history row is corrected by the resting orders and the account's
+recent fills, because the gateway's history says what an order was at entry.
+
+### 8.3 Streams
+The subscription provider follows the book and trades of the market in view,
+every ticker on one socket, and the account's orders and balances; the orders
+stream is a trigger, and the read that follows carries the notices. Account
+streams carry the token as the subprotocol list `venue-session, <token>`. A
+socket silent for 45 s is dropped and reopened from its snapshot; streams back
+after a drop are announced once, so what no stream carries is read again. The
+withdrawals stream has no GET behind it, so a read takes its snapshot.
+
+### 8.4 Orders
+An order is checked for whole lots and whole ticks before it is signed, signed
+by the trading key with the account's next nonce (one retry on a stale one),
+and a 202 the core rejected is an error with the core's reason. After every
+write the account's reads and the book are read again; the engine sends no
+stream message after a bulk cancel until the gateway's fix for it lands.
+
+### 8.5 Funds and trading accounts
+- A trading account: `register` the first time, then `add_proxy`, both signed
+  by the funding wallet (two signatures: the runtime has no batch call);
+  `remove_proxy` to revoke it.
+- A deposit: the pallet's `deposit`, in the asset's smallest units, credited by
+  the venue at finality. The venue keeps no deposit history; the deposits list
+  shows what the pallet's deposit log holds, since the last snapshot.
+- A withdrawal: a request to the gateway signed by the main account through its
+  wallet; once its snapshot is accepted, each leaf is paid by its own
+  `claim_withdrawal` with the proof the gateway serves. The list shows each
+  leaf's lane as the chain's record says: the fast lane while it has room, the
+  slow lane from the block it opens, held under a dispute, returned to the
+  trading balance when claims close, revoked, or claimed.
+- Assets come from the pallet's registry, with symbols and decimals from the
+  chain's asset metadata; the native token's from VENUE_NATIVE_SYMBOL and
+  VENUE_NATIVE_DECIMALS.
+
+### 8.6 Settings
+The eight VENUE_* keys (src/config/envKeys.ts) name the gateway, its WebSocket,
+the chain's RPC, the genesis hash, the venue id, the pallet and the native
+token's symbol and decimals; `src/venue/config.ts` checks them once and names
+any that is missing.
+
+### 8.7 Hazards learned on the testnet
+- A browser cannot read why an upgrade was refused; a stream that ends before
+  its first message gives its token back as refused, and a new session follows.
+- Node's built-in WebSocket fires only `error` after a refused upgrade, never
+  the `close` a browser follows it with.
+- polkadot.js emits `ready` once; after a reconnect only `connected`.
+- Market ids join asset ids with `-` in the app and `_` on the wire; a market
+  id never contains either inside an asset id.
+

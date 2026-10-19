@@ -38,9 +38,10 @@ beforeAll(async () => {
  * api.md §5.1 to §5.3, each the output of `venue-engine client ... --dry-run`. The signatures are
  * real ones from that run: sr25519 is randomised, so they are verified rather than reproduced.
  *
- * The order's SCALE is NOT pinned from api.md: at bce9c5f it renders 144 bytes with the order type
- * tag missing, while formats.md §4 and every order the engine wrote into the determinism fixture
- * are 143. The message and the signature pin it instead, and the fixture test below pins the bytes.
+ * api.md §5.1 prints the order's 143 bytes since 5d72164, the order type's tag among them; at
+ * bce9c5f it printed 144 with the tag missing, so until then the message and the signature pinned
+ * the order instead. Now the bytes are pinned as well, and agree with formats.md §4 and with every
+ * order the engine wrote into the determinism fixture.
  */
 const ORDER: OrderInput = {
   main: BOB,
@@ -63,6 +64,19 @@ describe("api.md worked examples (venue-engine client --dry-run)", () => {
     const scale = encodeOrder(ORDER);
     const message = signingMessage(DOMAIN.order, FIXTURE, scale);
     expect(scale.length).toBe(143);
+    expect(u8aToHex(scale)).toBe(
+      "0x8eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a48" +
+        "02785930bc990faf593e741435801a0834842618025b6e4aece5b4b096986950" +
+        "000107000000000000000000000000000000" +
+        "00" +
+        "00" +
+        "e8030000000000000000000000000000" +
+        "00f2052a010000000000000000000000" +
+        "0000" +
+        "00000000000000000000000000000000" +
+        "0700000000000000" +
+        "00"
+    );
     expect(u8aToHex(message)).toBe("0x373454a3ab12bca223e0752da35e1677da8d64a645db1877332a3d9359ebae27");
     expect(
       sr25519Verify(
