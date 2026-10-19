@@ -91,7 +91,12 @@ export const formatQty = (n: number): string => {
  *   complete            "Filled ... for 3 PDEX"
  *   still resting       "Filled 2.5 of 3 PDEX"
  *   remainder cancelled "Filled 2.5 of 3 PDEX; the remaining 0.5 PDEX was
- *                        cancelled (below the minimum order size)"
+ *                        cancelled"
+ *
+ * The third names no reason. A remainder closes for a cancel, an immediate
+ * order's unfilled part, a self-trade or an expiry, and the notice knows none
+ * of them; "below the minimum order size" was one engine's reason, stated for
+ * every case.
  *
  * The tester asked for exactly this: the cancellation "happens completely
  * silently, bundled invisibly inside a notification that claims full
@@ -120,7 +125,7 @@ export const describeFill = ({
   // partial fill may still fill the rest, and saying it was cancelled would be
   // the same mistake in the opposite direction.
   return closed
-    ? `${head} The remaining ${formatQty(remainder)} ${baseTicker} was cancelled (below the minimum order size).`
+    ? `${head} The remaining ${formatQty(remainder)} ${baseTicker} was cancelled.`
     : `${head} The remaining ${formatQty(remainder)} ${baseTicker} is still open.`;
 };
 

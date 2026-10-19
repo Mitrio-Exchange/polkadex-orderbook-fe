@@ -81,7 +81,8 @@ describe("describeFill - the sentence that was wrong", () => {
     });
     expect(text).toContain("0.5");
     expect(text).toMatch(/cancelled/i);
-    expect(text).toMatch(/minimum order size/i);
+    // It does not know why the remainder closed, so it gives no reason.
+    expect(text).not.toMatch(/minimum|because|\(/i);
   });
 
   it("does NOT claim a cancellation while the order is still open", () => {

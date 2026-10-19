@@ -405,7 +405,9 @@ function OrderbookPanel({
 }) {
   const ob = useOrderbook(market?.id || id) as any;
   const { list: trades } = useRecentTrades(market?.id || id) as any;
-  const asks: any[] = (ob?.asks || []).slice(0, 12).reverse();
+  // useOrderbook lists asks highest first; the 12 best are its last 12, and kept in that order
+  // the best ask sits next to the mid price.
+  const asks: any[] = (ob?.asks || []).slice(-12);
   const bids: any[] = (ob?.bids || []).slice(0, 12);
 
   return (
@@ -670,7 +672,7 @@ function OrdersPanel({ market }: { market: any }) {
                   <span>{marketLabel(o.market, market?.name)}</span>
                   <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
                   <span className="text-right mono">{num(o.price)}</span>
-                  <span className="text-right mono">{num(o.qty ?? o.amount)}</span>
+                  <span className="text-right mono">{num(o.quantity)}</span>
                   <span className="text-right text-muted">{o.status ?? "OPEN"}</span>
                   <span className="text-right">
                     <CancelOrderButton
