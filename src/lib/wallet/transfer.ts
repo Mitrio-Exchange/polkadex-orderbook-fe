@@ -75,10 +75,9 @@ export const sourceBalance = (
 
 export type TransferReadiness =
   /**
-   * `amount` is for comparisons and display. `text` is what gets SENT: the
-   * withdraw payload's amount is a String on the server and the signature is
-   * verified over its exact bytes, so a Number there failed the parse outright
-   * (see createWithdrawHelpers.ts).
+   * `amount` is for comparisons and display. `text` is what gets SENT: a
+   * withdrawal's amount is converted from the typed decimal to the asset's
+   * smallest units exactly, which a float's binary noise would not allow.
    */
   | { ok: true; amount: number; text: string }
   | { ok: false; reason: string };

@@ -1,20 +1,20 @@
 import { MutateHookProps } from "@orderbook/core/hooks/types";
-import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 import {
   ExtensionAccount,
   useTransactionManager,
   useUserAccounts,
 } from "@aksumite/react-providers";
 import { useProfile } from "@orderbook/core/providers/user/profile";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { handleTransaction, removeFromStorage } from "@orderbook/core/helpers";
 import { ACTIVE_ACCOUNT_KEY } from "@orderbook/core/providers/user/profile/constants";
 import { KeyringPair } from "@polkadot/keyring/types";
-import { SubmittableExtrinsic } from "@polkadot/api/types";
 
-import { engineOrderbookService } from "../utils/orderbookService";
 import { NOTIFICATIONS } from "../constants";
 import { useSettingsProvider } from "../providers/public/settings";
+import { venueService } from "../utils/orderbookService/venue/service";
+
+import { refreshAccounts } from "./venueQueries";
 
 export type RemoveProxyAccountArgs = {
   proxy: string;
@@ -26,43 +26,37 @@ interface RemoveProxyAccount extends MutateHookProps {
   onRemoveGoogleDrive: (value: string) => Promise<void>;
   googleDriveAccounts: KeyringPair[];
 }
+
+// The settlement pallet's `remove_proxy`, signed by the funding wallet; once finalised the key signs
+// nothing more, its session is forgotten, and the deposit held for it is released (pallet README).
 export function useRemoveProxyAccount({
   onRemoveGoogleDrive,
   googleDriveAccounts,
   onError,
   onSuccess,
 }: RemoveProxyAccount) {
-  const { api } = useNativeApi();
+  const queryClient = useQueryClient();
   const { wallet, localAddresses } = useUserAccounts();
   const { selectedAddresses, onUserLogout } = useProfile();
   const { onPushNotification } = useSettingsProvider();
   const { addToTxQueue } = useTransactionManager();
 
   const { mutateAsync, status, error } = useMutation({
-    mutationFn: async ({
-      proxy,
-      tokenFeeId,
-      selectedWallet,
-    }: RemoveProxyAccountArgs) => {
-      if (!api || !wallet)
-        throw new Error("You are not connected to blockchain ");
+    mutationFn: async ({ proxy, selectedWallet }: RemoveProxyAccountArgs) => {
+      if (!wallet) throw new Error("This browser's key store is not ready yet");
 
       if (!selectedWallet) throw new Error("seletedWallet is not defined");
 
-      const signedExtrinsic =
-        (await engineOrderbookService.operation.removeAccount({
-          api,
-          account: selectedWallet,
-          proxyAddress: proxy,
-          tokenFeeId,
-        })) as SubmittableExtrinsic<"promise">;
+      const venue = venueService();
+      const call = await venue.calls.removeProxy(proxy);
+      const signed = await call.signAsync(selectedWallet.address, {
+        signer: selectedWallet.signer,
+      });
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore
-      addToTxQueue(signedExtrinsic);
-      await handleTransaction(signedExtrinsic);
-
-      // TODO: Temp solution, backend issue. Remove it when it resolved in backend
-      await isTradingAccountRemovedFromDb(proxy, selectedWallet.address);
+      addToTxQueue(signed);
+      await handleTransaction(signed);
+      venue.forget(proxy);
 
       if (proxy === selectedAddresses.tradeAddress) {
         onUserLogout();
@@ -75,6 +69,7 @@ export function useRemoveProxyAccount({
       if (isGDriveStored) await onRemoveGoogleDrive(proxy);
       if (isLocalStored) wallet.remove(proxy);
     },
+    onSettled: () => refreshAccounts(queryClient),
     onError: (error) => onError?.(error as Error),
     onSuccess: () => {
       onSuccess?.("Trading account removed from blockchain");
@@ -88,28 +83,3 @@ export function useRemoveProxyAccount({
     error,
   };
 }
-
-const isTradingAccountRemovedFromDb = async (
-  tradeAddress: string,
-  mainAddress: string
-) => {
-  const maxAttempts = 15;
-
-  // TODO: Temp solution, backend issue
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    try {
-      const proxies =
-        await engineOrderbookService.query.getTradingAddresses(mainAddress);
-      if (!proxies.includes(tradeAddress)) {
-        break;
-      }
-      throw new Error("Proxy not removed yet from database");
-    } catch (error: unknown) {
-      console.error(
-        `Attempt ${attempt + 1} failed: ${(error as Error).message}`
-      );
-    }
-    if (attempt < maxAttempts)
-      await new Promise((resolve) => setTimeout(resolve, 10000));
-  }
-};

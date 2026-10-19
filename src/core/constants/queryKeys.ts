@@ -92,21 +92,6 @@ export const QUERY_KEYS = {
     address,
     extrinsicName,
   ],
-  epochs: () => [PREFIX, "epochs"],
-  lmpMarkets: (epoch: number) => [PREFIX, "lmpMarkets", epoch],
-  lmpLeaderboard: (market: string) => [PREFIX, "lmpLeaderboard", market],
-  lmpRewards: (market: string, mainAddress: string) => [
-    PREFIX,
-    "lmpRewards",
-    market,
-    mainAddress,
-  ],
-  traderMetrics: (market: string, mainAddress: string) => [
-    PREFIX,
-    "traderMetrics",
-    market,
-    mainAddress,
-  ],
   poolReserves: (swapConnection: boolean, assetsLength: number) => [
     PREFIX,
     "poolReserves",

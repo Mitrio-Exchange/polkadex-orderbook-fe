@@ -4,6 +4,8 @@ import { formatBalance } from "@polkadot/util";
 import { SubmittableExtrinsic } from "@polkadot/api/types";
 import { ISubmittableResult } from "@polkadot/types/types";
 
+import { venueConfig } from "@/config/venue";
+
 import { useNativeApi } from "../providers/public/nativeApi";
 import { QUERY_KEYS } from "../constants";
 import { useConnectWalletProvider } from "../providers/user/connectWalletProvider";
@@ -48,9 +50,11 @@ export function useTransactionFee({
       if (!extrinsicFn) throw new Error("No Extrinsic");
       if (!api) throw new Error("You are not connected to blockchain");
       const extrinsic = extrinsicFn();
+      if (!venueConfig.ok) throw new Error("The venue is not configured");
       const res = await extrinsic.paymentInfo(sender);
+      // The fee is in the venue chain's native token, at its decimals (VENUE_NATIVE_DECIMALS).
       const fee = formatBalance(res.partialFee.toNumber(), {
-        decimals: 12,
+        decimals: venueConfig.config.nativeDecimals,
         withSi: false,
         forceUnit: "-",
       });

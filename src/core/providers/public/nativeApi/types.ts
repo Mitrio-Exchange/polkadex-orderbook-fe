@@ -1,6 +1,5 @@
 import { FC, PropsWithChildren } from "react";
 import { ApiPromise } from "@polkadot/api";
-import { LmpApi, SwapApi } from "@aksumite/chain-api";
 
 export interface NativeApiState {
   connected: boolean;
@@ -8,8 +7,6 @@ export interface NativeApiState {
   timestamp?: number;
   hasExtension?: boolean;
   api?: ApiPromise;
-  lmp?: LmpApi;
-  swap?: SwapApi;
 }
 
 export type NativeApiProps = {

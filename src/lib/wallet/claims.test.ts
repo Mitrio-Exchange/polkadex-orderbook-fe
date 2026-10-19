@@ -55,6 +55,21 @@ describe("isSettling - money in flight is not money absent", () => {
     expect(isSettling("READY")).toBe(false);
     expect(isSettling("FAILED")).toBe(false);
   });
+
+  it("reads a venue status by the word before its reason", () => {
+    // venue/funds.ts says why after a colon; the word is what decides the panel.
+    expect(isClaimable("READY: fast lane, paid at once")).toBe(true);
+    expect(isClaimable("READY: slow lane")).toBe(true);
+    expect(isSettling("WAITING: slow lane opens at block 1240 (now 1100)")).toBe(true);
+    expect(isSettling("DISPUTED: no lane pays while a signer's dispute stands")).toBe(true);
+    expect(isSettling("PENDING: waiting for the next snapshot")).toBe(true);
+    for (const done of ["CLAIMED", "RETURNED: credited back to your trading balance", "REVOKED: governance's recovery snapshot holds it"]) {
+      expect(isClaimable(done)).toBe(false);
+      expect(isSettling(done)).toBe(false);
+    }
+    // A reason that happens to contain the word decides nothing.
+    expect(isClaimable("WAITING: not READY yet")).toBe(false);
+  });
 });
 
 describe("claimState", () => {
@@ -135,10 +150,11 @@ describe("the copy", () => {
     expect(claimHint(1, "AKSUM").toLowerCase()).toContain("fee");
   });
 
-  it("says ONE fee for a multi-asset snapshot, not one each", () => {
+  it("says a snapshot of several withdrawals is as many transactions, each with its fee", () => {
+    // venue api.md §7: each withdrawal is paid by its own claim, and this chain has no batch call.
     const many = claimHint(3, "AKSUM");
-    expect(many).toContain("3");
-    expect(many.toLowerCase()).toContain("one small");
-    expect(many.toLowerCase()).toContain("not one each");
+    expect(many).toContain("3 transactions");
+    expect(many.toLowerCase()).toContain("each costs");
+    expect(many.toLowerCase()).not.toContain("one small");
   });
 });

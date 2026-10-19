@@ -3,73 +3,55 @@ import { useQuery } from "@tanstack/react-query";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { QUERY_KEYS } from "../constants";
-import {
-  engineOrderbookService,
-  MaybePaginated,
-  Transaction,
-} from "../utils/orderbookService";
-import {
-  groupWithdrawsBySnapShotIds,
-  subtractMonthsFromDateOrNow,
-} from "../helpers";
+import { MaybePaginated, Transaction } from "../utils/orderbookService";
+import { venueService } from "../utils/orderbookService/venue/service";
+
+import { retryRead, useTrader } from "./venueQueries";
 
 const DEPOSIT = "DEPOSIT";
 const WITHDRAW = "WITHDRAW";
 
+const page = (data: Transaction[]): MaybePaginated<Transaction[]> => ({ data, nextToken: null });
+
 export function useTransactions() {
   const {
-    selectedAddresses: { mainAddress },
+    selectedAddresses: { mainAddress, tradeAddress },
   } = useProfile();
+  const trader = useTrader();
 
   const [filterBy, setFilterBy] = useState({
     type: "all",
     fieldValue: "",
   });
 
+  // The deposits the settlement pallet still logs, and whether the venue has applied them
+  // (venue api.md §11): the chain and /healthz, so no session is needed.
   const {
     data: depositTransactions,
     isLoading: isDepositLoading,
     isError: isDepositError,
   } = useQuery({
     queryKey: QUERY_KEYS.transactions(mainAddress, DEPOSIT),
-    queryFn: async () => {
-      const fromDate = subtractMonthsFromDateOrNow(3);
-      const toDate = new Date();
-      return await engineOrderbookService.query.getTransactions({
-        address: mainAddress,
-        limit: 100000,
-        from: fromDate.getTime().toString(),
-        to: toDate.getTime().toString(),
-        pageParams: null,
-        transaction_type: DEPOSIT,
-      });
-    },
+    queryFn: async () => page(await venueService().account(trader).deposits()),
     enabled: Boolean(mainAddress?.length > 0),
+    retry: retryRead,
   });
 
+  // The withdrawals stream's snapshot, each leaf's lane read on chain (venue api.md §7, §12). It
+  // needs the trading key's session; without a trading account the list is unknown, not empty.
+  const readsWithdrawals = Boolean(mainAddress?.length && tradeAddress?.length);
   const {
     data: withdrawTransactions,
     isLoading: isWithdrawLoading,
-    isError: isWithdrawError,
-  } = useQuery(
-    {
-      queryKey: QUERY_KEYS.transactions(mainAddress, WITHDRAW),
-      queryFn: async () => {
-        const fromDate = subtractMonthsFromDateOrNow(3);
-        const toDate = new Date();
-        return await engineOrderbookService.query.getTransactions({
-          address: mainAddress,
-          limit: 100000,
-          from: fromDate.getTime().toString(),
-          to: toDate.getTime().toString(),
-          pageParams: null,
-          transaction_type: WITHDRAW,
-        });
-      },
-      enabled: Boolean(mainAddress?.length > 0),
-      refetchInterval: 30 * 1000,
-    }
-  );
+    isError: isWithdrawReadError,
+  } = useQuery({
+    queryKey: QUERY_KEYS.transactions(mainAddress, WITHDRAW),
+    queryFn: async () => page(await venueService().account(trader).withdrawals()),
+    enabled: readsWithdrawals,
+    retry: retryRead,
+    // A lane opens with the chain's blocks, not with a log entry, so look again.
+    refetchInterval: 30 * 1000,
+  });
 
   const getFilteredHistory = useCallback(
     (transactions?: MaybePaginated<Transaction[]>) => {
@@ -105,11 +87,6 @@ export function useTransactions() {
     [getFilteredHistory, withdrawTransactions]
   );
 
-  const readyWithdrawals = useMemo(
-    () => groupWithdrawsBySnapShotIds(withdrawalsList),
-    [withdrawalsList]
-  );
-
   return {
     loading: isDepositLoading || isWithdrawLoading,
     // Failure was not surfaced at all, so a dead backend rendered as
@@ -117,9 +94,8 @@ export function useTransactions() {
     // information. Reported per list: a withdrawals failure must not blank the
     // deposits tab, and vice versa.
     isDepositError,
-    isWithdrawError,
+    isWithdrawError: isWithdrawReadError || (Boolean(mainAddress?.length) && !readsWithdrawals),
     allWithdrawals: withdrawalsList,
-    readyWithdrawals,
     deposits,
 
     onChangeFilterByType: (value: string) =>

@@ -1,15 +1,15 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ExtensionAccount,
   useTransactionManager,
 } from "@aksumite/react-providers";
-import { SubmittableExtrinsic } from "@polkadot/api/types";
 
 import { useSettingsProvider } from "../providers/public/settings";
-import { useNativeApi } from "../providers/public/nativeApi";
-import { engineOrderbookService } from "../utils/orderbookService";
-import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
 import { handleTransaction } from "../helpers";
+import { venueService } from "../utils/orderbookService/venue/service";
+import { floorUnits } from "../utils/orderbookService/venue/units";
+
+import { refreshFunds } from "./venueQueries";
 
 type DepositArgs = {
   amount: string | number;
@@ -18,37 +18,33 @@ type DepositArgs = {
   tokenFeeId?: string;
 };
 
+// The settlement pallet's `deposit`, signed by the funding wallet; the venue credits it once the
+// chain has finalised it (venue api.md §11).
 export const useDeposit = () => {
+  const queryClient = useQueryClient();
   const { onHandleError, onHandleInfo, onHandleAlert } = useSettingsProvider();
-  const { api } = useNativeApi();
-  const { isReady } = useOrderbookService();
   const { addToTxQueue } = useTransactionManager();
 
   const { mutateAsync, status } = useMutation({
-    mutationFn: async ({ asset, amount, account, tokenFeeId }: DepositArgs) => {
-      if (!isReady) throw new Error("Orderbook service not initialized");
+    mutationFn: async ({ asset, amount, account }: DepositArgs) => {
+      if (!account?.address?.trim()) throw new Error("Invalid account");
 
-      if (!api || !api?.isConnected)
-        throw new Error("You are not connected to blockchain");
-
-      if (account?.address?.trim().length === 0)
-        throw new Error("Invalid account");
+      const venue = venueService();
+      const id = String(asset?.id ?? "");
+      const held = (await venue.markets()).assets.find((a) => a.id === id);
+      if (!held) throw new Error(`${id || "That asset"} is not an asset this venue takes`);
+      const units = floorUnits(amount, held.decimal);
+      if (!units) throw new Error(`Enter an amount of ${held.ticker} above zero`);
 
       onHandleInfo?.("Processing Deposit...");
-
-      const signedExtrinsic = (await engineOrderbookService.operation.deposit({
-        api,
-        account,
-        asset,
-        amount,
-        tokenFeeId,
-      })) as SubmittableExtrinsic<"promise">;
+      const call = await venue.calls.deposit(id, units);
+      const signed = await call.signAsync(account.address, { signer: account.signer });
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore
-      addToTxQueue(signedExtrinsic);
-      await handleTransaction(signedExtrinsic);
+      addToTxQueue(signed);
+      await handleTransaction(signed);
     },
-
+    onSettled: () => refreshFunds(queryClient),
     onError: (error) => {
       const errorMessage =
         error instanceof Error ? error.message : String(error ?? "");

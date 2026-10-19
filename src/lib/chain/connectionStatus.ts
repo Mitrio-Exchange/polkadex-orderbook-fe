@@ -75,7 +75,7 @@ export const apiConnectionStatus = (
  * "No connection" rather than "Disconnected" or "Error": it describes the user's
  * situation instead of the client's internal state, and it does not imply they
  * did something. It is also deliberately not "Failed" - WsProvider keeps
- * retrying on RECONNECT_TIME_MS and a session can recover without a reload, so
+ * retrying by itself and a session can recover without a reload, so
  * saying "failed" would overstate how final this is.
  */
 export const apiConnectionLabel = (status: ApiConnectionStatus): string => {

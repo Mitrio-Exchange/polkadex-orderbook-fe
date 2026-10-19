@@ -27,7 +27,6 @@ export * from "./useWithdraw";
 export * from "./useCreateOrder";
 export * from "./useCancelOrder";
 export * from "./useCancelAllOrders";
-export * from "./lmp";
 export * from "./useTransactionFee";
 export * from "./useCall";
 export * from "./useTransactionFeeModal";

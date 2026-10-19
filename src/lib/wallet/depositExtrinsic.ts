@@ -1,50 +1,43 @@
-import BigNumber from "bignumber.js";
-
-import { UNIT_BN } from "@orderbook/core/constants";
+import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
+import { assetArg, palletKey } from "@orderbook/core/utils/orderbookService/venue/chain";
+import { floorUnits } from "@orderbook/core/utils/orderbookService/venue/units";
+import { venueConfig } from "@/config/venue";
 
 /**
- * Build the `ocex.deposit` extrinsic WITHOUT signing or submitting it.
+ * Build the settlement pallet's `deposit` WITHOUT signing or submitting it.
  *
- * WHY THIS EXISTS SEPARATELY FROM THE ONE IN writeStrategy
- * `writeStrategy.deposit()` builds the same call and then immediately
- * `signAsync`s it, so it cannot be reused to ask "what would this cost?" -
- * pricing a transfer would pop a signature prompt. `paymentInfo` needs only an
- * unsigned extrinsic, so this builds one and stops.
+ * WHY THIS EXISTS SEPARATELY FROM THE ONE useDeposit SENDS
+ * `useDeposit` builds the same call and signs it at once, so it cannot be
+ * reused to ask "what would this cost?" - pricing a transfer would pop a
+ * signature prompt. `paymentInfo` needs only an unsigned extrinsic, so this
+ * builds one and stops.
  *
  * THE ENCODING MUST MATCH THE ONE THAT ACTUALLY GETS SUBMITTED, or the quote
- * prices a different call than the user sends. The rules, copied deliberately
- * rather than approximated:
+ * prices a different call than the user sends: the asset as the pallet's
+ * `AssetId`, and the amount in the asset's smallest units, cut to its decimals
+ * (never rounded up: one unit over an exactly-available balance fails on
+ * chain), through the same helper `useDeposit` uses.
  *
- *   - human units multiplied by UNIT_BN (10^12),
- *   - through BigNumber, because a JS float carries binary noise
- *     (0.1 + 0.2 -> 0.30000000000000004) and `Compact<u128>` rejects anything
- *     with a decimal point or an exponent,
- *   - ROUND_FLOOR, never round: rounding up by one planck makes an amount that
- *     was exactly the available balance fail on chain.
- *
- * Returns null rather than throwing when the api or asset is not ready yet.
- * `useTransactionFee` is disabled in that state anyway, and a throw inside a
- * `useMemo` factory would take the page down for a condition that is normal
- * during load.
+ * Returns null rather than throwing when the chain, the venue's settings or the
+ * asset are not ready yet. `useTransactionFee` is disabled in that state anyway,
+ * and a throw inside a `useMemo` factory would take the page down for a
+ * condition that is normal during load.
  */
 export const depositExtrinsic = ({
   api,
   assetId,
   amount,
 }: {
-  api: { tx?: { ocex?: { deposit?: (asset: string, amount: string) => unknown } } } | null | undefined;
+  api: { tx?: Record<string, Record<string, unknown> | undefined> } | null | undefined;
   assetId: string;
   amount: number;
 }): never => {
-  const deposit = api?.tx?.ocex?.deposit;
-  if (!deposit || !assetId || !Number.isFinite(amount) || amount <= 0) {
-    return null as never;
-  }
-
-  const amountStr = new BigNumber(amount)
-    .multipliedBy(UNIT_BN)
-    .integerValue(BigNumber.ROUND_FLOOR)
-    .toFixed(0);
-
-  return deposit(assetId, amountStr) as never;
+  if (!venueConfig.ok || !assetId || !Number.isFinite(amount) || amount <= 0) return null as never;
+  const deposit = api?.tx?.[palletKey(venueConfig.config.pallet)]?.deposit as
+    | ((asset: unknown, units: string) => unknown)
+    | undefined;
+  const asset = venueService().loadedAsset(assetId);
+  const units = asset ? floorUnits(amount, asset.decimal) : null;
+  if (!deposit || !units) return null as never;
+  return deposit(assetArg(assetId), units.toString()) as never;
 };

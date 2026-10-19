@@ -92,15 +92,6 @@ export const GENESIS = [
 export const PALLET_ADDRESS =
   "esoEt6uZ3GuFV8EzKB2EAREe3KE9WuRVfmhK1RRtwffY78ArH";
 
-export const TIME_INTERVAL = {
-  // Change it to 201600 for production
-  blocksInEpoch: 201600,
-  // Change it to 28 days = 28 * 86400 seconds, for production
-  epochDuration: 28 * 86400, // in seconds
-};
-
-export const START_EPOCH = 1;
-
 export const EVM_TOKENS = ["GLMR"];
 
 export const MINIMUM_PDEX_REQUIRED = 1;

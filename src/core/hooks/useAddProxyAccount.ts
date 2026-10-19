@@ -1,5 +1,4 @@
-import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
-import { UseQueryResult, useMutation } from "@tanstack/react-query";
+import { UseQueryResult, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ExtensionAccount,
   useTransactionManager,
@@ -12,11 +11,14 @@ import {
 import { MutateHookProps } from "@orderbook/core/hooks/types";
 import { KeyringPair$Json } from "@polkadot/keyring/types";
 
-import { engineOrderbookService } from "../utils/orderbookService";
 import { NOTIFICATIONS } from "../constants";
 import { useSettingsProvider } from "../providers/public/settings";
+import { useProfile } from "../providers/user/profile";
+import { venueService } from "../utils/orderbookService/venue/service";
+import type { Extrinsic } from "../utils/orderbookService/venue/chain";
 
 import { handleTransaction } from "./../helpers/signAndSendExtrinsic";
+import { refreshAccounts } from "./venueQueries";
 const { googleDriveStore } = enabledFeatures;
 
 export type KeyringTypeProxy = {
@@ -29,13 +31,17 @@ export type KeyringTypeProxy = {
 export type AddProxyAccountArgs = {
   tokenFeeId?: string;
   selectedWallet?: ExtensionAccount;
-} & (KeyringTypeProxy | { isExtensionProxy: boolean });
+} & KeyringTypeProxy;
 
 interface UseAddProxyAccount extends MutateHookProps {
   onSetTempMnemonic: (value: string) => void;
   onRefetchGoogleDriveAccounts: UseQueryResult["refetch"];
   onAddAccountFromJson: (json: KeyringPair$Json) => void;
 }
+
+// A new trading key, made in this browser and added on chain by the funding wallet: the settlement
+// pallet's `register` the first time, then `add_proxy` (pallet README). This chain has no batch
+// call, so a first key is two signatures. The key is kept only once the chain has it.
 export function useAddProxyAccount({
   onSetTempMnemonic,
   onSuccess,
@@ -43,63 +49,35 @@ export function useAddProxyAccount({
   onRefetchGoogleDriveAccounts,
   onAddAccountFromJson,
 }: UseAddProxyAccount) {
-  const { api } = useNativeApi();
+  const queryClient = useQueryClient();
   const { wallet } = useUserAccounts();
   const { onPushNotification } = useSettingsProvider();
+  const { onUserSelectTradingAddress } = useProfile();
   const { addToTxQueue } = useTransactionManager();
 
   const { mutateAsync, status, error } = useMutation({
     mutationFn: async (addProxyArgs: AddProxyAccountArgs) => {
-      if (!api || !wallet)
-        throw new Error("You are not connected to blockchain");
+      if (!wallet) throw new Error("This browser's key store is not ready yet");
 
-      const { selectedWallet, tokenFeeId } = addProxyArgs;
-
+      const { selectedWallet, mnemonic, name, password, importType } = addProxyArgs;
       if (!selectedWallet) throw new Error("Funding account not selected");
 
-      const registeredProxies =
-        await engineOrderbookService.query.getTradingAddresses(
-          selectedWallet.address
-        );
-
-      // Register funding account as proxy
-      if ("isExtensionProxy" in addProxyArgs) {
-        if (registeredProxies.includes(selectedWallet.address))
-          throw new Error(
-            "Funding account already registered as trading account"
-          );
-
-        const signedExtrinsic =
-          await engineOrderbookService.operation.createProxyAcccount({
-            api,
-            account: selectedWallet,
-            proxyAddress: selectedWallet.address,
-            tokenFeeId,
-            firstAccount: !registeredProxies.length,
-          });
+      const venue = venueService();
+      const send = async (call: Extrinsic) => {
+        const signed = await call.signAsync(selectedWallet.address, {
+          signer: selectedWallet.signer,
+        });
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
-        addToTxQueue(signedExtrinsic);
-        await handleTransaction(signedExtrinsic);
-        return;
-      }
+        addToTxQueue(signed);
+        await handleTransaction(signed);
+      };
 
-      // Create trading account with keyring type
-      const { mnemonic, name, password, importType } = addProxyArgs;
       const proxy = getAddressFromMnemonic(mnemonic);
+      if (!(await venue.registered(selectedWallet.address)))
+        await send(await venue.calls.register());
+      await send(await venue.calls.addProxy(proxy));
 
-      const signedExtrinsic =
-        await engineOrderbookService.operation.createProxyAcccount({
-          api,
-          account: selectedWallet,
-          proxyAddress: proxy,
-          tokenFeeId,
-          firstAccount: !registeredProxies.length,
-        });
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
-      addToTxQueue(signedExtrinsic);
-      await handleTransaction(signedExtrinsic);
       const { pair } = wallet.addFromMnemonic(mnemonic, name, password);
       if (importType === "GDrive" && googleDriveStore) {
         const jsonAccount = pair.toJson(password);
@@ -108,7 +86,10 @@ export function useAddProxyAccount({
       }
 
       onSetTempMnemonic(mnemonic);
+      // The new key trades for the account that added it.
+      await onUserSelectTradingAddress({ tradeAddress: pair.address, isNew: true });
     },
+    onSettled: () => refreshAccounts(queryClient),
     onError: (error: Error) => {
       onError?.(error);
       console.log(error);

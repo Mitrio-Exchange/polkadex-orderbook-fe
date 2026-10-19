@@ -33,6 +33,18 @@ const AFTER_WRITE = new Set(["openOrders", "orderHistory", "tradeHistory", "trad
 export const refreshAfterWrite = (queryClient: QueryClient): Promise<void> =>
   queryClient.invalidateQueries({ predicate: ({ queryKey }) => AFTER_WRITE.has(String(queryKey[1])) });
 
+// A deposit, a withdrawal or a claim moves both balances and the account's transfers.
+const AFTER_TRANSFER = new Set(["tradingBalances", "onChainBalances", "transactions"]);
+
+export const refreshFunds = (queryClient: QueryClient): Promise<void> =>
+  queryClient.invalidateQueries({ predicate: ({ queryKey }) => AFTER_TRANSFER.has(String(queryKey[1])) });
+
+// The trading-account lists, after a key is added to or removed from the chain.
+const ACCOUNT_LISTS = new Set(["proxyAccounts", "proxyAccount", "extensionAccountFromBrowserAccount"]);
+
+export const refreshAccounts = (queryClient: QueryClient): Promise<void> =>
+  queryClient.invalidateQueries({ predicate: ({ queryKey }) => ACCOUNT_LISTS.has(String(queryKey[1])) });
+
 // Rows dated inside the session's range, as the engine's history reads were asked for.
 export const within = <T extends { timestamp: Date }>(rows: T[], from: Date, to: Date): T[] =>
   rows.filter((row) => row.timestamp.getTime() >= from.getTime() && row.timestamp.getTime() <= to.getTime());

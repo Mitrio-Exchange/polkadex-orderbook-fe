@@ -18,10 +18,10 @@
  * no way to claim it. That is worse than an error, because nothing looks wrong.
  *
  * WHY GROUPED BY SNAPSHOT AND NOT BY ASSET
- * `claimWithdraw` takes a snapshot id, not an asset. One signature releases
- * every asset queued in that snapshot, so the unit the user acts on is the
- * snapshot. Listing per asset with a button on each would imply a choice that
- * does not exist and charge several fees for what is one transaction.
+ * A snapshot is what the chain accepts, so it is the unit a withdrawal becomes
+ * claimable in. On the venue each withdrawal in it is paid by its own claim,
+ * one transaction each (venue api.md §7), so one button claims the snapshot's
+ * withdrawals in turn, and the hint below says how many signatures that is.
  *
  * Import-free.
  */
@@ -60,15 +60,23 @@ export type ClaimState =
  * mean "not claimable", because the failure is invisible: the user simply never
  * sees a Claim button.
  */
-export const isClaimable = (status: unknown): boolean =>
-  typeof status === "string" && status.trim().toUpperCase() === "READY";
+/**
+ * The state a status names: its first word. A venue withdrawal's status says
+ * why after a colon - "READY: fast lane, paid at once", "WAITING: slow lane
+ * opens at block 1240" - and the word before it is what decides the panel.
+ */
+const stateOf = (status: unknown): string | null =>
+  typeof status === "string" ? status.trim().split(/[\s:]/)[0].toUpperCase() : null;
 
-/** Still on its way. Anything not READY and not failed is money in flight. */
-export const isSettling = (status: unknown): boolean => {
-  if (typeof status !== "string") return false;
-  const s = status.trim().toUpperCase();
-  return s === "PENDING" || s === "INQUEUE" || s === "CONFIRMED";
-};
+export const isClaimable = (status: unknown): boolean => stateOf(status) === "READY";
+
+/**
+ * Still on its way. Anything not READY and not done or lost is money in flight:
+ * waiting for its snapshot, for the slow lane, or for a dispute to end.
+ */
+const SETTLING = ["PENDING", "INQUEUE", "CONFIRMED", "WAITING", "DISPUTED"];
+
+export const isSettling = (status: unknown): boolean => SETTLING.includes(stateOf(status) ?? "");
 
 /**
  * What the wallet should say about withdrawals right now.
@@ -134,4 +142,4 @@ export const withdrawAcceptedMessage = (): string =>
 export const claimHint = (assetCount: number, nativeSymbol: string): string =>
   assetCount === 1
     ? `One signature releases this to your funding account. It is a transaction, so it costs a small ${nativeSymbol} fee.`
-    : `One signature releases all ${assetCount} to your funding account. It is a single transaction, so you pay one small ${nativeSymbol} fee, not one each.`;
+    : `Your funding wallet signs ${assetCount} transactions to release these, one for each, and each costs a small ${nativeSymbol} fee.`;
