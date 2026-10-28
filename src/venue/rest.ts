@@ -25,7 +25,7 @@ const unreadable = (endpoint: string, status: number, detail: string): VenueErro
   });
 
 // A browser's fetch called unbound throws "Illegal invocation", so the default keeps its receiver.
-const browserFetch: typeof fetch = (input, init) => globalThis.fetch(input, init);
+export const browserFetch: typeof fetch = (input, init) => globalThis.fetch(input, init);
 
 export type VenueRestOptions = { baseUrl: string; fetch?: typeof fetch };
 

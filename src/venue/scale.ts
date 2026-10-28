@@ -1,4 +1,4 @@
-// SCALE, only the forms the venue's requests and leaves use (formats.md §0). Import-free.
+// SCALE, only the forms the venue's requests, leaves and ledger use (formats.md §0). Import-free.
 
 export type Width = 1 | 2 | 4 | 8 | 16;
 
@@ -43,6 +43,11 @@ export const concat = (...parts: Uint8Array[]): Uint8Array => {
 export const option = <T>(value: T | null | undefined, encode: (value: T) => Uint8Array): Uint8Array =>
   value === null || value === undefined ? Uint8Array.of(0) : concat(Uint8Array.of(1), encode(value));
 
+// formats.md §0: a Vec's length is a compact u32 in its shortest form, the low two bits naming it:
+// one byte below 2^6, two below 2^14, four below 2^30, and 0x03 then four bytes up to 2^32 - 1.
+const COMPACT_WIDTHS: Width[] = [1, 2, 4];
+const COMPACT_FLOORS = [0, 2 ** 6, 2 ** 14, 2 ** 30];
+
 // formats.md §6: decoding must consume the whole body, no more and no less.
 export const reader = (bytes: Uint8Array) => {
   let at = 0;
@@ -51,11 +56,24 @@ export const reader = (bytes: Uint8Array) => {
     at += n;
     return bytes.subarray(at - n, at);
   };
+  const uint = (width: Width): bigint => take(width).reduceRight((acc, byte) => (acc << 8n) | BigInt(byte), 0n);
+  const compact = (): number => {
+    const mode = (bytes[at] ?? 0) & 3;
+    let value: number;
+    if (mode < 3) value = Number(uint(COMPACT_WIDTHS[mode]) >> 2n);
+    else if (take(1)[0] === 3) value = Number(uint(4));
+    else throw new RangeError("the length is beyond a u32");
+    if (value < COMPACT_FLOORS[mode]) throw new RangeError(`the length ${value} is not in its shortest form`);
+    return value;
+  };
   return {
     take,
-    uint: (width: Width): bigint => take(width).reduceRight((acc, byte) => (acc << 8n) | BigInt(byte), 0n),
+    uint,
+    compact,
     end: (): void => {
       if (at !== bytes.length) throw new RangeError(`${bytes.length - at} bytes left over`);
     },
   };
 };
+
+export type Reader = ReturnType<typeof reader>;

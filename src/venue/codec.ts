@@ -1,4 +1,4 @@
-// The venue's text forms and byte layouts (api.md §2, formats.md §1 and §4), and the 32 bytes a
+// The venue's text forms and byte layouts (api.md §2, formats.md §1, §2 and §4), and the 32 bytes a
 // signature covers (api.md §5).
 import { hexToU8a, isHex, stringToU8a } from "@polkadot/util";
 import { blake2AsU8a, decodeAddress, encodeAddress } from "@polkadot/util-crypto";
@@ -6,7 +6,7 @@ import { blake2AsU8a, decodeAddress, encodeAddress } from "@polkadot/util-crypto
 import { toastTitle } from "@/lib/notify/toastTitle";
 
 import { VenueError } from "./errors";
-import { bool, concat, option, reader, u128, u32, u64, u8 } from "./scale";
+import { bool, concat, option, reader, u128, u32, u64, u8, type Reader } from "./scale";
 
 const invalid = (message: string): never => {
   throw new VenueError({ kind: "invalid", message });
@@ -197,16 +197,41 @@ export type WithdrawalLeaf = {
 const exact = (n: bigint, field: string): number =>
   n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : invalid(`${field} is beyond an exact number: ${n}`);
 
+// formats.md §1, AssetId read back: 00 is native, 01 then a u128 is local:<id>.
+const readAsset = (r: Reader): string => {
+  const tag = Number(r.uint(1));
+  return tag === 0 ? "native" : tag === 1 ? `local:${r.uint(16)}` : invalid(`asset tag ${tag} is not an AssetId`);
+};
+
 // formats.md §1, Withdrawal: index, withdrawal_id { account, nonce }, account, asset, amount.
 export const decodeWithdrawal = (hex: string): WithdrawalLeaf => {
   const r = reader(hexToU8a(hex));
   const index = Number(r.uint(4));
   const withdrawal_id = { account: ss58(r.take(32)), nonce: exact(r.uint(8), "withdrawal nonce") };
   const account = ss58(r.take(32));
-  const tag = Number(r.uint(1));
-  const asset =
-    tag === 0 ? "native" : tag === 1 ? `local:${r.uint(16)}` : invalid(`asset tag ${tag} is not an AssetId`);
+  const asset = readAsset(r);
   const value = r.uint(16).toString();
   r.end();
   return { index, withdrawal_id, account, asset, amount: value };
+};
+
+// formats.md §2: an account's free and reserved balance of one asset in a snapshot's ledger.
+export type LedgerLeaf = { account: string; asset: string; free: string; reserved: string };
+
+// formats.md §2: SCALE((account, asset, free, reserved)), whose blake2_256 is the leaf's hash.
+export const encodeLedgerLeaf = (l: LedgerLeaf): Uint8Array =>
+  concat(accountBytes(l.account), assetBytes(l.asset), u128(amount(l.free, "free")), u128(amount(l.reserved, "reserved")));
+
+// formats.md §9: an archive's snapshots/<id>/ledger.scale is SCALE(Vec<LedgerLeaf>), read to its end.
+export const decodeLedger = (bytes: Uint8Array): LedgerLeaf[] => {
+  const r = reader(bytes);
+  const count = r.compact();
+  const leaves: LedgerLeaf[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const account = ss58(r.take(32));
+    const asset = readAsset(r);
+    leaves.push({ account, asset, free: r.uint(16).toString(), reserved: r.uint(16).toString() });
+  }
+  r.end();
+  return leaves;
 };

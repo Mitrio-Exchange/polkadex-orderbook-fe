@@ -1,0 +1,243 @@
+{
+  "balance_root": "0x3fcc26b93f4c3b75ee5daf0e8fe0eda72287b439bfcc07b25f43e41ceb1a5c1c",
+  "description": "Exit-proof vectors for the application's API layer, pallet spec section 18.14 ruling 76. `ledger_scale` is SCALE(Vec<LedgerLeaf>) exactly as an archive publishes snapshots/<snapshot_id>/ledger.scale; `balance_root` is its root under the section 3 tree, which the chain holds as Snapshots(snapshot_id).summary.balance_root. For each account, `deposit_logs` is its DepositLog((account, asset)) of each asset, [ingress nonce, amount] entries, and `arguments` is what `venue-verifier exit-proof` prints: one object per asset the account holds a leaf of, the arguments of `exit(snapshot_id, account, asset, Some((leaf, index, count, proof)))`, and one per asset it holds no leaf of and has a deposit of above `last_ingress_nonce`, with `leaf`, `index`, `count` and `proof` null, the arguments of `exit(snapshot_id, account, asset, None)`. Accounts are SS58 with prefix 42, assets `native` or `local:<id>`, amounts decimal strings, hashes 0x hex.",
+  "exits": [
+    {
+      "account": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "arguments": [
+        {
+          "account": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+          "asset": "native",
+          "count": 5,
+          "index": 3,
+          "leaf": {
+            "account": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+            "asset": "native",
+            "free": "935000",
+            "reserved": "0"
+          },
+          "proof": [
+            "0x6d9a80be48c1b8dd779fe0abe175850d5810faec75def4371c5ac9ae3448d7b8",
+            "0xcf3fe8ab5b37a7ada836edf663cc55f81d89c711364e6c295788de55e42d077d",
+            "0x2e78eca0f1ba8c58ded9f9812ff397dd589d67acb0aed003e91cb0441d0b5806"
+          ],
+          "snapshot_id": 7
+        },
+        {
+          "account": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+          "asset": "local:7",
+          "count": 5,
+          "index": 4,
+          "leaf": {
+            "account": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+            "asset": "local:7",
+            "free": "2000000",
+            "reserved": "500000"
+          },
+          "proof": [
+            "0x43a62fbeff1cef43b8950ec41082c67290be9e1c710755dd79f6e388c553aa66",
+            "0xaec972d8142c12c593fc3b35b243965abf5fbd219425bdd43527b6d7d15bd62d",
+            "0x37feb2b298dfd3eabe55414472d40d21cb074b3e4eca3b5b25d11db620c8a293"
+          ],
+          "snapshot_id": 7
+        }
+      ],
+      "deposit_logs": [
+        {
+          "asset": "native",
+          "entries": [
+            [
+              12,
+              "70"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "account": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+      "arguments": [
+        {
+          "account": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+          "asset": "native",
+          "count": 5,
+          "index": 1,
+          "leaf": {
+            "account": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+            "asset": "native",
+            "free": "1000000000000",
+            "reserved": "0"
+          },
+          "proof": [
+            "0xee121a28cebe45c9bfbd02b545619e4d96fc5bf86243606bf4397f0b78b228a2",
+            "0x7d4aa60c81cd93ba42704c9ca31a6d25fadd90cf35ec9e8d3d7e34c9802103f4",
+            "0x2e78eca0f1ba8c58ded9f9812ff397dd589d67acb0aed003e91cb0441d0b5806"
+          ],
+          "snapshot_id": 7
+        },
+        {
+          "account": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+          "asset": "local:7",
+          "count": null,
+          "index": null,
+          "leaf": null,
+          "proof": null,
+          "snapshot_id": 7
+        }
+      ],
+      "deposit_logs": [
+        {
+          "asset": "local:7",
+          "entries": [
+            [
+              10,
+              "500"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "account": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+      "arguments": [
+        {
+          "account": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+          "asset": "local:7",
+          "count": 5,
+          "index": 2,
+          "leaf": {
+            "account": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+            "asset": "local:7",
+            "free": "40",
+            "reserved": "0"
+          },
+          "proof": [
+            "0xcd96e614a33073984a9942f1eec9f875953af5741937b1ee65c2b2fcbbac52ab",
+            "0xcf3fe8ab5b37a7ada836edf663cc55f81d89c711364e6c295788de55e42d077d",
+            "0x2e78eca0f1ba8c58ded9f9812ff397dd589d67acb0aed003e91cb0441d0b5806"
+          ],
+          "snapshot_id": 7
+        }
+      ],
+      "deposit_logs": [
+        {
+          "asset": "local:7",
+          "entries": [
+            [
+              9,
+              "25"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "account": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+      "arguments": [
+        {
+          "account": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+          "asset": "native",
+          "count": 5,
+          "index": 0,
+          "leaf": {
+            "account": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+            "asset": "native",
+            "free": "77",
+            "reserved": "0"
+          },
+          "proof": [
+            "0xf5f9d5ce38094ad52d8b734d731ce6481d17b144fe5010178f9d11187c500857",
+            "0x7d4aa60c81cd93ba42704c9ca31a6d25fadd90cf35ec9e8d3d7e34c9802103f4",
+            "0x2e78eca0f1ba8c58ded9f9812ff397dd589d67acb0aed003e91cb0441d0b5806"
+          ],
+          "snapshot_id": 7
+        }
+      ],
+      "deposit_logs": []
+    },
+    {
+      "account": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+      "arguments": [
+        {
+          "account": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+          "asset": "native",
+          "count": null,
+          "index": null,
+          "leaf": null,
+          "proof": null,
+          "snapshot_id": 7
+        }
+      ],
+      "deposit_logs": [
+        {
+          "asset": "native",
+          "entries": [
+            [
+              11,
+              "1000"
+            ],
+            [
+              13,
+              "1"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "account": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
+      "arguments": [],
+      "deposit_logs": []
+    }
+  ],
+  "last_ingress_nonce": 9,
+  "leaves": [
+    {
+      "account": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+      "asset": "native",
+      "free": "77",
+      "hash": "0xee121a28cebe45c9bfbd02b545619e4d96fc5bf86243606bf4397f0b78b228a2",
+      "index": 0,
+      "reserved": "0",
+      "scale": "0x306721211d5404bd9da88e0204360a1a9ab8b87c66c1bc2fcdd37f3c2222cc20004d00000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "account": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+      "asset": "native",
+      "free": "1000000000000",
+      "hash": "0xf5f9d5ce38094ad52d8b734d731ce6481d17b144fe5010178f9d11187c500857",
+      "index": 1,
+      "reserved": "0",
+      "scale": "0x8eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a48000010a5d4e8000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "account": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+      "asset": "local:7",
+      "free": "40",
+      "hash": "0x6d9a80be48c1b8dd779fe0abe175850d5810faec75def4371c5ac9ae3448d7b8",
+      "index": 2,
+      "reserved": "0",
+      "scale": "0x90b5ab205c6974c9ea841be688864633dc9ca8a357843eeacf2314649965fe2201070000000000000000000000000000002800000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "account": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "asset": "native",
+      "free": "935000",
+      "hash": "0xcd96e614a33073984a9942f1eec9f875953af5741937b1ee65c2b2fcbbac52ab",
+      "index": 3,
+      "reserved": "0",
+      "scale": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d0058440e0000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "account": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "asset": "local:7",
+      "free": "2000000",
+      "hash": "0x43a62fbeff1cef43b8950ec41082c67290be9e1c710755dd79f6e388c553aa66",
+      "index": 4,
+      "reserved": "500000",
+      "scale": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d010700000000000000000000000000000080841e0000000000000000000000000020a10700000000000000000000000000"
+    }
+  ],
+  "ledger_scale": "0x14306721211d5404bd9da88e0204360a1a9ab8b87c66c1bc2fcdd37f3c2222cc20004d000000000000000000000000000000000000000000000000000000000000008eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a48000010a5d4e800000000000000000000000000000000000000000000000000000090b5ab205c6974c9ea841be688864633dc9ca8a357843eeacf2314649965fe2201070000000000000000000000000000002800000000000000000000000000000000000000000000000000000000000000d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d0058440e0000000000000000000000000000000000000000000000000000000000d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d010700000000000000000000000000000080841e0000000000000000000000000020a10700000000000000000000000000",
+  "snapshot_id": 7
+}

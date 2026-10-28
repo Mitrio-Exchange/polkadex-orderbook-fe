@@ -53,4 +53,26 @@ describe("the reader (formats.md §6)", () => {
     r.uint(1);
     expect(() => r.end()).toThrow(/2 bytes left over/);
   });
+
+  it("reads a Vec's compact length in each of its four forms, at every boundary", () => {
+    const length = (hex: string) => {
+      const r = reader(Buffer.from(hex, "hex"));
+      const n = r.compact();
+      r.end();
+      return n;
+    };
+    expect(
+      ["00", "04", "a8", "fc", "0101", "fdff", "02000100", "feffffff", "0300000040", "03ffffffff"].map(length)
+    ).toEqual([0, 1, 42, 63, 64, 16383, 16384, 2 ** 30 - 1, 2 ** 30, 2 ** 32 - 1]);
+  });
+
+  it("refuses a length that is not in its shortest form, beyond a u32, or cut short", () => {
+    for (const hex of ["0100", "fd00", "02000000", "feff0000", "03ffffff3f"]) {
+      expect(() => reader(Buffer.from(hex, "hex")).compact()).toThrow(/shortest form/);
+    }
+    expect(() => reader(Buffer.from("070000000001", "hex")).compact()).toThrow(/beyond a u32/);
+    for (const hex of ["", "01", "020000", "03ffff"]) {
+      expect(() => reader(Buffer.from(hex, "hex")).compact()).toThrow(RangeError);
+    }
+  });
 });
