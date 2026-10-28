@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { APP_ENV_KEYS, buildRuntimeConfig, findMissingRequired } from "@/config/envKeys";
 import READER from "@/config/venue.ts?raw";
 
+import EXAMPLE from "../../.env.example?raw";
 import { VENUE_KEYS, resolveVenueConfig } from "./config";
 
 // The private testnet of the 19 October redeploy at bce9c5f, as its operations note gives it.
@@ -153,5 +154,14 @@ describe("the venue keys, declared and read", () => {
 
   it("are each read under their own name by src/config/venue.ts", () => {
     for (const name of VENUE_KEYS) expect(READER).toContain(`${name}: import.meta.env.VITE_${name},`);
+  });
+
+  it("resolve from .env.example's VENUE block as a build reads it, on the page's own origin", () => {
+    const lines = EXAMPLE.split("\n").map((line) => /^(VENUE_[A-Z_]+)=(.*)$/.exec(line.trim()));
+    const example = Object.fromEntries(lines.flatMap((m) => (m ? [[m[1], m[2]]] : [])));
+    expect(Object.keys(example)).toEqual(expect.arrayContaining([...VENUE_KEYS]));
+    const built = buildRuntimeConfig(example);
+    const result = resolveVenueConfig(Object.fromEntries(VENUE_KEYS.map((name) => [name, built[name]])), "http://127.0.0.1:5173");
+    expect(result).toMatchObject({ ok: true, config: { gatewayUrl: "http://127.0.0.1:5173", sponsoredRegistration: false } });
   });
 });
