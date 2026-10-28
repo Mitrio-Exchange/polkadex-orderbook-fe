@@ -68,9 +68,9 @@ describe("datafeedProxy", () => {
 
   it("strips its own prefix so the gateway sees its real path", () => {
     const p = datafeedProxy(env)!;
-    expect(p.rewrite?.(`${DATAFEED_PATH}/gateway/history?symbol=WETH`)).toBe("/gateway/history?symbol=WETH");
+    expect(p.rewrite(`${DATAFEED_PATH}/gateway/history?symbol=WETH`)).toBe("/gateway/history?symbol=WETH");
     // Only a leading match: a path merely containing the word is untouched.
-    expect(p.rewrite?.("/x/datafeed/y")).toBe("/x/datafeed/y");
+    expect(p.rewrite("/x/datafeed/y")).toBe("/x/datafeed/y");
   });
 
   it("is absent when no gateway is configured, so dev fails as 'no chart' not as a proxy error", () => {
@@ -98,7 +98,7 @@ describe("the faucet key stays on the server too", () => {
 
   it("goes to the dev proxy as X-API-Key instead", () => {
     expect(faucetProxy(fenv)?.headers).toEqual({ "X-API-Key": KEY });
-    expect(faucetProxy(fenv)?.rewrite?.(`${FAUCET_PATH}/api/drip`)).toBe("/api/drip");
+    expect(faucetProxy(fenv)?.rewrite(`${FAUCET_PATH}/api/drip`)).toBe("/api/drip");
   });
 
   it("finds the key under OFE's spelling as well", () => {
@@ -107,16 +107,21 @@ describe("the faucet key stays on the server too", () => {
   });
 });
 
-describe("the venue's gateway on the page's own origin (venue api.md §1)", () => {
+describe("the venue's gateway on the page's own origin, for local work (venue api.md §1)", () => {
   const venv = { VENUE_GATEWAY_UPSTREAM: "http://127.0.0.1:8081/" };
 
   it("forwards /v1, WebSocket upgrades included, to the upstream with the path as it is", () => {
-    expect(venueGatewayProxy(venv)).toEqual({ target: "http://127.0.0.1:8081", changeOrigin: true, ws: true });
-    expect(devProxies(venv)).toEqual({ [VENUE_PATH]: venueGatewayProxy(venv) });
+    const proxy = venueGatewayProxy(venv);
+    expect(proxy).toMatchObject({ target: "http://127.0.0.1:8081", changeOrigin: true, ws: true });
+    expect(proxy?.rewrite("/v1/ws/orders")).toBe("/v1/ws/orders");
+    expect(proxy?.headers).toBeUndefined();
+    const proxies = devProxies(venv);
+    expect(Object.keys(proxies ?? {})).toEqual([VENUE_PATH]);
+    expect(proxies?.[VENUE_PATH]).toMatchObject({ target: "http://127.0.0.1:8081", changeOrigin: true, ws: true });
     expect(VENUE_PATH).toBe("/v1");
   });
 
-  it("is absent without an upstream, and is a setting of the Node process only", () => {
+  it("is absent without an upstream, as for an IPFS build, and is a setting of the Node process only", () => {
     expect(venueGatewayProxy({})).toBeNull();
     // Not declared, so never injected into the bundle.
     expect(findUnknownKeys(venv)).toEqual(["VENUE_GATEWAY_UPSTREAM"]);

@@ -48,6 +48,18 @@ describe("resolveVenueConfig", () => {
     expect([sponsored(), sponsored(""), sponsored("false"), sponsored("true")]).toEqual([false, false, false, true]);
   });
 
+  it("takes an IPFS build's absolute gateway, its WebSocket base following (ruling 75)", () => {
+    const ipfs = resolveVenueConfig(
+      { ...TESTNET, VENUE_GATEWAY_URL: "https://gateway.venue.example", VENUE_RPC_URL: "wss://node.venue.example" },
+      "https://bafy.ipfs.example"
+    );
+    expect(ipfs.ok && ipfs.config).toMatchObject({
+      gatewayUrl: "https://gateway.venue.example",
+      wsUrl: "wss://gateway.venue.example",
+      rpcUrl: "wss://node.venue.example",
+    });
+  });
+
   it("takes https to wss, and a path on this site to this site's origin", () => {
     const tls = resolveVenueConfig({ ...TESTNET, VENUE_GATEWAY_URL: "https://venue.example/api" });
     expect(tls.ok && tls.config.wsUrl).toBe("wss://venue.example/api");

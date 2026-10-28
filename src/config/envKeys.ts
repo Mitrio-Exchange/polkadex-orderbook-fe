@@ -145,7 +145,9 @@ export const APP_ENV_KEYS: EnvKey[] = [
       "The venue gateway's HTTP base, without /v1. It answers a page on another origin only " +
       "when its gateway.cors_origins lists it, so a browser usually reaches it on its own " +
       "origin: \"/\" here, with /v1 forwarded to VENUE_GATEWAY_UPSTREAM by the dev and preview " +
-      "servers (src/config/datafeedProxy.ts) or by nginx. A path is taken on the page's origin.",
+      "servers (src/config/datafeedProxy.ts) or by nginx. A path is taken on the page's origin. " +
+      "A build served from IPFS has no proxy: it sets the gateway's absolute https URL, and the " +
+      "gateway sets cors_origins = [\"*\"] (venue ruling 75).",
   },
   {
     name: "VENUE_GATEWAY_WS_URL",
