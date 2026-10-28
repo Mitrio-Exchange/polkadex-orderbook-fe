@@ -183,6 +183,14 @@ export const APP_ENV_KEYS: EnvKey[] = [
     fallback: "12",
     note: "The native token's decimals. Set it on a chain that declares its own.",
   },
+  {
+    name: "VENUE_SPONSORED_REGISTRATION",
+    fallback: "false",
+    note:
+      "true offers sponsored registration: the wallet signs one authorisation and the gateway's " +
+      "sponsor registers the account and its trading key (venue ruling 77). Off by default: " +
+      "POST /v1/sponsor/register arrives in a later venue release, and until then it answers 404.",
+  },
   ...[
     "AAVE", "LINK", "UNI", "USDC", "USDT", "WBTC", "WETH", "WSTETH",
   ].flatMap((t) => [

@@ -292,6 +292,10 @@ export const parseWriteReply = shape({
 });
 export type WriteReply = ReturnType<typeof parseWriteReply>;
 
+// Pallet spec §18.14 ruling 77: the sponsor endpoint's reply is the next venue release's to define, so
+// any JSON object is taken as it is; the registration itself is read on chain once final.
+export const parseSponsorReply: Read<Record<string, unknown>> = (v, where) => object(v, where);
+
 export type StreamName = "book" | "trades" | "ticker" | "orders" | "balances" | "withdrawals";
 
 // api.md §7, §12: one account's leaves in the snapshots the venue holds, where each snapshot stands

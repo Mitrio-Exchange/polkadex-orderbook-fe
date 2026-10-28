@@ -12,6 +12,7 @@ export const venueConfig = resolveVenueConfig(
     VENUE_PALLET: import.meta.env.VITE_VENUE_PALLET,
     VENUE_NATIVE_SYMBOL: import.meta.env.VITE_VENUE_NATIVE_SYMBOL,
     VENUE_NATIVE_DECIMALS: import.meta.env.VITE_VENUE_NATIVE_DECIMALS,
+    VENUE_SPONSORED_REGISTRATION: import.meta.env.VITE_VENUE_SPONSORED_REGISTRATION,
   },
   // UX learnings 9.6: the page's own origin, never a configured one.
   typeof window === "undefined" ? undefined : window.location.origin

@@ -161,13 +161,22 @@ export const encodeWithdraw = (r: WithdrawInput): Uint8Array =>
     u64(whole(r.nonce, "nonce"))
   );
 
-// api.md §4 and §5: raw ASCII, no length prefix and no separator.
+// Pallet spec §18.14 ruling 77: main authorises a sponsor to register it and add the trading key
+// until block expires_at. Main signs it, so main is not in it; the key is added unscoped.
+export type RegisterInput = { main: string; proxy: string; expires_at: number };
+
+// Ruling 77: SCALE((proxy, scope: Option<ProxyScope>, expires_at: u64)), the scope None.
+export const encodeRegistration = (r: RegisterInput): Uint8Array =>
+  concat(accountBytes(r.proxy, "proxy"), option(null, u8), u64(whole(r.expires_at, "expires_at")));
+
+// api.md §4 and §5, pallet spec §18.14 ruling 77: raw ASCII, no length prefix and no separator.
 export const DOMAIN = {
   order: "venue-order",
   cancel: "venue-cancel",
   bulkCancel: "venue-bulk-cancel",
   withdraw: "venue-withdraw",
   session: "venue-session",
+  register: "venue-register",
 } as const;
 
 export type Binding = { genesisHash: Uint8Array; venueId: number };

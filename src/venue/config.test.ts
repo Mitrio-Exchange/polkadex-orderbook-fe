@@ -35,8 +35,17 @@ describe("resolveVenueConfig", () => {
         nativeAssetId: "native",
         nativeSymbol: "Unit",
         nativeDecimals: 12,
+        sponsoredRegistration: false,
       },
     });
+  });
+
+  it("offers sponsored registration only when VENUE_SPONSORED_REGISTRATION is true (ruling 77)", () => {
+    const sponsored = (value?: string) => {
+      const result = resolveVenueConfig({ ...TESTNET, VENUE_SPONSORED_REGISTRATION: value });
+      return result.ok && result.config.sponsoredRegistration;
+    };
+    expect([sponsored(), sponsored(""), sponsored("false"), sponsored("true")]).toEqual([false, false, false, true]);
   });
 
   it("takes https to wss, and a path on this site to this site's origin", () => {
@@ -83,6 +92,8 @@ describe("resolveVenueConfig", () => {
       ["VENUE_NATIVE_DECIMALS", "39"],
       ["VENUE_NATIVE_DECIMALS", "012"],
       ["VENUE_NATIVE_DECIMALS", "6.5"],
+      ["VENUE_SPONSORED_REGISTRATION", "yes"],
+      ["VENUE_SPONSORED_REGISTRATION", "TRUE"],
     ]) {
       expect(problems({ ...TESTNET, [key]: value })).toEqual([expect.stringMatching(new RegExp(`^${key} .*: ${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`))]);
     }
@@ -109,7 +120,7 @@ describe("the venue keys, declared and read", () => {
     expect(findMissingRequired(TESTNET)).toEqual([]);
   });
 
-  it("default only the native token's display, to what polkadot.js shows for a chain that declares none", () => {
+  it("default only the native token's display, to what polkadot.js shows for a chain that declares none, and sponsoring off", () => {
     const defaults = Object.fromEntries(VENUE_KEYS.map((name) => [name, APP_ENV_KEYS.find((key) => key.name === name)?.fallback]));
     expect(defaults).toEqual({
       VENUE_GATEWAY_URL: undefined,
@@ -120,9 +131,12 @@ describe("the venue keys, declared and read", () => {
       VENUE_PALLET: undefined,
       VENUE_NATIVE_SYMBOL: "Unit",
       VENUE_NATIVE_DECIMALS: "12",
+      VENUE_SPONSORED_REGISTRATION: "false",
     });
     const built = buildRuntimeConfig({ ...TESTNET, VENUE_NATIVE_SYMBOL: "", VENUE_NATIVE_DECIMALS: "" });
     expect([built.VENUE_NATIVE_SYMBOL, built.VENUE_NATIVE_DECIMALS]).toEqual(["Unit", "12"]);
+    const sponsored = resolveVenueConfig({ ...TESTNET, VENUE_SPONSORED_REGISTRATION: buildRuntimeConfig(TESTNET).VENUE_SPONSORED_REGISTRATION });
+    expect(sponsored.ok && sponsored.config.sponsoredRegistration).toBe(false);
   });
 
   it("are each read under their own name by src/config/venue.ts", () => {

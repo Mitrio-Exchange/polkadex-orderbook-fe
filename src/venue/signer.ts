@@ -1,6 +1,10 @@
 // Signed bodies for the four writes and the session, as the gateway rebuilds and checks them
 // (api.md §4, §5): the fields in the order of gateway/api.rs, the signature over signingMessage.
+// And the authorisation of a sponsored registration, which the pallet checks (ruling 77).
+import type { Signer } from "@polkadot/types/types";
 import { hexToU8a, isHex, u8aToHex } from "@polkadot/util";
+
+import { signRawOrThrow } from "@orderbook/core/helpers/rawSigningPayload";
 
 import {
   DOMAIN,
@@ -9,6 +13,7 @@ import {
   encodeBulkCancel,
   encodeCancel,
   encodeOrder,
+  encodeRegistration,
   encodeWithdraw,
   sameAccount,
   signingMessage,
@@ -18,6 +23,7 @@ import {
   type CancelInput,
   type OrderInput,
   type OrderTypeInput,
+  type RegisterInput,
   type Side,
   type Tif,
   type WithdrawInput,
@@ -56,6 +62,8 @@ export type BulkCancelBody = {
 };
 export type WithdrawBody = { main: string; asset: string; amount: string; nonce: number; signature: string };
 export type SessionBody = { proxy: string; challenge: string; signature: string };
+// Ruling 77: what POST /v1/sponsor/register takes; the scope is null, an unscoped key.
+export type RegisterBody = { main: string; proxy: string; scope: null; expires_at: number; signature: string };
 
 const invalid = (message: string): never => {
   throw new VenueError({ kind: "invalid", message });
@@ -70,6 +78,14 @@ export const keyFromPair = (pair: {
   pair.type === "sr25519"
     ? { address: pair.address, sign: (message) => pair.sign(message) }
     : invalid(`the gateway verifies sr25519 signatures, and this key is ${pair.type}`);
+
+// api.md §5.3, pallet spec §18.14 rulings 66 and 77: the funding wallet as a main account's key. An
+// extension signs raw bytes only wrapped, <Bytes> ++ message ++ </Bytes>, the form the gateway and
+// the pallet take from a main account; the app's one raw-signing helper sends them as bytes.
+export const walletKey = (address: string, signer: Signer | undefined): VenueKey => ({
+  address,
+  sign: async (message) => hexToU8a((await signRawOrThrow(signer, address, u8aToHex(message))).signature),
+});
 
 // api.md §5: an order and a cancel are signed by the proxy, a withdrawal by the main account.
 const sign = async (
@@ -161,4 +177,16 @@ export const signSession = async (
   if (!isHex(challenge, 256)) invalid(`the challenge is not 32 bytes of 0x hex: ${challenge}`);
   const signature = await sign(proxy, proxy.address, "proxy", DOMAIN.session, binding, hexToU8a(challenge));
   return { proxy: ss58(proxy.address), challenge, signature };
+};
+
+// Pallet spec §18.14 ruling 77: main authorises the sponsor, from its wallet (walletKey); the pallet
+// checks the signature, bare or wrapped, when the sponsor submits register_sponsored.
+export const signRegistration = async (
+  binding: Binding,
+  main: VenueKey,
+  r: RegisterInput
+): Promise<RegisterBody> => {
+  const payload = encodeRegistration(r);
+  const signature = await sign(main, r.main, "main account", DOMAIN.register, binding, payload);
+  return { main: ss58(r.main), proxy: ss58(r.proxy), scope: null, expires_at: r.expires_at, signature };
 };

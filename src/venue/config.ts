@@ -10,6 +10,7 @@ export const VENUE_KEYS = [
   "VENUE_PALLET",
   "VENUE_NATIVE_SYMBOL",
   "VENUE_NATIVE_DECIMALS",
+  "VENUE_SPONSORED_REGISTRATION",
 ] as const;
 
 export type VenueEnv = Partial<Record<(typeof VENUE_KEYS)[number], string>>;
@@ -27,6 +28,8 @@ export type VenueConfig = {
   nativeAssetId: string;
   nativeSymbol: string;
   nativeDecimals: number;
+  // Pallet spec §18.14 ruling 77: whether to offer sponsored registration (sponsor.ts). Absent is off.
+  sponsoredRegistration?: boolean;
 };
 
 export type VenueConfigResult = { ok: true; config: VenueConfig } | { ok: false; problems: string[] };
@@ -98,6 +101,11 @@ export const resolveVenueConfig = (env: VenueEnv, origin?: string): VenueConfigR
     (v) => (/^(0|[1-9][0-9]?)$/.test(v) && Number(v) <= 38 ? Number(v) : null),
     "is not a whole number from 0 to 38"
   );
+  // Ruling 77: off unless set to true, since the gateway's sponsor endpoint is the next venue release's.
+  const sponsor = text("VENUE_SPONSORED_REGISTRATION");
+  if (sponsor && sponsor !== "true" && sponsor !== "false") {
+    problems.push(`VENUE_SPONSORED_REGISTRATION is neither true nor false: ${sponsor}`);
+  }
 
   if (
     gatewayUrl === null ||
@@ -107,11 +115,24 @@ export const resolveVenueConfig = (env: VenueEnv, origin?: string): VenueConfigR
     venueId === null ||
     pallet === null ||
     nativeSymbol === null ||
-    nativeDecimals === null
+    nativeDecimals === null ||
+    problems.length > 0
   ) {
     return { ok: false, problems };
   }
   const nativeAssetId = NATIVE_ASSET_ID;
-  const config = { gatewayUrl, wsUrl, rpcUrl, genesisHash, venueId, pallet, nativeAssetId, nativeSymbol, nativeDecimals };
+  const sponsoredRegistration = sponsor === "true";
+  const config = {
+    gatewayUrl,
+    wsUrl,
+    rpcUrl,
+    genesisHash,
+    venueId,
+    pallet,
+    nativeAssetId,
+    nativeSymbol,
+    nativeDecimals,
+    sponsoredRegistration,
+  };
   return { ok: true, config };
 };

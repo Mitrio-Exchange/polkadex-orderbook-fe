@@ -4,7 +4,7 @@ import { toastTitle } from "@/lib/notify/toastTitle";
 
 import { MARKET, whole } from "./codec";
 import { VenueError, refusal } from "./errors";
-import type { BulkCancelBody, OrderBody, SessionBody, SignedCancel, WithdrawBody } from "./signer";
+import type { BulkCancelBody, OrderBody, RegisterBody, SessionBody, SignedCancel, WithdrawBody } from "./signer";
 import * as wire from "./wire";
 
 type Query = Record<string, string | number | undefined>;
@@ -139,5 +139,7 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
       call("DELETE", `/orders/${whole(order_id, "order id")}`, wire.parseWriteReply, { body }),
     cancelAll: (body: BulkCancelBody) => call("DELETE", "/orders", wire.parseWriteReply, { body }),
     requestWithdrawal: (body: WithdrawBody) => call("POST", "/withdrawals", wire.parseWriteReply, { body }),
+    // Pallet spec §18.14 ruling 77: the gateway's sponsor, from the next venue release (sponsor.ts).
+    sponsorRegister: (body: RegisterBody) => call("POST", "/sponsor/register", wire.parseSponsorReply, { body }),
   };
 };
