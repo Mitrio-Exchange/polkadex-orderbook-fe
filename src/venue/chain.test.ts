@@ -5,7 +5,8 @@ import { TypeRegistry } from "@polkadot/types";
 import { cryptoWaitReady } from "@polkadot/util-crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { assetArg, exitChain, palletKey } from "./chain";
+import { assetArg, claimRecord, exitChain, palletKey } from "./chain";
+import { claimState } from "./claims";
 import { exitProofs } from "./exit";
 import V from "./fixtures/exit-proof-vectors.json";
 
@@ -145,3 +146,40 @@ describe("exitChain (pallet spec §18.14 ruling 76)", () => {
   });
 });
 
+describe("claimRecord (pallet spec §18.14 ruling 74)", () => {
+  const leaf = { snapshot_id: 7, index: 0, asset: "native" };
+
+  it("reads the lanes as the pallet's verify_claim does, at the best block", async () => {
+    const { api, best } = node();
+    const r = await claimRecord(api, "VenueSettlement")(leaf);
+    // FastLaneBps 500 of a pool of 10,000 is 500, less the 100 the lane has paid.
+    expect(r).toEqual({
+      status: "accepted",
+      publicDispute: false,
+      slowLaneOpensAt: 80n,
+      claimsClosed: false,
+      claimed: false,
+      fastLaneRoom: 400n,
+      now: 60n,
+    });
+    expect(best.fastLanePaid).toHaveBeenCalledWith(7, { Native: null });
+    expect(claimState(400n, r)).toEqual({ state: "claiming", lane: "fast" });
+    expect(claimState(401n, r)).toEqual({ state: "waiting", opensAt: 80n, now: 60n });
+  });
+
+  it("sees a leaf the verifiers claimed, and a public dispute from a signer's", async () => {
+    const claimed = await claimRecord(node(pallet({ claimed: [ALICE, 3] })).api, "VenueSettlement")(leaf);
+    expect(claimState(10n, claimed)).toEqual({ state: "claimed" });
+    const disputed = { snapshot: record({ status: "Disputed" }) };
+    const byPublic = pallet({ ...disputed, dispute: { by: { Public: ALICE }, bond: 5, openedAt: 40 } });
+    const bySigner = pallet({ ...disputed, dispute: { by: { Signer: { setId: 1, index: 0 } }, bond: 0, openedAt: 40 } });
+    expect(await claimRecord(node(byPublic).api, "VenueSettlement")(leaf)).toMatchObject({ status: "disputed", publicDispute: true });
+    expect(await claimRecord(node(bySigner).api, "VenueSettlement")(leaf)).toMatchObject({ status: "disputed", publicDispute: false });
+  });
+
+  it("is pending while the chain holds no record of the snapshot", async () => {
+    const r = await claimRecord(node().api, "VenueSettlement")({ ...leaf, snapshot_id: 8 });
+    expect(r).toMatchObject({ status: null, slowLaneOpensAt: null });
+    expect(claimState(10n, r)).toEqual({ state: "pending" });
+  });
+});

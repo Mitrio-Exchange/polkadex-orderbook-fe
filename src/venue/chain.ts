@@ -1,10 +1,11 @@
-// The settlement pallet's storage behind the forced exit (pallet README, Storage; pallet spec
-// §18.14 ruling 76), read through the app's polkadot.js connection to VENUE_RPC_URL. The
-// connection is the caller's: only its type is imported here.
+// The settlement pallet's storage behind a withdrawal's claim and the forced exit (pallet README,
+// Storage; pallet spec §18.14 rulings 74 and 76), read through the app's polkadot.js connection to
+// VENUE_RPC_URL. The connection is the caller's: only its type is imported here.
 import type { ApiPromise } from "@polkadot/api";
 import type { Codec } from "@polkadot/types/types";
 import { hexToString, isHex } from "@polkadot/util";
 
+import type { ClaimRecord } from "./claims";
 import { ASSET } from "./codec";
 import { VenueError } from "./errors";
 import type { DepositLogs, ExitChain } from "./exit";
@@ -47,6 +48,42 @@ const item = (query: unknown, pallet: string, name: string): Storage => {
   if (!found) throw new VenueError({ kind: "config", message: `the chain has no ${pallet}.${name}: check VENUE_PALLET` });
   return found;
 };
+
+// Ruling 74: what the chain says about one leaf, the reads of the pallet's verify_claim, at the best
+// block. ClaimedIndex is set by the verifiers' unsigned claim as by a claim by hand.
+export const claimRecord =
+  (api: ApiPromise, pallet: string) =>
+  async (leaf: { snapshot_id: number; index: number; asset: string }): Promise<ClaimRecord> => {
+    await timed(api.isReady, "at all");
+    const read = (name: string, ...keys: unknown[]) => item(api.query, pallet, name)(...keys);
+    const id = leaf.snapshot_id;
+    const [snapshot, dispute, claimed, paid, bps, pool, number] = await timed(
+      Promise.all([
+        read("snapshots", id),
+        read("disputes", id),
+        read("claimedIndex", id, leaf.index),
+        read("fastLanePaid", id, assetArg(leaf.asset)),
+        read("fastLaneBps"),
+        read("pool", assetArg(leaf.asset)),
+        (api.query as unknown as { system: { number: () => Promise<Codec> } }).system.number(),
+      ]),
+      `for snapshot ${id}`
+    );
+    const record = snapshot.toJSON() as Record<string, unknown> | null;
+    const by = (dispute.toJSON() as { by?: unknown } | null)?.by;
+    const status = typeof record?.status === "string" ? record.status.toLowerCase() : null;
+    // The pallet's fast_lane_cap: FastLaneBps of the pool as it stands, less what the lane has paid.
+    const room = (BigInt(bps.toString()) * BigInt(pool.toString())) / 10_000n - BigInt(paid.toString());
+    return {
+      status: status === "accepted" || status === "disputed" || status === "revoked" ? status : null,
+      publicDispute: typeof by === "object" && by !== null && "public" in by,
+      slowLaneOpensAt: big(record?.slowLaneOpensAt),
+      claimsClosed: record?.claimsClosed === true,
+      claimed: !(claimed as unknown as { isNone: boolean }).isNone,
+      fastLaneRoom: room > 0n ? room : 0n,
+      now: BigInt(number.toString()),
+    };
+  };
 
 // VenueEndpoints' byte strings arrive as hex.
 const text = (value: unknown): string =>
