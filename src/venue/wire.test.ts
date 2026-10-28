@@ -97,6 +97,7 @@ describe("replies, as api.md gives them", () => {
       seq: 26,
       main: ALICE,
       nonce: 3,
+      withdrawal_nonce: 1,
       total_orders: 1,
       offset: 0,
       limit: 100,
@@ -143,6 +144,10 @@ describe("replies, as api.md gives them", () => {
       ],
     };
     expect(parseAccountOrders(orders, "orders")).toEqual(orders);
+    // §6, ruling 73: a gateway from before the ruling keeps one counter, which withdrawals then use.
+    const { withdrawal_nonce: _, ...older } = orders;
+    expect(parseAccountOrders(older, "orders").withdrawal_nonce).toBe(3);
+    expect(() => parseAccountOrders({ ...orders, withdrawal_nonce: "1" }, "orders")).toThrow(/withdrawal_nonce is not a whole number/);
     const balances = {
       seq: 26,
       main: ALICE,

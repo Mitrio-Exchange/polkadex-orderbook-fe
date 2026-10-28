@@ -184,17 +184,25 @@ export const parseChallenge = shape({
 });
 export const parseSession = shape({ token: hex(32), main: account, proxy: account, expires_at_ms: int });
 
-// api.md §9; nonce is the last one this account used (api.md §6).
-export const parseAccountOrders = shape({
+// api.md §9; nonce and withdrawal_nonce are the last nonces the account's trading and withdrawal
+// counters used (api.md §6, ruling 73).
+const accountOrders = shape({
   seq: int,
   main: account,
   nonce: int,
+  withdrawal_nonce: nullable(int),
   total_orders: int,
   offset: int,
   limit: int,
   orders: list(restingOrder),
   history: list(historyOrder),
 });
+// UX learnings 7.2b: a gateway from before ruling 73 sends no withdrawal_nonce; it has one counter,
+// which its withdrawals count from too.
+export const parseAccountOrders = (v: unknown, where: string) => {
+  const o = accountOrders(v, where);
+  return { ...o, withdrawal_nonce: o.withdrawal_nonce ?? o.nonce };
+};
 export const parseBalances = shape({ seq: int, main: account, balances: list(balance) });
 export const parseAccountTrades = shape({ seq: int, main: account, trades: list(trade) });
 
