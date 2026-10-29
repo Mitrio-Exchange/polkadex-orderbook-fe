@@ -20,7 +20,7 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Venue service: limit orders with time in force and maker only; what an order did, from its reply | done 2026-10-29 |
 | Simple buy and sell v3 (UX 2.1, 2.2): spend first, chips, live estimate, review sheet, result screen, plain reasons for failures | done 2026-10-29, reviewed |
 | Simple v3 follow-ups: "Set my price"; the new balance on the result; Add funds carrying the amount; the typed amount carried into Advanced and the view remembered; paused state on the button before review (needs a health read); the right sentence for each kind of device block; the chart with its coverage label | next |
-| Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
+| Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), then trades and past orders from each snapshot's signed trades file once the venue PR fixes its format | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
 
 ## Phase B: everyday use
@@ -52,7 +52,7 @@ build, performance budgets, closed beta.
 
 | # | Ask | Why | Status |
 |---|---|---|---|
-| V1 | Decision D1: fix the order log segment format and archive layout so an indexer can verify and read fills (option B); and size option A, fills as chunked call data with their own signed root (`ARCHITECTURE.md` 3.2, 3.3) | O1: trade history with no central database. On the critical path, so it goes first | sent 2026-10-29 |
+| V1 | Each snapshot publishes its trades and order outcomes, with a fingerprint the validators sign (decision D1, `ARCHITECTURE.md` 3.2) | O1: trade history with no central database | agreed 2026-10-29, in the venue team's next PR; details to follow in the Slack thread |
 | V2 | Send API PRs to `Mitrio-Exchange/polkadex-orderbook-fe` | The new repo replaces `mitrio-exchange-fe` | sent 2026-10-29 |
 | V3 | Sponsored setup: how farming is stopped when registration must come before the first deposit, and whether the sponsor can add the device key with limits (open question Q1) | The pallet refuses a deposit from an unregistered account | sent 2026-10-29 |
 | V4 | Stop-limit orders (and later OCO) | Advanced parity with Binance | later |
