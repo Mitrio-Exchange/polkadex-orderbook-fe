@@ -77,23 +77,18 @@ describe("displayPair", () => {
   });
 });
 
-describe("the mapping's own lifetime", () => {
-  it("is active while the chain has not caught up", () => {
-    expect(isMappingActive()).toBe(true);
-  });
-
-  it("tells us the day this module becomes dead code", () => {
+describe("the mapping's own state", () => {
+  it("is an identity today, because the chain and the display agree on PDEX", () => {
     /*
-      When the runtime and the engine rename the asset, CHAIN.nativeAssetId
-      becomes AKSUM, isMappingActive() goes false, and every function here is an
-      identity. This assertion is what makes that visible instead of leaving a
-      no-op mapping in the render path forever.
+      When this was written the token was shown as AKSUM and sent as PDEX, and
+      this test asserted the mapping was active. The chain went back to Polkadex
+      on 2026-10-29. The module stays as the rebrand seam (docs/REBRANDING.md),
+      so what this pins is that the configuration and the behaviour agree: if
+      the two values differ, displaySymbol must rewrite; if they are equal, it
+      must not.
     */
-    if (!isMappingActive()) {
-      throw new Error(
-        "CHAIN.nativeAssetId now equals nativeSymbol - delete src/lib/chain/displaySymbol.ts and its call sites"
-      );
-    }
+    expect(isMappingActive()).toBe((CHAIN.nativeSymbol as string) !== (CHAIN.nativeAssetId as string));
+    expect(displaySymbol(CHAIN.nativeAssetId)).toBe(CHAIN.nativeSymbol);
     expect(nativeSymbol()).toBe(CHAIN.nativeSymbol);
   });
 });

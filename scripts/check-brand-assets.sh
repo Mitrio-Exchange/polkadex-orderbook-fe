@@ -133,7 +133,7 @@ done
 # CHAIN names count. The chain rename is display-only in code (wire values keep
 # the old identifiers on purpose, see docs/README.md), but artwork has no wire
 # values in it - a chain name in a picture is always display copy.
-RETIRED=("Mitrio" "mitrio.exchange" "DexiFi" "Mitra Markets" "mitra.exchange" "Polkadex Nova")
+RETIRED=("Mitrio" "mitrio.exchange" "Aksum Network" "AKSUM" "DexiFi" "Mitra Markets" "mitra.exchange" "Polkadex Nova")
 
 for f in public/favicon.svg brand/icon-source.svg brand/og.svg; do
   for old in "${RETIRED[@]}"; do

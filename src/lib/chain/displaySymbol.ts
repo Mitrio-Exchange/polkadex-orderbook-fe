@@ -1,31 +1,26 @@
 import { CHAIN } from "@/config/brand";
 
 /**
- * Show the user the new token symbol while continuing to send the old id.
+ * The one place a token's displayed symbol meets the id we transmit.
  *
  * WHY THIS EXISTS
- * Polkadex is being renamed to Aksum Network, and the native token with it. The
- * front end is going first: the runtime and the off-chain engine still identify
- * that token as `PDEX`, and market names are still `PDEXUSDT`.
- *
- * So this is NOT a rename. A rename would mean editing the identifiers, and
- * every asset lookup, fee check and market subscription would stop matching on
- * the first deploy.
+ * The native token's display name and its protocol id are different things. For
+ * a while they differed (PDEX was shown as AKSUM while the chain still said
+ * PDEX); on 2026-10-29 the chain went back to Polkadex and PDEX, so today they
+ * are equal and every function here is an identity. It stays because it is the
+ * rebrand seam: if the token is ever shown under another name again, that is a
+ * one-line change in `CHAIN.nativeSymbol`, and nothing that talks to the chain
+ * is touched. docs/REBRANDING.md.
  *
  * THE DIRECTION IS THE WHOLE POINT, AND IT IS ONE-WAY
  *
- *   engine -> user     map PDEX to AKSUM        <- this module
+ *   engine -> user     map the id to the shown symbol   <- this module
  *   user   -> engine   never mapped, ever
  *
  * There is deliberately no inverse function here. If a value is on its way to
- * `mutateAsync`, an extrinsic, a subscription or a query key, it must be the
- * raw id and must not have been through this. The absence of an inverse is what
- * makes that hard to get wrong: there is nothing to call.
- *
- * WHEN THE CHAIN CATCHES UP
- * Set `CHAIN.nativeAssetId` equal to `CHAIN.nativeSymbol`. Every function here
- * becomes an identity and can be deleted. `isMappingActive()` exists so a test
- * can assert that day has not silently arrived.
+ * an order, an extrinsic, a subscription or a query key, it must be the raw id
+ * and must not have been through this. The absence of an inverse is what makes
+ * that hard to get wrong: there is nothing to call.
  *
  * Import-free apart from the config it reads.
  */

@@ -72,10 +72,13 @@ describe("brand invariants", () => {
 
       This used to pin both values literally - and then the chain WAS renamed,
       and the test failed for the one reason it should not: reality changed
-      correctly. Asserting separation is the durable claim.
+      correctly. It then asserted that neither name contained the other, which
+      stopped being true on purpose when the product took the chain's name
+      (the product name now includes the chain name). What must hold is that they are two
+      different values in two fields, so one can change without the other.
     */
-    expect(BRAND.name).not.toContain(CHAIN.name);
-    expect(CHAIN.name).not.toContain(BRAND.name);
+    expect(BRAND.name).not.toBe(CHAIN.name);
+    expect(BRAND.wordmark).not.toBe(CHAIN.name);
     for (const key of ["name", "nativeSymbol", "nativeAssetId"] as const) {
       expect(String(CHAIN[key]).trim().length).toBeGreaterThan(0);
     }

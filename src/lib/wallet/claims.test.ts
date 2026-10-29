@@ -146,13 +146,13 @@ describe("the copy", () => {
   it("warns that claiming costs a fee, in the displayed symbol", () => {
     // Someone who just emptied their trading balance may not hold the native
     // token this needs. Saying so beside the button beats a failed signature.
-    expect(claimHint(1, "AKSUM")).toContain("AKSUM");
-    expect(claimHint(1, "AKSUM").toLowerCase()).toContain("fee");
+    expect(claimHint(1, "PDEX")).toContain("PDEX");
+    expect(claimHint(1, "PDEX").toLowerCase()).toContain("fee");
   });
 
   it("says a snapshot of several withdrawals is as many transactions, each with its fee", () => {
     // venue api.md §7: each withdrawal is paid by its own claim, and this chain has no batch call.
-    const many = claimHint(3, "AKSUM");
+    const many = claimHint(3, "PDEX");
     expect(many).toContain("3 transactions");
     expect(many.toLowerCase()).toContain("each costs");
     expect(many.toLowerCase()).not.toContain("one small");

@@ -91,47 +91,41 @@ export const BRAND = {
  * The settlement chain. Not brand - fact.
  *
  * Display strings only. Endpoints, chain ids and state-machine ids belong in
- * the env layer and the bridge registry (ARCHITECTURE-LL section 5), never here
- * and never in a component, so that the mainnet cutover stays configuration
- * rather than surgery.
+ * the env layer and the bridge registry, never here and never in a component,
+ * so that a network cutover stays configuration rather than surgery.
  *
- * `nativeSymbol` and `nativeAssetId` are the OLD chain's native token, kept for
- * what still serves that chain: the bridge, the faucet, the chart's datafeed
- * and the legal copy. The venue's native token is not read from here: it is
- * identified by the venue's asset id and named by VENUE_NATIVE_SYMBOL
- * (src/config/venue.ts), and what an account must keep is the chain's own
- * constant.
+ * The product is named after the chain today (Polkadex Orderbook on Polkadex),
+ * and they are still two fields: renaming the product must not rename the chain
+ * the app says it settles on, and the reverse. docs/REBRANDING.md.
+ *
+ * `nativeSymbol` and `nativeAssetId` serve copy outside the venue: the bridge,
+ * the faucet, the chart's datafeed and the legal text. The venue's own native
+ * token is identified by the venue's asset id and named by VENUE_NATIVE_SYMBOL
+ * (src/config/venue.ts), set per deployment.
  */
 export const CHAIN = {
   /**
-   * Human-readable chain name, for copy: "your Aksum Network balance".
+   * Human-readable chain name, for copy: "your Polkadex balance".
    *
    * DISPLAY ONLY. Never sent anywhere.
    */
-  name: "Aksum Network",
+  name: "Polkadex",
 
   /**
    * Native token symbol AS SHOWN TO THE USER.
    *
-   * THIS IS NOT THE ASSET ID. The chain and the off-chain engine still identify
-   * the native token as `PDEX`; the rename to Aksum Network is going out on the
-   * front end first, so the app must DISPLAY the new symbol while continuing to
-   * SEND the old id.
-   *
-   * Use `displaySymbol()` from `@/lib/chain/displaySymbol` rather than reading
-   * this directly, so the direction of the mapping is enforced in one place.
+   * Kept apart from the id below so that a token's display name can change
+   * without a protocol change (it did once, PDEX shown as AKSUM, and went back
+   * on 2026-10-29). Read it through `displaySymbol()` from
+   * `@/lib/chain/displaySymbol`, which is the one place the two meet.
    */
-  nativeSymbol: "AKSUM",
+  nativeSymbol: "PDEX",
 
   /**
    * Native token id AS SENT TO THE CHAIN AND THE ENGINE.
    *
-   * Changing this is a protocol change, not a copy change. It must not move
-   * until the runtime and the engine have renamed the asset, and when they do,
-   * market names like `PDEXUSDT` move with it.
-   *
-   * If these two are ever equal again, the mapping has become a no-op and can
-   * be deleted - see displaySymbol.ts.
+   * Changing this is a protocol change, not a copy change: market names like
+   * `PDEXUSDT` move with it.
    */
   nativeAssetId: "PDEX",
 } as const;

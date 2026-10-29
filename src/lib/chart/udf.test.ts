@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import { CHAIN } from "@/config/brand";
-import { displayPair } from "@/lib/chain/displaySymbol";
+import { displayPair, isMappingActive } from "@/lib/chain/displaySymbol";
 import {
   RESOLUTIONS,
   DEFAULT_RESOLUTION,
@@ -117,16 +117,19 @@ describe("the market goes over the wire as the ENGINE ticker pair", () => {
 
   it("sends the WIRE symbol, and the display pair would be wrong", () => {
     /*
-      Learnings 1.9. The native token displays as AKSUM and the gateway only
-      knows PDEX. Handing it displayPair() would fail for exactly the markets
-      that matter most, and look fine on every other pair.
+      Learnings 1.9. When the native token is displayed under another name than
+      its id (it was shown as AKSUM while the gateway only knew PDEX), handing
+      the feed displayPair() fails for exactly the markets that matter most.
+      Today the two agree on PDEX, so the hazard is dormant; the request must
+      still be built from the wire id, so it stays right if they differ again.
     */
     const wire = `${CHAIN.nativeAssetId}/USDT`;
     const url = historyUrl({ base: "/datafeed", marketName: wire, resolution: "60", fromMs: 0, toMs: 1000 });
     expect(url).toContain(`symbol=${CHAIN.nativeAssetId}`);
-    expect(url).not.toContain(`symbol=${CHAIN.nativeSymbol}`);
-    // And the display pair is a different string, which is the whole hazard.
-    expect(displayPair(CHAIN.nativeAssetId, "USDT")).not.toBe(wire);
+    if (isMappingActive()) {
+      expect(url).not.toContain(`symbol=${CHAIN.nativeSymbol}`);
+      expect(displayPair(CHAIN.nativeAssetId, "USDT")).not.toBe(wire);
+    }
   });
 });
 

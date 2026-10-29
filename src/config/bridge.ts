@@ -1,3 +1,5 @@
+import { CHAIN } from "@/config/brand";
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface EvmChainConfig {
@@ -75,7 +77,7 @@ export const BRIDGE_CHAINS: Record<string, BridgeChainConfig> = {
       state machine, the consensus id and the RPC host are all wire values and
       do not move until the runtime and DNS do.
     */
-    name: "Aksum Network Testnet",
+    name: `${CHAIN.name} Testnet`,
     type: "Substrate",
     logo: "Polkadex", // asset key, not a label - see the logo map
     stateMachineId:
@@ -90,7 +92,7 @@ export const BRIDGE_CHAINS: Record<string, BridgeChainConfig> = {
 };
 
 // ─── Token definitions ────────────────────────────────────────────────────────
-// Single source of truth for all Sepolia to Aksum Network bridgeable tokens.
+// Single source of truth for all Sepolia to Polkadex bridgeable tokens.
 // When the backend API is ready, replace this array with the API response -
 // the shape of each entry must match BridgeTokenConfig.
 export const SEPOLIA_PDEX_TOKENS: BridgeTokenConfig[] = [

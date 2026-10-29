@@ -35,8 +35,8 @@ import { chartColors, chartThemeOptions, candleColors } from "@/lib/chart/theme"
  * live bar, and the library.
  *
  * `marketName` must be the ENGINE ticker pair (`Market.name`, "PDEX/USDT"):
- * not the id, which the feed 404s on, and not the display pair, which says
- * AKSUM where the feed only knows PDEX.
+ * not the id, which the feed 404s on, and not the display pair, which may show
+ * a different symbol from the one the feed knows (displaySymbol.ts).
  */
 export function PriceChart({ marketName }: { marketName: string | null | undefined }) {
   const configured = chartConfigured();
