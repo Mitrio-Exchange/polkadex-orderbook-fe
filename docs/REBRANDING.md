@@ -12,7 +12,7 @@ each checked by a guard.
 | Colours (both themes, red-up) | the tokens at the top of `src/index.css` | `scripts/check-brand-assets.sh` reads the accent from there |
 | Logo | `src/components/layout/Logo.tsx`, then redraw `public/favicon.svg`, `brand/icon-source.svg`, `brand/og.svg` and re-export the PNGs (`brand/README.md`) | `scripts/check-brand-assets.sh`: every image must carry the mark's paths, the accent and the name |
 | Words for concepts ("Add funds", "Send to wallet", "price guard") | `src/copy/terms.ts` | the copy tests |
-| Any sentence | `src/copy/en.ts` | the reading-level and banned-phrase checks |
+| Any sentence | the copy deck in `src/copy/` (one file per area, for example `simpleTrade.ts`) | `src/copy/copy.test.ts`: word and syllable caps, jargon and promise checks |
 | Old names that must never come back | `PATTERN` in `scripts/check-brand.sh` and `RETIRED` in `scripts/check-brand-assets.sh` | those guards |
 
 Steps for a rename:

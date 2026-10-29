@@ -13,8 +13,8 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | New repo from the venue team's build, their newest API layer (`venue/api-v0.6.14`), old backend removed | done 2026-10-28 |
 | Withdrawals on their own nonce counter (ruling 73) in the venue service | done 2026-10-28 |
 | Polkadex Orderbook brand, original Polkadex colours and logo | done 2026-10-28 |
-| Chain back to Polkadex and PDEX | started 2026-10-29 |
-| This docs set, reviewed; Mitrio docs archived | started 2026-10-29 |
+| Chain back to Polkadex and PDEX | done 2026-10-29 |
+| This docs set, reviewed; Mitrio docs archived | done 2026-10-29 |
 | Copy deck (`src/copy`): terms, strings, word and syllable caps, jargon and promise checks | done 2026-10-29 |
 | Pure trading maths (`src/lib/trade`): spend to quantity from the book, price guard, smallest order, fees | done 2026-10-29 |
 | Venue service: limit orders with time in force and maker only; what an order did, from its reply | done 2026-10-29 |
@@ -52,13 +52,13 @@ build, performance budgets, closed beta.
 
 | # | Ask | Why | Status |
 |---|---|---|---|
-| V1 | Decision D1: fix the order log segment format and archive layout so an indexer can verify and read fills (option B); and size option A, fills as chunked call data with their own signed root (`ARCHITECTURE.md` 3.2, 3.3) | O1: trade history with no central database. On the critical path, so it goes first | to send |
-| V2 | Send API PRs to `Mitrio-Exchange/polkadex-orderbook-fe` | The new repo replaces `mitrio-exchange-fe` | to send |
-| V3 | Sponsored setup: how farming is stopped when registration must come before the first deposit, and whether the sponsor can add the device key with limits (open question Q1) | The pallet refuses a deposit from an unregistered account | to send |
+| V1 | Decision D1: fix the order log segment format and archive layout so an indexer can verify and read fills (option B); and size option A, fills as chunked call data with their own signed root (`ARCHITECTURE.md` 3.2, 3.3) | O1: trade history with no central database. On the critical path, so it goes first | sent 2026-10-29 |
+| V2 | Send API PRs to `Mitrio-Exchange/polkadex-orderbook-fe` | The new repo replaces `mitrio-exchange-fe` | sent 2026-10-29 |
+| V3 | Sponsored setup: how farming is stopped when registration must come before the first deposit, and whether the sponsor can add the device key with limits (open question Q1) | The pallet refuses a deposit from an unregistered account | sent 2026-10-29 |
 | V4 | Stop-limit orders (and later OCO) | Advanced parity with Binance | later |
 | V5 | A quote-sized market buy ("spend X") | Lets Simple drop its IOC workaround (old ask A6) | later |
 | V6 | Average fill price and fee per order on `GET /v1/orders`, and history beyond 500 | History detail until the indexer has everything (old ask A8) | later |
-| V7 | In `src/venue/errors.ts`, keep the core's reject reason name on the error (for example `reason: "InsufficientFunds"`) beside the sentence | The app words failures itself and today has to match the English sentence | to send |
+| V7 | In `src/venue/errors.ts`, keep the core's reject reason name on the error (for example `reason: "InsufficientFunds"`) beside the sentence | The app words failures itself and today has to match the English sentence | sent 2026-10-29 |
 
 Already answered on 27 October (A1, A2, A3, A4, A10, A11, A16, A17, A18, A19):
 see `UX.md` and `src/venue/README.md`.
