@@ -20,6 +20,7 @@ export const SPONSOR_REFUSALS = {
   below_sponsor_minimum: "Your wallet holds less than the sponsor requires. Add funds to it, or register from your wallet.",
   proxy_registered: "This trading key is registered already.",
   authorisation_used: "This registration was used already. Sign a new one.",
+  too_many_keys: "This account already has as many trading keys as it may have. Remove one, then try again.",
   rate_limited: "Too many registrations from here for now. Try again later.",
   sponsor_unavailable: "The sponsor cannot register anyone right now. Try again later, or register from your wallet.",
 } as const;

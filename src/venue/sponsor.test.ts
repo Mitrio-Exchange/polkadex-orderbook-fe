@@ -224,6 +224,7 @@ describe("the sponsor endpoint's refusals (ruling 81)", () => {
     [403, "below_sponsor_minimum", "forbidden"],
     [409, "proxy_registered", "conflict"],
     [409, "authorisation_used", "conflict"],
+    [409, "too_many_keys", "conflict"],
     [429, "rate_limited", "rate_limited"],
     [503, "sponsor_unavailable", "unavailable"],
   ];
