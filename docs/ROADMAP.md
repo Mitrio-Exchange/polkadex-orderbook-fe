@@ -15,10 +15,11 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Polkadex Orderbook brand, original Polkadex colours and logo | done 2026-10-28 |
 | Chain back to Polkadex and PDEX | started 2026-10-29 |
 | This docs set, reviewed; Mitrio docs archived | started 2026-10-29 |
-| Copy deck (`src/copy`): terms, strings, reading-level and banned-phrase checks | started 2026-10-29 |
-| Pure trading maths (`src/lib/trade`): spend to quantity from the book, price guard, sell preview | started 2026-10-29 |
-| Venue service: limit orders with time in force and maker only | started 2026-10-29 |
-| Simple buy and sell v3 (UX 2.1, 2.2): spend first, chips, live estimate, review sheet, result screen | started 2026-10-29 |
+| Copy deck (`src/copy`): terms, strings, word and syllable caps, jargon and promise checks | done 2026-10-29 |
+| Pure trading maths (`src/lib/trade`): spend to quantity from the book, price guard, smallest order, fees | done 2026-10-29 |
+| Venue service: limit orders with time in force and maker only; what an order did, from its reply | done 2026-10-29 |
+| Simple buy and sell v3 (UX 2.1, 2.2): spend first, chips, live estimate, review sheet, result screen, plain reasons for failures | done 2026-10-29, reviewed |
+| Simple v3 follow-ups: "Set my price"; the new balance on the result; Add funds carrying the amount; the typed amount carried into Advanced and the view remembered; paused state on the button before review (needs a health read); the right sentence for each kind of device block; the chart with its coverage label | next |
 | Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
 
@@ -69,3 +70,4 @@ see `UX.md` and `src/venue/README.md`.
 | Q2 | Which runtime and block the venue pallet arrives at on mainnet, so the mainnet indexer knows its start block | Vivek |
 | Q3 | The testnet indexer host and URL | Ajeesh |
 | Q4 | The datafeed host and URL (`orderbook-addons/crypto-data-gateway-be`) | Ajeesh |
+| Q5 | `min_notional`: the app reads it as quote coin units compared with price x quantity in base coin. Confirm with one order at exactly the minimum on the testnet | us, on the testnet |

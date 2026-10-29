@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { copyProblems } from "@/copy/check";
 import { simpleQuote } from "@/lib/trade/simpleQuote";
 
-import { actionLabel, fieldLine, resultView, reviewLines, type Coins } from "./messages";
+import { actionLabel, fieldLine, plainReason, resultView, reviewLines, type Coins } from "./messages";
 
 const coins: Coins = { base: "PDEX", quote: "USDT", basePlaces: 4, quotePlaces: 2 };
 const market = { tick: "0.0001", lot: "0.1", minNotional: "5", takerFeeBps: 20 };
@@ -17,8 +17,11 @@ describe("the line under the amount field", () => {
   });
 
   it("says the smallest buy and the smallest sale in the right coin", () => {
-    expect(fieldLine(quote("buy", "2"), "buy", coins)?.text).toBe("The smallest buy is 5 USDT.");
+    // 5 USDT at the guard price 0.808 is 6.188 PDEX, so the smallest whole-lot order is 6.2 PDEX = 5.0096 USDT.
+    expect(fieldLine(quote("buy", "2"), "buy", coins)?.text).toBe("The smallest buy is 5.01 USDT.");
+    expect(fieldLine(quote("buy", "5"), "buy", coins)?.text).toBe("The smallest buy is 5.01 USDT.");
     expect(fieldLine(quote("sell", "0.05", "200"), "sell", coins)?.text).toBe("The smallest sale is 0.1 PDEX.");
+    expect(fieldLine(quote("sell", "3", "200"), "sell", coins)?.text).toBe("The smallest sale is 6.4 PDEX.");
   });
 
   it("offers what the book can take inside the guard, without blocking", () => {
@@ -70,10 +73,23 @@ describe("the review", () => {
 describe("the result", () => {
   const summary = { orderId: 1, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base" as const };
 
-  it("says what you got and what you paid", () => {
+  it("says what you got after the fee, and what you paid", () => {
     expect(resultView({ ...summary, outcome: "all" }, "buy", coins)).toEqual({
       tone: "good",
-      headline: "You bought 37.1 PDEX for 29.68 USDT.",
+      headline: "You bought 37.0258 PDEX for 29.68 USDT.",
+      detail: null,
+    });
+  });
+
+  it("a seller gets the USDT after the fee", () => {
+    const sold = { orderId: 2, base: "10", quote: "7.9", fee: "0.0158", feeIn: "quote" as const, outcome: "all" as const };
+    expect(resultView(sold, "sell", coins).headline).toBe("You sold 10 PDEX for 7.88 USDT.");
+  });
+
+  it("does not say nothing happened when it cannot tell", () => {
+    expect(resultView({ ...summary, outcome: "unknown" }, "buy", coins)).toEqual({
+      tone: "warn",
+      headline: "We could not see what happened. Check your history before you try again.",
       detail: null,
     });
   });
@@ -88,16 +104,19 @@ describe("the result", () => {
     expect(resultView({ ...summary, outcome: "none" }, "buy", coins)).toMatchObject({ tone: "warn" });
   });
 
-  it("says a failure plainly, with the reason", () => {
-    expect(resultView({ error: "New orders are paused." }, "sell", coins)).toEqual({
+  it("says a failure plainly, in its own words, never the venue's sentence", () => {
+    expect(resultView({ error: { kind: "order_entry_closed", message: "order entry is closed" } }, "sell", coins)).toEqual({
       tone: "bad",
       headline: "That did not work. Nothing was sold.",
-      detail: "New orders are paused.",
+      detail: "New orders are paused for a moment. Please try again soon.",
     });
+    expect(plainReason({ kind: "bad_nonce", message: "the nonce must be greater than 12" })).toBe("Another tab sent an order at the same time. Try again.");
+    expect(plainReason({ kind: "rejected", message: "Your trading balance does not cover this order." })).toBe("Your funds are still updating. Try again in a moment.");
+    expect(plainReason({ kind: "unknown", message: "" })).toBe("Please try again.");
   });
 
   it("every sentence it builds passes the copy checks", () => {
-    for (const outcome of ["all", "part", "none"] as const) {
+    for (const outcome of ["all", "part", "none", "unknown"] as const) {
       for (const side of ["buy", "sell"] as const) {
         const v = resultView({ ...summary, outcome }, side, coins);
         expect(copyProblems(v.headline)).toEqual([]);

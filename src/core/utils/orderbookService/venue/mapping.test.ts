@@ -214,7 +214,7 @@ describe("the order as it stands now (api.md §9)", () => {
 
 describe("toBalance", () => {
   it("shows free and reserved in whole tokens", () => {
-    expect(toBalance({ asset: "local:7", free: "100000000", reserved: "1500000" }, VQ)).toEqual({ asset: VQ, free: 100, reserved: 1.5 });
+    expect(toBalance({ asset: "local:7", free: "100000000", reserved: "1500000" }, VQ)).toEqual({ asset: VQ, free: 100, reserved: 1.5, freeText: "100" });
   });
 });
 
@@ -246,7 +246,7 @@ describe("fillSummary", () => {
   });
 
   it("is none when nothing filled and the rest was closed", () => {
-    expect(fillSummary(reply([accepted, { closed: 40, reason: "ioc" }]), terms, "sell").outcome).toBe("none");
+    expect(fillSummary(reply([accepted, { closed: 40, reason: "Remainder" }]), terms, "sell").outcome).toBe("none");
   });
 
   it("is resting when the order went on the book", () => {
@@ -254,12 +254,13 @@ describe("fillSummary", () => {
   });
 
   it("counts only the fills this order took, not another order's", () => {
-    const s = fillSummary(reply([accepted, filled(40, "1"), filled(99, "1"), { closed: 40, reason: "ioc" }]), terms, "sell");
+    const s = fillSummary(reply([accepted, filled(40, "1"), filled(99, "1"), { closed: 40, reason: "Remainder" }]), terms, "sell");
     expect(s.outcome).toBe("part");
     expect(s.base).toBe("0.001");
   });
 
-  it("has no order when nothing was accepted", () => {
-    expect(fillSummary(reply([{ rejected: "InsufficientFunds", seq: 40 }]), terms, "buy")).toMatchObject({ orderId: null, outcome: "none" });
+  it("does not claim nothing happened when the reply does not name the order", () => {
+    // A logged write whose reply carries no accepted effect: what it did is unknown, not "none".
+    expect(fillSummary(reply([filled(40, "1")]), terms, "buy")).toMatchObject({ orderId: null, outcome: "unknown" });
   });
 });

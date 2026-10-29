@@ -29,8 +29,9 @@ export function Trade() {
   const { id = defaultConfig.landingPageMarket } = useParams();
   const { list, loading: marketsLoading } = useMarkets();
   const market = useMemo(() => getCurrentMarket(list, id), [list, id]);
-  // Default to the Simple view - an amount-only buy/sell in front of the Pro terminal.
-  // Both share the SAME useCreateOrder data layer; Simple just hides the precision controls.
+  // Default to the Simple view (docs/UX.md 2.1): spend-first buy and sell. Both views reach the
+  // venue through the same service: Simple sends a capped limit order that fills now or cancels
+  // the rest (useSimpleOrder), the Pro terminal the order the trader sets (useCreateOrder).
   const [mode, setMode] = useState<"simple" | "pro">("simple");
   /*
     Decided once, for BOTH modes. Until 2026-10-02 the market lookup never said

@@ -20,7 +20,9 @@ describe("the checks catch what they exist to catch", () => {
   });
 
   it("jargon, whole words only", () => {
-    expect(copyProblems("Your market order was filled.")).toEqual(['jargon "market order"', 'jargon "filled"']);
+    expect(copyProblems("Your market order was filled.")).toEqual(['jargon "market order"', 'jargon "fill"', 'jargon "filled"']);
+    // Inflected forms are the same word.
+    expect(copyProblems("Signed and deposited.")).toEqual(['jargon "deposit"', 'jargon "sign"']);
     // "sign" inside "design" or "signal" is not the word sign.
     expect(copyProblems("A design signal.")).toEqual([]);
   });

@@ -3,6 +3,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
+import { VenueError } from "@/venue/errors";
+
 import { SimpleTrade } from "./SimpleTrade";
 
 /*
@@ -68,7 +70,7 @@ describe("buying with the Simple view", () => {
     expect(screen.getByRole("button", { name: "Buy PDEX" })).toBeEnabled();
   });
 
-  it("reviews in three lines, sends a capped order that fills now or not at all, and says what happened", async () => {
+  it("reviews in three lines, sends a capped order that fills now or cancels the rest, and says what happened", async () => {
     state.mutateAsync.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all" });
     open();
     await userEvent.type(screen.getByRole("textbox"), "30");
@@ -81,9 +83,10 @@ describe("buying with the Simple view", () => {
 
     await userEvent.click(within(review).getByRole("button", { name: "Buy PDEX" }));
     expect(state.mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ side: "Bid", type: "LIMIT", price: "0.808", amount: 37.1, tif: "ioc" })
+      expect.objectContaining({ side: "Bid", type: "LIMIT", price: "0.808", amount: "37.1", tif: "ioc" })
     );
-    expect(await screen.findByText("You bought 37.1 PDEX for 29.68 USDT.")).toBeInTheDocument();
+    // What the buyer ends up with: 37.1 less the 0.0742 fee.
+    expect(await screen.findByText("You bought 37.0258 PDEX for 29.68 USDT.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -91,22 +94,41 @@ describe("buying with the Simple view", () => {
   });
 
   it("says plainly when it did not work, and keeps the amount to try again", async () => {
-    state.mutateAsync.mockRejectedValue(new Error("New orders are paused."));
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "order_entry_closed", message: "order entry is closed" }));
     open();
     await userEvent.type(screen.getByRole("textbox"), "30");
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Buy PDEX" }));
     expect(await screen.findByText("That did not work. Nothing was bought.")).toBeInTheDocument();
-    expect(screen.getByText("New orders are paused.")).toBeInTheDocument();
+    // In the copy deck's words, never the gateway's sentence.
+    expect(screen.getByText("New orders are paused for a moment. Please try again soon.")).toBeInTheDocument();
+    expect(screen.queryByText("order entry is closed")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByRole("textbox")).toHaveValue("30");
   });
 
-  it("refuses more than you have at the field, naming the most, and keeps the button off", async () => {
+  it("refuses more than you have at the field, naming the most; the button answers instead of opening the review", async () => {
     open();
     await userEvent.type(screen.getByRole("textbox"), "500");
     expect(screen.getByRole("alert")).toHaveTextContent("You can spend up to 120 USDT.");
-    expect(screen.getByRole("button", { name: "Buy PDEX" })).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Buy PDEX" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(button);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("asks for a number when the button is pressed with nothing typed", async () => {
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Type a number, like 25 or 0.5.");
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("says how it read an amount written with a comma", async () => {
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "0,500");
+    expect(screen.getByText("We read this as 0.5.")).toBeInTheDocument();
   });
 
   it("fills the amount from a chip", async () => {

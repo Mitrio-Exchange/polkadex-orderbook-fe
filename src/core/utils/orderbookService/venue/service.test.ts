@@ -527,7 +527,7 @@ describe("writes (api.md §5, §6)", () => {
               taker_fee: "6000000",
             },
           },
-          { closed: 31, reason: "ioc" },
+          { closed: 31, reason: "Remainder" },
         ],
       },
     ];

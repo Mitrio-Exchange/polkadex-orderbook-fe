@@ -87,6 +87,8 @@ export type Balance = {
   asset: Asset;
   free: number;
   reserved: number;
+  /** `free` as exact decimal text, when the source gave it exactly; for amounts the user may spend. */
+  freeText?: string;
 };
 export type TransactionType = "DEPOSIT" | "WITHDRAW";
 // A venue withdrawal's status leads with its state and says why after a colon, in the record's

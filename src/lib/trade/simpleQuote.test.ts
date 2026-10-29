@@ -51,8 +51,38 @@ describe("buying with an amount to spend", () => {
     expect(q({ amount: "500" })).toEqual({ kind: "over-balance", max: "120" });
   });
 
-  it("names the smallest buy when the amount is under the market's minimum", () => {
-    expect(q({ amount: "2" })).toEqual({ kind: "below-min", min: "5" });
+  it("names the smallest buy that will actually go through, not just the market's minimum", () => {
+    // 5 USDT at the guard price 0.808 is 6.188 PDEX: the smallest whole-lot order is 6.2 PDEX = 5.0096 USDT.
+    expect(q({ amount: "2" })).toEqual({ kind: "below-min", min: "5.0096" });
+    // Typing exactly the minimum is still under it once sized at the guard price; it must not loop.
+    expect(q({ amount: "5" })).toEqual({ kind: "below-min", min: "5.0096" });
+    expect(q({ amount: "5.0096" }).kind).toBe("ok");
+  });
+
+  it("says the book is too thin, not that the amount is too small, when only crumbs are on offer", () => {
+    const thin = { ...book, asks: [["0.8000", "0.5"]] };
+    expect(q({ amount: "100", book: thin })).toEqual({ kind: "too-thin" });
+  });
+
+  it("keeps the order on the tick and inside the guard when the tick is wider than 1%", () => {
+    // A price step of 0.05 on a 0.80 price: the guard floors back to the best ask itself.
+    const r = q({ amount: "30", market: { ...market, tick: "0.05" } });
+    if (r.kind !== "ok") throw new Error(r.kind);
+    expect(r.limitPrice).toBe("0.8");
+  });
+
+  it("Max with the whole balance never asks for more than the balance", () => {
+    const deep = { ...book, asks: [["0.8000", "1000"]] };
+    const r = q({ amount: "120", book: deep });
+    if (r.kind !== "ok") throw new Error(r.kind);
+    expect(Number(r.payMax)).toBeLessThanOrEqual(120);
+  });
+
+  it("works with a size step that is not a power of ten", () => {
+    const r = q({ amount: "30", market: { ...market, lot: "0.25" } });
+    if (r.kind !== "ok") throw new Error(r.kind);
+    // 30 / 0.808 = 37.12..., down to a multiple of 0.25.
+    expect(r.qty).toBe("37");
   });
 
   it("says nobody is selling when the ask side is empty", () => {
@@ -114,6 +144,10 @@ describe("selling an amount of the coin", () => {
   it("names the smallest sale by value", () => {
     // 5 USDT at the guard price 0.7821 is 6.39... PDEX, up to the lot.
     expect(s({ amount: "6" })).toEqual({ kind: "below-min", min: "6.4" });
+  });
+
+  it("says the book is too thin when the bids inside the guard are below the smallest sale", () => {
+    expect(s({ amount: "30", book: { ...book, bids: [["0.7900", "2"]] } })).toEqual({ kind: "too-thin" });
   });
 });
 

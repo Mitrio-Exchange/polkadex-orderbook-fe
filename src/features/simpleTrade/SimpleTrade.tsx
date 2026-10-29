@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { failureOf } from "@orderbook/core/utils/orderbookService/venue/service";
 import type { Market } from "@orderbook/core/utils/orderbookService";
 import type { FillSummary } from "@orderbook/core/utils/orderbookService/venue/mapping";
 
@@ -16,22 +17,28 @@ import { normaliseTypedAmount } from "@/lib/amount/typedAmount";
 import { amountForShare, simpleQuote, type Quote } from "@/lib/trade/simpleQuote";
 import { amountText } from "@/lib/trade/display";
 import { displayPlaces } from "@/config/display";
+import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
 import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
 import { WALLET } from "@/lib/routes/wallet";
 
 import { actionLabel, fieldLine, resultView, reviewLines, type Coins } from "./messages";
 
-/** docs/PRODUCT.md decision D4: the Simple view's price guard, 1%. */
-export const GUARD_BPS = 100;
 const CHIPS = [25, 50, 75, 100] as const;
 
 type Side = "buy" | "sell";
-type Stage = { at: "form" } | { at: "review"; quote: Extract<Quote, { kind: "ok" }> } | { at: "sending" } | { at: "result"; result: FillSummary | { error: string } };
+type Failure = { kind: string; message: string };
+type Stage =
+  | { at: "form" }
+  | { at: "review"; quote: Extract<Quote, { kind: "ok" }> }
+  | { at: "sending" }
+  | { at: "result"; result: FillSummary | { error: Failure } };
 
 /** A balance the app has read, as exact text; null when it is not known (P5: never a fake zero). */
-const freeText = (balances: { asset: { id: string }; free: number }[], assetId: string | undefined): string | null => {
+const freeText = (balances: { asset: { id: string }; free: number; freeText?: string }[], assetId: string | undefined): string | null => {
   const b = balances.find((x) => x.asset?.id === assetId);
-  return b && Number.isFinite(b.free) ? numberText(b.free) : null;
+  if (!b || !Number.isFinite(b.free)) return null;
+  // Exact text from the venue where there is one: a float can round a balance up past what it holds.
+  return b.freeText ?? numberText(b.free);
 };
 
 /**
@@ -52,6 +59,9 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
   const [side, setSide] = useState<Side>("buy");
   const [typed, setTyped] = useState("");
   const [stage, setStage] = useState<Stage>({ at: "form" });
+  // Set when the main button is pressed with nothing sendable, so the field says why (UX learnings 5.6).
+  const [tried, setTried] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
 
   const coins: Coins = {
     base: market?.baseAsset?.ticker ?? "",
@@ -83,8 +93,21 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
     });
   }, [market, amount, side, available, book]);
 
-  const line = fieldLine(quote, side, coins);
+  const line =
+    fieldLine(quote, side, coins) ?? (tried && quote.kind === "empty" ? { text: T.typeANumber, blocks: true } : null);
   const ready = quote.kind === "ok" && !line?.blocks;
+  // People write amounts their own way; when we had to read separators, say how we read it.
+  const readBack = amount && /[,\s]/.test(typed) ? T.readAs(amountText(amount, payPlaces, "nearest")) : null;
+
+  const press = () => {
+    if (ready && quote.kind === "ok") {
+      setStage({ at: "review", quote });
+      return;
+    }
+    // The button stays pressable and answers with the reason, at the field (UX learnings 5.6).
+    setTried(true);
+    field.current?.focus();
+  };
 
   const send = useSimpleOrder();
 
@@ -98,17 +121,18 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
           side: side === "buy" ? "Bid" : "Ask",
           type: "LIMIT",
           price: q.limitPrice,
-          amount: Number(q.qty),
+          amount: q.qty,
           tif: "ioc",
         });
         setStage({ at: "result", result });
       } catch (e) {
-        setStage({ at: "result", result: { error: e instanceof Error ? e.message : "" } });
+        setStage({ at: "result", result: { error: failureOf(e) } });
       }
     });
 
   const finish = (again: boolean) => {
     setStage({ at: "form" });
+    setTried(false);
     if (!again) setTyped("");
   };
 
@@ -152,10 +176,14 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
             <span className="text-xs text-muted">{side === "buy" ? T.youPay : T.youSell}</span>
             <span className="flex items-center gap-2">
               <input
+                ref={field}
                 inputMode="decimal"
                 autoComplete="off"
                 value={typed}
-                onChange={(e) => setTyped(e.target.value)}
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                  setTried(false);
+                }}
                 placeholder="0"
                 aria-invalid={Boolean(line?.blocks)}
                 aria-describedby="simple-amount-line"
@@ -190,9 +218,14 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
           </div>
         </section>
 
-        <p id="simple-amount-line" role={line?.blocks ? "alert" : undefined} className={cn("text-sm min-h-[1.25rem]", line?.blocks ? "text-down" : "text-muted")}>
-          {line?.text ?? ""}
-        </p>
+        <div id="simple-amount-line" className="text-sm min-h-[1.25rem] flex flex-col gap-1">
+          {readBack && <span className="text-muted">{readBack}</span>}
+          {line && (
+            <span role={line.blocks ? "alert" : undefined} className={line.blocks ? "text-down" : "text-muted"}>
+              {line.text}
+            </span>
+          )}
+        </div>
 
         <div className="text-xs text-muted flex flex-col gap-1">
           {quote.kind === "ok" &&
@@ -218,8 +251,9 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
             full
             size="lg"
             variant={side === "buy" ? "success" : "danger"}
-            disabled={!ready}
-            onClick={() => quote.kind === "ok" && setStage({ at: "review", quote })}
+            aria-disabled={!ready}
+            className={cn(!ready && "opacity-60")}
+            onClick={press}
           >
             {quote.kind === "ok" ? actionLabel(quote, side, coins) : side === "buy" ? T.buyButton(coins.base) : T.sellButton(coins.base)}
           </Button>
@@ -240,7 +274,15 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
       <Sheet
         open={stage.at !== "form"}
         onClose={stage.at === "sending" ? undefined : () => finish(stage.at === "review")}
-        label={stage.at === "review" ? reviewLines(stage.quote, side, coins).title : stage.at === "result" ? resultView(stage.result, side, coins).headline : T.buying(coins.base)}
+        label={
+          stage.at === "review"
+            ? reviewLines(stage.quote, side, coins).title
+            : stage.at === "result"
+              ? resultView(stage.result, side, coins).headline
+              : side === "buy"
+                ? T.buying(coins.base)
+                : T.selling(coins.base)
+        }
       >
         {stage.at === "review" && <Review quote={stage.quote} side={side} coins={coins} onConfirm={() => confirm(stage.quote)} onBack={() => finish(true)} />}
         {stage.at === "sending" && (
@@ -252,7 +294,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
         {stage.at === "result" && <Result result={stage.result} side={side} coins={coins} onDone={() => finish(false)} onAgain={() => finish(true)} />}
       </Sheet>
 
-      <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose="place this order" onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
+      <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose={T.unlockPurpose} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
     </div>
   );
 }
@@ -309,7 +351,7 @@ function Result({
   onDone,
   onAgain,
 }: {
-  result: FillSummary | { error: string };
+  result: FillSummary | { error: Failure };
   side: Side;
   coins: Coins;
   onDone: () => void;

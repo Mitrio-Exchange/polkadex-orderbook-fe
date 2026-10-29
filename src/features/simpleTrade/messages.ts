@@ -6,6 +6,7 @@
  */
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { amountText } from "@/lib/trade/display";
+import BigNumber from "bignumber.js";
 import type { Quote } from "@/lib/trade/simpleQuote";
 import type { FillSummary } from "@orderbook/core/utils/orderbookService/venue/mapping";
 
@@ -26,6 +27,8 @@ export const fieldLine = (q: Quote, side: "buy" | "sell", c: Coins): FieldLine =
       return { text: T.gettingPrices, blocks: true };
     case "no-liquidity":
       return { text: side === "buy" ? T.nobodySelling(c.base) : T.nobodyBuying(c.base), blocks: true };
+    case "too-thin":
+      return { text: side === "buy" ? T.tooThinBuy(c.base) : T.tooThinSell(c.base), blocks: true };
     case "over-balance": {
       const max = amountText(q.max, payPlaces, "down");
       return { text: side === "buy" ? T.spendUpTo(max, payCoin) : T.sellUpTo(max, payCoin), blocks: true };
@@ -77,12 +80,67 @@ export const reviewLines = (q: Extract<Quote, { kind: "ok" }>, side: "buy" | "se
 
 export type ResultView = { tone: "good" | "warn" | "bad"; headline: string; detail: string | null };
 
-export const resultView = (r: FillSummary | { error: string }, side: "buy" | "sell", c: Coins): ResultView => {
-  if ("error" in r) {
-    return { tone: "bad", headline: side === "buy" ? T.failedBuy : T.failedSell, detail: r.error || null };
+/** Why a venue call failed, in the copy deck's words; the venue's own sentence is never shown. */
+export const plainReason = (f: { kind: string; message: string }): string => {
+  const W = T.why;
+  switch (f.kind) {
+    case "order_entry_closed":
+    case "entry_budget_reached":
+    case "log_failed":
+    case "unavailable":
+    case "awaiting_recovery":
+      return W.paused;
+    case "venue_stopped":
+      return W.stopped;
+    case "bad_nonce":
+    case "conflict":
+      return W.busy;
+    case "too_many_open_orders":
+      return W.tooMany;
+    case "out_of_scope_market":
+    case "order_notional_exceeded":
+    case "scope_expired":
+      return W.deviceLimit;
+    case "not_registered":
+    case "proxy_not_registered":
+    case "unregistered_proxy":
+    case "wrong_account":
+    case "bad_signature":
+    case "missing_token":
+    case "bad_token":
+    case "unauthorized":
+    case "forbidden":
+      return W.needDevice;
+    case "locked":
+      return W.unlock;
+    case "rate_limited":
+      return W.slowDown;
+    case "network":
+    case "server":
+    case "malformed":
+      return W.noAnswer;
+    case "rejected":
+      // The core's reason arrives as rejectionText's sentence (src/venue/errors.ts REJECTIONS).
+      if (/does not cover/.test(f.message)) return W.stillUpdating;
+      if (/below this market's minimum/.test(f.message)) return W.tooSmall;
+      if (/not trading|halted|does not list/.test(f.message)) return W.marketClosed;
+      if (/trading key/.test(f.message)) return W.deviceLimit;
+      return W.other;
+    default:
+      return W.other;
   }
-  const base = amountText(r.base, c.basePlaces, "nearest");
-  const quote = amountText(r.quote, c.quotePlaces, "nearest");
+};
+
+export const resultView = (r: FillSummary | { error: { kind: string; message: string } }, side: "buy" | "sell", c: Coins): ResultView => {
+  if ("error" in r) {
+    return { tone: "bad", headline: side === "buy" ? T.failedBuy : T.failedSell, detail: plainReason(r.error) };
+  }
+  if (r.outcome === "unknown") return { tone: "warn", headline: T.unknownResult, detail: null };
+  // What the user ends up with is after the fee, which comes out of what they received.
+  const baseNet = r.feeIn === "base" ? new BigNumber(r.base).minus(r.fee).toFixed() : r.base;
+  const quoteNet = r.feeIn === "quote" ? new BigNumber(r.quote).minus(r.fee).toFixed() : r.quote;
+  const base = amountText(side === "buy" ? baseNet : r.base, c.basePlaces, side === "buy" ? "down" : "nearest");
+  const quote = amountText(side === "buy" ? r.quote : quoteNet, c.quotePlaces, side === "buy" ? "nearest" : "down");
   if (r.outcome === "none") {
     return { tone: "warn", headline: side === "buy" ? T.noneBought(c.quote) : T.noneSold(c.base), detail: null };
   }

@@ -73,7 +73,8 @@ export type OrderArgs = {
   side: OrderSide;
   type: OrderType;
   price: string;
-  amount: number;
+  /** Base quantity: exact text where the caller has it (no float round trip), or a number. */
+  amount: number | string;
   /** A limit order's time in force (api.md section 5.1); good until cancelled when absent. */
   tif?: "gtc" | "ioc" | "fok";
   /** A limit order that may only rest, never take. */
@@ -102,7 +103,7 @@ const refuse = (message: string): never => {
 // api.md §5.1: a quantity of whole lots in base units, and a price per lot of whole ticks, checked
 // before anything is signed so a nonce is not spent on an order the core would reject.
 export const orderFields = (o: OrderArgs, terms: Terms) => {
-  const text = numberText(o.amount);
+  const text = typeof o.amount === "string" ? o.amount.trim() : numberText(o.amount);
   const qty = text === null ? null : textUnits(text, terms.baseDecimals);
   if (qty === 0n) refuse(rejectionText("ZeroQty"));
   if (qty === null || qty % terms.lot !== 0n) {
@@ -624,3 +625,8 @@ export const venueService = (): VenueService => {
   instance = createVenueService({ config: venueConfig.config });
   return instance;
 };
+
+// What kind of failure a venue call ended in, for screens that word it themselves (src/copy): the
+// gateway's reason name, or for a logged rejection the core's sentence (rejectionText), never shown raw.
+export const failureOf = (e: unknown): { kind: string; message: string } =>
+  e instanceof VenueError ? { kind: e.kind, message: e.message } : { kind: "unknown", message: "" };

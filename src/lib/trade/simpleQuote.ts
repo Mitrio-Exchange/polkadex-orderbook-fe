@@ -12,6 +12,12 @@
  * balance (venue api guide section 6). A capped IOC limit order never pays more
  * than its price times its quantity, so the amount on the button is a real cap.
  *
+ * THE SMALLEST ORDER
+ * A market's min_notional is checked against price x quantity. At the guard
+ * price that means a smallest quantity of ceil(min / guard price) lots, so the
+ * smallest buy is that quantity times the guard price, a little over the
+ * minimum, and that is the number the screen names.
+ *
  * THE PROMISE (docs/PRODUCT.md P4)
  * A buy never spends more than the amount typed. So the quantity is sized at the
  * GUARD price, not the current best: quantity x guard price <= spend. At current
@@ -60,6 +66,8 @@ export type Quote =
   | { kind: "invalid" }
   | { kind: "loading" }
   | { kind: "no-liquidity" }
+  /** Some on offer inside the guard, but less than the market's smallest order. */
+  | { kind: "too-thin" }
   | { kind: "over-balance"; max: string }
   | { kind: "below-min"; min: string }
   | { kind: "below-lot"; lot: string }
@@ -151,12 +159,13 @@ export const simpleQuote = (input: QuoteInput): Quote => {
     const depth = inside.reduce((sum, l) => sum.plus(l.size), new BN(0));
     if (floorTo(depth, lot).isZero()) return { kind: "no-liquidity" };
 
+    // The smallest order the market takes, in lots at the guard price (min_notional is price x qty).
+    const minQty = BigNumber.max(lot, ceilTo(minNotional.div(limit), lot));
     const bySpend = floorTo(amount.div(limit), lot);
-    // Not enough for one lot at the guard price: the smallest spend that is.
-    if (bySpend.isZero()) return { kind: "below-min", min: BigNumber.max(lot.times(limit), minNotional).toFixed() };
+    if (bySpend.lt(minQty)) return { kind: "below-min", min: minQty.times(limit).toFixed() };
     const qty = BigNumber.min(bySpend, floorTo(depth, lot));
+    if (qty.lt(minQty)) return { kind: "too-thin" };
     const payMax = qty.times(limit);
-    if (payMax.lt(minNotional)) return { kind: "below-min", min: minNotional.toFixed() };
 
     const pay = walk(inside, qty);
     const fee = feeOf(qty, market.takerFeeBps);
@@ -186,10 +195,10 @@ export const simpleQuote = (input: QuoteInput): Quote => {
   const depth = floorTo(inside.reduce((sum, l) => sum.plus(l.size), new BN(0)), lot);
   if (depth.isZero()) return { kind: "no-liquidity" };
 
+  const minQty = BigNumber.max(lot, ceilTo(minNotional.div(limit), lot));
+  if (wanted.lt(minQty)) return { kind: "below-min", min: minQty.toFixed() };
   const qty = BigNumber.min(wanted, depth);
-  if (qty.times(limit).lt(minNotional)) {
-    return { kind: "below-min", min: ceilTo(minNotional.div(limit), lot).toFixed() };
-  }
+  if (qty.lt(minQty)) return { kind: "too-thin" };
   const gross = walk(inside, qty);
   const fee = feeOf(gross, market.takerFeeBps);
   return {
@@ -208,10 +217,11 @@ export const simpleQuote = (input: QuoteInput): Quote => {
 
 /**
  * The amount for a quick-pick chip: a share of what the user has, cut (never
- * rounded up) to the coin's decimals. 100 is Max: the whole balance, because
- * the fee comes out of what the user receives, not what they pay.
+ * rounded up) to the places shown. 100 is Max: the whole balance as shown,
+ * because the fee comes out of what the user receives, not what they pay.
  */
 export const amountForShare = (available: string | null, percent: number, decimals: number): string | null => {
+  // Cut to the places the screen shows, so Max can leave a crumb below the last shown place.
   const a = valid(available);
   if (!a || percent <= 0) return null;
   const share = percent >= 100 ? a : a.times(percent).div(100);

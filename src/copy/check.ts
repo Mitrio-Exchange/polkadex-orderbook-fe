@@ -22,13 +22,17 @@ export const MAX_AVERAGE_SYLLABLES = 1.5;
 
 /** Words the Simple view never shows. docs/UX.md 6.1 says what to say instead. */
 export const JARGON = [
-  "market order", "limit order", "taker", "maker", "gtc", "ioc", "open order", "resting",
-  "unfilled", "filled", "executed", "settled", "partially", "deposit", "deposits", "withdraw",
-  "withdrawal", "withdrawals", "claim", "payout", "extension", "signer", "sign", "signature",
-  "approve", "extrinsic", "proxy", "trading account", "session", "main account",
-  "funding account", "slippage", "tolerance", "bps", "ledger", "block", "blocks", "finality",
-  "snapshot", "nonce", "liquidity", "order book", "spread", "depth",
+  "market order", "limit order", "taker", "maker", "taker fee", "maker fee", "gtc", "ioc",
+  "post-only", "open order", "resting", "unfilled", "fill", "filled", "executed", "execute",
+  "settle", "partially", "deposit", "withdraw", "withdrawal", "claim", "payout", "credit",
+  "extension", "signer", "sign", "signature", "approve", "extrinsic", "proxy", "account",
+  "trading account", "session", "main account", "funding account", "slippage", "tolerance",
+  "bps", "ledger", "block", "finality", "snapshot", "nonce", "liquidity", "order book",
+  "spread", "depth", "venue",
 ];
+
+/** Endings a jargon word may carry and still be the same word: "signed", "deposits", "claiming". */
+const INFLECTIONS = "(?:s|es|ed|d|ing|er|ers|ment|ments)?";
 
 /** Promises only the venue can make, and only in some states (P9). */
 export const PROMISES = ["safe", "safely", "guaranteed", "guarantee", "instant", "instantly", "free", "risk-free", "no fees", "refundable"];
@@ -57,8 +61,8 @@ const words = (sentence: string): string[] =>
 
 const countable = (w: string) => !TICKER.test(w) && !NUMBER.test(w);
 
-const contains = (text: string, phrase: string) =>
-  new RegExp(`(^|[^a-z])${phrase.replace(/[-]/g, "\\-")}([^a-z]|$)`, "i").test(text);
+const contains = (text: string, phrase: string, inflected = false) =>
+  new RegExp(`(^|[^a-z])${phrase.replace(/[-]/g, "\\-")}${inflected ? INFLECTIONS : ""}([^a-z]|$)`, "i").test(text);
 
 /** Every problem with one user-facing string, as a sentence for the test report. Empty means it passes. */
 export const copyProblems = (text: string): string[] => {
@@ -76,7 +80,7 @@ export const copyProblems = (text: string): string[] => {
     const average = counted.reduce((sum, w) => sum + syllables(w), 0) / counted.length;
     if (average > MAX_AVERAGE_SYLLABLES) problems.push(`hard to read: ${average.toFixed(2)} syllables a word`);
   }
-  for (const j of JARGON) if (contains(text, j)) problems.push(`jargon "${j}"`);
+  for (const j of JARGON) if (contains(text, j, true)) problems.push(`jargon "${j}"`);
   for (const p of PROMISES) if (contains(text, p)) problems.push(`promise "${p}"`);
   return problems;
 };
@@ -86,8 +90,9 @@ export const copyProblems = (text: string): string[] => {
  * values so the sentences around the placeholders are checked too.
  */
 export const allStrings = (copy: Record<string, unknown>, sample = ["12.3", "PDEX", "99.80", "USDT"]): string[] =>
-  Object.values(copy).flatMap((v) => {
+  Object.values(copy).flatMap((v): string[] => {
     if (typeof v === "string") return [v];
     if (typeof v === "function") return [String((v as (...a: string[]) => string)(...sample))];
+    if (v && typeof v === "object") return allStrings(v as Record<string, unknown>, sample);
     return [];
   });

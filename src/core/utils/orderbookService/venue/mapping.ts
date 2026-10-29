@@ -194,6 +194,7 @@ export const toBalance = (b: WireBalance, asset: Asset): Balance => ({
   asset,
   free: Number(unitsText(b.free, asset.decimal)),
   reserved: Number(unitsText(b.reserved, asset.decimal)),
+  freeText: unitsText(b.free, asset.decimal),
 });
 
 // What an order did at the moment it was placed, from the write's own reply (api.md section 5.1):
@@ -208,8 +209,12 @@ export type FillSummary = {
   /** The placer's fee, in the coin they received, whole tokens. */
   fee: string;
   feeIn: "base" | "quote";
-  /** all: filled in full; part: some filled, the rest did not; none: nothing filled; resting: on the book. */
-  outcome: "all" | "part" | "none" | "resting";
+  /**
+   * all: filled in full; part: some filled, the rest did not; none: nothing filled; resting: on the
+   * book; unknown: logged, but the reply did not say which order it was, so what it did is not known
+   * (never shown as "nothing happened", P5).
+   */
+  outcome: "all" | "part" | "none" | "resting" | "unknown";
 };
 
 export const fillSummary = (reply: WriteReply, t: Terms, side: "buy" | "sell"): FillSummary => {
@@ -237,7 +242,9 @@ export const fillSummary = (reply: WriteReply, t: Terms, side: "buy" | "sell"): 
     quote += BigInt(f.quote_amount);
     fee += BigInt(f.taker_fee);
   }
-  const outcome: FillSummary["outcome"] = resting
+  const outcome: FillSummary["outcome"] = orderId === null
+    ? "unknown"
+    : resting
     ? "resting"
     : lots === 0n
       ? "none"
