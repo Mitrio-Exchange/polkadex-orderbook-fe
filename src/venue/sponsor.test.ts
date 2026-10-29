@@ -8,11 +8,11 @@ import { cryptoWaitReady, sr25519Verify } from "@polkadot/util-crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { DOMAIN, accountBytes, encodeRegistration, signingMessage, toBinding, type ScopeInput } from "./codec";
-import { VenueError } from "./errors";
+import { VenueError, type VenueErrorKind } from "./errors";
 import V from "./fixtures/registration-vectors.json";
 import { createVenueRest } from "./rest";
 import { keyFromPair, signRegistration, walletKey } from "./signer";
-import { SPONSOR_MISSING, SPONSOR_OFF, registerWithSponsor } from "./sponsor";
+import { SPONSOR_MISSING, SPONSOR_OFF, SPONSOR_REFUSALS, registerWithSponsor } from "./sponsor";
 
 // The API guide's worked example (section 4.12): the fixture's chain, venue 0, //Bob authorising
 // the unscoped key //Bob//proxy until block 1,000.
@@ -211,5 +211,47 @@ describe("registerWithSponsor, behind VENUE_SPONSORED_REGISTRATION", () => {
     const odd = gateway(200, ["submitted"]);
     const refused = registerWithSponsor({ rest: odd.rest, binding: FIXTURE, enabled: true }, keyFromPair(bob), REQUEST);
     await expect(refused).rejects.toMatchObject({ kind: "malformed" });
+  });
+});
+
+describe("the sponsor endpoint's refusals (ruling 81)", () => {
+  // The contract's statuses and names, and the kind each keeps; the sentences are the endpoint's own.
+  const REFUSED: [number, keyof typeof SPONSOR_REFUSALS, VenueErrorKind][] = [
+    [400, "bad_request", "bad_request"],
+    [400, "bad_signature", "bad_signature"],
+    [400, "expired", "bad_request"],
+    [400, "expiry_too_far", "bad_request"],
+    [403, "below_sponsor_minimum", "forbidden"],
+    [409, "proxy_registered", "conflict"],
+    [409, "authorisation_used", "conflict"],
+    [429, "rate_limited", "rate_limited"],
+    [503, "sponsor_unavailable", "unavailable"],
+  ];
+
+  it.each(REFUSED)("%i %s is said in words, keeping its status, its name and a kind", async (status, reason, kind) => {
+    const { rest } = gateway(status, { error: "a sentence of the endpoint's own", reason });
+    const refused = registerWithSponsor({ rest, binding: FIXTURE, enabled: true }, keyFromPair(bob), REQUEST);
+    const endpoint = "POST /v1/sponsor/register";
+    await expect(refused).rejects.toMatchObject({ kind, status, reason, endpoint, message: SPONSOR_REFUSALS[reason] });
+  });
+
+  it("has words for each refusal of the contract and no other, none naming an internal term", () => {
+    expect(Object.keys(SPONSOR_REFUSALS).sort()).toEqual(REFUSED.map(([, reason]) => reason).sort());
+    for (const words of Object.values(SPONSOR_REFUSALS)) expect(words).toMatch(/^[A-Z][^_]*\.$/);
+  });
+
+  it("is SPONSOR_MISSING on a 404 with no body, as a venue that offers no sponsorship answers", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    fetch.mockResolvedValue(new Response(null, { status: 404 }));
+    const rest = createVenueRest({ baseUrl: BASE, fetch });
+    const refused = registerWithSponsor({ rest, binding: FIXTURE, enabled: true }, keyFromPair(bob), REQUEST);
+    await expect(refused).rejects.toMatchObject({ kind: "not_found", status: 404, message: SPONSOR_MISSING });
+  });
+
+  it("keeps the gateway's sentence for a name the contract does not list", async () => {
+    const message = "the body may be at most 16384 bytes";
+    const { rest } = gateway(413, { error: message, reason: "too_large" });
+    const refused = registerWithSponsor({ rest, binding: FIXTURE, enabled: true }, keyFromPair(bob), REQUEST);
+    await expect(refused).rejects.toMatchObject({ kind: "too_large", status: 413, reason: "too_large", message });
   });
 });
