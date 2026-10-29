@@ -24,8 +24,8 @@ fails the build if a brand literal or a stale logo appears anywhere else.
 **Where this came from.** The repo carries the full history of `mitrio-exchange-fe`: the
 Mitrio build, the venue team's reference build (`venue/data-layer`, which replaced the old
 `@orderbook/core` data layer with the venue service), and their newest API layer
-(`venue/api-v0.6.14`). Older docs under `docs/` still say Mitrio; the product is now
-Polkadex Orderbook.
+(`venue/api-v0.6.14`). The plan of record is in `docs/` (start at `docs/README.md`);
+the Mitrio-era documents are in `docs/archive/mitrio/`.
 
 ---
 

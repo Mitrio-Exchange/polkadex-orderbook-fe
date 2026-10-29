@@ -1,0 +1,175 @@
+# The indexer the app reads
+
+The app reads history (trades, deposits, withdrawals) from a SubQuery indexer
+over the Polkadex chain, at `INDEXER_URL`. This document is the contract: the
+entities and queries the app sends, so whoever runs the indexer (mainnet is
+live; the testnet one is to be set up) knows exactly what to serve.
+
+The indexer is a cache of the chain. It must be possible to drop its database and
+rebuild it from the chain alone. Nothing in it may come from anywhere else.
+
+---
+
+## 1. Source events
+
+The mainnet indexer that is live today (`orderbook-addons/subquery-indexer`)
+indexes the retired `ocex` pallet. It gives the new app nothing until it has
+handlers for the venue settlement pallet, and the venue pallet is not on
+mainnet yet (open question Q2). The testnet indexer is the first one that
+matters.
+
+From the venue settlement pallet (`VENUE_PALLET`, `VenueSettlement` on the
+testnet). The September specification is the only written list here and the
+pallet has grown since (disputes, revoked snapshots, device limits, deposits on
+someone else's behalf, claims to another account, governance snapshots), so the
+handler author works from the current pallet's event list, not this table:
+
+| Event (current pallet name to confirm) | Becomes |
+|---|---|
+| account registered | `VenueAccount` |
+| device key added, removed, limits set | `VenueDevice` |
+| deposited (including deposits for another account and bridge arrivals, which have no extrinsic hash of their own) | `VenueDeposit` |
+| withdrawal claimed (to self or to another account) | `VenueWithdrawal` |
+| market configured | `VenueMarket` |
+| snapshot accepted, governance snapshot accepted, snapshot revoked | `VenueSnapshot` |
+| dispute opened, resolved | `VenueDispute` |
+| halted, resumed | `VenueStatus` |
+| fills (decision D1: option B from the archive, or option A call data) | `VenueTrade` |
+
+A snapshot event does not carry the summary's fields: the handler reads
+`Snapshots(id)` (or the call's arguments) for `last_block` and
+`order_log_hash`.
+
+Only finalised blocks: `unfinalizedBlocks: false` in the project, so a reorg
+never shows a deposit that did not happen.
+
+Accounts are stored as hex public keys, not addresses. The gateway writes
+addresses with the generic prefix (42) and Polkadex renders them with its own
+(88); a text match between the two fails. The app sends the hex key.
+
+The existing transfer, asset and staking handlers can stay.
+
+---
+
+## 2. Entities (schema.graphql)
+
+Amounts are strings of the chain's integer units. Prices are the venue's raw
+price (quote smallest units per lot) and quantities are lots; the app applies
+the market's terms. Ids are stable so a re-index produces the same rows.
+
+```graphql
+type VenueTrade @entity {
+  id: ID!                    # "<seq>:<makerOrder>:<takerOrder>", the app's trade id
+  seq: BigInt! @index        # order log position of the taker entry
+  fill: Int!                 # position of this fill within that entry
+  snapshotId: BigInt! @index
+  blockNumber: BigInt! @index   # where it became visible on chain
+  tsMs: BigInt! @index       # when it traded (the order log's time)
+  market: String! @index     # the venue's market id text, e.g. "native_local:7"
+  price: String!
+  lots: String!
+  quoteAmount: String!
+  makerSide: String!         # "buy" | "sell"
+  maker: String! @index      # hex public key
+  makerOrder: BigInt!
+  makerFee: String!          # in the asset the maker received
+  taker: String! @index
+  takerOrder: BigInt!
+  takerFee: String!          # in the asset the taker received
+}
+
+type VenueDeposit @entity {
+  id: ID!                    # "<blockNumber>-<eventIndex>"
+  blockNumber: BigInt! @index
+  timestamp: Date! @index
+  extrinsicHash: String      # empty for bridge arrivals
+  account: String! @index    # hex public key
+  asset: String! @index      # "native" or "local:<id>", as the gateway writes it
+  amount: String!
+}
+
+type VenueWithdrawal @entity {
+  id: ID!                    # "<snapshotId>-<index>"
+  snapshotId: BigInt! @index
+  index: Int!
+  blockNumber: BigInt! @index   # where it was claimed
+  timestamp: Date! @index
+  extrinsicHash: String
+  account: String! @index       # whose withdrawal it was
+  recipient: String!            # where it went
+  asset: String! @index
+  amount: String!
+}
+
+type VenueMarket @entity {
+  id: ID!                    # the venue's market id text
+  base: String!
+  quote: String!
+  blockNumber: BigInt!
+}
+
+type VenueSnapshot @entity {
+  id: ID!                    # snapshot id
+  blockNumber: BigInt! @index
+  timestamp: Date! @index
+  lastBlock: BigInt!
+  orderLogHash: String!
+  withdrawalCount: Int!
+  revoked: Boolean!
+}
+```
+
+Withdrawal requests and their returns to the balance happen off chain, so the
+indexer cannot show them; the app shows in-flight withdrawals from the gateway.
+
+---
+
+## 3. Queries the app sends
+
+Trades page by log position with GraphQL cursors, because one snapshot's fills
+share a block and a block cursor would skip rows. Transfers page by block,
+which is safe because each event has its own index.
+
+**My trades** (both sides of the book):
+
+```graphql
+query MyTrades($account: String!, $after: Cursor, $first: Int!) {
+  venueTrades(
+    first: $first
+    after: $after
+    orderBy: [SEQ_ASC, FILL_ASC]
+    filter: { or: [{ maker: { equalTo: $account } }, { taker: { equalTo: $account } }] }
+  ) {
+    nodes { id seq fill snapshotId blockNumber tsMs market price lots quoteAmount
+            makerSide maker makerOrder makerFee taker takerOrder takerFee }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+```
+
+**My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
+ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.
+
+**A market's trades for candles:** `venueTrades` filtered by `market` and
+`tsMs: { greaterThanOrEqualTo: $fromMs }`, ordered by `[SEQ_ASC, FILL_ASC]`.
+
+**Health:** `_metadata { lastProcessedHeight targetHeight }`, which the app uses
+to say "History is up to date" or "History is catching up".
+
+The query service is public and has no rate limit of its own; put it behind the
+same proxy limits as the gateway.
+
+---
+
+## 4. Standing one up for the testnet
+
+1. On the testnet host, beside the node (`ws://127.0.0.1:9944`).
+2. Add the venue handlers to `orderbook-addons/subquery-indexer` (or a new
+   project beside it), with the chain's genesis hash and the block the venue
+   pallet was added as the start block.
+3. Serve the query service over HTTPS with CORS open to the app's origin (or
+   any origin, as the gateway does).
+4. Put the URL in the app's `.env` as `INDEXER_URL`.
+
+Until there is a testnet indexer, leave `INDEXER_URL` empty. History then shows
+the gateway's recent window and says so.

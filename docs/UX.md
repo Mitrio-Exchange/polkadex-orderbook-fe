@@ -1,0 +1,325 @@
+# Polkadex Orderbook: UX
+
+How the app looks, moves and talks. Read `PRODUCT.md` first: the principles
+(P1 to P12) and the parity matrix are the measure for everything here.
+
+This builds on the Mitrio UX v2 brief (`archive/mitrio/`), updated with the
+venue team's answers of 27 October 2026: verifiers claim withdrawals for the
+user, the treasury sponsors setup, fees can be paid in the deposited asset, and
+the venue publishes exit proofs. Those answers remove most of the waiting and
+most of the wallet confirmations the v2 brief had to design around.
+
+---
+
+## 1. Navigation
+
+One list of destinations drives both the desktop top bar and the mobile tab bar.
+
+| Destination | What it is |
+|---|---|
+| **Home** | Prices, a "Buy" card, and, when connected, what you own and anything on its way |
+| **Markets** | Every market, search, favourites, top gainers and losers |
+| **Trade** | One market. Simple view by default, Advanced on a toggle |
+| **Funds** | What you own, Add funds, Send to wallet, and History |
+
+- **Desktop (1280 and up):** logo, the four destinations, then on the right one
+  main button: **Connect wallet** when not connected, **Add funds** when
+  connected, and the account menu.
+- **Mobile (below 768):** the four destinations as a bottom tab bar with labels.
+  On a market, a sticky **Buy** / **Sell** bar sits above the tabs.
+- **Account menu:** Settings, This device, Help, Status, Legal, Disconnect.
+- A status strip appears under the top bar only when something is not normal.
+
+---
+
+## 2. Two views of one market
+
+**Simple** (default for everyone) and **Advanced** (one toggle, remembered per
+browser). Same account, same balances, same History. Switching never loses what
+you typed: an amount in Simple becomes the order size in Advanced.
+
+`/trade/PDEX-USDT` shows the active view; `?view=advanced` opens Advanced.
+
+### 2.1 Simple: the screen
+
+From top to bottom, on one screen with no scrolling at 390x844:
+
+1. Coin name and icon, price, change today ("+2.4% today"), a small line chart
+   with 1D / 1W / 1M / 1Y chips.
+2. **Buy** and **Sell** tabs. Buy is selected by default.
+3. The amount card:
+   - Buy: "You pay" with the quote coin (USDT), a big number field.
+     Sell: "You sell" with the coin (PDEX).
+   - Under it: "You have 120 USDT" and chips **25%**, **50%**, **75%**, **Max**.
+   - Then: "You get about **12.3 PDEX**", updating as you type. This is after
+     the fee, because the venue takes each side's fee from what that side
+     receives: a buyer pays the fee in PDEX, a seller in USDT.
+4. One line: "Fee about 0.03 PDEX, taken from what you get". One line: "Price
+   guard: we stop if the price moves more than 1%." (tap for one sentence more).
+5. The chart says how far back it reaches ("Since 14:05") until the indexer
+   provides longer history; the 1W, 1M and 1Y chips appear only when there is
+   data for them. "Today" changes are shown only when the data covers 24 hours.
+6. The main button, full width, saying the action and the coin:
+   **Buy PDEX** (green) or **Sell PDEX** (red).
+7. A small link: "Set my price" (buy or sell when the price reaches a number you
+   pick). A small link: "Advanced view".
+
+Not connected: the button says **Connect wallet** and the amount you typed is
+kept. No funds: the button says **Add funds** and opens Add funds with the amount
+already filled in.
+
+### 2.2 Simple: buy or sell, step by step
+
+| Step | Screen | What the user does | What the app does |
+|---|---|---|---|
+| 1 | Amount (2.1) | Types 100, or taps a chip | Walks the live book to find what 100 USDT buys, rounds down to the market's smallest amount, sets the guard price |
+| 2 | Review sheet slides up | Reads three lines, taps **Buy PDEX** | Nothing yet |
+| 3 | Same sheet, button turns into a spinner with "Buying..." | Waits, usually under a second | Sends a limit order at the guard price that fills now or cancels the rest (IOC), signed by this device |
+| 4 | Result screen replaces the sheet | Reads "You bought 12.3 PDEX for 99.80 USDT", taps **Done** | Reads the result from the venue's reply |
+
+The review sheet says exactly three things, then the button:
+
+```
+You pay        100 USDT
+You get        about 12.3 PDEX
+Fee            about 0.03 PDEX (already taken off)
+[ Buy PDEX ]
+Price guard: we stop if the price moves more than 1%.
+```
+
+Results, one sentence each:
+
+| Outcome | Result screen |
+|---|---|
+| All filled | "You bought 12.3 PDEX for 99.80 USDT." New balance under it. |
+| Part filled | "You bought 9.1 PDEX for 74.10 USDT. The price moved, so we stopped. The rest of your USDT is still yours." |
+| Nothing filled | "Nothing was bought. The price moved more than 1%. Your USDT is still yours." Button: **Try again**. |
+| Refused before sending | Shown at the amount field, never as a result: "You can spend up to 120 USDT." |
+| Error | "That did not work. Nothing was bought." plus what to do. |
+
+If the book cannot fill the whole amount inside the guard, the review says so
+before the button: "Right now you can buy about 62 USDT worth at a fair price."
+with the button **Buy 62 USDT worth**.
+
+Every other state, at the amount field or on the button, never as a surprise
+after pressing:
+
+| State | What the user sees |
+|---|---|
+| Below the smallest order | "The smallest buy is 5 USDT." |
+| Nobody selling (empty book side) | "Nobody is selling PDEX right now. Try again soon, or set your price." Button disabled with that reason. |
+| Sell leaves a crumb below the smallest amount | "0.0004 PDEX is too small to sell. It stays in your funds." |
+| New orders paused | Button stays pressable and says why on press: "New orders are paused for a moment." |
+| More than you have | "You can spend up to 120 USDT." |
+| This browser has no key for the account | "Confirm once to use this device." with **Confirm in wallet** |
+| Session ended | Renewed silently; only shown if renewal fails |
+| Venue refused (reply `rejected`) | The reason in plain words, for example "Your funds are still updating. Try again in a moment." |
+| Two tabs at once (nonce clash) | Retried once silently; if it fails, "Something else used your account at the same time. Try again." |
+| Too many waiting orders (500) | "You have 500 waiting orders. Cancel some to place more." |
+
+### 2.3 Advanced: the terminal
+
+Wide screens (1280 and up), from left to right: market list (collapsible),
+chart, order book with recent trades, order form. Under the chart: Open orders,
+Order history, Trade history, Funds.
+
+- **Order book:** depth bars, spread in the middle, grouping by the market's
+  tick (x1, x10, x100), click a row to fill the price. The live stream carries 20
+  levels a side, so grouping reads a deeper book (`GET /book?depth=200`) and
+  refreshes it.
+- **Order form:** Buy and Sell side by side (tabs below 1280). Limit and Market
+  tabs. "Available" on each side, price, amount, total (switchable to enter the
+  total in the quote coin), a 0 to 100% slider with 25 / 50 / 75 / 100 chips.
+  The market's maker and taker fee rates under the form. Under "More": time in
+  force (Good until cancelled, Fill now or cancel the rest, Fill all now or
+  cancel), Maker only, and an expiry time.
+- **Keyboard:** B and S switch side, Enter places, Esc clears, arrow keys move
+  through the book. Shortcuts do nothing while a text field has focus.
+- **Exports:** Trade history and Order history download as CSV.
+- **Confirmations:** a review sheet by default; "Place orders without review"
+  in Settings turns it off for Advanced only.
+- **Cancel:** one tap on a row, no confirmation. "Cancel all" asks once, for this
+  market by default.
+
+Narrow screens: book and form on one screen, chart and orders on tabs.
+
+---
+
+## 3. Other flows
+
+### 3.1 First visit to first trade
+
+| Step | User sees | Behind the scenes |
+|---|---|---|
+| 1 | Home: prices and the Buy card. No wallet needed to look. | Gateway markets and ticker |
+| 2 | Types an amount, taps **Buy PDEX**. A sheet: "Connect your wallet to buy." It lists only the wallets installed in this browser. None found: "You need a wallet app first." with two recommended wallets, a short how-to, and "I have one now". On a phone: WalletConnect, or the wallet app's own browser. | Wallet discovery |
+| 3 | Picks the wallet and the account. | Reads the account on chain: not set up yet |
+| 4 | "Add funds to start": amount filled in with what the buy needs. One quiet line, only when setup is sponsored: "First time only: we set up your account. You do not pay for this." **Confirm in wallet**. | The pallet refuses a deposit from an account that is not registered, and registration holds a PDEX amount. So setup comes first, one of two ways (decision D8): **sponsored** (`registerWithSponsor`: the wallet signs a message, no fee; the venue registers the account and adds this device's key, rate-limited against farming; venue answer A2 and open question Q1), then the deposit; or **paid by the user**: one confirmation of `batchAll([register, add device, deposit])` (on the Polkadex runtime), which needs some PDEX in the wallet. If the wallet has no PDEX and setup is not sponsored, the screen says so and offers "Add from another network". |
+| 5 | "Adding 100 USDT. About 20 seconds." | Waits for the chain, opens a session for this device |
+| 6 | The buy continues by itself at step 2 of 2.2. | |
+
+### 3.2 Add funds
+
+Funds > **Add funds**: pick the coin (only coins you hold are shown first),
+amount with **Max**, "Left in your wallet after: 20 USDT", **Confirm in wallet**,
+tracker "Adding 100 USDT. About 20 seconds.", result "100 USDT added."
+
+From another network: "Add from another network", pick the network and coin,
+confirm in that network's wallet, tracker with time, credited on arrival (venue
+answer A4).
+
+### 3.3 Send to wallet
+
+Funds > **Send to wallet**: coin, amount with **Max**, "Goes to: your wallet
+'Alice' (5Grw...k3)", "Arrives in about 6 minutes", **Confirm in wallet** (a
+message, no network fee). Tracker: "On its way. About 6 minutes." Result:
+"50 USDT is in your wallet." The venue's verifiers pay it out automatically
+(venue answer A1); nothing else for the user to do.
+
+| Venue state | Main line | One tap more |
+|---|---|---|
+| Pending | On its way. About N minutes. | We send funds out in groups every few minutes. |
+| Being claimed | Arriving now. | none |
+| Waiting (large) | Large amount. Arriving in about N minutes. | Large amounts take a little longer. |
+| Claimed | In your wallet. | Link to the network record |
+| Delayed (someone asked the network to check) | Delayed. Someone asked the network to check this group. | Smaller amounts may still arrive. There is no set time. |
+| Delayed (one of the checkers asked) | Delayed. The network is checking this group. | Nothing from this group can arrive until the check ends. There is no set time. |
+| Not sent from this group | Not sent yet. The network stopped this group. | The network's voters must agree on a fix. We do not know when. We will show it here. |
+| Returned | Back in your funds. | It was not collected in time, so it came back. You can send it again. |
+
+In-flight items come from the gateway's withdrawals stream and the chain; the
+indexer only records the moment a payout lands (`WithdrawalClaimed`), so History
+shows sent items by the time they arrived.
+
+### 3.4 New device
+
+Same wallet on a new browser: "Welcome back. Confirm once to use this device."
+**Confirm in wallet**. Settings > This device lists devices, greys the ones in
+other browsers and explains why.
+
+### 3.5 Closed or paused
+
+| State | Strip | What still works |
+|---|---|---|
+| Paused | "New orders are paused for a moment. You can still cancel." | Cancel, everything you can read |
+| Stopped | "Trading has stopped while the team checks a problem. Money already on its way can still arrive." | Reading, claims already paid |
+| Waiting for a network vote | "Trading is paused. The network stopped a group of payouts and must vote on a fix. There is no set time. You can still cancel orders." | Cancel, reading |
+| Closed on chain | "This exchange is closed. You can take out your funds from the network." **Take out my funds** | The exit screen, with no need for our servers |
+| No connection | "No connection. Trying again." | Cached view, marked with its age |
+
+---
+
+### 3.6 Device limits (decision D7)
+
+Each device's trading key is added with limits the user never has to set: USDT
+markets only (the venue counts the daily total in each market's quote coin, so
+one quote coin keeps the number meaningful), up to 1,000 USDT an order, 5,000
+USDT in any rolling 7,200 blocks (about a day), ending after about 90 days of
+blocks and renewed with the next deposit. The key can never send funds out.
+
+| Moment | What the user sees |
+|---|---|
+| An order over the order limit | At the amount: "This device can trade up to 1,000 USDT at a time." with **Raise limit** (one wallet confirmation) |
+| Over the day's room | "This device can trade 1,200 USDT more today." |
+| A week before the end | A card: "This device stops trading on 3 March. Confirm once to keep it." Batched into the next deposit when there is one. |
+| After the end | The new-device screen (3.4), never an error |
+
+Sponsored registration currently adds the key with no limits (`sponsor.ts`,
+`scope: null`). Until the venue accepts a scope there, the first confirmation
+the user gives after setup also sets the limits.
+
+## 4. Screen changes and motion
+
+- **Sheets, not new pages,** for review, add funds and send to wallet steps.
+  A sheet slides up 200 ms; Back or swiping down closes it and returns exactly
+  where you were.
+- **Results replace the sheet** with a short fade, never a toast alone. A toast
+  is a second signal, not the only one.
+- **Numbers that change** (price, "You get about") update in place without
+  moving the layout; a brief colour flash shows direction, green or red, 400 ms.
+- **Nothing moves under a finger.** Buttons never change place while the user
+  types; error text appears below the field, never above it.
+- **Reduced motion** (the system setting) turns every animation into a fade.
+
+---
+
+## 5. Components
+
+| Component | Rule |
+|---|---|
+| Main button | Full width in Simple, says the action and the coin, one per screen |
+| Amount field | Big text, accepts "1,000.5", "1000.5" and "1 000,5" the way the user's locale writes them; the coin is fixed beside it |
+| Percent chips | 25%, 50%, 75%, Max; Max leaves the fee if the fee is in the same coin |
+| Review sheet | Three lines and one button, plus one small line under the button |
+| Result screen | One sentence, the new balance, **Done** |
+| Tracker | One line with time left, a thin progress bar, tap for detail |
+| Status strip | One sentence, what still works, no red unless the user must act |
+
+---
+
+## 6. Words
+
+All words live in `src/copy/`. Components never type a sentence. `src/i18n.ts`
+(i18next) is still wired for the old `t("...")` calls; as screens move to the
+copy deck, the copy deck becomes i18next's English resource and the inline keys
+go, so there is one string system, not two. Two layers:
+
+- **Terms** (`src/copy/terms.ts`): the name the user sees for each concept.
+  Changing "Add funds" to "Deposit" across the app is one line.
+- **Strings** (`src/copy/en.ts`): sentences built from terms.
+
+### 6.1 The plain-language list (Simple view)
+
+| Concept | Say | Never say in Simple |
+|---|---|---|
+| Market order | Buy now at the best price | market order, taker |
+| Limit order | Set my price | limit order, maker, GTC |
+| Order still waiting | Waiting | open order, resting, unfilled |
+| Order finished | Done | filled, executed, settled |
+| Part finished | Part done | partially filled |
+| Deposit | Add funds | deposit, fund, credit |
+| Withdraw | Send to wallet | withdraw, withdrawal, claim, payout |
+| Wallet app | your wallet | extension, signer, account |
+| Confirm a transaction | Confirm in wallet | sign, approve, extrinsic, signature |
+| Trading key | this device | proxy, trading account, session key |
+| Account on the exchange | your funds | main account, funding account |
+| Slippage protection | price guard | slippage, tolerance, IOC |
+| Fee | fee | taker fee, maker fee, bps |
+| History | History | activity log, ledger |
+| Waiting for the chain | About N seconds | block, finality, snapshot, nonce |
+
+Advanced may use: limit, market, order book, maker only, time in force, depth,
+spread. Each has a one-sentence tooltip in plain words.
+
+### 6.2 Rules for sentences
+
+- At most 15 words, short words, one idea, grade 5 or below (P10). The test
+  suite checks words and syllables per sentence, with tickers and numbers left
+  out of the count.
+- Lead with the result, then the number: "You got 12.3 PDEX."
+- Name both sides of every exchange: "You pay 100 USDT. You get about 12.3 PDEX."
+- Say what to do with a number that would work: "You can spend up to 120 USDT."
+- Never alarm while something is still trying: "No connection. Trying again."
+- Banned unless the copy deck records why it is true in that state: safe,
+  guaranteed, instant, free, risk-free, no fees, refundable.
+
+---
+
+## 7. Accessibility
+
+WCAG 2.2 AA. Text contrast 4.5:1 (the tokens in `index.css` carry their
+measured ratios), targets at least 44 px on touch, every action reachable by
+keyboard, focus always visible, colour never the only signal (Buy and Sell also
+differ by word and position), live regions for results and trackers.
+
+---
+
+## 8. How we test it
+
+| Test | Bar |
+|---|---|
+| First trade, untrained | 5 people who have never used crypto, one of them 10 to 12 years old with a parent: each buys, sells, adds funds and sends to wallet with no help |
+| Where is my money | After the session, each answers "how much PDEX do you have?" correctly within 5 seconds |
+| Wallet count | The scripted session in P2 opens the wallet the stated number of times |
+| Reading level | Every Simple string at grade 5 or below (automated) |
+| Parity | The matrix in `PRODUCT.md` scored, no "worse" row without sign-off |

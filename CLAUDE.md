@@ -37,14 +37,28 @@ testnet period, stated as a rule plus the case that produced it, and MM inherits
 the same architecture and the same data layer. Several of its rules have already
 been rediscovered here the expensive way.
 
-`docs/BACKLOG.md` section E15 records the audit of that document against MM: what
-MM already satisfies, what does not apply, and what is outstanding. Read the
-audit rather than re-deriving it, but read the source document too - the audit is
-a summary and summaries lose the cases.
+`docs/archive/mitrio/BACKLOG.md` section E15 records the audit of that document
+against the Mitrio build: what it satisfied, what did not apply, and what was
+outstanding. Read the source document too - the audit is a summary and summaries
+lose the cases.
 
-Related: `docs/ENGINEERING-RULES.md` holds the rules learned in MM itself.
-`docs/FUNDS-UX-PROPOSAL.md` is an open proposal awaiting decisions, not a plan of
-record.
+Related: `docs/ENGINEERING-RULES.md` holds the rules learned in this codebase.
+
+## The plan of record
+
+`docs/README.md` indexes it: `PRODUCT.md` (objectives, principles P1 to P12,
+Binance parity), `UX.md` (flows, states, the plain-language word list),
+`ARCHITECTURE.md` (no central database: live from the gateway, history from the
+chain through the indexer), `ROADMAP.md`. Everything under `docs/archive/` is
+history.
+
+Three rules from it that apply to every change:
+
+- **Words come from `src/copy/`.** No sentence typed in a component. Simple-view
+  sentences are at most 15 words and pass the copy checks.
+- **Names and colours come from one place each** (`docs/REBRANDING.md`).
+- **History never comes from a server of ours.** Live data from the gateway,
+  history from the indexer, labelled when it is only the recent window.
 
 ## The rule underneath most of them
 

@@ -1,0 +1,71 @@
+# Polkadex Orderbook: roadmap
+
+The order of work, what is done, what we need from the venue team, and what is
+still open. Updated as work lands. Phases refer to the parity matrix in
+`PRODUCT.md` section 5.
+
+---
+
+## Phase A: foundations and the Simple buy (now, no venue dependency)
+
+| Item | Status |
+|---|---|
+| New repo from the venue team's build, their newest API layer (`venue/api-v0.6.14`), old backend removed | done 2026-10-28 |
+| Withdrawals on their own nonce counter (ruling 73) in the venue service | done 2026-10-28 |
+| Polkadex Orderbook brand, original Polkadex colours and logo | done 2026-10-28 |
+| Chain back to Polkadex and PDEX | started 2026-10-29 |
+| This docs set, reviewed; Mitrio docs archived | started 2026-10-29 |
+| Copy deck (`src/copy`): terms, strings, reading-level and banned-phrase checks | started 2026-10-29 |
+| Pure trading maths (`src/lib/trade`): spend to quantity from the book, price guard, sell preview | started 2026-10-29 |
+| Venue service: limit orders with time in force and maker only | started 2026-10-29 |
+| Simple buy and sell v3 (UX 2.1, 2.2): spend first, chips, live estimate, review sheet, result screen | started 2026-10-29 |
+| Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
+| Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
+
+## Phase B: everyday use
+
+Mobile wallet connection (WalletConnect and the wallet apps' own browsers),
+because a phone is where Binance is easy; the "Get a wallet" sheet; Home and
+Markets at parity (search, favourites, gainers and losers, sparklines); Funds
+with one balance per asset and USD estimates; Add funds, Add from another
+network, and Send to wallet with trackers and automatic claims; first-visit
+setup with sponsored registration and device limits; History on the indexer with
+CSV export; This device; Help written in the same plain words; "Set my price" in
+Simple.
+
+## Phase C: Advanced and more
+
+Advanced terminal at parity (UX 2.3): book grouping and click-to-fill, slider,
+time in force, maker only and expiry, side-by-side forms, keyboard, review
+switch, cancel all, CSV; price alerts; Convert (any coin to any coin through
+USDT); the exit screen and a drill on a halted testnet.
+
+## Phase D: launch
+
+Accessibility audit, the usability tests in `UX.md` section 8 on the final
+build, performance budgets, closed beta.
+
+---
+
+## Asks to the venue team
+
+| # | Ask | Why | Status |
+|---|---|---|---|
+| V1 | Decision D1: fix the order log segment format and archive layout so an indexer can verify and read fills (option B); and size option A, fills as chunked call data with their own signed root (`ARCHITECTURE.md` 3.2, 3.3) | O1: trade history with no central database. On the critical path, so it goes first | to send |
+| V2 | Send API PRs to `Mitrio-Exchange/polkadex-orderbook-fe` | The new repo replaces `mitrio-exchange-fe` | to send |
+| V3 | Sponsored setup: how farming is stopped when registration must come before the first deposit, and whether the sponsor can add the device key with limits (open question Q1) | The pallet refuses a deposit from an unregistered account | to send |
+| V4 | Stop-limit orders (and later OCO) | Advanced parity with Binance | later |
+| V5 | A quote-sized market buy ("spend X") | Lets Simple drop its IOC workaround (old ask A6) | later |
+| V6 | Average fill price and fee per order on `GET /v1/orders`, and history beyond 500 | History detail until the indexer has everything (old ask A8) | later |
+
+Already answered on 27 October (A1, A2, A3, A4, A10, A11, A16, A17, A18, A19):
+see `UX.md` and `src/venue/README.md`.
+
+## Open questions
+
+| # | Question | Owner |
+|---|---|---|
+| Q1 | Sponsored setup "only after the first deposit lands": the pallet refuses deposits from unregistered accounts, so what stops farming if the sponsor registers first? Rate limits, a deposit within N blocks, or something else? | Vivek |
+| Q2 | Which runtime and block the venue pallet arrives at on mainnet, so the mainnet indexer knows its start block | Vivek |
+| Q3 | The testnet indexer host and URL | Ajeesh |
+| Q4 | The datafeed host and URL (`orderbook-addons/crypto-data-gateway-be`) | Ajeesh |

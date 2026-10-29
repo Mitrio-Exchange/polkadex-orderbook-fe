@@ -39,7 +39,7 @@ done < <(
     git ls-files --others --exclude-standard 'docs/*.md' '*.md' 2>/dev/null
   } \
     | grep -v '^docs/UX-LEARNINGS-FROM-TESTNET\.md$' \
-    | grep -v '^docs/FUNDS-UX-PROPOSAL\.md$' \
+    | grep -v '^docs/archive/' \
     | sort -u \
     || true
 )
