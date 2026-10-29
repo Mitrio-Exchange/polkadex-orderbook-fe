@@ -4,7 +4,7 @@
 
 | Module | Provides |
 |---|---|
-| `scale.ts` | SCALE integers, `Option`, and a reader that consumes every byte, with a `Vec`'s compact length |
+| `scale.ts` | SCALE integers, `Option` and `Vec`, and a reader that consumes every byte, with a `Vec`'s compact length |
 | `codec.ts` | the text forms, the requests' SCALE, the domains, `signingMessage`, the withdrawal leaf and the ledger leaf |
 | `signer.ts` | the signed bodies; `keyFromPair` for a trading key, `walletKey` for the funding wallet, which signs wrapped |
 | `errors.ts`, `wire.ts`, `rest.ts` | refusals by status and sentence, total readers of every reply, a typed client of every endpoint |
@@ -12,7 +12,7 @@
 | `nonce.ts` | `nonceKeepers`, the two counters; `nonceKeeper` and `withNonce` |
 | `claims.ts`, `chain.ts` | a withdrawal leaf's claim state, and the pallet reads behind it and the exit |
 | `exit.ts` | the forced exit's arguments from the published ledger |
-| `sponsor.ts` | sponsored registration, behind `VENUE_SPONSORED_REGISTRATION` |
+| `sponsor.ts` | sponsored registration with the key's limits, behind `VENUE_SPONSORED_REGISTRATION` |
 | `config.ts` | the `VENUE_*` settings, each problem named by its key |
 
 `chain.ts` takes the app's own polkadot.js `ApiPromise`, connected to `VENUE_RPC_URL`; the layer imports only its type.
@@ -25,14 +25,14 @@
 
 **Exit proofs** (ruling 76). `exitProofs({ chain: exitChain(api, pallet), account })` reads `HighestLive`, its `Snapshots` record, `VenueEndpoints.archive_url`, the `Allowlist` and the account's `DepositLog` at the finalised head, fetches `<archive_url>/snapshots/<id>/ledger.scale`, refuses a ledger whose root is not the chain's `balance_root`, and returns one set of `exit` arguments per asset, `leaf: null` for an asset deposited since the base with no leaf. They match `fixtures/exit-proof-vectors.json` byte for byte. The archive must answer the page's origin; `archive` names another copy, an IPFS gateway's for one, checked the same way. On the private testnet `archive_url` is a directory on the host, so a browser needs `archive`. Each set becomes `api.tx.venueSettlement.exit(snapshot_id, account, assetArg(asset), leaf && { leaf: { ...leaf, asset: assetArg(leaf.asset) }, index, count, proof })`, submitted while the venue is halted.
 
-**Sponsored registration** (ruling 77). `registerWithSponsor({ rest, binding, enabled: config.sponsoredRegistration }, walletKey(main, signer), { main, proxy, expires_at })` has the wallet sign `blake2_256("venue-register" ++ genesis ++ venue_id ++ SCALE((proxy, None, expires_at)))`, wrapped, and posts `{main, proxy, scope, expires_at, signature}` to `POST /v1/sponsor/register`, the key unscoped (`scope: null`). `VENUE_SPONSORED_REGISTRATION` is off by default: the endpoint comes in a later venue release, so a gateway without it answers 404, and the call fails with `SPONSOR_MISSING`. Keep `expires_at` a few minutes of blocks ahead. The registration shows on chain, `Accounts(main)` and `ProxyOwner(proxy)`, once final.
+**Sponsored registration** (ruling 77). `registerWithSponsor({ rest, binding, enabled: config.sponsoredRegistration }, walletKey(main, signer), { main, proxy, scope, expires_at })` has the wallet sign `blake2_256("venue-register" ++ genesis ++ venue_id ++ SCALE((proxy, scope, expires_at)))`, wrapped, the pallet's `registration_message`, and posts `{main, proxy, scope, expires_at, signature}` to `POST /v1/sponsor/register`. `scope` is the key's limits, the pallet's `ProxyScope`: `{ markets, max_order_notional, daily_notional, expires_at }`, markets as `GET /v1/markets` names them and none meaning every market, the two notionals in the quote's smallest units as bigints or decimal strings, and `expires_at` the block from which the key may no longer trade; a limit left out or null is none. A scope left out or null is an unscoped key, as before. The body carries it in the contract's form, amounts as decimal strings. `VENUE_SPONSORED_REGISTRATION` is off by default: the endpoint comes in the next venue release, so a gateway without it answers 404, and the call fails with `SPONSOR_MISSING`. Keep `expires_at` a few minutes of blocks ahead. The registration shows on chain, `Accounts(main)` and `ProxyOwner(proxy)`, once final.
 
 **Any origin** (ruling 75). Local work keeps `VENUE_GATEWAY_URL=/`, the dev and preview servers forwarding `/v1`, WebSocket upgrades included, to `VENUE_GATEWAY_UPSTREAM` (`src/config/datafeedProxy.ts`). A build served from IPFS has nothing to forward `/v1`: it sets `VENUE_GATEWAY_URL` to the gateway's absolute https URL and `VENUE_RPC_URL` to the node's wss URL, and the gateway sets `gateway.cors_origins = ["*"]`, answering every origin without credentials. The session token still travels in `authorization` or the WebSocket subprotocol, never a cookie.
 
 ## For an adapter, or a mock of this layer
 
-Everything above is added; nothing was renamed or removed. A mock that builds these types now includes `withdrawal_nonce` in what its `rest.orders()` returns, and `sponsorRegister` if it implements the whole `VenueRest`. `VenueConfig.sponsoredRegistration` is optional, absent meaning off.
+Everything above is added; nothing was renamed or removed. A mock that builds these types now includes `withdrawal_nonce` in what its `rest.orders()` returns, and `sponsorRegister` if it implements the whole `VenueRest`. `VenueConfig.sponsoredRegistration` is optional, absent meaning off. `RegisterInput.scope` is optional, and `RegisterBody.scope` is `ScopeBody | null`.
 
 ## Tests
 
-Each module has its test beside it. The signer replays `fixtures/signing-vectors.json` and the API guide's worked examples, the `venue-register` message among them; the exit rebuilds `fixtures/exit-proof-vectors.json` byte for byte from its own encoder, tree and arguments; the pallet reads run against polkadot.js codecs typed as the pallet's storage. Tests that handle addresses run in the node environment. The fixtures are the venue repository's, GPL-3.0-or-later (`fixtures/README.md`).
+Each module has its test beside it. The signer replays `fixtures/signing-vectors.json` and the API guide's worked examples, the `venue-register` message among them; the sponsored registration replays `fixtures/registration-vectors.json`, the pallet's own `registration_message` for an unscoped key and three scopes, byte for byte; the exit rebuilds `fixtures/exit-proof-vectors.json` byte for byte from its own encoder, tree and arguments; the pallet reads run against polkadot.js codecs typed as the pallet's storage. Tests that handle addresses run in the node environment. The fixtures are the venue repository's, GPL-3.0-or-later (`fixtures/README.md`).

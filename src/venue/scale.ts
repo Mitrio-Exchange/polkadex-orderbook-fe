@@ -48,6 +48,16 @@ export const option = <T>(value: T | null | undefined, encode: (value: T) => Uin
 const COMPACT_WIDTHS: Width[] = [1, 2, 4];
 const COMPACT_FLOORS = [0, 2 ** 6, 2 ** 14, 2 ** 30];
 
+// The mode is how many of the floors above zero the length reaches.
+export const compact = (n: number): Uint8Array => {
+  const mode = COMPACT_FLOORS.filter((floor) => floor > 0 && n >= floor).length;
+  return mode < 3 ? uint(n * 4 + mode, COMPACT_WIDTHS[mode]) : concat(Uint8Array.of(3), uint(n, 4));
+};
+
+// formats.md §0: Vec<T> is its compact length, then each item in order.
+export const vec = <T>(items: T[], encode: (item: T) => Uint8Array): Uint8Array =>
+  concat(compact(items.length), ...items.map(encode));
+
 // formats.md §6: decoding must consume the whole body, no more and no less.
 export const reader = (bytes: Uint8Array) => {
   let at = 0;

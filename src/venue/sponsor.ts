@@ -1,7 +1,7 @@
 // Sponsored registration (pallet spec §18.14 ruling 77): the funding wallet signs one authorisation
-// and a sponsor registers the account and adds its trading key, paying the fee and both deposits.
-// The gateway takes it at POST /v1/sponsor/register from the next venue release, so nothing is sent
-// unless VENUE_SPONSORED_REGISTRATION turns it on.
+// and a sponsor registers the account and adds its trading key, within the scope it names, paying
+// the fee and both deposits. The gateway takes it at POST /v1/sponsor/register from the next venue
+// release (ruling 81), so nothing is sent unless VENUE_SPONSORED_REGISTRATION turns it on.
 import type { Binding, RegisterInput } from "./codec";
 import { VenueError } from "./errors";
 import type { VenueRest } from "./rest";
@@ -12,7 +12,8 @@ export const SPONSOR_OFF = "Sponsored registration is not offered here. Register
 export const SPONSOR_MISSING = "This venue does not sponsor registrations yet. Register from your wallet instead.";
 
 // main is the funding wallet (walletKey), signing wrapped; expires_at is a block number, kept a few
-// minutes ahead, since an unused authorisation stays valid until then for whoever holds it.
+// minutes ahead, since an unused authorisation stays valid until then for whoever holds it. The
+// scope is the key's limits, null (the default) for none.
 export const registerWithSponsor = async (
   deps: { rest: Pick<VenueRest, "sponsorRegister">; binding: Binding; enabled?: boolean },
   main: VenueKey,
