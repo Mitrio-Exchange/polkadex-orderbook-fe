@@ -7,7 +7,7 @@
 | `scale.ts` | SCALE integers, `Option` and `Vec`, and a reader that consumes every byte, with a `Vec`'s compact length |
 | `codec.ts` | the text forms, the requests' SCALE, the domains, `signingMessage`, the withdrawal leaf and the ledger leaf |
 | `signer.ts` | the signed bodies; `keyFromPair` for a trading key, `walletKey` for the funding wallet, which signs wrapped |
-| `errors.ts`, `wire.ts`, `rest.ts` | refusals by status and sentence, total readers of every reply, a typed client of every endpoint |
+| `errors.ts`, `wire.ts`, `rest.ts` | refusals by name, or by status and sentence where a gateway sends no name, total readers of every reply, a typed client of every endpoint |
 | `session.ts`, `stream.ts` | sessions, and the six streams with their sequence and reconnect rules |
 | `nonce.ts` | `nonceKeepers`, the two counters; `nonceKeeper` and `withNonce` |
 | `claims.ts`, `chain.ts` | a withdrawal leaf's claim state, and the pallet reads behind it and the exit |
@@ -29,9 +29,13 @@
 
 **Any origin** (ruling 75). Local work keeps `VENUE_GATEWAY_URL=/`, the dev and preview servers forwarding `/v1`, WebSocket upgrades included, to `VENUE_GATEWAY_UPSTREAM` (`src/config/datafeedProxy.ts`). A build served from IPFS has nothing to forward `/v1`: it sets `VENUE_GATEWAY_URL` to the gateway's absolute https URL and `VENUE_RPC_URL` to the node's wss URL, and the gateway sets `gateway.cors_origins = ["*"]`, answering every origin without credentials. The session token still travels in `authorization` or the WebSocket subprotocol, never a cookie.
 
+## The next venue release (rulings 80 and 81)
+
+**Names on refusals** (ruling 80). A `VenueError` keeps the venue's name for what it refused in `reason`, beside `message`. For a 202 the core rejected, `rejection` keeps the core's `RejectReason` (`"InsufficientFunds"`), and `message` stays `rejectionText`'s sentence. For a refusal, the body's `reason`, which is also the `kind` when it is one this layer lists; a gateway at 738a2c5 sends no name, and then the status and the sentence decide the kind as before, and `reason` is that kind. `reason` is null only for a failure on this side of the wire: `network`, `malformed`, `invalid`, `locked`, `config`. A screen that words failures itself can switch on `reason` instead of matching sentences.
+
 ## For an adapter, or a mock of this layer
 
-Everything above is added; nothing was renamed or removed. A mock that builds these types now includes `withdrawal_nonce` in what its `rest.orders()` returns, and `sponsorRegister` if it implements the whole `VenueRest`. `VenueConfig.sponsoredRegistration` is optional, absent meaning off. `RegisterInput.scope` is optional, and `RegisterBody.scope` is `ScopeBody | null`.
+Everything above is added; nothing was renamed or removed. A mock that builds these types now includes `withdrawal_nonce` in what its `rest.orders()` returns, and `sponsorRegister` if it implements the whole `VenueRest`. `VenueConfig.sponsoredRegistration` is optional, absent meaning off. `reason` is optional in `VenueError`'s constructor, so `new VenueError({ kind, message })` still builds, with `reason` null. `RegisterInput.scope` is optional, and `RegisterBody.scope` is `ScopeBody | null`.
 
 ## Tests
 
