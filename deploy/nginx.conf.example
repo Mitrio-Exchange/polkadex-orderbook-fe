@@ -17,7 +17,7 @@ proxy_cache_path /var/cache/nginx/mm-datafeed levels=1:2 keys_zone=mm_datafeed:1
 
 server {
   listen 443 ssl http2;
-  server_name mitrio.exchange www.mitrio.exchange;   # the live host
+  server_name orderbook.polkadex.ee;   # the live host
 
   ssl_certificate     /etc/letsencrypt/live/mm.example.com/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/mm.example.com/privkey.pem;
@@ -121,6 +121,6 @@ server {
 
 server {
   listen 80;
-  server_name mitrio.exchange www.mitrio.exchange;   # the live host
+  server_name orderbook.polkadex.ee;   # the live host
   return 301 https://$host$request_uri;
 }

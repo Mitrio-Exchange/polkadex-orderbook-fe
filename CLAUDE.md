@@ -1,4 +1,4 @@
-# Working on Mitra Markets (codename MM)
+# Working on Polkadex Orderbook (codename MM, formerly Mitra Markets and Mitrio)
 
 ## Read this first, every time
 
