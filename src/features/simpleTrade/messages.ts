@@ -124,7 +124,9 @@ export const plainReason = (f: { kind: string; message: string }): string => {
       if (/does not cover/.test(f.message)) return W.stillUpdating;
       if (/below this market's minimum/.test(f.message)) return W.tooSmall;
       if (/not trading|halted|does not list/.test(f.message)) return W.marketClosed;
-      if (/trading key/.test(f.message)) return W.deviceLimit;
+      // An expired or unknown key needs the device set up again; a key over its limits does not.
+      if (/permission has expired|not registered/.test(f.message)) return W.needDevice;
+      if (/limit|may not trade/.test(f.message)) return W.deviceLimit;
       return W.other;
     default:
       return W.other;

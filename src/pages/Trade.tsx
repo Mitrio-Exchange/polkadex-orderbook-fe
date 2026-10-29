@@ -182,11 +182,6 @@ function ProTerminal({ market, id }: { market: any; id: string }) {
   );
 }
 
-/**
- * Simple view - one amount field, market order at the best available price. Same
- * useCreateOrder call as Pro (orderType "MARKET", price "0") - no order-book or
- * limit-price controls. This is the "ease of use" front door.
- */
 function MarketBar({
   market,
   id,

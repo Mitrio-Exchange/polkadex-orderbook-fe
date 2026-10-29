@@ -58,6 +58,7 @@ build, performance budgets, closed beta.
 | V4 | Stop-limit orders (and later OCO) | Advanced parity with Binance | later |
 | V5 | A quote-sized market buy ("spend X") | Lets Simple drop its IOC workaround (old ask A6) | later |
 | V6 | Average fill price and fee per order on `GET /v1/orders`, and history beyond 500 | History detail until the indexer has everything (old ask A8) | later |
+| V7 | In `src/venue/errors.ts`, keep the core's reject reason name on the error (for example `reason: "InsufficientFunds"`) beside the sentence | The app words failures itself and today has to match the English sentence | to send |
 
 Already answered on 27 October (A1, A2, A3, A4, A10, A11, A16, A17, A18, A19):
 see `UX.md` and `src/venue/README.md`.

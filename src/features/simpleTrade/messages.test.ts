@@ -113,6 +113,11 @@ describe("the result", () => {
     expect(plainReason({ kind: "bad_nonce", message: "the nonce must be greater than 12" })).toBe("Another tab sent an order at the same time. Try again.");
     expect(plainReason({ kind: "rejected", message: "Your trading balance does not cover this order." })).toBe("Your funds are still updating. Try again in a moment.");
     expect(plainReason({ kind: "unknown", message: "" })).toBe("Please try again.");
+    // The core's reasons arrive as sentences (src/venue/errors.ts REJECTIONS) until the error carries the reason name.
+    expect(plainReason({ kind: "rejected", message: "Your trading key's permission has expired." })).toBe("Confirm once in your wallet to use this device.");
+    expect(plainReason({ kind: "rejected", message: "This trading key is not registered for your account." })).toBe("Confirm once in your wallet to use this device.");
+    expect(plainReason({ kind: "rejected", message: "The order would take your trading key over its daily limit." })).toBe("This device cannot trade that much right now.");
+    expect(plainReason({ kind: "rejected", message: "Your trading key may not trade this market." })).toBe("This device cannot trade that much right now.");
   });
 
   it("every sentence it builds passes the copy checks", () => {
