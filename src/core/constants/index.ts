@@ -31,8 +31,6 @@ export const LOCAL_STORAGE_ID = {
 };
 
 export const ErrorMessages = (existential = "0", minAmount = "0") => ({
-  OCEX_ALREADY_REGISTERED: "ocex.MainAccountAlreadyRegistered: ",
-
   CHECK_VALID_AMOUNT: "Use a valid amount instead",
   CHECK_BALANCE: "The amount you entered exceeds your balance",
   REMAINING_BALANCE:

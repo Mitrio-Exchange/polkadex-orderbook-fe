@@ -39,7 +39,6 @@ const require = createRequire(import.meta.url);
 // more expensive to find than a failed build.
 const FORCE_CJS: string[][] = [
   ["@aksumite/utils"],
-  ["@aksumite/chain-api"],
   ["@aksumite/local-wallets"],
   ["@aksumite/numericals"],
   ["@aksumite/react-providers"],
@@ -137,9 +136,8 @@ export default defineConfig(({ mode }) => {
       dedupe: [
         "react", "react-dom", "react-i18next", "i18next",
         "@tanstack/react-query", "styled-components", "styled-system",
-        "@aksumite/react-providers", "@aksumite/chain-api",
+        "@aksumite/react-providers",
         "@aksumite/local-wallets", "@aksumite/utils", "@aksumite/numericals",
-        "@aksumite/blockchain-api",
         "@polkadot/api", "@polkadot/types", "@polkadot/util", "@polkadot/util-crypto",
         "@polkadot/keyring", "@polkadot/extension-dapp", "@polkadot/extension-inject",
         "@polkadot/ui-keyring",
@@ -163,9 +161,8 @@ export default defineConfig(({ mode }) => {
         "@polkadot/api", "@polkadot/util", "@polkadot/util-crypto", "@polkadot/keyring",
         "@polkadot/extension-dapp", "@polkadot/extension-inject", "@polkadot/ui-keyring",
         "@polkadot/types",
-        "@aksumite/chain-api", "@aksumite/react-providers",
+        "@aksumite/react-providers",
         "@aksumite/local-wallets", "@aksumite/utils", "@aksumite/numericals",
-        "@aksumite/blockchain-api",
         // assets ships no root entry - only pre-bundle the subpath core actually uses.
         "@polkadot-cloud/assets/extensions",
         "bignumber.js", "lodash", "date-fns", "file-saver", "formik", "yup",

@@ -18,8 +18,6 @@ export type DefaultConfig = {
   underMaintenance: string[];
   mainUrl: string;
   blockedAssets: string[];
-  subscanApi: string;
-  subqueryUrl: string;
   googleApiKey: string;
   googleClientId: string;
   disabledFeatures: Array<Features>;

@@ -43,8 +43,6 @@ export const RUNTIME_DEFAULTS: RuntimeConfig = {
   IS_BRIDGE_ENABLED: "true",
   MAINTENACE_MODE: "false",
   ENABLE_LMP: "false",
-  SUBQUERY_URL:
-    "https://api.subquery.network/sq/Polkadex-Substrate/polkadex-mainnet",
 };
 
 let store: RuntimeConfig = { ...RUNTIME_DEFAULTS };

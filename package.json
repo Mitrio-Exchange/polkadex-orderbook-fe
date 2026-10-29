@@ -17,8 +17,6 @@
     "check:peers": "bash scripts/check-peer-deps.sh"
   },
   "dependencies": {
-    "@aksumite/blockchain-api": "^1.0.0",
-    "@aksumite/chain-api": "^1.0.0",
     "@aksumite/local-wallets": "^1.0.0",
     "@aksumite/numericals": "^1.0.0",
     "@aksumite/react-providers": "^1.0.0",

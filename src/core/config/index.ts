@@ -61,12 +61,6 @@ export const defaultConfig: DefaultConfig = {
   get blockedAssets() {
     return envList("BLOCKED_ASSETS");
   },
-  get subscanApi() {
-    return envValue("SUBSCAN_API");
-  },
-  get subqueryUrl() {
-    return envValue("SUBQUERY_URL");
-  },
   get googleApiKey() {
     return envValue("GOOGLE_API_KEY");
   },
@@ -79,15 +73,3 @@ export const defaultConfig: DefaultConfig = {
     ]) as Array<Features>;
   },
 };
-
-/**
- * A third-party endpoint that used to be hardcoded inside a helper.
- *
- * `subscan.ts` carried a literal hostname at the call site - a `polkadex.ee`
- * one as a fallback. Rule 6 exists because the mainnet cutover has to be a
- * config change rather than surgery, and a hostname buried in a helper is a
- * place someone has to FIND on cutover day. This is still a default, but it is
- * a default in one place that the guard can see.
- */
-export const subscanTransfersUrl = (): string =>
-  envValue("SUBSCAN_API", "https://polkadex.webapi.subscan.io");

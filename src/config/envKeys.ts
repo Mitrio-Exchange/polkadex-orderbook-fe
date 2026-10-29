@@ -51,8 +51,6 @@ export type EnvKey = {
  * claim kept two store bugs unfixed for a fortnight.
  */
 export const CORE_ENV_KEYS: EnvKey[] = [
-  { name: "SUBQUERY_URL", fallback: "" },
-  { name: "SUBSCAN_API", fallback: "" },
   {
     name: "LANDING_PAGE",
     fallback: "PDEXUSDT",

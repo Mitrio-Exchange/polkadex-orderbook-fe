@@ -22,43 +22,6 @@
   resolved "https://registry.yarnpkg.com/@adraffy/ens-normalize/-/ens-normalize-1.11.1.tgz#6c2d657d4b2dfb37f8ea811dcb3e60843d4ac24a"
   integrity sha512-nhCBV3quEgesuf7c7KYfperqSS14T8bYuvJ8PcLJp6znkZpFc0AuW4qBtr8eKVyPPe/8RSr7sglCWPU5eaxwKQ==
 
-"@aksumite/api-wrapper@^1.0.0":
-  version "1.0.0"
-  resolved "https://registry.yarnpkg.com/@aksumite/api-wrapper/-/api-wrapper-1.0.0.tgz#7a51e73b54c541d4959a55c263990fbe554c2135"
-  integrity sha512-UORhlcpXg7pRRt08s7ylATatxLEN4cLEEj8R1k3bXag2gXAvrnrRhTw/0cueZTgz9wW9ck++iCS3mXB9yDbvPw==
-
-"@aksumite/blockchain-api@^1.0.0":
-  version "1.0.0"
-  resolved "https://registry.yarnpkg.com/@aksumite/blockchain-api/-/blockchain-api-1.0.0.tgz#c19aa14c5baf34118c78886d404fe4c12f489eaf"
-  integrity sha512-yW+5THixre700eCl8Kulnax7cKUDZZmjUYsqVg+OGTdyit6LeQ5AGTrW1EGUtfF9nngfHYEDe2nsn90Qjsr1Ww==
-  dependencies:
-    "@aksumite/api-wrapper" "^1.0.0"
-    "@aksumite/bridge" "^1.0.0"
-    "@aksumite/types" "^1.0.0"
-    "@aksumite/utils" "^1.0.0"
-    "@polkadot/api" "^14.0.0"
-    "@polkadot/types" "^14.0.0"
-    rxjs "^7.8.0"
-
-"@aksumite/bridge@^1.0.0":
-  version "1.0.0"
-  resolved "https://registry.yarnpkg.com/@aksumite/bridge/-/bridge-1.0.0.tgz#55748f7e17a60159c77f6b844e143e38dec075f2"
-  integrity sha512-eVOC96Kc88e2RyIpblVKiH4Hk/V/5bXaCmyVxQxpY/DBPIeWOcUc3uRtMQqsr+FWELHNQauNQ1YqLyxwJNi4aQ==
-  dependencies:
-    "@aksumite/subscan" "^1.0.0"
-    "@aksumite/types" "^1.0.0"
-    "@aksumite/utils" "^1.0.0"
-
-"@aksumite/chain-api@^1.0.0":
-  version "1.0.0"
-  resolved "https://registry.yarnpkg.com/@aksumite/chain-api/-/chain-api-1.0.0.tgz#3a53d5ba8a20c9ddb8317e137c23523127bbb999"
-  integrity sha512-yw6VlGjZ633w8OKsAfz7IN2hdpni2Z7nlNl2aW8pfHoyh9igldITYiYUaJNx1Qs25KR2w6iC7ISzA1S+EfEp3w==
-  dependencies:
-    "@aksumite/numericals" "^1.0.0"
-    "@aksumite/sdk-utils" "^1.0.0"
-    "@polkadot/api" latest
-    bignumber "^1.1.0"
-
 "@aksumite/local-wallets@^1.0.0":
   version "1.0.0"
   resolved "https://registry.yarnpkg.com/@aksumite/local-wallets/-/local-wallets-1.0.0.tgz#b8ae9d129e8ea110f97f9da4c9b9fc5292849129"
@@ -101,26 +64,6 @@
     "@polkadot/keyring" latest
     "@polkadot/util" latest
     typescript "^5.4.0"
-
-"@aksumite/subscan@^1.0.0":
-  version "1.0.0"
-  resolved "https://registry.yarnpkg.com/@aksumite/subscan/-/subscan-1.0.0.tgz#c31242a7189fb5c9a5d5e2e4a5cadeed8157ffc9"
-  integrity sha512-coWeWcfIkUutQHGO0cAsuhy5cg4LKTufTNm64v6O5YUlIxRN2s6YPqShaDrG1zjHKb1RpKXvdObEdgCbI1ffNQ==
-  dependencies:
-    "@aksumite/types" "^1.0.0"
-    graphql "^16.6.0"
-    graphql-request "5.1.0"
-
-"@aksumite/types@^1.0.0":
-  version "1.0.0"
-  resolved "https://registry.yarnpkg.com/@aksumite/types/-/types-1.0.0.tgz#63a828dfdc0d56408856848bb887e72565720d85"
-  integrity sha512-HUG5EiNKj/UPPlJC+LFKJGuMmbwkRslFsHVfsPNM1ct0ahZa9l6R8q445204Y3tE4Pma5JkADamKxzRy9bWoPA==
-  dependencies:
-    "@polkadot/api" "^14.0.0"
-    "@polkadot/keyring" "^14.0.0"
-    "@polkadot/types" "^14.0.0"
-    "@polkadot/util" "^13.0.0"
-    "@polkadot/util-crypto" "^13.0.0"
 
 "@aksumite/utils@^1.0.0":
   version "1.0.0"
@@ -589,7 +532,7 @@
     ethereum-cryptography "^2.0.0"
     micro-ftch "^0.3.1"
 
-"@graphql-typed-document-node/core@^3.1.1", "@graphql-typed-document-node/core@^3.2.0":
+"@graphql-typed-document-node/core@^3.2.0":
   version "3.2.0"
   resolved "https://registry.yarnpkg.com/@graphql-typed-document-node/core/-/core-3.2.0.tgz#5f3d96ec6b2354ad6d8a28bf216a1d97b5426861"
   integrity sha512-mB9oAsNCm9aM3/SOv4YtBMqZbYj10R7dkq8byBqxGY/ncFwhf2oQzMV+LCRlWoDSEBJ3COiR1yeDvMtsoOsuFQ==
@@ -1197,7 +1140,7 @@
     rxjs "^7.8.1"
     tslib "^2.6.2"
 
-"@polkadot/api@11.3.1", "@polkadot/api@^10.12.4", "@polkadot/api@^10.9.1", "@polkadot/api@^11.2.1", "@polkadot/api@^14.0.0", "@polkadot/api@latest":
+"@polkadot/api@11.3.1", "@polkadot/api@^10.12.4", "@polkadot/api@^10.9.1", "@polkadot/api@^11.2.1", "@polkadot/api@latest":
   version "11.3.1"
   resolved "https://registry.yarnpkg.com/@polkadot/api/-/api-11.3.1.tgz#6092aea8147ea03873b3f383cceae0390a67f71d"
   integrity sha512-q4kFIIHTLvKxM24b0Eo8hJevsPMme+aITJGrDML9BgdZYTRN14+cu5nXiCsQvaEamdyYj+uCXWe2OV9X7pPxsA==
@@ -1252,7 +1195,7 @@
     "@polkadot/util-crypto" "12.6.2"
     tslib "^2.6.2"
 
-"@polkadot/keyring@^14.0.0", "@polkadot/keyring@^14.0.3", "@polkadot/keyring@latest":
+"@polkadot/keyring@^14.0.3", "@polkadot/keyring@latest":
   version "14.0.3"
   resolved "https://registry.yarnpkg.com/@polkadot/keyring/-/keyring-14.0.3.tgz#786e9d7186bb709e7b7d6b6d737c81c437811ee5"
   integrity sha512-ozp1dQwaHCjgX/fpTTORmHjxdUNQnyiTVJszpzUaUpvtH/IGZhSU/mSHXMqNETS/g57vQa7NatIDcWfyR9abyA==
@@ -1426,7 +1369,7 @@
     "@polkadot/util" "^12.6.2"
     tslib "^2.6.2"
 
-"@polkadot/types@10.13.1", "@polkadot/types@11.3.1", "@polkadot/types@^10.12.4", "@polkadot/types@^11.2.1", "@polkadot/types@^14.0.0", "@polkadot/types@latest":
+"@polkadot/types@10.13.1", "@polkadot/types@11.3.1", "@polkadot/types@^10.12.4", "@polkadot/types@^11.2.1", "@polkadot/types@latest":
   version "11.3.1"
   resolved "https://registry.yarnpkg.com/@polkadot/types/-/types-11.3.1.tgz#bab61b701218158099e3f548d20efc27cbf1287f"
   integrity sha512-5c7uRFXQTT11Awi6T0yFIdAfD6xGDAOz06Kp7M5S9OGNZY28wSPk5x6BYfNphWPaIBmHHewYJB5qmnrdYQAWKQ==
@@ -3782,7 +3725,7 @@ cross-fetch@4.0.0:
   dependencies:
     node-fetch "^2.6.12"
 
-cross-fetch@^3.1.4, cross-fetch@^3.1.5:
+cross-fetch@^3.1.4:
   version "3.2.0"
   resolved "https://registry.yarnpkg.com/cross-fetch/-/cross-fetch-3.2.0.tgz#34e9192f53bc757d6614304d9e5e6fb4edb782e3"
   integrity sha512-Q+xVJLoGOeIMXZmbUK4HYk+69cQH6LudR0Vu/pRm2YlU/hDV9CiS0gKUMaWY5f2NeUH9C1nV3bsTlCo0FsTV1Q==
@@ -4335,11 +4278,6 @@ extension-port-stream@^3.0.0:
     readable-stream "^3.6.2 || ^4.4.2"
     webextension-polyfill ">=0.10.0 <1.0"
 
-extract-files@^9.0.0:
-  version "9.0.0"
-  resolved "https://registry.yarnpkg.com/extract-files/-/extract-files-9.0.0.tgz#8a7744f2437f81f5ed3250ed9f1550de902fe54a"
-  integrity sha512-CvdFfHkC95B4bBBk36hcEmvdR2awOdhhVUYH6S/zrVj3477zven/fJMYg7121h4T1xHZC+tetUpubpAhxwI7hQ==
-
 fancy-canvas@2.1.0:
   version "2.1.0"
   resolved "https://registry.yarnpkg.com/fancy-canvas/-/fancy-canvas-2.1.0.tgz#44b40e40419ad8ef8304df365e4276767e918552"
@@ -4443,17 +4381,6 @@ foreground-child@^3.1.0:
   dependencies:
     cross-spawn "^7.0.6"
     signal-exit "^4.0.1"
-
-form-data@^3.0.0:
-  version "3.0.5"
-  resolved "https://registry.yarnpkg.com/form-data/-/form-data-3.0.5.tgz#2ea3ec24f0dcb7e0262a11efb732031240ea8e9f"
-  integrity sha512-j23EibVLnp4zNXGW7LjryXYa2X6U/M96yoOX+ybZxwkYajdxRNEqYY3zhh7y0i6kfISKS2jr+EJq1YTUDEv5+w==
-  dependencies:
-    asynckit "^0.4.0"
-    combined-stream "^1.0.8"
-    es-set-tostringtag "^2.1.0"
-    hasown "^2.0.4"
-    mime-types "^2.1.35"
 
 form-data@^4.0.0, form-data@^4.0.5:
   version "4.0.6"
@@ -4587,16 +4514,6 @@ gopd@^1.0.1, gopd@^1.2.0:
   resolved "https://registry.yarnpkg.com/gopd/-/gopd-1.2.0.tgz#89f56b8217bdbc8802bd299df6d7f1081d7e51a1"
   integrity sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==
 
-graphql-request@5.1.0:
-  version "5.1.0"
-  resolved "https://registry.yarnpkg.com/graphql-request/-/graphql-request-5.1.0.tgz#dbc8feee27d21b993cd5da2d3af67821827b240a"
-  integrity sha512-0OeRVYigVwIiXhNmqnPDt+JhMzsjinxHE7TVy3Lm6jUzav0guVcL0lfSbi6jVTRAxcbwgyr6yrZioSHxf9gHzw==
-  dependencies:
-    "@graphql-typed-document-node/core" "^3.1.1"
-    cross-fetch "^3.1.5"
-    extract-files "^9.0.0"
-    form-data "^3.0.0"
-
 graphql-request@^7.1.2:
   version "7.4.0"
   resolved "https://registry.yarnpkg.com/graphql-request/-/graphql-request-7.4.0.tgz#97a1fc871e79f682d816963446ac6b7f99c963f9"
@@ -4604,7 +4521,7 @@ graphql-request@^7.1.2:
   dependencies:
     "@graphql-typed-document-node/core" "^3.2.0"
 
-graphql@^16.10.0, graphql@^16.6.0:
+graphql@^16.10.0:
   version "16.14.2"
   resolved "https://registry.yarnpkg.com/graphql/-/graphql-16.14.2.tgz#83faf25869e3df727cc855161db5da85b0e5b2c0"
   integrity sha512-Chq1s4CY7jmh8gO2qvLIJyfCDIN+EHLFW/9iShnp1z8FjBQMoodWP1kDC36VAMXXIvAjj4ARa7ntfAV2BrjsbA==
@@ -6273,7 +6190,7 @@ run-parallel@^1.1.9:
   dependencies:
     queue-microtask "^1.2.2"
 
-rxjs@^7.8.0, rxjs@^7.8.1:
+rxjs@^7.8.1:
   version "7.8.2"
   resolved "https://registry.yarnpkg.com/rxjs/-/rxjs-7.8.2.tgz#955bc473ed8af11a002a2be52071bf475638607b"
   integrity sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA==
