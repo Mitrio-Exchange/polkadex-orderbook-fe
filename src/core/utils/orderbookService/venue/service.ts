@@ -20,7 +20,7 @@ import { toastTitle } from "@/lib/notify/toastTitle";
 import { sameAccount, ss58, toBinding } from "@/venue/codec";
 import type { VenueConfig } from "@/venue/config";
 import { VenueError, rejection, rejectionText } from "@/venue/errors";
-import { nonceKeeper, withNonce, type NonceKeeper } from "@/venue/nonce";
+import { nonceKeepers, withNonce, type NonceKeepers } from "@/venue/nonce";
 import { createVenueRest } from "@/venue/rest";
 import { openSession, sessionKeeper, type Session, type SessionStore } from "@/venue/session";
 import { keyFromPair, signBulkCancel, signCancel, signOrder, signWithdraw, type VenueKey } from "@/venue/signer";
@@ -259,14 +259,15 @@ export const createVenueService = (deps: {
   };
   const read = async <T>(t: Trader, use: (token: string) => Promise<T>): Promise<T> => sessionOf(t).read(use);
 
-  const nonces = new Map<string, Held<NonceKeeper>>();
-  // api.md §6: one nonce per account, counted from what GET /orders reports.
-  const nonceOf = (t: Trader): NonceKeeper => {
+  const nonces = new Map<string, Held<NonceKeepers>>();
+  // api.md §6, ruling 73: two counters per account, trading and withdrawal, both counted from what
+  // GET /orders reports, so a trading key can never block a withdrawal.
+  const noncesOf = (t: Trader): NonceKeepers => {
     const id = ss58(t.mainAddress);
     let held = nonces.get(id);
     if (!held) {
-      const entry = { trader: t } as Held<NonceKeeper>;
-      entry.keeper = nonceKeeper(() => read(entry.trader, (token) => rest.orders(token, { limit: 1 })).then((r) => r.nonce));
+      const entry = { trader: t } as Held<NonceKeepers>;
+      entry.keeper = nonceKeepers(() => read(entry.trader, (token) => rest.orders(token, { limit: 1 })));
       nonces.set(id, (held = entry));
     }
     held.trader = t;
@@ -276,7 +277,7 @@ export const createVenueService = (deps: {
   // api.md §9: the resting orders page by offset; the history half is the account's newest orders.
   const ordersOf = async (t: Trader): Promise<AccountOrders> => {
     const first = await read(t, (token) => rest.orders(token, { limit: PAGE }));
-    nonceOf(t).observe(first.nonce);
+    noncesOf(t).observe(first);
     const orders = [...first.orders];
     while (orders.length < first.total_orders) {
       const next = await read(t, (token) => rest.orders(token, { limit: PAGE, offset: orders.length }));
@@ -387,7 +388,7 @@ export const createVenueService = (deps: {
     place: async (o: OrderArgs): Promise<WriteReply> => {
       const key = keyOf(t, unlockToSignMessage());
       const fields = orderFields(o, (await entryOf(o.market.id)).terms);
-      const reply = await withNonce(nonceOf(t), async (nonce) =>
+      const reply = await withNonce(noncesOf(t).trading, async (nonce) =>
         rest.placeOrder(await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce }))
       );
       return settled(reply, "POST /v1/orders");
@@ -396,7 +397,7 @@ export const createVenueService = (deps: {
     cancel: async (orderId: string): Promise<WriteReply> => {
       const key = keyOf(t, unlockToSignMessage());
       const order_id = Number(orderId);
-      const reply = await withNonce(nonceOf(t), async (nonce) =>
+      const reply = await withNonce(noncesOf(t).trading, async (nonce) =>
         rest.cancelOrder(await signCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, order_id, nonce }))
       );
       return settled(reply, `DELETE /v1/orders/${orderId}`);
@@ -405,21 +406,21 @@ export const createVenueService = (deps: {
     cancelAll: async (marketId?: string): Promise<WriteReply> => {
       const key = keyOf(t, unlockToSignMessage());
       const market = marketId === undefined ? undefined : venueMarketId(marketId);
-      const reply = await withNonce(nonceOf(t), async (nonce) =>
+      const reply = await withNonce(noncesOf(t).trading, async (nonce) =>
         rest.cancelAll(await signBulkCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, market, nonce }))
       );
       return settled(reply, "DELETE /v1/orders");
     },
     withdrawals: () => withdrawalsOf(t),
     deposits: () => depositsOf(t.mainAddress),
-    // api.md §5.3: signed by the main account, here its wallet, with the account's next nonce.
+    // api.md §5.3: signed by the main account, here its wallet, with the next nonce of its withdrawal counter.
     withdraw: async (w: { asset: string; amount: string }, main: VenueKey): Promise<WriteReply> => {
       const c = await markets();
       const asset = c.assets.find((a) => a.id === w.asset) ?? refuse(`${w.asset} is not an asset of this venue`);
       // Cut to the asset's places, never rounded up past the balance it came from.
       const amount = floorUnits(w.amount, asset.decimal) ?? refuse(`${w.amount} is not an amount of ${asset.ticker}`);
       if (amount === 0n) refuse(rejectionText("ZeroAmount"));
-      const reply = await withNonce(nonceOf(t), async (nonce) =>
+      const reply = await withNonce(noncesOf(t).withdrawal, async (nonce) =>
         rest.requestWithdrawal(await signWithdraw(binding, main, { main: t.mainAddress, asset: w.asset, amount, nonce }))
       );
       return settled(reply, "POST /v1/withdrawals");

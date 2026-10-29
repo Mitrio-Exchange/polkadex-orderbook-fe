@@ -110,6 +110,7 @@ const state = {
   orders: [resting(13), resting(15), resting(17)],
   history: [past(13, "resting", "2"), past(15, "resting"), past(17, "resting"), past(18, "filled", "6")],
   nonce: 4,
+  withdrawalNonce: undefined as number | undefined,
   seq: 30,
   granted: "",
 };
@@ -122,7 +123,7 @@ const routes: Record<string, Route> = {
   // The gateway's max_orders_page is two here, so three resting orders take two pages.
   "GET /orders": (call) => {
     const offset = Number(call.query.get("offset") ?? 0);
-    const page = { seq: state.seq, main: state.granted, nonce: state.nonce, total_orders: state.orders.length, offset, limit: 2 };
+    const page = { seq: state.seq, main: state.granted, nonce: state.nonce, withdrawal_nonce: state.withdrawalNonce, total_orders: state.orders.length, offset, limit: 2 };
     return [200, { ...page, orders: state.orders.slice(offset, offset + 2), history: state.history }];
   },
   "GET /balances": () => [200, { seq: 5, main: state.granted, balances: [{ asset: "local:7", free: "100000000", reserved: "1500000" }, { asset: "local:99", free: "1", reserved: "0" }] }],
@@ -252,6 +253,7 @@ beforeEach(() => {
   FakeSocket.made = [];
   state.orders = [resting(13), resting(15), resting(17)];
   state.nonce = 4;
+  state.withdrawalNonce = undefined;
   state.seq = 30;
   state.granted = ss58(main.address);
 });
@@ -680,6 +682,22 @@ describe("funds (api.md §5.3, §7, §11)", () => {
     );
     expect(signer.signRaw).toHaveBeenCalledWith({ address: main.address, data: u8aToHex(message), type: "bytes" });
     expect(sr25519Verify(u8aWrapBytes(message), body.signature as string, main.publicKey)).toBe(true);
+  });
+
+  it("counts a withdrawal from the withdrawal counter and an order from the trading counter (ruling 73)", async () => {
+    state.nonce = 40;
+    state.withdrawalNonce = 2;
+    const signer = {
+      signRaw: vi.fn(async ({ data }: { data: string }) => ({ id: 1, signature: u8aToHex(main.sign(u8aWrapBytes(hexToU8a(data)))) })),
+    };
+    const venue = service();
+    const m = (await venue.markets()).markets[0];
+    const account = venue.account(trader);
+    await account.withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never));
+    await account.place({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 1 });
+    await account.withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never));
+    expect(called("POST", "/withdrawals").map((c) => c.body?.nonce)).toEqual([3, 4]);
+    expect(called("POST", "/orders")[0].body).toMatchObject({ nonce: 41 });
   });
 
   it("refuses a withdrawal of nothing before the wallet is asked", async () => {
