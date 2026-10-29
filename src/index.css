@@ -8,32 +8,24 @@
    decoration. They are kept apart so a rebrand cannot reach the
    semantics.
 
-   WHY STEEL
-   Chosen on measurements after a warmer direction was rejected.
+   THE ORIGINAL POLKADEX PALETTE
+   Taken from the original app's own theme (Orderbook-Frontend
+   themeConfig.ts), not re-derived: primary #E6007A with its hover
+   #EA268E and pressed #9F005F, the near-black levels #06070A,
+   #131419, #1F2229, #2B303A, text #FFFFFF and #A8ADB7, success
+   #0CA564 and danger #EB5757. Ratios below are measured against
+   --surface.
 
-     steel #7dd3fc   43 degrees from up-green, 153 from down-red,
-                     34 from the indigo it replaces,
-                     10.71 on --surface (AAA)
-
-   Cyan was brighter and was not taken: at 31 degrees from up-green it
-   is the tightest candidate against the colour that means "up", and
-   that gap closes further for a colourblind trader. Violet was 21
-   degrees from the old indigo, so it would have read as a revision of
-   the brand being replaced rather than a replacement for it.
-
-   Green and red were never candidates. They are P&L.
-
-   THE FOUNDATION IS COOL, ON PURPOSE
-   The surfaces carry a slight blue cast rather than being neutral
-   near-black. A warm-neutral base under a cool accent makes the accent
-   read as an intrusion; matching the temperature makes it read as part
-   of the same system.
+   WHERE THE PINK IS TEXT, IT IS THE HOVER PINK
+   #E6007A on #131419 is 4.07, under the 4.5 floor for body text,
+   so text-accent is for the mark and for fills (white on #E6007A is
+   4.52) and links read --accent-2, #EA268E, at 4.52.
 
    LIGHT THEME IS NOT THE SAME COLOURS
-   A steel that reads on near-black is 1.67 on white. The light theme
-   carries a much darker blue of the same family. The P&L pair is
-   darkened for the same reason, which fixes a real contrast defect -
-   see the note there.
+   The original had no light theme. On white, #E6007A itself passes
+   (4.52) and the pressed #9F005F (7.96) is the darker hover; the
+   P&L pair uses the original pressed shades, because the dark-theme
+   pair is 3.19 and 3.48 on white.
    ============================================================ */
 
 /*
@@ -50,57 +42,44 @@
 @tailwind utilities;
 
 :root {
-  /* foundation - cool cast to sit with the accent. Ratios vs --surface. */
-  --bg: #0b0f14;
-  --surface: #111821;
-  --surface-2: #18212c;
-  --border: #243040;
-  --text: #e6edf3; /* 15.11 AAA */
-  --muted: #8b98a5; /* 6.06 AA  */
+  /* foundation: the Polkadex levels. Ratios vs --surface. */
+  --bg: #06070a;
+  --surface: #131419;
+  --surface-2: #1f2229;
+  --border: #2b303a;
+  --text: #ffffff; /* 18.39 AAA */
+  --muted: #a8adb7; /* 8.17 AAA */
 
-  /* P&L. Convention, not brand. */
-  --up: #2ebd85; /* 7.42 AAA */
-  --down: #f6465d; /* 5.06 AA  */
+  /* P&L. Convention, not brand. Polkadex success and danger. */
+  --up: #0ca564; /* 5.76 AA */
+  --down: #eb5757; /* 5.28 AA */
 
   /* brand */
-  --accent: #7dd3fc; /* 10.71 AAA */
-  --accent-2: #bae6fd; /* 13.45 AAA, hover - brighter raises contrast on dark */
+  --accent: #e6007a; /* fills and the mark; 4.07 as text, so links use --accent-2 */
+  --accent-2: #ea268e; /* 4.52 AA, hover and link text */
 
   /*
     Label colour for a filled accent surface. A token because the answer
-    FLIPS between themes: a dark label is 11.53 on the dark-theme accent
-    and 2.54 on the light one. Invisible to whoever picks the colour,
-    obvious to whoever uses the button.
+    can flip between themes; on Polkadex pink it is white in both, 4.52.
   */
-  --on-accent: #0b0f14;
+  --on-accent: #ffffff;
 }
 [data-theme="light"] {
-  --bg: #f2f5f8;
+  --bg: #f4f5f7;
   --surface: #ffffff;
-  --surface-2: #e9eef3;
-  --border: #d7dfe7;
-  --text: #0f172a; /* 17.85 AAA */
-  --muted: #556370; /* 6.17 AA  */
+  --surface-2: #eceef2;
+  --border: #d9dce2;
+  --text: #0d0d10; /* 19.41 AAA */
+  --muted: #575a60; /* 6.9 AA */
 
-  /*
-    THE P&L PAIR IS DARKENED HERE, AND THIS FIXES A REAL DEFECT.
+  /* The original pressed shades: the dark-theme pair is 3.19 and 3.48 on white. */
+  --up: #087f4c; /* 5.06 AA */
+  --down: #a41313; /* 7.83 AAA */
 
-    The previous stylesheet used the dark-theme #2ebd85 / #f6465d in both
-    themes. On white those measure 2.40 and 3.53 - both under the 4.5
-    body floor, so every price change on the light theme was failing
-    contrast. Nobody had reported it, which is how this class of defect
-    usually goes: the colours are legible if your eyesight is good, and
-    the people who cannot read them do not know a number is there.
+  --accent: #e6007a; /* 4.52 AA on white */
+  --accent-2: #9f005f; /* 7.96 AAA, hover - darker raises contrast on light */
 
-    Same hues as the dark pair, darkened until they pass.
-  */
-  --up: #127a50; /* 5.35 AA */
-  --down: #c41e38; /* 5.85 AA */
-
-  --accent: #075985; /* 7.56 AAA. The dark steel would be 1.67 here. */
-  --accent-2: #0c4a6e; /* 9.46 AAA, hover - darker raises contrast on light */
-
-  /* Flipped: white on this is 7.56, a dark label 2.54. */
+  /* White on #e6007a is 4.52. */
   --on-accent: #ffffff;
 }
 /*
@@ -117,12 +96,12 @@
   order of two colours.
 */
 [data-updown="redup"] {
-  --up: #f6465d;
-  --down: #2ebd85;
+  --up: #eb5757;
+  --down: #0ca564;
 }
 [data-theme="light"][data-updown="redup"] {
-  --up: #c41e38;
-  --down: #127a50;
+  --up: #a41313;
+  --down: #087f4c;
 }
 
 html,

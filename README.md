@@ -1,43 +1,41 @@
-# Mitra Markets - redesigned Orderbook UI
+# Polkadex Orderbook front end
 
-A fresh, independently-runnable front end for the Polkadex Orderbook, rebuilt around a
-**one-account, Hyperliquid-class UX** (see `../orderbook-ux-redesign/RECOMMENDATIONS.md`).
+The Polkadex Orderbook, rebuilt as a Vite + React + TypeScript + Tailwind app on the
+venue's API, in the original Polkadex colours.
 
-It is a **Vite + React + TypeScript + Tailwind** app with its own component kit, and it is
-**wired to the real Polkadex backend** by reusing the existing `@orderbook/core` providers
-and hooks (on-chain via `@aksumite/chain-api`, off-chain order engine via AWS AppSync).
-No business logic is forked - the new UI calls the same data layer the production app uses.
+**The venue is the only backend.** The old orderbook backend (the Rust GraphQL server,
+AWS AppSync, the SubQuery indexer) is being decommissioned, and nothing here calls it.
+Markets, the book, trades, balances, orders, sessions and withdrawals come from the
+venue gateway; deposits, claims and the trading key's setup are calls on the settlement
+chain. All of it goes through one layer:
 
----
+- **`src/venue/`** - the venue API layer (REST, streams, SCALE codec, signing, nonces,
+  sessions, claims, forced exit, sponsored registration). Owned by the venue team; see
+  `src/venue/README.md`. Changes to it come as PRs from that team.
+- **`src/core/utils/orderbookService/venue/`** - the service the hooks and providers call;
+  it is the only caller of `src/venue/` and turns its wire types into the app's.
+- **Screens, theme and copy** (`src/pages`, `src/features`, `src/components`, `src/ui`,
+  `src/index.css`) are the front end's.
 
-## How it stays "wired to real backend" without forking logic
+The brand lives in one place, `src/config/brand.ts`, and the colours in the tokens at the
+top of `src/index.css` (taken from Orderbook-Frontend's `themeConfig.ts`). `yarn guards`
+fails the build if a brand literal or a stale logo appears anywhere else.
 
-`@orderbook/core` (in the sibling repo `../Polkadex-Orderbook-Frontend/packages/core`) holds
-all the providers, hooks and chain/engine clients. This app consumes that package **as
-TypeScript source** via Vite path aliases, so every screen runs against the real
-implementation. Two small adapters make a non-Next.js app able to host it:
-
-- **`src/shims/next-navigation.tsx`** - the only Next.js coupling inside core is
-  `next/navigation` (`usePathname`, `useRouter`). The shim re-implements them on
-  `react-router`, mapped via a Vite alias.
-- **`vite-plugin-node-polyfills`** - `@polkadot/*` and `aws-amplify` expect Node globals
-  (`Buffer`, `process`, `global`) in the browser.
-- **`process.env` → Vite `define`** - `@orderbook/core/config` reads `process.env.*` at load;
-  `vite.config.ts` maps each one from your `VITE_*` env (with the same fallbacks core ships).
-
-> Because the live data path reuses `@orderbook/core`, this app expects the sibling
-> `Polkadex-Orderbook-Frontend` folder to exist next to it (both live under your `mainnet`
-> folder). If you move it, update the `CORE` path in `vite.config.ts`.
+**Where this came from.** The repo carries the full history of `mitrio-exchange-fe`: the
+Mitrio build, the venue team's reference build (`venue/data-layer`, which replaced the old
+`@orderbook/core` data layer with the venue service), and their newest API layer
+(`venue/api-v0.6.14`). Older docs under `docs/` still say Mitrio; the product is now
+Polkadex Orderbook.
 
 ---
 
 ## Quick start
 
 ```bash
-cd mitrio-exchange-fe
+cd polkadex-orderbook-fe
 
-# 1. Install. The Polkadot/Polkadex dependency tree needs legacy peer resolution.
-npm install --legacy-peer-deps
+# 1. Install (yarn v1, Node 20 per .nvmrc).
+yarn install --frozen-lockfile
 
 # 2. Configure the venue.
 cp .env.example .env
@@ -45,10 +43,11 @@ cp .env.example .env
 #   that is missing. The values there are the private testnet's.
 
 # 3. Run.
-npm run dev          # http://localhost:3000
+yarn dev             # http://localhost:3000
 ```
 
-`npm run build` produces a static bundle in `dist/`; `npm run preview` serves it.
+`yarn build` produces a static bundle in `dist/`; `yarn preview` serves it. `yarn test` and
+`yarn guards` must pass before a push.
 
 Markets, balances and orders come from the venue the `VENUE_*` keys name, and signing
 needs a wallet extension.

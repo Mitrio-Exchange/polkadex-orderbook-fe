@@ -203,7 +203,7 @@ function Row({
                 onRead();
                 onNavigate();
               }}
-              className="text-[10px] text-accent hover:underline"
+              className="text-[10px] text-accent-2 hover:underline"
             >
               View
             </Link>

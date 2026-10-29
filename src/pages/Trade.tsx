@@ -71,7 +71,7 @@ function MarketUnavailable({ id }: { id: string }) {
       <p role="alert" className="text-sm text-down">
         {marketUnavailableMessage(id)}
       </p>
-      <Link to="/markets" className="inline-block mt-4 text-sm text-accent hover:underline">
+      <Link to="/markets" className="inline-block mt-4 text-sm text-accent-2 hover:underline">
         Browse markets
       </Link>
     </div>

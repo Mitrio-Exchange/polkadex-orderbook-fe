@@ -20,12 +20,12 @@ export type CssVarReader = (name: string) => string;
 
 /** Used only if a variable is missing - jsdom, or a stylesheet that failed. */
 const FALLBACK: Record<string, string> = {
-  "--up": "#2ebd85",
-  "--down": "#f6465d",
-  "--text": "#e6edf3",
-  "--muted": "#8b98a5",
-  "--border": "#243040",
-  "--surface": "#111821",
+  "--up": "#0ca564",
+  "--down": "#eb5757",
+  "--text": "#ffffff",
+  "--muted": "#a8adb7",
+  "--border": "#2b303a",
+  "--surface": "#131419",
 };
 
 export type ChartColors = {

@@ -1,19 +1,15 @@
 <!--
-  The active mark from src/components/layout/Logo.tsx, in the brand accent on
-  the brand base.
-
-  The file this replaces was a purple gradient square containing a "P" - two
-  brands out of date. It survived both previous renames because the brand guard
-  reads text, and a logo is path data and hex codes. Nothing checks this file;
-  it has to be changed by hand at rename time.
+  The Polkadex mark from src/components/layout/Logo.tsx, white chevrons and the
+  pink core on the Polkadex base. scripts/check-brand-assets.sh checks that it
+  carries every path of the active mark and the current accent.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Logo">
-  <rect width="32" height="32" rx="7" fill="#0b0f14"/>
-  <g fill="#7dd3fc" transform="translate(3.2 3.2) scale(0.8)">
-    <rect x="1" y="4" width="4.6" height="24" rx="1.6"/>
-    <rect x="7.6" y="11" width="4.6" height="17" rx="1.6"/>
-    <rect x="14.2" y="18" width="4.6" height="10" rx="1.6"/>
-    <rect x="20.8" y="11" width="4.6" height="17" rx="1.6"/>
-    <rect x="27.4" y="4" width="4.6" height="24" rx="1.6"/>
+  <rect width="32" height="32" rx="7" fill="#06070a"/>
+  <g fill="#ffffff" transform="translate(6 6.2) scale(0.5)">
+    <path d="M39.2004 34.6685V29.0685L29.6338 19.5018H24.0338L39.2004 34.6685Z"/>
+    <path d="M4.66723 38.8657H10.2L19.6005 29.5344L28.9338 38.8657H34.594L19.6005 23.9344L4.66723 38.8657Z"/>
+    <path d="M0 4.33148L0 9.93147L9.56665 19.4981H15.1666L0 4.33148Z"/>
+    <path d="M34.5339 0.134306H29.0012L19.6006 9.46562L10.2673 0.134306H4.60718L19.6006 15.0656L34.5339 0.134306Z"/>
+    <path d="M19.6437 22.0632C21.0859 22.0632 22.255 20.8941 22.255 19.4519C22.255 18.0097 21.0859 16.8406 19.6437 16.8406C18.2016 16.8406 17.0325 18.0097 17.0325 19.4519C17.0325 20.8941 18.2016 22.0632 19.6437 22.0632Z" fill="#e6007a"/>
   </g>
 </svg>

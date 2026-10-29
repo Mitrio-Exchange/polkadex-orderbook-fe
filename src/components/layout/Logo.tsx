@@ -2,103 +2,61 @@ import { cn } from "@/ui";
 import { BRAND } from "@/config/brand";
 
 /**
- * The product mark and wordmark.
+ * The product mark and wordmark: the original Orderbook-Frontend artwork.
  *
- * FOUR MARKS SHIP, ONE IS ACTIVE.
- * Choosing a logo is not a code decision, and the last two rebrands each cost a
- * redraw. All four candidates live here as data; switching is changing
- * `ACTIVE_MARK` on the next line. That costs a few hundred bytes and removes the
- * reason to ever say "we would have to redo the logo".
+ * The geometry is the original lockup as Orderbook-Frontend shipped
+ * it (`Logo.Orderbook` in @mitrabook/ux, MIT): the four-chevron Polkadex mark
+ * with its pink core, and the lowercase "orderbook" wordmark with a pink full
+ * stop. It is copied, not redrawn, so the app and the old product carry the
+ * same logo.
  *
- * Every mark uses `currentColor` and is driven by `--accent`, so none of them
- * carries a hardcoded brand colour - the same rule the wordmark follows.
- *
- * THE WORDMARK IS NOT SPLIT.
- * `brand.ts` warns against a two-tone split inside a single word, which is what
- * the old two-tone lockup did. The current name has no morpheme to break at, so
- * the mark carries the accent and the wordmark stays in text colour.
+ * Colours come from tokens, never literals: the chevrons and the letters are
+ * `currentColor` (the text colour), the core and the full stop are the accent.
+ * A presentation attribute cannot read a CSS variable, so the accent is applied
+ * with the `fill-accent` class.
  */
-export const ACTIVE_MARK: MarkName = "depth-m";
+export const ACTIVE_MARK: MarkName = "polkadex";
 
-export type MarkName = "depth-m" | "match" | "aperture" | "book";
+export type MarkName = "polkadex";
 
-/**
- * A. Depth M. Five bars, high at the edges and low in the middle.
- *
- * The silhouette is an M and it is also an order book: depth falls toward the
- * spread and rises on both sides. It is the only candidate that is both a
- * letterform for the new name and a true picture of the product.
- */
-function DepthM() {
+/** The Polkadex mark: four chevrons around a core. Drawn in a 40 x 39 box. */
+function PolkadexMark() {
   return (
     <>
-      <rect x="1" y="4" width="4.6" height="24" rx="1.6" />
-      <rect x="7.6" y="11" width="4.6" height="17" rx="1.6" />
-      <rect x="14.2" y="18" width="4.6" height="10" rx="1.6" />
-      <rect x="20.8" y="11" width="4.6" height="17" rx="1.6" />
-      <rect x="27.4" y="4" width="4.6" height="24" rx="1.6" />
+      <path d="M39.2004 34.6685V29.0685L29.6338 19.5018H24.0338L39.2004 34.6685Z" />
+      <path d="M4.66723 38.8657H10.2L19.6005 29.5344L28.9338 38.8657H34.594L19.6005 23.9344L4.66723 38.8657Z" />
+      <path d="M0 4.33148L0 9.93147L9.56665 19.4981H15.1666L0 4.33148Z" />
+      <path d="M34.5339 0.134306H29.0012L19.6006 9.46562L10.2673 0.134306H4.60718L19.6006 15.0656L34.5339 0.134306Z" />
+      <path d="M19.6437 22.0632C21.0859 22.0632 22.255 20.8941 22.255 19.4519C22.255 18.0097 21.0859 16.8406 19.6437 16.8406C18.2016 16.8406 17.0325 18.0097 17.0325 19.4519C17.0325 20.8941 18.2016 22.0632 19.6437 22.0632Z" className="fill-accent" />
     </>
   );
 }
 
-/**
- * B. The Match. Two chevrons converging on one line.
- *
- * Mitra means covenant. A trade is the moment two sides agree a price, and the
- * vertical offset says bid and ask rather than symmetry.
- */
-function Match() {
-  return (
-    <g fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 7 L15 15.1 L4 23.2" />
-      <path d="M28 8.8 L17 16.9 L28 25" opacity="0.55" />
-    </g>
-  );
-}
-
-/**
- * C. Aperture. An open ring around a core.
- *
- * Mitra is also the solar deity, which is where the gold comes from. The gap is
- * the point: the ring never closes around the user's funds.
- */
-function Aperture() {
-  return (
-    <g>
-      <circle
-        cx="16" cy="16" r="12.2"
-        fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round"
-        strokeDasharray="52 24" transform="rotate(-58 16 16)"
-      />
-      <circle cx="16" cy="16" r="4.1" />
-    </g>
-  );
-}
-
-/** D. The Book. Resting orders at four price levels against the far edge. */
-function Book() {
+/** The "orderbook." wordmark, set to the right of the mark in the 186 x 39 lockup. */
+function Wordmark() {
   return (
     <>
-      <rect x="2" y="5" width="11" height="3.4" rx="1.7" opacity="0.45" />
-      <rect x="2" y="11" width="16" height="3.4" rx="1.7" opacity="0.7" />
-      <rect x="2" y="17" width="21" height="3.4" rx="1.7" />
-      <rect x="2" y="23" width="14" height="3.4" rx="1.7" opacity="0.7" />
-      <rect x="25.6" y="5" width="4.4" height="21.4" rx="2.2" opacity="0.28" />
+      <path d="M57.7152 19.4877C57.7152 23.4203 60.468 25.2883 63.147 25.2883C65.8507 25.2883 68.6035 23.4203 68.6035 19.4877C68.6035 15.5551 65.8507 13.6872 63.147 13.6872C60.468 13.6872 57.7152 15.5551 57.7152 19.4877ZM54.2004 19.5123C54.2004 13.8838 58.428 10.4182 63.147 10.4182C67.8907 10.4182 72.1182 13.8838 72.1182 19.5123C72.1182 25.1162 67.8907 28.5818 63.147 28.5818C58.428 28.5818 54.2004 25.1162 54.2004 19.5123Z" />
+      <path d="M82.1866 16.0713V19.3648C81.8179 19.2911 81.4984 19.2665 81.2035 19.2665C79.5321 19.2665 78.082 20.0776 78.082 22.6829V28.2131H74.813V16.1204H77.9837V17.9147C78.721 16.3171 80.3924 16.0221 81.4247 16.0221C81.695 16.0221 81.9408 16.0467 82.1866 16.0713Z" />
+      <path d="M95.8934 10.4182V26.0256C95.8934 26.8367 95.9426 27.7215 95.9917 28.2131H92.8702C92.8211 27.9673 92.7473 27.3774 92.7473 26.8121C92.2066 27.7707 90.9777 28.508 89.3555 28.508C85.9145 28.508 83.4566 25.8044 83.4566 22.1422C83.4566 18.6029 85.8408 15.8255 89.2572 15.8255C91.3464 15.8255 92.3295 16.6858 92.6736 17.3248V10.4182H95.8934ZM86.7502 22.1422C86.7502 24.3051 88.0282 25.5832 89.7487 25.5832C91.4201 25.5832 92.7228 24.3051 92.7228 22.1176C92.7228 19.9547 91.4201 18.7504 89.7487 18.7504C88.0774 18.7504 86.7502 19.9793 86.7502 22.1422Z" />
+      <path d="M101.824 20.7904H107.231C107.182 19.586 106.395 18.4063 104.527 18.4063C102.831 18.4063 101.897 19.6843 101.824 20.7904ZM107.551 23.9364L110.279 24.7475C109.664 26.8367 107.747 28.5818 104.773 28.5818C101.455 28.5818 98.5302 26.1977 98.5302 22.1176C98.5302 18.2588 101.381 15.7518 104.478 15.7518C108.214 15.7518 110.451 18.1359 110.451 22.0193C110.451 22.4863 110.402 22.9779 110.402 23.027H101.75C101.824 24.6246 103.176 25.7798 104.798 25.7798C106.322 25.7798 107.157 25.0179 107.551 23.9364Z" />
+      <path d="M120.399 16.0713V19.3648C120.03 19.2911 119.71 19.2665 119.415 19.2665C117.744 19.2665 116.294 20.0776 116.294 22.6829V28.2131H113.025V16.1204H116.196V17.9147C116.933 16.3171 118.604 16.0221 119.637 16.0221C119.907 16.0221 120.153 16.0467 120.399 16.0713Z" />
+      <path d="M125.869 28.2131H122.698V10.4182H125.918V17.4477C126.459 16.5874 127.786 15.8009 129.58 15.8009C133.119 15.8009 135.159 18.5291 135.159 22.1176C135.159 25.7798 132.898 28.508 129.457 28.508C127.786 28.508 126.508 27.7707 125.869 26.7384V28.2131ZM131.89 22.1422C131.89 19.9301 130.563 18.7258 128.892 18.7258C127.245 18.7258 125.869 19.9301 125.869 22.1422C125.869 24.3297 127.245 25.5832 128.892 25.5832C130.563 25.5832 131.89 24.3543 131.89 22.1422Z" />
+      <path d="M143.18 25.6078C144.777 25.6078 146.252 24.4526 146.252 22.1668C146.252 19.881 144.777 18.7258 143.18 18.7258C141.582 18.7258 140.107 19.881 140.107 22.1668C140.107 24.428 141.582 25.6078 143.18 25.6078ZM143.18 15.7518C146.793 15.7518 149.521 18.4308 149.521 22.1668C149.521 25.8781 146.793 28.5818 143.18 28.5818C139.566 28.5818 136.838 25.8781 136.838 22.1668C136.838 18.4308 139.566 15.7518 143.18 15.7518Z" />
+      <path d="M157.533 25.6078C159.131 25.6078 160.605 24.4526 160.605 22.1668C160.605 19.881 159.131 18.7258 157.533 18.7258C155.935 18.7258 154.461 19.881 154.461 22.1668C154.461 24.428 155.935 25.6078 157.533 25.6078ZM157.533 15.7518C161.146 15.7518 163.874 18.4308 163.874 22.1668C163.874 25.8781 161.146 28.5818 157.533 28.5818C153.92 28.5818 151.192 25.8781 151.192 22.1668C151.192 18.4308 153.92 15.7518 157.533 15.7518Z" />
+      <path d="M178.179 16.1204L173.337 21.2082L178.277 28.2131H174.271L171.075 23.5923L169.724 25.0179V28.2131H166.455V10.4182H169.724V20.6183L173.902 16.1204H178.179Z" />
+      <path d="M181.242 26.1485C181.242 27.3774 182.25 28.3852 183.479 28.3852C184.732 28.3852 185.74 27.3774 185.74 26.1485C185.74 24.9196 184.732 23.9119 183.479 23.9119C182.25 23.9119 181.242 24.9196 181.242 26.1485Z" className="fill-accent" />
     </>
   );
 }
 
 const MARKS: Record<MarkName, () => JSX.Element> = {
-  "depth-m": DepthM,
-  match: Match,
-  aperture: Aperture,
-  book: Book,
+  polkadex: PolkadexMark,
 };
 
 /**
  *   <Logo />                        full lockup
  *   <Logo withWordmark={false} />   mark only, for favicon and collapsed nav
- *   <Logo mark="aperture" />        preview another candidate
  */
 export function Logo({
   size = 25,
@@ -112,29 +70,22 @@ export function Logo({
   className?: string;
 }) {
   const Mark = MARKS[mark] ?? MARKS[ACTIVE_MARK];
+  const width = withWordmark ? Math.round((size * 186) / 39) : Math.round((size * 40) / 39);
 
   return (
-    <span className={cn("inline-flex items-center gap-2 select-none", className)}>
+    <span className={cn("inline-flex items-center select-none", className)}>
       <svg
-        width={size}
+        width={width}
         height={size}
-        viewBox="0 0 32 32"
-        className="text-accent block"
+        viewBox={withWordmark ? "0 0 186 39" : "0 0 40 39"}
+        className="text-text block"
         fill="currentColor"
         role="img"
-        aria-label={`${BRAND.name} logo`}
+        aria-label={BRAND.name}
       >
         <Mark />
+        {withWordmark && <Wordmark />}
       </svg>
-      {withWordmark && (
-        <span className="font-bold text-[17px] tracking-tight leading-none text-text">
-          {BRAND.wordmarkLead}
-          {BRAND.wordmarkLead && BRAND.wordmarkAccent ? " " : ""}
-          {BRAND.wordmarkAccent && (
-            <span className="text-accent">{BRAND.wordmarkAccent}</span>
-          )}
-        </span>
-      )}
     </span>
   );
 }

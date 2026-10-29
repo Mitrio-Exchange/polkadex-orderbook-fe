@@ -30,7 +30,7 @@ BRAND_FILE="src/config/brand.ts"
 #
 # Add the new name here as part of any future rename. A guard that does not know
 # the current brand passes happily while the thing it guards leaks.
-PATTERN='Mitrio|mitrio\.exchange|DexiFi|dexifi|Mitra Markets|mitra\.exchange'
+PATTERN='Polkadex Orderbook|orderbook\.polkadex\.ee|Mitrio|mitrio\.exchange|DexiFi|dexifi|Mitra Markets|mitra\.exchange'
 
 # Paths that legitimately carry the name:
 #   brand.ts        - the single source

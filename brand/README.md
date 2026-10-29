@@ -42,20 +42,16 @@ the share card is empty and someone notices immediately.
 
 ## The mark
 
-`ACTIVE_MARK` in `src/components/layout/Logo.tsx` selects which of four
-candidates the app renders. **These files bake in the current one.** If the
-active mark changes, redraw both from the new `<g>` block.
+The mark is the original Polkadex mark, and `Logo.tsx` carries the original
+Polkadex Orderbook lockup (the four chevrons with the pink core, and the
+lowercase "orderbook" wordmark with a pink full stop), copied from
+Orderbook-Frontend's `Logo.Orderbook` rather than redrawn. **These files bake
+in the same paths.** If the mark changes, redraw them from the `PolkadexMark`
+function.
 
-`scripts/check-brand-assets.sh` now checks that they agree. It reads the active
-mark's rects out of `Logo.tsx` and requires every derived file to contain all of
-them, across both this repo and the marketing site. That check exists because
-the sentence here used to end "nothing checks that they agree", which was true,
-and the consequences were: the old favicon survived two rebrands carrying a
-wordmark and a palette from a brand that no longer existed, and later the
-marketing site shipped an entirely different logo from the app for weeks - right
-accent, right wordmark, wrong mark, every guard green.
-
-Keep the derived SVGs minimal and keep their `viewBox` at `0 0 32 32`, so the
-rects stay byte-identical and scale by width/height alone. The check compares
-normalised text, so it catches a stale mark or an edited coordinate; it does not
-catch extra elements added around a correct mark.
+`scripts/check-brand-assets.sh` checks that they agree: it reads every
+`d="..."` of the active mark out of `Logo.tsx` and requires each derived file to
+contain all of them, and it requires the current name in the share card and the
+current accent in every image. It compares path data as text, so it catches a
+stale mark or an edited coordinate; it does not catch extra elements added
+around a correct mark, so keep the derived files minimal.

@@ -237,7 +237,7 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
                 because gas leaves this same balance and we cannot quote it.
               */}
               <button
-                className="text-accent font-semibold disabled:opacity-40"
+                className="text-accent-2 font-semibold disabled:opacity-40"
                 disabled={!capacity.movable || capacity.max === null}
                 onClick={() =>
                   capacity.movable &&

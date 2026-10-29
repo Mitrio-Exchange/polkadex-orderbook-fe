@@ -31,7 +31,7 @@ export const CODENAME = "MM" as const;
   old string, so every browser tab would have said the previous brand. Caught by
   a test asserting the two agree, not by reading the file.
 */
-const BRAND_NAME = "Mitrio";
+const BRAND_NAME = "Polkadex Orderbook";
 
 export const BRAND = {
   /** Full product name. Headers, titles, legal copy. */
@@ -42,10 +42,10 @@ export const BRAND = {
    * Set equal to `name` if the brand has no short form; do not let callers
    * invent their own abbreviation.
    */
-  shortName: "Mitrio",
+  shortName: "Orderbook",
 
   /** Wordmark as rendered in the logo lockup. Usually equals `name`. */
-  wordmark: "Mitrio",
+  wordmark: "Polkadex Orderbook",
 
   /**
    * The wordmark split for two-tone rendering in the logo.
@@ -57,15 +57,14 @@ export const BRAND = {
    * ({ lead: "Name", accent: "" }).
    */
   /*
-    ONE WORD, NOT SPLIT. Setting `accent` empty is the documented one-word case.
-
-    An earlier mockup rendered this as "Mitr" + "io" in two tones. That is the
-    exact mistake noted above: "Dexi|Fi" at least broke at a morpheme, whereas
-    "Mitr|io" breaks nowhere and exists only to make two colours happen. The
-    mark carries the accent; the wordmark stays in text colour.
+    TWO WORDS, SPLIT AT THE WORD. The original Polkadex Orderbook lockup sets
+    the product word apart from the house name, so the split falls between
+    words, which is the case this field was designed for. The mark carries the
+    accent (the pink core of the Polkadex mark); the wordmark stays in text
+    colour apart from the product word.
   */
-  wordmarkLead: "Mitrio",
-  wordmarkAccent: "",
+  wordmarkLead: "Polkadex",
+  wordmarkAccent: "Orderbook",
 
   /** One-line descriptor. Meta description, empty states, share cards. */
   tagline: "Non-custodial cross-chain order-book exchange",
@@ -75,17 +74,17 @@ export const BRAND = {
     page ? `${page} | ${BRAND_NAME}` : BRAND_NAME,
 
   /** Primary domain, no scheme. Used for canonical URLs and share metadata. */
-  domain: "mitrio.exchange",
+  domain: "orderbook.polkadex.ee",
 
   /**
    * Name shown inside third-party wallet UIs when we request a connection.
    * A user approving a signature sees THIS string, so it must be the name they
    * recognise from the site - a mismatch here reads as a phishing attempt.
    */
-  walletAppName: "Mitrio",
+  walletAppName: "Polkadex Orderbook",
 
   /** Name shown on bridge/transfer confirmations in external wallets. */
-  bridgeAppName: "Mitrio Bridge",
+  bridgeAppName: "Polkadex Orderbook Bridge",
 } as const;
 
 /**

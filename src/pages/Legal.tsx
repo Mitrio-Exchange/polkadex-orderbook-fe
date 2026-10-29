@@ -98,7 +98,7 @@ function LegalPage({ doc, other }: { doc: LegalDocument; other: LegalDoc }) {
       {/* Both ways out, on every legal page. These routes survive maintenance,
           when much of the rest of the app does not. */}
       <div className="flex gap-4 mt-4 text-xs">
-        <Link to={LEGAL[other]} className="text-accent hover:underline">
+        <Link to={LEGAL[other]} className="text-accent-2 hover:underline">
           {LEGAL_DOCS[other].title}
         </Link>
         <Link to="/markets" className="text-muted hover:text-text hover:underline">

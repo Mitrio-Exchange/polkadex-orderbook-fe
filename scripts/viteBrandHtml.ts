@@ -46,8 +46,8 @@ const manifest = () =>
       start_url: "/markets",
       scope: "/",
       display: "standalone",
-      background_color: "#0b0f14",
-      theme_color: "#0b0f14",
+      background_color: "#06070a",
+      theme_color: "#06070a",
       icons: [
         { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
         { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },

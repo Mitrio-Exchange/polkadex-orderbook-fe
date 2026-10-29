@@ -46,23 +46,20 @@ fi
 # right wordmark. Right colour, right name, wrong mark. Two products, one brand,
 # two logos, and every guard green.
 #
-# The geometry is hand-copied into five files across two repos, and each of the
-# two repos carried a comment saying so and admitting nothing checked it. A
-# comment is not a guard. So: extract the active mark's rects from Logo.tsx, the
-# single source, and require every derived asset to contain all of them.
+# The geometry is hand-copied into the derived files, so a comment saying so is
+# not a guard. Extract the active mark's paths from Logo.tsx, the single source,
+# and require every derived asset to contain all of them.
 #
-# Compared as normalised text rather than rendered pixels, which is the cheap
-# 95%: it catches a stale mark, a half-applied rebrand and a hand-tweaked
-# coordinate. It does NOT catch a file that has the right rects plus extra
+# Compared as the path data strings rather than rendered pixels, which is the
+# cheap 95%: it catches a stale mark, a half-applied rebrand and a hand-tweaked
+# coordinate. It does NOT catch a file that has the right paths plus extra
 # elements, so keep the derived files minimal.
 MARK=$(grep -oE 'export const ACTIVE_MARK: MarkName = "[^"]+"' src/components/layout/Logo.tsx \
   | sed 's/.*"\(.*\)"/\1/')
 
-# The rects of the ACTIVE mark, in source order, whitespace-normalised and
-# stripped of the self-closing slash so JSX and plain SVG compare equal.
-mark_rects=$(
+# The component function the MARKS table maps the active key to.
+mark_fn=$(
   awk -v want="$MARK" '
-    # Map the ACTIVE_MARK key to its component function name via the MARKS table.
     /^const MARKS/        { in_map = 1 }
     in_map && $0 ~ "\"?" want "\"?[[:space:]]*:" {
       line = $0; sub(/.*:[[:space:]]*/, "", line); sub(/,.*/, "", line);
@@ -72,68 +69,44 @@ mark_rects=$(
   ' src/components/layout/Logo.tsx
 )
 
-if [ -z "$MARK" ] || [ -z "$mark_rects" ]; then
+if [ -z "$MARK" ] || [ -z "$mark_fn" ]; then
   echo "check-brand-assets: FAIL - could not resolve ACTIVE_MARK from Logo.tsx" >&2
-  echo "  ACTIVE_MARK='$MARK' component='$mark_rects'" >&2
+  echo "  ACTIVE_MARK='$MARK' component='$mark_fn'" >&2
   echo "  This guard reads the mark rather than restating it; if Logo.tsx's shape" >&2
   echo "  changed, fix the parser here rather than hardcoding the geometry." >&2
   exit 1
 fi
 
-rects=$(
-  awk -v fn="$mark_rects" '
+# Every d="..." inside the active mark's function, in source order.
+geometry=$(
+  awk -v fn="$mark_fn" '
     $0 ~ "^function " fn "\\(" { inside = 1 }
-    inside && /<rect/ {
+    inside && /<path d="/ {
       line = $0
-      gsub(/[[:space:]]+/, " ", line)
-      gsub(/ ?\/>/, ">", line)
-      sub(/^ /, "", line)
+      sub(/.*<path d="/, "", line)
+      sub(/".*/, "", line)
       print line
     }
     inside && /^}/ { inside = 0 }
   ' src/components/layout/Logo.tsx
 )
 
-if [ -z "$rects" ]; then
-  echo "check-brand-assets: FAIL - mark '$MARK' ($mark_rects) has no <rect> geometry" >&2
-  echo "  Marks drawn with <path> or <circle> are not yet supported by this check." >&2
+if [ -z "$geometry" ]; then
+  echo "check-brand-assets: FAIL - mark '$MARK' ($mark_fn) has no <path d=...> geometry" >&2
   exit 1
 fi
 
-# Derived artwork, in BOTH repos. The site path is relative and optional: MM
-# must not fail because a sibling checkout is missing, but when it is there it
-# gets checked, because a divergence there is exactly the bug this exists for.
-#
-# The site used to live at ../../Aksum/aksum.network/sites/mitrio, inside the
-# four-site monorepo. It is now its own repo beside this one. That is why the
-# path is a SIBLING and no longer a reach into another project: both halves of
-# the brand now sit under the same parent, which is the arrangement this check
-# was awkwardly working around before.
 derived=(public/favicon.svg brand/icon-source.svg brand/og.svg)
-SITE="../mitrio-exchange-site"
-# The TESTNET site shares the mark and deliberately does NOT share the accent:
-# amber #fbbf24 instead of steel, so a test venue is never mistaken for the live
-# one. It therefore belongs in the GEOMETRY check below and must stay out of the
-# accent check further down - asserting the steel there would force the two
-# venues to look identical, which is the thing the amber exists to prevent.
-TESTNET="../varuna-exchange-site"
-for f in "$SITE/public/favicon.svg" "$SITE/public/mark.svg" "$SITE/public/og.svg" \
-         "$SITE/src/components/ui.jsx" \
-         "$TESTNET/public/favicon.svg" "$TESTNET/public/mark.svg" \
-         "$TESTNET/public/og.svg" "$TESTNET/src/components/ui.jsx"; do
-  [ -f "$f" ] && derived+=("$f")
-done
 
 for f in "${derived[@]}"; do
-  norm=$(sed -E 's/[[:space:]]+/ /g; s/ ?\/>/>/g' "$f")
-  while IFS= read -r r; do
-    [ -z "$r" ] && continue
-    if ! printf '%s' "$norm" | grep -qF "$r"; then
-      echo "check-brand-assets: FAIL - $f is missing a rect of the active mark '$MARK'" >&2
-      echo "    expected: $r" >&2
+  while IFS= read -r d; do
+    [ -z "$d" ] && continue
+    if ! grep -qF "d=\"$d\"" "$f"; then
+      echo "check-brand-assets: FAIL - $f is missing a path of the active mark '$MARK'" >&2
+      echo "    expected: d=\"${d:0:60}...\"" >&2
       fail=1
     fi
-  done <<< "$rects"
+  done <<< "$geometry"
 done
 
 # Every image carries the accent. A stale one is the favicon failure exactly.
@@ -160,12 +133,9 @@ done
 # CHAIN names count. The chain rename is display-only in code (wire values keep
 # the old identifiers on purpose, see docs/README.md), but artwork has no wire
 # values in it - a chain name in a picture is always display copy.
-RETIRED=("DexiFi" "Polkadex" "Mitra Markets" "mitra.exchange" "Polkadex Nova")
+RETIRED=("Mitrio" "mitrio.exchange" "DexiFi" "Mitra Markets" "mitra.exchange" "Polkadex Nova")
 
-for f in public/favicon.svg brand/icon-source.svg brand/og.svg \
-         "$SITE/public/favicon.svg" "$SITE/public/mark.svg" "$SITE/public/og.svg" \
-         "$TESTNET/public/favicon.svg" "$TESTNET/public/mark.svg" "$TESTNET/public/og.svg"; do
-  [ -f "$f" ] || continue
+for f in public/favicon.svg brand/icon-source.svg brand/og.svg; do
   for old in "${RETIRED[@]}"; do
     if grep -qF "$old" "$f"; then
       echo "check-brand-assets: FAIL - $f still contains the retired name '$old'" >&2
