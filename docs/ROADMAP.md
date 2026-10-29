@@ -22,6 +22,9 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Simple v3 follow-ups: "Set my price"; the new balance on the result; Add funds carrying the amount; the typed amount carried into Advanced and the view remembered; paused state on the button before review (needs a health read); the right sentence for each kind of device block; the chart with its coverage label | next |
 | Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), then trades and past orders from each snapshot's signed trades file once the venue PR fixes its format | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
+| Merge the venue team's CI fix (Node 22 for `@hyperbridge/sdk` 2.5.0; tests read `.env.example` for the `VENUE_*` settings). Main is red without it. Checked here: the suite passes that way | waiting for their PR from `ci/node-22` |
+| When the venue PR with V7 lands: word failures by the reason name, not the English sentence (`src/features/simpleTrade/messages.ts` `plainReason`) | waiting on the venue PR |
+| When the venue PR with the fills file lands: the indexer contract's file name, format and root field (`INDEXER.md`) | waiting on the venue PR |
 
 ## Phase B: everyday use
 
@@ -54,11 +57,11 @@ build, performance budgets, closed beta.
 |---|---|---|---|
 | V1 | Each snapshot publishes its trades and order outcomes, with a fingerprint the validators sign (decision D1, `ARCHITECTURE.md` 3.2) | O1: trade history with no central database | agreed 2026-10-29, in the venue team's next PR; details to follow in the Slack thread |
 | V2 | Send API PRs to `Mitrio-Exchange/polkadex-orderbook-fe` | The new repo replaces `mitrio-exchange-fe` | sent 2026-10-29 |
-| V3 | Sponsored setup: how farming is stopped when registration must come before the first deposit, and whether the sponsor can add the device key with limits (open question Q1) | The pallet refuses a deposit from an unregistered account | sent 2026-10-29 |
+| V3 | Sponsored setup: how farming is stopped, and the device key's limits | The pallet refuses a deposit from an unregistered account | answered 2026-10-29: a governance-set minimum wallet balance, a per-IP limit, a daily cap and a small float; the call takes `scope` and the venue layer's `null` gets fixed |
 | V4 | Stop-limit orders (and later OCO) | Advanced parity with Binance | later |
 | V5 | A quote-sized market buy ("spend X") | Lets Simple drop its IOC workaround (old ask A6) | later |
 | V6 | Average fill price and fee per order on `GET /v1/orders`, and history beyond 500 | History detail until the indexer has everything (old ask A8) | later |
-| V7 | In `src/venue/errors.ts`, keep the core's reject reason name on the error (for example `reason: "InsufficientFunds"`) beside the sentence | The app words failures itself and today has to match the English sentence | sent 2026-10-29 |
+| V7 | In `src/venue/errors.ts`, keep the core's reject reason name on the error (for example `reason: "InsufficientFunds"`) beside the sentence | The app words failures itself and today has to match the English sentence | agreed 2026-10-29: `rejection()` keeps it as `reason`, and the gateway sends the name on 4xx too |
 
 Already answered on 27 October (A1, A2, A3, A4, A10, A11, A16, A17, A18, A19):
 see `UX.md` and `src/venue/README.md`.
@@ -67,8 +70,9 @@ see `UX.md` and `src/venue/README.md`.
 
 | # | Question | Owner |
 |---|---|---|
-| Q1 | Sponsored setup "only after the first deposit lands": the pallet refuses deposits from unregistered accounts, so what stops farming if the sponsor registers first? Rate limits, a deposit within N blocks, or something else? | Vivek |
-| Q2 | Which runtime and block the venue pallet arrives at on mainnet, so the mainnet indexer knows its start block | Vivek |
+| Q1 | Sponsored setup and farming | answered 2026-10-29 (V3) |
+| Q2 | Which runtime and block the venue pallet arrives at on mainnet | not fixed: earliest the release after 393, staged on the testnet first; Vivek posts the block when it enacts. Start at the first block whose metadata has the pallet |
 | Q3 | The testnet indexer host and URL | Ajeesh |
 | Q4 | The datafeed host and URL (`orderbook-addons/crypto-data-gateway-be`) | Ajeesh |
-| Q5 | `min_notional`: the app reads it as quote coin units compared with price x quantity in base coin. Confirm with one order at exactly the minimum on the testnet | us, on the testnet |
+| Q5 | `min_notional` | answered 2026-10-29: quote smallest units against price per lot x lots, the order's quote value. That is what `simpleQuote.ts` compares (quantity x guard price, in the quote coin) |
+| Q6 | Wallet addresses for the testnet tokens | Ajeesh, to Vivek |

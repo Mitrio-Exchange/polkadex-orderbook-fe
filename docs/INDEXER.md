@@ -18,6 +18,11 @@ handlers for the venue settlement pallet, and the venue pallet is not on
 mainnet yet (open question Q2). The testnet indexer is the first one that
 matters.
 
+**Start block.** The venue pallet's arrival on mainnet is not fixed yet: the
+earliest is the release after spec 393, staged on the testnet first, and the
+venue team posts the block when it enacts. Start the mainnet indexer at the
+first block whose metadata has the pallet (open question Q2).
+
 From the venue settlement pallet (`VENUE_PALLET`, `VenueSettlement` on the
 testnet). The September specification is the only written list here and the
 pallet has grown since (disputes, revoked snapshots, device limits, deposits on
@@ -38,12 +43,13 @@ handler author works from the current pallet's event list, not this table:
 
 A snapshot event does not carry the summary's fields: the handler reads
 `Snapshots(id)` (or the call's arguments) for `last_block`, `order_log_hash`
-and the trades fingerprint.
+and the fills root.
 
-**The trades file.** For each accepted snapshot the handler fetches its trades
-and order outcomes file from the archive (`VenueEndpoints.archive_url`, or an
-IPFS mirror), hashes it, and refuses it unless the hash equals the fingerprint
-in the snapshot. A file that does not match is never indexed; the snapshot is
+**The fills file.** For each accepted snapshot the handler fetches its fills
+and order outcomes file from the archive, next to that snapshot's
+`ledger.scale` (`VenueEndpoints.archive_url`, or an IPFS mirror), computes its
+root, and refuses it unless the root equals the one in the snapshot summary the
+validators signed. A file that does not match is never indexed; the snapshot is
 retried from another mirror. A revoked snapshot's rows are marked, not
 deleted. The file's name, format and the fingerprint field come with the venue
 team's next PR; this section and the entities below follow them.

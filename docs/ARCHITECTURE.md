@@ -70,14 +70,19 @@ matching engine over it, and an indexer should not have to run the engine.
 
 Decided by the CEO on 2026-10-29, built by the venue team in their next PR:
 
-- Each snapshot publishes a file of its **trades and order outcomes** (what
-  became of each order in that snapshot: rested, filled, cancelled, closed),
-  beside the ledger it already publishes, in the public archive mirrored on IPFS.
-- The validators sign a **fingerprint** of that file as part of the snapshot,
-  the same way they sign the balance root today, so it is on chain once the
-  snapshot is accepted.
-- The indexer reads the file, checks it against the fingerprint on chain, and
-  records the rows. No replay, no engine.
+- Each snapshot publishes a file of its **fills and order outcomes** (what
+  became of each order in that snapshot, including orders the engine refused,
+  which sit in the log looking placed), next to the `ledger.scale` it already
+  publishes, in the public archive mirrored on IPFS.
+- The snapshot summary the validators sign carries a **root** over that file,
+  as it does the balance root. A verifier that computes a different root does
+  not sign, so an accepted snapshot proves the file.
+- The indexer reads the file, checks it against the root on chain, and records
+  the rows. No replay, no engine, and it gets order history too.
+
+The venue team confirmed this on 2026-10-29 (Slack, #polkadex-team) and builds
+it in their next PR. The log's segment format is already fixed in the venue
+repository's `formats.md`, sections 4 to 6 and 9.
 
 So every trade is provably one the validators agreed, the chain holds the
 proof, the data is public and mirrored, and the indexer is a cache anyone can
@@ -87,8 +92,11 @@ come with the venue PR; `INDEXER.md` is updated then.
 
 ### 3.3 Why not the trades themselves in blocks
 
-Considered and rejected on 2026-10-29: at the engine's target rate it is a full
-block of trades every 12 seconds. A fingerprint per snapshot costs the chain
+Considered and rejected on 2026-10-29. The venue team's numbers: a fill is 150
+to 190 bytes; a mainnet block is 12 seconds with 3.9 MB for normal calls; at
+2,000 fills a second that is 3.6 to 4.6 MB a block, a full block or more, and
+about 30 GB a day kept forever. Fine under a fill a second; it does not scale.
+A root per snapshot costs the chain
 32 bytes whatever the volume.
 
 ### 3.4 The app merges live and indexed trades
