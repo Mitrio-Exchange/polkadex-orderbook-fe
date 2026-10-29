@@ -23,6 +23,7 @@ import { CancelAllOrdersButton } from "@/components/trading/CancelAllOrdersButto
 import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToFill";
 import { OrderbookSide } from "@/components/trading/OrderbookSide";
 import { PriceChart } from "@/components/trading/PriceChart";
+import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
 
 export function Trade() {
   const { id = defaultConfig.landingPageMarket } = useParams();
@@ -54,7 +55,7 @@ export function Trade() {
             ProGate answers the question once, before anything that depends on it.
           */}
           {mode === "simple" ? (
-            <SimpleTrade market={market} onPro={() => setMode("pro")} />
+            <SimpleTrade market={market} onAdvanced={() => setMode("pro")} />
           ) : (
             <ProGate market={market} id={id} isLoading={marketsLoading} />
           )}
@@ -185,147 +186,6 @@ function ProTerminal({ market, id }: { market: any; id: string }) {
  * useCreateOrder call as Pro (orderType "MARKET", price "0") - no order-book or
  * limit-price controls. This is the "ease of use" front door.
  */
-function SimpleTrade({ market, onPro }: { market: any; onPro: () => void }) {
-  const { onToogleConnectExtension } = useSettingsProvider();
-  const create = useCreateOrder();
-  const gate = useSigningGate();
-  const [side, setSide] = useState<"Bid" | "Ask">("Bid");
-  const [amount, setAmount] = useState("");
-
-  const connected = useIsConnected();
-  const headline = tickerChange(market?.price_change_percent_num);
-  const base = market?.baseAsset?.ticker || "";
-  const quote = market?.quoteAsset?.ticker || "";
-  /*
-    NOT user input - this is the ticker's last price, and `?? "0"` was the
-    "unknown rendered as zero" defect surviving in arithmetic after
-    tickerDisplay.ts fixed it for display. An absent last price makes the
-    estimated cost meaningless, so it is 0 here only to keep the estimate a
-    number; the estimate line itself is suppressed when we have no price.
-  */
-  const lastKnown = !isAbsent(market?.last);
-  const last = lastKnown ? Number(market?.last) : 0;
-  /*
-    `parseFloat(amount) || 0` turned junk into a valid-looking zero, so "abc"
-    became an order of size 0 and an estimated cost of 0 rather than a rejected
-    input. amountForDisplay keeps the estimate rendering a number while the user
-    types; canSubmitAmount is what decides whether it may be sent.
-  */
-  const amt = amountForDisplay(amount);
-  const amountProblem = describeAmountProblem(amount, { ticker: base });
-  const estTotal = amt * last;
-
-  /*
-    Gated for the same reason cancel and withdraw are, plus one specific to
-    placing an order: a trading account registered on chain is visible to EVERY
-    browser, but only the one that generated it holds the key. Selecting such an
-    account and pressing Buy previously produced "Invalid trading account" from
-    the engine, at signing time, after the user had committed to a price.
-
-    The gate answers before the write instead of after it.
-  */
-  async function submit() {
-    if (!market) return;
-    await gate.run(async () => {
-      try {
-        await create.mutateAsync({
-          symbol: [market.baseAsset.id, market.quoteAsset.id],
-          side,
-          price: "0",
-          orderType: "MARKET",
-          amount: amt,
-          market,
-        });
-        setAmount("");
-      } catch {
-        /* errors surfaced via provider toast */
-      }
-    });
-  }
-
-  return (
-    <div className="flex-1 grid place-items-center p-4">
-      <Card className="w-full max-w-md p-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-sm text-muted">{base}/{quote}</div>
-            <div className="text-3xl font-bold mono">{tickerNumber(market?.last)}</div>
-          </div>
-          <span
-            className={cn(
-              "text-sm font-semibold mono",
-              headline.tone === "up" ? "text-up" : headline.tone === "down" ? "text-down" : "text-muted"
-            )}
-          >
-            {headline.text}
-          </span>
-        </div>
-
-        <Segmented
-          value={side}
-          onChange={(v) => setSide(v as any)}
-          items={[
-            { value: "Bid", label: `Buy ${base}` },
-            { value: "Ask", label: `Sell ${base}` },
-          ]}
-        />
-
-        <div>
-          <div className="text-[11px] text-muted mb-1">Amount ({base})</div>
-          <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
-          {amountProblem && (
-            <p role="alert" className="text-[11px] text-down mt-1">
-              {amountProblem}
-            </p>
-          )}
-        </div>
-
-        <div className="flex justify-between text-xs text-muted">
-          <span>{side === "Bid" ? "Est. cost" : "Est. receive"}</span>
-          {/*
-            An estimate computed from a price we do not have is not an estimate.
-            Showing "0 USDT" next to "Est. cost" is the same lie as a ticker
-            printing 0 - it reads as a fact about the market.
-          */}
-          <span className="mono">
-            {lastKnown ? `≈ ${num(estTotal)} ${quote}` : `Unknown until a price is available`}
-          </span>
-        </div>
-
-        {connected ? (
-          <Button
-            full
-            variant={side === "Bid" ? "success" : "danger"}
-            onClick={submit}
-            disabled={create.isPending || !canSubmitAmount(amount, { ticker: base })}
-          >
-            {create.isPending ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${base}`}
-          </Button>
-        ) : (
-          <Button full onClick={() => onToogleConnectExtension(true)}>Connect Wallet</Button>
-        )}
-
-        {gate.blocked && (
-          <p role="alert" className="text-[11px] text-down text-center">
-            {gate.blocked}
-          </p>
-        )}
-        <UnlockModal
-          open={gate.unlockFor !== null}
-          account={gate.pair}
-          purpose="place this order"
-          onClose={gate.onDismiss}
-          onUnlocked={gate.onUnlocked}
-        />
-        <p className="text-[11px] text-muted text-center">Market order, filled at the best available price.</p>
-        <button className="text-xs text-muted hover:text-text mx-auto transition" onClick={onPro}>
-          Switch to Pro terminal →
-        </button>
-      </Card>
-    </div>
-  );
-}
-
 function MarketBar({
   market,
   id,

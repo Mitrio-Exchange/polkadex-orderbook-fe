@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+
+import { allStrings, copyProblems, syllables } from "./check";
+import { SIMPLE_TRADE } from "./simpleTrade";
+import { TERMS } from "./terms";
+
+describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  it.each(allStrings(SIMPLE_TRADE).map((s) => [s]))("%s", (text) => {
+    expect(copyProblems(text)).toEqual([]);
+  });
+
+  it("every term passes too", () => {
+    for (const t of Object.values(TERMS)) expect(copyProblems(t)).toEqual([]);
+  });
+});
+
+describe("the checks catch what they exist to catch", () => {
+  it("a long sentence", () => {
+    expect(copyProblems("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen.")).toHaveLength(1);
+  });
+
+  it("jargon, whole words only", () => {
+    expect(copyProblems("Your market order was filled.")).toEqual(['jargon "market order"', 'jargon "filled"']);
+    // "sign" inside "design" or "signal" is not the word sign.
+    expect(copyProblems("A design signal.")).toEqual([]);
+  });
+
+  it("promises the venue cannot always keep", () => {
+    expect(copyProblems("Your funds are safe.")).toEqual(['promise "safe"']);
+    expect(copyProblems("Trading is free and instant.")).toEqual(['promise "instant"', 'promise "free"']);
+  });
+
+  it("long words, but not coin tickers or numbers", () => {
+    expect(copyProblems("Unfortunately this is unavailable.").some((p) => p.startsWith("long word"))).toBe(true);
+    expect(copyProblems("You get about 12.3 PDEX for 99.80 USDT.")).toEqual([]);
+  });
+
+  it("counts syllables well enough to rank words", () => {
+    expect(syllables("buy")).toBe(1);
+    expect(syllables("money")).toBe(2);
+    expect(syllables("available")).toBeGreaterThan(3);
+  });
+});

@@ -8,6 +8,7 @@ import type {
   RestingOrder,
   Ticker as WireTicker,
   Trade as WireTrade,
+  WriteReply,
 } from "@/venue/wire";
 
 import type { Asset, Balance, Market, Order, OrderSide, OrderStatus, PublicTrade, Ticker, Trade } from "../types";
@@ -57,6 +58,9 @@ export const toMarket = (w: WireMarket, base: Asset, quote: Asset): { market: Ma
       quotePrecision: places(tick),
       price_tick_size: Number(tick),
       qty_step_size: Number(lot),
+      minNotionalText: unitsText(terms.minNotional, quote.decimal),
+      makerFeeBps: w.maker_fee_bps,
+      takerFeeBps: w.taker_fee_bps,
     },
   };
 };
@@ -191,3 +195,62 @@ export const toBalance = (b: WireBalance, asset: Asset): Balance => ({
   free: Number(unitsText(b.free, asset.decimal)),
   reserved: Number(unitsText(b.reserved, asset.decimal)),
 });
+
+// What an order did at the moment it was placed, from the write's own reply (api.md section 5.1):
+// the result screen is built from this, never from a read afterwards (UX learnings 4.2).
+export type FillSummary = {
+  /** The order's id: the seq of the entry that accepted it, or null if it was not accepted. */
+  orderId: number | null;
+  /** Base coin that changed hands, whole tokens. */
+  base: string;
+  /** Quote coin that changed hands, whole tokens. */
+  quote: string;
+  /** The placer's fee, in the coin they received, whole tokens. */
+  fee: string;
+  feeIn: "base" | "quote";
+  /** all: filled in full; part: some filled, the rest did not; none: nothing filled; resting: on the book. */
+  outcome: "all" | "part" | "none" | "resting";
+};
+
+export const fillSummary = (reply: WriteReply, t: Terms, side: "buy" | "sell"): FillSummary => {
+  let orderId: number | null = null;
+  let ordered = 0n;
+  let resting = false;
+  for (const e of reply.outcome) {
+    if ("accepted" in e) {
+      orderId = e.accepted;
+      ordered = BigInt(e.lots);
+    }
+  }
+  let lots = 0n;
+  let base = 0n;
+  let quote = 0n;
+  let fee = 0n;
+  for (const e of reply.outcome) {
+    if ("resting" in e && e.resting === orderId) resting = true;
+    if (!("filled" in e) || orderId === null) continue;
+    const f = e.filled;
+    // The placer is the taker of every fill its own entry made; as maker it rested earlier.
+    if (f.taker_order_id !== orderId) continue;
+    lots += BigInt(f.lots);
+    base += BigInt(f.base_amount);
+    quote += BigInt(f.quote_amount);
+    fee += BigInt(f.taker_fee);
+  }
+  const outcome: FillSummary["outcome"] = resting
+    ? "resting"
+    : lots === 0n
+      ? "none"
+      : ordered > 0n && lots < ordered
+        ? "part"
+        : "all";
+  const feeIn = side === "buy" ? "base" : "quote";
+  return {
+    orderId,
+    base: unitsText(base, t.baseDecimals),
+    quote: unitsText(quote, t.quoteDecimals),
+    fee: unitsText(fee, feeIn === "base" ? t.baseDecimals : t.quoteDecimals),
+    feeIn,
+    outcome,
+  };
+};

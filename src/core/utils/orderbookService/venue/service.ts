@@ -39,6 +39,7 @@ import { chainConnection, chainReader, type ChainCalls, type ChainReader, type E
 import { toDeposit, toPendingWithdrawal, toWithdrawal } from "./funds";
 import {
   currentOrder,
+  fillSummary,
   lotsByOrder,
   toBalance,
   toLevels,
@@ -49,6 +50,7 @@ import {
   toTicker,
   toUserTrade,
   venueMarketId,
+  type FillSummary,
   type Terms,
 } from "./mapping";
 import { floorUnits, lotsText, numberText, perLotPrice, priceText, textUnits } from "./units";
@@ -66,7 +68,17 @@ export type Catalogue = {
   assets: Asset[];
   lookup: Map<string, { market: Market; terms: Terms }>;
 };
-export type OrderArgs = { market: Market; side: OrderSide; type: OrderType; price: string; amount: number };
+export type OrderArgs = {
+  market: Market;
+  side: OrderSide;
+  type: OrderType;
+  price: string;
+  amount: number;
+  /** A limit order's time in force (api.md section 5.1); good until cancelled when absent. */
+  tif?: "gtc" | "ioc" | "fok";
+  /** A limit order that may only rest, never take. */
+  postOnly?: boolean;
+};
 export type Book = { bids: string[][]; asks: string[][] };
 // The account's resting orders and its newest orders of every outcome, newest first (api.md §9).
 export type AccountOrdersView = { seq: number; open: Order[]; history: Order[] };
@@ -103,7 +115,8 @@ export const orderFields = (o: OrderArgs, terms: Terms) => {
   if (price === null || price % terms.tick !== 0n) {
     return refuse(priceStepMessage(priceText(terms.tick, terms), o.market.quoteAsset.ticker));
   }
-  const order_type = { type: "limit" as const, price, qty, tif: "gtc" as const, post_only: false };
+  if (o.postOnly && o.tif && o.tif !== "gtc") refuse("A maker-only order must stay on the book until cancelled.");
+  const order_type = { type: "limit" as const, price, qty, tif: o.tif ?? ("gtc" as const), post_only: o.postOnly ?? false };
   return { market: terms.venueId, side, order_type };
 };
 
@@ -392,6 +405,11 @@ export const createVenueService = (deps: {
         rest.placeOrder(await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce }))
       );
       return settled(reply, "POST /v1/orders");
+    },
+    // The Simple view's order: placed as above, and what it did read from the write's own reply.
+    trade: async (o: OrderArgs): Promise<FillSummary> => {
+      const reply = await account(t).place(o);
+      return fillSummary(reply, (await entryOf(o.market.id)).terms, o.side === "Bid" ? "buy" : "sell");
     },
     // api.md §5.2: an order is named by the seq of the entry that created it.
     cancel: async (orderId: string): Promise<WriteReply> => {

@@ -1,0 +1,148 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+
+import { SimpleTrade } from "./SimpleTrade";
+
+/*
+ * The Simple buy and sell, as a first-time buyer goes through it (docs/UX.md 2.2):
+ * type an amount, read "You get about", press Buy, read three lines, confirm,
+ * read what happened. Only the hooks are faked; the maths, the words and the
+ * screen are the real ones.
+ */
+const MARKET = {
+  id: "native-local:7",
+  name: "PDEX/USDT",
+  baseAsset: { id: "native", ticker: "PDEX", name: "PDEX", decimal: 12 },
+  quoteAsset: { id: "local:7", ticker: "USDT", name: "USDT", decimal: 6 },
+  price_tick_size: 0.0001,
+  qty_step_size: 0.1,
+  minVolume: 5,
+  minNotionalText: "5",
+  takerFeeBps: 20,
+  last: "0.8",
+  price_change_percent_num: 2.4,
+} as never;
+
+const state = vi.hoisted(() => ({
+  connected: true,
+  balances: [] as unknown[],
+  mutateAsync: vi.fn(),
+}));
+
+vi.mock("@orderbook/core/hooks", () => ({
+  useFunds: () => ({ balances: state.balances }),
+  useBookLevels: () => ({ asks: [["0.8000", "1000"]], bids: [["0.7900", "1000"]] }),
+  useSimpleOrder: () => ({ mutateAsync: state.mutateAsync, isPending: false }),
+}));
+vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => state.connected }));
+vi.mock("@/lib/account/useSigningGate", () => ({
+  useSigningGate: () => ({ run: (fn: () => Promise<void>) => fn(), blocked: null, unlockFor: null, pair: undefined, onDismiss: vi.fn(), onUnlocked: vi.fn() }),
+}));
+vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
+vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }) }));
+
+const usdt = (free: number) => [{ asset: { id: "local:7" }, free, reserved: 0 }, { asset: { id: "native" }, free: 50, reserved: 0 }];
+
+const open = () =>
+  render(
+    <MemoryRouter>
+      <SimpleTrade market={MARKET} onAdvanced={vi.fn()} />
+    </MemoryRouter>
+  );
+
+beforeEach(() => {
+  state.connected = true;
+  state.balances = usdt(120);
+  state.mutateAsync = vi.fn();
+});
+
+describe("buying with the Simple view", () => {
+  it("shows what you get as you type, after the fee, and a button that names the coin", async () => {
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    // 30 / 0.808 = 37.1 PDEX, less 0.2%.
+    expect(screen.getByText("about 37.0258 PDEX")).toBeInTheDocument();
+    expect(screen.getByText("Fee: about 0.0742 PDEX. It comes out of what you get.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buy PDEX" })).toBeEnabled();
+  });
+
+  it("reviews in three lines, sends a capped order that fills now or not at all, and says what happened", async () => {
+    state.mutateAsync.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all" });
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+
+    const review = screen.getByRole("dialog", { name: "Buy PDEX?" });
+    expect(within(review).getByText("about 29.68 USDT")).toBeInTheDocument();
+    expect(within(review).getByText("about 37.0258 PDEX")).toBeInTheDocument();
+    expect(within(review).getByText(/Never more than 29.98 USDT\./)).toBeInTheDocument();
+
+    await userEvent.click(within(review).getByRole("button", { name: "Buy PDEX" }));
+    expect(state.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ side: "Bid", type: "LIMIT", price: "0.808", amount: 37.1, tif: "ioc" })
+    );
+    expect(await screen.findByText("You bought 37.1 PDEX for 29.68 USDT.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+  });
+
+  it("says plainly when it did not work, and keeps the amount to try again", async () => {
+    state.mutateAsync.mockRejectedValue(new Error("New orders are paused."));
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Buy PDEX" }));
+    expect(await screen.findByText("That did not work. Nothing was bought.")).toBeInTheDocument();
+    expect(screen.getByText("New orders are paused.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("textbox")).toHaveValue("30");
+  });
+
+  it("refuses more than you have at the field, naming the most, and keeps the button off", async () => {
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "500");
+    expect(screen.getByRole("alert")).toHaveTextContent("You can spend up to 120 USDT.");
+    expect(screen.getByRole("button", { name: "Buy PDEX" })).toBeDisabled();
+  });
+
+  it("fills the amount from a chip", async () => {
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "50%" }));
+    expect(screen.getByRole("textbox")).toHaveValue("60");
+    await userEvent.click(screen.getByRole("button", { name: "Max" }));
+    expect(screen.getByRole("textbox")).toHaveValue("120");
+  });
+
+  it("reads an amount written the way people write it", async () => {
+    state.balances = usdt(5000);
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "1,000");
+    // Read as one thousand: more than the 1,000 PDEX on offer inside the guard, so it offers 800 USDT worth.
+    expect(screen.getByText("Right now you can buy about 800 USDT worth at a fair price.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buy 800 USDT worth" })).toBeEnabled();
+  });
+
+  it("asks a visitor to connect, and someone with nothing to add funds", async () => {
+    state.connected = false;
+    const { unmount } = open();
+    expect(screen.getByRole("button", { name: "Connect wallet" })).toBeInTheDocument();
+    unmount();
+    state.connected = true;
+    state.balances = usdt(0);
+    open();
+    expect(screen.getByRole("button", { name: "Add funds" })).toBeInTheDocument();
+  });
+
+  it("sells in the coin, with the fee in the coin received", async () => {
+    open();
+    await userEvent.click(screen.getByRole("tab", { name: "Sell" }));
+    await userEvent.type(screen.getByRole("textbox"), "10");
+    // 10 x 0.79 = 7.9 USDT, less 0.2% = 7.8842, shown like money and never overstated.
+    expect(screen.getByText("about 7.88 USDT")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sell PDEX" })).toBeEnabled();
+  });
+});

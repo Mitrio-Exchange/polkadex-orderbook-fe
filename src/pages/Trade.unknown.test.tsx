@@ -25,6 +25,9 @@ vi.mock("@orderbook/core/hooks", () => ({
   useRecentTrades: () => ({ list: [] }),
   useOpenOrders: () => ({ data: [] }),
   useCreateOrder: () => ({ mutateAsync: vi.fn(), loading: false }),
+  useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useBookLevels: () => null,
+  useFunds: () => ({ balances: [] }),
 }));
 
 // Wallet stack: imported by the page, never reached on the unknown path.

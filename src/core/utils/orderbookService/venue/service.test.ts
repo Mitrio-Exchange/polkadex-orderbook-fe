@@ -492,6 +492,50 @@ describe("writes (api.md §5, §6)", () => {
     routes["POST /orders"] = placed;
   });
 
+  it("sends a limit order's time in force and maker-only flag as asked, and refuses a maker-only order that may not rest", async () => {
+    const m = await market();
+    await service().account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002, tif: "ioc" });
+    expect(called("POST", "/orders")[0].body?.order_type).toMatchObject({ type: "limit", tif: "ioc", post_only: false });
+    await service().account(trader).place({ market: m, side: "Ask", type: "LIMIT", price: "1.5", amount: 0.002, postOnly: true });
+    expect(called("POST", "/orders")[1].body?.order_type).toMatchObject({ tif: "gtc", post_only: true });
+    await expect(
+      service().account(trader).place({ market: m, side: "Ask", type: "LIMIT", price: "1.5", amount: 0.002, postOnly: true, tif: "ioc" })
+    ).rejects.toMatchObject({ kind: "invalid" });
+    expect(called("POST", "/orders")).toHaveLength(2);
+  });
+
+  it("reads what a Simple order did from the write's own reply", async () => {
+    const m = await market();
+    const placed = routes["POST /orders"];
+    routes["POST /orders"] = () => [
+      202,
+      {
+        seq: 31,
+        logged: true,
+        rejected: null,
+        outcome: [
+          { accepted: 31, market: M, side: "buy", lots: "5" },
+          {
+            filled: {
+              maker_order_id: 13,
+              taker_order_id: 31,
+              price: "1500",
+              lots: "3",
+              base_amount: "3000000000",
+              quote_amount: "4500",
+              maker_fee: "1",
+              taker_fee: "6000000",
+            },
+          },
+          { closed: 31, reason: "ioc" },
+        ],
+      },
+    ];
+    const done = await service().account(trader).trade({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.005, tif: "ioc" });
+    expect(done).toEqual({ orderId: 31, base: "0.003", quote: "0.0045", fee: "0.000006", feeIn: "base", outcome: "part" });
+    routes["POST /orders"] = placed;
+  });
+
   it("asks for the nonce again and retries once when the gateway has seen it", async () => {
     const m = await market();
     const placed = routes["POST /orders"];

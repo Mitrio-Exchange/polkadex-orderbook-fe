@@ -30,8 +30,18 @@ export default {
       keyframes: {
         spin: { to: { transform: "rotate(360deg)" } },
         fade: { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "none" } },
+        // docs/UX.md section 4: a sheet slides up in 200 ms.
+        sheet: { from: { opacity: "0", transform: "translateY(24px)" }, to: { opacity: "1", transform: "none" } },
+        // A number that changed flashes its direction for 400 ms.
+        flashUp: { from: { color: "var(--up)" }, to: {} },
+        flashDown: { from: { color: "var(--down)" }, to: {} },
       },
-      animation: { fade: "fade .25s ease" },
+      animation: {
+        fade: "fade .25s ease",
+        sheet: "sheet .2s ease-out",
+        "flash-up": "flashUp .4s ease-out",
+        "flash-down": "flashDown .4s ease-out",
+      },
     },
   },
   plugins: [],

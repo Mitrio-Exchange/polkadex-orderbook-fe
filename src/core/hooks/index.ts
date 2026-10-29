@@ -23,6 +23,8 @@ export * from "./useExtensionAccountFromBrowserAccount";
 export * from "./useDeposit";
 export * from "./useWithdraw";
 export * from "./useCreateOrder";
+export * from "./useSimpleOrder";
+export * from "./useBookLevels";
 export * from "./useCancelOrder";
 export * from "./useCancelAllOrders";
 export * from "./useTransactionFee";

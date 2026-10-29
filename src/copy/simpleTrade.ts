@@ -1,0 +1,78 @@
+/**
+ * Every sentence the Simple buy and sell shows (docs/UX.md 2.1, 2.2).
+ *
+ * Rules (docs/PRODUCT.md P9, P10; checked by copy.test.ts):
+ *   - at most 15 words a sentence, short words, one idea
+ *   - none of the words on the plain-language list (check.ts JARGON)
+ *   - no promise the venue does not make (check.ts PROMISES)
+ *
+ * Amounts arrive already formatted for display. Coin names arrive as the
+ * tickers the user sees.
+ */
+import { TERMS } from "./terms";
+
+export const SIMPLE_TRADE = {
+  buy: "Buy",
+  sell: "Sell",
+  youPay: "You pay",
+  youSell: "You sell",
+  youGet: "You get",
+  fee: "Fee",
+  max: "Max",
+  youHave: (amount: string, coin: string) => `You have ${amount} ${coin}`,
+  balanceUnknown: "We cannot see your balance yet.",
+  about: (amount: string, coin: string) => `about ${amount} ${coin}`,
+  feeLine: (amount: string, coin: string) => `Fee: about ${amount} ${coin}. It comes out of what you get.`,
+  feeUnknown: "Fee: not known yet.",
+  guardLine: (percent: string) =>
+    `${TERMS.priceGuard[0].toUpperCase()}${TERMS.priceGuard.slice(1)}: we stop if the price moves more than ${percent}%.`,
+  guardMore:
+    "Prices can change while your order is on its way. If the price moves too far, we stop.",
+  buyButton: (coin: string) => `Buy ${coin}`,
+  sellButton: (coin: string) => `Sell ${coin}`,
+  buying: (coin: string) => `Buying ${coin}...`,
+  selling: (coin: string) => `Selling ${coin}...`,
+  connectToBuy: "Connect your wallet to buy.",
+  connectToSell: "Connect your wallet to sell.",
+  connect: TERMS.connectWallet,
+  addFunds: TERMS.addFunds,
+  advanced: TERMS.advancedView,
+  setMyPrice: TERMS.setMyPrice,
+
+  // At the amount field, before anything is sent.
+  typeANumber: "Type a number, like 25 or 0.5.",
+  gettingPrices: "Getting prices...",
+  spendUpTo: (max: string, coin: string) => `You can spend up to ${max} ${coin}.`,
+  sellUpTo: (max: string, coin: string) => `You can sell up to ${max} ${coin}.`,
+  smallestBuy: (min: string, coin: string) => `The smallest buy is ${min} ${coin}.`,
+  smallestSale: (min: string, coin: string) => `The smallest sale is ${min} ${coin}.`,
+  nobodySelling: (coin: string) => `Nobody is selling ${coin} right now. Try again soon.`,
+  nobodyBuying: (coin: string) => `Nobody is buying ${coin} right now. Try again soon.`,
+  canBuyOnly: (amount: string, coin: string) => `Right now you can buy about ${amount} ${coin} worth at a fair price.`,
+  canSellOnly: (amount: string, coin: string) => `Right now you can sell ${amount} ${coin} at a fair price.`,
+  buyThatMuch: (amount: string, coin: string) => `Buy ${amount} ${coin} worth`,
+  sellThatMuch: (amount: string, coin: string) => `Sell ${amount} ${coin}`,
+  crumb: (amount: string, coin: string) => `${amount} ${coin} is too small to sell. It stays in your funds.`,
+  paused: "New orders are paused for a moment. Please try again soon.",
+  needThisDevice: "Confirm once in your wallet to use this device.",
+  notTradable: "This market is closed right now.",
+
+  // The review sheet.
+  reviewBuy: (coin: string) => `Buy ${coin}?`,
+  reviewSell: (coin: string) => `Sell ${coin}?`,
+  neverMore: (amount: string, coin: string) => `Never more than ${amount} ${coin}.`,
+  back: "Back",
+
+  // The result.
+  bought: (got: string, coin: string, paid: string, quote: string) => `You bought ${got} ${coin} for ${paid} ${quote}.`,
+  sold: (sold: string, coin: string, got: string, quote: string) => `You sold ${sold} ${coin} for ${got} ${quote}.`,
+  stoppedBuy: (quote: string) => `The price moved, so we stopped. The rest of your ${quote} is still yours.`,
+  stoppedSell: (coin: string) => `The price moved, so we stopped. The rest of your ${coin} is still yours.`,
+  noneBought: (quote: string) => `Nothing was bought. The price moved too much. Your ${quote} is still yours.`,
+  noneSold: (coin: string) => `Nothing was sold. The price moved too much. Your ${coin} is still yours.`,
+  failedBuy: "That did not work. Nothing was bought.",
+  failedSell: "That did not work. Nothing was sold.",
+  nowHave: (amount: string, coin: string) => `You now have ${amount} ${coin}.`,
+  done: TERMS.done,
+  tryAgain: "Try again",
+} as const;

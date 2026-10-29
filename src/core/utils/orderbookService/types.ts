@@ -17,6 +17,11 @@ export interface Market extends MarketBase {
   quotePrecision: number;
   price_tick_size: number;
   qty_step_size: number;
+  /** The smallest order value in the quote coin, as exact text (`minVolume` is its number). */
+  minNotionalText?: string;
+  /** Fee rates in basis points (venue api.md section 8); absent when the source did not say. */
+  makerFeeBps?: number;
+  takerFeeBps?: number;
 }
 
 export type Asset = {

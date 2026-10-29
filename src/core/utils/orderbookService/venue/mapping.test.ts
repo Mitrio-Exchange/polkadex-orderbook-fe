@@ -6,6 +6,7 @@ import type { Asset } from "../types";
 import {
   appMarketId,
   currentOrder,
+  fillSummary,
   lotsByOrder,
   toBalance,
   toLevels,
@@ -214,5 +215,51 @@ describe("the order as it stands now (api.md §9)", () => {
 describe("toBalance", () => {
   it("shows free and reserved in whole tokens", () => {
     expect(toBalance({ asset: "local:7", free: "100000000", reserved: "1500000" }, VQ)).toEqual({ asset: VQ, free: 100, reserved: 1.5 });
+  });
+});
+
+describe("fillSummary", () => {
+  const accepted = { accepted: 40, market: "native_local:7", side: "sell" as const, lots: "2" };
+  const filled = (taker: number, lots: string) => ({
+    filled: {
+      maker_order_id: 7,
+      taker_order_id: taker,
+      price: "1500",
+      lots,
+      base_amount: String(BigInt(lots) * 1_000_000_000n),
+      quote_amount: String(BigInt(lots) * 1500n),
+      maker_fee: "1",
+      taker_fee: "3",
+    },
+  });
+  const reply = (outcome: unknown[]) => ({ seq: 40, logged: true, rejected: null, outcome }) as never;
+
+  it("is all when every lot filled, with the seller's fee in the quote coin", () => {
+    expect(fillSummary(reply([accepted, filled(40, "2")]), terms, "sell")).toEqual({
+      orderId: 40,
+      base: "0.002",
+      quote: "0.003",
+      fee: "0.000003",
+      feeIn: "quote",
+      outcome: "all",
+    });
+  });
+
+  it("is none when nothing filled and the rest was closed", () => {
+    expect(fillSummary(reply([accepted, { closed: 40, reason: "ioc" }]), terms, "sell").outcome).toBe("none");
+  });
+
+  it("is resting when the order went on the book", () => {
+    expect(fillSummary(reply([accepted, { resting: 40, remaining_lots: "2" }]), terms, "sell").outcome).toBe("resting");
+  });
+
+  it("counts only the fills this order took, not another order's", () => {
+    const s = fillSummary(reply([accepted, filled(40, "1"), filled(99, "1"), { closed: 40, reason: "ioc" }]), terms, "sell");
+    expect(s.outcome).toBe("part");
+    expect(s.base).toBe("0.001");
+  });
+
+  it("has no order when nothing was accepted", () => {
+    expect(fillSummary(reply([{ rejected: "InsufficientFunds", seq: 40 }]), terms, "buy")).toMatchObject({ orderId: null, outcome: "none" });
   });
 });

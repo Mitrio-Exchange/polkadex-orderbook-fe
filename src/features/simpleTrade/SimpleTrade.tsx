@@ -1,0 +1,342 @@
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
+import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
+import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
+import type { Market } from "@orderbook/core/utils/orderbookService";
+import type { FillSummary } from "@orderbook/core/utils/orderbookService/venue/mapping";
+
+import { Button, Card, Spinner, cn } from "@/ui";
+import { Sheet } from "@/ui/Sheet";
+import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { useIsConnected } from "@/lib/account/useIsConnected";
+import { useSigningGate } from "@/lib/account/useSigningGate";
+import { UnlockModal } from "@/components/account/UnlockModal";
+import { normaliseTypedAmount } from "@/lib/amount/typedAmount";
+import { amountForShare, simpleQuote, type Quote } from "@/lib/trade/simpleQuote";
+import { amountText } from "@/lib/trade/display";
+import { displayPlaces } from "@/config/display";
+import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
+import { WALLET } from "@/lib/routes/wallet";
+
+import { actionLabel, fieldLine, resultView, reviewLines, type Coins } from "./messages";
+
+/** docs/PRODUCT.md decision D4: the Simple view's price guard, 1%. */
+export const GUARD_BPS = 100;
+const CHIPS = [25, 50, 75, 100] as const;
+
+type Side = "buy" | "sell";
+type Stage = { at: "form" } | { at: "review"; quote: Extract<Quote, { kind: "ok" }> } | { at: "sending" } | { at: "result"; result: FillSummary | { error: string } };
+
+/** A balance the app has read, as exact text; null when it is not known (P5: never a fake zero). */
+const freeText = (balances: { asset: { id: string }; free: number }[], assetId: string | undefined): string | null => {
+  const b = balances.find((x) => x.asset?.id === assetId);
+  return b && Number.isFinite(b.free) ? numberText(b.free) : null;
+};
+
+/**
+ * The Simple view of a market: spend first, one amount, one button (docs/UX.md 2.1, 2.2).
+ * The review and the result are sheets over this screen, so Back returns exactly here.
+ */
+/** A market as the markets list carries it: the market plus its ticker figures. */
+type ListedMarket = Market & { last?: string | number | null; price_change_percent_num?: number | null };
+
+export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | undefined; onAdvanced: () => void }) {
+  const navigate = useNavigate();
+  const { onToogleConnectExtension } = useSettingsProvider();
+  const connected = useIsConnected();
+  const gate = useSigningGate();
+  const { balances } = useFunds();
+  const book = useBookLevels(market?.id);
+
+  const [side, setSide] = useState<Side>("buy");
+  const [typed, setTyped] = useState("");
+  const [stage, setStage] = useState<Stage>({ at: "form" });
+
+  const coins: Coins = {
+    base: market?.baseAsset?.ticker ?? "",
+    quote: market?.quoteAsset?.ticker ?? "",
+    basePlaces: displayPlaces(market?.baseAsset?.ticker, market?.baseAsset?.decimal),
+    quotePlaces: displayPlaces(market?.quoteAsset?.ticker, market?.quoteAsset?.decimal),
+  };
+  const payAsset = side === "buy" ? market?.quoteAsset : market?.baseAsset;
+  const payCoin = side === "buy" ? coins.quote : coins.base;
+  const payPlaces = side === "buy" ? coins.quotePlaces : coins.basePlaces;
+  const available = connected ? freeText(balances as never, payAsset?.id) : null;
+  const amount = normaliseTypedAmount(typed);
+
+  const quote: Quote = useMemo(() => {
+    if (!market) return { kind: "loading" };
+    if (amount === null) return { kind: "invalid" };
+    return simpleQuote({
+      side,
+      amount,
+      available,
+      book,
+      market: {
+        tick: numberText(market.price_tick_size) ?? "0",
+        lot: numberText(market.qty_step_size) ?? "0",
+        minNotional: market.minNotionalText ?? numberText(market.minVolume) ?? "0",
+        takerFeeBps: market.takerFeeBps ?? null,
+      },
+      guardBps: GUARD_BPS,
+    });
+  }, [market, amount, side, available, book]);
+
+  const line = fieldLine(quote, side, coins);
+  const ready = quote.kind === "ok" && !line?.blocks;
+
+  const send = useSimpleOrder();
+
+  const confirm = (q: Extract<Quote, { kind: "ok" }>) =>
+    gate.run(async () => {
+      setStage({ at: "sending" });
+      try {
+        if (!market) throw new Error(T.notTradable);
+        const result = await send.mutateAsync({
+          market,
+          side: side === "buy" ? "Bid" : "Ask",
+          type: "LIMIT",
+          price: q.limitPrice,
+          amount: Number(q.qty),
+          tif: "ioc",
+        });
+        setStage({ at: "result", result });
+      } catch (e) {
+        setStage({ at: "result", result: { error: e instanceof Error ? e.message : "" } });
+      }
+    });
+
+  const finish = (again: boolean) => {
+    setStage({ at: "form" });
+    if (!again) setTyped("");
+  };
+
+  const change = tickerChange(market?.price_change_percent_num);
+
+  return (
+    <div className="flex-1 w-full flex justify-center items-start sm:items-center p-4">
+      <Card className="w-full min-w-0 max-w-md p-5 flex flex-col gap-4">
+        <header className="flex items-end justify-between">
+          <div>
+            <div className="text-sm text-muted">{coins.base}</div>
+            <div className="text-3xl font-bold mono">
+              {isAbsent(market?.last) ? "" : tickerNumber(market?.last)}
+              {!isAbsent(market?.last) && <span className="text-base font-semibold text-muted ml-1.5">{coins.quote}</span>}
+            </div>
+          </div>
+          <span className={cn("text-sm font-semibold mono", change.tone === "up" ? "text-up" : change.tone === "down" ? "text-down" : "text-muted")}>
+            {change.text}
+          </span>
+        </header>
+
+        <div role="tablist" className="grid grid-cols-2 bg-surface-2 border border-border rounded-xl p-1">
+          {(["buy", "sell"] as const).map((s) => (
+            <button
+              key={s}
+              role="tab"
+              aria-selected={side === s}
+              onClick={() => setSide(s)}
+              className={cn(
+                "py-2.5 rounded-lg text-sm font-semibold transition",
+                side === s ? (s === "buy" ? "bg-up text-white" : "bg-down text-white") : "text-muted hover:text-text"
+              )}
+            >
+              {s === "buy" ? T.buy : T.sell}
+            </button>
+          ))}
+        </div>
+
+        <section className="bg-surface-2 border border-border rounded-xl p-4 flex flex-col gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted">{side === "buy" ? T.youPay : T.youSell}</span>
+            <span className="flex items-center gap-2">
+              <input
+                inputMode="decimal"
+                autoComplete="off"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder="0"
+                aria-invalid={Boolean(line?.blocks)}
+                aria-describedby="simple-amount-line"
+                className="flex-1 min-w-0 bg-transparent text-3xl font-bold mono outline-none placeholder:text-muted"
+              />
+              <span className="text-lg font-semibold">{payCoin}</span>
+            </span>
+          </label>
+          <div className="text-xs text-muted">
+            {available === null ? (connected ? T.balanceUnknown : "") : T.youHave(amountText(available, payPlaces, "down"), payCoin)}
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {CHIPS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                disabled={available === null}
+                onClick={() => setTyped(amountForShare(available, p, payPlaces) ?? "")}
+                className="py-2 rounded-lg border border-border text-xs font-semibold hover:border-accent disabled:opacity-40"
+              >
+                {p === 100 ? T.max : `${p}%`}
+              </button>
+            ))}
+          </div>
+          <div className="border-t border-border pt-3 flex items-baseline justify-between">
+            <span className="text-xs text-muted">{T.youGet}</span>
+            <span className="text-lg font-semibold mono" aria-live="polite">
+              {quote.kind === "ok"
+                ? T.about(amountText(quote.get, side === "buy" ? coins.basePlaces : coins.quotePlaces, "down"), side === "buy" ? coins.base : coins.quote)
+                : ""}
+            </span>
+          </div>
+        </section>
+
+        <p id="simple-amount-line" role={line?.blocks ? "alert" : undefined} className={cn("text-sm min-h-[1.25rem]", line?.blocks ? "text-down" : "text-muted")}>
+          {line?.text ?? ""}
+        </p>
+
+        <div className="text-xs text-muted flex flex-col gap-1">
+          {quote.kind === "ok" &&
+            (quote.fee === null
+              ? <span>{T.feeUnknown}</span>
+              : <span>{T.feeLine(amountText(quote.fee, side === "buy" ? coins.basePlaces : coins.quotePlaces, "up"), side === "buy" ? coins.base : coins.quote)}</span>)}
+          <details>
+            <summary className="cursor-pointer">{T.guardLine(String(GUARD_BPS / 100))}</summary>
+            <span>{T.guardMore}</span>
+          </details>
+        </div>
+
+        {!connected ? (
+          <Button full size="lg" onClick={() => onToogleConnectExtension(true)}>
+            {T.connect}
+          </Button>
+        ) : available !== null && Number(available) === 0 ? (
+          <Button full size="lg" onClick={() => navigate(WALLET.deposit)}>
+            {T.addFunds}
+          </Button>
+        ) : (
+          <Button
+            full
+            size="lg"
+            variant={side === "buy" ? "success" : "danger"}
+            disabled={!ready}
+            onClick={() => quote.kind === "ok" && setStage({ at: "review", quote })}
+          >
+            {quote.kind === "ok" ? actionLabel(quote, side, coins) : side === "buy" ? T.buyButton(coins.base) : T.sellButton(coins.base)}
+          </Button>
+        )}
+        {gate.blocked && (
+          <p role="alert" className="text-sm text-down text-center">
+            {T.needThisDevice}
+          </p>
+        )}
+
+        <div className="flex justify-between text-sm">
+          <button type="button" className="text-muted hover:text-text" onClick={onAdvanced}>
+            {T.advanced}
+          </button>
+        </div>
+      </Card>
+
+      <Sheet
+        open={stage.at !== "form"}
+        onClose={stage.at === "sending" ? undefined : () => finish(stage.at === "review")}
+        label={stage.at === "review" ? reviewLines(stage.quote, side, coins).title : stage.at === "result" ? resultView(stage.result, side, coins).headline : T.buying(coins.base)}
+      >
+        {stage.at === "review" && <Review quote={stage.quote} side={side} coins={coins} onConfirm={() => confirm(stage.quote)} onBack={() => finish(true)} />}
+        {stage.at === "sending" && (
+          <div className="py-10 flex flex-col items-center gap-3" role="status">
+            <Spinner className="w-8 h-8" />
+            <span className="font-semibold">{side === "buy" ? T.buying(coins.base) : T.selling(coins.base)}</span>
+          </div>
+        )}
+        {stage.at === "result" && <Result result={stage.result} side={side} coins={coins} onDone={() => finish(false)} onAgain={() => finish(true)} />}
+      </Sheet>
+
+      <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose="place this order" onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
+    </div>
+  );
+}
+
+function Review({
+  quote,
+  side,
+  coins,
+  onConfirm,
+  onBack,
+}: {
+  quote: Extract<Quote, { kind: "ok" }>;
+  side: Side;
+  coins: Coins;
+  onConfirm: () => void;
+  onBack: () => void;
+}) {
+  const r = reviewLines(quote, side, coins);
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="text-xl font-bold">{r.title}</h2>
+      <dl className="flex flex-col gap-2 text-base">
+        <Row label={r.payLabel} value={r.pay} />
+        <Row label={T.youGet} value={r.get} strong />
+        {r.fee && <Row label={T.fee} value={r.fee} />}
+      </dl>
+      <Button full size="lg" variant={side === "buy" ? "success" : "danger"} onClick={onConfirm} autoFocus>
+        {actionLabel(quote, side, coins)}
+      </Button>
+      <p className="text-xs text-muted text-center">
+        {r.cap ? `${r.cap} ` : ""}
+        {T.guardLine(String(GUARD_BPS / 100))}
+      </p>
+      <button type="button" className="text-sm text-muted hover:text-text" onClick={onBack}>
+        {T.back}
+      </button>
+    </div>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted">{label}</dt>
+      <dd className={cn("mono text-right", strong && "font-bold")}>{value}</dd>
+    </div>
+  );
+}
+
+function Result({
+  result,
+  side,
+  coins,
+  onDone,
+  onAgain,
+}: {
+  result: FillSummary | { error: string };
+  side: Side;
+  coins: Coins;
+  onDone: () => void;
+  onAgain: () => void;
+}) {
+  const v = resultView(result, side, coins);
+  return (
+    <div className="flex flex-col gap-4 items-center text-center py-2" role="status" aria-live="polite">
+      <div
+        className={cn(
+          "w-14 h-14 rounded-full grid place-items-center text-2xl font-bold",
+          v.tone === "good" ? "bg-up/15 text-up" : v.tone === "warn" ? "bg-accent/15 text-accent-2" : "bg-down/15 text-down"
+        )}
+        aria-hidden
+      >
+        {v.tone === "good" ? "✓" : v.tone === "warn" ? "!" : "×"}
+      </div>
+      <p className="text-lg font-bold">{v.headline}</p>
+      {v.detail && <p className="text-sm text-muted">{v.detail}</p>}
+      <Button full size="lg" onClick={onDone} autoFocus>
+        {T.done}
+      </Button>
+      {v.tone !== "good" && (
+        <button type="button" className="text-sm text-muted hover:text-text" onClick={onAgain}>
+          {T.tryAgain}
+        </button>
+      )}
+    </div>
+  );
+}

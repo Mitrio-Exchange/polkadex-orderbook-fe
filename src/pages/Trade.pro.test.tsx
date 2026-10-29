@@ -40,6 +40,9 @@ vi.mock("@orderbook/core/hooks", () => ({
   useRecentTrades: () => ({ list: [] }),
   useOpenOrders: () => ({ openOrders: [ORDER], isLoading: false, isError: false }),
   useCreateOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useBookLevels: () => null,
+  useFunds: () => ({ balances: [] }),
   useCancelOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelAllOrders: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -63,7 +66,7 @@ const renderPro = async () => {
       </Routes>
     </MemoryRouter>
   );
-  await userEvent.click(screen.getByRole("button", { name: /switch to pro terminal/i }));
+  await userEvent.click(screen.getByRole("button", { name: /advanced view/i }));
 };
 
 describe("the Pro terminal", () => {

@@ -1,0 +1,28 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { QUERY_KEYS } from "../constants";
+import { venueService } from "../utils/orderbookService/venue/service";
+
+/**
+ * A market's book as exact [price, size] text levels, from the same cache the
+ * order book and its stream keep live (useOrderbook reads this key too). For
+ * arithmetic on the book (lib/trade); useOrderbook's levels are grouped for
+ * display and must not be used for that.
+ */
+export function useBookLevels(marketId: string | undefined) {
+  const { data } = useQuery({
+    queryKey: QUERY_KEYS.orderBook(marketId ?? ""),
+    queryFn: async () => {
+      // [price, size] text in whole tokens, as the subscription provider writes it.
+      const { bids, asks } = await venueService().book(marketId as string);
+      bids.sort((a, b) => Number(a[0]) - Number(b[0]));
+      asks.sort((a, b) => Number(a[0]) - Number(b[0]));
+      return { bids, asks };
+    },
+    enabled: Boolean(marketId),
+    refetchOnMount: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30 * 1000,
+  });
+  return data ?? null;
+}
