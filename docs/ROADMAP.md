@@ -55,7 +55,7 @@ build, performance budgets, closed beta.
 
 | # | Ask | Why | Status |
 |---|---|---|---|
-| V1 | Each snapshot publishes its trades and order outcomes, with a fingerprint the validators sign (decision D1, `ARCHITECTURE.md` 3.2) | O1: trade history with no central database | agreed 2026-10-29, in the venue team's next PR; details to follow in the Slack thread |
+| V1 | Each snapshot publishes its fills and order outcomes next to `ledger.scale`, with a root in the summary the validators sign (decision D1, `ARCHITECTURE.md` 3.2) | O1: trade history with no central database | agreed 2026-10-29 with the venue team's details; in their next PR |
 | V2 | Send API PRs to `Mitrio-Exchange/polkadex-orderbook-fe` | The new repo replaces `mitrio-exchange-fe` | sent 2026-10-29 |
 | V3 | Sponsored setup: how farming is stopped, and the device key's limits | The pallet refuses a deposit from an unregistered account | answered 2026-10-29: a governance-set minimum wallet balance, a per-IP limit, a daily cap and a small float; the call takes `scope` and the venue layer's `null` gets fixed |
 | V4 | Stop-limit orders (and later OCO) | Advanced parity with Binance | later |
