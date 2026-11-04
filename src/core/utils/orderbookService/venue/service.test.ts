@@ -9,6 +9,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { onStreamReconnected } from "@orderbook/core/helpers/streamHealth";
 import { keyElsewhereMessage } from "@/lib/account/backup";
 import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/lib/account/signingGate";
+import { VenueError, rejection, refusal } from "@/venue/errors";
+import { failureOf } from "./service";
 import {
   DOMAIN,
   accountBytes,
@@ -30,6 +32,23 @@ import type { ChainCalls, ChainReader, ClaimRecord } from "./chain";
 import { createVenueService, orderFields, walletKey, type AccountOrdersView, type Trader } from "./service";
 
 const G = "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c";
+
+describe("screen error evidence", () => {
+  it("preserves a logged refusal's name even when its sentence changes", () => {
+    expect(failureOf(rejection("ProxyExpired", "POST /v1/orders"))).toMatchObject({
+      kind: "rejected", reason: "ProxyExpired", status: 202,
+    });
+    expect(failureOf(refusal(403, { error: "new wording", reason: "order_notional_exceeded" }, "POST /v1/orders")))
+      .toMatchObject({ kind: "order_notional_exceeded", reason: "order_notional_exceeded", status: 403 });
+  });
+
+  it("does not invent a refusal name for a local or unexpected failure", () => {
+    expect(failureOf(new VenueError({ kind: "network", message: "lost reply" })))
+      .toMatchObject({ kind: "network", reason: null, status: null });
+    expect(failureOf(new Error("private diagnostic")))
+      .toEqual({ kind: "unknown", message: "", reason: null, status: null });
+  });
+});
 const CONFIG: VenueConfig = {
   gatewayUrl: "http://gateway.test",
   wsUrl: "ws://gateway.test",

@@ -2,11 +2,13 @@ import { useMemo, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
-import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
-import { batches } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { listExtensions } from "@/lib/connect/extensionList";
-import { setupSignatures } from "@/lib/onboarding/tour";
-import { venueNative } from "@/config/venue";
+import { venueConfig, venueNative } from "@/config/venue";
+import { getAddressFromMnemonic } from "@orderbook/core/helpers";
+import { estimateDeviceSetup, useDeviceSetup } from "@orderbook/core/hooks/useDeviceSetup";
+import type { DeviceApproval } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
+import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { DeviceSetup } from "./DeviceSetup";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useNavigate } from "react-router-dom";
@@ -23,14 +25,14 @@ import { toast } from "sonner";
 import { Modal, Button, Spinner, cn } from "@/ui";
 import { trunc, copy } from "@/lib/format";
 
-type Step = "extensions" | "accounts" | "trading" | "creating" | "done" | "advanced";
+type Step = "extensions" | "accounts" | "trading" | "setup" | "done" | "advanced";
 
 /**
  * Redesigned, one-account onboarding. Wired to the real connectWalletProvider:
  *  - select extension  → onSelectExtension
  *  - select funding account → onSelectWallet
- *  - trading key is created in one tap (generate mnemonic → onImportFromMnemonic),
- *    or an existing one is selected. Seed/file import live under "Advanced".
+ *  - review a new device's scoped access, or select an existing key.
+ *    Seed/file import live under "Advanced".
  */
 export function ConnectWallet() {
   const { connectExtension, onToogleConnectExtension } = useSettingsProvider();
@@ -45,6 +47,28 @@ export function ConnectWallet() {
   );
 }
 
+function SetupStep({ main, proxy, onBack, onConfirm }: {
+  main: string; proxy: string; onBack: () => void;
+  onConfirm: (approval: DeviceApproval, resumeProxy?: string) => Promise<void>;
+}) {
+  const setup = useDeviceSetup(main);
+  if (setup.isError || !venueNative) return <div className="flex flex-col gap-3">
+    <p role="alert">{T.loadFailed}</p>
+    <Button onClick={() => setup.refetch()}>{T.retry}</Button>
+    <Button variant="secondary" onClick={onBack}>{T.back}</Button>
+  </div>;
+  if (!setup.data) return <div role="status"><Spinner />{T.loading}</div>;
+  const { facts, markets, pending } = setup.data;
+  if (pending && !markets.some((m) => m.id.replace("-", "_") === pending.approval.scope.markets[0])) {
+    return <div><p role="alert">{T.pendingPair}</p><Button variant="secondary" onClick={onBack}>{T.back}</Button></div>;
+  }
+  return <DeviceSetup markets={markets} facts={facts} native={venueNative}
+    sponsorEnabled={venueConfig.ok && venueConfig.config.sponsoredRegistration === true}
+    resume={pending?.approval} onBack={onBack}
+    onEstimate={(approval) => estimateDeviceSetup({ main, proxy, scope: approval.scope })}
+    onConfirm={(approval) => onConfirm(approval, pending?.proxy)} />;
+}
+
 function ConnectFlow({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>("extensions");
@@ -52,8 +76,6 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const [seedInput, setSeedInput] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // How many signatures a first trading account takes on this runtime.
-  const { api } = useNativeApi();
   const { extensionsStatus } = useExtensions() as { extensionsStatus: Record<string, string> };
   const { extensionAccounts } = useExtensionAccounts() as { extensionAccounts: any[] };
   const {
@@ -106,53 +128,16 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     navigate(`/trading/${defaultConfig.landingPageMarket}`);
   };
 
-  /*
-    CREATE A TRADING ACCOUNT.
-
-    This used to call `onImportFromMnemonic` on a freshly generated mnemonic,
-    and it could never work. Import asks the engine `getFundingAddress(address)`
-    and refuses if the answer is empty - it exists to re-add a trading account
-    that is ALREADY registered on chain. A key generated a millisecond ago has
-    no funding account linked to it by definition, so every attempt failed with
-    "No funding account linked to this trade account."
-
-    Creating one means `register_proxy` on chain. `onRegisterTradeAccount`
-    builds and submits that extrinsic and only then adds the keypair locally,
-    which is the right order: no local key exists for a registration that did
-    not happen.
-
-    That makes this a real transaction. It needs a signature from the funding
-    wallet and it costs a network fee in PDEX, so it must never fire on its own
-    - see the account list, which used to trigger it automatically.
-  */
-  async function createTradingAccount() {
+  // Creating the candidate is local. Only the review's confirm button can ask the wallet.
+  function createTradingAccount() {
     if (!selectedWallet) {
       toast.error("Choose a funding account first");
       setStep("accounts");
       return;
     }
 
-    setBusy(true);
-    setStep("creating");
-    try {
-      const m = mnemonicGenerate();
-      setMnemonic(m);
-      await onRegisterTradeAccount?.({
-        mnemonic: m,
-        name: "Trading account",
-        password: "",
-        selectedWallet,
-      });
-      setStep("done");
-    } catch (e: any) {
-      // The chain's own words. "Inability to pay some fees" and "Cancelled"
-      // call for completely different responses, and a generic message would
-      // hide which one happened.
-      toast.error("Could not create trading account", { description: e?.message });
-      setStep("trading");
-    } finally {
-      setBusy(false);
-    }
+    setMnemonic(mnemonicGenerate());
+    setStep("setup");
   }
 
   async function importSeed() {
@@ -181,8 +166,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted -mt-1 mb-1">
-          Connect a Polkadot wallet. We set up your trading account automatically - no
-          seed phrases or extra steps.
+          {T.connectIntro}
         </p>
         {extensions.length === 0 && (
           <div className="text-sm text-muted bg-surface-2 border border-border rounded-xl p-4">
@@ -326,31 +310,20 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
           </button>
         )}
         <Button full onClick={createTradingAccount} disabled={busy}>
-          Create new trading account
+          {T.start}
         </Button>
       </div>
     );
   }
 
-  if (step === "creating")
-    return (
-      <div className="flex flex-col items-center text-center py-6 gap-3">
-        <Spinner />
-        <div className="font-semibold">Setting up your trading account…</div>
-        <p className="text-sm text-muted max-w-xs">
-          {/*
-            "No action needed" was wrong. Registering a trading account is an
-            on-chain transaction: the wallet will ask for a signature and the
-            network charges a fee in PDEX. Telling someone no action is needed
-            and then showing them a signature request is how a legitimate
-            prompt gets mistaken for a malicious one.
-          */}
-          Confirm in your wallet: it signs {setupSignatures(batches(api))}. This
-          registers your trading key on chain so you can trade without approving
-          every order. It costs a small network fee in {venueNative?.symbol}.
-        </p>
-      </div>
-    );
+  if (step === "setup" && selectedWallet)
+    return <SetupStep main={selectedWallet.address} proxy={getAddressFromMnemonic(mnemonic)}
+      onBack={() => setStep("trading")} onConfirm={async (approval, resumeProxy) => {
+        await onRegisterTradeAccount({ mnemonic: resumeProxy ? "" : mnemonic, name: "Trading account",
+          password: "", selectedWallet, deviceApproval: approval, resumeProxy });
+        if (resumeProxy) setMnemonic("");
+        setStep("done");
+      }} />;
 
   if (step === "done")
     return (
@@ -358,7 +331,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         <div className="grid place-items-center w-14 h-14 rounded-full bg-up text-white text-2xl">
           <RiCheckLine />
         </div>
-        <div className="font-bold text-lg">You're ready to trade</div>
+        <div className="font-bold text-lg">{T.done}</div>
         {mnemonic && (
           <div className="w-full text-left">
             <p className="text-xs text-muted mb-1.5">

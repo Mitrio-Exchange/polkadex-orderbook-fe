@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { allStrings, copyProblems, syllables } from "./check";
 import { SIMPLE_TRADE } from "./simpleTrade";
 import { TERMS } from "./terms";
+import { DEVICE_SETUP } from "./deviceSetup";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
   it.each(allStrings(SIMPLE_TRADE).map((s) => [s]))("%s", (text) => {
@@ -11,6 +12,10 @@ describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", ()
 
   it("every term passes too", () => {
     for (const t of Object.values(TERMS)) expect(copyProblems(t)).toEqual([]);
+  });
+
+  it.each(allStrings(DEVICE_SETUP).map((s) => [s]))("device setup: %s", (text) => {
+    expect(copyProblems(text)).toEqual([]);
   });
 });
 

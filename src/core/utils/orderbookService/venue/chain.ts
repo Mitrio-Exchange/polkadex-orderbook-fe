@@ -8,7 +8,7 @@ import type { SubmittableExtrinsic } from "@polkadot/api/types";
 import type { Codec } from "@polkadot/types/types";
 import { base58Decode, checkAddressChecksum, decodeAddress, encodeAddress } from "@polkadot/util-crypto";
 
-import { ASSET } from "@/venue/codec";
+import { ASSET, MARKET, type ScopeInput } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
 
 import type { Asset } from "../types";
@@ -46,7 +46,7 @@ export type ChainReader = {
 // The calls the funding wallet signs; the hooks sign and send them.
 export type ChainCalls = {
   register: () => Promise<Extrinsic>;
-  addProxy: (proxy: string) => Promise<Extrinsic>;
+  addProxy: (proxy: string, scope?: ScopeInput) => Promise<Extrinsic>;
   batch: (calls: Extrinsic[]) => Promise<Extrinsic | null>;
   removeProxy: (proxy: string) => Promise<Extrinsic>;
   deposit: (asset: string, units: bigint) => Promise<Extrinsic>;
@@ -72,6 +72,17 @@ export const assetArg = (asset: string): { Native: null } | { Local: string } =>
   if (!ASSET.test(asset)) throw new VenueError({ kind: "invalid", message: `${asset} is not an asset` });
   return asset === "native" ? { Native: null } : { Local: asset.slice("local:".length) };
 };
+
+export const scopeArgument = (scope: ScopeInput) => ({
+  markets: scope.markets.map((id) => {
+    if (!MARKET.test(id)) throw new VenueError({ kind: "invalid", message: "A market in this device's limits is not valid." });
+    const [base, quote] = id.split("_");
+    return [assetArg(base), assetArg(quote)];
+  }),
+  maxOrderNotional: scope.max_order_notional?.toString() ?? null,
+  dailyNotional: scope.daily_notional?.toString() ?? null,
+  expiresAt: scope.expires_at ?? null,
+});
 // The pallet's `AssetId` back as api.md §2 text.
 const assetText = (codec: Codec): string => {
   const e = codec as unknown as { type: string; value: Codec };
@@ -235,8 +246,8 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
 
   const calls: ChainCalls = {
     register: () => call("register"),
-    // An unscoped key: the venue's widest scope (pallet spec §18.11).
-    addProxy: (proxy) => call("addProxy", proxy, null),
+    // Legacy callers may omit scope. Device setup always supplies reviewed limits.
+    addProxy: (proxy, scope) => call("addProxy", proxy, scope ? scopeArgument(scope) : null),
     // One extrinsic for the calls where the runtime batches them, else null: each is then sent alone.
     batch: (list) =>
       timed(

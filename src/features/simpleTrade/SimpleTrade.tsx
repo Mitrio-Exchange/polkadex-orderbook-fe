@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
@@ -21,12 +21,12 @@ import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
 import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
 import { WALLET } from "@/lib/routes/wallet";
 
-import { actionLabel, fieldLine, resultView, reviewLines, type Coins } from "./messages";
+import { actionLabel, fieldLine, resultView, reviewLines, uncertainResult, type Coins, type TradeFailure } from "./messages";
 
 const CHIPS = [25, 50, 75, 100] as const;
 
 type Side = "buy" | "sell";
-type Failure = { kind: string; message: string };
+type Failure = TradeFailure;
 type Stage =
   | { at: "form" }
   | { at: "review"; quote: Extract<Quote, { kind: "ok" }> }
@@ -62,6 +62,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
   // Set when the main button is pressed with nothing sendable, so the field says why (UX learnings 5.6).
   const [tried, setTried] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const submitting = useRef(false);
 
   const coins: Coins = {
     base: market?.baseAsset?.ticker ?? "",
@@ -113,6 +114,8 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
 
   const confirm = (q: Extract<Quote, { kind: "ok" }>) =>
     gate.run(async () => {
+      if (submitting.current) return;
+      submitting.current = true;
       setStage({ at: "sending" });
       try {
         if (!market) throw new Error(T.notTradable);
@@ -127,6 +130,8 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
         setStage({ at: "result", result });
       } catch (e) {
         setStage({ at: "result", result: { error: failureOf(e) } });
+      } finally {
+        submitting.current = false;
       }
     });
 
@@ -374,7 +379,11 @@ function Result({
       <Button full size="lg" onClick={onDone} autoFocus>
         {T.done}
       </Button>
-      {v.tone !== "good" && (
+      {uncertainResult(result) ? (
+        <Link to={`${WALLET.activity}?tab=orders&check=trade`} className="text-sm text-accent-2 underline">
+          {T.viewHistory}
+        </Link>
+      ) : v.tone !== "good" && (
         <button type="button" className="text-sm text-muted hover:text-text" onClick={onAgain}>
           {T.tryAgain}
         </button>

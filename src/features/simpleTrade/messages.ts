@@ -79,10 +79,35 @@ export const reviewLines = (q: Extract<Quote, { kind: "ok" }>, side: "buy" | "se
 };
 
 export type ResultView = { tone: "good" | "warn" | "bad"; headline: string; detail: string | null };
+export type TradeFailure = { kind: string; message: string; reason?: string | null; status?: number | null };
+export type TradeResult = FillSummary | { error: TradeFailure };
+
+// Only known refusals or local validation establish that the order was not accepted.
+// Unknown kinds and transport/proxy failures must never become a claim that nothing traded.
+const DEFINITE = new Set([
+  "rejected", "invalid", "locked", "config", "bad_nonce", "conflict", "bad_request",
+  "bad_signature", "not_registered", "proxy_not_registered", "unregistered_proxy", "wrong_account",
+  "missing_token", "bad_token", "bad_challenge", "unauthorized", "forbidden", "not_found", "too_large",
+  "rate_limited", "too_many_open_orders", "out_of_scope_market", "order_notional_exceeded", "scope_expired",
+  "order_entry_closed", "entry_budget_reached", "awaiting_recovery", "venue_stopped",
+]);
+export const uncertainResult = (r: TradeResult): boolean =>
+  "error" in r ? !DEFINITE.has(r.error.kind) : r.outcome === "unknown";
+
+const CORE_WORDS: Record<string, keyof typeof T.why> = {
+  InsufficientFunds: "stillUpdating", BelowMinNotional: "tooSmall",
+  ProxyExpired: "needDevice", ProxyNotRegistered: "needDevice", NotRegistered: "needDevice",
+  DailyNotionalExceeded: "deviceLimit", OrderNotionalExceeded: "deviceLimit", OutOfScopeMarket: "deviceLimit",
+  VenueHalted: "marketClosed", MarketDisabled: "marketClosed", UnknownMarket: "marketClosed",
+};
 
 /** Why a venue call failed, in the copy deck's words; the venue's own sentence is never shown. */
-export const plainReason = (f: { kind: string; message: string }): string => {
+export const plainReason = (f: TradeFailure): string => {
   const W = T.why;
+  if (f.kind === "rejected" && f.reason) {
+    const key = Object.prototype.hasOwnProperty.call(CORE_WORDS, f.reason) ? CORE_WORDS[f.reason] : "other";
+    return W[key];
+  }
   switch (f.kind) {
     case "order_entry_closed":
     case "entry_budget_reached":
@@ -133,11 +158,11 @@ export const plainReason = (f: { kind: string; message: string }): string => {
   }
 };
 
-export const resultView = (r: FillSummary | { error: { kind: string; message: string } }, side: "buy" | "sell", c: Coins): ResultView => {
+export const resultView = (r: TradeResult, side: "buy" | "sell", c: Coins): ResultView => {
+  if (uncertainResult(r)) return { tone: "warn", headline: T.unknownResult, detail: null };
   if ("error" in r) {
     return { tone: "bad", headline: side === "buy" ? T.failedBuy : T.failedSell, detail: plainReason(r.error) };
   }
-  if (r.outcome === "unknown") return { tone: "warn", headline: T.unknownResult, detail: null };
   // What the user ends up with is after the fee, which comes out of what they received.
   const baseNet = r.feeIn === "base" ? new BigNumber(r.base).minus(r.fee).toFixed() : r.base;
   const quoteNet = r.feeIn === "quote" ? new BigNumber(r.quote).minus(r.fee).toFixed() : r.quote;

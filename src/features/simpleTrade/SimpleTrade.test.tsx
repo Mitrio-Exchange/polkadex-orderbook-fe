@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 import { VenueError } from "@/venue/errors";
+import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { WALLET } from "@/lib/routes/wallet";
 
 import { SimpleTrade } from "./SimpleTrade";
 
@@ -61,6 +63,30 @@ beforeEach(() => {
 });
 
 describe("buying with the Simple view", () => {
+  it.each(["buy", "sell"] as const)("keeps a lost %s response uncertain and sends the user to history", async (side) => {
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", message: "lost response" }));
+    open();
+    if (side === "sell") await userEvent.click(screen.getByRole("tab", { name: T.sell }));
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+    await userEvent.click(screen.getByRole("button", { name: label }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
+    expect(await screen.findByText(T.unknownResult)).toBeInTheDocument();
+    expect(screen.queryByText(side === "buy" ? T.failedBuy : T.failedSell)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: T.tryAgain })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: T.viewHistory })).toHaveAttribute("href", `${WALLET.activity}?tab=orders&check=trade`);
+    expect(state.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps a named refusal after the service adapter, regardless of its sentence", async () => {
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "rejected", reason: "ProxyExpired", status: 202, message: "new words" }));
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
+    expect(await screen.findByText(T.why.needDevice)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: T.tryAgain })).toBeInTheDocument();
+  });
   it("shows what you get as you type, after the fee, and a button that names the coin", async () => {
     open();
     await userEvent.type(screen.getByRole("textbox"), "30");

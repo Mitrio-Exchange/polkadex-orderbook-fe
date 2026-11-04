@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { QUERY_KEYS } from "../constants";
+import { VenueError } from "@/venue/errors";
 
 /*
  * The funds and trading-account paths on the settlement pallet: what each
@@ -44,6 +45,7 @@ const account = {
 };
 let registered = false;
 const venue = {
+  deviceSetup: { register: vi.fn(async () => undefined) },
   markets: vi.fn(async () => ({ markets: [], assets: [VQ], lookup: new Map() })),
   registered: vi.fn(async () => registered),
   forget: vi.fn(),
@@ -67,8 +69,10 @@ const signer = { signRaw: vi.fn() };
 const wallet = {
   addFromMnemonic: vi.fn(() => ({ pair: { address: "5NewKey", toJson: vi.fn() } })),
   remove: vi.fn(),
-  getPair: () => undefined,
+  getPair: vi.fn(() => undefined as unknown),
 };
+const deviceState = { write: vi.fn(), clear: vi.fn() };
+vi.mock("./useDeviceSetup", () => ({ deviceSetupStore: () => deviceState }));
 const profile = {
   selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" },
   getSigner: vi.fn(() => signer),
@@ -108,6 +112,7 @@ beforeEach(() => {
   sent.length = 0;
   signedBy.length = 0;
   registered = false;
+  wallet.getPair.mockReturnValue(undefined);
   profile.selectedAddresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(QUERY_KEYS.tradingBalances("5Main"), []);
@@ -172,6 +177,33 @@ describe("trading accounts on the settlement pallet", () => {
     onAddAccountFromJson: vi.fn(),
   });
   const MNEMONIC = "bottom drive obey lake curtain smoke basket hold race lonely fit walk";
+
+  it("keeps a scoped key before sending, keeps uncertain setup saved, and does not select it yet", async () => {
+    const scope = { markets: ["native_local:7"], max_order_notional: "100", daily_notional: "500", expires_at: 9000 };
+    venue.deviceSetup.register.mockImplementationOnce(async () => {
+      expect(wallet.addFromMnemonic).toHaveBeenCalled();
+      expect(deviceState.write).toHaveBeenCalledWith({ proxy: "5NewKey", approval: { mode: "sponsored", scope } });
+      expect(profile.onUserSelectTradingAddress).not.toHaveBeenCalled();
+      throw new VenueError({ kind: "network", reason: "setup_pending", message: "waiting" });
+    });
+    const { result } = renderHook(() => useAddProxyAccount(hooks()), { wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync({ mnemonic: MNEMONIC, name: "device", selectedWallet: funding as never,
+        deviceApproval: { mode: "sponsored", scope } })).rejects.toMatchObject({ reason: "setup_pending" });
+    });
+    expect(deviceState.clear).not.toHaveBeenCalled();
+    expect(profile.onUserSelectTradingAddress).not.toHaveBeenCalled();
+    expect(venue.calls.addProxy).not.toHaveBeenCalled();
+
+    wallet.getPair.mockReturnValue({ address: "5NewKey" });
+    wallet.addFromMnemonic.mockClear();
+    await act(() => result.current.mutateAsync({ mnemonic: "", resumeProxy: "5NewKey", name: "device", selectedWallet: funding as never,
+      deviceApproval: { mode: "sponsored", scope, checkOnly: true } }));
+    expect(venue.deviceSetup.register).toHaveBeenLastCalledWith({ main: "5Main", proxy: "5NewKey", scope }, expect.objectContaining({ checkOnly: true }));
+    expect(wallet.addFromMnemonic).not.toHaveBeenCalled();
+    expect(profile.onUserSelectTradingAddress).toHaveBeenCalledWith({ tradeAddress: "5NewKey", isNew: true });
+    expect(deviceState.clear).toHaveBeenCalledOnce();
+  });
 
   it("registers an unregistered account first, then adds the key, keeps it and selects it", async () => {
     const { result } = renderHook(() => useAddProxyAccount(hooks()), { wrapper });

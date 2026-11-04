@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { copyProblems } from "@/copy/check";
+import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { simpleQuote } from "@/lib/trade/simpleQuote";
 
 import { actionLabel, fieldLine, plainReason, resultView, reviewLines, type Coins } from "./messages";
@@ -72,6 +73,37 @@ describe("the review", () => {
 
 describe("the result", () => {
   const summary = { orderId: 1, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base" as const };
+
+  it.each(["network", "server", "malformed", "unknown", "unavailable", "log_failed"])(
+    "%s cannot establish that nothing traded", (kind) => {
+      for (const side of ["buy", "sell"] as const) {
+        const result = resultView({ error: { kind, message: "lost response" } }, side, coins);
+        expect(result).toMatchObject({ tone: "warn", headline: T.unknownResult });
+        expect(result.headline).not.toBe(side === "buy" ? T.failedBuy : T.failedSell);
+      }
+    }
+  );
+
+  it.each([
+    ["InsufficientFunds", "stillUpdating"],
+    ["BelowMinNotional", "tooSmall"],
+    ["ProxyExpired", "needDevice"],
+    ["ProxyNotRegistered", "needDevice"],
+    ["NotRegistered", "needDevice"],
+    ["DailyNotionalExceeded", "deviceLimit"],
+    ["OrderNotionalExceeded", "deviceLimit"],
+    ["OutOfScopeMarket", "deviceLimit"],
+    ["VenueHalted", "marketClosed"],
+    ["MarketDisabled", "marketClosed"],
+    ["UnknownMarket", "marketClosed"],
+  ] as const)("uses %s without depending on its sentence", (reason, words) => {
+    expect(plainReason({ kind: "rejected", reason, message: "wording changed" })).toBe(T.why[words]);
+  });
+
+  it("does not misclassify a new named refusal using an old sentence", () => {
+    expect(plainReason({ kind: "rejected", reason: "FutureReason", message: "Your trading balance does not cover this order." }))
+      .toBe(T.why.other);
+  });
 
   it("says what you got after the fee, and what you paid", () => {
     expect(resultView({ ...summary, outcome: "all" }, "buy", coins)).toEqual({
