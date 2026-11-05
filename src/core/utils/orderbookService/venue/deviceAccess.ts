@@ -127,5 +127,5 @@ export const readDeviceLink = (api: ApiPromise, config: BindingConfig, main: str
   if (owner === null && !listed) linked = false;
   else if (owner !== null && listed && sameAccount(String(fields(owner).main), main)) linked = true;
   else return invalid();
-  return request ? { linked, block, ...await readRemovalReceipt(api, head, request, readSignal) } : { linked, block };
+  return request ? { linked, block, ...await readRemovalReceipt(api, head, { ...request, main, proxy, pallet: config.pallet }, readSignal) } : { linked, block };
 }, signal);

@@ -4,6 +4,7 @@ import { VenueError } from "@/venue/errors";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
 import type { RemovalFeeQuote } from "./removalFee";
 import { parseRemovalHistory, type RemovalHistory, type RemovalLookup } from "./removalHistory";
+import { assertRecoveryContext, encodeRemovalRecovery, parseRemovalRecovery, type RecoveryConfig } from "./removalRecoveryFile";
 
 export const DEVICE_REMOVAL_EVENT = "venue-device-removal";
 export type RemovalReceipt = "finalized" | "failed" | "unknown";
@@ -30,7 +31,7 @@ export const withRemovalLock: Lock = async (key, action) => {
 // One outstanding removal per wallet on this chain and venue. Only public
 // identifiers are persisted; neither signing material nor an automatic retry.
 export const createDeviceRemoval = (deps: {
-  main: string; config: { genesisHash: string; venueId: number }; storage?: Storage; lock?: Lock;
+  main: string; config: RecoveryConfig; storage?: Storage; lock?: Lock;
   read: (proxy: string, request?: RemovalLookup, signal?: AbortSignal) => Promise<DeviceLink>;
   prepare: (proxy: string, wallet: RemovalWallet, review: RemovalFeeQuote) => Promise<{ hash: string; send: () => Promise<RemovalReceipt> }>;
 }) => {
@@ -90,6 +91,17 @@ export const createDeviceRemoval = (deps: {
   };
   return {
     read,
+    exportFile: (hash: string) => encodeRemovalRecovery(expected(hash), deps.config),
+    restore: (text: string): Promise<RemovalAttempt> => lock(async () => {
+      const file = parseRemovalRecovery(text);
+      assertRecoveryContext(file, deps.main, deps.config);
+      if (read()) return fail(T.fileConflict);
+      // Import only public identity. Results and search coverage must be read anew.
+      try {
+        return write({ version: 1, main: deps.main, proxy: file.proxy, hash: file.hash,
+          beforeBlock: file.beforeBlock, createdAt: file.createdAt, observedBlock: null, state: "pending" });
+      } catch { return fail(T.fileStoreFailed); }
+    }),
     start: (proxy: string, wallet: RemovalWallet, review: RemovalFeeQuote): Promise<RemovalAttempt> => {
       // Capture what was reviewed before waiting for a lock or chain read.
       const approved = review && { ...review };

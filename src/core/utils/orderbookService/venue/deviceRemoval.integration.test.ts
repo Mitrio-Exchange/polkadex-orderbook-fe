@@ -26,6 +26,9 @@ const fixture = () => {
   vi.stubGlobal("localStorage", { getItem: (key: string) => records.get(key) ?? null, setItem: (key: string, value: string) => { records.set(key, value); }, removeItem: (key: string) => { records.delete(key); } });
   vi.stubGlobal("navigator", { locks: { request: async (_key: string, _options: unknown, action: (lock: unknown) => unknown) => action({ name: "removal" }) } });
   const event = { phase: registry.createType("Phase", { ApplyExtrinsic: 0 }), event: { section: "system", method: "ExtrinsicSuccess" } };
+  const transaction = { hash: registry.createType("Hash", txHash), isSigned: true,
+    signer: registry.createType("MultiAddress", { Id: main }),
+    method: { section: "venueSettlement", method: "removeProxy", args: [registry.createType("AccountId", proxy)] } };
   const api = {
     isReady: Promise.resolve(), genesisHash: registry.createType("Hash", genesisHash),
     runtimeVersion: { specVersion: registry.createType("u32", 1), transactionVersion: registry.createType("u32", 1) },
@@ -34,7 +37,7 @@ const fixture = () => {
       getHeader: async (hash: unknown) => headerFor(hash),
       getBlockHash: async (height: unknown) => header(Number(String(height))).hash,
       getBlock: vi.fn(async (hash: unknown) => ({ block: { header: headerFor(hash),
-        extrinsics: headerFor(hash).number.toString() === "1001" ? [{ hash: registry.createType("Hash", txHash) }] : [] } })),
+        extrinsics: headerFor(hash).number.toString() === "1001" ? [transaction] : [] } })),
     }, system: { properties: async () => registry.createType("ChainProperties", {}) } },
     at: async (hash: unknown) => ({ query: {
       venueSettlement: {
@@ -61,8 +64,32 @@ const fixture = () => {
   const wallet = { address: main, signer: { signPayload: vi.fn() } };
   const start = (review: RemovalFeeQuote) => service.deviceRemoval(main).start(proxy, wallet as never, review);
   return { service, main, proxy, wallet, start, api, registry, removeProxy, paymentInfo, signAsync, signed, fetch, records,
-    header, headerFor, advance: (height: number) => { finalizedHeight = height; } };
+    header, headerFor, transaction, advance: (height: number) => { finalizedHeight = height; } };
 };
+
+it("carries only a public request to a fresh origin and rechecks its result without another send", async () => {
+  const f = fixture(); const review = await f.service.removalFee(f.main, f.proxy);
+  const sent = await f.start(review); expect(sent.state).toBe("confirmed");
+  const text = f.service.deviceRemoval(f.main).exportFile(sent.hash);
+  f.records.clear(); f.api.rpc.chain.getBlock.mockClear();
+  expect(f.service.deviceRemoval(f.main).read()).toBeNull();
+  const restored = await f.service.deviceRemoval(f.main).restore(text);
+  expect(restored).toMatchObject({ state: "pending", observedBlock: null });
+  expect(restored.history).toBeUndefined(); expect(f.api.rpc.chain.getBlock).not.toHaveBeenCalled();
+  expect(await f.service.deviceRemoval(f.main).check(sent.hash)).toMatchObject({ state: "confirmed", observedBlock: "1001" });
+  expect(f.signAsync).toHaveBeenCalledTimes(1); expect(f.signed.send).toHaveBeenCalledTimes(1);
+  expect(f.paymentInfo).toHaveBeenCalledTimes(2); expect(f.fetch).not.toHaveBeenCalled();
+});
+
+it("does not trust a file's key when its matching transaction removes a different key", async () => {
+  const f = fixture(); const review = await f.service.removalFee(f.main, f.proxy);
+  const sent = await f.start(review); const text = f.service.deviceRemoval(f.main).exportFile(sent.hash);
+  f.records.clear();
+  await f.service.deviceRemoval(f.main).restore(JSON.stringify({ ...JSON.parse(text), proxy: `0x${"77".repeat(32)}` }));
+  await expect(f.service.deviceRemoval(f.main).check(sent.hash)).rejects.toThrow(T.receiptMismatch);
+  expect(f.service.deviceRemoval(f.main).read()).toMatchObject({ state: "pending", observedBlock: null });
+  expect(f.signed.send).toHaveBeenCalledTimes(1); expect(f.fetch).not.toHaveBeenCalled();
+});
 
 it("wires fee review, wallet signing, durable storage and finalized checks without the gateway", async () => {
   const { service, main, proxy, wallet, start, removeProxy, paymentInfo, signAsync, signed, fetch, records } = fixture();

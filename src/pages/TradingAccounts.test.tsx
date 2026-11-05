@@ -13,12 +13,16 @@ import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DEVICE_REMOVAL_EVENT } from "@/lib/account/deviceRemoval";
 import { VenueError } from "@/venue/errors";
 import { REMOVAL_FEE_MAX_AGE_MS } from "@/lib/account/removalFee";
+import { venueConfig } from "@/config/venue";
+import { encodeRemovalRecovery } from "@/lib/account/removalRecoveryFile";
+import FileSaver from "file-saver";
 
 const { state } = vi.hoisted(() => ({ state: {
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`,
   local: [] as { address: string }[], read: vi.fn(), sign: vi.fn(), remove: vi.fn(), setup: vi.fn(),
-  removal: null as RemovalAttempt | null, export: vi.fn(), success: vi.fn(), pair: { isLocked: false }, estimate: vi.fn(),
+  removal: null as RemovalAttempt | null, export: vi.fn(), requestExport: vi.fn(), success: vi.fn(), pair: { isLocked: false }, estimate: vi.fn(),
 } }));
+vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { sign: state.sign, getPair: () => state.pair } }) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: vi.fn() } }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: state.main, tradeAddress: state.proxy } }) }));
@@ -28,7 +32,7 @@ vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConn
 vi.mock("@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", () => ({ useOrderbookService: () => ({ assets: [] }) }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: state.setup }) }));
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ deviceAccess: (main: string) => state.read(main),
-  deviceRemoval: () => ({ read: () => state.removal }), removalFee: (main: string, proxy: string) => state.estimate(main, proxy),
+  deviceRemoval: () => ({ read: () => state.removal, exportFile: state.requestExport }), removalFee: (main: string, proxy: string) => state.estimate(main, proxy),
 }) }));
 vi.mock("./_shared", () => ({ Page: ({ children }: { children: ReactNode }) => <main>{children}</main>, PageTitle: () => null, ConnectGate: ({ children }: { children: ReactNode }) => <>{children}</> }));
 const snapshot = () => ({ main: state.main, block: "1000", maxProxies: 7, dailyWindow: "7200", devices: [{ address: state.proxy, scope: null }] });
@@ -53,6 +57,18 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("linked keys page with its real query hook", () => {
+  it("keeps public request downloads available when the node is offline and no key is local", async () => {
+    state.removal = { version: 1, main: state.main, proxy: state.proxy, hash: `0x${"ab".repeat(32)}`,
+      beforeBlock: "1000", createdAt: 1, observedBlock: null, state: "pending" };
+    if (!venueConfig.ok) throw new Error("test env required");
+    state.requestExport.mockReturnValue(encodeRemovalRecovery(state.removal, venueConfig.config));
+    state.read.mockRejectedValue(new Error("offline")); open();
+    expect(await screen.findByText(T.failed)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: R.fileSave }));
+    expect(FileSaver.saveAs).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(R.fileDownload)).toBeInTheDocument();
+    expect(state.sign).not.toHaveBeenCalled(); expect(state.remove).not.toHaveBeenCalled();
+  });
   it("shows the removal fee before opening the wallet", async () => {
     open();
     await userEvent.click(await screen.findByRole("button", { name: "Remove from the exchange" }));

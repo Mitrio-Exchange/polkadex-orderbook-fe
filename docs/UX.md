@@ -310,7 +310,8 @@ gateways or browser origins.
 
 Implemented in [increment 7](UX-IMPLEMENTATION-07.md), with fee review in
 [increment 8](UX-IMPLEMENTATION-08.md) and resumable receipt search in
-[increment 9](UX-IMPLEMENTATION-09.md):
+[increment 9](UX-IMPLEMENTATION-09.md), plus portable request files in
+[increment 10](UX-IMPLEMENTATION-10.md):
 
 1. Keep **Remove from this browser** and **Remove from the exchange** separate.
    Removing chain access now keeps local keys and cloud backups. Deleting a
@@ -352,6 +353,23 @@ Implemented in [increment 7](UX-IMPLEMENTATION-07.md), with fee review in
    require matching entries. Export an encrypted copy without changing the
    live key's password or lock state. Report file errors in the form, and say
    **Backup download started**, not that the file was saved to disk.
+9. Offer **Save request file** for an outstanding removal, even when the node
+   is offline. This public file is separate from the encrypted key backup.
+   It carries the request's identity, never keys, signatures, a result or a
+   trusted search cursor. Say **File download started** after the browser
+   accepts the download; do not promise that the user saved it.
+10. On another browser or isolated IPFS origin, offer **Saved request file**.
+    Read a small JSON file locally, check its wallet and network settings, and
+    preview the full wallet, key and request hash. Picking a file performs no
+    write or node check. Explain that an unknown result blocks another removal.
+    Only **Use file and check** saves it as pending and starts a bounded search.
+    Never replace an existing request. Wrong files and storage failures need
+    clear errors; a failed node check keeps the saved request for a later check.
+11. For imported requests, require the matching signed transaction to call
+    the configured pallet's `removeProxy` with this wallet and this key. A
+    hash alone cannot establish those identities. Read the exact transaction's
+    finalized outcome, then the current finalized access state. A file's
+    contents can never authorize signing, resubmission or a success claim.
 
 ## 4. Screen changes and motion
 
@@ -463,6 +481,9 @@ Wallet use requires a separate browser origin. A shared IPFS path gateway shows
 explanation and a request for an isolated link. No automatic gateway selection,
 key transfer or trade replay occurs. A different origin does not inherit device
 keys or pending trade records; status checks belong on the original site.
+Removal requests can be moved explicitly using a **Saved request file**.
+Each origin checks the result afresh. This does not move keys, orders or setup
+requests, and does not coordinate locks between origins.
 
 Static builds reject proxy-dependent chart and faucet settings. Their existing
 unavailable states explain the missing feature; the live book still uses the

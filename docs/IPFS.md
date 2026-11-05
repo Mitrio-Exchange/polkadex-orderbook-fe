@@ -37,6 +37,14 @@ Browser storage, device keys and Web Locks are scoped to the origin:
 5. A stable dedicated domain can retain browser storage across releases, but its
    operator still controls which frontend users receive. Publish the release
    CID separately so users and other validators can identify the pinned content.
+6. For a saved key-removal request, use **Save request file** on the old site
+   before leaving. On the new isolated origin, select the owning wallet, open
+   **Trading accounts**, expand **Saved request file**, and choose the file.
+   Review the wallet, key and request hash, then choose **Use file and check**.
+   The new site must use the same genesis, venue ID and pallet settings; its
+   configured node reads the result afresh. This step needs no local trading
+   key, fee estimate or signature. Keep the old site available: other pending
+   operations and keys do not move, and locks do not span origins.
 
 See the official [gateway origin-isolation guidance](https://docs.ipfs.tech/concepts/ipfs-gateway/#resolution-styles).
 
@@ -170,7 +178,15 @@ and [CIDv1 guidance](https://docs.ipfs.tech/how-to/best-practices-for-ipfs-build
    gateway restart and a status check on the same origin. Do not automatically
    replay a write or infer failure from missing recent history.
 
-Provider choice and verified failover, cross-origin recovery, durable exact-result
-lookup and complete device management remain separate increments. This package
+7. Qualify removal request export/import between two isolated origins with the
+   same network settings and independent RPC endpoints. Check unknown, success,
+   finalized failure and pruned-history outcomes. Confirm wrong-wallet and
+   wrong-network files are refused, and that import never signs or broadcasts.
+   The file is public request data, not an encrypted key backup. See
+   [increment 10](UX-IMPLEMENTATION-10.md) for the format and review checklist.
+
+Provider choice and verified failover, portability for other pending operations,
+verified expiry of never-included transactions and complete device management
+remain separate increments. This package
 does not establish fifth-grade comprehension or exchange usability parity;
 beginner usability sessions and real wallet tests are still required.
