@@ -77,13 +77,19 @@ const finalized = async (api: ApiPromise, config: BindingConfig) => {
   if (!pallet?.accounts || !pallet.proxyOwner) return invalid();
   return { at, key, pallet, head: String(head), block: unsigned(header.number, 64) };
 };
-const boundedRead = async <T>(read: () => Promise<T>): Promise<T> => {
+const boundedRead = async <T>(read: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> => {
+  signal?.throwIfAborted();
+  const stop = new AbortController();
+  const abort = () => stop.abort(signal?.reason);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([read(), new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new VenueError({ kind: "network", message: "The network did not answer the device access check." })), 15_000);
-    })]);
-  } finally { clearTimeout(timer); }
+    signal?.addEventListener("abort", abort, { once: true });
+    const cancelled = new Promise<never>((_, reject) => {
+      stop.signal.addEventListener("abort", () => reject(stop.signal.reason), { once: true });
+      timer = setTimeout(() => stop.abort(new VenueError({ kind: "network", message: "The network did not answer the device access check." })), 15_000);
+    });
+    return await Promise.race([read(stop.signal), cancelled]);
+  } finally { clearTimeout(timer); signal?.removeEventListener("abort", abort); }
 };
 
 // Public reads only. Accounts, ProxyOwner, and constants all come from the same
@@ -109,9 +115,11 @@ export const readDeviceAccess = (
     return { main, block, maxProxies, dailyWindow, devices };
 });
 
-export const readDeviceLink = (api: ApiPromise, config: BindingConfig, main: string, proxy: string, request?: RemovalLookup): Promise<DeviceLink> => boundedRead(async () => {
+export const readDeviceLink = (api: ApiPromise, config: BindingConfig, main: string, proxy: string, request?: RemovalLookup, signal?: AbortSignal): Promise<DeviceLink> => boundedRead(async (readSignal) => {
   const { pallet, block, head } = await finalized(api, config);
+  readSignal.throwIfAborted();
   const [accountValue, ownerValue] = await Promise.all([pallet.accounts(main), pallet.proxyOwner(proxy)]);
+  readSignal.throwIfAborted();
   const account = option(accountValue);
   const owner = option(ownerValue);
   const listed = account !== null && list(fields(account).proxies).some((a) => sameAccount(String(a), proxy));
@@ -119,5 +127,5 @@ export const readDeviceLink = (api: ApiPromise, config: BindingConfig, main: str
   if (owner === null && !listed) linked = false;
   else if (owner !== null && listed && sameAccount(String(fields(owner).main), main)) linked = true;
   else return invalid();
-  return request ? { linked, block, receipt: await readRemovalReceipt(api, head, request) } : { linked, block };
-});
+  return request ? { linked, block, ...await readRemovalReceipt(api, head, request, readSignal) } : { linked, block };
+}, signal);

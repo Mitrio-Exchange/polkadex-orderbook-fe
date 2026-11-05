@@ -8,31 +8,38 @@ import type { RemovalFeeQuote } from "@/lib/account/removalFee";
 
 const { connection } = vi.hoisted(() => ({ connection: { api: undefined as unknown } }));
 vi.mock("./chain", async (actual) => ({ ...(await actual<Record<string, unknown>>()), chainConnection: () => connection.api }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const fixture = () => {
   const registry = new TypeRegistry();
   registry.register({ RemovalAccount: { proxies: "Vec<AccountId>", registeredAt: "u32" }, RemovalOwner: { main: "AccountId" } });
   const main = `0x${"11".repeat(32)}`, proxy = `0x${"22".repeat(32)}`;
-  const genesisHash = `0x${"33".repeat(32)}`, beforeHash = `0x${"44".repeat(32)}`, afterHash = `0x${"55".repeat(32)}`, txHash = `0x${"66".repeat(32)}`;
-  let applied = false;
+  const genesisHash = `0x${"33".repeat(32)}`, txHash = `0x${"66".repeat(32)}`;
+  const headers = new Map<number, ReturnType<typeof registry.createType<"Header">>>();
+  for (let n = 1000; n <= 1100; n++) headers.set(n, registry.createType("Header", {
+    number: n, parentHash: headers.get(n - 1)?.hash.toHex() ?? `0x${"00".repeat(32)}`,
+  }));
+  const header = (n: number) => headers.get(n)!;
+  const headerFor = (hash: unknown) => [...headers.values()].find((h) => h.hash.toHex() === String(hash))!;
+  let finalizedHeight = 1000;
   const records = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (key: string) => records.get(key) ?? null, setItem: (key: string, value: string) => { records.set(key, value); }, removeItem: (key: string) => { records.delete(key); } });
   vi.stubGlobal("navigator", { locks: { request: async (_key: string, _options: unknown, action: (lock: unknown) => unknown) => action({ name: "removal" }) } });
   const event = { phase: registry.createType("Phase", { ApplyExtrinsic: 0 }), event: { section: "system", method: "ExtrinsicSuccess" } };
-  const header = (n: number) => registry.createType("Header", { number: n, parentHash: beforeHash });
   const api = {
     isReady: Promise.resolve(), genesisHash: registry.createType("Hash", genesisHash),
     runtimeVersion: { specVersion: registry.createType("u32", 1), transactionVersion: registry.createType("u32", 1) },
     rpc: { chain: {
-      getFinalizedHead: async () => registry.createType("Hash", applied ? afterHash : beforeHash),
-      getHeader: async (hash: unknown) => header(String(hash) === afterHash ? 1001 : 1000),
-      getBlock: vi.fn(async () => ({ block: { header: header(applied ? 1001 : 1000), extrinsics: applied ? [{ hash: registry.createType("Hash", txHash) }] : [] } })),
+      getFinalizedHead: async () => header(finalizedHeight).hash,
+      getHeader: async (hash: unknown) => headerFor(hash),
+      getBlockHash: async (height: unknown) => header(Number(String(height))).hash,
+      getBlock: vi.fn(async (hash: unknown) => ({ block: { header: headerFor(hash),
+        extrinsics: headerFor(hash).number.toString() === "1001" ? [{ hash: registry.createType("Hash", txHash) }] : [] } })),
     }, system: { properties: async () => registry.createType("ChainProperties", {}) } },
     at: async (hash: unknown) => ({ query: {
       venueSettlement: {
-        accounts: async () => registry.createType("Option<RemovalAccount>", { proxies: String(hash) === afterHash ? [] : [proxy], registeredAt: 1 }),
-        proxyOwner: async () => registry.createType("Option<RemovalOwner>", String(hash) === afterHash ? null : { main }),
+        accounts: async () => registry.createType("Option<RemovalAccount>", { proxies: headerFor(hash).number.toNumber() > 1000 ? [] : [proxy], registeredAt: 1 }),
+        proxyOwner: async () => registry.createType("Option<RemovalOwner>", headerFor(hash).number.toNumber() > 1000 ? null : { main }),
       },
       system: { events: async () => [event] },
     } }),
@@ -40,7 +47,7 @@ const fixture = () => {
   connection.api = api;
   const signed = { hash: registry.createType("Hash", txHash), send: vi.fn(async (callback) => {
     expect(JSON.parse([...records.values()][0])).toMatchObject({ hash: txHash, state: "pending" });
-    applied = true;
+    finalizedHeight = 1001;
     callback({ status: { isFinalized: true }, events: [event] });
     return vi.fn();
   }) };
@@ -53,7 +60,8 @@ const fixture = () => {
   const service = createVenueService({ config, calls: { removeProxy } as never, fetch });
   const wallet = { address: main, signer: { signPayload: vi.fn() } };
   const start = (review: RemovalFeeQuote) => service.deviceRemoval(main).start(proxy, wallet as never, review);
-  return { service, main, proxy, wallet, start, api, registry, removeProxy, paymentInfo, signAsync, signed, fetch, records };
+  return { service, main, proxy, wallet, start, api, registry, removeProxy, paymentInfo, signAsync, signed, fetch, records,
+    header, headerFor, advance: (height: number) => { finalizedHeight = height; } };
 };
 
 it("wires fee review, wallet signing, durable storage and finalized checks without the gateway", async () => {
@@ -99,5 +107,45 @@ it("does not require another fee estimate to recover an already sent request", a
   f.paymentInfo.mockRejectedValue(new Error("fee service offline"));
   expect(await f.service.deviceRemoval(f.main).check(hash)).toMatchObject({ state: "pending" });
   expect(f.paymentInfo).toHaveBeenCalledTimes(2);
+  expect(f.signed.send).toHaveBeenCalledTimes(1);
+});
+
+it("recovers an old receipt from a legacy record across reloads without sending again", async () => {
+  const f = fixture(); const review = await f.service.removalFee(f.main, f.proxy);
+  f.signed.send.mockRejectedValue(new Error("lost reply"));
+  const sent = await f.start(review);
+  const { history: _history, ...legacy } = sent;
+  f.records.set([...f.records.keys()][0], JSON.stringify(legacy));
+  f.advance(1100);
+  let result = await f.service.deviceRemoval(f.main).check(sent.hash);
+  expect(result).toMatchObject({ state: "pending", history: { nextBlock: "1084" } });
+  expect(f.service.deviceRemoval(f.main).read()?.history?.nextBlock).toBe("1084");
+  for (let page = 0; page < 6 && result.state === "pending"; page++) {
+    result = await f.service.deviceRemoval(f.main).check(sent.hash);
+  }
+  expect(result).toMatchObject({ state: "confirmed", observedBlock: "1100" });
+  const visited = f.api.rpc.chain.getBlock.mock.calls.map(([hash]) => f.headerFor(hash).number.toString());
+  expect(visited).toHaveLength(100); expect(new Set(visited).size).toBe(100);
+  expect(f.signAsync).toHaveBeenCalledTimes(1); expect(f.signed.send).toHaveBeenCalledTimes(1);
+  expect(f.fetch).not.toHaveBeenCalled(); expect(f.paymentInfo).toHaveBeenCalledTimes(2);
+});
+
+it.each(["stop", "timeout"])("preserves recovery on %s and ignores a late node response", async (reason) => {
+  const f = fixture(); const review = await f.service.removalFee(f.main, f.proxy);
+  f.signed.send.mockRejectedValue(new Error("lost reply"));
+  const sent = await f.start(review); f.advance(1100);
+  let finish!: (value: unknown) => void;
+  f.api.rpc.chain.getBlock.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  const stop = new AbortController();
+  if (reason === "timeout") vi.useFakeTimers();
+  const request = f.service.deviceRemoval(f.main).check(sent.hash, stop.signal);
+  const rejected = expect(request).rejects.toThrow();
+  if (reason === "timeout") await vi.advanceTimersByTimeAsync(15_000);
+  else { await vi.waitFor(() => expect(f.api.rpc.chain.getBlock).toHaveBeenCalledTimes(1)); stop.abort(); }
+  await rejected;
+  finish({ block: { header: f.header(1100), extrinsics: [] } });
+  await Promise.resolve(); await Promise.resolve();
+  expect(f.service.deviceRemoval(f.main).read()).toEqual(sent);
+  expect(f.api.rpc.chain.getBlock).toHaveBeenCalledTimes(1);
   expect(f.signed.send).toHaveBeenCalledTimes(1);
 });

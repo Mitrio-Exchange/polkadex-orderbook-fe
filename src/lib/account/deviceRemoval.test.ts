@@ -2,10 +2,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDeviceRemoval, withRemovalLock } from "./deviceRemoval";
 import type { RemovalFeeQuote } from "./removalFee";
+import type { RemovalHistory } from "./removalHistory";
 
 const main = `0x${"11".repeat(32)}`, proxy = `0x${"22".repeat(32)}`;
 const config = { genesisHash: `0x${"aa".repeat(32)}`, venueId: 0 };
 const hash = `0x${"bb".repeat(32)}`;
+const history = (nextBlock = "1184"): RemovalHistory => ({ floorBlock: "1000", headBlock: "1200", headHash: hash, nextBlock, nextHash: config.genesisHash });
 const wallet = { address: main, signer: {} };
 // The controller forwards this public review; the service verifies its fee and binding.
 const review: RemovalFeeQuote = { main, proxy, ...config, fee: "1", symbol: "UNIT", decimals: 12,
@@ -44,6 +46,46 @@ describe("durable device removal", () => {
     expect(send).toHaveBeenCalledTimes(1);
     await restored.acknowledge(hash);
     expect(restored.read()).toBeNull();
+  });
+  it("persists public history progress and resumes it after reload without sending", async () => {
+    const f = fixture(); await f.removal.start(proxy, wallet as never, review);
+    f.read.mockResolvedValue({ linked: false, block: "1200", receipt: null, history: { ...history(), signature: "must not persist" } });
+    expect(await f.removal.check(hash)).toMatchObject({ state: "pending", history: history() });
+    const restored = createDeviceRemoval(f.options);
+    expect(restored.read()?.history).toEqual(history());
+    expect([...f.entries.values()][0]).not.toContain("signature");
+    await restored.check(hash);
+    expect(f.read).toHaveBeenLastCalledWith(proxy, { hash, beforeBlock: "1000", history: history() }, undefined);
+    expect(f.send).toHaveBeenCalledTimes(1);
+    await expect(restored.acknowledge(hash)).rejects.toThrow();
+  });
+  it("keeps the previous cursor if saving more progress fails", async () => {
+    const f = fixture(); await f.removal.start(proxy, wallet as never, review);
+    f.read.mockResolvedValue({ linked: true, block: "1200", receipt: null, history: history() }); await f.removal.check(hash);
+    f.read.mockResolvedValue({ linked: true, block: "1200", receipt: null, history: history("1168") });
+    f.storage.setItem.mockImplementationOnce(() => { throw new Error("full"); });
+    await expect(f.removal.check(hash)).rejects.toThrow();
+    expect(f.removal.read()?.history?.nextBlock).toBe("1184");
+  });
+  it.each([null, { ...history(), nextBlock: "999" }, { ...history(), headBlock: "1001" }, { ...history(), nextHash: "wrong" }])("blocks corrupt saved history without discarding the request: %j", async (badHistory) => {
+    const f = fixture(); await f.removal.start(proxy, wallet as never, review);
+    const key = [...f.entries.keys()][0];
+    f.entries.set(key, JSON.stringify({ ...f.removal.read(), history: badHistory }));
+    expect(() => f.removal.read()).toThrow();
+    await expect(f.removal.start(proxy, wallet as never, review)).rejects.toThrow();
+    expect(f.send).toHaveBeenCalledTimes(1);
+  });
+  it("does not save late progress after the user stops a search", async () => {
+    const f = fixture(); await f.removal.start(proxy, wallet as never, review);
+    let finish!: (value: unknown) => void;
+    f.read.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const stop = new AbortController(); const pending = f.removal.check(hash, stop.signal);
+    await vi.waitFor(() => expect(f.read).toHaveBeenCalledTimes(3));
+    stop.abort(); finish({ linked: false, block: "1200", receipt: null, history: history() });
+    await expect(pending).rejects.toThrow();
+    expect(f.removal.read()).toMatchObject({ state: "pending" });
+    expect(f.removal.read()?.history).toBeUndefined();
+    expect(f.send).toHaveBeenCalledTimes(1);
   });
   it("requires newer finalized absence, not a send receipt", async () => {
     const { removal, send, read } = fixture();
