@@ -42,6 +42,8 @@ import { createDeviceRegistration } from "./deviceRegistration";
 import { readDeviceAccess, readDeviceLink } from "./deviceAccess";
 import { createDeviceRemoval } from "@/lib/account/deviceRemoval";
 import { createRemovalNodeReader } from "./removalNode";
+import { readOrderReadiness, assertOrderEntry } from "./orderReadiness";
+import { orderReadinessFresh } from "@/lib/trade/orderReadiness";
 import { sendRemoval } from "./removalSubmission";
 import { quoteRemovalFee } from "./removalFee";
 import { assertRemovalFeeReview } from "@/lib/account/removalFee";
@@ -439,10 +441,14 @@ export const createVenueService = (deps: {
       const journal = orderJournal(t);
       return orderLock(journal.key, async () => {
         journal.assertClear();
-        const key = keyOf(t, unlockToSignMessage());
         const { terms } = await entryOf(o.market.id);
         const fields = orderFields(o, terms);
+        const readiness = await readOrderReadiness(rest);
+        assertOrderEntry(readiness);
+        const key = keyOf(t, unlockToSignMessage());
         return withNonce(noncesOf(t).trading, async (nonce) => {
+          // A slow session/nonce read must not carry an old approval to signing.
+          if (!orderReadinessFresh(readiness)) assertOrderEntry(await readOrderReadiness(rest));
           const client_id = u8aToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
           const body = await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce, client_id });
           journal.begin(body, Date.now());
@@ -659,6 +665,7 @@ export const createVenueService = (deps: {
     calls,
     deviceSetup: createDeviceRegistration({ config, api: () => chainConnection(config.rpcUrl), rest, calls }),
     deviceAccess: (main: string) => readDeviceAccess(chainConnection(config.rpcUrl), config, main),
+    orderReadiness: (signal?: AbortSignal) => readOrderReadiness(rest, signal),
     removalNode: (main: string, url: string, signal: AbortSignal) => createRemovalNodeReader({ config, main, url, signal }),
     removalFee: async (main: string, proxy: string) => (await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls)).quote,
     deviceRemoval: (main: string) => createDeviceRemoval({

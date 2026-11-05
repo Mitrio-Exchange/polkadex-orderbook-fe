@@ -8,6 +8,9 @@ import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { WALLET } from "@/lib/routes/wallet";
 
 import { SimpleTrade } from "./SimpleTrade";
+vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
+  state: "open", ready: true, checking: false, canSubmit: () => true, refresh: vi.fn(),
+}) }));
 
 /*
  * The Simple buy and sell, as a first-time buyer goes through it (docs/UX.md 2.2):

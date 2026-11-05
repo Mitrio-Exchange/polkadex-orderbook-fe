@@ -137,7 +137,7 @@ after pressing:
 | Below the smallest order | "The smallest buy is 5 USDT." |
 | Nobody selling (empty book side) | "Nobody is selling PDEX right now. Try again soon, or set your price." Button disabled with that reason. |
 | Sell leaves a crumb below the smallest amount | "0.0004 PDEX is too small to sell. It stays in your funds." |
-| New orders paused | Button stays pressable and says why on press: "New orders are paused for a moment." |
+| New orders paused | "New trades are paused. Check again in a moment." beside a disabled trade button and **Check again**; keep the draft |
 | More than you have | "You can spend up to 120 USDT." |
 | This browser has no key for the account | "Confirm once to use this device." with **Confirm in wallet** |
 | Session ended | Renewed silently; only shown if renewal fails |
@@ -230,13 +230,30 @@ device name or claim a key exists in another browser.
 
 ### 3.5 Closed or paused
 
+Implemented for new orders in [increment 12](UX-IMPLEMENTATION-12.md).
+Both trading views and the Simple review show the configured gateway's public
+health result. Check before review, after a delayed unlock and at the service
+boundary before signing. A good health read does not establish permission for
+this key, prove the engine has caught up, or guarantee an order will succeed.
+
 | State | Strip | What still works |
 |---|---|---|
-| Paused | "New orders are paused for a moment. You can still cancel." | Cancel, everything you can read |
-| Stopped | "Trading has stopped while the team checks a problem. Money already on its way can still arrive." | Reading, claims already paid |
-| Waiting for a network vote | "Trading is paused. The network stopped a group of payouts and must vote on a fix. There is no set time. You can still cancel orders." | Cancel, reading |
-| Closed on chain | "This exchange is closed. You can take out your funds from the network." **Take out my funds** | The exit screen, with no need for our servers |
-| No connection | "No connection. Trying again." | Cached view, marked with its age |
+| Checking | "Checking if new trades are open..." or "Checking again..." | Edit the draft; new-order buttons wait |
+| Open | "New trades were open at the last check." | Explicit review or submit, subject to existing key and order checks |
+| Paused | "New trades are paused. Check again in a moment." | Check again, edit the draft; cancellation and recovery controls remain available |
+| Stopped | "This exchange has stopped taking new trades. Check again later." | Check again, read status; no promise that cancellations or payouts will work |
+| Failed read | "We could not check if new trades are open. Try the check again." | Check again, edit the draft; never show cached open status as current |
+| Old check | "This check is old. Check again before you trade." | Check again, edit the draft |
+
+Refresh public status every 10 seconds while active, on focus and reconnect; treat checks
+15 seconds old, or dated in the future after a clock change, as unusable. Bound
+each read to five seconds, including its body. Reopening trading never submits
+the draft. A final preflight failure says the trade was not sent; a lost reply
+after submission still uses the existing uncertain-order recovery flow.
+
+Network votes and permanent on-chain closure need their own authoritative
+state reads and future exit flows. Neither can be inferred from these public
+health flags. Do not invent a reason, a repair deadline or a team intervention.
 
 ---
 

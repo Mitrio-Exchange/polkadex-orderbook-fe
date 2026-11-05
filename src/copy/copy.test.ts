@@ -8,8 +8,12 @@ import { ORDER_RECOVERY } from "./orderRecovery";
 import { HOSTING } from "./hosting";
 import { DEVICE_ACCESS } from "./deviceAccess";
 import { DEVICE_REMOVAL } from "./deviceRemoval";
+import { ORDER_READINESS } from "./orderReadiness";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  it.each(allStrings(ORDER_READINESS).map((s) => [s]))("order readiness: %s", (text) => {
+    expect(copyProblems(text)).toEqual([]);
+  });
   it.each(allStrings(SIMPLE_TRADE).map((s) => [s]))("%s", (text) => {
     expect(copyProblems(text)).toEqual([]);
   });

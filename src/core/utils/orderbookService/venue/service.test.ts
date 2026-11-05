@@ -10,6 +10,7 @@ import { onStreamReconnected } from "@orderbook/core/helpers/streamHealth";
 import { keyElsewhereMessage } from "@/lib/account/backup";
 import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/lib/account/signingGate";
 import { VenueError, rejection, refusal } from "@/venue/errors";
+import { ORDER_READINESS_MAX_AGE_MS } from "@/lib/trade/orderReadiness";
 import { failureOf } from "./service";
 import { withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
 import {
@@ -597,6 +598,54 @@ describe("writes (api.md §5, §6)", () => {
     const m = (await venue.markets()).markets[0];
     await venue.account(trader).place({ market: m, side: "Ask", type: "MARKET", price: "0", amount: 1 });
     expect(called("POST", "/orders")[0].body).toMatchObject({ side: "sell", order_type: { type: "market", qty: "1000000000000" } });
+  });
+
+  it.each(["paused", "stopped", "unreadable"])("stops %s readiness before signing, nonce allocation or journaling an order", async (kind) => {
+    const original = routes["GET /healthz"];
+    routes["GET /healthz"] = () => [200, kind === "unreadable" ? {} : {
+      role: "sequencer", last_ingress_nonce: 40, chain_lag: 0,
+      order_entry_open: kind === "stopped", fatal: kind === "stopped",
+    }];
+    try {
+      const venue = service(); const m = (await venue.markets()).markets[0];
+      const sign = vi.spyOn(proxy, "sign");
+      await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+        .rejects.toMatchObject({ kind: "invalid", reason: kind === "unreadable" ? "order_preflight_unavailable" : `order_preflight_${kind}` });
+      expect(sign).not.toHaveBeenCalled(); expect(called("POST", "/orders")).toHaveLength(0);
+      expect(called("GET", "/orders")).toHaveLength(0);
+      expect(venue.account(trader).orderAttempt()).toBeNull();
+    } finally { routes["GET /healthz"] = original; }
+  });
+
+  it("checks again before the order signature when the nonce read outlives the health check", async () => {
+    const originalHealth = routes["GET /healthz"]; const originalOrders = routes["GET /orders"];
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    routes["GET /orders"] = (call) => {
+      clock.mockReturnValue(Date.now() + ORDER_READINESS_MAX_AGE_MS);
+      routes["GET /healthz"] = () => [200, { role: "sequencer", last_ingress_nonce: 40,
+        chain_lag: 0, order_entry_open: false, fatal: false }];
+      return originalOrders(call);
+    };
+    try {
+      const venue = service(); const m = (await venue.markets()).markets[0];
+      const sign = vi.spyOn(proxy, "sign");
+      await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+        .rejects.toMatchObject({ reason: "order_preflight_paused" });
+      // One signature opened the read session. There is no order signature.
+      expect(sign).toHaveBeenCalledTimes(1); expect(called("GET", "/healthz")).toHaveLength(2);
+      expect(called("POST", "/orders")).toHaveLength(0); expect(venue.account(trader).orderAttempt()).toBeNull();
+    } finally { routes["GET /healthz"] = originalHealth; routes["GET /orders"] = originalOrders; }
+  });
+
+  it("does not add a health gate to order cancellation", async () => {
+    const original = routes["GET /healthz"];
+    routes["GET /healthz"] = () => { throw new Error("health unavailable"); };
+    try {
+      const venue = service(); await venue.account(trader).cancel("13");
+      await venue.account(trader).cancelAll("native-local:7");
+      expect(called("DELETE", "/orders/13")).toHaveLength(1); expect(called("DELETE", "/orders")).toHaveLength(1);
+      expect(called("GET", "/healthz")).toHaveLength(0);
+    } finally { routes["GET /healthz"] = original; }
   });
 
   it("refuses an amount off the lot or a price off the tick before signing anything", async () => {
