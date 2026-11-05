@@ -9,6 +9,7 @@ import { refreshAccounts } from "./venueQueries";
 import { moreRemovalHistory, REMOVAL_SEARCH_PAGES } from "@/lib/account/removalHistory";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
 import { VenueError } from "@/venue/errors";
+import { parseRemovalRecovery } from "@/lib/account/removalRecoveryFile";
 
 const scope = venueConfig.ok ? [venueConfig.config.genesisHash, venueConfig.config.venueId] : ["invalid"];
 export const removalQueryKey = (main: string) => ["venue", "deviceRemoval", ...scope, main];
@@ -32,7 +33,8 @@ export const useRemovalCompletion = () => {
 export function useDeviceRemovalRecovery(main: string) {
   const client = useQueryClient();
   const complete = useRemovalCompletion();
-  type Job = { main: string; hash: string; kind: "check" | "done"; stop?: AbortController };
+  type Job = { main: string; hash: string; stop?: AbortController } &
+    ({ kind: "check" | "done" } | { kind: "restore"; text: string });
   const active = useRef<Job | null>(null);
   const [stopped, setStopped] = useState<{ main: string; hash: string } | null>(null);
   useEffect(() => () => {
@@ -53,6 +55,11 @@ export function useDeviceRemovalRecovery(main: string) {
       if (job.kind === "done") return removal.acknowledge(job.hash);
       let result: RemovalAttempt | undefined;
       try {
+        job.stop?.signal.throwIfAborted();
+        if (job.kind === "restore") {
+          result = await removal.restore(job.text);
+          client.setQueryData(removalQueryKey(job.main), result);
+        }
         for (let page = 0; page < REMOVAL_SEARCH_PAGES; page++) {
           job.stop?.signal.throwIfAborted();
           result = await removal.check(job.hash, job.stop?.signal);
@@ -74,6 +81,11 @@ export function useDeviceRemovalRecovery(main: string) {
     },
   });
   const current = action.variables?.main === main;
+  const search = (job: Job) => {
+    if (active.current) return Promise.reject(new Error(T.checking));
+    active.current = job; setStopped(null);
+    return action.mutateAsync(job).finally(() => { if (active.current === job) active.current = null; });
+  };
   return {
     attempt: query.isError ? null : query.data ?? null,
     loading: !!main && query.isPending,
@@ -83,12 +95,9 @@ export function useDeviceRemovalRecovery(main: string) {
     checkError: action.error instanceof VenueError ? action.error.message : T.checkFailed,
     stopped: stopped?.main === main && stopped.hash === query.data?.hash,
     refresh: query.refetch,
-    check: (hash: string) => {
-      if (active.current) return Promise.reject(new Error(T.checking));
-      const job: Job = { main, hash, kind: "check", stop: new AbortController() };
-      active.current = job; setStopped(null);
-      return action.mutateAsync(job).finally(() => { if (active.current === job) active.current = null; });
-    },
+    check: (hash: string) => search({ main, hash, kind: "check", stop: new AbortController() }),
+    restore: (text: string) => search({ main, hash: parseRemovalRecovery(text).hash, text, kind: "restore", stop: new AbortController() }),
+    exportFile: (hash: string) => venueService().deviceRemoval(main).exportFile(hash),
     stop: () => {
       const job = active.current;
       if (job?.main === main) { setStopped({ main, hash: job.hash }); job.stop?.abort(); }

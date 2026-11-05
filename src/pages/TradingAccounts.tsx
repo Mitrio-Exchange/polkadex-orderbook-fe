@@ -33,6 +33,7 @@ import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
 import { deviceAmountText } from "@/lib/account/deviceScope";
 import { useDeviceRemovalRecovery } from "@orderbook/core/hooks/useDeviceRemovalRecovery";
 import { DeviceRemovalStatus } from "@/components/account/DeviceRemovalStatus";
+import { RemovalRecoveryFile } from "@/components/account/RemovalRecoveryFile";
 import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
 import { backupPasswordIssue } from "@/lib/account/downloadBackup";
@@ -74,7 +75,8 @@ function AccountList() {
   const access = useDeviceAccess(mainAddress);
   const recovery = useDeviceRemovalRecovery(mainAddress);
   const chainBlocked = recovery.loading || recovery.failed || !!recovery.attempt || recovery.busy;
-  const removalStatus = <DeviceRemovalStatus recovery={recovery} />;
+  const removalStatus = <><DeviceRemovalStatus recovery={recovery} />
+    <RemovalRecoveryFile key={mainAddress} main={mainAddress} recovery={recovery} /></>;
   // A failed refresh must not leave cached permissions looking current.
   if (access.isError) return <div className="flex flex-col gap-3">
     {removalStatus}

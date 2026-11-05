@@ -14,6 +14,7 @@ working on.
 | [UX-IMPLEMENTATION-07.md](UX-IMPLEMENTATION-07.md) | Recoverable key removal, exact finalized receipts, independent backup deletion and encrypted local exports |
 | [UX-IMPLEMENTATION-08.md](UX-IMPLEMENTATION-08.md) | Removal fee review before the wallet, exact amounts, fresh quotes and backend token metadata checks |
 | [UX-IMPLEMENTATION-09.md](UX-IMPLEMENTATION-09.md) | Resumable removal history search, saved progress, stop controls and independent archive-node reads |
+| [UX-IMPLEMENTATION-10.md](UX-IMPLEMENTATION-10.md) | Public removal request files for another browser or IPFS origin, explicit import and fresh chain checks |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |
 | [INDEXER.md](INDEXER.md) | The contract for the SubQuery indexer the app reads: entities, queries, how to stand up the testnet one |

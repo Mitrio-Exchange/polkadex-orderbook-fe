@@ -4,15 +4,18 @@ import { historyHash, historyHeight, moreRemovalHistory, parseRemovalHistory, RE
   type RemovalHistory, type RemovalLookup } from "@/lib/account/removalHistory";
 import { VenueError } from "@/venue/errors";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
+import { sameAccount } from "@/venue/codec";
+import { palletKey } from "./chain";
 export type { RemovalLookup } from "@/lib/account/removalHistory";
 
 export type RemovalSearchResult = { receipt: "success" | "failed" | null; history: RemovalHistory };
+type ReceiptRequest = RemovalLookup & { main: string; proxy: string; pallet: string };
 const invalid = (): never => { throw new VenueError({ kind: "network", reason: "removal_history", message: T.historyFailed }); };
 const equalHash = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 // Each page walks finalized ancestry. Saved cursors are rechecked against the
 // selected node's canonical hashes before resuming; this is not a light client.
-export const readRemovalReceipt = async (api: ApiPromise, finalizedHead: string, request: RemovalLookup, signal?: AbortSignal): Promise<RemovalSearchResult> => {
+export const readRemovalReceipt = async (api: ApiPromise, finalizedHead: string, request: ReceiptRequest, signal?: AbortSignal): Promise<RemovalSearchResult> => {
   try {
     signal?.throwIfAborted();
     if (!historyHash(finalizedHead) || !historyHash(request.hash) || !historyHeight(request.beforeBlock)) return invalid();
@@ -51,6 +54,14 @@ export const readRemovalReceipt = async (api: ApiPromise, finalizedHead: string,
       const next = { ...history, nextBlock: (BigInt(height) - 1n).toString(), nextHash: block.header.parentHash.toHex() };
       if (!historyHash(next.nextHash)) return invalid();
       if (matches.length === 1) {
+        const tx = block.extrinsics[matches[0].index];
+        let matchesRemoval = false;
+        try {
+          matchesRemoval = tx.isSigned && sameAccount(tx.signer.toString(), request.main) &&
+            tx.method.section === palletKey(request.pallet) && tx.method.method === "removeProxy" &&
+            tx.method.args.length === 1 && sameAccount(tx.method.args[0].toString(), request.proxy);
+        } catch { /* An unreadable call cannot prove the imported request's identity. */ }
+        if (!matchesRemoval) throw new VenueError({ kind: "invalid", reason: "removal_receipt_mismatch", message: T.receiptMismatch });
         const at = await api.at(cursor);
         signal?.throwIfAborted();
         const events = await at.query.system.events() as unknown as Iterable<EventRecord>;

@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDeviceRemoval, withRemovalLock } from "./deviceRemoval";
 import type { RemovalFeeQuote } from "./removalFee";
 import type { RemovalHistory } from "./removalHistory";
+import { encodeRemovalRecovery } from "./removalRecoveryFile";
 
 const main = `0x${"11".repeat(32)}`, proxy = `0x${"22".repeat(32)}`;
-const config = { genesisHash: `0x${"aa".repeat(32)}`, venueId: 0 };
+const config = { genesisHash: `0x${"aa".repeat(32)}`, venueId: 0, pallet: "VenueSettlement" };
 const hash = `0x${"bb".repeat(32)}`;
 const history = (nextBlock = "1184"): RemovalHistory => ({ floorBlock: "1000", headBlock: "1200", headHash: hash, nextBlock, nextHash: config.genesisHash });
 const wallet = { address: main, signer: {} };
@@ -24,6 +25,38 @@ const fixture = () => {
   return { entries, storage, read, send, prepare, options, removal: createDeviceRemoval(options) };
 };
 describe("durable device removal", () => {
+  it("moves public request details to a fresh browser as pending without a wallet or network call", async () => {
+    const source = fixture(); await source.removal.start(proxy, wallet as never, review);
+    source.read.mockResolvedValue({ linked: false, block: "1001", receipt: "success" }); await source.removal.check(hash);
+    const text = source.removal.exportFile(hash);
+    const target = fixture();
+    expect(await target.removal.restore(text)).toMatchObject({ state: "pending", hash, observedBlock: null });
+    expect(target.removal.read()?.history).toBeUndefined();
+    expect(target.read).not.toHaveBeenCalled(); expect(target.prepare).not.toHaveBeenCalled(); expect(target.send).not.toHaveBeenCalled();
+    await expect(target.removal.acknowledge(hash)).rejects.toThrow();
+    target.read.mockResolvedValue({ linked: false, block: "1001", receipt: "success" });
+    expect(await target.removal.check(hash)).toMatchObject({ state: "confirmed" });
+    expect(target.prepare).not.toHaveBeenCalled();
+  });
+  it("does not overwrite any existing request or use a file for another context", async () => {
+    const f = fixture(); await f.removal.start(proxy, wallet as never, review);
+    const text = f.removal.exportFile(hash);
+    await expect(f.removal.restore(text)).rejects.toThrow();
+    expect(f.removal.read()?.hash).toBe(hash);
+    const target = fixture();
+    for (const patch of [{ main: proxy }, { genesisHash: hash }, { venueId: 1 }, { pallet: "VenueSettlement2" }]) {
+      await expect(target.removal.restore(JSON.stringify({ ...JSON.parse(text), ...patch }))).rejects.toThrow();
+    }
+    expect(target.entries.size).toBe(0); expect(target.prepare).not.toHaveBeenCalled();
+  });
+  it("does not accept a claimed success or save an import when storage fails", async () => {
+    const f = fixture();
+    const text = encodeRemovalRecovery({ version: 1, main, proxy, hash, beforeBlock: "1000", createdAt: 1, observedBlock: null, state: "pending" }, config);
+    await expect(f.removal.restore(JSON.stringify({ ...JSON.parse(text), state: "confirmed" }))).rejects.toThrow();
+    f.storage.setItem.mockImplementation(() => { throw new Error("quota"); });
+    await expect(f.removal.restore(text)).rejects.toThrow();
+    expect(f.removal.read()).toBeNull(); expect(f.prepare).not.toHaveBeenCalled();
+  });
   it("saves only public recovery data before sending and leaves uncertain results pending", async () => {
     const { removal, send, entries } = fixture();
     send.mockImplementation(async () => {
