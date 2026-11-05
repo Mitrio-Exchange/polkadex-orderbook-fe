@@ -5,6 +5,8 @@
  * screen only places them. Tested in messages.test.ts without a renderer.
  */
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { ORDER_RECOVERY as R } from "@/copy/orderRecovery";
+import { definiteOrderFailure } from "@/venue/errors";
 import { amountText } from "@/lib/trade/display";
 import BigNumber from "bignumber.js";
 import type { Quote } from "@/lib/trade/simpleQuote";
@@ -84,15 +86,8 @@ export type TradeResult = FillSummary | { error: TradeFailure };
 
 // Only known refusals or local validation establish that the order was not accepted.
 // Unknown kinds and transport/proxy failures must never become a claim that nothing traded.
-const DEFINITE = new Set([
-  "rejected", "invalid", "locked", "config", "bad_nonce", "conflict", "bad_request",
-  "bad_signature", "not_registered", "proxy_not_registered", "unregistered_proxy", "wrong_account",
-  "missing_token", "bad_token", "bad_challenge", "unauthorized", "forbidden", "not_found", "too_large",
-  "rate_limited", "too_many_open_orders", "out_of_scope_market", "order_notional_exceeded", "scope_expired",
-  "order_entry_closed", "entry_budget_reached", "awaiting_recovery", "venue_stopped",
-]);
 export const uncertainResult = (r: TradeResult): boolean =>
-  "error" in r ? !DEFINITE.has(r.error.kind) : r.outcome === "unknown";
+  "error" in r ? !definiteOrderFailure(r.error.kind) : r.outcome === "unknown";
 
 const CORE_WORDS: Record<string, keyof typeof T.why> = {
   InsufficientFunds: "stillUpdating", BelowMinNotional: "tooSmall",
@@ -103,6 +98,8 @@ const CORE_WORDS: Record<string, keyof typeof T.why> = {
 
 /** Why a venue call failed, in the copy deck's words; the venue's own sentence is never shown. */
 export const plainReason = (f: TradeFailure): string => {
+  if (f.reason === "order_coordination") return R.noLocks;
+  if (f.reason === "order_storage") return f.kind === "config" ? R.readFailed : R.storage;
   const W = T.why;
   if (f.kind === "rejected" && f.reason) {
     const key = Object.prototype.hasOwnProperty.call(CORE_WORDS, f.reason) ? CORE_WORDS[f.reason] : "other";

@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { OrderRecovery } from "./OrderRecovery";
+import { ORDER_RECOVERY as T } from "@/copy/orderRecovery";
+
+const { state } = vi.hoisted(() => ({ state: {
+  attempt: null as unknown, loading: false, failed: false, checking: false, checkFailed: false,
+  check: vi.fn(async () => undefined), acknowledge: vi.fn(async () => undefined), refresh: vi.fn(),
+} }));
+vi.mock("@orderbook/core/hooks/useOrderRecovery", () => ({ useOrderRecovery: () => state }));
+vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ run: (fn: () => Promise<void>) => fn(), unlockFor: null, blocked: null }) }));
+vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
+const pending = { state: "pending", acknowledged: false, body: { client_id: `0x${"11".repeat(16)}`, market: "native_local:7", side: "buy" } };
+const open = () => render(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+beforeEach(() => { vi.clearAllMocks(); Object.assign(state, { attempt: null, loading: false, failed: false, checking: false, checkFailed: false }); });
+
+describe("an unresolved trade after reopening the app", () => {
+  it("shows the saved reference and checks status without a retry or dismiss action", async () => {
+    state.attempt = pending;
+    open();
+    expect(screen.getByText(T.pending)).toBeInTheDocument();
+    expect(screen.getByText(pending.body.client_id)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: T.done })).not.toBeInTheDocument();
+    expect(state.check).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(state.check).toHaveBeenCalledWith(pending.body.client_id);
+    expect(screen.getByRole("link", { name: T.history })).toHaveAttribute("href", "/wallet/activity?tab=orders&check=trade");
+  });
+  it("keeps failed reads distinct from a resolved trade", () => {
+    state.attempt = pending;
+    state.checkFailed = true;
+    open();
+    expect(screen.getByRole("alert")).toHaveTextContent(T.checkFailed);
+    expect(screen.getByText(T.pending)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: T.done })).not.toBeInTheDocument();
+  });
+  it("lets the user dismiss a matching node report without claiming a verified receipt", async () => {
+    state.attempt = { ...pending, state: "matched", match: { order_id: 31, outcome: "closed", filled_lots: "1" } };
+    open();
+    expect(screen.getByText(T.found)).toBeInTheDocument();
+    expect(screen.getByText(T.source)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: T.done }));
+    expect(state.acknowledge).toHaveBeenCalledWith(pending.body.client_id);
+  });
+  it("shows an unreadable journal as a blocker, not an empty state", () => {
+    state.failed = true;
+    open();
+    expect(screen.getByRole("alert")).toHaveTextContent(T.readFailed);
+    expect(screen.queryByRole("button", { name: T.done })).not.toBeInTheDocument();
+  });
+  it("shows nothing when there is no unresolved or unread result", () => {
+    const view = open();
+    expect(view.container).toBeEmptyDOMElement();
+  });
+});

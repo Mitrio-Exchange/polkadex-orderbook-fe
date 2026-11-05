@@ -19,7 +19,9 @@ import {
 import { toastTitle } from "@/lib/notify/toastTitle";
 import { sameAccount, ss58, toBinding } from "@/venue/codec";
 import type { VenueConfig } from "@/venue/config";
-import { VenueError, rejection, rejectionText } from "@/venue/errors";
+import { VenueError, definiteOrderFailure, rejection, rejectionText } from "@/venue/errors";
+import { makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
+import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { nonceKeepers, withNonce, type NonceKeepers } from "@/venue/nonce";
 import { createVenueRest } from "@/venue/rest";
 import { openSession, sessionKeeper, type Session, type SessionStore } from "@/venue/session";
@@ -128,6 +130,8 @@ export const createVenueService = (deps: {
   chain?: ChainReader;
   calls?: ChainCalls;
   transport?: Transport;
+  orderStorage?: Storage;
+  orderLock?: OrderLock;
 }) => {
   const { config } = deps;
   const rest = createVenueRest({ baseUrl: config.gatewayUrl, fetch: deps.fetch });
@@ -136,6 +140,10 @@ export const createVenueService = (deps: {
   const chain = deps.chain ?? onChain.reader;
   const calls = deps.calls ?? onChain.calls;
   const transport = deps.transport ?? browserTransport;
+  const orderLock = deps.orderLock ?? withBrowserOrderLock;
+  const orderJournal = (t: Trader) => makeOrderJournal({
+    genesisHash: config.genesisHash, venueId: config.venueId, main: t.mainAddress, storage: deps.orderStorage,
+  });
   const native: Asset = { id: config.nativeAssetId, ticker: config.nativeSymbol, name: config.nativeSymbol, decimal: config.nativeDecimals };
 
   // api.md §8: the markets, and the assets the settlement pallet's registry takes, each with its
@@ -380,6 +388,27 @@ export const createVenueService = (deps: {
   };
 
   const account = (t: Trader) => ({
+    // Local recovery data is available even before a read session is opened.
+    orderAttempt: () => orderJournal(t).read(),
+    acknowledgeOrderAttempt: (id: string) => {
+      const journal = orderJournal(t);
+      return orderLock(journal.key, async () => journal.acknowledge(id));
+    },
+    checkOrderAttempt: (id: string) => {
+      const journal = orderJournal(t);
+      return orderLock(journal.key, async () => {
+        const attempt = journal.read();
+        if (!attempt || attempt.body.client_id !== id) throw new VenueError({ kind: "invalid", message: ORDER_RECOVERY.changed });
+        if (attempt.state !== "pending") return attempt;
+        // This API has bounded history, not an exact receipt endpoint. No POST /orders here.
+        const page = await read(t, (token) => rest.orders(token, { limit: 500 }));
+        if (!sameAccount(page.main, t.mainAddress)) throw new VenueError({ kind: "malformed", message: ORDER_RECOVERY.checkFailed });
+        noncesOf(t).observe(page);
+        const match = matchOrderAttempt(attempt.body, page.history);
+        if (!match || match.order_id > page.seq) return attempt;
+        return journal.match(id, match);
+      });
+    },
     orders: async (): Promise<AccountOrdersView> => {
       const [c, page, fills] = await Promise.all([markets(), ordersOf(t), fillsOf(t)]);
       return viewOf(c, page, fills, t);
@@ -401,12 +430,32 @@ export const createVenueService = (deps: {
       return balancesOf(c, (await read(t, (token) => rest.balances(token))).balances);
     },
     place: async (o: OrderArgs): Promise<WriteReply> => {
-      const key = keyOf(t, unlockToSignMessage());
-      const fields = orderFields(o, (await entryOf(o.market.id)).terms);
-      const reply = await withNonce(noncesOf(t).trading, async (nonce) =>
-        rest.placeOrder(await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce }))
-      );
-      return settled(reply, "POST /v1/orders");
+      const journal = orderJournal(t);
+      return orderLock(journal.key, async () => {
+        journal.assertClear();
+        const key = keyOf(t, unlockToSignMessage());
+        const { terms } = await entryOf(o.market.id);
+        const fields = orderFields(o, terms);
+        return withNonce(noncesOf(t).trading, async (nonce) => {
+          const client_id = u8aToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
+          const body = await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce, client_id });
+          journal.begin(body, Date.now());
+          let reply: WriteReply;
+          try { reply = await rest.placeOrder(body); }
+          catch (error) {
+            if (error instanceof VenueError && definiteOrderFailure(error.kind)) {
+              try { journal.refuse(client_id, { kind: error.kind, reason: error.reason, status: error.status }); }
+              catch { throw new VenueError({ kind: "network", reason: "order_storage", message: ORDER_RECOVERY.storageAfterSend }); }
+            }
+            throw error;
+          }
+          let recorded;
+          try { recorded = journal.reply(client_id, reply, orderReplyKnown(reply, body, terms.lot)); }
+          catch { throw new VenueError({ kind: "network", reason: "order_storage", message: ORDER_RECOVERY.storageAfterSend }); }
+          if (recorded.state === "pending") throw new VenueError({ kind: "network", reason: "order_pending", message: ORDER_RECOVERY.pending });
+          return settled(reply, "POST /v1/orders");
+        });
+      });
     },
     // The Simple view's order: placed as above, and what it did read from the write's own reply.
     trade: async (o: OrderArgs): Promise<FillSummary> => {

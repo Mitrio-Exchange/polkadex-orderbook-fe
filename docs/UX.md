@@ -12,6 +12,8 @@ most of the wallet confirmations the v2 brief had to design around.
 Implementation status: [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) describes
 the reviewed device setup and uncertain-trade handling now implemented locally.
 Other flows below remain product requirements unless that note says otherwise.
+The follow-up [UX-IMPLEMENTATION-04.md](UX-IMPLEMENTATION-04.md) adds a saved
+request and status panel that survive a reload on the same origin.
 
 ---
 
@@ -101,6 +103,27 @@ Results, one sentence each:
 | Refused before sending | Shown at the amount field, never as a result: "You can spend up to 120 USDT." |
 | Definite refusal | "That did not work. Nothing was bought." plus the named reason in plain language. |
 | Lost reply or unknown outcome | "We could not see what happened. Check your history before you try again." **View history** opens order history. Do not show **Try again** as the next action. A missing history row is not proof of failure. |
+
+Save the exact signed request before sending. Use a random 16-byte `client_id`
+for correlation, never as an idempotency guarantee. Keep one unresolved request
+per main wallet, chain and venue. Pause new Simple and Advanced submissions for
+that wallet until a conclusive reply or matching node history resolves it.
+Keep cancel and withdrawal paths independent of this local pause.
+
+On Trade and Activity, show **Check your last trade** after an uncertain result,
+including after reload. **Check trade status** reads private order history;
+it may need the trading key unlocked for a read session, and never places an
+order. Compare the reference and all request terms. Missing or duplicate
+references, changed terms, failed reads and higher nonces remain unresolved.
+Label a match as the node's report, with a link to history, not as a verified
+receipt. The baseline API cannot resolve every lost result from bounded history.
+
+Coordinate tabs with an exclusive, non-queued Web Lock. If storage or tab
+coordination is unavailable, do not silently send without protection. Keep
+recovery state local; keys and signed requests must never go to analytics or
+support uploads. State and locks are origin-scoped, so tell users to stay on
+the same site for the check. This does not coordinate different devices or
+different IPFS gateway origins.
 
 If the book cannot fill the whole amount inside the guard, the review says so
 before the button: "Right now you can buy about 62 USDT worth at a fair price."
