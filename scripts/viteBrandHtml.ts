@@ -35,7 +35,7 @@ import { BRAND } from "../src/config/brand";
  * truth that `check-brand.sh` cannot see - it scans `src` and `index.html`, not
  * `public`. That is exactly how the favicon stayed two brands out of date.
  */
-const manifest = () =>
+const manifest = (ipfs: boolean) =>
   JSON.stringify(
     {
       name: BRAND.name,
@@ -43,21 +43,21 @@ const manifest = () =>
       description: BRAND.tagline,
       // Not "/". The app redirects / to /markets, so a PWA launching at the
       // root would take a redirect on every cold start.
-      start_url: "/markets",
-      scope: "/",
+      start_url: ipfs ? "./#/markets" : "/markets",
+      scope: ipfs ? "./" : "/",
       display: "standalone",
       background_color: "#06070a",
       theme_color: "#06070a",
       icons: [
-        { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-        { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+        { src: `${ipfs ? "./" : "/"}favicon.svg`, sizes: "any", type: "image/svg+xml", purpose: "any" },
+        { src: `${ipfs ? "./" : "/"}apple-touch-icon.png`, sizes: "180x180", type: "image/png" },
       ],
     },
     null,
     2
   );
 
-export function brandHtml(): Plugin {
+export function brandHtml({ ipfs = false }: { ipfs?: boolean } = {}): Plugin {
   const url = `https://${BRAND.domain}`;
 
   const tokens: Record<string, string> = {
@@ -85,7 +85,9 @@ export function brandHtml(): Plugin {
     transformIndexHtml: {
       order: "pre",
       handler(html) {
-      let out = html;
+      // An immutable release cannot know its future CID or gateway URL. Do not
+      // declare the central brand site canonical, or load its fonts/share image.
+      let out = ipfs ? html.replace(/<(?:link|meta)\b[^>]*\bdata-hosted-only\b[^>]*>/g, "") : html;
       for (const [token, value] of Object.entries(tokens)) {
         out = out.split(token).join(value);
       }
@@ -109,7 +111,7 @@ export function brandHtml(): Plugin {
       this.emitFile({
         type: "asset",
         fileName: "site.webmanifest",
-        source: manifest(),
+        source: manifest(ipfs),
       });
     },
   };

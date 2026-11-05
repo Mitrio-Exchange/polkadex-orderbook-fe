@@ -12,6 +12,9 @@
     "test": "vitest run && tsc --noEmit",
     "test:watch": "vitest",
     "build:vps": "vite build",
+    "build:ipfs": "node scripts/build-ipfs.mjs",
+    "verify:ipfs": "node scripts/verify-ipfs.mjs",
+    "test:ipfs": "node --test scripts/ipfsArtifact.test.mjs",
     "preflight": "bash scripts/preflight.sh",
     "guards": "bash scripts/check-bash32.sh && bash scripts/check-secrets.sh && bash scripts/check-hardcoded-network.sh && bash scripts/check-core-purity.sh && bash scripts/check-brand.sh && bash scripts/check-dashes.sh && bash scripts/check-bundle-scope.sh && bash scripts/check-brand-assets.sh && bash scripts/check-doc-paths.sh",
     "check:peers": "bash scripts/check-peer-deps.sh"

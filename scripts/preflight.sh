@@ -48,6 +48,7 @@ bash scripts/check-upstream.sh || true
 
 run "typecheck" node node_modules/typescript/bin/tsc --noEmit
 run "tests"     node node_modules/vitest/vitest.mjs run
+run "ipfs package tests" node --test scripts/ipfsArtifact.test.mjs
 
 # LAST, because it is the slowest - and it has to exist. From 2026-09-14 to
 # 2026-09-29 every production build failed while everything above passed,
