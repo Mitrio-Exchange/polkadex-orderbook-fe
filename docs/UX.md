@@ -302,9 +302,41 @@ Implemented in [increment 6](UX-IMPLEMENTATION-06.md):
    engine retains the window from when each scope was set. Mixed price-coin
    caps remain raw-unit values; they are not one dollar balance.
 
-Changing limits, renewing access and durable removal-result recovery remain
-separate work. The current page reads installed access; it does not synchronize
-private keys across IPFS gateways or browser origins.
+Changing limits and renewing access remain separate work. Installed access
+reads and the removal flow below do not synchronize private keys across IPFS
+gateways or browser origins.
+
+### 3.8 Remove access and keep a backup
+
+Implemented in [increment 7](UX-IMPLEMENTATION-07.md):
+
+1. Keep **Remove from this browser** and **Remove from the exchange** separate.
+   Removing chain access now keeps local keys and cloud backups. Deleting a
+   copy requires an explicit separate action.
+2. Before removal, name the owning wallet and full key address. Explain that
+   waiting trades are not cancelled and ask the user to cancel them first.
+   Require the existing typed confirmation, then ask the owning wallet to sign.
+3. Store public recovery data before broadcasting: wallet, key, transaction
+   hash, preflight height and status. Refuse a send if storage fails. Use a
+   same-origin Web Lock to prevent two tabs from sending or updating it at once.
+4. Keep unknown results visible after reload. **Check removal status** only
+   reads; it never signs or resends. A successful result needs the exact
+   transaction's finalized receipt and matching absence from both chain records.
+5. Label a finalized refusal separately. If the transaction succeeded but the
+   key is currently linked again, show that state without claiming access ended.
+   Only a known result offers **Done**; unresolved requests cannot be dismissed.
+6. Keep the main wallet connected after confirmed removal. Clear its trading
+   key selection only if it is still the affected wallet/key. An old result
+   must not reset a newly selected wallet.
+7. Read at most 32 recent finalized blocks for a receipt. Missing or pruned
+   history means unknown, not failure. Older requests need an extended receipt
+   lookup before this page can resolve them; never clear the marker to force
+   another attempt. The engine may also lag behind the chain.
+8. For a local backup, separate the key unlock password from the file password.
+   Require at least 12 characters and reject numbers-only file passwords;
+   require matching entries. Export an encrypted copy without changing the
+   live key's password or lock state. Report file errors in the form, and say
+   **Backup download started**, not that the file was saved to disk.
 
 ## 4. Screen changes and motion
 

@@ -45,6 +45,7 @@ const account = {
 };
 let registered = false;
 const venue = {
+  deviceRemoval: vi.fn(() => ({ start: vi.fn(async (proxy: string) => ({ state: "confirmed", main: profile.selectedAddresses.mainAddress, proxy })) })),
   deviceSetup: { register: vi.fn(async () => undefined) },
   markets: vi.fn(async () => ({ markets: [], assets: [VQ], lookup: new Map() })),
   registered: vi.fn(async () => registered),
@@ -78,6 +79,7 @@ const profile = {
   getSigner: vi.fn(() => signer),
   onUserSelectTradingAddress: vi.fn(async () => undefined),
   onUserLogout: vi.fn(),
+  onUserResetTradingAddress: vi.fn(),
 };
 const toast = { onHandleError: vi.fn(), onHandleAlert: vi.fn(), onHandleInfo: vi.fn(), onPushNotification: vi.fn() };
 vi.mock("@aksumite/react-providers", () => ({
@@ -242,13 +244,16 @@ describe("trading accounts on the settlement pallet", () => {
     expect(wallet.addFromMnemonic).not.toHaveBeenCalled();
   });
 
-  it("removes a key on chain, forgets its session and drops it from this browser", async () => {
-    const { result } = renderHook(() => useRemoveProxyAccount({ onRemoveGoogleDrive: vi.fn(), googleDriveAccounts: [] }), { wrapper });
-    await act(() => result.current.mutateAsync({ proxy: "5Trade", selectedWallet: funding as never }));
-    expect(sent).toEqual(["removeProxy:5Trade"]);
-    expect(venue.forget).toHaveBeenCalledWith("5Trade");
-    expect(wallet.remove).toHaveBeenCalledWith("5Trade");
-    expect(profile.onUserLogout).toHaveBeenCalled();
+  it("uses confirmed removal to end trading without deleting the local key or logging out the wallet", async () => {
+    profile.selectedAddresses = { mainAddress: `0x${"11".repeat(32)}`, tradeAddress: `0x${"22".repeat(32)}` };
+    const selectedWallet = { ...funding, address: profile.selectedAddresses.mainAddress };
+    const { result } = renderHook(() => useRemoveProxyAccount({}), { wrapper });
+    await act(() => result.current.mutateAsync({ proxy: profile.selectedAddresses.tradeAddress, selectedWallet: selectedWallet as never }));
+    expect(venue.deviceRemoval).toHaveBeenCalledWith(selectedWallet.address);
+    expect(venue.forget).toHaveBeenCalledWith(profile.selectedAddresses.tradeAddress);
+    expect(wallet.remove).not.toHaveBeenCalled();
+    expect(profile.onUserLogout).not.toHaveBeenCalled();
+    expect(profile.onUserResetTradingAddress).toHaveBeenCalledTimes(1);
   });
 });
 

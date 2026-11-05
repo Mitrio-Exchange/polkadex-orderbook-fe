@@ -3,6 +3,8 @@ import type { VenueConfig } from "@/venue/config";
 import { sameAccount, ss58 } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
 import { palletKey } from "./chain";
+import type { DeviceLink } from "@/lib/account/deviceRemoval";
+import { readRemovalReceipt, type RemovalLookup } from "./removalReceipt";
 
 export type DeviceScope = {
   markets: string[];
@@ -64,24 +66,36 @@ const scopeOf = (value: unknown): DeviceScope | null => {
   };
 };
 
+type BindingConfig = Pick<VenueConfig, "genesisHash" | "pallet">;
+const finalized = async (api: ApiPromise, config: BindingConfig) => {
+  await api.isReady;
+  if (api.genesisHash.toHex().toLowerCase() !== config.genesisHash.toLowerCase()) return invalid();
+  const head = await api.rpc.chain.getFinalizedHead();
+  const [at, header] = await Promise.all([api.at(head), api.rpc.chain.getHeader(head)]);
+  const key = palletKey(config.pallet);
+  const pallet = at.query[key];
+  if (!pallet?.accounts || !pallet.proxyOwner) return invalid();
+  return { at, key, pallet, head: String(head), block: unsigned(header.number, 64) };
+};
+const boundedRead = async <T>(read: () => Promise<T>): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([read(), new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new VenueError({ kind: "network", message: "The network did not answer the device access check." })), 15_000);
+    })]);
+  } finally { clearTimeout(timer); }
+};
+
 // Public reads only. Accounts, ProxyOwner, and constants all come from the same
 // finalized state. A missing field is a read failure, never an unlimited scope.
-export const readDeviceAccess = async (
-  api: ApiPromise, config: Pick<VenueConfig, "genesisHash" | "pallet">, main: string
-): Promise<DeviceAccessSnapshot> => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const read = async (): Promise<DeviceAccessSnapshot> => {
-    await api.isReady;
-    if (api.genesisHash.toHex().toLowerCase() !== config.genesisHash.toLowerCase()) return invalid();
-    const head = await api.rpc.chain.getFinalizedHead();
-    const [at, header] = await Promise.all([api.at(head), api.rpc.chain.getHeader(head)]);
-    const key = palletKey(config.pallet);
-    const pallet = at.query[key];
+export const readDeviceAccess = (
+  api: ApiPromise, config: BindingConfig, main: string
+): Promise<DeviceAccessSnapshot> => boundedRead(async () => {
+    const { at, key, pallet, block } = await finalized(api, config);
     const constants = at.consts[key];
-    if (!pallet?.accounts || !pallet.proxyOwner || !constants) return invalid();
+    if (!constants) return invalid();
     const maxProxies = Number(unsigned(constants.maxProxies, 32));
     const dailyWindow = unsigned(constants.dailyWindow, 64);
-    const block = unsigned(header.number, 64);
     const account = option(await pallet.accounts(main));
     const addresses = account === null ? [] : list(fields(account).proxies).map((a) => ss58(String(a)));
     if (new Set(addresses).size !== addresses.length) return invalid();
@@ -93,10 +107,17 @@ export const readDeviceAccess = async (
       return { address, scope: scopeOf(r.scope) };
     }));
     return { main, block, maxProxies, dailyWindow, devices };
-  };
-  try {
-    return await Promise.race([read(), new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new VenueError({ kind: "network", message: "The network did not answer the device access check." })), 15_000);
-    })]);
-  } finally { clearTimeout(timer); }
-};
+});
+
+export const readDeviceLink = (api: ApiPromise, config: BindingConfig, main: string, proxy: string, request?: RemovalLookup): Promise<DeviceLink> => boundedRead(async () => {
+  const { pallet, block, head } = await finalized(api, config);
+  const [accountValue, ownerValue] = await Promise.all([pallet.accounts(main), pallet.proxyOwner(proxy)]);
+  const account = option(accountValue);
+  const owner = option(ownerValue);
+  const listed = account !== null && list(fields(account).proxies).some((a) => sameAccount(String(a), proxy));
+  let linked: boolean;
+  if (owner === null && !listed) linked = false;
+  else if (owner !== null && listed && sameAccount(String(fields(owner).main), main)) linked = true;
+  else return invalid();
+  return request ? { linked, block, receipt: await readRemovalReceipt(api, head, request) } : { linked, block };
+});
