@@ -6,8 +6,12 @@ import type { VenueConfig } from "@/venue/config";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
 import type { RemovalFeeQuote } from "@/lib/account/removalFee";
 
-const { connection } = vi.hoisted(() => ({ connection: { api: undefined as unknown } }));
+const { connection } = vi.hoisted(() => ({ connection: { api: undefined as unknown, alternative: undefined as unknown,
+  nodeOpen: vi.fn(), nodeDisconnect: vi.fn() } }));
 vi.mock("./chain", async (actual) => ({ ...(await actual<Record<string, unknown>>()), chainConnection: () => connection.api }));
+vi.mock("./removalNodeConnection", async (actual) => ({ ...(await actual<Record<string, unknown>>()), connectRemovalNode: (url: string) => {
+  connection.nodeOpen(url); return { ready: Promise.resolve(connection.alternative), disconnect: connection.nodeDisconnect };
+} }));
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const fixture = () => {
@@ -39,7 +43,7 @@ const fixture = () => {
       getBlock: vi.fn(async (hash: unknown) => ({ block: { header: headerFor(hash),
         extrinsics: headerFor(hash).number.toString() === "1001" ? [transaction] : [] } })),
     }, system: { properties: async () => registry.createType("ChainProperties", {}) } },
-    at: async (hash: unknown) => ({ query: {
+    at: async (hash: unknown) => ({ consts: { venueSettlement: { venueId: registry.createType("u32", 0) } }, query: {
       venueSettlement: {
         accounts: async () => registry.createType("Option<RemovalAccount>", { proxies: headerFor(hash).number.toNumber() > 1000 ? [] : [proxy], registeredAt: 1 }),
         proxyOwner: async () => registry.createType("Option<RemovalOwner>", headerFor(hash).number.toNumber() > 1000 ? null : { main }),
@@ -48,6 +52,7 @@ const fixture = () => {
     } }),
   };
   connection.api = api;
+  connection.alternative = api; connection.nodeOpen.mockClear(); connection.nodeDisconnect.mockReset().mockResolvedValue(undefined);
   const signed = { hash: registry.createType("Hash", txHash), send: vi.fn(async (callback) => {
     expect(JSON.parse([...records.values()][0])).toMatchObject({ hash: txHash, state: "pending" });
     finalizedHeight = 1001;
@@ -66,6 +71,26 @@ const fixture = () => {
   return { service, main, proxy, wallet, start, api, registry, removeProxy, paymentInfo, signAsync, signed, fetch, records,
     header, headerFor, transaction, advance: (height: number) => { finalizedHeight = height; } };
 };
+
+it("finds an old receipt with an independent node while leaving the app's failed signing connection unchanged", async () => {
+  const f = fixture(); const review = await f.service.removalFee(f.main, f.proxy);
+  f.signed.send.mockRejectedValue(new Error("lost reply"));
+  const sent = await f.start(review); f.advance(1100);
+  const failedHead = vi.fn(async () => { throw new Error("default node offline"); });
+  const defaultApi = { ...f.api, rpc: { ...f.api.rpc, chain: { ...f.api.rpc.chain, getFinalizedHead: failedHead } } };
+  connection.api = defaultApi;
+  const node = f.service.removalNode(f.main, "wss://independent.test", new AbortController().signal);
+  let result = sent;
+  try {
+    for (let i = 0; i < 7 && result.state === "pending"; i++) result = await node.check(sent.hash);
+  } finally { await node.close(); }
+  expect(result).toMatchObject({ state: "confirmed", observedBlock: "1100" });
+  expect(connection.nodeOpen).toHaveBeenCalledTimes(1); expect(connection.nodeOpen).toHaveBeenCalledWith("wss://independent.test/");
+  expect(connection.nodeDisconnect).toHaveBeenCalledTimes(1); expect(failedHead).not.toHaveBeenCalled();
+  expect(f.service.connection()).toBe(defaultApi);
+  expect(f.signAsync).toHaveBeenCalledTimes(1); expect(f.signed.send).toHaveBeenCalledTimes(1);
+  expect(f.paymentInfo).toHaveBeenCalledTimes(2); expect(f.fetch).not.toHaveBeenCalled();
+});
 
 it("carries only a public request to a fresh origin and rechecks its result without another send", async () => {
   const f = fixture(); const review = await f.service.removalFee(f.main, f.proxy);

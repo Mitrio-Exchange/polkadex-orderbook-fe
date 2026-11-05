@@ -5,6 +5,7 @@ import { VenueError } from "@/venue/errors";
 import { palletKey } from "./chain";
 import type { DeviceLink } from "@/lib/account/deviceRemoval";
 import { readRemovalReceipt, type RemovalLookup } from "./removalReceipt";
+import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
 
 export type DeviceScope = {
   markets: string[];
@@ -66,15 +67,20 @@ const scopeOf = (value: unknown): DeviceScope | null => {
   };
 };
 
-type BindingConfig = Pick<VenueConfig, "genesisHash" | "pallet">;
-const finalized = async (api: ApiPromise, config: BindingConfig) => {
+type BindingConfig = Pick<VenueConfig, "genesisHash" | "pallet" | "venueId">;
+const mismatch = (): never => { throw new VenueError({ kind: "config", reason: "removal_node_identity", message: T.nodeNetwork }); };
+const finalized = async (api: ApiPromise, config: BindingConfig, signal: AbortSignal) => {
   await api.isReady;
-  if (api.genesisHash.toHex().toLowerCase() !== config.genesisHash.toLowerCase()) return invalid();
+  signal.throwIfAborted();
+  if (api.genesisHash.toHex().toLowerCase() !== config.genesisHash.toLowerCase()) return mismatch();
   const head = await api.rpc.chain.getFinalizedHead();
+  signal.throwIfAborted();
   const [at, header] = await Promise.all([api.at(head), api.rpc.chain.getHeader(head)]);
+  signal.throwIfAborted();
   const key = palletKey(config.pallet);
   const pallet = at.query[key];
-  if (!pallet?.accounts || !pallet.proxyOwner) return invalid();
+  if (!pallet?.accounts || !pallet.proxyOwner ||
+    String(at.consts[key]?.venueId) !== String(config.venueId)) return mismatch();
   return { at, key, pallet, head: String(head), block: unsigned(header.number, 64) };
 };
 const boundedRead = async <T>(read: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> => {
@@ -96,8 +102,8 @@ const boundedRead = async <T>(read: (signal: AbortSignal) => Promise<T>, signal?
 // finalized state. A missing field is a read failure, never an unlimited scope.
 export const readDeviceAccess = (
   api: ApiPromise, config: BindingConfig, main: string
-): Promise<DeviceAccessSnapshot> => boundedRead(async () => {
-    const { at, key, pallet, block } = await finalized(api, config);
+): Promise<DeviceAccessSnapshot> => boundedRead(async (signal) => {
+    const { at, key, pallet, block } = await finalized(api, config, signal);
     const constants = at.consts[key];
     if (!constants) return invalid();
     const maxProxies = Number(unsigned(constants.maxProxies, 32));
@@ -116,7 +122,7 @@ export const readDeviceAccess = (
 });
 
 export const readDeviceLink = (api: ApiPromise, config: BindingConfig, main: string, proxy: string, request?: RemovalLookup, signal?: AbortSignal): Promise<DeviceLink> => boundedRead(async (readSignal) => {
-  const { pallet, block, head } = await finalized(api, config);
+  const { pallet, block, head } = await finalized(api, config, readSignal);
   readSignal.throwIfAborted();
   const [accountValue, ownerValue] = await Promise.all([pallet.accounts(main), pallet.proxyOwner(proxy)]);
   readSignal.throwIfAborted();

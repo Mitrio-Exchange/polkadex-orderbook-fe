@@ -5,7 +5,7 @@ import { readDeviceAccess, readDeviceLink } from "./deviceAccess";
 
 const main = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
 const proxy = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
-const config = { genesisHash: `0x${"55".repeat(32)}`, pallet: "VenueSettlement" };
+const config = { genesisHash: `0x${"55".repeat(32)}`, pallet: "VenueSettlement", venueId: 0 };
 const registry = new TypeRegistry();
 registry.register({
   VenueAsset: { _enum: { Native: "Null", Local: "u128" } },
@@ -20,7 +20,7 @@ const fixture = () => {
     accounts: vi.fn().mockResolvedValue(registry.createType("Option<DeviceAccount>", { proxies: [proxy], registeredAt: 2 })),
     proxyOwner: vi.fn().mockResolvedValue(record({ main, scope, deposit: 5 })),
   };
-  const at = { query: { venueSettlement: pallet }, consts: { venueSettlement: { maxProxies: registry.createType("u32", 7), dailyWindow: registry.createType("u64", 7200) } } };
+  const at = { query: { venueSettlement: pallet }, consts: { venueSettlement: { venueId: registry.createType("u32", 0), maxProxies: registry.createType("u32", 7), dailyWindow: registry.createType("u64", 7200) } } };
   const api = {
     isReady: Promise.resolve(), genesisHash: { toHex: () => config.genesisHash },
     rpc: { chain: { getFinalizedHead: vi.fn().mockResolvedValue("0xfinal"), getHeader: vi.fn().mockResolvedValue({ number: registry.createType("u64", 1000) }) } },
@@ -31,6 +31,22 @@ const fixture = () => {
 };
 
 describe("public device access from one finalized chain state", () => {
+  it("refuses another venue on the same chain before sending account addresses", async () => {
+    const f = fixture(); f.at.consts.venueSettlement.venueId = registry.createType("u32", 1);
+    await expect(f.read()).rejects.toThrow();
+    expect(f.pallet.accounts).not.toHaveBeenCalled(); expect(f.pallet.proxyOwner).not.toHaveBeenCalled();
+  });
+  it("stops after a late finalized-head reply without starting more reads", async () => {
+    const f = fixture(); const stop = new AbortController();
+    let finish!: (head: string) => void;
+    f.api.rpc.chain.getFinalizedHead.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const promise = readDeviceLink(f.api as never, config, main, proxy, undefined, stop.signal);
+    const rejected = expect(promise).rejects.toThrow();
+    await vi.waitFor(() => expect(f.api.rpc.chain.getFinalizedHead).toHaveBeenCalled());
+    stop.abort(); await rejected; finish("0xfinal");
+    await Promise.resolve(); await Promise.resolve();
+    expect(f.api.at).not.toHaveBeenCalled(); expect(f.pallet.accounts).not.toHaveBeenCalled();
+  });
   it("reads runtime slots and exact u128/u64 permissions from real SCALE records", async () => {
     const { api, pallet, read } = fixture();
     expect(await read()).toEqual({ main, block: "1000", maxProxies: 7, dailyWindow: "7200", devices: [{ address: proxy, scope: { markets: ["native_local:7"], perOrder: scope.maxOrderNotional, rolling: "0", expiresAt: scope.expiresAt } }] });

@@ -15,8 +15,15 @@ import { VenueError } from "@/venue/errors";
 const { state } = vi.hoisted(() => ({ state: {
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`, attempts: new Map<string, RemovalAttempt>(),
   readError: false, check: vi.fn(), start: vi.fn(), forget: vi.fn(), reset: vi.fn(),
+  nodeOpen: vi.fn(), nodeCheck: vi.fn(), nodeClose: vi.fn(),
 } }));
 vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => ({ forget: state.forget,
+  removalNode: (main: string, url: string, signal: AbortSignal) => {
+    state.nodeOpen(main, url, signal);
+    return { check: async (hash: string) => {
+      const next = await state.nodeCheck(main, hash, signal); signal.throwIfAborted(); state.attempts.set(main, next); return next;
+    }, close: state.nodeClose };
+  },
   deviceRemoval: (main: string) => ({
     read: () => { if (state.readError) throw new Error("corrupt"); return state.attempts.get(main) ?? null; },
     start: (proxy: string, wallet: unknown, review: RemovalFeeQuote) => state.start(main, proxy, wallet, review),
@@ -42,9 +49,92 @@ const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider 
 beforeEach(() => {
   vi.clearAllMocks(); state.main = `0x${"11".repeat(32)}`; state.readError = false; state.attempts.clear();
   state.check.mockImplementation(async (main) => state.attempts.get(main));
+  state.nodeCheck.mockReset().mockImplementation(async (main) => state.attempts.get(main));
+  state.nodeClose.mockReset().mockResolvedValue(undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
 describe("removal recovery with real hooks and rendered status", () => {
+  it("uses a chosen node only after explicit action and closes it after all search pages", async () => {
+    state.attempts.set(state.main, searching());
+    state.nodeCheck.mockResolvedValueOnce(searching("1168")).mockResolvedValueOnce(searching("1000"));
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test/path?token=private");
+    expect(state.nodeOpen).not.toHaveBeenCalled(); expect(state.check).not.toHaveBeenCalled();
+    expect(screen.getByText(T.nodeTrust)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    expect(await screen.findByText(T.historyComplete)).toBeInTheDocument();
+    expect(state.nodeCheck).toHaveBeenCalledTimes(2); expect(state.nodeOpen).toHaveBeenCalledTimes(1);
+    expect(state.nodeOpen).toHaveBeenCalledWith(state.main, "wss://archive.test/path?token=private", expect.any(AbortSignal));
+    expect(state.nodeClose).toHaveBeenCalledTimes(1); expect(state.check).not.toHaveBeenCalled();
+    expect(screen.getByText("archive.test")).toBeInTheDocument(); expect(state.start).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(state.check).toHaveBeenCalledTimes(1); expect(screen.queryByText("archive.test")).not.toBeInTheDocument();
+  });
+  it("refuses an insecure or credentialed node link before connecting", async () => {
+    state.attempts.set(state.main, pending()); render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "ws://node.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    expect(await screen.findByText(T.nodeUrl)).toBeInTheDocument();
+    expect(state.nodeOpen).not.toHaveBeenCalled(); expect(state.check).not.toHaveBeenCalled();
+  });
+  it("keeps the saved request after a chosen node fails without silently using the default", async () => {
+    state.attempts.set(state.main, pending()); state.nodeCheck.mockRejectedValueOnce(new VenueError({ kind: "network", message: T.nodeFailed }));
+    render(<Panel />, { wrapper }); await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    expect(await screen.findByText(T.nodeFailed)).toBeInTheDocument();
+    expect(screen.getByText(T.pending)).toBeInTheDocument(); expect(state.nodeClose).toHaveBeenCalledTimes(1);
+    expect(state.check).not.toHaveBeenCalled(); expect(state.start).not.toHaveBeenCalled();
+  });
+  it("stops and closes a chosen-node search without saving its late reply", async () => {
+    state.attempts.set(state.main, pending());
+    state.nodeCheck.mockImplementationOnce((_main, _hash, signal) => new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    }));
+    render(<Panel />, { wrapper }); await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    expect(screen.getByLabelText(T.nodeLabel)).toBeDisabled();
+    await userEvent.click(await screen.findByRole("button", { name: T.historyStop }));
+    expect(await screen.findByText(T.historyStopped)).toBeInTheDocument();
+    expect(state.nodeClose).toHaveBeenCalledTimes(1); expect(state.attempts.get(state.main)).toEqual(pending());
+  });
+  it("forgets the typed node on wallet change and never connects on reload", async () => {
+    state.attempts.set(state.main, pending()); const view = render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    state.main = `0x${"44".repeat(32)}`; state.attempts.set(state.main, pending()); view.rerender(<Panel />);
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    expect(screen.getByLabelText(T.nodeLabel)).toHaveValue("");
+    view.unmount(); render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle)); expect(screen.getByLabelText(T.nodeLabel)).toHaveValue("");
+    expect(state.nodeOpen).not.toHaveBeenCalled();
+  });
+  it("closes an active chosen-node connection on leaving the page", async () => {
+    state.attempts.set(state.main, pending());
+    state.nodeCheck.mockImplementationOnce((_main, _hash, signal) => new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    }));
+    const view = render(<Panel />, { wrapper }); await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    await waitFor(() => expect(state.nodeCheck).toHaveBeenCalled()); view.unmount();
+    await waitFor(() => expect(state.nodeClose).toHaveBeenCalledTimes(1));
+    expect(state.reset).not.toHaveBeenCalled(); expect(state.attempts.get(state.main)).toEqual(pending());
+  });
+  it("keeps a proven removal complete and clears the selected key even if closing its node fails", async () => {
+    state.attempts.set(state.main, pending());
+    state.nodeCheck.mockResolvedValueOnce({ ...pending(), state: "confirmed", observedBlock: "1001" });
+    state.nodeClose.mockRejectedValueOnce(new VenueError({ kind: "network", message: T.nodeClose }));
+    render(<Panel />, { wrapper }); await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    expect(await screen.findByText(T.confirmed)).toBeInTheDocument();
+    expect(await screen.findByText(T.nodeClose)).toBeInTheDocument();
+    expect(state.reset).toHaveBeenCalledTimes(1); expect(state.forget).toHaveBeenCalledWith(state.proxy);
+  });
   it("resumes saved pages only on request and keeps a fully scanned range unknown", async () => {
     state.attempts.set(state.main, searching());
     state.check.mockResolvedValueOnce(searching("1168")).mockResolvedValueOnce(searching("1000"));

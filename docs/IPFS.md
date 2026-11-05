@@ -45,6 +45,14 @@ Browser storage, device keys and Web Locks are scoped to the origin:
    configured node reads the result afresh. This step needs no local trading
    key, fee estimate or signature. Keep the old site available: other pending
    operations and keys do not move, and locks do not span origins.
+7. If a removal check needs another historical node, expand **Check with
+   another node**, paste that operator's secure WebSocket link, then choose
+   **Check with this node**. The frontend checks chain and finalized venue
+   identity before reading wallet records. The link is used for that bounded
+   search only; the main status button still uses the app's configured node.
+   A validator can offer its own historical RPC without a central relay or
+   changing the frontend bundle. The node must accept this app's WebSocket
+   origin and retain the required block bodies and event state.
 
 See the official [gateway origin-isolation guidance](https://docs.ipfs.tech/concepts/ipfs-gateway/#resolution-styles).
 
@@ -184,8 +192,13 @@ and [CIDv1 guidance](https://docs.ipfs.tech/how-to/best-practices-for-ipfs-build
    wrong-network files are refused, and that import never signs or broadcasts.
    The file is public request data, not an encrypted key backup. See
    [increment 10](UX-IMPLEMENTATION-10.md) for the format and review checklist.
+8. Test **Check with another node** with the configured RPC offline, a wrong
+   chain, another venue on the same chain, inconsistent saved history, slow
+   metadata, pruned events, Stop and navigation. Confirm the custom connection
+   closes after each bounded search and the shared signing connection is
+   unaffected. Full instructions are in [increment 11](UX-IMPLEMENTATION-11.md).
 
-Provider choice and verified failover, portability for other pending operations,
+General provider choice and verified failover, portability for other pending operations,
 verified expiry of never-included transactions and complete device management
 remain separate increments. This package
 does not establish fifth-grade comprehension or exchange usability parity;

@@ -3,6 +3,7 @@ import type { useDeviceRemovalRecovery } from "@orderbook/core/hooks/useDeviceRe
 import { deviceAmountText } from "@/lib/account/deviceScope";
 import { Button, Card } from "@/ui";
 import { moreRemovalHistory } from "@/lib/account/removalHistory";
+import { RemovalNodeChoice } from "./RemovalNodeChoice";
 
 export function DeviceRemovalStatus({ recovery: r }: { recovery: ReturnType<typeof useDeviceRemovalRecovery> }) {
   if (r.failed) return <Card className="p-4 flex flex-col gap-3">
@@ -28,6 +29,7 @@ export function DeviceRemovalStatus({ recovery: r }: { recovery: ReturnType<type
     {a.state === "confirmed" && <p className="text-xs text-muted">{T.lag}</p>}
     {a.observedBlock && <p className="text-xs text-muted">{T.height(deviceAmountText(a.observedBlock, 0))}</p>}
     {r.checkFailed && <p role="alert">{r.checkError}</p>}
+    {r.nodeHost && <p className="text-xs text-muted break-all">{T.nodeSelected} <span>{r.nodeHost}</span></p>}
     <details className="text-xs break-all"><summary>{T.details}</summary>
       <dl><dt>{T.owner}</dt><dd>{a.main}</dd><dt>{T.hash}</dt><dd>{a.hash}</dd></dl>
       {a.history && hasRange && <p>{T.historyRange(deviceAmountText(BigInt(a.history.floorBlock) + 1n, 0), deviceAmountText(a.history.headBlock, 0))}</p>}
@@ -38,5 +40,6 @@ export function DeviceRemovalStatus({ recovery: r }: { recovery: ReturnType<type
       void action.catch(() => undefined);
     }}>{r.busy ? a.state === "pending" ? T.historySearching : T.checking : a.state === "pending" ? more ? T.historyContinue : T.check : T.done}</Button>
     {r.busy && a.state === "pending" && <Button variant="secondary" disabled={r.stopped} onClick={r.stop}>{T.historyStop}</Button>}
+    {a.state === "pending" && <RemovalNodeChoice key={`${a.main}:${a.hash}`} recovery={r} hash={a.hash} />}
   </Card>;
 }

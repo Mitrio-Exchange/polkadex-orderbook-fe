@@ -311,7 +311,8 @@ gateways or browser origins.
 Implemented in [increment 7](UX-IMPLEMENTATION-07.md), with fee review in
 [increment 8](UX-IMPLEMENTATION-08.md) and resumable receipt search in
 [increment 9](UX-IMPLEMENTATION-09.md), plus portable request files in
-[increment 10](UX-IMPLEMENTATION-10.md):
+[increment 10](UX-IMPLEMENTATION-10.md) and explicit status-node choice in
+[increment 11](UX-IMPLEMENTATION-11.md):
 
 1. Keep **Remove from this browser** and **Remove from the exchange** separate.
    Removing chain access now keeps local keys and cloud backups. Deleting a
@@ -370,6 +371,19 @@ Implemented in [increment 7](UX-IMPLEMENTATION-07.md), with fee review in
     hash alone cannot establish those identities. Read the exact transaction's
     finalized outcome, then the current finalized access state. A file's
     contents can never authorize signing, resubmission or a success claim.
+12. For a pending removal, offer **Check with another node** in an expandable
+    section. Explain what a node does and that it can see public wallet details.
+    Accept a secure node link only on an explicit **Check with this node**
+    action. Use one separate connection for that bounded search, then close it.
+    Check genesis, configured pallet storage and finalized venue ID before
+    sending account addresses. Check saved canonical hashes before continuing
+    history. Wrong networks, missing history and timeouts keep the request.
+13. Show the hostname used by the chosen-node check without echoing its path
+    or query. Keep the full link in the editable form only. Do not store it
+    in browser storage or export it in request files. Clear the form on wallet
+    changes or navigation. The main status button and imported-file check use
+    the app's configured node. No silent fallback or write replay occurs, and
+    the signing connection stays under the existing deployment settings.
 
 ## 4. Screen changes and motion
 
