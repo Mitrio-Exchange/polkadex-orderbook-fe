@@ -661,7 +661,7 @@ export const createVenueService = (deps: {
     removalFee: async (main: string, proxy: string) => (await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls)).quote,
     deviceRemoval: (main: string) => createDeviceRemoval({
       config, main,
-      read: (proxy, request) => readDeviceLink(chainConnection(config.rpcUrl), config, main, proxy, request),
+      read: (proxy, request, signal) => readDeviceLink(chainConnection(config.rpcUrl), config, main, proxy, request, signal),
       prepare: async (proxy, wallet, review) => {
         const { call, quote } = await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls);
         assertRemovalFeeReview(review, quote);

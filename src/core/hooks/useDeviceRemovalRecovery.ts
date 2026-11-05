@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { venueConfig } from "@/config/venue";
 import { sameAccount } from "@/venue/codec";
@@ -6,6 +6,9 @@ import { DEVICE_REMOVAL_EVENT, type RemovalAttempt } from "@/lib/account/deviceR
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useProfile } from "../providers/user/profile";
 import { refreshAccounts } from "./venueQueries";
+import { moreRemovalHistory, REMOVAL_SEARCH_PAGES } from "@/lib/account/removalHistory";
+import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
+import { VenueError } from "@/venue/errors";
 
 const scope = venueConfig.ok ? [venueConfig.config.genesisHash, venueConfig.config.venueId] : ["invalid"];
 export const removalQueryKey = (main: string) => ["venue", "deviceRemoval", ...scope, main];
@@ -29,6 +32,12 @@ export const useRemovalCompletion = () => {
 export function useDeviceRemovalRecovery(main: string) {
   const client = useQueryClient();
   const complete = useRemovalCompletion();
+  type Job = { main: string; hash: string; kind: "check" | "done"; stop?: AbortController };
+  const active = useRef<Job | null>(null);
+  const [stopped, setStopped] = useState<{ main: string; hash: string } | null>(null);
+  useEffect(() => () => {
+    if (active.current?.main === main) { active.current.stop?.abort(); active.current = null; }
+  }, [main]);
   const query = useQuery({ queryKey: removalQueryKey(main), enabled: !!main,
     queryFn: () => venueService().deviceRemoval(main).read(), retry: false, gcTime: 0, staleTime: 0,
     refetchOnWindowFocus: "always" });
@@ -39,9 +48,25 @@ export function useDeviceRemovalRecovery(main: string) {
     return () => { window.removeEventListener("storage", refresh); window.removeEventListener(DEVICE_REMOVAL_EVENT, refresh); };
   }, [client, main]);
   const action = useMutation({
-    mutationFn: async (job: { main: string; hash: string; kind: "check" | "done" }) => {
+    mutationFn: async (job: Job) => {
       const removal = venueService().deviceRemoval(job.main);
-      return job.kind === "check" ? removal.check(job.hash) : removal.acknowledge(job.hash);
+      if (job.kind === "done") return removal.acknowledge(job.hash);
+      let result: RemovalAttempt | undefined;
+      try {
+        for (let page = 0; page < REMOVAL_SEARCH_PAGES; page++) {
+          job.stop?.signal.throwIfAborted();
+          result = await removal.check(job.hash, job.stop?.signal);
+          job.stop?.signal.throwIfAborted();
+          client.setQueryData(removalQueryKey(job.main), result);
+          if (result.state !== "pending" || !moreRemovalHistory(result.history)) break;
+          // Let the page paint progress and accept a Stop click between reads.
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        }
+        return result;
+      } catch (error) {
+        if (job.stop?.signal.aborted) return;
+        throw error;
+      }
     },
     onSuccess: (result) => { if (result) complete(result); },
     onSettled: async (_result, _error, job) => {
@@ -55,8 +80,19 @@ export function useDeviceRemovalRecovery(main: string) {
     failed: query.isError,
     busy: current && action.isPending,
     checkFailed: current && action.isError,
+    checkError: action.error instanceof VenueError ? action.error.message : T.checkFailed,
+    stopped: stopped?.main === main && stopped.hash === query.data?.hash,
     refresh: query.refetch,
-    check: (hash: string) => action.mutateAsync({ main, hash, kind: "check" }),
+    check: (hash: string) => {
+      if (active.current) return Promise.reject(new Error(T.checking));
+      const job: Job = { main, hash, kind: "check", stop: new AbortController() };
+      active.current = job; setStopped(null);
+      return action.mutateAsync(job).finally(() => { if (active.current === job) active.current = null; });
+    },
+    stop: () => {
+      const job = active.current;
+      if (job?.main === main) { setStopped({ main, hash: job.hash }); job.stop?.abort(); }
+    },
     acknowledge: (hash: string) => action.mutateAsync({ main, hash, kind: "done" }),
   };
 }

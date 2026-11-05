@@ -3,14 +3,16 @@ import { sameAccount, ss58 } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
 import type { RemovalFeeQuote } from "./removalFee";
+import { parseRemovalHistory, type RemovalHistory, type RemovalLookup } from "./removalHistory";
 
 export const DEVICE_REMOVAL_EVENT = "venue-device-removal";
 export type RemovalReceipt = "finalized" | "failed" | "unknown";
 export type RemovalWallet = { address: string; signer?: Signer };
-export type DeviceLink = { linked: boolean; block: string; receipt?: "success" | "failed" | null };
+export type DeviceLink = { linked: boolean; block: string; receipt?: "success" | "failed" | null; history?: RemovalHistory };
 export type RemovalAttempt = {
   version: 1; main: string; proxy: string; hash: string; createdAt: number;
   beforeBlock: string; observedBlock: string | null; state: "pending" | "confirmed" | "failed" | "linked";
+  history?: RemovalHistory;
 };
 type Lock = <R>(key: string, action: () => Promise<R>) => Promise<R>;
 const fail = (message: string): never => { throw new VenueError({ kind: "invalid", message }); };
@@ -29,7 +31,7 @@ export const withRemovalLock: Lock = async (key, action) => {
 // identifiers are persisted; neither signing material nor an automatic retry.
 export const createDeviceRemoval = (deps: {
   main: string; config: { genesisHash: string; venueId: number }; storage?: Storage; lock?: Lock;
-  read: (proxy: string, request?: { hash: string; beforeBlock: string }) => Promise<DeviceLink>;
+  read: (proxy: string, request?: RemovalLookup, signal?: AbortSignal) => Promise<DeviceLink>;
   prepare: (proxy: string, wallet: RemovalWallet, review: RemovalFeeQuote) => Promise<{ hash: string; send: () => Promise<RemovalReceipt> }>;
 }) => {
   const key = `venue-device-removal:v1:${deps.config.genesisHash.toLowerCase()}:${deps.config.venueId}:${ss58(deps.main)}`;
@@ -47,8 +49,9 @@ export const createDeviceRemoval = (deps: {
         (["confirmed", "linked"].includes(a.state) ? !height(a.observedBlock) || BigInt(a.observedBlock) <= BigInt(a.beforeBlock) : a.observedBlock !== null)) {
         return fail(T.readFailed);
       }
+      const history = parseRemovalHistory(a.history, a.beforeBlock);
       return { version: 1, main: a.main, proxy: a.proxy, hash: a.hash, createdAt: a.createdAt,
-        beforeBlock: a.beforeBlock, observedBlock: a.observedBlock, state: a.state };
+        beforeBlock: a.beforeBlock, observedBlock: a.observedBlock, state: a.state, ...(history ? { history } : {}) };
     } catch { return fail(T.readFailed); }
   };
   const write = (attempt: RemovalAttempt, beforeSend = false): RemovalAttempt => {
@@ -65,17 +68,25 @@ export const createDeviceRemoval = (deps: {
     if (!a || a.hash !== hash) return fail(T.blocked);
     return a;
   };
-  const check = async (hash: string): Promise<RemovalAttempt> => {
+  const check = async (hash: string, signal?: AbortSignal): Promise<RemovalAttempt> => {
+    signal?.throwIfAborted();
     const attempt = expected(hash);
     if (attempt.state !== "pending") return attempt;
-    const observation = await deps.read(attempt.proxy, { hash: attempt.hash, beforeBlock: attempt.beforeBlock });
+    const observation = await deps.read(attempt.proxy, { hash: attempt.hash, beforeBlock: attempt.beforeBlock,
+      ...(attempt.history ? { history: attempt.history } : {}) }, signal);
+    signal?.throwIfAborted();
     if (!height(observation.block) || BigInt(observation.block) < BigInt(attempt.beforeBlock)) return fail(T.stale);
-    if (observation.receipt === "failed") return write({ ...attempt, state: "failed" });
-    if (observation.receipt !== "success") return attempt;
+    const history = parseRemovalHistory(observation.history, attempt.beforeBlock);
+    if (history && BigInt(history.headBlock) > BigInt(observation.block)) return fail(T.stale);
+    // Every write, including progress, still belongs to this locked request.
+    expected(hash);
+    const next = history ? { ...attempt, history } : attempt;
+    if (observation.receipt === "failed") return write({ ...next, state: "failed" });
+    if (observation.receipt !== "success") return JSON.stringify(next) === JSON.stringify(attempt) ? attempt : write(next);
     if (typeof observation.linked !== "boolean" || BigInt(observation.block) <= BigInt(attempt.beforeBlock)) return fail(T.stale);
     // Ensure another local operation has not replaced the record during the read.
     expected(hash);
-    return write({ ...attempt, state: observation.linked ? "linked" : "confirmed", observedBlock: observation.block });
+    return write({ ...next, state: observation.linked ? "linked" : "confirmed", observedBlock: observation.block });
   };
   return {
     read,
@@ -104,7 +115,7 @@ export const createDeviceRemoval = (deps: {
         try { return await check(attempt.hash); } catch { return expected(attempt.hash); }
       });
     },
-    check: (hash: string) => lock(() => check(hash)),
+    check: (hash: string, signal?: AbortSignal) => lock(() => check(hash, signal)),
     acknowledge: (hash: string) => lock(async () => {
       if (expected(hash).state === "pending") return fail(T.blocked);
       try { storage().removeItem(key); if (storage().getItem(key) !== null) return fail(T.storageAfter); }

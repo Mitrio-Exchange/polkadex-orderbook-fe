@@ -309,7 +309,8 @@ gateways or browser origins.
 ### 3.8 Remove access and keep a backup
 
 Implemented in [increment 7](UX-IMPLEMENTATION-07.md), with fee review in
-[increment 8](UX-IMPLEMENTATION-08.md):
+[increment 8](UX-IMPLEMENTATION-08.md) and resumable receipt search in
+[increment 9](UX-IMPLEMENTATION-09.md):
 
 1. Keep **Remove from this browser** and **Remove from the exchange** separate.
    Removing chain access now keeps local keys and cloud backups. Deleting a
@@ -337,10 +338,15 @@ Implemented in [increment 7](UX-IMPLEMENTATION-07.md), with fee review in
 6. Keep the main wallet connected after confirmed removal. Clear its trading
    key selection only if it is still the affected wallet/key. An old result
    must not reset a newly selected wallet.
-7. Read at most 32 recent finalized blocks for a receipt. Missing or pruned
-   history means unknown, not failure. Older requests need an extended receipt
-   lookup before this page can resolve them; never clear the marker to force
-   another attempt. The engine may also lag behind the chain.
+7. Search finalized history in pages of 16 blocks, saving progress after each
+   page. A user-requested search reads up to 16 pages, then offers **Continue
+   search** if more history remains. Show progress and **Stop search**; stopping
+   does not cancel the transaction. Reload restores the saved place without
+   starting another search. Revalidate saved hashes before resuming. A fully
+   scanned range without a receipt still means unknown; later checks cover new
+   finalized history. Missing or pruned reads retain the request and last saved
+   progress. Never clear its marker to force another attempt. The engine may
+   also lag behind the chain.
 8. For a local backup, separate the key unlock password from the file password.
    Require at least 12 characters and reject numbers-only file passwords;
    require matching entries. Export an encrypted copy without changing the
