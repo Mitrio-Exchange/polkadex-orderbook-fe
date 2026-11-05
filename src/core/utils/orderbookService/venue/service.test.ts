@@ -11,6 +11,7 @@ import { keyElsewhereMessage } from "@/lib/account/backup";
 import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/lib/account/signingGate";
 import { VenueError, rejection, refusal } from "@/venue/errors";
 import { failureOf } from "./service";
+import { withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
 import {
   DOMAIN,
   accountBytes,
@@ -147,7 +148,14 @@ const routes: Record<string, Route> = {
   },
   "GET /balances": () => [200, { seq: 5, main: state.granted, balances: [{ asset: "local:7", free: "100000000", reserved: "1500000" }, { asset: "local:99", free: "1", reserved: "0" }] }],
   "GET /trades": () => [200, { seq: 6, main: state.granted, trades: [fill(19), fill(21)] }],
-  "POST /orders": () => [202, { seq: 31, logged: true, rejected: null, outcome: [{ accepted: 31, market: M, side: "buy", lots: "2" }] }],
+  "POST /orders": ({ body }) => {
+    const type = body!.order_type as { qty: string; type: string; tif?: string };
+    const lots = (BigInt(type.qty) / 1000000000n).toString();
+    return [202, { seq: 31, logged: true, rejected: null, outcome: [
+      { accepted: 31, market: body!.market, side: body!.side, lots },
+      type.type === "limit" && type.tif === "gtc" ? { resting: 31, remaining_lots: lots } : { closed: 31, reason: "Remainder" },
+    ] }];
+  },
   "DELETE /orders/13": () => [202, { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] }],
   "DELETE /orders": () => [202, { seq: 33, logged: true, rejected: null, outcome: [{ bulk_cancelled: 3, market: M }] }],
   "GET /healthz": () => [200, { role: "sequencer", last_ingress_nonce: 40, chain_lag: 0, order_entry_open: true, fatal: false }],
@@ -175,6 +183,7 @@ const leafHex = () =>
     concat(u32(0), accountBytes(main.address), u64(9), accountBytes(main.address), assetBytes("native"), u128(1_000_000_000n))
   );
 const calls: Call[] = [];
+let orderBarrier: Promise<void> | null = null;
 const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(String(input));
   const headers = (init?.headers ?? {}) as Record<string, string>;
@@ -186,6 +195,7 @@ const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit
     auth: headers.authorization ?? null,
   };
   calls.push(call);
+  if (call.method === "POST" && call.path === "/orders" && orderBarrier) await orderBarrier;
   const [status, body] = (routes[`${call.method} ${call.path}`] ?? (() => [404, { error: "no route" }]))(call);
   return new Response(JSON.stringify(body), { status });
 });
@@ -253,13 +263,19 @@ class FakeSocket {
   }
 }
 
-const service = () =>
+const memoryStorage = () => {
+  const values = new Map<string, string>();
+  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } } as Storage;
+};
+const service = (orderStorage = memoryStorage(), orderLock: OrderLock = async (_key, action) => action()) =>
   createVenueService({
     config: CONFIG,
     fetch: fakeFetch as typeof fetch,
     chain: fakeChain(),
     calls: (chainCalls = fakeCalls()),
     transport: (url, token) => new FakeSocket(url, token) as never,
+    orderStorage,
+    orderLock,
   });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -268,9 +284,11 @@ beforeEach(() => {
   // native_local:9 names an asset the chain has no metadata for, and every load says so.
   warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   calls.length = 0;
+  orderBarrier = null;
   fakeFetch.mockClear();
   FakeSocket.made = [];
   state.orders = [resting(13), resting(15), resting(17)];
+  state.history = [past(13, "resting", "2"), past(15, "resting"), past(17, "resting"), past(18, "filled", "6")];
   state.nonce = 4;
   state.withdrawalNonce = undefined;
   state.seq = 30;
@@ -446,6 +464,109 @@ describe("a session kept for the tab", () => {
 describe("writes (api.md §5, §6)", () => {
   const market = async () => (await service().markets()).markets[0] as Market;
 
+  it("keeps a lost response across service restart and checks history without sending again", async () => {
+    const storage = memoryStorage();
+    const venue = service(storage);
+    const m = (await venue.markets()).markets[0];
+    const route = routes["POST /orders"];
+    let body: Record<string, unknown> | undefined;
+    try {
+      routes["POST /orders"] = (call) => {
+        body = call.body;
+        // This is the invariant: recovery data exists BEFORE the request reaches the node.
+        expect(venue.account(trader).orderAttempt()).toMatchObject({ state: "pending", body });
+        throw new Error("response lost after application");
+      };
+      await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002, tif: "ioc" }))
+        .rejects.toMatchObject({ kind: "network" });
+      expect(called("POST", "/orders")).toHaveLength(1);
+      const reopened = service(storage).account(trader);
+      expect(reopened.orderAttempt()?.body).toEqual(body);
+      await expect(reopened.place({ market: m, side: "Ask", type: "MARKET", price: "0", amount: 0.001 }))
+        .rejects.toMatchObject({ reason: "order_pending" });
+      // A higher nonce and an absent bounded-history row prove nothing about this request.
+      state.nonce = 99;
+      state.history = [];
+      expect((await reopened.checkOrderAttempt(String(body?.client_id))).state).toBe("pending");
+      state.history = [{ ...past(31, "closed", "1"), side: "buy", price: "1500", qty: "2000000000", tif: "ioc", client_id: String(body?.client_id) }];
+      state.seq = 31;
+      expect(await reopened.checkOrderAttempt(String(body?.client_id))).toMatchObject({ state: "matched", match: { order_id: 31, filled_lots: "1" } });
+      expect(called("POST", "/orders")).toHaveLength(1);
+    } finally { routes["POST /orders"] = route; }
+  });
+
+  it("does not send an order when its exact request cannot be saved", async () => {
+    const storage = { ...memoryStorage(), setItem: () => { throw new Error("full"); } };
+    const venue = service(storage);
+    const m = (await venue.markets()).markets[0];
+    await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+      .rejects.toMatchObject({ reason: "order_storage" });
+    expect(called("POST", "/orders")).toHaveLength(0);
+  });
+
+  it("keeps an accepted request unresolved if its receipt cannot be saved", async () => {
+    const memory = memoryStorage();
+    let writes = 0;
+    const storage = { ...memory, setItem: (key: string, value: string) => {
+      if (writes++ > 0) throw new Error("storage became full");
+      memory.setItem(key, value);
+    } };
+    const venue = service(storage);
+    const m = (await venue.markets()).markets[0];
+    await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+      .rejects.toMatchObject({ kind: "network", reason: "order_storage" });
+    expect(service(memory).account(trader).orderAttempt()?.state).toBe("pending");
+    expect(called("POST", "/orders")).toHaveLength(1);
+  });
+
+  it("does not report an unknown 202 outcome as a placed order", async () => {
+    const venue = service();
+    const m = (await venue.markets()).markets[0];
+    const route = routes["POST /orders"];
+    try {
+      routes["POST /orders"] = () => [202, { seq: 31, logged: true, rejected: null, outcome: [{ effect: "new protocol effect" }] }];
+      await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+        .rejects.toMatchObject({ kind: "network", reason: "order_pending" });
+      expect(venue.account(trader).orderAttempt()).toMatchObject({ state: "pending", reply: { seq: 31 } });
+    } finally { routes["POST /orders"] = route; }
+  });
+
+  it("keeps an accepted marker without a fill, rest or close outcome unresolved", async () => {
+    const venue = service();
+    const m = (await venue.markets()).markets[0];
+    const route = routes["POST /orders"];
+    try {
+      routes["POST /orders"] = () => [202, { seq: 31, logged: true, rejected: null, outcome: [{ accepted: 31, market: M, side: "buy", lots: "2" }] }];
+      await expect(venue.account(trader).trade({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002, tif: "ioc" }))
+        .rejects.toMatchObject({ kind: "network", reason: "order_pending" });
+      expect(venue.account(trader).orderAttempt()?.state).toBe("pending");
+    } finally { routes["POST /orders"] = route; }
+  });
+
+  it("does not queue a second tab's order behind the first request", async () => {
+    const occupied = new Set<string>();
+    const locks = { request: async (name: string, _options: unknown, use: (lock: unknown) => Promise<unknown>) => {
+      if (occupied.has(name)) return use(null);
+      occupied.add(name);
+      try { return await use({ name }); } finally { occupied.delete(name); }
+    } };
+    const lock: OrderLock = (key, action) => withBrowserOrderLock(key, action, locks as never);
+    const storage = memoryStorage();
+    const first = service(storage, lock);
+    const second = service(storage, lock);
+    const m = (await first.markets()).markets[0];
+    let release!: () => void;
+    orderBarrier = new Promise<void>((resolve) => { release = resolve; });
+    const args = { market: m, side: "Bid" as const, type: "LIMIT" as const, price: "1.5", amount: 0.002 };
+    const sending = first.account(trader).place(args);
+    try {
+      await vi.waitFor(() => expect(called("POST", "/orders")).toHaveLength(1));
+      await expect(second.account(trader).place(args)).rejects.toMatchObject({ reason: "order_pending" });
+      expect(called("POST", "/orders")).toHaveLength(1);
+    } finally { release(); await sending; }
+    expect(called("POST", "/orders")).toHaveLength(1);
+  });
+
   it("places a limit order of whole lots at a whole tick, signed by the trading key with the next nonce", async () => {
     const venue = service();
     const m = (await venue.markets()).markets[0];
@@ -461,7 +582,9 @@ describe("writes (api.md §5, §6)", () => {
       nonce: 5,
       expires_at_ms: null,
     });
-    const payload = encodeOrder({ ...(body as never), client_id: undefined });
+    expect(body.client_id).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(body.client_id).not.toBe(`0x${"00".repeat(16)}`);
+    const payload = encodeOrder(body as never);
     expect(sr25519Verify(signingMessage(DOMAIN.order, BINDING, payload), body.signature as string, proxy.publicKey)).toBe(true);
     // The next write counts on from the last without asking again.
     await venue.account(trader).cancel("13");

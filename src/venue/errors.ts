@@ -153,6 +153,17 @@ const TRANSIENT = new Set<VenueErrorKind>([
 export const isTransient = (error: unknown): boolean =>
   error instanceof VenueError && TRANSIENT.has(error.kind);
 
+// Only known refusals or local validation establish that a new order was not accepted.
+// Transport, malformed replies, log failures and future kinds remain uncertain.
+const DEFINITE_ORDER_FAILURES = new Set([
+  "rejected", "invalid", "locked", "config", "bad_nonce", "conflict", "bad_request",
+  "bad_signature", "not_registered", "proxy_not_registered", "unregistered_proxy", "wrong_account",
+  "missing_token", "bad_token", "bad_challenge", "unauthorized", "forbidden", "not_found", "too_large",
+  "rate_limited", "too_many_open_orders", "out_of_scope_market", "order_notional_exceeded", "scope_expired",
+  "order_entry_closed", "entry_budget_reached", "awaiting_recovery", "venue_stopped",
+]);
+export const definiteOrderFailure = (kind: string): boolean => DEFINITE_ORDER_FAILURES.has(kind);
+
 export type EntryState = "open" | "paused" | "stopped";
 
 // api.md §14: fatal is a stop only an operator clears; closed without it reopens by itself.

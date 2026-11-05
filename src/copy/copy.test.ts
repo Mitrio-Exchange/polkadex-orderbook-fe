@@ -4,6 +4,7 @@ import { allStrings, copyProblems, syllables } from "./check";
 import { SIMPLE_TRADE } from "./simpleTrade";
 import { TERMS } from "./terms";
 import { DEVICE_SETUP } from "./deviceSetup";
+import { ORDER_RECOVERY } from "./orderRecovery";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
   it.each(allStrings(SIMPLE_TRADE).map((s) => [s]))("%s", (text) => {
@@ -15,6 +16,9 @@ describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", ()
   });
 
   it.each(allStrings(DEVICE_SETUP).map((s) => [s]))("device setup: %s", (text) => {
+    expect(copyProblems(text)).toEqual([]);
+  });
+  it.each(allStrings(ORDER_RECOVERY).map((s) => [s]))("trade recovery: %s", (text) => {
     expect(copyProblems(text)).toEqual([]);
   });
 });

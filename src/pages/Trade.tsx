@@ -24,6 +24,8 @@ import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToF
 import { OrderbookSide } from "@/components/trading/OrderbookSide";
 import { PriceChart } from "@/components/trading/PriceChart";
 import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
+import { OrderRecovery } from "@/components/trading/OrderRecovery";
+import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 
 export function Trade() {
   const { id = defaultConfig.landingPageMarket } = useParams();
@@ -44,6 +46,7 @@ export function Trade() {
   return (
     <div className="flex-1 flex flex-col">
       <MarketBar market={market} id={id} mode={mode} setMode={setMode} />
+      <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery /></ErrorBoundary>
       {unknown ? (
         <MarketUnavailable id={id} />
       ) : (

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { Trade } from "./Trade";
+vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div data-testid="trade-recovery" /> }));
 
 /*
  * The Pro terminal's book and open orders, as a trader reads them.
@@ -72,6 +73,7 @@ const renderPro = async () => {
 describe("the Pro terminal", () => {
   it("shows the twelve best asks, the best one next to the mid price", async () => {
     await renderPro();
+    expect(screen.getByTestId("trade-recovery")).toBeInTheDocument();
     const asks = screen
       .getAllByRole("button", { name: /^Use ask price/ })
       .map((b) => Number(b.getAttribute("aria-label")?.match(/price ([\d.]+)/)?.[1]));

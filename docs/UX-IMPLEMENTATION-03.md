@@ -109,6 +109,9 @@ sponsor deployment. No hosted CI result is claimed for this increment.
 1. Persist trade attempts with their identifiers and reconcile them against
    authoritative order status after reload. The current result screen avoids
    false claims but does not yet implement durable trade reconciliation.
+   Follow-up: [increment 4](UX-IMPLEMENTATION-04.md) now saves requests locally,
+   coordinates tabs and compares bounded node history. Exact authoritative
+   resolution of every lost result remains a backend/verification dependency.
 2. Complete device management: show installed scope and room left for all
    devices, revoke, raise limits and renew with an explicit wallet review.
    Legacy creation paths outside Connect Wallet still support unscoped keys.

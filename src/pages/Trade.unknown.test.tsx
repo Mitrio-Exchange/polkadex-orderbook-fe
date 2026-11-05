@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { Trade } from "./Trade";
+vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => null }));
 import { marketUnavailableMessage } from "@/lib/trading/marketState";
 
 /*
