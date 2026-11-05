@@ -1,39 +1,37 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  PROXY_LIMIT,
   alsoEndsSession,
   describeRemoval,
   needsTypedConfirmation,
   proxySlots,
   slotLimitMessage,
 } from "./removal";
+import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
 
 describe("proxySlots", () => {
-  it("uses the limit read from the runtime, which is 3", () => {
-    // primitives/polkadex/src/lib.rs ProxyLimit::get() returns 3. Read from
-    // source 2026-08-15; it had been folklore until then.
-    expect(PROXY_LIMIT).toBe(3);
-    expect(proxySlots(0)).toEqual({ used: 0, total: 3, remaining: 3, full: false });
-    expect(proxySlots(3)).toEqual({ used: 3, total: 3, remaining: 0, full: true });
+  it("requires the current runtime limit instead of assuming three", () => {
+    expect(proxySlots(0, 7)).toEqual({ used: 0, total: 7, remaining: 7, full: false });
+    expect(proxySlots(7, 7)).toEqual({ used: 7, total: 7, remaining: 0, full: true });
   });
 
   it("clamps rather than inventing a fourth slot when our view is stale", () => {
     // A count above the limit means we are behind the chain, not that the user
     // has more room.
-    expect(proxySlots(5).remaining).toBe(0);
-    expect(proxySlots(5).full).toBe(true);
+    expect(proxySlots(5, 3).remaining).toBe(0);
+    expect(proxySlots(5, 3).full).toBe(true);
   });
 
-  it("survives a count that is not a number", () => {
-    expect(proxySlots(NaN).used).toBe(0);
-    expect(proxySlots(-2).used).toBe(0);
+  it("refuses unknown counts and limits instead of showing zero", () => {
+    expect(() => proxySlots(NaN, 3)).toThrow();
+    expect(() => proxySlots(-2, 3)).toThrow();
+    expect(() => proxySlots(0, undefined as never)).toThrow();
   });
 });
 
 describe("slotLimitMessage", () => {
   it("is silent when there is room", () => {
-    expect(slotLimitMessage(proxySlots(1))).toBeNull();
+    expect(slotLimitMessage(proxySlots(1, 7))).toBeNull();
   });
 
   it("names the way out, not just the limit", () => {
@@ -42,9 +40,7 @@ describe("slotLimitMessage", () => {
       distinction this module protects: remove from the EXCHANGE, which frees a
       slot, not from the device, which does not.
     */
-    const msg = slotLimitMessage(proxySlots(3)) ?? "";
-    expect(msg).toContain("Remove one from the exchange");
-    expect(msg).toContain("3 of 3");
+    expect(slotLimitMessage(proxySlots(7, 7))).toBe(T.full);
   });
 });
 
@@ -59,12 +55,9 @@ describe("describeRemoval", () => {
     expect(chain.onChain).toBe(true);
   });
 
-  it("says the chain removal is permanent and applies everywhere", () => {
-    // The dangerous confusion: a user meaning "take it off this laptop" and
-    // getting "revoke it forever, in every browser".
+  it("describes a chain request without promising permanent removal or a fixed fee token", () => {
     const chain = describeRemoval("chain", { hasBackup: true });
-    expect(chain.consequence).toContain("any browser");
-    expect(chain.consequence).toContain("permanently");
+    expect(chain.consequence).toBe(T.removeChain);
     expect(chain.recoverable).toBe(false);
   });
 
@@ -76,15 +69,13 @@ describe("describeRemoval", () => {
     expect(withBackup.consequence).toContain("restore it here");
 
     expect(without.recoverable).toBe(false);
-    expect(without.consequence).toContain("no backup");
-    // Must not promise a restore that cannot happen.
-    expect(without.consequence).not.toContain("restore it here");
+    expect(without.consequence).toBe(T.removeLocal);
   });
 
   it("says a device removal leaves other browsers working, both ways round", () => {
     for (const hasBackup of [true, false]) {
       expect(describeRemoval("device", { hasBackup }).consequence).toContain(
-        "other browser"
+        "browsers"
       );
     }
   });

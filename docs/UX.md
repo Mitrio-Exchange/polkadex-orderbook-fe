@@ -221,9 +221,12 @@ shows sent items by the time they arrived.
 
 ### 3.4 New device
 
-Same wallet on a new browser: "Welcome back. Confirm once to use this device."
-**Confirm in wallet**. Settings > This device lists devices, greys the ones in
-other browsers and explains why.
+Connect the same wallet on a new browser, then review this device's limits
+before confirming setup. Wallet > Trading accounts lists the wallet's linked
+keys from finalized chain state, including keys absent from this browser.
+The chain cannot tell us which physical device holds a private key. Say
+**Key not found here**, and offer restoration from a backup; do not invent a
+device name or claim a key exists in another browser.
 
 ### 3.5 Closed or paused
 
@@ -248,12 +251,14 @@ The review names the selected market, both limits, the expiry and who pays.
 No wallet request happens until the user confirms that review. The key cannot
 send funds out of the exchange, but trades can lose money.
 
-The following room-left, raise-limit and renewal screens remain planned:
+The following raise-limit and renewal screens remain planned. A room-left
+value needs authoritative per-key usage and the window captured when its scope
+was set. Current runtime constants and local order history cannot establish it.
 
 | Moment | What the user sees |
 |---|---|
 | An order over the order limit | At the amount: "This device can trade up to 1,000 USDT at a time." with **Raise limit** (one wallet confirmation) |
-| Over the day's room | "This device can trade 1,200 USDT more today." |
+| Over the total limit | Explain the refusal and offer a status check. Show an exact remaining amount only after the backend exposes authoritative usage and its window. Never describe a rolling cap as a midnight reset. |
 | A week before the end | A card: "This device stops trading on 3 March. Confirm once to keep it." Batched into the next deposit when there is one. |
 | After the end | The new-device screen (3.4), never an error |
 
@@ -272,6 +277,34 @@ only public setup details for status checks after reopening the same origin.
 Unknown setup outcomes offer a read-only check, not another registration.
 Show **Device access is set up** only after confirmation. This does not claim
 that the gateway has caught up or that funds are ready for trading.
+
+### 3.7 Read installed device access
+
+Implemented in [increment 6](UX-IMPLEMENTATION-06.md):
+
+1. Read `Accounts`, each linked `ProxyOwner`, `MaxProxies` and `DailyWindow`
+   from one finalized chain state after checking the configured genesis hash.
+   Display the last checked height and explain that the node may lag.
+2. Show allowed pairs, exact per-trade and total caps, and the expiry height.
+   An empty pair list means every pair. Missing limits mean no limit; a zero
+   cap stays zero. Expiry applies at and after its height.
+3. Separate the chain record from key presence in this browser. Compare key
+   identities by bytes, not their SS58 spelling. Local-only keys remain
+   available for backup; say only that they are not linked to this wallet.
+4. Display the runtime slot limit instead of assuming three. A failed read
+   shows a retry action and hides cached permissions and counts. Local backup,
+   restoration and local deletion stay reachable with chain access unknown.
+5. Read without a wallet signature, private session, sponsor or application
+   server. Refresh every 30 seconds while visible, on focus, after key changes,
+   and on request. Keep an open form intact during a successful background read.
+6. Do not invent remaining allowance, a per-key time window, or trade readiness.
+   The current runtime window is labelled as the rule for new limits. The
+   engine retains the window from when each scope was set. Mixed price-coin
+   caps remain raw-unit values; they are not one dollar balance.
+
+Changing limits, renewing access and durable removal-result recovery remain
+separate work. The current page reads installed access; it does not synchronize
+private keys across IPFS gateways or browser origins.
 
 ## 4. Screen changes and motion
 

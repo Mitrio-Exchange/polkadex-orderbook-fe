@@ -1,0 +1,46 @@
+import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
+import { deviceAmountText } from "@/lib/account/deviceScope";
+import type { Asset } from "@orderbook/core/utils/orderbookService/types";
+import type { DeviceScope } from "@orderbook/core/utils/orderbookService/venue/deviceAccess";
+
+export function DevicePermissions({ scope, block, dailyWindow, assets }: {
+  scope: DeviceScope | null; block: string; dailyWindow: string; assets: Asset[];
+}) {
+  const markets = scope?.markets ?? [];
+  const quotes = new Set(markets.map((m) => m.split("_")[1]));
+  const quote = quotes.size === 1 ? assets.find((a) => a.id === [...quotes][0]) : undefined;
+  const knownUnits = quote && Number.isInteger(quote.decimal) && quote.decimal >= 0 && quote.decimal <= 38;
+  const perOrder = scope?.perOrder ?? null;
+  const rolling = scope?.rolling ?? null;
+  const expires = scope?.expiresAt ?? null;
+  const number = (value: string) => deviceAmountText(value, 0);
+  const amount = (value: string | null) => value === null ? T.noLimit
+    : knownUnits ? `${deviceAmountText(value, quote.decimal)} ${quote.ticker}` : T.rawUnits(number(value));
+  const name = (id: string) => assets.find((a) => a.id === id)?.ticker || id;
+  const capped = perOrder !== null || rolling !== null;
+
+  return <section className="flex flex-col gap-2 text-xs border-t border-border pt-3">
+    {perOrder === null && rolling === null && expires === null && <p className="text-accent-2">{T.noCaps}</p>}
+    <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 break-words">
+      <dt className="text-muted">{T.pairs}</dt>
+      <dd>{markets.length ? <ul>{markets.map((m) => <li key={m} title={m}>{m.split("_").map(name).join(" / ")}</li>)}</ul> : T.allPairs}</dd>
+      <dt className="text-muted">{T.perOrder}</dt><dd>{amount(perOrder)}</dd>
+      <dt className="text-muted">{T.rolling}</dt><dd>{amount(rolling)}</dd>
+      <dt className="text-muted">{T.expires}</dt><dd>{expires === null ? T.noEnd : number(expires)}</dd>
+    </dl>
+    {expires !== null && <p className={BigInt(block) >= BigInt(expires) ? "text-accent-2" : "text-muted"}>
+      {BigInt(block) >= BigInt(expires) ? T.expired : T.notExpired}
+    </p>}
+    {capped && !knownUnits && <p className="text-muted">{quotes.size !== 1 ? T.sharedUnits : T.unitUnknown}</p>}
+    {rolling !== null && <div className="text-muted flex flex-col gap-1">
+      <p>{T.rollingHelp}</p><p>{T.windowUnknown}</p><p>{T.remainingUnknown}</p>
+    </div>}
+    <details className="text-muted">
+      <summary className="cursor-pointer">{T.details}</summary>
+      <p className="mt-2">{T.window(number(dailyWindow))}</p>
+      <ul className="break-all mt-2">{markets.map((m) => <li key={m}>{m}</li>)}</ul>
+      <dl className="mt-2 break-all"><dt>{T.rawPerOrder}</dt><dd>{perOrder ?? T.noLimit}</dd>
+        <dt>{T.rawRolling}</dt><dd>{rolling ?? T.noLimit}</dd></dl>
+    </details>
+  </section>;
+}

@@ -16,7 +16,6 @@ import {
   parseBackupFile,
 } from "@/lib/account/importBackup";
 import {
-  alsoEndsSession,
   describeRemoval,
   needsTypedConfirmation,
   proxySlots,
@@ -24,6 +23,14 @@ import {
   type RemovalKind,
 } from "@/lib/account/removal";
 import { pairOrUndefined } from "@orderbook/core/helpers/keyringPair";
+import { useDeviceAccess } from "@orderbook/core/hooks/useDeviceAccess";
+import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
+import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
+import type { DeviceAccessSnapshot } from "@orderbook/core/utils/orderbookService/venue/deviceAccess";
+import { sameAccount } from "@/venue/codec";
+import { DevicePermissions } from "@/components/account/DevicePermissions";
+import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
+import { deviceAmountText } from "@/lib/account/deviceScope";
 
 /**
  * Trading accounts: what exists, what can sign here, and how to get a key out.
@@ -45,7 +52,7 @@ export function TradingAccounts() {
     <Page className="max-w-2xl">
       <PageTitle
         title="Trading accounts"
-        subtitle="The key that signs your orders lives in this browser only. Keep a backup."
+        subtitle={T.intro}
       />
       <ConnectGate label="Connect to manage your trading accounts">
         <AccountList />
@@ -55,12 +62,41 @@ export function TradingAccounts() {
 }
 
 function AccountList() {
+  const { selectedAddresses: { mainAddress } } = useProfile();
+  const access = useDeviceAccess(mainAddress);
+  // A failed refresh must not leave cached permissions looking current.
+  if (access.isError) return <div className="flex flex-col gap-3">
+    <Card className="p-4 flex flex-col gap-3">
+      <p role="alert">{T.failed}</p>
+      <Button onClick={() => access.refetch()} disabled={access.isFetching}>{T.retry}</Button>
+    </Card>
+    <LoadedAccounts key={mainAddress} snapshot={null} />
+  </div>;
+  if (!access.data) return <p role="status">{T.loading}</p>;
+  return <div className="flex flex-col gap-3">
+    <div className="text-xs text-muted flex flex-col gap-2">
+      <p>{T.checked(deviceAmountText(access.data.block, 0))}</p>
+      <p>{T.source}</p><p>{T.lag}</p>
+      <Button variant="secondary" size="sm" className="self-start" onClick={() => access.refetch()} disabled={access.isFetching}>
+        {access.isFetching ? T.checking : T.refresh}
+      </Button>
+    </div>
+    <LoadedAccounts key={mainAddress} snapshot={access.data} />
+  </div>;
+}
+
+const matches = (a: string, b: string | undefined) => {
+  try { return !!b && sameAccount(a, b); } catch { return false; }
+};
+
+function LoadedAccounts({ snapshot }: { snapshot: DeviceAccessSnapshot | null }) {
   const { wallet } = useUserAccounts();
+  const { assets } = useOrderbookService();
+  const { onToogleConnectExtension } = useSettingsProvider();
   const {
     selectedAddresses: { tradeAddress },
   } = useProfile();
   const {
-    proxiesAccounts,
     localTradingAccounts,
     onExportTradeAccount,
     onImportFromFile,
@@ -68,7 +104,6 @@ function AccountList() {
     onRemoveTradingAccountFromChain,
     selectedWallet,
   } = useConnectWalletProvider() as {
-    proxiesAccounts?: string[];
     localTradingAccounts?: { address?: string; meta?: { name?: string } }[];
     onExportTradeAccount?: (v: { account: unknown; password: string }) => void;
     onImportFromFile?: (v: { file: unknown; password: string }) => Promise<void>;
@@ -83,13 +118,14 @@ function AccountList() {
   const entries = useMemo(
     () =>
       classifyTradingAccounts({
-        registered: proxiesAccounts,
+        // Match by account bytes, but preserve the local spelling for keyring operations.
+        registered: snapshot?.devices.map((d) => localTradingAccounts?.find((p) => matches(d.address, p.address))?.address ?? d.address),
         localPairs: localTradingAccounts,
       }),
-    [proxiesAccounts, localTradingAccounts]
+    [snapshot?.devices, localTradingAccounts]
   );
 
-  const slots = proxySlots((proxiesAccounts ?? []).length);
+  const slots = snapshot && proxySlots(snapshot.devices.length, snapshot.maxProxies);
   const [removing, setRemoving] = useState<{ address: string; kind: RemovalKind } | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [password, setPassword] = useState("");
@@ -127,40 +163,25 @@ function AccountList() {
     />
   );
 
-  if (entries.length === 0) {
-    return (
-      <div className="flex flex-col gap-3">
-        <Card className="p-6 text-center text-sm text-muted">
-          {/* An empty state that names the next step, per UX learnings 5.3 -
-              and here there are two next steps, because someone arriving on a
-              new browser has an account already and needs the second one. */}
-          No trading accounts in this browser. One is created the first time you
-          trade, or you can restore a backup below.
-        </Card>
-        {importSection}
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-3">
-      {/*
-        The limit is 3, read from ProxyLimit in the runtime rather than assumed.
-        Shown always, not only when full: someone about to create their third
-        account benefits more from knowing than someone who already cannot.
-      */}
-      <div className="text-xs text-muted">
-        {slots.used} of {slots.total} trading accounts registered.
-      </div>
-      {slotLimitMessage(slots) && (
+      {slots && <div className="text-xs text-muted">
+        {T.slots(String(slots.used), String(slots.total))}
+      </div>}
+      {slots && slotLimitMessage(slots) && (
         <p className="text-xs text-muted bg-surface-2 border border-border rounded-xl p-3">
           {slotLimitMessage(slots)}
         </p>
       )}
+      {snapshot && entries.length === 0 && <Card className="p-6 text-sm text-muted flex flex-col gap-3">
+        <p>{T.empty}</p>
+        <Button onClick={() => onToogleConnectExtension(true)}>{T.setup}</Button>
+      </Card>}
 
       {entries.map((e) => {
-        const usable = e.state === "usable";
-        const isSelected = e.address === tradeAddress;
+        const local = e.state !== "elsewhere";
+        const installed = snapshot?.devices.find((d) => matches(d.address, e.address));
+        const isSelected = matches(e.address, tradeAddress);
         return (
           <Card key={e.address} className="p-4 flex flex-col gap-3">
             <div className="flex items-start gap-3">
@@ -170,14 +191,14 @@ function AccountList() {
                   {e.name || "Trading account"}
                   {isSelected && (
                     <span className="text-[10px] text-accent-2 border border-accent/40 rounded px-1.5 py-0.5">
-                      In use
+                      {T.selected}
                     </span>
                   )}
                 </div>
                 <div className="text-xs text-muted mono">{trunc(e.address, 10, 8)}</div>
-                {e.note && <div className="text-xs text-muted mt-1">{e.note}</div>}
+                <div className="text-xs text-muted mt-1">{!snapshot ? T.chainUnknown : !installed ? T.notLinked : local ? T.here : T.elsewhere}</div>
               </div>
-              {canExport(usable) && (
+              {canExport(local) && (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -192,15 +213,10 @@ function AccountList() {
               )}
             </div>
 
-            {/*
-              Two removals, never one button. Deleting the key here and
-              revoking the account on chain differ in blast radius: the first
-              affects this browser, the second every browser, forever. A user
-              who means the first and gets the second has lost the account
-              permanently having had no reason to expect it.
-            */}
+            {installed && snapshot && <DevicePermissions scope={installed.scope} block={snapshot.block}
+              dailyWindow={snapshot.dailyWindow} assets={assets} />}
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-              {usable && (
+              {local && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -215,7 +231,7 @@ function AccountList() {
                   <RiDeleteBinLine className="w-3.5 h-3.5" /> Remove from this browser
                 </Button>
               )}
-              <Button
+              {installed && <Button
                 size="sm"
                 variant="ghost"
                 onClick={() =>
@@ -227,13 +243,13 @@ function AccountList() {
                 }
               >
                 Remove from the exchange
-              </Button>
+              </Button>}
             </div>
 
-            {removing?.address === e.address && (
+            {removing?.address === e.address && (removing.kind === "device" || installed) && (
               <RemovalConfirm
                 kind={removing.kind}
-                endsSession={alsoEndsSession(e.address, tradeAddress)}
+                endsSession={isSelected}
                 onCancel={() => setRemoving(null)}
                 onConfirm={async () => {
                   try {
