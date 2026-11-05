@@ -308,14 +308,23 @@ gateways or browser origins.
 
 ### 3.8 Remove access and keep a backup
 
-Implemented in [increment 7](UX-IMPLEMENTATION-07.md):
+Implemented in [increment 7](UX-IMPLEMENTATION-07.md), with fee review in
+[increment 8](UX-IMPLEMENTATION-08.md):
 
 1. Keep **Remove from this browser** and **Remove from the exchange** separate.
    Removing chain access now keeps local keys and cloud backups. Deleting a
    copy requires an explicit separate action.
 2. Before removal, name the owning wallet and full key address. Explain that
    waiting trades are not cancelled and ask the user to cancel them first.
+   Show the actual removal call's network fee estimate in the native coin,
+   with exact units. State that this wallet pays and the final cost may change.
+   Held key funds return to their original payer, not necessarily this wallet;
+   do not subtract them from the fee. Failed or expired estimates block removal
+   and offer **Check fee again**. Clear typed approval on a fresh review.
    Require the existing typed confirmation, then ask the owning wallet to sign.
+   Recheck the fee first: a higher estimate or changed wallet, key, call,
+   chain, venue, runtime version or token units requires another review.
+   Quotes last one minute; this is not a transaction expiry or a fee cap.
 3. Store public recovery data before broadcasting: wallet, key, transaction
    hash, preflight height and status. Refuse a send if storage fails. Use a
    same-origin Web Lock to prevent two tabs from sending or updating it at once.

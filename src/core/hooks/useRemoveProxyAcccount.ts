@@ -8,8 +8,9 @@ import { removalQueryKey, useRemovalCompletion } from "./useDeviceRemovalRecover
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
 import { useRef } from "react";
 import { sameAccount } from "@/venue/codec";
+import type { RemovalFeeQuote } from "@/lib/account/removalFee";
 
-export type RemoveProxyAccountArgs = { proxy: string; selectedWallet?: ExtensionAccount };
+export type RemoveProxyAccountArgs = { proxy: string; selectedWallet?: ExtensionAccount; review: RemovalFeeQuote };
 
 // Remove permission only. Local keys and backups require separate, explicit deletion.
 export function useRemoveProxyAccount(props: MutateHookProps = {}) {
@@ -20,9 +21,9 @@ export function useRemoveProxyAccount(props: MutateHookProps = {}) {
   current.current = mainAddress;
   const stillSelected = (main: string) => { try { return sameAccount(current.current, main); } catch { return false; } };
   const mutation = useMutation({
-    mutationFn: async ({ proxy, selectedWallet, main }: RemoveProxyAccountArgs & { main: string }) => {
+    mutationFn: async ({ proxy, selectedWallet, main, review }: RemoveProxyAccountArgs & { main: string }) => {
       if (!selectedWallet) throw new Error(T.wrongWallet);
-      return venueService().deviceRemoval(main).start(proxy, selectedWallet);
+      return venueService().deviceRemoval(main).start(proxy, selectedWallet, review);
     },
     onSuccess: (result) => { complete(result); if (result.state === "confirmed" && stillSelected(result.main)) props.onSuccess?.(T.confirmed); },
     onError: (error, job) => { if (stillSelected(job.main)) props.onError?.(error); },

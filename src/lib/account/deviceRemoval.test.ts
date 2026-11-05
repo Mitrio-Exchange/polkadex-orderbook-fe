@@ -1,11 +1,15 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDeviceRemoval, withRemovalLock } from "./deviceRemoval";
+import type { RemovalFeeQuote } from "./removalFee";
 
 const main = `0x${"11".repeat(32)}`, proxy = `0x${"22".repeat(32)}`;
 const config = { genesisHash: `0x${"aa".repeat(32)}`, venueId: 0 };
 const hash = `0x${"bb".repeat(32)}`;
 const wallet = { address: main, signer: {} };
+// The controller forwards this public review; the service verifies its fee and binding.
+const review: RemovalFeeQuote = { main, proxy, ...config, fee: "1", symbol: "UNIT", decimals: 12,
+  callHex: "0x0102", specVersion: "1", transactionVersion: "1", tokenSource: "settings", quotedAt: Date.now() };
 afterEach(() => vi.unstubAllGlobals());
 const fixture = () => {
   const entries = new Map<string, string>();
@@ -25,14 +29,14 @@ describe("durable device removal", () => {
       expect([...entries.values()][0]).not.toMatch(/signer|signature|password|mnemonic/);
       return "unknown";
     });
-    expect(await removal.start(proxy, wallet as never)).toMatchObject({ state: "pending" });
+    expect(await removal.start(proxy, wallet as never, review)).toMatchObject({ state: "pending" });
     expect(send).toHaveBeenCalledTimes(1);
-    await expect(removal.start(proxy, wallet as never)).rejects.toThrow();
+    await expect(removal.start(proxy, wallet as never, review)).rejects.toThrow();
     expect(send).toHaveBeenCalledTimes(1);
   });
   it("checks a saved request after reload without signing or sending again", async () => {
     const { removal, options, read, prepare, send } = fixture();
-    await removal.start(proxy, wallet as never);
+    await removal.start(proxy, wallet as never, review);
     read.mockResolvedValue({ linked: false, block: "1001", receipt: "success" });
     const restored = createDeviceRemoval(options);
     expect(await restored.check(hash)).toMatchObject({ state: "confirmed", observedBlock: "1001" });
@@ -44,7 +48,7 @@ describe("durable device removal", () => {
   it("requires newer finalized absence, not a send receipt", async () => {
     const { removal, send, read } = fixture();
     send.mockResolvedValue("finalized");
-    expect(await removal.start(proxy, wallet as never)).toMatchObject({ state: "pending" });
+    expect(await removal.start(proxy, wallet as never, review)).toMatchObject({ state: "pending" });
     read.mockResolvedValue({ linked: false, block: "1000", receipt: "success" });
     await expect(removal.check(hash)).rejects.toThrow();
     expect(removal.read()?.state).toBe("pending");
@@ -53,7 +57,7 @@ describe("durable device removal", () => {
   });
   it("keeps a failed read pending and does not allow dismissing it", async () => {
     const { removal, read } = fixture();
-    await removal.start(proxy, wallet as never);
+    await removal.start(proxy, wallet as never, review);
     read.mockRejectedValue(new Error("offline"));
     await expect(removal.check(hash)).rejects.toThrow("offline");
     await expect(removal.acknowledge(hash)).rejects.toThrow();
@@ -62,12 +66,12 @@ describe("durable device removal", () => {
   it("blocks broadcasting when storage is full", async () => {
     const { removal, storage, send } = fixture();
     storage.setItem.mockImplementation(() => { throw new Error("quota"); });
-    await expect(removal.start(proxy, wallet as never)).rejects.toThrow();
+    await expect(removal.start(proxy, wallet as never, review)).rejects.toThrow();
     expect(send).not.toHaveBeenCalled();
   });
   it("keeps the pending record if saving a confirmed result fails", async () => {
     const { removal, storage, read } = fixture();
-    await removal.start(proxy, wallet as never);
+    await removal.start(proxy, wallet as never, review);
     read.mockResolvedValue({ linked: false, block: "1001", receipt: "success" });
     storage.setItem.mockImplementation(() => { throw new Error("quota"); });
     await expect(removal.check(hash)).rejects.toThrow();
@@ -75,52 +79,63 @@ describe("durable device removal", () => {
   });
   it("blocks a wrong wallet before asking it to sign", async () => {
     const { removal, prepare } = fixture();
-    await expect(removal.start(proxy, { ...wallet, address: proxy } as never)).rejects.toThrow();
+    await expect(removal.start(proxy, { ...wallet, address: proxy } as never, review)).rejects.toThrow();
     expect(prepare).not.toHaveBeenCalled();
+  });
+  it("keeps the selected wallet stable while a chain read is pending", async () => {
+    const { removal, prepare, read } = fixture();
+    let finish!: (value: unknown) => void;
+    read.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const selected = { ...wallet };
+    const request = removal.start(proxy, selected as never, review);
+    await vi.waitFor(() => expect(read).toHaveBeenCalled());
+    selected.address = proxy;
+    finish({ linked: true, block: "1000" }); await request;
+    expect(prepare).toHaveBeenCalledWith(proxy, expect.objectContaining({ address: main }), review);
   });
   it("leaves no request when the signing step is declined", async () => {
     const { removal, prepare, send } = fixture();
     prepare.mockRejectedValue(new Error("declined"));
-    await expect(removal.start(proxy, wallet as never)).rejects.toThrow();
+    await expect(removal.start(proxy, wallet as never, review)).rejects.toThrow();
     expect(removal.read()).toBeNull();
     expect(send).not.toHaveBeenCalled();
   });
   it("makes a finalized dispatch failure dismissible without erasing any key", async () => {
     const { removal, send } = fixture();
     send.mockResolvedValue("failed");
-    expect(await removal.start(proxy, wallet as never)).toMatchObject({ state: "failed" });
+    expect(await removal.start(proxy, wallet as never, review)).toMatchObject({ state: "failed" });
     await removal.acknowledge(hash);
     expect(removal.read()).toBeNull();
   });
   it("retains ambiguity when sending throws, even if the request might have reached the node", async () => {
     const { removal, send } = fixture();
     send.mockRejectedValue(new Error("disconnected"));
-    expect(await removal.start(proxy, wallet as never)).toMatchObject({ state: "pending" });
+    expect(await removal.start(proxy, wallet as never, review)).toMatchObject({ state: "pending" });
   });
   it("rejects corrupt saved data instead of allowing a new request", async () => {
     const { removal, entries, prepare } = fixture();
-    await removal.start(proxy, wallet as never);
+    await removal.start(proxy, wallet as never, review);
     entries.set([...entries.keys()][0], "{}");
-    await expect(removal.start(proxy, wallet as never)).rejects.toThrow();
+    await expect(removal.start(proxy, wallet as never, review)).rejects.toThrow();
     expect(prepare).toHaveBeenCalledTimes(1);
   });
   it("isolates the saved request by wallet, chain and venue", async () => {
     const { removal, options } = fixture();
-    await removal.start(proxy, wallet as never);
+    await removal.start(proxy, wallet as never, review);
     expect(createDeviceRemoval({ ...options, main: proxy }).read()).toBeNull();
     expect(createDeviceRemoval({ ...options, config: { ...config, venueId: 1 } }).read()).toBeNull();
     expect(createDeviceRemoval({ ...options, config: { ...config, genesisHash: hash } }).read()).toBeNull();
   });
   it("does not resolve another transaction's removal while this request is still unknown", async () => {
     const { removal, read } = fixture();
-    await removal.start(proxy, wallet as never);
+    await removal.start(proxy, wallet as never, review);
     read.mockResolvedValue({ linked: false, block: "1001", receipt: null });
     expect(await removal.check(hash)).toMatchObject({ state: "pending" });
     await expect(removal.acknowledge(hash)).rejects.toThrow();
   });
   it("distinguishes a completed request from access that has since been restored", async () => {
     const { removal, read } = fixture();
-    await removal.start(proxy, wallet as never);
+    await removal.start(proxy, wallet as never, review);
     read.mockResolvedValue({ linked: true, block: "1002", receipt: "success" });
     expect(await removal.check(hash)).toMatchObject({ state: "linked" });
     await removal.acknowledge(hash);
@@ -138,9 +153,9 @@ describe("durable device removal", () => {
     prepare.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const a = createDeviceRemoval({ ...options, lock: withRemovalLock });
     const b = createDeviceRemoval({ ...options, lock: withRemovalLock });
-    const first = a.start(proxy, wallet as never);
+    const first = a.start(proxy, wallet as never, review);
     await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
-    await expect(b.start(proxy, wallet as never)).rejects.toThrow();
+    await expect(b.start(proxy, wallet as never, review)).rejects.toThrow();
     finish({ hash, send });
     await first;
     expect(send).toHaveBeenCalledTimes(1);
@@ -148,7 +163,7 @@ describe("durable device removal", () => {
   it("requires browser coordination before asking the wallet to sign", async () => {
     vi.stubGlobal("navigator", {});
     const { options, prepare } = fixture();
-    await expect(createDeviceRemoval({ ...options, lock: withRemovalLock }).start(proxy, wallet as never)).rejects.toThrow();
+    await expect(createDeviceRemoval({ ...options, lock: withRemovalLock }).start(proxy, wallet as never, review)).rejects.toThrow();
     expect(prepare).not.toHaveBeenCalled();
   });
 });
