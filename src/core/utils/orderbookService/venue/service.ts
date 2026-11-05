@@ -42,6 +42,8 @@ import { createDeviceRegistration } from "./deviceRegistration";
 import { readDeviceAccess, readDeviceLink } from "./deviceAccess";
 import { createDeviceRemoval } from "@/lib/account/deviceRemoval";
 import { sendRemoval } from "./removalSubmission";
+import { quoteRemovalFee } from "./removalFee";
+import { assertRemovalFeeReview } from "@/lib/account/removalFee";
 import { toDeposit, toPendingWithdrawal, toWithdrawal } from "./funds";
 import {
   currentOrder,
@@ -656,12 +658,14 @@ export const createVenueService = (deps: {
     calls,
     deviceSetup: createDeviceRegistration({ config, api: () => chainConnection(config.rpcUrl), rest, calls }),
     deviceAccess: (main: string) => readDeviceAccess(chainConnection(config.rpcUrl), config, main),
+    removalFee: async (main: string, proxy: string) => (await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls)).quote,
     deviceRemoval: (main: string) => createDeviceRemoval({
       config, main,
       read: (proxy, request) => readDeviceLink(chainConnection(config.rpcUrl), config, main, proxy, request),
-      prepare: async (proxy, wallet) => {
-        const call = await calls.removeProxy(proxy);
-        const signed = await call.signAsync(wallet.address, { signer: wallet.signer });
+      prepare: async (proxy, wallet, review) => {
+        const { call, quote } = await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls);
+        assertRemovalFeeReview(review, quote);
+        const signed = await call.signAsync(wallet.address, { signer: wallet.signer, tip: 0 });
         return { hash: signed.hash.toHex(), send: () => sendRemoval(signed) };
       },
     }),

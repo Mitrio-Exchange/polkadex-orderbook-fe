@@ -12,6 +12,7 @@ working on.
 | [UX-IMPLEMENTATION-05.md](UX-IMPLEMENTATION-05.md) | Static IPFS build, portable routes, origin isolation, package checks and remaining qualification |
 | [UX-IMPLEMENTATION-06.md](UX-IMPLEMENTATION-06.md) | Installed device permissions, runtime key slots, failed-read recovery, backend limits and the next management work |
 | [UX-IMPLEMENTATION-07.md](UX-IMPLEMENTATION-07.md) | Recoverable key removal, exact finalized receipts, independent backup deletion and encrypted local exports |
+| [UX-IMPLEMENTATION-08.md](UX-IMPLEMENTATION-08.md) | Removal fee review before the wallet, exact amounts, fresh quotes and backend token metadata checks |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |
 | [INDEXER.md](INDEXER.md) | The contract for the SubQuery indexer the app reads: entities, queries, how to stand up the testnet one |

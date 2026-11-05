@@ -248,7 +248,9 @@ describe("trading accounts on the settlement pallet", () => {
     profile.selectedAddresses = { mainAddress: `0x${"11".repeat(32)}`, tradeAddress: `0x${"22".repeat(32)}` };
     const selectedWallet = { ...funding, address: profile.selectedAddresses.mainAddress };
     const { result } = renderHook(() => useRemoveProxyAccount({}), { wrapper });
-    await act(() => result.current.mutateAsync({ proxy: profile.selectedAddresses.tradeAddress, selectedWallet: selectedWallet as never }));
+    await act(() => result.current.mutateAsync({ proxy: profile.selectedAddresses.tradeAddress, selectedWallet: selectedWallet as never,
+      review: { main: selectedWallet.address, proxy: profile.selectedAddresses.tradeAddress, genesisHash: `0x${"33".repeat(32)}`,
+        venueId: 0, fee: "1", symbol: "UNIT", decimals: 12, callHex: "0x0102", specVersion: "1", transactionVersion: "1", tokenSource: "settings", quotedAt: Date.now() } }));
     expect(venue.deviceRemoval).toHaveBeenCalledWith(selectedWallet.address);
     expect(venue.forget).toHaveBeenCalledWith(profile.selectedAddresses.tradeAddress);
     expect(wallet.remove).not.toHaveBeenCalled();

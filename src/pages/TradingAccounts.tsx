@@ -36,6 +36,9 @@ import { DeviceRemovalStatus } from "@/components/account/DeviceRemovalStatus";
 import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
 import { backupPasswordIssue } from "@/lib/account/downloadBackup";
+import { useRemovalFee } from "@orderbook/core/hooks/useRemovalFee";
+import { removalFeeFresh, type RemovalFeeQuote } from "@/lib/account/removalFee";
+import { VenueError } from "@/venue/errors";
 
 /**
  * Trading accounts: what exists, what can sign here, and how to get a key out.
@@ -121,6 +124,7 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
     onRemoveTradingAccountFromChain?: (v: {
       proxy: string;
       selectedWallet?: unknown;
+      review: RemovalFeeQuote;
     }) => Promise<RemovalAttempt>;
     selectedWallet?: unknown;
   };
@@ -262,13 +266,14 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
 
             {removing?.address === e.address && (removing.kind === "device" || installed) && (
               <RemovalConfirm
+                key={`${removing.kind}:${e.address}`}
                 kind={removing.kind}
                 main={mainAddress}
                 proxy={e.address}
                 blocked={removing.kind === "chain" && chainBlocked}
                 endsSession={isSelected}
                 onCancel={() => setRemoving(null)}
-                onConfirm={async () => {
+                onConfirm={async (review) => {
                   setSending(true);
                   try {
                     if (removing.kind === "device") {
@@ -276,18 +281,14 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
                       toast.success("Removed from this browser");
                     } else {
                       if (!onRemoveTradingAccountFromChain) throw new Error(R.wrongWallet);
+                      if (!review) throw new Error(R.feeExpired);
                       await onRemoveTradingAccountFromChain({
                         proxy: e.address,
                         selectedWallet,
+                        review,
                       });
                     }
                     setRemoving(null);
-                  } catch (err) {
-                    // The chain's own words. "Inability to pay some fees" and
-                    // "Cancelled" need different responses from the user.
-                    toast.error("Could not remove", {
-                      description: err instanceof Error ? err.message : undefined,
-                    });
                   } finally { setSending(false); }
                 }}
               />
@@ -500,7 +501,7 @@ function RemovalConfirm({
   blocked: boolean;
   endsSession: boolean;
   onCancel: () => void;
-  onConfirm: () => void | Promise<void>;
+  onConfirm: (review?: RemovalFeeQuote) => void | Promise<void>;
 }) {
   // `hasBackup` is deliberately false: we cannot know whether the user saved a
   // file, and assuming they did would soften a warning about something
@@ -508,6 +509,11 @@ function RemovalConfirm({
   const d = describeRemoval(kind, { hasBackup: false });
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [needsReview, setNeedsReview] = useState(false);
+  const fee = useRemovalFee(main, proxy, kind === "chain" && !blocked);
+  const feeReady = kind !== "chain" || (!needsReview && !fee.isFetching && !fee.isError && fee.fresh);
+  const refreshFee = () => { setTyped(""); setError(null); setNeedsReview(false); void fee.refetch(); };
   const needsWord = needsTypedConfirmation(d);
   const ready = !needsWord || typed.trim().toUpperCase() === "REMOVE";
 
@@ -518,6 +524,18 @@ function RemovalConfirm({
       {kind === "chain" && <>
         <p className="text-xs text-muted">{R.orders}</p>
         <dl className="text-xs break-all"><dt>{R.owner}</dt><dd>{main}</dd><dt>{R.target}</dt><dd>{proxy}</dd></dl>
+        {blocked ? <p className="text-xs">{R.blocked}</p>
+          : needsReview ? null
+          : fee.isFetching || !fee.data && !fee.isError ? <p role="status" className="text-xs">{R.feeLoading}</p>
+          : fee.isError ? <p role="alert" className="text-xs text-down">{fee.error instanceof VenueError ? fee.error.message : R.feeFailed}</p>
+          : !fee.fresh ? <p role="alert" className="text-xs text-down">{R.feeExpired}</p>
+          : fee.data && <>
+            <dl className="text-sm"><dt>{R.fee}</dt><dd className="font-semibold break-all">{deviceAmountText(fee.data.fee, fee.data.decimals)} {fee.data.symbol}</dd></dl>
+            <p className="text-xs text-muted">{R.feeHelp}</p>
+            <p className="text-xs text-muted">{fee.data.tokenSource === "node" ? R.feeNode : R.feeSettings}</p>
+          </>}
+        <p className="text-xs text-muted">{R.feeDeposit}</p>
+        <Button variant="secondary" size="sm" className="self-start" disabled={busy || fee.isFetching || blocked} onClick={refreshFee}>{R.feeRefresh}</Button>
       </>}
       {endsSession && kind === "device" && (
         <p className="text-xs text-muted">
@@ -532,13 +550,20 @@ function RemovalConfirm({
           <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="REMOVE" />
         </Field>
       )}
+      {error && <p role="alert" className="text-xs text-down">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
           Not now
         </Button>
-        <Button variant="danger" size="sm" disabled={!ready || busy || blocked} onClick={async () => {
+        <Button variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
+          if (kind === "chain" && !removalFeeFresh(fee.data)) { setNeedsReview(true); setError(R.feeExpired); return; }
           setBusy(true);
-          try { await onConfirm(); } finally { setBusy(false); }
+          setError(null);
+          try { await onConfirm(kind === "chain" ? fee.data : undefined); }
+          catch (err) {
+            setError(err instanceof Error ? err.message : R.removeFailed);
+            if (kind === "chain") { setNeedsReview(true); setTyped(""); }
+          } finally { setBusy(false); }
         }}>
           {busy ? R.busy : d.label}
         </Button>

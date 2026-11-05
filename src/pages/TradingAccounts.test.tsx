@@ -3,7 +3,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TradingAccounts } from "./TradingAccounts";
 import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
 import { refreshAccounts } from "@orderbook/core/hooks/venueQueries";
@@ -11,11 +11,13 @@ import { ss58 } from "@/venue/codec";
 import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
 import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DEVICE_REMOVAL_EVENT } from "@/lib/account/deviceRemoval";
+import { VenueError } from "@/venue/errors";
+import { REMOVAL_FEE_MAX_AGE_MS } from "@/lib/account/removalFee";
 
 const { state } = vi.hoisted(() => ({ state: {
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`,
   local: [] as { address: string }[], read: vi.fn(), sign: vi.fn(), remove: vi.fn(), setup: vi.fn(),
-  removal: null as RemovalAttempt | null, export: vi.fn(), success: vi.fn(), pair: { isLocked: false },
+  removal: null as RemovalAttempt | null, export: vi.fn(), success: vi.fn(), pair: { isLocked: false }, estimate: vi.fn(),
 } }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { sign: state.sign, getPair: () => state.pair } }) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: vi.fn() } }));
@@ -26,7 +28,7 @@ vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConn
 vi.mock("@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", () => ({ useOrderbookService: () => ({ assets: [] }) }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: state.setup }) }));
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ deviceAccess: (main: string) => state.read(main),
-  deviceRemoval: () => ({ read: () => state.removal }),
+  deviceRemoval: () => ({ read: () => state.removal }), removalFee: (main: string, proxy: string) => state.estimate(main, proxy),
 }) }));
 vi.mock("./_shared", () => ({ Page: ({ children }: { children: ReactNode }) => <main>{children}</main>, PageTitle: () => null, ConnectGate: ({ children }: { children: ReactNode }) => <>{children}</> }));
 const snapshot = () => ({ main: state.main, block: "1000", maxProxies: 7, dailyWindow: "7200", devices: [{ address: state.proxy, scope: null }] });
@@ -42,10 +44,102 @@ beforeEach(() => {
   state.local = [];
   state.removal = null;
   state.export.mockReset();
+  state.remove.mockReset();
   state.read.mockImplementation(async () => snapshot());
+  state.estimate.mockReset().mockImplementation(async (main, proxy) => ({
+    main, proxy, fee: "1", symbol: "UNIT", decimals: 12, quotedAt: Date.now(),
+  }));
 });
+afterEach(() => vi.restoreAllMocks());
 
 describe("linked keys page with its real query hook", () => {
+  it("shows the removal fee before opening the wallet", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove from the exchange" }));
+    const review = within(screen.getByRole("group", { name: "Remove from the exchange" }));
+    expect(await review.findByText("0.000000000001 UNIT")).toBeInTheDocument();
+    expect(state.estimate).toHaveBeenCalledWith(state.main, state.proxy);
+    expect(state.remove).not.toHaveBeenCalled();
+    await userEvent.type(review.getByRole("textbox"), "REMOVE");
+    await userEvent.click(review.getByRole("button", { name: "Remove from the exchange" }));
+    expect(state.remove).toHaveBeenCalledWith(expect.objectContaining({ review: expect.objectContaining({ fee: "1", main: state.main, proxy: state.proxy }) }));
+  });
+  it("blocks removal during a fee lookup and a failed refresh, then lets the user retry", async () => {
+    let finish!: (quote: unknown) => void;
+    state.estimate.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove from the exchange" }));
+    const review = within(screen.getByRole("group", { name: "Remove from the exchange" }));
+    await userEvent.type(review.getByRole("textbox"), "REMOVE");
+    expect(review.getByText(R.feeLoading)).toBeInTheDocument();
+    expect(review.getByRole("button", { name: "Remove from the exchange" })).toBeDisabled();
+    await act(async () => { finish({ fee: "1", symbol: "UNIT", decimals: 12, tokenSource: "settings", quotedAt: Date.now() }); });
+    expect(await review.findByText("0.000000000001 UNIT")).toBeInTheDocument();
+    expect(review.getByText(R.feeSettings)).toBeInTheDocument();
+    expect(review.getByRole("button", { name: "Remove from the exchange" })).toBeEnabled();
+    state.estimate.mockRejectedValueOnce(new Error("offline"));
+    await userEvent.click(review.getByRole("button", { name: R.feeRefresh }));
+    expect(await review.findByText(R.feeFailed)).toBeInTheDocument();
+    expect(review.queryByText("0.000000000001 UNIT")).not.toBeInTheDocument();
+    await userEvent.type(review.getByRole("textbox"), "REMOVE");
+    expect(review.getByRole("button", { name: "Remove from the exchange" })).toBeDisabled();
+    await userEvent.click(review.getByRole("button", { name: R.feeRefresh }));
+    expect(await review.findByText("0.000000000001 UNIT")).toBeInTheDocument();
+    expect(review.getByRole("textbox")).toHaveValue("");
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+  it.each([REMOVAL_FEE_MAX_AGE_MS, -1])("expires the review when the clock moves by %i ms", async (change) => {
+    const now = Date.now(); vi.spyOn(Date, "now").mockReturnValue(now);
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove from the exchange" }));
+    const review = within(screen.getByRole("group", { name: "Remove from the exchange" }));
+    expect(await review.findByText("0.000000000001 UNIT")).toBeInTheDocument();
+    await userEvent.type(review.getByRole("textbox"), "REMOVE");
+    expect(review.getByRole("button", { name: "Remove from the exchange" })).toBeEnabled();
+    vi.mocked(Date.now).mockReturnValue(now + change);
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    expect(await review.findByText(R.feeExpired)).toBeInTheDocument();
+    expect(review.queryByText("0.000000000001 UNIT")).not.toBeInTheDocument();
+    expect(review.getByRole("button", { name: "Remove from the exchange" })).toBeDisabled();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+  it("requires a fresh review after the pre-sign check rejects a changed fee", async () => {
+    state.remove.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason: "removal_fee_review", message: R.feeChanged }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove from the exchange" }));
+    const review = within(screen.getByRole("group", { name: "Remove from the exchange" }));
+    expect(await review.findByText("0.000000000001 UNIT")).toBeInTheDocument();
+    await userEvent.type(review.getByRole("textbox"), "REMOVE");
+    await userEvent.click(review.getByRole("button", { name: "Remove from the exchange" }));
+    expect(await review.findByText(R.feeChanged)).toBeInTheDocument();
+    expect(review.queryByText("0.000000000001 UNIT")).not.toBeInTheDocument();
+    await userEvent.type(review.getByRole("textbox"), "REMOVE");
+    expect(review.getByRole("button", { name: "Remove from the exchange" })).toBeDisabled();
+    state.estimate.mockResolvedValueOnce({ fee: "2", symbol: "UNIT", decimals: 12, tokenSource: "node", quotedAt: Date.now() });
+    await userEvent.click(review.getByRole("button", { name: R.feeRefresh }));
+    expect(await review.findByText("0.000000000002 UNIT")).toBeInTheDocument();
+    expect(review.getByText(R.feeNode)).toBeInTheDocument();
+    expect(review.getByRole("textbox")).toHaveValue("");
+    expect(state.remove).toHaveBeenCalledTimes(1);
+  });
+  it("never shows an old wallet's late fee under the newly selected wallet", async () => {
+    let finish!: (quote: unknown) => void;
+    state.estimate.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const view = open();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove from the exchange" }));
+    expect(await screen.findByText(R.feeLoading)).toBeInTheDocument();
+    state.main = `0x${"44".repeat(32)}`; view.redraw();
+    await act(async () => { finish({ fee: "1", symbol: "UNIT", decimals: 12, quotedAt: Date.now() }); });
+    expect(screen.queryByRole("group", { name: "Remove from the exchange" })).not.toBeInTheDocument();
+    expect(screen.queryByText("0.000000000001 UNIT")).not.toBeInTheDocument();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+  it("does not ask the network for a fee when removing only a local copy", async () => {
+    state.local = [{ address: state.proxy }]; open();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove from this browser" }));
+    expect(screen.queryByText(R.feeLoading)).not.toBeInTheDocument();
+    expect(state.estimate).not.toHaveBeenCalled();
+  });
   it("reads chain access without a local key or any wallet action", async () => {
     open();
     expect(await screen.findByText(T.slots("1", "7"))).toBeInTheDocument();

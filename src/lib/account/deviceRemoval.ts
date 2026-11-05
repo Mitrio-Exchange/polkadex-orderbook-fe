@@ -2,6 +2,7 @@ import type { Signer } from "@polkadot/types/types";
 import { sameAccount, ss58 } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
+import type { RemovalFeeQuote } from "./removalFee";
 
 export const DEVICE_REMOVAL_EVENT = "venue-device-removal";
 export type RemovalReceipt = "finalized" | "failed" | "unknown";
@@ -29,7 +30,7 @@ export const withRemovalLock: Lock = async (key, action) => {
 export const createDeviceRemoval = (deps: {
   main: string; config: { genesisHash: string; venueId: number }; storage?: Storage; lock?: Lock;
   read: (proxy: string, request?: { hash: string; beforeBlock: string }) => Promise<DeviceLink>;
-  prepare: (proxy: string, wallet: RemovalWallet) => Promise<{ hash: string; send: () => Promise<RemovalReceipt> }>;
+  prepare: (proxy: string, wallet: RemovalWallet, review: RemovalFeeQuote) => Promise<{ hash: string; send: () => Promise<RemovalReceipt> }>;
 }) => {
   const key = `venue-device-removal:v1:${deps.config.genesisHash.toLowerCase()}:${deps.config.venueId}:${ss58(deps.main)}`;
   const storage = () => deps.storage ?? globalThis.localStorage;
@@ -78,23 +79,31 @@ export const createDeviceRemoval = (deps: {
   };
   return {
     read,
-    start: (proxy: string, wallet: RemovalWallet): Promise<RemovalAttempt> => lock(async () => {
-      if (read()) return fail(T.blocked);
-      if (!wallet?.signer || !sameAccount(wallet.address, deps.main)) return fail(T.wrongWallet);
-      ss58(proxy);
-      const before = await deps.read(proxy);
-      if (before.linked !== true || !height(before.block)) return fail(T.alreadyGone);
-      let prepared: Awaited<ReturnType<typeof deps.prepare>>;
-      try { prepared = await deps.prepare(proxy, wallet); } catch { return fail(T.notSent); }
-      if (!validHash(prepared.hash)) return fail(T.notSent);
-      const attempt = write({ version: 1, main: deps.main, proxy, hash: prepared.hash, createdAt: Date.now(),
-        beforeBlock: before.block, observedBlock: null, state: "pending" }, true);
-      let receipt: RemovalReceipt = "unknown";
-      try { receipt = await prepared.send(); } catch { /* Delivery remains unknown; the record stays pending. */ }
-      if (receipt === "failed") return write({ ...attempt, state: "failed" });
-      // Even a finalized receipt must be followed by a finalized absence read.
-      try { return await check(attempt.hash); } catch { return expected(attempt.hash); }
-    }),
+    start: (proxy: string, wallet: RemovalWallet, review: RemovalFeeQuote): Promise<RemovalAttempt> => {
+      // Capture what was reviewed before waiting for a lock or chain read.
+      const approved = review && { ...review };
+      const selected = wallet && { address: wallet.address, signer: wallet.signer };
+      return lock(async () => {
+        if (read()) return fail(T.blocked);
+        if (!selected?.signer || !sameAccount(selected.address, deps.main)) return fail(T.wrongWallet);
+        ss58(proxy);
+        const before = await deps.read(proxy);
+        if (before.linked !== true || !height(before.block)) return fail(T.alreadyGone);
+        let prepared: Awaited<ReturnType<typeof deps.prepare>>;
+        try { prepared = await deps.prepare(proxy, selected, approved); } catch (error) {
+          if (error instanceof VenueError && error.reason === "removal_fee_review") throw error;
+          return fail(T.notSent);
+        }
+        if (!validHash(prepared.hash)) return fail(T.notSent);
+        const attempt = write({ version: 1, main: deps.main, proxy, hash: prepared.hash, createdAt: Date.now(),
+          beforeBlock: before.block, observedBlock: null, state: "pending" }, true);
+        let receipt: RemovalReceipt = "unknown";
+        try { receipt = await prepared.send(); } catch { /* Delivery remains unknown; the record stays pending. */ }
+        if (receipt === "failed") return write({ ...attempt, state: "failed" });
+        // Even a finalized receipt must be followed by a finalized absence read.
+        try { return await check(attempt.hash); } catch { return expected(attempt.hash); }
+      });
+    },
     check: (hash: string) => lock(() => check(hash)),
     acknowledge: (hash: string) => lock(async () => {
       if (expected(hash).state === "pending") return fail(T.blocked);
