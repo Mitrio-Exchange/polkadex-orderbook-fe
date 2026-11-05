@@ -7,7 +7,7 @@ export const DEVICE_SETUP = {
   pair: "Trading pair",
   perOrder: "Most per trade",
   rolling: "Total trade limit",
-  rollingHelp: "All trade requests count, even ones that do not buy or sell anything.",
+  rollingHelp: "Trade requests that pass the rules count, even if nothing is bought or sold.",
   duration: "How long access lasts",
   window: "The total resets as old trade requests age out.",
   windowTime: (hours: string) => `Each trade request counts for about ${hours} hours.`,

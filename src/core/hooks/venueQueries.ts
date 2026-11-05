@@ -33,7 +33,7 @@ export const refreshFunds = (queryClient: QueryClient): Promise<void> =>
   queryClient.invalidateQueries({ predicate: ({ queryKey }) => AFTER_TRANSFER.has(String(queryKey[1])) });
 
 // The trading-account lists, after a key is added to or removed from the chain.
-const ACCOUNT_LISTS = new Set(["proxyAccounts", "proxyAccount", "extensionAccountFromBrowserAccount"]);
+const ACCOUNT_LISTS = new Set(["proxyAccounts", "proxyAccount", "extensionAccountFromBrowserAccount", "deviceAccess"]);
 
 export const refreshAccounts = (queryClient: QueryClient): Promise<void> =>
   queryClient.invalidateQueries({ predicate: ({ queryKey }) => ACCOUNT_LISTS.has(String(queryKey[1])) });

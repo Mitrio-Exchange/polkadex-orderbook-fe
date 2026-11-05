@@ -1,36 +1,9 @@
-/**
- * "Remove" is two operations with different blast radii, and they must never
- * share a button.
- *
- * FROM THIS DEVICE - `wallet.remove(address)`
- *   Deletes the key from this browser. The account stays registered on chain
- *   and keeps working in any other browser that holds the key. Recoverable here
- *   only from a backup file. Costs nothing, signs nothing.
- *
- * FROM THE EXCHANGE - the settlement pallet's `remove_proxy`
- *   An on-chain extrinsic. The account can no longer sign for the funding
- *   account ANYWHERE, in any browser, forever. Frees one of the three proxy
- *   slots, and the deposit held for it. Costs a transaction fee in the chain's
- *   native token.
- *
- * A user who clicks "Remove" meaning the first and gets the second has lost the
- * account everywhere, permanently, having been offered no reason to think that
- * was on the table. So the two are separately labelled, separately confirmed,
- * and the on-chain one names its consequence before it happens.
- *
- * THE SLOT LIMIT IS REAL AND IT IS THREE.
- * `ProxyLimit` in `primitives/polkadex/src/lib.rs` returns 3. Read from source
- * 2026-08-15 rather than assumed - the figure had been folklore until then. The
- * venue's runtime sets the settlement pallet's `MaxProxies` to 3 as well
- * (`runtime/src/lib.rs`, read 2026-10-19).
- *
- * Import-free.
- */
+// Local key deletion and chain access removal are separate actions. A chain
+// request takes effect after inclusion and engine catch-up; the key can later
+// be registered again. Slot capacity comes from that chain's runtime.
+import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
 
 export type RemovalKind = "device" | "chain";
-
-/** Trading accounts one funding account may have registered at once. */
-export const PROXY_LIMIT = 3;
 
 export type SlotState = {
   used: number;
@@ -39,14 +12,12 @@ export type SlotState = {
   full: boolean;
 };
 
-export const proxySlots = (registeredCount: number): SlotState => {
-  const used = Number.isFinite(registeredCount)
-    ? Math.max(0, Math.trunc(registeredCount))
-    : 0;
-  // Clamped: the chain is the authority, and a count above the limit means our
-  // view is stale rather than that the user has four slots.
-  const remaining = Math.max(0, PROXY_LIMIT - used);
-  return { used, total: PROXY_LIMIT, remaining, full: remaining === 0 };
+export const proxySlots = (used: number, total: number): SlotState => {
+  if (!Number.isSafeInteger(used) || used < 0 || !Number.isSafeInteger(total) || total < 0) {
+    throw new Error("Key counts and the runtime slot limit must be known.");
+  }
+  const remaining = Math.max(0, total - used);
+  return { used, total, remaining, full: remaining === 0 };
 };
 
 /**
@@ -58,7 +29,7 @@ export const proxySlots = (registeredCount: number): SlotState => {
  */
 export const slotLimitMessage = (slots: SlotState): string | null =>
   slots.full
-    ? `You have ${slots.used} of ${slots.total} trading accounts, which is the limit. Remove one from the exchange to free a slot.`
+    ? T.full
     : null;
 
 export type RemovalDescription = {
@@ -80,7 +51,7 @@ export const describeRemoval = (
       label: "Remove from this browser",
       consequence: hasBackup
         ? "The key is deleted here. The account keeps working in other browsers, and you can restore it here from your backup file."
-        : "The key is deleted here and there is no backup. You will not be able to trade or cancel orders from this account in this browser again. It keeps working in any other browser that holds the key.",
+        : T.removeLocal,
       // Honest rather than reassuring: without a backup this is not recoverable
       // from here, and saying otherwise is the expensive kind of wrong.
       recoverable: hasBackup,
@@ -90,8 +61,7 @@ export const describeRemoval = (
 
   return {
     label: "Remove from the exchange",
-    consequence:
-      "This account can no longer sign orders for your funding account, in any browser, permanently. It frees one of your three trading-account slots. Costs a network fee in PDEX.",
+    consequence: T.removeChain,
     recoverable: false,
     onChain: true,
   };

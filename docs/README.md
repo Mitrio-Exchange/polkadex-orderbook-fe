@@ -10,6 +10,7 @@ working on.
 | [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) | The next frontend increment after PR2: reviewed device permissions, uncertain results, compatibility, validation and remaining work |
 | [UX-IMPLEMENTATION-04.md](UX-IMPLEMENTATION-04.md) | Durable trade recovery, shared tab locks, bounded history matching, and remaining receipt and IPFS work |
 | [UX-IMPLEMENTATION-05.md](UX-IMPLEMENTATION-05.md) | Static IPFS build, portable routes, origin isolation, package checks and remaining qualification |
+| [UX-IMPLEMENTATION-06.md](UX-IMPLEMENTATION-06.md) | Installed device permissions, runtime key slots, failed-read recovery, backend limits and the next management work |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |
 | [INDEXER.md](INDEXER.md) | The contract for the SubQuery indexer the app reads: entities, queries, how to stand up the testnet one |

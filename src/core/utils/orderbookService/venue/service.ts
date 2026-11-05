@@ -39,6 +39,7 @@ import {
 import type { Asset, Balance, Market, Order, OrderSide, OrderType, PublicTrade, Ticker, Trade, Transaction } from "../types";
 import { chainConnection, chainReader, type ChainCalls, type ChainReader, type Extrinsic } from "./chain";
 import { createDeviceRegistration } from "./deviceRegistration";
+import { readDeviceAccess } from "./deviceAccess";
 import { toDeposit, toPendingWithdrawal, toWithdrawal } from "./funds";
 import {
   currentOrder,
@@ -652,6 +653,7 @@ export const createVenueService = (deps: {
     // The settlement pallet's calls, for the funding wallet to sign, and the chain's one connection.
     calls,
     deviceSetup: createDeviceRegistration({ config, api: () => chainConnection(config.rpcUrl), rest, calls }),
+    deviceAccess: (main: string) => readDeviceAccess(chainConnection(config.rpcUrl), config, main),
     connection: () => chainConnection(config.rpcUrl),
     // An asset of the loaded catalogue, for what must answer at once (a fee quote's call).
     loadedAsset: (id: string) => loaded?.assets.find((a) => a.id === id),
