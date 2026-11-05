@@ -77,6 +77,8 @@ export const SIMPLE_TRADE = {
   failedSell: "That did not work. Nothing was sold.",
   nowHave: (amount: string, coin: string) => `You now have ${amount} ${coin}.`,
   unknownResult: "We could not see what happened. Check your history before you try again.",
+  viewHistory: "View history",
+  checkHistory: "Check both orders and trades. A missing row does not prove the trade failed.",
   unlockPurpose: "place this order",
 
   // Why it did not work, in plain words. Never the venue's own sentence (docs/UX.md 2.2).

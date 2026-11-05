@@ -7,6 +7,7 @@ working on.
 |---|---|
 | [PRODUCT.md](PRODUCT.md) | What we are building and for whom: the three objectives, the principles every screen is tested against, the Binance parity matrix, decisions for the CEO |
 | [UX.md](UX.md) | How it looks, moves and talks: navigation, the Simple and Advanced views, every flow and state, motion, components, the plain-language word list |
+| [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) | The next frontend increment after PR2: reviewed device permissions, uncertain results, compatibility, validation and remaining work |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |
 | [INDEXER.md](INDEXER.md) | The contract for the SubQuery indexer the app reads: entities, queries, how to stand up the testnet one |
 | [ROADMAP.md](ROADMAP.md) | The order of work, what is done, asks to the venue team, open questions |

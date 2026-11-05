@@ -9,6 +9,10 @@ user, the treasury sponsors setup, fees can be paid in the deposited asset, and
 the venue publishes exit proofs. Those answers remove most of the waiting and
 most of the wallet confirmations the v2 brief had to design around.
 
+Implementation status: [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) describes
+the reviewed device setup and uncertain-trade handling now implemented locally.
+Other flows below remain product requirements unless that note says otherwise.
+
 ---
 
 ## 1. Navigation
@@ -95,7 +99,8 @@ Results, one sentence each:
 | Part filled | "You bought 9.1 PDEX for 74.10 USDT. The price moved, so we stopped. The rest of your USDT is still yours." |
 | Nothing filled | "Nothing was bought. The price moved more than 1%. Your USDT is still yours." Button: **Try again**. |
 | Refused before sending | Shown at the amount field, never as a result: "You can spend up to 120 USDT." |
-| Error | "That did not work. Nothing was bought." plus what to do. |
+| Definite refusal | "That did not work. Nothing was bought." plus the named reason in plain language. |
+| Lost reply or unknown outcome | "We could not see what happened. Check your history before you try again." **View history** opens order history. Do not show **Try again** as the next action. A missing history row is not proof of failure. |
 
 If the book cannot fill the whole amount inside the guard, the review says so
 before the button: "Right now you can buy about 62 USDT worth at a fair price."
@@ -211,11 +216,16 @@ other browsers and explains why.
 
 ### 3.6 Device limits (decision D7)
 
-Each device's trading key is added with limits the user never has to set: USDT
-markets only (the venue counts the daily total in each market's quote coin, so
-one quote coin keeps the number meaningful), up to 1,000 USDT an order, 5,000
-USDT in any rolling 7,200 blocks (about a day), ending after about 90 days of
-blocks and renewed with the next deposit. The key can never send funds out.
+The new-device flow proposes one listed market and editable limits of 1,000
+quote tokens per order and 5,000 quote tokens over the runtime's `DailyWindow`.
+Display the actual quote token, never assume USDT or dollar value. Access ends
+after 90 of those runtime windows. Read the window from finalized metadata;
+show clock time only as an estimate using the runtime's expected block time.
+The review names the selected market, both limits, the expiry and who pays.
+No wallet request happens until the user confirms that review. The key cannot
+send funds out of the exchange, but trades can lose money.
+
+The following room-left, raise-limit and renewal screens remain planned:
 
 | Moment | What the user sees |
 |---|---|
@@ -224,9 +234,21 @@ blocks and renewed with the next deposit. The key can never send funds out.
 | A week before the end | A card: "This device stops trading on 3 March. Confirm once to keep it." Batched into the next deposit when there is one. |
 | After the end | The new-device screen (3.4), never an error |
 
-Sponsored registration currently adds the key with no limits (`sponsor.ts`,
-`scope: null`). Until the venue accepts a scope there, the first confirmation
-the user gives after setup also sets the limits.
+Both sponsored registration and direct `addProxy` now receive the reviewed
+scope. Never create an unrestricted key and promise to limit it later. The
+API still permits null scopes for legacy callers; the reviewed setup does not.
+
+Offer sponsorship only when configured and the wallet meets at least one
+on-chain sponsor minimum. Sponsorship is optional. Direct wallet setup shows
+its network fee estimate and held funds before approval. Sponsor failure never
+silently switches to paid setup. A sponsor's HTTP response is pending until
+finalized `ProxyOwner` contains the expected owner and exact scope.
+
+Keep the candidate key in the existing local key store before sending. Save
+only public setup details for status checks after reopening the same origin.
+Unknown setup outcomes offer a read-only check, not another registration.
+Show **Device access is set up** only after confirmation. This does not claim
+that the gateway has caught up or that funds are ready for trading.
 
 ## 4. Screen changes and motion
 
