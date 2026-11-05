@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { TypeRegistry } from "@polkadot/types/create";
-import { readDeviceAccess } from "./deviceAccess";
+import { readDeviceAccess, readDeviceLink } from "./deviceAccess";
 
 const main = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
 const proxy = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
@@ -59,6 +59,16 @@ describe("public device access from one finalized chain state", () => {
     api.genesisHash.toHex = () => `0x${"66".repeat(32)}`;
     await expect(read()).rejects.toThrow();
     expect(api.at).not.toHaveBeenCalled();
+  });
+  it("confirms removal only when both finalized storage entries agree", async () => {
+    const { api, pallet } = fixture();
+    expect(await readDeviceLink(api as never, config, main, proxy)).toEqual({ linked: true, block: "1000" });
+    pallet.accounts.mockResolvedValue(registry.createType("Option<DeviceAccount>", { proxies: [], registeredAt: 2 }));
+    await expect(readDeviceLink(api as never, config, main, proxy)).rejects.toThrow();
+    pallet.proxyOwner.mockResolvedValue(record(null));
+    expect(await readDeviceLink(api as never, config, main, proxy)).toEqual({ linked: false, block: "1000" });
+    pallet.accounts.mockResolvedValue(registry.createType("Option<DeviceAccount>", { proxies: [proxy], registeredAt: 2 }));
+    await expect(readDeviceLink(api as never, config, main, proxy)).rejects.toThrow();
   });
   it.each([null, { main: proxy, scope, deposit: 5 }])("rejects missing or mismatched ownership: %j", async (value) => {
     const { pallet, read } = fixture();

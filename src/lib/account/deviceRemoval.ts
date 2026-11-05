@@ -1,0 +1,106 @@
+import type { Signer } from "@polkadot/types/types";
+import { sameAccount, ss58 } from "@/venue/codec";
+import { VenueError } from "@/venue/errors";
+import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
+
+export const DEVICE_REMOVAL_EVENT = "venue-device-removal";
+export type RemovalReceipt = "finalized" | "failed" | "unknown";
+export type RemovalWallet = { address: string; signer?: Signer };
+export type DeviceLink = { linked: boolean; block: string; receipt?: "success" | "failed" | null };
+export type RemovalAttempt = {
+  version: 1; main: string; proxy: string; hash: string; createdAt: number;
+  beforeBlock: string; observedBlock: string | null; state: "pending" | "confirmed" | "failed" | "linked";
+};
+type Lock = <R>(key: string, action: () => Promise<R>) => Promise<R>;
+const fail = (message: string): never => { throw new VenueError({ kind: "invalid", message }); };
+const height = (s: unknown): s is string => typeof s === "string" && /^(0|[1-9][0-9]*)$/.test(s) && BigInt(s) < 2n ** 64n;
+const validHash = (s: unknown): s is string => typeof s === "string" && /^0x[0-9a-f]{64}$/i.test(s);
+
+export const withRemovalLock: Lock = async (key, action) => {
+  if (!globalThis.navigator?.locks) return fail(T.noLocks);
+  return navigator.locks.request(key, { mode: "exclusive", ifAvailable: true }, async (lock) => {
+    if (!lock) return fail(T.otherTab);
+    return action();
+  });
+};
+
+// One outstanding removal per wallet on this chain and venue. Only public
+// identifiers are persisted; neither signing material nor an automatic retry.
+export const createDeviceRemoval = (deps: {
+  main: string; config: { genesisHash: string; venueId: number }; storage?: Storage; lock?: Lock;
+  read: (proxy: string, request?: { hash: string; beforeBlock: string }) => Promise<DeviceLink>;
+  prepare: (proxy: string, wallet: RemovalWallet) => Promise<{ hash: string; send: () => Promise<RemovalReceipt> }>;
+}) => {
+  const key = `venue-device-removal:v1:${deps.config.genesisHash.toLowerCase()}:${deps.config.venueId}:${ss58(deps.main)}`;
+  const storage = () => deps.storage ?? globalThis.localStorage;
+  const lock = <R>(action: () => Promise<R>) => (deps.lock ?? withRemovalLock)(key, action);
+  const notify = () => { if (typeof window !== "undefined") window.dispatchEvent(new Event(DEVICE_REMOVAL_EVENT)); };
+  const read = (): RemovalAttempt | null => {
+    try {
+      const text = storage().getItem(key);
+      if (text === null) return null;
+      const a = JSON.parse(text) as RemovalAttempt;
+      if (a.version !== 1 || !sameAccount(a.main, deps.main) || !ss58(a.proxy) || !validHash(a.hash) ||
+        !Number.isSafeInteger(a.createdAt) || a.createdAt < 0 || !height(a.beforeBlock) ||
+        !["pending", "confirmed", "failed", "linked"].includes(a.state) ||
+        (["confirmed", "linked"].includes(a.state) ? !height(a.observedBlock) || BigInt(a.observedBlock) <= BigInt(a.beforeBlock) : a.observedBlock !== null)) {
+        return fail(T.readFailed);
+      }
+      return { version: 1, main: a.main, proxy: a.proxy, hash: a.hash, createdAt: a.createdAt,
+        beforeBlock: a.beforeBlock, observedBlock: a.observedBlock, state: a.state };
+    } catch { return fail(T.readFailed); }
+  };
+  const write = (attempt: RemovalAttempt, beforeSend = false): RemovalAttempt => {
+    try {
+      const encoded = JSON.stringify(attempt);
+      storage().setItem(key, encoded);
+      if (storage().getItem(key) !== encoded) return fail(T.storage);
+    } catch { return fail(beforeSend ? T.storage : T.storageAfter); }
+    notify();
+    return attempt;
+  };
+  const expected = (hash: string) => {
+    const a = read();
+    if (!a || a.hash !== hash) return fail(T.blocked);
+    return a;
+  };
+  const check = async (hash: string): Promise<RemovalAttempt> => {
+    const attempt = expected(hash);
+    if (attempt.state !== "pending") return attempt;
+    const observation = await deps.read(attempt.proxy, { hash: attempt.hash, beforeBlock: attempt.beforeBlock });
+    if (!height(observation.block) || BigInt(observation.block) < BigInt(attempt.beforeBlock)) return fail(T.stale);
+    if (observation.receipt === "failed") return write({ ...attempt, state: "failed" });
+    if (observation.receipt !== "success") return attempt;
+    if (typeof observation.linked !== "boolean" || BigInt(observation.block) <= BigInt(attempt.beforeBlock)) return fail(T.stale);
+    // Ensure another local operation has not replaced the record during the read.
+    expected(hash);
+    return write({ ...attempt, state: observation.linked ? "linked" : "confirmed", observedBlock: observation.block });
+  };
+  return {
+    read,
+    start: (proxy: string, wallet: RemovalWallet): Promise<RemovalAttempt> => lock(async () => {
+      if (read()) return fail(T.blocked);
+      if (!wallet?.signer || !sameAccount(wallet.address, deps.main)) return fail(T.wrongWallet);
+      ss58(proxy);
+      const before = await deps.read(proxy);
+      if (before.linked !== true || !height(before.block)) return fail(T.alreadyGone);
+      let prepared: Awaited<ReturnType<typeof deps.prepare>>;
+      try { prepared = await deps.prepare(proxy, wallet); } catch { return fail(T.notSent); }
+      if (!validHash(prepared.hash)) return fail(T.notSent);
+      const attempt = write({ version: 1, main: deps.main, proxy, hash: prepared.hash, createdAt: Date.now(),
+        beforeBlock: before.block, observedBlock: null, state: "pending" }, true);
+      let receipt: RemovalReceipt = "unknown";
+      try { receipt = await prepared.send(); } catch { /* Delivery remains unknown; the record stays pending. */ }
+      if (receipt === "failed") return write({ ...attempt, state: "failed" });
+      // Even a finalized receipt must be followed by a finalized absence read.
+      try { return await check(attempt.hash); } catch { return expected(attempt.hash); }
+    }),
+    check: (hash: string) => lock(() => check(hash)),
+    acknowledge: (hash: string) => lock(async () => {
+      if (expected(hash).state === "pending") return fail(T.blocked);
+      try { storage().removeItem(key); if (storage().getItem(key) !== null) return fail(T.storageAfter); }
+      catch { return fail(T.storageAfter); }
+      notify();
+    }),
+  };
+};

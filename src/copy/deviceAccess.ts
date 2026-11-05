@@ -1,3 +1,5 @@
+import { DEVICE_REMOVAL } from "./deviceRemoval";
+
 export const DEVICE_ACCESS = {
   intro: "See what each key can do. Keep a backup of keys stored here.",
   loading: "Please wait while we read your linked keys from the chain...",
@@ -37,6 +39,6 @@ export const DEVICE_ACCESS = {
   details: "Network details",
   rawPerOrder: "Exact per-trade cap in small units",
   rawRolling: "Exact total cap in small units",
-  removeChain: "This asks the chain to remove this key's access in every browser. This also deletes the key here and any linked cloud backup. It opens a key slot once done. Your wallet shows the network fee.",
+  removeChain: DEVICE_REMOVAL.confirm,
   removeLocal: "The key is deleted here. You need a backup to restore it here. Other browsers that hold the key keep it.",
 } as const;

@@ -75,14 +75,13 @@ export type ExportOutcome = { ok: true } | { ok: false; message: string };
 /**
  * Turn an export failure into something a person can act on.
  *
- * The provider's `onExportTradeAccount` wraps its whole body in
+ * The provider's `onExportTradeAccount` once wrapped its whole body in
  * `catch (error) { console.log("error", error) }`. A wrong password therefore
- * produces no file, no message and no clue - the user clicks Export and nothing
+ * produced no file, no message and no clue - the user clicked Export and nothing
  * whatsoever happens, which reads as a broken button rather than a rejected
  * password.
  *
- * Same shape as the toast crash in the handover: the one path whose job is to
- * hand something over destroys the explanation of why it did not.
+ * The current page uses downloadBackup.ts, which propagates these errors.
  */
 export const describeExportError = (error: unknown): string => {
   const raw =

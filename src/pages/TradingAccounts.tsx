@@ -9,7 +9,7 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Button, Input, Field } from "@/ui";
 import { trunc } from "@/lib/format";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
-import { canExport, describeExportError } from "@/lib/account/backup";
+import { canExport } from "@/lib/account/backup";
 import {
   alreadyImported,
   describeImportError,
@@ -31,6 +31,11 @@ import { sameAccount } from "@/venue/codec";
 import { DevicePermissions } from "@/components/account/DevicePermissions";
 import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
 import { deviceAmountText } from "@/lib/account/deviceScope";
+import { useDeviceRemovalRecovery } from "@orderbook/core/hooks/useDeviceRemovalRecovery";
+import { DeviceRemovalStatus } from "@/components/account/DeviceRemovalStatus";
+import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
+import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
+import { backupPasswordIssue } from "@/lib/account/downloadBackup";
 
 /**
  * Trading accounts: what exists, what can sign here, and how to get a key out.
@@ -64,16 +69,21 @@ export function TradingAccounts() {
 function AccountList() {
   const { selectedAddresses: { mainAddress } } = useProfile();
   const access = useDeviceAccess(mainAddress);
+  const recovery = useDeviceRemovalRecovery(mainAddress);
+  const chainBlocked = recovery.loading || recovery.failed || !!recovery.attempt || recovery.busy;
+  const removalStatus = <DeviceRemovalStatus recovery={recovery} />;
   // A failed refresh must not leave cached permissions looking current.
   if (access.isError) return <div className="flex flex-col gap-3">
+    {removalStatus}
     <Card className="p-4 flex flex-col gap-3">
       <p role="alert">{T.failed}</p>
       <Button onClick={() => access.refetch()} disabled={access.isFetching}>{T.retry}</Button>
     </Card>
-    <LoadedAccounts key={mainAddress} snapshot={null} />
+    <LoadedAccounts key={mainAddress} snapshot={null} chainBlocked={chainBlocked} />
   </div>;
-  if (!access.data) return <p role="status">{T.loading}</p>;
+  if (!access.data) return <>{removalStatus}<p role="status">{T.loading}</p></>;
   return <div className="flex flex-col gap-3">
+    {removalStatus}
     <div className="text-xs text-muted flex flex-col gap-2">
       <p>{T.checked(deviceAmountText(access.data.block, 0))}</p>
       <p>{T.source}</p><p>{T.lag}</p>
@@ -81,7 +91,7 @@ function AccountList() {
         {access.isFetching ? T.checking : T.refresh}
       </Button>
     </div>
-    <LoadedAccounts key={mainAddress} snapshot={access.data} />
+    <LoadedAccounts key={mainAddress} snapshot={access.data} chainBlocked={chainBlocked} />
   </div>;
 }
 
@@ -89,12 +99,12 @@ const matches = (a: string, b: string | undefined) => {
   try { return !!b && sameAccount(a, b); } catch { return false; }
 };
 
-function LoadedAccounts({ snapshot }: { snapshot: DeviceAccessSnapshot | null }) {
+function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnapshot | null; chainBlocked: boolean }) {
   const { wallet } = useUserAccounts();
   const { assets } = useOrderbookService();
   const { onToogleConnectExtension } = useSettingsProvider();
   const {
-    selectedAddresses: { tradeAddress },
+    selectedAddresses: { tradeAddress, mainAddress },
   } = useProfile();
   const {
     localTradingAccounts,
@@ -105,13 +115,13 @@ function LoadedAccounts({ snapshot }: { snapshot: DeviceAccessSnapshot | null })
     selectedWallet,
   } = useConnectWalletProvider() as {
     localTradingAccounts?: { address?: string; meta?: { name?: string } }[];
-    onExportTradeAccount?: (v: { account: unknown; password: string }) => void;
+    onExportTradeAccount?: (v: { account: unknown; password: string; backupPassword: string }) => void;
     onImportFromFile?: (v: { file: unknown; password: string }) => Promise<void>;
     onRemoveTradingAccountFromDevice?: (address: string) => Promise<void>;
     onRemoveTradingAccountFromChain?: (v: {
       proxy: string;
       selectedWallet?: unknown;
-    }) => Promise<void>;
+    }) => Promise<RemovalAttempt>;
     selectedWallet?: unknown;
   };
 
@@ -127,32 +137,32 @@ function LoadedAccounts({ snapshot }: { snapshot: DeviceAccessSnapshot | null })
 
   const slots = snapshot && proxySlots(snapshot.devices.length, snapshot.maxProxies);
   const [removing, setRemoving] = useState<{ address: string; kind: RemovalKind } | null>(null);
+  const [sending, setSending] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
   const [password, setPassword] = useState("");
+  const [backupPassword, setBackupPassword] = useState("");
+  const [backupConfirm, setBackupConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const doExport = (address: string) => {
     setError(null);
+    const issue = backupPasswordIssue(backupPassword, backupConfirm);
+    if (issue) { setError(issue); return; }
     const pair = pairOrUndefined(wallet, address);
     if (!pair) {
       setError("The key for this account is not in this browser.");
       return;
     }
+    if (!onExportTradeAccount) { setError(R.backupUnavailable); return; }
     try {
-      /*
-        The provider's own export wraps its body in
-        `catch (error) { console.log("error", error) }`, so a wrong password
-        produces no file, no message and no clue - a button that appears broken
-        rather than a password that was rejected. Unlocking here first means the
-        failure surfaces where it can be shown.
-      */
-      if (pair.isLocked) pair.unlock(password);
-      onExportTradeAccount?.({ account: pair, password });
+      onExportTradeAccount({ account: pair, password, backupPassword });
       setExporting(null);
       setPassword("");
-      toast.success("Backup file downloaded");
-    } catch (e) {
-      setError(describeExportError(e));
+      setBackupPassword("");
+      setBackupConfirm("");
+      toast.success(R.backupStarted);
+    } catch {
+      setError(R.backupFailed);
     }
   };
 
@@ -205,6 +215,8 @@ function LoadedAccounts({ snapshot }: { snapshot: DeviceAccessSnapshot | null })
                   onClick={() => {
                     setExporting(exporting === e.address ? null : e.address);
                     setPassword("");
+                    setBackupPassword("");
+                    setBackupConfirm("");
                     setError(null);
                   }}
                 >
@@ -234,6 +246,8 @@ function LoadedAccounts({ snapshot }: { snapshot: DeviceAccessSnapshot | null })
               {installed && <Button
                 size="sm"
                 variant="ghost"
+                disabled={chainBlocked || sending}
+                title={chainBlocked ? R.blocked : undefined}
                 onClick={() =>
                   setRemoving(
                     removing?.address === e.address && removing.kind === "chain"
@@ -249,19 +263,23 @@ function LoadedAccounts({ snapshot }: { snapshot: DeviceAccessSnapshot | null })
             {removing?.address === e.address && (removing.kind === "device" || installed) && (
               <RemovalConfirm
                 kind={removing.kind}
+                main={mainAddress}
+                proxy={e.address}
+                blocked={removing.kind === "chain" && chainBlocked}
                 endsSession={isSelected}
                 onCancel={() => setRemoving(null)}
                 onConfirm={async () => {
+                  setSending(true);
                   try {
                     if (removing.kind === "device") {
                       await onRemoveTradingAccountFromDevice?.(e.address);
                       toast.success("Removed from this browser");
                     } else {
-                      await onRemoveTradingAccountFromChain?.({
+                      if (!onRemoveTradingAccountFromChain) throw new Error(R.wrongWallet);
+                      await onRemoveTradingAccountFromChain({
                         proxy: e.address,
                         selectedWallet,
                       });
-                      toast.success("Removed from the exchange");
                     }
                     setRemoving(null);
                   } catch (err) {
@@ -270,7 +288,7 @@ function LoadedAccounts({ snapshot }: { snapshot: DeviceAccessSnapshot | null })
                     toast.error("Could not remove", {
                       description: err instanceof Error ? err.message : undefined,
                     });
-                  }
+                  } finally { setSending(false); }
                 }}
               />
             )}
@@ -278,21 +296,25 @@ function LoadedAccounts({ snapshot }: { snapshot: DeviceAccessSnapshot | null })
             {exporting === e.address && (
               <div className="flex flex-col gap-2 border-t border-border pt-3">
                 <p className="text-xs text-muted">
-                  {/* States what the file is and what it is not, because a
-                      downloaded key file is exactly the thing a user should be
-                      careful with. */}
-                  The file is encrypted with this account's password. Anyone who has
-                  both the file and the password can place and cancel orders from
-                  this account. They cannot withdraw your funds.
+                  {R.backupHelp} {R.backupRisk}
                 </p>
-                <Field label="Trading account password">
+                <Field label={R.unlockPassword}>
                   <Input
                     type="password"
                     autoFocus
                     value={password}
                     onChange={(ev) => setPassword(ev.target.value)}
-                    placeholder="Leave blank if you did not set one"
+                    placeholder={R.unlockHelp}
                   />
+                </Field>
+                <Field label={R.backupPassword}>
+                  <Input type="password" autoComplete="new-password" value={backupPassword}
+                    onChange={(ev) => setBackupPassword(ev.target.value)} />
+                </Field>
+                <p className="text-xs text-muted">{R.backupPasswordHelp}</p>
+                <Field label={R.backupConfirm}>
+                  <Input type="password" autoComplete="new-password" value={backupConfirm}
+                    onChange={(ev) => setBackupConfirm(ev.target.value)} />
                 </Field>
                 {error && (
                   <p role="alert" className="text-xs text-down">
@@ -465,11 +487,17 @@ function ImportBackup({
  */
 function RemovalConfirm({
   kind,
+  main,
+  proxy,
+  blocked,
   endsSession,
   onCancel,
   onConfirm,
 }: {
   kind: RemovalKind;
+  main: string;
+  proxy: string;
+  blocked: boolean;
   endsSession: boolean;
   onCancel: () => void;
   onConfirm: () => void | Promise<void>;
@@ -479,14 +507,19 @@ function RemovalConfirm({
   // irreversible on the strength of a guess.
   const d = describeRemoval(kind, { hasBackup: false });
   const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
   const needsWord = needsTypedConfirmation(d);
   const ready = !needsWord || typed.trim().toUpperCase() === "REMOVE";
 
   return (
-    <div className="flex flex-col gap-2 border-t border-border pt-3">
+    <div role="group" aria-label={d.label} className="flex flex-col gap-2 border-t border-border pt-3">
       <div className="text-sm font-semibold">{d.label}</div>
       <p className="text-xs text-muted">{d.consequence}</p>
-      {endsSession && (
+      {kind === "chain" && <>
+        <p className="text-xs text-muted">{R.orders}</p>
+        <dl className="text-xs break-all"><dt>{R.owner}</dt><dd>{main}</dd><dt>{R.target}</dt><dd>{proxy}</dd></dl>
+      </>}
+      {endsSession && kind === "device" && (
         <p className="text-xs text-muted">
           {/* Otherwise they remove an account, get logged out, and assume
               something broke. */}
@@ -500,11 +533,14 @@ function RemovalConfirm({
         </Field>
       )}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancel}>
+        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
           Not now
         </Button>
-        <Button variant="danger" size="sm" disabled={!ready} onClick={onConfirm}>
-          {d.label}
+        <Button variant="danger" size="sm" disabled={!ready || busy || blocked} onClick={async () => {
+          setBusy(true);
+          try { await onConfirm(); } finally { setBusy(false); }
+        }}>
+          {busy ? R.busy : d.label}
         </Button>
       </div>
     </div>

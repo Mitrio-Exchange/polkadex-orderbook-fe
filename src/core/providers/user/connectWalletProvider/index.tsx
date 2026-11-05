@@ -6,7 +6,6 @@ import {
   useUserAccounts,
 } from "@aksumite/react-providers";
 import { KeyringPair$Json, KeyringPair } from "@polkadot/keyring/types";
-import FileSaver from "file-saver";
 import { ExtensionsArray } from "@polkadot-cloud/assets/extensions";
 import {
   PropsWithChildren,
@@ -26,7 +25,7 @@ import { localStorageOrDefault } from "@aksumite/utils";
 import { enabledFeatures } from "@orderbook/core/helpers";
 
 import { POLKADEX_ASSET } from "../../../constants";
-import { transformAddress, useProfile } from "../../user/profile";
+import { useProfile } from "../../user/profile";
 import {
   AddProxyAccountArgs,
   ImportFromFile,
@@ -49,6 +48,9 @@ import {
 import { useSettingsProvider } from "../../public/settings";
 import { pairOrUndefined } from "../../../helpers/keyringPair";
 import { venueService } from "../../../utils/orderbookService/venue/service";
+import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
+import { DEVICE_REMOVAL } from "@/copy/deviceRemoval";
+import { downloadKeyBackup } from "@/lib/account/downloadBackup";
 const { googleDriveStore } = enabledFeatures;
 
 // Mirrors react-query's status union. v5 renamed the in-flight state from
@@ -59,6 +61,7 @@ export { useConnectWalletProvider } from "./useConnectWallet";
 export type ExportTradeAccountProps = {
   account: KeyringPair;
   password?: string;
+  backupPassword: string;
 };
 
 export enum TradeAccountType {
@@ -97,7 +100,7 @@ type ConnectWalletState = {
   onRemoveTradingAccountFromDevice: (value: string) => Promise<void>;
   onRemoveTradingAccountFromChain: (
     value: RemoveProxyAccountArgs
-  ) => Promise<void>;
+  ) => Promise<RemovalAttempt>;
 
   onImportFromGoogle: (value: ImportFromGoogleAccount) => Promise<void>;
   importFromGoogleLoading: UseMutationResult["isPending"];
@@ -299,25 +302,7 @@ export const ConnectWalletProvider = ({
     onHandleAlert("Trading account removed from device");
   };
 
-  const onExportTradeAccount = ({
-    account: tradeAccount,
-    password,
-  }: ExportTradeAccountProps) => {
-    try {
-      tradeAccount.isLocked && tradeAccount.unlock(password);
-      const blob = new Blob([JSON.stringify(tradeAccount.toJson(password))], {
-        type: "text/plain;charset=utf-8",
-      });
-      FileSaver.saveAs(
-        blob,
-        `${tradeAccount?.meta?.name}-${transformAddress(
-          tradeAccount?.address
-        )}.json`
-      );
-    } catch (error) {
-      console.log("error", error);
-    }
-  };
+  const onExportTradeAccount = downloadKeyBackup;
 
   const extensionAccountPresent = useMemo(
     () => !!Object.keys(selectedWallet ?? {})?.length,
@@ -451,12 +436,7 @@ export const ConnectWalletProvider = ({
     error: removingError,
     mutateAsync: onRemoveTradingAccountFromChain,
     status: removingStatus,
-  } = useRemoveProxyAccount({
-    onError: (e: Error) => onHandleError(e.message),
-    onSuccess: (msg) => msg && onHandleAlert(msg),
-    onRemoveGoogleDrive,
-    googleDriveAccounts,
-  });
+  } = useRemoveProxyAccount();
 
   const handleConnectGoogleDrive = useCallback(async () => {
     await onConnectGoogleDrive();
@@ -575,7 +555,7 @@ export const Context = createContext<ConnectWalletState>({
   onImportFromMnemonic: async () => {},
   onRegisterTradeAccount: async () => {},
   onRemoveTradingAccountFromDevice: async () => {},
-  onRemoveTradingAccountFromChain: async () => {},
+  onRemoveTradingAccountFromChain: async () => { throw new Error(DEVICE_REMOVAL.wrongWallet); },
   onExportTradeAccount: () => {},
   onSetTempTrading: () => {},
   onResetTempMnemonic: () => {},

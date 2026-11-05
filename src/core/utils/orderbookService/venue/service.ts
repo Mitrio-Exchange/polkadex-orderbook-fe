@@ -39,7 +39,9 @@ import {
 import type { Asset, Balance, Market, Order, OrderSide, OrderType, PublicTrade, Ticker, Trade, Transaction } from "../types";
 import { chainConnection, chainReader, type ChainCalls, type ChainReader, type Extrinsic } from "./chain";
 import { createDeviceRegistration } from "./deviceRegistration";
-import { readDeviceAccess } from "./deviceAccess";
+import { readDeviceAccess, readDeviceLink } from "./deviceAccess";
+import { createDeviceRemoval } from "@/lib/account/deviceRemoval";
+import { sendRemoval } from "./removalSubmission";
 import { toDeposit, toPendingWithdrawal, toWithdrawal } from "./funds";
 import {
   currentOrder,
@@ -654,6 +656,15 @@ export const createVenueService = (deps: {
     calls,
     deviceSetup: createDeviceRegistration({ config, api: () => chainConnection(config.rpcUrl), rest, calls }),
     deviceAccess: (main: string) => readDeviceAccess(chainConnection(config.rpcUrl), config, main),
+    deviceRemoval: (main: string) => createDeviceRemoval({
+      config, main,
+      read: (proxy, request) => readDeviceLink(chainConnection(config.rpcUrl), config, main, proxy, request),
+      prepare: async (proxy, wallet) => {
+        const call = await calls.removeProxy(proxy);
+        const signed = await call.signAsync(wallet.address, { signer: wallet.signer });
+        return { hash: signed.hash.toHex(), send: () => sendRemoval(signed) };
+      },
+    }),
     connection: () => chainConnection(config.rpcUrl),
     // An asset of the loaded catalogue, for what must answer at once (a fee quote's call).
     loadedAsset: (id: string) => loaded?.assets.find((a) => a.id === id),
