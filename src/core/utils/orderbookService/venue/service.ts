@@ -41,6 +41,7 @@ import { chainConnection, chainReader, type ChainCalls, type ChainReader, type E
 import { createDeviceRegistration } from "./deviceRegistration";
 import { readDeviceAccess, readDeviceLink } from "./deviceAccess";
 import { createDeviceRemoval } from "@/lib/account/deviceRemoval";
+import { createRemovalNodeReader } from "./removalNode";
 import { sendRemoval } from "./removalSubmission";
 import { quoteRemovalFee } from "./removalFee";
 import { assertRemovalFeeReview } from "@/lib/account/removalFee";
@@ -658,6 +659,7 @@ export const createVenueService = (deps: {
     calls,
     deviceSetup: createDeviceRegistration({ config, api: () => chainConnection(config.rpcUrl), rest, calls }),
     deviceAccess: (main: string) => readDeviceAccess(chainConnection(config.rpcUrl), config, main),
+    removalNode: (main: string, url: string, signal: AbortSignal) => createRemovalNodeReader({ config, main, url, signal }),
     removalFee: async (main: string, proxy: string) => (await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls)).quote,
     deviceRemoval: (main: string) => createDeviceRemoval({
       config, main,
