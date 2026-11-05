@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { AppRouter, HostingBoundary } from "./providers/AppRouter";
 
 import { setRuntimeConfig } from "@orderbook/core/config";
 
@@ -76,10 +76,12 @@ document
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <Providers>
-        <App />
-      </Providers>
-    </BrowserRouter>
+    <HostingBoundary>
+      <AppRouter>
+        <Providers>
+          <App />
+        </Providers>
+      </AppRouter>
+    </HostingBoundary>
   </React.StrictMode>
 );

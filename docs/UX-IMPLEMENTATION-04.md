@@ -136,6 +136,8 @@ Next steps:
 3. Complete IPFS packaging, relative assets, deep-link routing and release/pinning
    instructions. Design explicit recovery continuity across origins without
    central custody or a mandatory hosted synchronization service.
+   Follow-up: [increment 5](UX-IMPLEMENTATION-05.md) implements the static build,
+   routing and package checks. Cross-origin recovery and live qualification remain.
 4. Finish device scope management and pending setup recovery from increment 3.
 5. Test with live wallet browsers, two real tabs, a dropped HTTP reply, a node
    restart and a static independently hosted frontend before release.

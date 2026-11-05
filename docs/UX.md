@@ -368,3 +368,24 @@ differ by word and position), live regions for results and trackers.
 | Wallet count | The scripted session in P2 opens the wallet the stated number of times |
 | Reading level | Every Simple string at grade 5 or below (automated) |
 | Parity | The matrix in `PRODUCT.md` scored, no "worse" row without sign-off |
+
+---
+
+## 9. Static IPFS hosting
+
+The IPFS build keeps app routes after `#`, including history query parameters,
+so a shared link or reload works without a web-server rewrite. Legal reference
+links stay on that same document and still open a new tab. Relative assets and
+install URLs keep the app inside its release directory.
+
+Wallet use requires a separate browser origin. A shared IPFS path gateway shows
+**Open this app on its own site** before wallet providers mount, with an
+explanation and a request for an isolated link. No automatic gateway selection,
+key transfer or trade replay occurs. A different origin does not inherit device
+keys or pending trade records; status checks belong on the original site.
+
+Static builds reject proxy-dependent chart and faucet settings. Their existing
+unavailable states explain the missing feature; the live book still uses the
+venue. Independent hosting and pinning instructions are in [IPFS.md](IPFS.md),
+with implementation and qualification limits in
+[increment 5](UX-IMPLEMENTATION-05.md).

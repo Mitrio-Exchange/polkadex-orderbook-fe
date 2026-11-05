@@ -1,5 +1,5 @@
 # The app is public and should be indexable. Nothing here is behind auth, and
-# every route is a real page rather than a client-side fragment.
+# routing is selected at build time (IPFS releases use fragments).
 User-agent: *
 Allow: /
 

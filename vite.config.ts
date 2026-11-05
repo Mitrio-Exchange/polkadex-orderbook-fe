@@ -5,7 +5,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
-import { buildDefines, findMissingRequired, findUnknownKeys } from "./src/config/envKeys";
+import { buildDefines, buildRuntimeConfig, findMissingRequired, findUnknownKeys } from "./src/config/envKeys";
+import { ipfsBuildProblems, isIpfsMode } from "./src/config/hosting";
 import { devProxies } from "./src/config/datafeedProxy";
 import { brandHtml } from "./scripts/viteBrandHtml";
 
@@ -74,6 +75,11 @@ const FORMAT = path.resolve(__dirname, "src/format");
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  const ipfs = isIpfsMode(mode);
+  if (ipfs) {
+    const problems = ipfsBuildProblems(buildRuntimeConfig(env));
+    if (problems.length) throw new Error(`IPFS build settings:\n${problems.join("\n")}\nSee docs/IPFS.md.`);
+  }
 
   // Every key is resolved under its VITE_, bare and NEXT_PUBLIC_ spellings
   // (src/config/envKeys.ts), so OFE's env file still works for the keys the two
@@ -97,12 +103,13 @@ export default defineConfig(({ mode }) => {
   // read inside src/config/datafeedProxy.ts and handed to the dev server, a
   // Node process - never to `define`, so they cannot reach the bundle.
   // Production does the same in nginx.
-  const proxy = devProxies(env);
+  const proxy = ipfs ? undefined : devProxies(env);
 
   return {
+    base: ipfs ? "./" : "/",
     plugins: [
       // Injects title, description and share metadata from src/config/brand.ts.
-      brandHtml(),
+      brandHtml({ ipfs }),
       react(),
       // @polkadot/* expect Node globals in the browser.
       nodePolyfills({

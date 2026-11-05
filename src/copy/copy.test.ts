@@ -5,6 +5,7 @@ import { SIMPLE_TRADE } from "./simpleTrade";
 import { TERMS } from "./terms";
 import { DEVICE_SETUP } from "./deviceSetup";
 import { ORDER_RECOVERY } from "./orderRecovery";
+import { HOSTING } from "./hosting";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
   it.each(allStrings(SIMPLE_TRADE).map((s) => [s]))("%s", (text) => {
@@ -19,6 +20,9 @@ describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", ()
     expect(copyProblems(text)).toEqual([]);
   });
   it.each(allStrings(ORDER_RECOVERY).map((s) => [s]))("trade recovery: %s", (text) => {
+    expect(copyProblems(text)).toEqual([]);
+  });
+  it.each(allStrings(HOSTING).map((s) => [s]))("static hosting: %s", (text) => {
     expect(copyProblems(text)).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { LEGAL, type LegalDoc } from "@/lib/routes/legal";
 import { LEGAL_DOCS } from "@/config/legal";
+import { routeHref } from "@/config/hosting";
 import { cn } from "@/ui";
 
 /**
@@ -39,7 +40,7 @@ export function LegalLinks({ className }: { className?: string }) {
       {docs.map((key) => (
         <a
           key={key}
-          href={LEGAL[key]}
+          href={routeHref(LEGAL[key])}
           target="_blank"
           rel="noreferrer noopener"
           className="hover:text-text hover:underline"

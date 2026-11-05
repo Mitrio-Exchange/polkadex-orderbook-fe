@@ -102,6 +102,8 @@ export const SettingProvider: T.SettingComponent = ({
   // anything reaching here is a transport problem - and a missing announcement
   // must never be able to break the trading UI.
   useEffect(() => {
+    // Static releases have no app-server announcement route.
+    if (import.meta.env.MODE === "ipfs") return;
     let cancelled = false;
 
     fetch("/api/announcements")
