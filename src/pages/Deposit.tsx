@@ -8,6 +8,11 @@ import { Card, Button } from "@/ui";
 import { copy as copyText, trunc } from "@/lib/format";
 import { WALLET, transferLink } from "@/lib/routes/wallet";
 import { CHAIN } from "@/config/brand";
+import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
+import { ADD_FUNDS as T } from "@/copy/addFunds";
+import { exactFundingAmount, fundingContext, fundingState, readFundingDraft } from "@/lib/wallet/fundingDraft";
+import { venueConfig } from "@/config/venue";
+import { amountText } from "@/lib/trade/display";
 
 /**
  * Deposit and Withdraw: one question, then the right route.
@@ -34,14 +39,14 @@ export function Deposit() {
   return (
     <Page className="max-w-lg">
       <PageTitle
-        title={leaving ? "Withdraw" : "Deposit"}
+        title={leaving ? "Withdraw" : T.title}
         subtitle={
           leaving
             ? `Send funds from ${CHAIN.name} to another chain.`
-            : `Bring funds onto ${CHAIN.name}.`
+            : T.subtitle
         }
       />
-      <ConnectGate label={leaving ? "Connect to withdraw" : "Connect to deposit"}>
+      <ConnectGate label={leaving ? "Connect to withdraw" : T.connect}>
         {leaving ? <WithdrawChoices /> : <DepositChoices />}
       </ConnectGate>
     </Page>
@@ -51,18 +56,39 @@ export function Deposit() {
 function DepositChoices() {
   const { selectedAddresses } = useProfile();
   const address = selectedAddresses?.mainAddress ?? "";
+  const location = useLocation();
+  const context = fundingContext(address, venueConfig.ok ? venueConfig.config : null);
+  const draft = readFundingDraft(location.state, context);
+  const { assets } = useOrderbookService();
+  const requestedAsset = draft?.assetId ?? new URLSearchParams(location.search).get("asset") ?? undefined;
+  const asset = assets.find((a) => a.id === requestedAsset);
+  const state = draft ? fundingState(context, draft.assetId, draft.amount) : undefined;
+  const toTrading = transferLink("to-trading", requestedAsset);
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">Where are your funds now?</p>
+      {draft?.amount && asset && exactFundingAmount(draft.amount, asset.decimal) && <p className="text-sm">{T.suggestion(amountText(draft.amount, asset.decimal, "up"), asset.ticker)}</p>}
+      {location.state?.addFunds && !draft && <p role="status" className="text-sm text-muted">{T.ignored}</p>}
+      <p className="text-sm text-muted">{T.where}</p>
+
+      <Link to={toTrading} state={state}>
+        <Card className="p-4 flex items-center gap-3 hover:border-accent transition">
+          <RiWallet3Line className="w-5 h-5 text-accent-2 shrink-0" />
+          <div className="flex-1">
+            <div className="font-semibold text-sm">{T.inWallet}</div>
+            <div className="text-xs text-muted">{T.inWalletDetail}</div>
+          </div>
+          <span className="text-muted">›</span>
+        </Card>
+      </Link>
 
       <Link to={WALLET.bridge}>
         <Card className="p-4 flex items-center gap-3 hover:border-accent transition">
           <RiGlobalLine className="w-5 h-5 text-accent-2 shrink-0" />
           <div className="flex-1">
-            <div className="font-semibold text-sm">On another chain</div>
+            <div className="font-semibold text-sm">{T.anotherNetwork}</div>
             <div className="text-xs text-muted">
-              Ethereum and other supported chains. Bridge them across.
+              {T.anotherNetworkDetail}
             </div>
           </div>
           <span className="text-muted">›</span>
@@ -73,9 +99,9 @@ function DepositChoices() {
         <div className="flex items-center gap-3">
           <RiWallet3Line className="w-5 h-5 text-accent-2 shrink-0" />
           <div className="flex-1">
-            <div className="font-semibold text-sm">Already on {CHAIN.name}</div>
+            <div className="font-semibold text-sm">{T.otherWallet}</div>
             <div className="text-xs text-muted">
-              Send them to your funding account address.
+              {T.otherWalletDetail(CHAIN.name)}
             </div>
           </div>
         </div>
@@ -87,22 +113,23 @@ function DepositChoices() {
           <span className="mono text-xs flex-1 break-all">{address || "-"}</span>
           <button
             onClick={async () =>
-              (await copyText(address)) && toast.success("Funding address copied")
+              (await copyText(address)) && toast.success(T.copied)
             }
             className="text-muted hover:text-text shrink-0"
-            aria-label="Copy funding address"
+            aria-label={T.copyAddress}
           >
             <RiFileCopyLine className="w-4 h-4" />
           </button>
         </div>
         <p className="text-xs text-muted">
-          Funds arrive in your funding account. To trade with them,{" "}
-          <Link to={transferLink("to-trading")} className="text-accent-2 font-semibold">
-            move them to trading
+          {T.afterArrival}{" "}
+          <Link to={toTrading} state={state} className="text-accent-2 font-semibold">
+            {T.toTrading}
           </Link>
           .
         </p>
       </Card>
+      <p className="text-xs text-muted">{T.notTrade}</p>
     </div>
   );
 }

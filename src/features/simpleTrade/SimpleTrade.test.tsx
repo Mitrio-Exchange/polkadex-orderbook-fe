@@ -10,6 +10,7 @@ import { WALLET } from "@/lib/routes/wallet";
 import { SimpleTrade } from "./SimpleTrade";
 import { useState } from "react";
 import type { SimpleDraft } from "@/lib/trade/draft";
+vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: "wallet-a", tradeAddress: "key-a" } }) }));
 import { ResultBalanceError } from "@/lib/trade/resultBalances";
 vi.mock("@orderbook/core/hooks/useResultBalances", () => ({ useResultBalances: () => ({
   sameOwner: true, refresh: vi.fn(), query: { isError: true, error: new ResultBalanceError("failed") },
@@ -157,13 +158,11 @@ describe("buying with the Simple view", () => {
     expect(screen.getByRole("textbox")).toHaveValue("30");
   });
 
-  it("refuses more than you have at the field, naming the most; the button answers instead of opening the review", async () => {
+  it("names the available funds and offers Add funds for the shortfall", async () => {
     open();
     await userEvent.type(screen.getByRole("textbox"), "500");
     expect(screen.getByRole("alert")).toHaveTextContent("You can spend up to 120 USDT.");
-    const button = screen.getByRole("button", { name: "Buy PDEX" });
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(button);
+    expect(screen.getByRole("button", { name: T.addFunds })).toBeEnabled();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("textbox")).toHaveFocus();
   });

@@ -74,8 +74,12 @@ From top to bottom, on one screen with no scrolling at 390x844:
    pick). A small link: "Advanced view".
 
 Not connected: the button says **Connect wallet** and the amount you typed is
-kept. No funds: the button says **Add funds** and opens Add funds with the amount
-already filled in.
+kept. No funds, or not enough for the typed amount: the button says **Add funds**.
+Carry the spending coin and exact shortfall into **In this wallet**, with that
+amount already entered for wallet-to-trading. For example, a `30 USDT` buy with
+`12.3 USDT` ready carries `17.7 USDT`. An unread balance is not zero. The
+suggestion is editable and tied to the same wallet and deployment; it never
+sends funds or places a trade by itself. See `UX-IMPLEMENTATION-15.md`.
 
 ### 2.2 Simple: buy or sell, step by step
 
@@ -236,6 +240,12 @@ or changing order type/time in force behind the user's back.
 | 6 | The buy continues by itself at step 2 of 2.2. | |
 
 ### 3.2 Add funds
+
+Increment 15 implements the entry flow: **In this wallet**, **On another
+network**, or **In another wallet**. A Simple trade's same-chain coin and
+missing amount pass into the existing transfer form. Another network opens
+the bridge's own coin/amount choices. The tracker, wallet-remainder display
+and first-use setup described below remain separate funding work.
 
 Funds > **Add funds**: pick the coin (only coins you hold are shown first),
 amount with **Max**, "Left in your wallet after: 20 USDT", **Confirm in wallet**,

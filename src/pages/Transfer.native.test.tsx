@@ -24,8 +24,8 @@ vi.mock("@orderbook/core/hooks", () => ({
   useWithdraw: () => ({ mutateAsync: vi.fn(), loading: false }),
   useFunds: () => ({
     balances: [
-      { asset: { id: "native", ticker: "Unit" }, free: "5", onChainBalance: funding.native },
-      { asset: { id: "local:7", ticker: "VQ" }, free: "3", onChainBalance: funding.vq },
+      { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "5", onChainBalance: funding.native },
+      { asset: { id: "local:7", ticker: "VQ", decimal: 6 }, free: "3", onChainBalance: funding.vq },
     ],
   }),
   useTransactionFee: () => ({ fee: 0.0128, success: true, loading: false }),

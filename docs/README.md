@@ -19,6 +19,7 @@ working on.
 | [UX-IMPLEMENTATION-12.md](UX-IMPLEMENTATION-12.md) | New-order readiness in Simple and Advanced, fresh public checks before signing, preserved drafts and backend gate compatibility |
 | [UX-IMPLEMENTATION-13.md](UX-IMPLEMENTATION-13.md) | Drafts retained across trading views, a local view preference, wallet-change boundaries and protected review/unlock/submission |
 | [UX-IMPLEMENTATION-14.md](UX-IMPLEMENTATION-14.md) | Checked trading funds on Simple results, bounded balance-only reads, wallet context and backend evidence |
+| [UX-IMPLEMENTATION-15.md](UX-IMPLEMENTATION-15.md) | Coin and exact shortfall carried into Add funds, wallet-scoped suggestions, transfer precision and known capacity checks |
 | [MATCHING-ENGINE-WHITEPAPER.md](MATCHING-ENGINE-WHITEPAPER.md) | Code-grounded matching engine whitepaper: rules, independent verification, settlement, trust assumptions and IPFS roles |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |

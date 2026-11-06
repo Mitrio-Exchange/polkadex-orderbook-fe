@@ -1,0 +1,173 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HashRouter, MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, expect, it, vi } from "vitest";
+import { Deposit } from "./Deposit";
+import { Transfer } from "./Transfer";
+import { ADD_FUNDS as T } from "@/copy/addFunds";
+import { fundingState } from "@/lib/wallet/fundingDraft";
+import { useState } from "react";
+import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
+import type { SimpleDraft } from "@/lib/trade/draft";
+import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
+
+const mock = vi.hoisted(() => ({ owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false }));
+const context = { mainAddress: "wallet-a", genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" };
+const assets = [ { id: "native", ticker: "PDEX", decimal: 12 }, { id: "local:7", ticker: "USDT", decimal: 6 } ];
+vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" } }, venueNative: { id: "native", symbol: "PDEX", decimals: 12 } }));
+vi.mock("@orderbook/core/hooks", () => ({
+  useBookLevels: () => ({ asks: [["0.8", "1000"]], bids: [["0.79", "1000"]] }),
+  useSimpleOrder: () => ({ mutateAsync: mock.order, isPending: false }),
+  useFunds: () => ({ balances: mock.funds }),
+  useDeposit: () => ({ mutateAsync: mock.deposit, loading: mock.pending }),
+  useWithdraw: () => ({ mutateAsync: mock.withdraw, loading: false }),
+  useTransactionFee: () => ({ fee: 0.0128, success: true, loading: false }),
+}));
+vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({ state: "open", ready: true, canSubmit: () => true, refresh: vi.fn() }) }));
+vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => true }));
+vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ run: (fn: () => Promise<void>) => fn(), unlockFor: null }) }));
+vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
+vi.mock("@orderbook/core/hooks/useResultBalances", () => ({ useResultBalances: vi.fn() }));
+vi.mock("@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", () => ({ useOrderbookService: () => ({ assets, isReady: true }) }));
+vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: mock.owner, tradeAddress: "key" } }) }));
+vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConnectWalletProvider: () => ({ localTradingAccounts: [{ address: "key" }], selectedWallet: { address: mock.signer } }) }));
+vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }) }));
+vi.mock("@orderbook/core/providers/public/nativeApi", () => ({ useNativeApi: () => ({ api: { consts: { balances: { existentialDeposit: { toString: () => "1000000000" } } } } }) }));
+vi.mock("@/lib/wallet/depositExtrinsic", () => ({ depositExtrinsic: vi.fn(() => null) }));
+
+beforeEach(() => {
+  mock.owner = mock.signer = "wallet-a"; mock.pending = false;
+  mock.funds = assets.map((asset) => ({ asset, free: 0, freeText: "0", onChainBalance: "100" }));
+  mock.deposit.mockReset().mockResolvedValue(undefined); mock.withdraw.mockReset(); mock.order.mockReset();
+});
+function TradeForm() {
+  const [draft, setDraft] = useState<SimpleDraft>({ side: "buy", typed: "" });
+  const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: assets[0], quoteAsset: assets[1], price_tick_size: 0.0001,
+    qty_step_size: 0.1, minVolume: 1, minNotionalText: "1", takerFeeBps: 20 };
+  return <SimpleTrade market={market as never} draft={draft} setDraft={setDraft} onAdvanced={vi.fn()} />;
+}
+function open({ amount = "17.7", asset = "local:7", path = "/wallet/deposit", state }: { amount?: string; asset?: string; path?: string; state?: unknown } = {}) {
+  const ui = () => <MemoryRouter initialEntries={[{ pathname: path, search: `?asset=${encodeURIComponent(asset)}&direction=to-trading`, state: state ?? fundingState(context, asset, amount) }]}>
+    <Routes><Route path="/trading" element={<TradeForm />} /><Route path="/wallet/deposit" element={<Deposit />} /><Route path="/wallet/transfer" element={<Transfer />} /></Routes>
+  </MemoryRouter>;
+  const view = render(ui()); return { ...view, redraw: () => view.rerender(ui()) };
+}
+it("carries the coin and amount through Add funds, without sending until the user acts", async () => {
+  open(); expect(screen.getByRole("heading", { name: T.title })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("link", { name: new RegExp(T.inWallet) }));
+  expect(screen.getByRole("combobox")).toHaveValue("local:7"); expect(screen.getByPlaceholderText("0.00")).toHaveValue("17.7");
+  expect(mock.deposit).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  expect(mock.deposit).toHaveBeenCalledWith(expect.objectContaining({ asset: { id: "local:7" }, amount: "17.7", account: { address: "wallet-a" } }));
+});
+it("preserves more precision than a JavaScript number when submitting", async () => {
+  mock.funds = assets.map((asset) => ({ asset, free: 0, onChainBalance: "100000000000000000" }));
+  open({ path: "/wallet/transfer", amount: "9007199254740993.000001" });
+  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  expect(mock.deposit).toHaveBeenCalledWith(expect.objectContaining({ amount: "9007199254740993.000001" }));
+});
+it("lets the user edit the suggested amount before signing", async () => {
+  open({ path: "/wallet/transfer" }); const field = screen.getByPlaceholderText("0.00");
+  await userEvent.clear(field); await userEvent.type(field, "12.25");
+  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  expect(mock.deposit).toHaveBeenCalledWith(expect.objectContaining({ amount: "12.25" }));
+});
+it("waits for the exact requested asset instead of choosing the first row", () => {
+  mock.funds = []; const view = open({ path: "/wallet/transfer" });
+  expect(screen.getByRole("combobox")).toHaveValue(""); expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  mock.funds = [{ asset: assets[0], free: 0, onChainBalance: "100" }]; view.redraw();
+  expect(screen.getByRole("combobox")).toHaveValue(""); expect(mock.deposit).not.toHaveBeenCalled();
+  mock.funds = [...mock.funds, { asset: assets[1], free: 0, onChainBalance: "100" }]; view.redraw();
+  expect(screen.getByRole("combobox")).toHaveValue("local:7"); expect(screen.getByPlaceholderText("0.00")).toHaveValue("17.7");
+});
+it("clears the amount when choosing another coin or direction", async () => {
+  open({ path: "/wallet/transfer" });
+  await userEvent.selectOptions(screen.getByRole("combobox"), "native"); expect(screen.getByPlaceholderText("0.00")).toHaveValue("");
+  await userEvent.type(screen.getByPlaceholderText("0.00"), "1");
+  await userEvent.click(screen.getByRole("button", { name: "Trading to Funding" }));
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue(""); expect(mock.withdraw).not.toHaveBeenCalled();
+});
+it("drops a suggestion when the wallet changes, and refuses a mismatched signing wallet", async () => {
+  const view = open({ path: "/wallet/transfer" }); mock.owner = "wallet-b"; view.redraw();
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("");
+  await userEvent.type(screen.getByPlaceholderText("0.00"), "1");
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled(); expect(mock.deposit).not.toHaveBeenCalled();
+});
+it("does not open the wallet when its selected entry has no address", () => {
+  mock.signer = ""; open({ path: "/wallet/transfer" });
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+it("does not move a native amount that would consume the quoted fee or required reserve", async () => {
+  mock.funds = assets.map((asset) => ({ asset, free: 0, onChainBalance: "10" }));
+  open({ path: "/wallet/transfer", asset: "native", amount: "10" });
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("9.9862"); expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled();
+});
+it("does not silently truncate an amount finer than the coin supports", () => {
+  open({ path: "/wallet/transfer", amount: "0.0000001" });
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled(); expect(mock.deposit).not.toHaveBeenCalled();
+});
+it("locks editing and prevents duplicate submission while waiting for the wallet", async () => {
+  let finish!: () => void; mock.deposit.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+  open({ path: "/wallet/transfer" });
+  const submit = screen.getByRole("button", { name: "Move to trading" }); fireEvent.click(submit); fireEvent.click(submit);
+  await waitFor(() => expect(mock.deposit).toHaveBeenCalledTimes(1));
+  expect(screen.getByRole("combobox")).toBeDisabled(); expect(screen.getByPlaceholderText("0.00")).toBeDisabled();
+  await act(async () => finish());
+});
+it.each([
+  { side: "buy", held: "12.3", typed: "30", expected: "17.7", coin: "local:7" },
+  { side: "sell", held: "5", typed: "12", expected: "7", coin: "native" },
+  { side: "buy", held: "0", typed: "30,25", expected: "30.25", coin: "local:7" },
+])("carries the $side shortfall from the actual trade form", async ({ side, held, typed, expected, coin }) => {
+  mock.funds = assets.map((asset) => ({ asset, free: Number(held), freeText: held, onChainBalance: "100" }));
+  open({ path: "/trading" });
+  if (side === "sell") await userEvent.click(screen.getByRole("tab", { name: S.sell }));
+  await userEvent.type(screen.getByRole("textbox"), typed);
+  await userEvent.click(screen.getByRole("button", { name: S.addFunds }));
+  await userEvent.click(screen.getByRole("link", { name: new RegExp(T.inWallet) }));
+  expect(screen.getByRole("combobox")).toHaveValue(coin); expect(screen.getByPlaceholderText("0.00")).toHaveValue(expected);
+  expect(mock.deposit).not.toHaveBeenCalled(); expect(mock.order).not.toHaveBeenCalled();
+});
+it("does not infer a funding shortfall from unread trading balances", async () => {
+  mock.funds = assets.map((asset) => ({ asset, free: NaN, onChainBalance: "100" })); open({ path: "/trading" });
+  await userEvent.type(screen.getByRole("textbox"), "30");
+  expect(screen.queryByRole("button", { name: S.addFunds })).not.toBeInTheDocument();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+it("keeps the same handoff on IPFS hash routes, with no amount or wallet in the URL", async () => {
+  window.history.replaceState(null, "", "/#/trading");
+  const view = render(<HashRouter><Routes>
+    <Route path="/trading" element={<TradeForm />} /><Route path="/wallet/deposit" element={<Deposit />} />
+    <Route path="/wallet/transfer" element={<Transfer />} />
+  </Routes></HashRouter>);
+  try {
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: S.addFunds }));
+    await userEvent.click(screen.getByRole("link", { name: new RegExp(T.inWallet) }));
+    expect(screen.getByPlaceholderText("0.00")).toHaveValue("30");
+    expect(window.location.hash).toContain("/wallet/transfer?");
+    expect(window.location.href).not.toContain("amount="); expect(window.location.href).not.toContain("wallet-a");
+    expect(mock.deposit).not.toHaveBeenCalled(); expect(mock.order).not.toHaveBeenCalled();
+  } finally { view.unmount(); window.history.replaceState(null, "", "/"); }
+});
+it("does not carry the same-chain amount into an unrelated bridge route", () => {
+  open(); const link = screen.getByRole("link", { name: new RegExp(T.anotherNetwork) });
+  expect(link).toHaveAttribute("href", "/wallet/bridge");
+  expect(screen.getByText(T.anotherNetworkDetail)).toBeInTheDocument();
+});
+it("rejects an amount saved for a different network before the form can send", () => {
+  const state = fundingState({ ...context, genesisHash: "other-chain" }, "local:7", "17.7");
+  open({ path: "/wallet/transfer", state });
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue(""); expect(screen.getByText(T.ignored)).toBeInTheDocument();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+it("keeps the amount after a refused wallet action so it can be corrected", async () => {
+  mock.deposit.mockRejectedValue(new Error("user declined")); open({ path: "/wallet/transfer" });
+  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("17.7");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
+  expect(mock.deposit).toHaveBeenCalledTimes(1);
+});

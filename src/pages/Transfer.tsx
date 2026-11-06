@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 import { existentialDeposit } from "@orderbook/core/utils/orderbookService/venue/chain";
@@ -25,7 +26,13 @@ import { transferFee, feeStatus } from "@/lib/wallet/feeQuote";
 import { depositExtrinsic } from "@/lib/wallet/depositExtrinsic";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { CHAIN } from "@/config/brand";
-import { venueNative } from "@/config/venue";
+import { venueConfig, venueNative } from "@/config/venue";
+import { ADD_FUNDS as T } from "@/copy/addFunds";
+import { exactFundingAmount, fundingContext, fundingShortfall, readFundingDraft, type FundingDraft } from "@/lib/wallet/fundingDraft";
+import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { amountText } from "@/lib/trade/display";
+import { displayPlaces } from "@/config/display";
+import { sameAccount } from "@/venue/codec";
 
 /**
  * Move funds between the funding account and the trading balance.
@@ -42,6 +49,10 @@ import { venueNative } from "@/config/venue";
  * bridge does that.
  */
 export function Transfer() {
+  const location = useLocation();
+  const { selectedAddresses: { mainAddress } } = useProfile();
+  const context = fundingContext(mainAddress, venueConfig.ok ? venueConfig.config : null);
+  const draft = readFundingDraft(location.state, context);
   return (
     <Page className="max-w-lg">
       <PageTitle
@@ -49,13 +60,14 @@ export function Transfer() {
         subtitle={`Between your funding account and your trading balance. Neither direction leaves ${CHAIN.name}.`}
       />
       <ConnectGate label="Connect to move funds">
-        <TransferForm />
+        <TransferForm key={`${location.key}:${JSON.stringify(context)}:${mainAddress}`} draft={draft}
+          mainAddress={mainAddress} ignored={!!location.state?.addFunds && !draft} />
       </ConnectGate>
     </Page>
   );
 }
 
-function TransferForm() {
+function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | null; mainAddress: string; ignored: boolean }) {
   const [params, setParams] = useSearchParams();
   const direction = parseDirection(params.get("direction"));
   const copy = directionCopy(direction);
@@ -76,10 +88,14 @@ function TransferForm() {
     [balances]
   );
 
-  const [assetId, setAssetId] = useState(params.get("asset") ?? "");
-  const [amount, setAmount] = useState("");
+  const [assetId, setAssetId] = useState(draft?.assetId ?? params.get("asset") ?? "");
+  const [amount, setAmount] = useState(direction === "to-trading" ? draft?.amount ?? "" : "");
+  const [suggested, setSuggested] = useState(direction === "to-trading" && !!draft?.amount);
+  const [sending, setSending] = useState(false);
+  const submitting = useRef(false);
 
-  const row = rows.find((r) => r.id === assetId || r.ticker === assetId) ?? rows[0];
+  const row = assetId ? rows.find((r) => r.id === assetId || (!draft && r.ticker === assetId)) : rows[0];
+  const metadata = (balances as { asset?: { id?: string; decimal?: number } }[] | undefined)?.find((b) => b.asset?.id === row?.id)?.asset;
   const available = row
     ? sourceBalance(direction, { funding: row.funding, trading: row.trading })
     : null;
@@ -168,27 +184,44 @@ function TransferForm() {
   // The funding wallet signs the to-trading leg. Without it the extrinsic
   // throws at signing time, which is after the user has committed - the funds
   // proposal lists exactly this class as "detect before the button".
-  const missingFundingWallet = direction === "to-trading" && !selectedWallet;
+  const missingFundingWallet = direction === "to-trading" && !senderAddress.trim();
+  const wrongWallet = useMemo(() => {
+    if (!senderAddress || senderAddress === mainAddress) return false;
+    try { return !sameAccount(senderAddress, mainAddress); }
+    catch { return true; } // Invalid addresses cannot authorize a different wallet.
+  }, [senderAddress, mainAddress]);
 
   const amountProblem = describeAmountProblem(amount, {
     balance: available,
     ticker: row?.ticker,
   });
 
-  const busy = deposit.loading || withdraw.loading;
+  const busy = sending || deposit.loading || withdraw.loading;
+  const decimals = metadata?.decimal;
+  const hasDecimals = typeof decimals === "number" && Number.isSafeInteger(decimals) && decimals >= 0 && decimals <= 38;
+  const unknownDetails = direction === "to-trading" && readiness.ok && !hasDecimals;
+  const imprecise = direction === "to-trading" && readiness.ok && hasDecimals && !exactFundingAmount(readiness.text, decimals);
+  const overCapacity = readiness.ok && capacity?.movable && capacity.max !== null &&
+    fundingShortfall(readiness.text, numberText(capacity.max)) !== null;
+  const canSubmit = !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
+    capacity?.movable !== false && !overCapacity;
 
   const setDirection = (d: Direction) => {
+    if (submitting.current || busy) return;
     // Direction lives in the URL so the form is linkable and the back button
     // works, per the routes decision.
     const next = new URLSearchParams(params);
     next.set("direction", d);
+    if (row) next.set("asset", row.id);
     setParams(next, { replace: true });
     setAmount("");
+    setSuggested(false);
   };
 
   // The funding wallet signs both directions, so neither asks to unlock the trading key.
   const submit = async () => {
-    if (!readiness.ok || !row) return;
+    if (submitting.current || !canSubmit || !readiness.ok || !row) return;
+    submitting.current = true; setSending(true);
     try {
       if (direction === "to-trading") {
         // `account` is the EXTENSION account that signs this extrinsic - the
@@ -196,7 +229,7 @@ function TransferForm() {
         // time, after the user committed.
         await deposit.mutateAsync({
           asset: { id: row.id } as never,
-          amount: readiness.amount,
+          amount: readiness.text,
           account: selectedWallet as never,
         });
       } else {
@@ -207,6 +240,7 @@ function TransferForm() {
         await withdraw.mutateAsync({ asset: row.id, amount: readiness.text });
       }
       setAmount("");
+      setSuggested(false);
       toast.success(copy.result);
     } catch (e) {
       // The venue's or the chain's own words. "Insufficient balance" and a
@@ -214,19 +248,25 @@ function TransferForm() {
       toast.error("Transfer failed", {
         description: e instanceof Error ? e.message : undefined,
       });
+    } finally {
+      submitting.current = false; setSending(false);
     }
   };
 
   return (
     <Card className="p-5 flex flex-col gap-4">
-      <Segmented
-        value={direction}
-        onChange={(v) => setDirection(v as Direction)}
-        items={[
-          { value: "to-trading", label: "Funding to Trading" },
-          { value: "to-funding", label: "Trading to Funding" },
-        ]}
-      />
+      <fieldset disabled={busy} className="contents">
+        <Segmented
+          value={direction}
+          onChange={(v) => setDirection(v as Direction)}
+          items={[
+            { value: "to-trading", label: "Funding to Trading" },
+            { value: "to-funding", label: "Trading to Funding" },
+          ]}
+        />
+      </fieldset>
+      {ignored && <p role="status" className="text-sm text-muted">{T.ignored}</p>}
+      {suggested && <p className="text-sm text-muted">{T.check} {T.notTrade}</p>}
 
       <div className="flex items-center justify-center gap-3 text-sm">
         <span className="font-semibold">{copy.from}</span>
@@ -235,8 +275,10 @@ function TransferForm() {
       </div>
 
       <Field label="Asset">
-        <Select value={row?.id ?? ""} onChange={(e) => setAssetId(e.target.value)}>
-          {rows.length === 0 && <option value="">No assets</option>}
+        <Select disabled={busy} value={row?.id ?? ""} onChange={(e) => {
+          setAssetId(e.target.value); setAmount(""); setSuggested(false);
+        }}>
+          {!row && <option value="">{loading ? T.loadingCoin : T.pickCoin}</option>}
           {rows.map((r) => (
             <option key={r.id} value={r.id}>
               {r.ticker}
@@ -244,6 +286,7 @@ function TransferForm() {
           ))}
         </Select>
       </Field>
+      {assetId && !row && !loading && <p role="alert" className="text-xs text-down">{T.chooseCoin}</p>}
 
       {/*
         Said at the input, not at the confirmation. 5.11's second rule: the form
@@ -266,9 +309,10 @@ function TransferForm() {
       >
         <div className="flex gap-2">
           <Input
+            disabled={busy}
             inputMode="decimal"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => { setAmount(e.target.value); setSuggested(false); }}
             placeholder="0.00"
             className="flex-1"
           />
@@ -290,9 +334,10 @@ function TransferForm() {
                 // live quote and the other did not.
                 if (capacity?.movable && capacity.max !== null) {
                   setAmount(String(capacity.max));
+                  setSuggested(false);
                 }
               }}
-              disabled={!capacity?.movable || capacity.max === null}
+              disabled={busy || !capacity?.movable || capacity.max === null}
             >
               Max
             </Button>
@@ -304,6 +349,12 @@ function TransferForm() {
           {amountProblem}
         </p>
       )}
+      {imprecise && <p role="alert" className="text-xs text-down">{T.precise}</p>}
+      {unknownDetails && <p role="alert" className="text-xs text-down">{T.coinDetails}</p>}
+      {overCapacity && capacity?.movable && capacity.max !== null && row && <p role="alert" className="text-xs text-down">
+        {T.tooMuch(amountText(numberText(capacity.max), displayPlaces(row.ticker, metadata?.decimal), "down"), row.ticker)}
+      </p>}
+      {wrongWallet && <p role="alert" className="text-xs text-down">{T.walletChanged}</p>}
 
       {/* WHY MAX IS UNAVAILABLE.
           A disabled control with no reason is the same defect as a spinner for
@@ -335,9 +386,7 @@ function TransferForm() {
         full
         size="lg"
         onClick={submit}
-        disabled={
-          busy || !readiness.ok || missingFundingWallet || capacity?.movable === false
-        }
+        disabled={!canSubmit}
       >
         {busy ? <Spinner className="w-4 h-4" /> : copy.action}
       </Button>
