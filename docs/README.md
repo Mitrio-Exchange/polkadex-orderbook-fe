@@ -26,6 +26,7 @@ working on.
 | [UX-IMPLEMENTATION-19.md](UX-IMPLEMENTATION-19.md) | Public deposit files for another browser or IPFS origin, preview before import, fresh chain checks and untrusted display metadata |
 | [UX-IMPLEMENTATION-20.md](UX-IMPLEMENTATION-20.md) | Explicit archive-node choice for deposit checks, isolated connections, bounded cancellation/cleanup and unchanged receipt trust limits |
 | [UX-IMPLEMENTATION-21.md](UX-IMPLEMENTATION-21.md) | Recovery node privacy in optional error reporting, replay diagnostics, plain-language notices and backend evidence for the next withdrawal increment |
+| [UX-IMPLEMENTATION-22.md](UX-IMPLEMENTATION-22.md) | Exact wallet remainder previews, separate fee-coin costs, unknown/read-failure states and corrected withdrawal request-to-ID mapping requirements |
 | [MATCHING-ENGINE-WHITEPAPER.md](MATCHING-ENGINE-WHITEPAPER.md) | Code-grounded matching engine whitepaper: rules, independent verification, settlement, trust assumptions and IPFS roles |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |

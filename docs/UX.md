@@ -247,8 +247,8 @@ or changing order type/time in force behind the user's back.
 Increment 15 implements the entry flow: **In this wallet**, **On another
 network**, or **In another wallet**. A Simple trade's same-chain coin and
 missing amount pass into the existing transfer form. Another network opens
-the bridge's own coin/amount choices. Wallet-remainder display and first-use
-setup remain separate funding work. Increment 17 adds transfer progress;
+the bridge's own coin/amount choices. First-use setup remains separate funding
+work. Increment 22 adds a wallet-remainder preview. Increment 17 adds transfer progress;
 increment 18 saves wallet-to-trading deposits for recovery on the same origin.
 
 Increment 16 preserves exact wallet and trading balances for transfer limits.
@@ -261,6 +261,16 @@ show the failed check and **Check fee again**. Unknown fees are not zero: native
 Max stays unavailable, while manual entry retains the wallet-cost explanation.
 A withdrawal request has no deposit fee; its later chain claim is separate.
 See `UX-IMPLEMENTATION-16.md` for assumptions and validation.
+
+Increment 22 shows **Left after this move** for a valid wallet-to-trading amount.
+Subtract the entered amount and its own fee quote from their respective coins;
+show one row for a native transfer and two for another coin. Keep the reserve
+in the remainder. Use exact decimal arithmetic, show **Not known** for missing
+figures, and distinguish failed wallet reads from trading-read failures. State
+that the estimate starts from shown wallet balances, excludes locked native
+funds and may change with the fee. Clear it on coin/wallet changes and hide it
+during submission so a new balance cannot be debited twice in the projection.
+See `UX-IMPLEMENTATION-22.md` for acceptance checks and backend review.
 
 Increment 17 shows preparation, the wallet step and the network wait. A deposit
 needs its exact finalized event before saying **The network confirmed this
