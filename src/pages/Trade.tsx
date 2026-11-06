@@ -18,7 +18,10 @@ import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketS
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
 import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
 import { WALLET } from "@/lib/routes/wallet";
-import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
+import { canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
+import { canonicalAmountText } from "@/lib/amount/amountFormat";
+import { amountText } from "@/lib/trade/display";
+import { draftTotal } from "@/lib/trade/priceDraft";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useIsConnected } from "@/lib/account/useIsConnected";
@@ -27,6 +30,8 @@ import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToF
 import { OrderbookSide } from "@/components/trading/OrderbookSide";
 import { PriceChart } from "@/components/trading/PriceChart";
 import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
+import { SetPriceHandoff } from "@/features/simpleTrade/SetPriceHandoff";
+import { PRICE_DRAFT } from "@/copy/priceDraft";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { TRADE_VIEW } from "@/copy/tradeView";
@@ -64,8 +69,11 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
 }) {
   const [simple, setSimple] = useState<SimpleDraft>({ side: "buy", typed: "" });
   const [advanced, setAdvanced] = useState<AdvancedDraft>({ side: "Bid", amount: "", price: "", type: "LIMIT" });
-  const [busy, setBusy] = useState(false);
-  const switchView = (view: TradeView) => { if (!busy && view !== mode) setMode(view); };
+  const [formBusy, setBusy] = useState(false);
+  const [handoff, setHandoff] = useState<SimpleDraft | null>(null);
+  const [focusAmount, setFocusAmount] = useState(false);
+  const busy = formBusy || !!handoff;
+  const switchView = (view: TradeView) => { if (!busy && view !== mode) { setFocusAmount(false); setMode(view); } };
   /*
     Decided once, for BOTH modes. Until 2026-10-02 the market lookup never said
     "not found" (it fell back to the first market), so an unknown id never
@@ -94,12 +102,21 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
             ProGate answers the question once, before anything that depends on it.
           */}
           {mode === "simple" ? (
-            <SimpleTrade market={market} onAdvanced={() => switchView("pro")} draft={simple} setDraft={setSimple} onBusyChange={setBusy} />
+            <fieldset disabled={!!handoff} className="contents">
+              <SimpleTrade market={market} onAdvanced={() => switchView("pro")} draft={simple} setDraft={setSimple} onBusyChange={setBusy}
+                onSetPrice={() => { if (!busy) setHandoff({ ...simple }); }} />
+            </fieldset>
           ) : (
-            <ProGate market={market} id={id} isLoading={marketsLoading} draft={advanced} setDraft={setAdvanced} onBusyChange={setBusy} />
+            <ProGate market={market} id={id} isLoading={marketsLoading} draft={advanced} setDraft={setAdvanced} onBusyChange={setBusy} focusAmount={focusAmount} />
           )}
         </>
       )}
+      {handoff && <ErrorBoundary label={PRICE_DRAFT.title} onReset={() => setHandoff(null)}>
+        <SetPriceHandoff market={market} source={handoff} replaces={!!(advanced.amount.trim() || advanced.price.trim())}
+          onClose={() => setHandoff(null)} onApply={draft => {
+            setAdvanced(draft); setHandoff(null); setFocusAmount(true); setMode("pro");
+          }} />
+      </ErrorBoundary>}
     </div>
   );
 }
@@ -157,9 +174,9 @@ function ProGate({
   );
 }
 
-type AdvancedFormProps = { draft: AdvancedDraft; setDraft: Dispatch<SetStateAction<AdvancedDraft>>; onBusyChange: (busy: boolean) => void };
+type AdvancedFormProps = { draft: AdvancedDraft; setDraft: Dispatch<SetStateAction<AdvancedDraft>>; onBusyChange: (busy: boolean) => void; focusAmount?: boolean };
 
-function ProTerminal({ market, id, draft, setDraft, onBusyChange }: { market: any; id: string } & AdvancedFormProps) {
+function ProTerminal({ market, id, draft, setDraft, onBusyChange, focusAmount }: { market: any; id: string } & AdvancedFormProps) {
   const [busy, setBusy] = useState(false);
   const reportBusy = (value: boolean) => { setBusy(value); onBusyChange(value); };
   /*
@@ -206,6 +223,7 @@ function ProTerminal({ market, id, draft, setDraft, onBusyChange }: { market: an
         draft={draft}
         setDraft={setDraft}
         onBusyChange={reportBusy}
+        focusAmount={focusAmount}
       />
       <span aria-live="polite" className="sr-only">
         {announcement}
@@ -341,6 +359,7 @@ function PlaceOrder({
   draft,
   setDraft,
   onBusyChange,
+  focusAmount,
 }: {
   market: any;
   id: string;
@@ -357,7 +376,7 @@ function PlaceOrder({
   const report = useRef(onBusyChange); report.current = onBusyChange;
   useEffect(() => { report.current(busy); return () => report.current(false); }, [busy]);
   const connected = useIsConnected();
-  const total = amountForDisplay(price) * amountForDisplay(amount);
+  const total = draftTotal(canonicalAmountText(price), canonicalAmountText(amount));
   const amountProblem = describeAmountProblem(amount, {
     ticker: market?.baseAsset?.ticker,
   });
@@ -381,7 +400,7 @@ function PlaceOrder({
           side,
           price: type === "MARKET" ? "0" : price,
           orderType: type,
-          amount: parseFloat(amount),
+          amount: canonicalAmountText(amount) ?? "",
           market,
         });
         patch({ amount: "" });
@@ -415,10 +434,10 @@ function PlaceOrder({
       {type === "LIMIT" && (
         <LabeledInput label={`Price (${market?.quoteAsset?.ticker || ""})`} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
       )}
-      <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} />
+      <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
       <div className="flex justify-between text-xs text-muted">
         <span>Total</span>
-        <span className="mono">{num(total)} {market?.quoteAsset?.ticker}</span>
+        <span className="mono break-all">{total === null ? "-" : amountText(total, 38)} {market?.quoteAsset?.ticker}</span>
       </div>
       </fieldset>
       <OrderReadinessStatus readiness={readiness} />
@@ -472,16 +491,18 @@ function LabeledInput({
   value,
   onChange,
   problem,
+  autoFocus,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   problem?: string | null;
+  autoFocus?: boolean;
 }) {
   return (
     <div>
       <div className="text-[11px] text-muted mb-1">{label}</div>
-      <Input aria-label={label} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" />
+      <Input aria-label={label} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
       {problem && (
         <p role="alert" className="text-[11px] text-down mt-1">
           {problem}

@@ -24,7 +24,8 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Trading funds on known Simple results, checked against wallet and order sequence; independent read failures and manual refresh | implemented in increment 14; browser and deployment qualification remains |
 | Matching-engine whitepaper grounded in the reviewed backend, with decentralization assumptions and defined IPFS roles | documented in increment 14; live operator configuration and backend qualification not established |
 | Simple Add funds carries the spending coin and exact shortfall into wallet-to-trading, with editable wallet/network-scoped suggestions | implemented in increment 15; live wallet/IPFS qualification and bridge prefill remain |
-| Simple v3 follow-ups: "Set my price"; explicit amount conversion when carrying a Simple buy into Advanced; the right sentence for each kind of device block; the chart with its coverage label | next |
+| Set my price: explicit review and conversion from Simple spending to an Advanced limit draft, exact amount submission and backend step checks | implemented in increment 24; live wallet and mobile/browser qualification remain |
+| Simple v3 follow-ups: place a chosen-price trade entirely within Simple; the right sentence for each kind of device block; the chart with its coverage label | next |
 | Exact transfer balance/capacity comparisons and Max; quote the entered transfer, with timeout/retry and sender/call/runtime-scoped fees | implemented in increment 16; live wallet, runtime and narrow-screen qualification remain |
 | Transfer progress while the page is open: exact finalized deposit receipts, bounded public node reports, truthful withdrawal requests and uncertain-send handling | implemented in increment 17; live wallet/IPFS qualification remains |
 | Deposits saved before broadcast, same-origin tab coordination and bounded finalized-history recovery after reload, with Stop/Continue and explicit acknowledgement | implemented in increment 18; real wallet/browser/archive-RPC qualification remains |
@@ -45,8 +46,8 @@ Markets at parity (search, favourites, gainers and losers, sparklines); Funds
 with one balance per asset and USD estimates; Add funds, Add from another
 network, and Send to wallet with trackers and automatic claims; first-visit
 setup with sponsored registration and device limits; History on the indexer with
-CSV export; This device; Help written in the same plain words; "Set my price" in
-Simple.
+CSV export; This device; Help written in the same plain words; complete
+chosen-price trading within Simple, beyond increment 24's Advanced handoff.
 
 ## Phase C: Advanced and more
 

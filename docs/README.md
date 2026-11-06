@@ -28,6 +28,7 @@ working on.
 | [UX-IMPLEMENTATION-21.md](UX-IMPLEMENTATION-21.md) | Recovery node privacy in optional error reporting, replay diagnostics, plain-language notices and backend evidence for the next withdrawal increment |
 | [UX-IMPLEMENTATION-22.md](UX-IMPLEMENTATION-22.md) | Exact wallet remainder previews, separate fee-coin costs, unknown/read-failure states and corrected withdrawal request-to-ID mapping requirements |
 | [UX-IMPLEMENTATION-23.md](UX-IMPLEMENTATION-23.md) | Local-coin Max that keeps minimum balances, named freeze restrictions, bounded reads and a fresh limit check before signing |
+| [UX-IMPLEMENTATION-24.md](UX-IMPLEMENTATION-24.md) | Set my price: explicit Simple-to-Advanced draft review, exact budget conversion, backend price/quantity steps and unchanged signing boundaries |
 | [MATCHING-ENGINE-WHITEPAPER.md](MATCHING-ENGINE-WHITEPAPER.md) | Code-grounded matching engine whitepaper: rules, independent verification, settlement, trust assumptions and IPFS roles |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |

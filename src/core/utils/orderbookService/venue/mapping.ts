@@ -59,6 +59,7 @@ export const toMarket = (w: WireMarket, base: Asset, quote: Asset): { market: Ma
       price_tick_size: Number(tick),
       qty_step_size: Number(lot),
       minNotionalText: unitsText(terms.minNotional, quote.decimal),
+      orderTerms: { lot: terms.lot.toString(), tick: terms.tick.toString(), minNotional: terms.minNotional.toString() },
       makerFeeBps: w.maker_fee_bps,
       takerFeeBps: w.taker_fee_bps,
     },

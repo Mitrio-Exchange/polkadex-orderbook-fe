@@ -46,8 +46,8 @@ One list of destinations drives both the desktop top bar and the mobile tab bar.
 **Simple** (default for a new visitor) and **Advanced** (one toggle, remembered
 per browser origin). Same account, same balances, same History. Each view
 retains its own draft while switching. Converting a Simple spending amount
-into an Advanced coin quantity requires an explicit handoff, still planned;
-see section 2.4 for the implemented behavior.
+into an Advanced coin quantity requires the explicit **Set my price** handoff
+implemented in increment 24; see section 2.4.
 
 The current route is `/trading/:id`, using hash routing in IPFS builds.
 A `?view=advanced` override remains planned.
@@ -73,8 +73,12 @@ From top to bottom, on one screen with no scrolling at 390x844:
    data for them. "Today" changes are shown only when the data covers 24 hours.
 6. The main button, full width, saying the action and the coin:
    **Buy PDEX** (green) or **Sell PDEX** (red).
-7. A small link: "Set my price" (buy or sell when the price reaches a number you
-   pick). A small link: "Advanced view".
+7. A small link: **Set my price** opens a draft review at a price you choose.
+   Buy at that price or less; sell at that price or more. When placed, it may
+   trade at once and any rest can wait for a match. This is not a stop trigger.
+   **Use draft in Advanced** explicitly carries the reviewed limit draft into
+   Advanced, where a separate action places it. Keep **Advanced view** as the
+   ordinary switch that restores that view's independent draft.
 
 Not connected: the button says **Connect wallet** and the amount you typed is
 kept. No funds, or not enough for the typed amount: the button says **Add funds**.
@@ -223,9 +227,31 @@ Implemented in [increment 13](UX-IMPLEMENTATION-13.md):
 
 A Simple buy is a spending budget in the quote coin. Advanced's Amount is a
 quantity in the base coin. Copying `30 USDT` into `30 PDEX` would change the
-trade. Explicit conversion with a fresh quote and a review remains future
-work; this increment preserves each form's own draft without converting units
-or changing order type/time in force behind the user's back.
+trade. Increment 24 adds a deliberate handoff through **Set my price**:
+
+1. Start with Simple's side and amount. Let the user edit the amount and choose
+   a price in a modal sheet. These edits do not change the Simple draft.
+2. Size a buy at the entered price using exact market lots and quote units.
+   Round quantity down. Show the spending cap, quantity before fees and unused
+   amount. For a sell, round base quantity down and show value before fees.
+3. Explain price direction, possible immediate trading, the waiting remainder
+   and fees taken from received coins. This is a draft calculation at the
+   chosen price, not a quote from the current book or a promise of execution.
+4. Name invalid steps, insufficient size or missing terms before the action.
+   A changed or unavailable market definition invalidates the current preview.
+5. Warn before replacing an existing Advanced draft. Only **Use draft in
+   Advanced** replaces it with the reviewed side, amount, price and Limit type.
+   Back or Escape leaves both prior drafts intact; keep Back reachable if
+   market details disappear. Focus Advanced Amount after acceptance.
+6. Do not sign, unlock or send during the handoff. Preserve existing readiness,
+   permission, recovery and submission checks on the later trade action.
+   Advanced's current limit default is GTC, not maker-only; a match may happen
+   immediately. Later edits can change the reviewed spending cap.
+7. Keep the handoff in page memory, within the existing wallet/key/market reset
+   boundary. Hold the ordinary view switches while the sheet is open. Preserve
+   exact amount strings through Advanced submission and display totals exactly.
+
+See `UX-IMPLEMENTATION-24.md` for integer sizing, backend evidence and tests.
 
 ---
 

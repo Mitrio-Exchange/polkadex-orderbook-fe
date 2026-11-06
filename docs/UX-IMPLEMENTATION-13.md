@@ -1,5 +1,9 @@
 # Frontend increment 13: keep drafts when switching trading views
 
+Follow-up: `UX-IMPLEMENTATION-24.md` implements explicit **Set my price** draft
+conversion. The ordinary view switches still keep independent drafts as
+described here; only the reviewed handoff can replace the Advanced draft.
+
 ## Scope and outcome
 
 Branch: `feat/ux-trade-drafts`, based on `c261e20`, the merge of PR #12 into
