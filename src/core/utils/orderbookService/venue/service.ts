@@ -1,5 +1,7 @@
 import { readDepositProgress } from "./depositProgress";
 import { transferDeadline } from "./transferDeadline";
+import { createDepositRecovery } from "@/lib/wallet/depositRecovery";
+import { readDepositAnchor, readDepositReceipt } from "./depositRecovery";
 // The venue behind the trading screens (src/venue): its markets once, a session per trading key and a
 // nonce per account. The hooks and providers call this; nothing else in the app calls the gateway.
 import type { KeyringPair } from "@polkadot/keyring/types";
@@ -699,6 +701,9 @@ export const createVenueService = (deps: {
     deviceSetup: createDeviceRegistration({ config, api: () => chainConnection(config.rpcUrl), rest, calls }),
     deviceAccess: (main: string) => readDeviceAccess(chainConnection(config.rpcUrl), config, main),
     depositProgress: (nonce: string, signal?: AbortSignal) => readDepositProgress(rest, nonce, signal),
+    depositAnchor: (signal?: AbortSignal) => readDepositAnchor(chainConnection(config.rpcUrl), config, signal),
+    depositRecovery: (main: string) => createDepositRecovery({ main, config,
+      lookup: (attempt, signal) => readDepositReceipt(chainConnection(config.rpcUrl), config, attempt, signal) }),
     orderReadiness: (signal?: AbortSignal) => readOrderReadiness(rest, signal),
     removalNode: (main: string, url: string, signal: AbortSignal) => createRemovalNodeReader({ config, main, url, signal }),
     removalFee: async (main: string, proxy: string) => (await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls)).quote,

@@ -1,0 +1,50 @@
+import { Link } from "react-router-dom";
+import { Card, Button } from "@/ui";
+import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
+import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
+import { WALLET } from "@/lib/routes/wallet";
+import { venueConfig } from "@/config/venue";
+import { moreDepositHistory } from "@/lib/wallet/depositHistory";
+import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { deviceAmountText } from "@/lib/account/deviceScope";
+import type { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
+import { TransferReference, TransferResult } from "./TransferResult";
+
+export function DepositRecovery({ recovery: r, onDone }: { recovery: ReturnType<typeof useDepositRecovery>; onDone: () => void }) {
+  const withdraw = <Link className="text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
+  const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p></div>;
+  if (r.loading || r.failed) return <Card className="p-5 flex flex-col gap-4">
+    <p role={r.failed ? "alert" : "status"}>{r.failed ? T.readFailed : T.loading}</p>
+    {r.failed && <Button variant="secondary" onClick={r.refresh}>{T.retry}</Button>}{withdraw}
+  </Card>;
+  const a = r.attempt; if (!a) return null;
+  if (a.outcome.state !== "unknown") {
+    const config = venueConfig.ok ? venueConfig.config : null;
+    return <div className="flex flex-col gap-3">
+      <TransferResult title={T.title} scope={scope} backLabel={T.done} busy={r.busy}
+        result={{ amount: unitsText(BigInt(a.units), a.decimals), ticker: a.ticker, outcome: a.outcome,
+          // Journal reads already compare wallet bytes. Use its current display
+          // address for the existing progress hook's strict UI identity guard.
+          context: config ? { mainAddress: r.main, genesisHash: config.genesisHash, venueId: config.venueId, pallet: config.pallet, gatewayUrl: config.gatewayUrl } : null }}
+        back={() => { onDone(); void r.acknowledge(a.hash); }} />
+      {r.error && <p role="alert">{r.error}</p>}{withdraw}
+    </div>;
+  }
+  const more = moreDepositHistory(a.history);
+  return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={T.title}>
+    <h2 className="text-lg font-bold">{T.title}</h2>
+    <p>{P.summary(unitsText(BigInt(a.units), a.decimals), a.ticker)}</p>
+    <p role="status">{r.busy ? T.checking : T.pending}</p>{scope}
+    {a.history && <div className="text-xs text-muted">
+      <p>{T.progress(deviceAmountText(BigInt(a.history.headBlock) - BigInt(a.history.nextBlock), 0), deviceAmountText(BigInt(a.history.headBlock) - BigInt(a.history.floorBlock), 0))}</p>
+      {!more && <p>{T.searched}</p>}
+    </div>}
+    {r.stopped && <p role="status">{T.stopped}</p>}
+    {r.error && <p role="alert">{r.error}</p>}
+    <Button disabled={r.busy} onClick={() => { void r.check(a.hash); }}>{r.busy ? T.checking : more ? T.more : T.check}</Button>
+    {r.busy && <Button variant="secondary" disabled={r.stopped} onClick={r.stop}>{T.stop}</Button>}
+    <TransferReference hash={a.hash} />
+    <details className="text-xs"><summary>{T.details}</summary><p>{T.wallet}</p><code>{a.main}</code></details>
+    <Link className="text-accent-2 font-semibold" to={WALLET.root}>{P.funds}</Link>{withdraw}
+  </Card>;
+}

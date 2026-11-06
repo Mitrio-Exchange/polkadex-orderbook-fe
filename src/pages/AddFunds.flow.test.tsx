@@ -1,4 +1,5 @@
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
+vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HashRouter, MemoryRouter, Route, Routes } from "react-router-dom";

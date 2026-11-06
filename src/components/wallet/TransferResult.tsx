@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Card, Button } from "@/ui";
 import { WALLET } from "@/lib/routes/wallet";
@@ -20,13 +21,25 @@ function TradingUpdate({ target }: { target: DepositProgressTarget }) {
   </div>;
 }
 
-export function TransferResult({ result, back }: { result: TransferResultValue; back: () => void }) {
+export function TransferReference({ hash }: { hash: string }) {
+  return <div className="text-xs">
+    <p>{T.reference}</p><code className="select-all break-all">{hash}</code>
+    <Button variant="secondary" onClick={async () => {
+      try { await navigator.clipboard.writeText(hash); toast.success(T.copied); }
+      catch { toast.error(T.copyFailed); }
+    }}>{T.copy}</Button>
+  </div>;
+}
+
+export function TransferResult({ result, back, scope, title = T.title, backLabel = T.again, busy = false }: {
+  result: TransferResultValue; back: () => void; scope?: ReactNode; title?: string; backLabel?: string; busy?: boolean;
+}) {
   const { outcome } = result;
   const hash = "hash" in outcome ? outcome.hash : undefined;
   const message = outcome.state === "finalized" ? T.finalized : outcome.state === "requested" ? T.requested
     : outcome.state === "failed" ? T.failed : outcome.state === "refused" ? T.refused : T.unknown;
-  return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={T.title}>
-    <h2 className="text-lg font-bold">{T.title}</h2>
+  return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={title}>
+    <h2 className="text-lg font-bold">{title}</h2>
     <p>{T.summary(amountText(result.amount, 38), result.ticker)}</p>
     <p role="status">{message}</p>
     {outcome.state === "finalized" && (result.context
@@ -34,16 +47,10 @@ export function TransferResult({ result, back }: { result: TransferResultValue; 
       : <p role="status">{T.checkFailed}</p>)}
     {outcome.state === "requested" && <p>{T.claim}</p>}
     {outcome.state === "unknown" && <p>{T.noRepeat}</p>}
-    {hash && <div className="text-xs">
-      <p>{T.reference}</p><code className="select-all break-all">{hash}</code>
-      <Button variant="secondary" onClick={async () => {
-        try { await navigator.clipboard.writeText(hash); toast.success(T.copied); }
-        catch { toast.error(T.copyFailed); }
-      }}>{T.copy}</Button>
-    </div>}
-    <p className="text-xs text-muted">{T.scope}</p>
+    {hash && <TransferReference hash={hash} />}
+    {scope ?? <p className="text-xs text-muted">{T.scope}</p>}
     <Link className="text-accent-2 font-semibold" to={WALLET.root}>{T.funds}</Link>
     <Link className="text-accent-2 font-semibold" to={WALLET.activity}>{T.activity}</Link>
-    {outcome.state !== "unknown" && <Button variant="secondary" onClick={back}>{T.again}</Button>}
+    {outcome.state !== "unknown" && <Button variant="secondary" disabled={busy} onClick={back}>{backLabel}</Button>}
   </Card>;
 }

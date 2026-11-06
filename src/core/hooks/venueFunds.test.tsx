@@ -46,6 +46,9 @@ const account = {
 };
 let registered = false;
 const venue = {
+  // Durable storage and cross-tab behavior use the real service in depositRecovery.test.ts.
+  depositRecovery: vi.fn(() => ({ start: async (prepare: () => Promise<{ send: () => Promise<unknown> }>) => (await prepare()).send() })),
+  depositAnchor: vi.fn(async () => ({ beforeBlock: "1000", beforeHash: `0x${"33".repeat(32)}` })),
   deviceRemoval: vi.fn(() => ({ start: vi.fn(async (proxy: string) => ({ state: "confirmed", main: profile.selectedAddresses.mainAddress, proxy })) })),
   deviceSetup: { register: vi.fn(async () => undefined) },
   markets: vi.fn(async () => ({ markets: [], assets: [VQ], lookup: new Map() })),
@@ -124,6 +127,20 @@ beforeEach(() => {
 });
 
 describe("useDeposit", () => {
+  it("hands the signed deposit to durable storage before its broadcast can run", async () => {
+    const canSend = vi.fn(() => true);
+    const start = vi.fn(async (prepare: () => Promise<{ send: () => Promise<unknown> }>) => {
+      const prepared = await prepare();
+      expect(prepared).toMatchObject({ assetId: "local:7", units: "2500001", decimals: 6, ticker: "VQ", beforeBlock: "1000" });
+      expect(signedBy).toEqual(["5Main"]); expect(sent).toEqual([]);
+      throw Error("record write refused");
+    });
+    venue.depositRecovery.mockReturnValueOnce({ start });
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    await act(async () => { await expect(result.current.mutateAsync({ asset: { id: "local:7" }, amount: "2.500001", account: funding as never, canSend })).rejects.toThrow("record write refused"); });
+    expect(venue.depositRecovery).toHaveBeenCalledWith("5Main");
+    expect(start).toHaveBeenCalledWith(expect.any(Function), canSend); expect(sent).toEqual([]);
+  });
   it("ends a stalled preparation without signing when the late connection finally answers", async () => {
     vi.useFakeTimers();
     let ready!: (value: unknown) => void;
