@@ -290,8 +290,8 @@ Do not resend or ask for a new signature during a check.
 
 Explain that these details live in this browser on this site. Other browsers
 and IPFS origins do not share the record or lock; clearing site data can remove
-it. Increment 19 adds explicit cross-origin request files; archive-node choice
-remains future work.
+it. Increment 19 adds explicit cross-origin request files. Increment 20 adds
+explicit archive-node choice for deposit checks.
 See `UX-IMPLEMENTATION-18.md` for the storage, history and trust boundaries.
 
 For another browser or IPFS site, offer **Save transfer file** on both pending
@@ -315,6 +315,25 @@ requests. No import, download or check may sign or resend a transaction.
 
 See `UX-IMPLEMENTATION-19.md` for the portable format, acceptance checks and
 remaining decentralized recovery work.
+
+For an unresolved saved transfer, keep the usual check button and offer
+**Check with another node** below it. Explain what a node does, that it may
+retain older history, and that a matching network does not prove its answers.
+Require an explicit secure `wss://` link and **Check with this node** click.
+Typing, opening the section and reloading must not connect to a chosen node.
+
+Keep the link in temporary form memory only. Show its hostname in the check
+status; never echo paths or query strings in errors, journals or recovery
+files. Use one separate read connection across the bounded search. Preserve
+the usual Stop control and withdrawal link. Close the connection on all exit
+paths, with a bounded cleanup wait and a visible error if closure is uncertain.
+The selected node must not become the trading or signing connection.
+
+Recheck genesis, finalized venue, canonical anchors/cursors and the exact
+signed deposit and receipt. A mismatched, older, pruned or stalled node leaves
+the transfer unresolved. Do not reset progress, infer failure or silently
+switch providers. A later main-button check uses the configured node again.
+See `UX-IMPLEMENTATION-20.md` for limits, backend evidence and acceptance steps.
 
 Target flow once the remaining work has landed: Funds > **Add funds**: pick
 the coin (only coins you hold are shown first),

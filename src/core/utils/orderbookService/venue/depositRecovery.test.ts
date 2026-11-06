@@ -4,8 +4,9 @@ import { TypeRegistry } from "@polkadot/types/create";
 import { readDepositReceipt, readDepositAnchor } from "./depositRecovery";
 import { createVenueService } from "./service";
 import { encodeAddress, decodeAddress } from "@polkadot/util-crypto";
-const connection = vi.hoisted(() => ({ api: undefined as unknown }));
+const connection = vi.hoisted(() => ({ api: undefined as unknown, custom: vi.fn() }));
 vi.mock("./chain", async actual => ({ ...(await actual<Record<string, unknown>>()), chainConnection: () => connection.api }));
+vi.mock("./recoveryNodeConnection", async actual => ({ ...(await actual<Record<string, unknown>>()), connectRecoveryNode: connection.custom }));
 
 const registry = new TypeRegistry(); registry.register({ DepositAsset: { _enum: { Native: "Null", Local: "u128" } } });
 const main = `0x${"11".repeat(32)}`, hash = `0x${"aa".repeat(32)}`;
@@ -66,6 +67,30 @@ it("imports an exported reference on a fresh origin and checks the real service'
   expect((await target.check(hash)).outcome).toEqual({ state: "finalized", hash, blockHash: f.headers.get(1100)!.hash.toHex(), ingressNonce: "41" });
   expect(f.api.rpc.chain.getBlock).toHaveBeenCalledOnce(); expect(send).toHaveBeenCalledOnce();
   expect(target.read()?.imported).toBe(true);
+});
+it("recovers through a separate archive node when the configured node cannot read history", async () => {
+  const configured = fixture(); connection.api = configured.api;
+  configured.api.rpc.chain.getBlock.mockRejectedValue(Error("pruned"));
+  const archive = fixture(); const disconnect = vi.fn(async () => undefined);
+  connection.custom.mockReset().mockReturnValue({ ready: Promise.resolve(archive.api), disconnect });
+  const data = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) });
+  vi.stubGlobal("navigator", { locks: { request: async (_key: string, _options: unknown, action: (lock: unknown) => unknown) => action({}) } });
+  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+  const service = createVenueService({ config: { ...config, gatewayUrl: "https://node.invalid", wsUrl: "wss://node.invalid", rpcUrl: "wss://rpc.invalid",
+    nativeAssetId: "native", nativeSymbol: "UNIT", nativeDecimals: 12 } });
+  const recovery = service.depositRecovery(main); const send = vi.fn(async () => ({ state: "unknown" as const, hash }));
+  await recovery.start(async () => ({ ...configured.attempt, send }));
+  await expect(recovery.check(hash)).rejects.toThrow("pruned");
+  const reader = service.depositNode(main, "wss://archive.test/path?key=secret", new AbortController().signal);
+  expect(connection.custom).not.toHaveBeenCalled();
+  let result = await reader.check(hash);
+  for (let page = 0; page < 6 && result.outcome.state === "unknown"; page++) result = await reader.check(hash);
+  expect(result.outcome).toEqual({ state: "finalized", hash, blockHash: archive.headers.get(1005)!.hash.toHex(), ingressNonce: "41" });
+  await reader.close(); expect(disconnect).toHaveBeenCalledOnce(); expect(connection.custom).toHaveBeenCalledOnce();
+  expect(service.connection()).toBe(configured.api); expect(configured.api.rpc.chain.getBlock).toHaveBeenCalledOnce();
+  expect(archive.api.rpc.chain.getBlock).toHaveBeenCalledTimes(96); expect(send).toHaveBeenCalledOnce(); expect(fetch).not.toHaveBeenCalled();
+  expect(recovery.read()?.outcome.state).toBe("finalized"); expect([...data.values()].join()).not.toContain("secret");
 });
 it("finds the exact older deposit through bounded pages, with real SCALE field shapes", async () => {
   const f = fixture(); let result = await f.read();
