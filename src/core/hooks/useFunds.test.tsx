@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -53,6 +53,7 @@ describe("useFunds on the venue", () => {
   it("shows a balance not read yet as unknown, never as 0", () => {
     balances.mockReturnValue(new Promise(() => undefined));
     const { result } = renderHook(() => useFunds(), { wrapper });
+    expect(result.current.tradingBalanceState).toBe("loading");
     expect(figures(result.current.balances)).toEqual([
       ["native", Number.NaN, Number.NaN, ""],
       ["local:7", Number.NaN, Number.NaN, ""],
@@ -64,6 +65,7 @@ describe("useFunds on the venue", () => {
     chain = { onChainBalances: new Map([["native", "900"], ["local:7", "0"]]), isOnChainBalanceError: false };
     const { result } = renderHook(() => useFunds(), { wrapper });
     await waitFor(() => expect(result.current.balances[1].free).toBe(5));
+    expect(result.current.tradingBalanceState).toBe("ready");
     expect(figures(result.current.balances)).toEqual([
       ["native", 0, 0, "900"],
       ["local:7", 5, 1.5, "0"],
@@ -76,14 +78,33 @@ describe("useFunds on the venue", () => {
     const { result } = renderHook(() => useFunds(), { wrapper });
     expect(balances).not.toHaveBeenCalled();
     expect(result.current.balances.every((b) => Number.isNaN(b.free))).toBe(true);
+    expect(result.current.tradingBalanceState).toBe("loading");
   });
 
   it("reports a failed read instead of listing zeros", async () => {
     balances.mockRejectedValue(new VenueError({ kind: "locked", message: "Unlock your trading account to see its orders and balances." }));
     const { result } = renderHook(() => useFunds(), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.tradingBalanceState).toBe("failed");
     expect(Number.isNaN(result.current.balances[0].free)).toBe(true);
   });
+});
+
+it("does not treat retained trading funds as a successful refresh", async () => {
+  balances.mockResolvedValue([{ asset: VQ, free: 5, freeText: "5", reserved: 0 }]);
+  chain.isOnChainBalanceError = true;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = renderHook(() => useFunds(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  await waitFor(() => expect(view.result.current.tradingBalanceState).toBe("ready"));
+  balances.mockRejectedValue(new VenueError({ kind: "locked", message: "locked" }));
+  await act(async () => { await view.result.current.refreshTradingBalance(); });
+  await waitFor(() => expect(view.result.current.tradingBalanceState).toBe("failed"));
+  expect(view.result.current.balances[1].freeText).toBe("5");
+  balances.mockResolvedValue([{ asset: VQ, free: 2, freeText: "2", reserved: 3 }]);
+  await act(async () => { await view.result.current.refreshTradingBalance(); });
+  await waitFor(() => expect(view.result.current.tradingBalanceState).toBe("ready"));
+  expect(view.result.current.balances[1].freeText).toBe("2");
+  view.unmount(); client.clear();
 });
 
 it("passes exact chain and venue text through even when the summary number rounds", async () => {

@@ -32,6 +32,8 @@ export function useFunds() {
     isLoading: isTradingBalanceLoading,
     isSuccess: isTradingBalanceSuccess,
     isError: isTradingBalanceError,
+    isFetching: isTradingBalanceFetching,
+    refetch: refetchTradingBalance,
     data: tradingBalances,
   } = useQuery({
     queryKey: QUERY_KEYS.tradingBalances(mainAddress),
@@ -124,6 +126,10 @@ export function useFunds() {
     // wallet-specific state rather than the unrelated trading-read status.
     walletBalanceState: isOnChainBalanceError ? "failed" as const
       : isOnChainBalanceSuccess && isAssetsFetched && !!mainAddress ? "ready" as const : "loading" as const,
+    // Keep a failed trading refresh distinct from cached values and chain reads.
+    tradingBalanceState: !shouldFetchTradingBalance || isTradingBalanceFetching ? "loading" as const
+      : isTradingBalanceError ? "failed" as const : isTradingBalanceSuccess ? "ready" as const : "loading" as const,
+    refreshTradingBalance: async () => { if (shouldFetchTradingBalance) await refetchTradingBalance(); },
     getFreeProxyBalance,
     onChangeChainBalance,
 

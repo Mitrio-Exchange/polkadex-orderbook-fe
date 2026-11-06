@@ -48,6 +48,8 @@ per browser origin). Same account, same balances, same History. Each view
 retains its own draft while switching. Converting a Simple spending amount
 into an Advanced coin quantity requires the explicit **Set my price** handoff
 implemented in increment 24; see section 2.4.
+Increment 25 also places the chosen-price trade directly within Simple after
+a separate review, using the same decentralized signing and recovery path.
 
 The current route is `/trading/:id`, using hash routing in IPFS builds.
 A `?view=advanced` override remains planned.
@@ -76,6 +78,8 @@ From top to bottom, on one screen with no scrolling at 390x844:
 7. A small link: **Set my price** opens a draft review at a price you choose.
    Buy at that price or less; sell at that price or more. When placed, it may
    trade at once and any rest can wait for a match. This is not a stop trigger.
+   **Review trade**, then **Place trade**, places it within Simple. Check funds
+   and readiness before signing; distinguish coins traded from coins waiting.
    **Use draft in Advanced** explicitly carries the reviewed limit draft into
    Advanced, where a separate action places it. Keep **Advanced view** as the
    ordinary switch that restores that view's independent draft.
@@ -252,6 +256,25 @@ trade. Increment 24 adds a deliberate handoff through **Set my price**:
    exact amount strings through Advanced submission and display totals exactly.
 
 See `UX-IMPLEMENTATION-24.md` for integer sizing, backend evidence and tests.
+
+Increment 25 extends the same editor with direct Simple placement:
+
+1. Offer Review trade only with a valid exact draft, known sufficient trading
+   funds and current readiness. Offer Connect wallet or Check funds as needed.
+   A failed trading refresh remains unknown even when the cache retains a value.
+2. Freeze the reviewed amount, price and market rules. Explain immediate matching,
+   held funds and fees from received coins. Require a separate Place trade action.
+3. Recheck funds, rules, connection and readiness when unlock resumes. Discard
+   stale approvals on the existing wallet/key/market boundary. Send a GTC limit
+   order through the shared journal and signing path, with no automatic retry.
+4. For resting replies, show actual traded amounts after fees and separate base
+   coins left to buy or sell. Label the reply as the placement-time result. Use
+   Check my trades for later changes and existing cancellation controls.
+5. A known refusal permits editing and a new review. Uncertain replies require
+   checking trades before trying again. Done clears the Simple amount. The
+   independently retained Advanced draft is unchanged by direct placement.
+
+See `UX-IMPLEMENTATION-25.md` for the state table, backend contract and validation.
 
 ---
 
