@@ -113,6 +113,16 @@ per main wallet, chain and venue. Pause new Simple and Advanced submissions for
 that wallet until a conclusive reply or matching node history resolves it.
 Keep cancel and withdrawal paths independent of this local pause.
 
+After a known all, partial or zero-fill result, show **Your trading funds** for
+both coins: **Ready to trade** and **In waiting trades**. Label the snapshot
+**At the last check. This does not include coins in your wallet.** Require the
+submitting wallet and a backend balance sequence at least as new as the order.
+Do not calculate these funds from the trade or put them into the live cache.
+Keep Done usable during the five-second bounded read. Failed, behind or locked
+reads offer a balance-only check; they never change the trade outcome or
+resubmit it. Unknown outcomes continue to history instead. See
+`UX-IMPLEMENTATION-14.md` for the full rules and remaining qualification.
+
 On Trade and Activity, show **Check your last trade** after an uncertain result,
 including after reload. **Check trade status** reads private order history;
 it may need the trading key unlocked for a read session, and never places an

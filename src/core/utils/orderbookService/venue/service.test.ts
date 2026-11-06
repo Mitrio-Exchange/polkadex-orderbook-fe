@@ -300,6 +300,57 @@ afterEach(() => {
 });
 
 describe("the catalogue (api.md §8)", () => {
+  it("bounds authentication too and never signs a challenge arriving after the deadline", async () => {
+    const venue = service(); const m = (await venue.markets()).markets[0];
+    const sign = vi.spyOn(proxy, "sign");
+    let finish!: (response: Response) => void;
+    fakeFetch.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    vi.useFakeTimers();
+    try {
+      const pending = venue.account(trader).resultBalances(m.id, 5);
+      const rejected = expect(pending).rejects.toMatchObject({ reason: "failed" });
+      await vi.advanceTimersByTimeAsync(5_000); await rejected;
+      finish(new Response(JSON.stringify({ challenge: `0x${"07".repeat(32)}`, chain_genesis_hash: G, venue_id: 0, expires_at_ms: 9e12 })));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sign).not.toHaveBeenCalled(); expect(called("POST", "/auth/session")).toHaveLength(0);
+      expect(called("GET", "/balances")).toHaveLength(0);
+    } finally { vi.useRealTimers(); }
+  });
+  it("opens a bounded result-read session without placing an order or allocating a nonce", async () => {
+    const venue = service(); const m = (await venue.markets()).markets[0];
+    expect(await venue.account(trader).resultBalances(m.id, 5)).toMatchObject({ seq: 5 });
+    expect(called("POST", "/auth/session")).toHaveLength(1);
+    expect(called("GET", "/nonce")).toHaveLength(0); expect(called("POST", "/orders")).toHaveLength(0);
+  });
+  it.each(["bad_token", "missing_token", "scope_expired"])("limits result-read session renewal for %s", async (reason) => {
+    const venue = service(); const m = (await venue.markets()).markets[0];
+    await venue.account(trader).balances();
+    const original = routes["GET /balances"]; let tries = 0;
+    routes["GET /balances"] = (call) => ++tries === 1 ? [401, { error: reason, reason }] : original(call);
+    try {
+      if (reason === "scope_expired") await expect(venue.account(trader).resultBalances(m.id, 5)).rejects.toMatchObject({ reason: "failed" });
+      else expect(await venue.account(trader).resultBalances(m.id, 5)).toMatchObject({ seq: 5 });
+      expect(called("POST", "/auth/session")).toHaveLength(reason === "scope_expired" ? 1 : 2);
+      expect(called("POST", "/orders")).toHaveLength(0);
+    } finally { routes["GET /balances"] = original; }
+  });
+  it("reads result balances using the trade's session, without another signature or order", async () => {
+    const original = routes["GET /balances"];
+    routes["GET /balances"] = () => [200, { seq: 31, main: ss58(main.address), balances: [
+      { asset: "native", free: "1100000000000", reserved: "300000000000" },
+      { asset: "local:7", free: "99000000", reserved: "0" },
+    ] }];
+    try {
+      const venue = service(); const m = (await venue.markets()).markets[0];
+      await venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 });
+      const sign = vi.spyOn(proxy, "sign");
+      expect(await venue.account(trader).resultBalances(m.id, 31)).toMatchObject({ seq: 31, rows: [
+        { assetId: "native", free: "1.1", reserved: "0.3" }, { assetId: "local:7", free: "99", reserved: "0" },
+      ] });
+      expect(sign).not.toHaveBeenCalled(); expect(called("POST", "/orders")).toHaveLength(1);
+      expect(called("POST", "/auth/session")).toHaveLength(1);
+    } finally { routes["GET /balances"] = original; }
+  });
   it("lists the enabled markets with each asset's symbol and decimals from the chain, once", async () => {
     const venue = service();
     const { markets, assets, lookup } = await venue.markets();

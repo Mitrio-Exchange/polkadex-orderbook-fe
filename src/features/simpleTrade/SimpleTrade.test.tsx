@@ -10,6 +10,10 @@ import { WALLET } from "@/lib/routes/wallet";
 import { SimpleTrade } from "./SimpleTrade";
 import { useState } from "react";
 import type { SimpleDraft } from "@/lib/trade/draft";
+import { ResultBalanceError } from "@/lib/trade/resultBalances";
+vi.mock("@orderbook/core/hooks/useResultBalances", () => ({ useResultBalances: () => ({
+  sameOwner: true, refresh: vi.fn(), query: { isError: true, error: new ResultBalanceError("failed") },
+}) }));
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
   state: "open", ready: true, checking: false, canSubmit: () => true, refresh: vi.fn(),
 }) }));
@@ -72,6 +76,17 @@ beforeEach(() => {
 });
 
 describe("buying with the Simple view", () => {
+  it("keeps the known trade result and Done when its balance read fails", async () => {
+    state.mutateAsync.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all",
+      balanceTarget: { mainAddress: "wallet", tradeAddress: "key", marketId: "native-local:7", orderId: 9 } });
+    open(); await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
+    expect(await screen.findByText("You bought 37.0258 PDEX for 29.68 USDT.")).toBeInTheDocument();
+    expect(screen.getByText(/We could not read your funds/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: T.done }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); expect(state.mutateAsync).toHaveBeenCalledTimes(1);
+  });
   it.each(["buy", "sell"] as const)("keeps a lost %s response uncertain and sends the user to history", async (side) => {
     state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", message: "lost response" }));
     open();
