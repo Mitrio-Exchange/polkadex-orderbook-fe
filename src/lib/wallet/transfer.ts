@@ -1,3 +1,4 @@
+import { TRANSFER_PROGRESS } from "@/copy/transferProgress";
 import { balanceText } from "./exactCapacity";
 import { fundingShortfall } from "./fundingDraft";
 import { ADD_FUNDS } from "@/copy/addFunds";
@@ -59,17 +60,14 @@ export const directionCopy = (d: Direction): DirectionCopy =>
         action: "Move to trading",
         from: "Funding",
         to: "Trading",
-        result: "Moved. You can trade with it now.",
+        result: TRANSFER_PROGRESS.finalized,
       }
     : {
         action: "Move to funding",
         from: "Trading",
         to: "Funding",
-        // Says explicitly that this is not an exit, because "withdraw" is the
-        // word this direction used to carry and the wrong expectation is the
-        // expensive one.
-        result:
-          "Moved to your funding account. It is still on Polkadex - use Bridge to send it to another chain.",
+        // Receiving the request does not establish arrival in the wallet.
+        result: TRANSFER_PROGRESS.requested,
       };
 
 /** Which balance limits this move. */

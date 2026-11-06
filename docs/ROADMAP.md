@@ -26,7 +26,8 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Simple Add funds carries the spending coin and exact shortfall into wallet-to-trading, with editable wallet/network-scoped suggestions | implemented in increment 15; live wallet/IPFS qualification and bridge prefill remain |
 | Simple v3 follow-ups: "Set my price"; explicit amount conversion when carrying a Simple buy into Advanced; the right sentence for each kind of device block; the chart with its coverage label | next |
 | Exact transfer balance/capacity comparisons and Max; quote the entered transfer, with timeout/retry and sender/call/runtime-scoped fees | implemented in increment 16; live wallet, runtime and narrow-screen qualification remain |
-| Funding follow-ups: status/recovery tracker, observed trading-credit confirmation, setup, exact wallet remainder and bridge amount handoff | next |
+| Transfer progress while the page is open: exact finalized deposit receipts, bounded public node reports, truthful withdrawal requests and uncertain-send handling | implemented in increment 17; live wallet/IPFS qualification remains |
+| Funding follow-ups: durable journal and cross-tab exclusion, finalized-history recovery, independently verified trading-credit evidence, claim tracker, setup, exact wallet remainder and bridge amount handoff | next |
 | Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
 

@@ -1,4 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { TransferResult, type TransferResultValue } from "@/components/wallet/TransferResult";
+import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
+import type { TransferOutcome, TransferPhase } from "@/lib/wallet/transferProgress";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
@@ -90,6 +93,11 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
   const [suggested, setSuggested] = useState(direction === "to-trading" && !!draft?.amount);
   const [sending, setSending] = useState(false);
   const submitting = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const [phase, setPhase] = useState<TransferPhase>("preparing");
+  const [result, setResult] = useState<TransferResultValue | null>(null);
+  const [failure, setFailure] = useState(false);
 
   const row = assetId ? rows.find((r) => r.id === assetId || (!draft && r.ticker === assetId)) : rows[0];
   const metadata = (balances as { asset?: { id?: string; decimal?: number } }[] | undefined)?.find((b) => b.asset?.id === row?.id)?.asset;
@@ -99,6 +107,8 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
 
   const { api } = useNativeApi();
   const senderAddress = (selectedWallet as { address?: string } | undefined)?.address ?? "";
+  const identity = JSON.stringify([mainAddress, senderAddress, venueConfig.ok ? venueConfig.config : null]);
+  const liveIdentity = useRef(identity); liveIdentity.current = identity;
   const nativeRow = rows.find((r) => r.id === venueNative?.id);
   const nativeSymbol = venueNative?.symbol ?? "";
   const existential = venueNative ? existentialDepositText(api, venueNative.decimals) : null;
@@ -166,40 +176,38 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
     setSuggested(false);
   };
 
-  // The funding wallet signs both directions, so neither asks to unlock the trading key.
+  // A result and its late callbacks belong to the wallet/page that submitted it.
   const submit = async () => {
     if (submitting.current || !canSubmit || !readiness.ok || !row) return;
-    submitting.current = true; setSending(true);
+    const canSend = () => mounted.current && liveIdentity.current === identity;
+    const config = venueConfig.ok ? venueConfig.config : null;
+    const context = fundingContext(mainAddress, config);
+    const controls = { canSend, onProgress: (next: TransferPhase) => { if (canSend()) setPhase(next); } };
+    submitting.current = true; setSending(true); setPhase("preparing"); setFailure(false);
     try {
-      if (direction === "to-trading") {
-        // `account` is the EXTENSION account that signs this extrinsic - the
-        // funding wallet. Passing undefined here would have thrown at signing
-        // time, after the user committed.
-        await deposit.mutateAsync({
-          asset: { id: row.id } as never,
-          amount: readiness.text,
-          account: selectedWallet as never,
-        });
-      } else {
-        // venue api.md §5.3: the wallet signs the request as the main account; its
-        // nonce is read through the trading key's session stored for the tab.
-        // The TEXT, not the number, and no `as never`: that cast is what hid
-        // a Number reaching a String field on the server.
-        await withdraw.mutateAsync({ asset: row.id, amount: readiness.text });
+      const outcome: TransferOutcome = direction === "to-trading"
+        ? await deposit.mutateAsync({ asset: { id: row.id }, amount: readiness.text, account: selectedWallet as never, ...controls })
+        : await withdraw.mutateAsync({ asset: row.id, amount: readiness.text, ...controls });
+      if (!canSend()) return;
+      // An absent receipt is never an optimistic success, including older adapters.
+      const observed = outcome ?? { state: "unknown" as const };
+      setResult({ outcome: observed, amount: readiness.text, ticker: row.ticker,
+        context: context && config ? { ...context, gatewayUrl: config.gatewayUrl } : null });
+      if (observed.state === "finalized" || observed.state === "requested") {
+        setAmount(""); setSuggested(false);
       }
-      setAmount("");
-      setSuggested(false);
-      toast.success(copy.result);
     } catch (e) {
-      // The venue's or the chain's own words. "Insufficient balance" and a
-      // refused signature need different responses.
-      toast.error("Transfer failed", {
-        description: e instanceof Error ? e.message : undefined,
-      });
+      if (canSend()) {
+        setFailure(true);
+        toast.error(P.notSent, { description: e instanceof Error ? e.message : undefined });
+      }
     } finally {
-      submitting.current = false; setSending(false);
+      submitting.current = false;
+      if (canSend()) setSending(false);
     }
   };
+
+  if (result) return <TransferResult result={result} back={() => { setResult(null); setFailure(false); }} />;
 
   return (
     <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
@@ -320,6 +328,9 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
           Choose a funding account in the connect menu before moving funds.
         </p>
       )}
+
+      {failure && <p role="alert" className="text-xs text-down">{P.notSent}</p>}
+      {busy && <p role="status" className="text-sm">{P[phase]}</p>}
 
       <Button
         full
