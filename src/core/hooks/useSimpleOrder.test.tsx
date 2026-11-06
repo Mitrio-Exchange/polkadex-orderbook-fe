@@ -25,9 +25,17 @@ it("keeps the wallet, key and market that submitted the accepted trade", async (
   view.unmount();
 });
 
-it.each(["unknown", "resting"])("does not attach a result balance read to %s", async (outcome) => {
+it.each(["unknown"])("does not attach a result balance read to %s", async (outcome) => {
   mock.trade.mockResolvedValue({ orderId: 31, outcome }); client = new QueryClient();
   const view = renderHook(() => useSimpleOrder(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
   await act(async () => { expect(await view.result.current.mutateAsync({ market: { id: "m" } } as OrderArgs)).not.toHaveProperty("balanceTarget"); });
+  view.unmount();
+});
+
+it("attaches a checked balance read to a resting order, whose funds can be held", async () => {
+  mock.trade.mockResolvedValue({ orderId: 31, outcome: "resting", restingBase: "5" }); client = new QueryClient();
+  const view = renderHook(() => useSimpleOrder(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  await act(async () => { expect(await view.result.current.mutateAsync({ market: { id: "m" } } as OrderArgs))
+    .toMatchObject({ balanceTarget: { marketId: "m", orderId: 31 }, restingBase: "5" }); });
   view.unmount();
 });

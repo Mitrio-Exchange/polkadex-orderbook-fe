@@ -30,7 +30,7 @@ import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToF
 import { OrderbookSide } from "@/components/trading/OrderbookSide";
 import { PriceChart } from "@/components/trading/PriceChart";
 import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
-import { SetPriceHandoff } from "@/features/simpleTrade/SetPriceHandoff";
+import { SetPriceTrade } from "@/features/simpleTrade/SetPriceTrade";
 import { PRICE_DRAFT } from "@/copy/priceDraft";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
@@ -112,7 +112,8 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
         </>
       )}
       {handoff && <ErrorBoundary label={PRICE_DRAFT.title} onReset={() => setHandoff(null)}>
-        <SetPriceHandoff market={market} source={handoff} replaces={!!(advanced.amount.trim() || advanced.price.trim())}
+        <SetPriceTrade market={market} source={handoff} replaces={!!(advanced.amount.trim() || advanced.price.trim())}
+          onDone={() => { setHandoff(null); setSimple(current => ({ ...current, typed: "" })); }}
           onClose={() => setHandoff(null)} onApply={draft => {
             setAdvanced(draft); setHandoff(null); setFocusAmount(true); setMode("pro");
           }} />

@@ -1,20 +1,24 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Market } from "@orderbook/core/utils/orderbookService";
 import type { AdvancedDraft, SimpleDraft } from "@/lib/trade/draft";
-import { priceDraft } from "@/lib/trade/priceDraft";
+import { priceDraft, type PriceDraft } from "@/lib/trade/priceDraft";
 import { normaliseTypedAmount } from "@/lib/amount/typedAmount";
 import { amountText } from "@/lib/trade/display";
 import { PRICE_DRAFT as T } from "@/copy/priceDraft";
+import { PRICED_ORDER as P } from "@/copy/pricedOrder";
 import { Button, Input } from "@/ui";
 import { Sheet } from "@/ui/Sheet";
 
-/** Review an unsent conversion. This component has no signing or network path. */
-export function SetPriceHandoff({ market, source, replaces, onClose, onApply }: {
+/** Edit an unsent conversion. Signing belongs to the separate review controller. */
+export function SetPriceHandoff({ market, source, replaces, onClose, onApply, initialPrice = "", onReview, tradeControls, reviewDisabled }: {
   market: Market | undefined; source: SimpleDraft; replaces: boolean;
   onClose: () => void; onApply: (draft: AdvancedDraft) => void;
+  initialPrice?: string; reviewDisabled?: (draft: Extract<PriceDraft, { kind: "ready" }> | null) => boolean;
+  tradeControls?: (draft: Extract<PriceDraft, { kind: "ready" }> | null) => ReactNode;
+  onReview?: (draft: Extract<PriceDraft, { kind: "ready" }>, input: { typed: string; price: string }) => void;
 }) {
   const [typed, setTyped] = useState(source.typed);
-  const [price, setPrice] = useState("");
+  const [price, setPrice] = useState(initialPrice);
   const buy = source.side === "buy";
   const base = market?.baseAsset.ticker ?? "", quote = market?.quoteAsset.ticker ?? "";
   const payCoin = buy ? quote : base;
@@ -33,7 +37,7 @@ export function SetPriceHandoff({ market, source, replaces, onClose, onApply }: 
   return <Sheet open label={T.title} onClose={onClose}>
     <div className="flex flex-col gap-4 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
       <h2 className="text-lg font-semibold">{T.title}</h2>
-      <p className="text-sm text-muted">{T.intro}</p>
+      <p className="text-sm text-muted">{onReview ? P.intro : T.intro}</p>
       <label className="flex flex-col gap-1 text-sm">
         {amountLabel}
         <Input aria-label={amountLabel} inputMode="decimal" value={typed} autoFocus={!source.typed.trim()}
@@ -57,11 +61,16 @@ export function SetPriceHandoff({ market, source, replaces, onClose, onApply }: 
         <p>{buy ? T.buyRule : T.sellRule}</p>
         <p>{T.timing}</p>
         <p>{T.fees}</p>
-        <p>{T.source} {T.edits}</p>
-        {replaces && <p role="status">{T.replace}</p>}
-        <p>{T.noSend}</p>
+        {!onReview && <p>{T.source} {T.edits}</p>}
+        {!onReview && replaces && <p role="status">{T.replace}</p>}
+        <p>{onReview ? P.noSend : T.noSend}</p>
       </div>
-      <Button full disabled={result.kind !== "ready"} onClick={() => { if (result.kind === "ready") onApply(result.draft); }}>{T.apply}</Button>
+      {tradeControls?.(result.kind === "ready" ? result : null)}
+      {onReview && <Button full disabled={result.kind !== "ready" || reviewDisabled?.(result.kind === "ready" ? result : null)} onClick={() => {
+        if (result.kind === "ready") onReview(result, { typed, price });
+      }}>{P.review}</Button>}
+      {onReview && <div className="text-xs text-muted space-y-1"><p>{P.advanced}</p>{replaces && <p role="status">{P.replace}</p>}</div>}
+      <Button full variant={onReview ? "secondary" : "primary"} disabled={result.kind !== "ready"} onClick={() => { if (result.kind === "ready") onApply(result.draft); }}>{T.apply}</Button>
       <Button full variant="secondary" onClick={onClose}>{T.back}</Button>
     </div>
   </Sheet>;

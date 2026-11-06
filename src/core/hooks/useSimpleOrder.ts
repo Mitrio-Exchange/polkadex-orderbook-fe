@@ -22,7 +22,7 @@ export const useSimpleOrder = () => {
       const marketId = args.market.id;
       const result = await venueService().account(trader).trade(args);
       if (!mainAddress || !tradeAddress || !Number.isSafeInteger(result.orderId) || !result.orderId ||
-        result.orderId < 0 || !["all", "part", "none"].includes(result.outcome)) return result;
+        result.orderId < 0 || !["all", "part", "none", "resting"].includes(result.outcome)) return result;
       return { ...result, balanceTarget: { mainAddress, tradeAddress, marketId, orderId: result.orderId } };
     },
   });

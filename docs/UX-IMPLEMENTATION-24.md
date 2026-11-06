@@ -1,5 +1,8 @@
 # UX implementation 24: choose a price without changing what the amount means
 
+Follow-up: increment 25 adds reviewed placement within Simple. See
+`UX-IMPLEMENTATION-25.md`; this document retains the original handoff scope.
+
 Status: implemented locally for review, based on merged PR #23,
 `7731ae49a474c3c9529a0368a80f241a1a8862e9` on `venue/api-scope-reasons`.
 PR #23's CI passed. Backend reviewed at
