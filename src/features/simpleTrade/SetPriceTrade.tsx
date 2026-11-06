@@ -24,6 +24,8 @@ import { SetPriceHandoff } from "./SetPriceHandoff";
 import { ResultBalances } from "./ResultBalances";
 import { uncertainResult, type TradeFailure } from "./messages";
 import { pricedResult } from "./pricedResult";
+import { DeviceTradeHelp } from "./DeviceTradeHelp";
+import { canEditDeviceFailure, deviceFailureProblem } from "@/lib/trade/deviceProblem";
 
 type Ready = Extract<PriceDraft, { kind: "ready" }>;
 type Review = { market: Market; key: string; quote: Ready };
@@ -47,13 +49,15 @@ export function SetPriceTrade({ market, source, replaces, onClose, onDone, onApp
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const buy = source.side === "buy";
   const asset = buy ? market?.quoteAsset : market?.baseAsset;
+  const readProblem = funds.tradingBalanceState === "failed" ? deviceFailureProblem(failureOf(funds.tradingBalanceError)) : null;
+  const deviceProblem = gate.issue ?? readProblem;
   const free = connected && funds.tradingBalanceState === "ready"
     ? funds.balances.find(row => row.asset?.id === asset?.id)?.freeText ?? null : null;
   const problem = (quote: Ready | null) => !connected ? T.connect
     : pricedFundsProblem(quote?.pay ?? "0", free) === "unknown" ? T.funds
     : quote && pricedFundsProblem(quote.pay, free) === "short" ? T.short(amountText(free!, 38, "down"), asset?.ticker ?? "") : null;
   const changed = stage.at === "review" && stage.review.key !== priceMarketKey(market);
-  const allowed = stage.at === "review" && !changed && connected && !problem(stage.review.quote);
+  const allowed = stage.at === "review" && !changed && connected && !deviceProblem && !problem(stage.review.quote);
   // Unlock callbacks must consult the current render, not the render that opened them.
   const latest = useRef({ stage, allowed }); latest.current = { stage, allowed };
   const confirm = (review: Review) => {
@@ -75,17 +79,18 @@ export function SetPriceTrade({ market, source, replaces, onClose, onDone, onApp
     });
   };
   const edit = () => { gate.onDismiss(); submitting.current = false; setStage({ at: "edit" }); };
+  const checkFunds = () => {
+    setPurpose(T.checkPurpose);
+    void gate.run(async () => { if (mounted.current) await funds.refreshTradingBalance(); });
+  };
   const controls = (quote: Ready | null) => <>
-    {problem(quote) && <p role="alert" className="text-sm text-down">{problem(quote)}</p>}
-    {!connected ? <Button full onClick={() => onToogleConnectExtension(true)}>{T.connect}</Button> : <>
-      {problem(quote) && <Button full variant="secondary" onClick={() => {
-        setPurpose(T.checkPurpose);
-        void gate.run(async () => { if (mounted.current) await funds.refreshTradingBalance(); });
-      }}>{T.checkFunds}</Button>}
+    <DeviceTradeHelp issue={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds} />
+    {!deviceProblem && problem(quote) && <p role="alert" className="text-sm text-down">{problem(quote)}</p>}
+    {!connected ? <Button full onClick={() => onToogleConnectExtension(true)}>{T.connect}</Button> : !deviceProblem && <>
+      {problem(quote) && <Button full variant="secondary" onClick={checkFunds}>{T.checkFunds}</Button>}
       {quote && pricedFundsProblem(quote.pay, free) === "short" && <Link className="text-accent-2 underline" to={depositLink(asset?.id)}>{T.addFunds}</Link>}
     </>}
     <OrderReadinessStatus readiness={readiness} />
-    {gate.blocked && <p role="alert" className="text-sm text-down">{gate.blocked}</p>}
   </>;
   const unlocking = gate.unlockFor !== null;
   const figure = (value: string, coin: string) => `${amountText(value, 38, "down")} ${coin}`;
@@ -94,9 +99,9 @@ export function SetPriceTrade({ market, source, replaces, onClose, onDone, onApp
     {stage.at === "edit" ? <fieldset disabled={unlocking} className="contents">
       <SetPriceHandoff market={market} source={{ ...source, typed: input.typed }} initialPrice={input.price}
         replaces={replaces} onClose={() => { if (!unlocking) onClose(); }} onApply={onApply}
-        tradeControls={controls} reviewDisabled={quote => !readiness.ready || !!problem(quote)}
+        tradeControls={controls} reviewDisabled={quote => !readiness.ready || !!deviceProblem || !!problem(quote)}
         onReview={(quote, values) => {
-          if (!market || !connected || problem(quote) || !readiness.canSubmit()) return;
+          if (!market || !connected || deviceProblem || problem(quote) || !readiness.canSubmit()) return;
           setInput(values);
           // Copy the rules so an in-place catalogue update cannot mutate the approval.
           setStage({ at: "review", review: { quote, key: priceMarketKey(market), market: { ...market,
@@ -133,15 +138,17 @@ function PricedResult({ stage, side, onDone, onEdit }: {
   const view = pricedResult(result, side, { base: review.market.baseAsset.ticker, quote: review.market.quoteAsset.ticker, basePlaces: 38, quotePlaces: 38 });
   const waiting = !("error" in result) && result.outcome === "resting";
   const uncertain = uncertainResult(result) || (waiting && view.tone === "warn");
+  const deviceProblem = "error" in result ? deviceFailureProblem(result.error) : null;
   return <>
     <h2 className="text-lg font-semibold">{T.resultTitle}</h2>
     <div role="status" className="space-y-2 text-sm"><p>{view.headline}</p>{view.detail && <p>{view.detail}</p>}
       {!uncertain && !("error" in result) && <p className="text-muted">{T.snapshot}</p>}
       {waiting && !uncertain && <p className="text-muted">{T.heldResult}</p>}
     </div>
+    <DeviceTradeHelp issue={deviceProblem} fromNode showMessage={false} />
     {!("error" in result) && !uncertain && result.balanceTarget && <ResultBalances target={result.balanceTarget} />}
     <Link className="text-accent-2 underline" to={`${WALLET.activity}?tab=orders${uncertain ? "&check=trade" : ""}`}>{T.orders}</Link>
     <Button full onClick={onDone}>{S.done}</Button>
-    {view.tone === "bad" && <Button full variant="secondary" onClick={onEdit}>{T.edit}</Button>}
+    {view.tone === "bad" && (!deviceProblem || canEditDeviceFailure(deviceProblem)) && <Button full variant="secondary" onClick={onEdit}>{T.edit}</Button>}
   </>;
 }

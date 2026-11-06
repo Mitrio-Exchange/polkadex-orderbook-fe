@@ -1,5 +1,8 @@
 # UX implementation 25: place a chosen-price trade in Simple
 
+Follow-up: increment 26 adds specific device-block guidance and binds held
+unlock actions to their wallet, key and prompt. See `UX-IMPLEMENTATION-26.md`.
+
 Status: implemented locally for review on merged PR #24,
 `886cf68` on `venue/api-scope-reasons`. PR #24's CI passed.
 Backend reviewed at `738a2c50efc49c2319563958bbf38217831754b8`.

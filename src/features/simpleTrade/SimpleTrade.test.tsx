@@ -5,6 +5,8 @@ import { MemoryRouter } from "react-router-dom";
 
 import { VenueError } from "@/venue/errors";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
+import type { LocalDeviceProblem } from "@/lib/trade/deviceProblem";
 import { WALLET } from "@/lib/routes/wallet";
 
 import { SimpleTrade } from "./SimpleTrade";
@@ -43,16 +45,20 @@ const state = vi.hoisted(() => ({
   connected: true,
   balances: [] as unknown[],
   mutateAsync: vi.fn(),
+  issue: null as LocalDeviceProblem | null,
+  balanceError: null as unknown,
+  refresh: vi.fn(),
 }));
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useFunds: () => ({ balances: state.balances }),
+  useFunds: () => ({ balances: state.balances, tradingBalanceState: state.balanceError ? "failed" : "ready",
+    tradingBalanceError: state.balanceError, refreshTradingBalance: state.refresh }),
   useBookLevels: () => ({ asks: [["0.8000", "1000"]], bids: [["0.7900", "1000"]] }),
   useSimpleOrder: () => ({ mutateAsync: state.mutateAsync, isPending: false }),
 }));
 vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => state.connected }));
 vi.mock("@/lib/account/useSigningGate", () => ({
-  useSigningGate: () => ({ run: (fn: () => Promise<void>) => fn(), blocked: null, unlockFor: null, pair: undefined, onDismiss: vi.fn(), onUnlocked: vi.fn() }),
+  useSigningGate: () => ({ issue: state.issue, run: (fn: () => Promise<void>) => fn(), blocked: null, unlockFor: null, pair: undefined, onDismiss: vi.fn(), onUnlocked: vi.fn() }),
 }));
 vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }) }));
@@ -74,6 +80,7 @@ beforeEach(() => {
   state.connected = true;
   state.balances = usdt(120);
   state.mutateAsync = vi.fn();
+  state.issue = null; state.balanceError = null; state.refresh = vi.fn();
 });
 
 describe("buying with the Simple view", () => {
@@ -89,7 +96,7 @@ describe("buying with the Simple view", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); expect(state.mutateAsync).toHaveBeenCalledTimes(1);
   });
   it.each(["buy", "sell"] as const)("keeps a lost %s response uncertain and sends the user to history", async (side) => {
-    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", message: "lost response" }));
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", reason: "ProxyExpired", message: "lost response" }));
     open();
     if (side === "sell") await userEvent.click(screen.getByRole("tab", { name: T.sell }));
     await userEvent.type(screen.getByRole("textbox"), "30");
@@ -99,6 +106,7 @@ describe("buying with the Simple view", () => {
     expect(await screen.findByText(T.unknownResult)).toBeInTheDocument();
     expect(screen.queryByText(side === "buy" ? T.failedBuy : T.failedSell)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: T.tryAgain })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: D.manage })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: T.viewHistory })).toHaveAttribute("href", `${WALLET.activity}?tab=orders&check=trade`);
     expect(state.mutateAsync).toHaveBeenCalledTimes(1);
   });
@@ -109,8 +117,58 @@ describe("buying with the Simple view", () => {
     await userEvent.type(screen.getByRole("textbox"), "30");
     await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
-    expect(await screen.findByText(T.why.needDevice)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: T.tryAgain })).toBeInTheDocument();
+    expect(await screen.findByText(D.reason.expired)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: D.manage })).toHaveAttribute("href", WALLET.accounts);
+    expect(screen.queryByRole("button", { name: T.tryAgain })).not.toBeInTheDocument();
+  });
+  it("explains a missing local key before a trade and recovers without replacing the draft", async () => {
+    state.issue = "missingKey"; const view = open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    expect(screen.getByText(D.reason.missingKey)).toBeInTheDocument();
+    expect(screen.getByText(D.origin)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: D.manage })).toHaveAttribute("href", WALLET.accounts);
+    expect(screen.getByRole("button", { name: T.buyButton("PDEX") })).toBeDisabled();
+    state.issue = null; view.rerender(<MemoryRouter><Subject /></MemoryRouter>);
+    expect(screen.queryByText(D.reason.missingKey)).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument(); expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+  it("names an expired balance-read session before the user tries a trade", () => {
+    state.balanceError = new VenueError({ kind: "scope_expired", message: "old words" }); open();
+    expect(screen.getByText(D.reason.expired)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: D.manage })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: D.checkFunds })).not.toBeInTheDocument();
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+  it("shows a new device block inside the review where the user can act on it", async () => {
+    const view = open(); await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    state.issue = "missingKey"; view.rerender(<MemoryRouter><Subject /></MemoryRouter>);
+    const review = within(screen.getByRole("dialog"));
+    expect(review.getByText(D.reason.missingKey)).toBeInTheDocument();
+    expect(review.getByRole("link", { name: D.manage })).toBeInTheDocument();
+    expect(review.getByRole("button", { name: T.buyButton("PDEX") })).toBeDisabled();
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+  it("offers an explicit funds check for a locked balance read without placing a trade", async () => {
+    state.balanceError = new VenueError({ kind: "locked", message: "locked" }); open();
+    expect(screen.getByText(D.reason.locked)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: D.checkFunds }));
+    expect(state.refresh).toHaveBeenCalledOnce(); expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+  it.each(["OutOfScopeMarket", "OrderNotionalExceeded", "DailyNotionalExceeded"])("explains %s with its own next step", async reason => {
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "rejected", reason, message: "new words" }));
+    open(); await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
+    const issue = reason === "OutOfScopeMarket" ? "pair" : reason === "OrderNotionalExceeded" ? "perTrade" : "window";
+    expect(await screen.findByText(D.reason[issue])).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: D.manage })).toBeInTheDocument();
+    if (issue === "pair") expect(screen.getByRole("link", { name: D.markets })).toHaveAttribute("href", "/markets");
+    else expect(screen.getByRole("button", { name: T.tryAgain })).toBeInTheDocument();
+    if (issue === "window") expect(screen.getByText(D.window)).toBeInTheDocument();
+    expect(state.mutateAsync).toHaveBeenCalledOnce();
   });
   it("shows what you get as you type, after the fee, and a button that names the coin", async () => {
     open();

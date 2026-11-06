@@ -5,6 +5,8 @@
  * screen only places them. Tested in messages.test.ts without a renderer.
  */
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { DEVICE_TRADE } from "@/copy/deviceTrade";
+import { deviceFailureProblem } from "@/lib/trade/deviceProblem";
 import { ORDER_RECOVERY as R } from "@/copy/orderRecovery";
 import { ORDER_READINESS } from "@/copy/orderReadiness";
 import { definiteOrderFailure } from "@/venue/errors";
@@ -92,8 +94,6 @@ export const uncertainResult = (r: TradeResult): boolean =>
 
 const CORE_WORDS: Record<string, keyof typeof T.why> = {
   InsufficientFunds: "stillUpdating", BelowMinNotional: "tooSmall",
-  ProxyExpired: "needDevice", ProxyNotRegistered: "needDevice", NotRegistered: "needDevice",
-  DailyNotionalExceeded: "deviceLimit", OrderNotionalExceeded: "deviceLimit", OutOfScopeMarket: "deviceLimit",
   VenueHalted: "marketClosed", MarketDisabled: "marketClosed", UnknownMarket: "marketClosed",
 };
 
@@ -104,6 +104,8 @@ export const plainReason = (f: TradeFailure): string => {
   if (f.kind === "invalid" && f.reason === "order_preflight_stopped") return ORDER_READINESS.notSentStopped;
   if (f.reason === "order_coordination") return R.noLocks;
   if (f.reason === "order_storage") return f.kind === "config" ? R.readFailed : R.storage;
+  const device = deviceFailureProblem(f);
+  if (device) return DEVICE_TRADE.reason[device];
   const W = T.why;
   if (f.kind === "rejected" && f.reason) {
     const key = Object.prototype.hasOwnProperty.call(CORE_WORDS, f.reason) ? CORE_WORDS[f.reason] : "other";
@@ -123,22 +125,6 @@ export const plainReason = (f: TradeFailure): string => {
       return W.busy;
     case "too_many_open_orders":
       return W.tooMany;
-    case "out_of_scope_market":
-    case "order_notional_exceeded":
-    case "scope_expired":
-      return W.deviceLimit;
-    case "not_registered":
-    case "proxy_not_registered":
-    case "unregistered_proxy":
-    case "wrong_account":
-    case "bad_signature":
-    case "missing_token":
-    case "bad_token":
-    case "unauthorized":
-    case "forbidden":
-      return W.needDevice;
-    case "locked":
-      return W.unlock;
     case "rate_limited":
       return W.slowDown;
     case "network":
@@ -150,9 +136,7 @@ export const plainReason = (f: TradeFailure): string => {
       if (/does not cover/.test(f.message)) return W.stillUpdating;
       if (/below this market's minimum/.test(f.message)) return W.tooSmall;
       if (/not trading|halted|does not list/.test(f.message)) return W.marketClosed;
-      // An expired or unknown key needs the device set up again; a key over its limits does not.
-      if (/permission has expired|not registered/.test(f.message)) return W.needDevice;
-      if (/limit|may not trade/.test(f.message)) return W.deviceLimit;
+      // Never guess a device remedy from prose when the refusal name is absent.
       return W.other;
     default:
       return W.other;

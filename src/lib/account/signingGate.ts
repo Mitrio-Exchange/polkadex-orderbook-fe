@@ -11,6 +11,7 @@
  */
 
 import { keyElsewhereMessage } from "./backup";
+import type { LocalDeviceProblem } from "@/lib/trade/deviceProblem";
 
 export type SigningRoute = "extension" | "local" | "none";
 
@@ -55,7 +56,7 @@ export type GateDecision =
   /** Show the unlock prompt, then resume the held action. */
   | { action: "unlock"; address: string }
   /** Cannot proceed and the user cannot fix it here. */
-  | { action: "blocked"; message: string };
+  | { action: "blocked"; message: string; reason: LocalDeviceProblem };
 
 export const gateDecision = ({
   route,
@@ -74,16 +75,18 @@ export const gateDecision = ({
   if (route === "none") {
     return {
       action: "blocked",
+      reason: "connect",
       message: "Connect a wallet to do this.",
     };
   }
 
   // The extension signs no venue request, so there is nothing it could sign here.
-  if (route === "extension") return { action: "blocked", message: tradingKeyMessage() };
+  if (route === "extension") return { action: "blocked", reason: "chooseKey", message: tradingKeyMessage() };
 
   if (!address) {
     return {
       action: "blocked",
+      reason: "chooseKey",
       message: "Could not find your trading account. Try reconnecting.",
     };
   }
@@ -91,6 +94,7 @@ export const gateDecision = ({
   if (isLocked === undefined) {
     return {
       action: "blocked",
+      reason: "missingKey",
       /*
         The keyring has no pair for an address the profile says exists.
 

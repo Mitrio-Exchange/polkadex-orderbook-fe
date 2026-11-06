@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { copyProblems } from "@/copy/check";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
 import { ORDER_READINESS as R } from "@/copy/orderReadiness";
 import { simpleQuote } from "@/lib/trade/simpleQuote";
 
@@ -97,17 +98,18 @@ describe("the result", () => {
   it.each([
     ["InsufficientFunds", "stillUpdating"],
     ["BelowMinNotional", "tooSmall"],
-    ["ProxyExpired", "needDevice"],
-    ["ProxyNotRegistered", "needDevice"],
-    ["NotRegistered", "needDevice"],
-    ["DailyNotionalExceeded", "deviceLimit"],
-    ["OrderNotionalExceeded", "deviceLimit"],
-    ["OutOfScopeMarket", "deviceLimit"],
     ["VenueHalted", "marketClosed"],
     ["MarketDisabled", "marketClosed"],
     ["UnknownMarket", "marketClosed"],
   ] as const)("uses %s without depending on its sentence", (reason, words) => {
     expect(plainReason({ kind: "rejected", reason, message: "wording changed" })).toBe(T.why[words]);
+  });
+
+  it.each([
+    ["ProxyExpired", "expired"], ["ProxyNotRegistered", "unlinked"], ["NotRegistered", "unregistered"],
+    ["DailyNotionalExceeded", "window"], ["OrderNotionalExceeded", "perTrade"], ["OutOfScopeMarket", "pair"],
+  ] as const)("gives %s its own device explanation", (reason, issue) => {
+    expect(plainReason({ kind: "rejected", reason, message: "changed words" })).toBe(D.reason[issue]);
   });
 
   it("does not misclassify a new named refusal using an old sentence", () => {
@@ -155,11 +157,11 @@ describe("the result", () => {
     expect(plainReason({ kind: "bad_nonce", message: "the nonce must be greater than 12" })).toBe("Another tab sent an order at the same time. Try again.");
     expect(plainReason({ kind: "rejected", message: "Your trading balance does not cover this order." })).toBe("Your funds are still updating. Try again in a moment.");
     expect(plainReason({ kind: "unknown", message: "" })).toBe("Please try again.");
-    // The core's reasons arrive as sentences (src/venue/errors.ts REJECTIONS) until the error carries the reason name.
-    expect(plainReason({ kind: "rejected", message: "Your trading key's permission has expired." })).toBe("Confirm once in your wallet to use this device.");
-    expect(plainReason({ kind: "rejected", message: "This trading key is not registered for your account." })).toBe("Confirm once in your wallet to use this device.");
-    expect(plainReason({ kind: "rejected", message: "The order would take your trading key over its daily limit." })).toBe("This device cannot trade that much right now.");
-    expect(plainReason({ kind: "rejected", message: "Your trading key may not trade this market." })).toBe("This device cannot trade that much right now.");
+    // The reviewed adapter preserves names. Missing names cannot justify device changes.
+    expect(plainReason({ kind: "rejected", message: "Your trading key's permission has expired." })).toBe(T.why.other);
+    expect(plainReason({ kind: "rejected", message: "This trading key is not registered for your account." })).toBe(T.why.other);
+    expect(plainReason({ kind: "rejected", message: "The order would take your trading key over its daily limit." })).toBe(T.why.other);
+    expect(plainReason({ kind: "rejected", message: "Your trading key may not trade this market." })).toBe(T.why.other);
   });
 
   it("every sentence it builds passes the copy checks", () => {

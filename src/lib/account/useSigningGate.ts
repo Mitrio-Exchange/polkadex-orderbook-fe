@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useUserAccounts } from "@aksumite/react-providers";
 
 import { useProfile } from "@orderbook/core/providers/user/profile";
@@ -33,9 +33,12 @@ export function useSigningGate() {
     selectedAddresses: { mainAddress, tradeAddress },
   } = useProfile();
 
-  const [unlockFor, setUnlockFor] = useState<string | null>(null);
-  const [blocked, setBlocked] = useState<string | null>(null);
-  const pending = useRef<(() => Promise<void>) | null>(null);
+  const [, refresh] = useState(0);
+  const [blocked, setBlocked] = useState<{ context: string; message: string } | null>(null);
+  type Held = { action: () => Promise<void>; context: string; pair: ReturnType<typeof pairOrUndefined>; address: string };
+  const pending = useRef<Held | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; pending.current = null; }; }, []);
 
   const route = signingRoute({ mainAddress, tradeAddress });
   const address = route === "local" ? tradeAddress : mainAddress;
@@ -44,43 +47,56 @@ export function useSigningGate() {
   // gateDecision treats as blocking rather than as "unlocked".
   const pair = route === "local" ? pairOrUndefined(wallet, address) : undefined;
   const isLocked = route === "local" ? pair?.isLocked : undefined;
+  const context = JSON.stringify([mainAddress, tradeAddress]);
+  const decision = gateDecision({ route, address, isLocked });
+  const latest = useRef({ context, pair, route, address });
+  latest.current = { context, pair, route, address };
+  // An approval is tied to this exact key and wallet. Clear it on the first
+  // render of a replacement, including a removed/restored key at the same address.
+  if (pending.current && (pending.current.context !== context || pending.current.pair !== pair)) pending.current = null;
 
   const run = useCallback(
     async (action: () => Promise<void>) => {
+      if (!mounted.current || pending.current) return;
       setBlocked(null);
-
-      const decision = gateDecision({ route, address, isLocked });
+      const current = latest.current;
+      const decision = gateDecision({ route: current.route, address: current.address, isLocked: current.pair?.isLocked });
 
       if (decision.action === "blocked") {
-        setBlocked(decision.message);
+        setBlocked({ context: current.context, message: decision.message });
         return;
       }
 
       if (decision.action === "unlock") {
-        pending.current = action;
-        setUnlockFor(decision.address);
+        pending.current = { action, context: current.context, pair: current.pair, address: decision.address };
+        refresh(n => n + 1);
         return;
       }
 
       await action();
     },
-    [route, address, isLocked]
+    []
   );
 
+  const held = pending.current;
   const onUnlocked = useCallback(async () => {
-    const action = pending.current;
+    // A late callback from an older prompt must never consume a newer action.
+    if (!mounted.current || !held || pending.current !== held) return;
     // Cleared BEFORE awaiting. If the action throws, a stale closure left in
     // the ref would fire again on the next unlock, against arguments the user
     // has moved on from.
     pending.current = null;
-    setUnlockFor(null);
-    if (action) await action();
-  }, []);
+    refresh(n => n + 1);
+    const current = latest.current;
+    if (mounted.current && held && held.context === current.context && held.pair === current.pair &&
+      current.pair && !current.pair.isLocked) await held.action();
+  }, [held]);
 
   const onDismiss = useCallback(() => {
+    if (!mounted.current || pending.current !== held) return;
     pending.current = null;
-    setUnlockFor(null);
-  }, []);
+    refresh(n => n + 1);
+  }, [held]);
 
   return {
     /** Wrap the write. Handles unlock and resumption. */
@@ -88,10 +104,13 @@ export function useSigningGate() {
     /** The keyring pair to unlock, or undefined. Passed to UnlockModal. */
     pair,
     /** Non-null while the prompt should be open. */
-    unlockFor,
+    unlockFor: held?.address ?? null,
     onUnlocked,
     onDismiss,
     /** Set when the write cannot proceed and the user cannot fix it here. */
-    blocked,
+    blocked: blocked?.context === context ? blocked.message : null,
+    /** Known local blocker, available before a button is pressed. A locked key
+     * is not missing: the normal unlock prompt can still resume that action. */
+    issue: decision.action === "blocked" ? decision.reason : null,
   };
 }
