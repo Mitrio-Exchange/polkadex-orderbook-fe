@@ -3,6 +3,9 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { Trade } from "./Trade";
+vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
+  state: "open", ready: true, checking: false, canSubmit: () => true, refresh: vi.fn(),
+}) }));
 vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => null }));
 import { marketUnavailableMessage } from "@/lib/trading/marketState";
 

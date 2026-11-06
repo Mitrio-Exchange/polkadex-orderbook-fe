@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { copyProblems } from "@/copy/check";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { ORDER_READINESS as R } from "@/copy/orderReadiness";
 import { simpleQuote } from "@/lib/trade/simpleQuote";
 
 import { actionLabel, fieldLine, plainReason, resultView, reviewLines, type Coins } from "./messages";
@@ -72,6 +73,15 @@ describe("the review", () => {
 });
 
 describe("the result", () => {
+  it.each([
+    ["order_preflight_unavailable", R.notSent], ["order_preflight_paused", R.notSentPaused],
+    ["order_preflight_stopped", R.notSentStopped],
+  ])("names %s as not sent only for the preflight's local invalid failure", (reason, detail) => {
+    expect(resultView({ error: { kind: "invalid", reason, message: "changed" } }, "buy", coins))
+      .toMatchObject({ tone: "bad", headline: T.failedBuy, detail });
+    expect(resultView({ error: { kind: "network", reason, message: "lost reply" } }, "buy", coins))
+      .toMatchObject({ tone: "warn", headline: T.unknownResult });
+  });
   const summary = { orderId: 1, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base" as const };
 
   it.each(["network", "server", "malformed", "unknown", "unavailable", "log_failed"])(

@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useMarkets, useOrderbook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
+import { useOrderReadiness } from "@orderbook/core/hooks/useOrderReadiness";
+import { OrderReadinessStatus } from "@/components/trading/OrderReadinessStatus";
 import { getCurrentMarket } from "@orderbook/core/helpers";
 import { defaultConfig } from "@orderbook/core/config";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
@@ -322,6 +324,7 @@ function PlaceOrder({
 }) {
   const { onToogleConnectExtension } = useSettingsProvider();
   const create = useCreateOrder();
+  const readiness = useOrderReadiness(!!market);
   const gate = useSigningGate();
   const [side, setSide] = useState<"Bid" | "Ask">("Bid");
   const [amount, setAmount] = useState("");
@@ -338,10 +341,11 @@ function PlaceOrder({
       : describeAmountProblem(price, { ticker: market?.quoteAsset?.ticker });
 
   async function submit() {
-    if (!market) return;
+    if (!market || !readiness.canSubmit()) return;
     // Same gate as the Simple panel. Two order forms that disagree about
     // whether an account can sign is how one of them ends up wrong.
     await gate.run(async () => {
+      if (!readiness.canSubmit()) return;
       try {
         await create.mutateAsync({
           symbol: [market.baseAsset.id, market.quoteAsset.id],
@@ -384,6 +388,7 @@ function PlaceOrder({
         <span>Total</span>
         <span className="mono">{num(total)} {market?.quoteAsset?.ticker}</span>
       </div>
+      <OrderReadinessStatus readiness={readiness} />
       {connected ? (
         <>
           <Button
@@ -392,6 +397,7 @@ function PlaceOrder({
             onClick={submit}
             disabled={
               create.isPending ||
+              !readiness.ready ||
               !canSubmitAmount(amount) ||
               (type !== "MARKET" && !canSubmitAmount(price))
             }
@@ -441,7 +447,7 @@ function LabeledInput({
   return (
     <div>
       <div className="text-[11px] text-muted mb-1">{label}</div>
-      <Input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" />
+      <Input aria-label={label} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" />
       {problem && (
         <p role="alert" className="text-[11px] text-down mt-1">
           {problem}

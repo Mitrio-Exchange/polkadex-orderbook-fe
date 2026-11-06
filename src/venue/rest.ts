@@ -8,7 +8,7 @@ import type { BulkCancelBody, OrderBody, RegisterBody, SessionBody, SignedCancel
 import * as wire from "./wire";
 
 type Query = Record<string, string | number | undefined>;
-type Call = { token?: string; body?: unknown; query?: Query };
+type Call = { token?: string; body?: unknown; query?: Query; signal?: AbortSignal; cache?: RequestCache };
 
 export type VenueRest = ReturnType<typeof createVenueRest>;
 
@@ -42,6 +42,7 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
     read: wire.Read<T>,
     options: Call = {}
   ): Promise<T> => {
+    options.signal?.throwIfAborted();
     const { token, body, query } = options;
     const endpoint = `${method} /v1${path}`;
     const search = new URLSearchParams();
@@ -60,6 +61,8 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
+        ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.cache ? { cache: options.cache } : {}),
       });
     } catch (error) {
       const message = `${endpoint} got no answer: ${toastTitle(error)}`;
@@ -100,7 +103,7 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
     call("GET", `/markets/${at(market)}/trades`, wire.parseTrades, { query: { limit } });
 
   return {
-    health: () => call("GET", "/healthz", wire.parseHealth),
+    health: (signal?: AbortSignal) => call("GET", "/healthz", wire.parseHealth, { signal, cache: "no-store" }),
     markets: () => call("GET", "/markets", wire.parseMarkets),
     book,
     trades,

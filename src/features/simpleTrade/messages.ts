@@ -6,6 +6,7 @@
  */
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { ORDER_RECOVERY as R } from "@/copy/orderRecovery";
+import { ORDER_READINESS } from "@/copy/orderReadiness";
 import { definiteOrderFailure } from "@/venue/errors";
 import { amountText } from "@/lib/trade/display";
 import BigNumber from "bignumber.js";
@@ -98,6 +99,9 @@ const CORE_WORDS: Record<string, keyof typeof T.why> = {
 
 /** Why a venue call failed, in the copy deck's words; the venue's own sentence is never shown. */
 export const plainReason = (f: TradeFailure): string => {
+  if (f.kind === "invalid" && f.reason === "order_preflight_unavailable") return ORDER_READINESS.notSent;
+  if (f.kind === "invalid" && f.reason === "order_preflight_paused") return ORDER_READINESS.notSentPaused;
+  if (f.kind === "invalid" && f.reason === "order_preflight_stopped") return ORDER_READINESS.notSentStopped;
   if (f.reason === "order_coordination") return R.noLocks;
   if (f.reason === "order_storage") return f.kind === "config" ? R.readFailed : R.storage;
   const W = T.why;

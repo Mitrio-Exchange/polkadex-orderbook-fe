@@ -19,7 +19,8 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Pure trading maths (`src/lib/trade`): spend to quantity from the book, price guard, smallest order, fees | done 2026-10-29 |
 | Venue service: limit orders with time in force and maker only; what an order did, from its reply | done 2026-10-29 |
 | Simple buy and sell v3 (UX 2.1, 2.2): spend first, chips, live estimate, review sheet, result screen, plain reasons for failures | done 2026-10-29, reviewed |
-| Simple v3 follow-ups: "Set my price"; the new balance on the result; Add funds carrying the amount; the typed amount carried into Advanced and the view remembered; paused state on the button before review (needs a health read); the right sentence for each kind of device block; the chart with its coverage label | next |
+| Public new-order readiness in Simple and Advanced, review gating, fresh service checks before signing and preserved drafts | implemented in increment 12; deployment qualification remains |
+| Simple v3 follow-ups: "Set my price"; the new balance on the result; Add funds carrying the amount; the typed amount carried into Advanced and the view remembered; the right sentence for each kind of device block; the chart with its coverage label | next |
 | Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
 

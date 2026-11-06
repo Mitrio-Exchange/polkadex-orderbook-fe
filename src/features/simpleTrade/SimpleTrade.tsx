@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
+import { useOrderReadiness, type OrderReadinessView } from "@orderbook/core/hooks/useOrderReadiness";
+import { OrderReadinessStatus } from "@/components/trading/OrderReadinessStatus";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { failureOf } from "@orderbook/core/utils/orderbookService/venue/service";
@@ -55,6 +57,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
   const gate = useSigningGate();
   const { balances } = useFunds();
   const book = useBookLevels(market?.id);
+  const readiness = useOrderReadiness(!!market);
 
   const [side, setSide] = useState<Side>("buy");
   const [typed, setTyped] = useState("");
@@ -101,6 +104,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
   const readBack = amount && /[,\s]/.test(typed) ? T.readAs(amountText(amount, payPlaces, "nearest")) : null;
 
   const press = () => {
+    if (!readiness.canSubmit()) return;
     if (ready && quote.kind === "ok") {
       setStage({ at: "review", quote });
       return;
@@ -112,9 +116,10 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
 
   const send = useSimpleOrder();
 
-  const confirm = (q: Extract<Quote, { kind: "ok" }>) =>
-    gate.run(async () => {
-      if (submitting.current) return;
+  const confirm = (q: Extract<Quote, { kind: "ok" }>) => {
+    if (!readiness.canSubmit()) return;
+    return gate.run(async () => {
+      if (submitting.current || !readiness.canSubmit()) return;
       submitting.current = true;
       setStage({ at: "sending" });
       try {
@@ -134,6 +139,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
         submitting.current = false;
       }
     });
+  };
 
   const finish = (again: boolean) => {
     setStage({ at: "form" });
@@ -243,6 +249,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
           </details>
         </div>
 
+        <OrderReadinessStatus readiness={readiness} />
         {!connected ? (
           <Button full size="lg" onClick={() => onToogleConnectExtension(true)}>
             {T.connect}
@@ -256,7 +263,8 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
             full
             size="lg"
             variant={side === "buy" ? "success" : "danger"}
-            aria-disabled={!ready}
+            disabled={!readiness.ready}
+            aria-disabled={!ready || !readiness.ready}
             className={cn(!ready && "opacity-60")}
             onClick={press}
           >
@@ -289,7 +297,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
                 : T.selling(coins.base)
         }
       >
-        {stage.at === "review" && <Review quote={stage.quote} side={side} coins={coins} onConfirm={() => confirm(stage.quote)} onBack={() => finish(true)} />}
+        {stage.at === "review" && <Review quote={stage.quote} side={side} coins={coins} readiness={readiness} onConfirm={() => confirm(stage.quote)} onBack={() => finish(true)} />}
         {stage.at === "sending" && (
           <div className="py-10 flex flex-col items-center gap-3" role="status">
             <Spinner className="w-8 h-8" />
@@ -308,12 +316,14 @@ function Review({
   quote,
   side,
   coins,
+  readiness,
   onConfirm,
   onBack,
 }: {
   quote: Extract<Quote, { kind: "ok" }>;
   side: Side;
   coins: Coins;
+  readiness: OrderReadinessView;
   onConfirm: () => void;
   onBack: () => void;
 }) {
@@ -326,7 +336,8 @@ function Review({
         <Row label={T.youGet} value={r.get} strong />
         {r.fee && <Row label={T.fee} value={r.fee} />}
       </dl>
-      <Button full size="lg" variant={side === "buy" ? "success" : "danger"} onClick={onConfirm} autoFocus>
+      <OrderReadinessStatus readiness={readiness} />
+      <Button full size="lg" variant={side === "buy" ? "success" : "danger"} onClick={onConfirm} disabled={!readiness.ready} autoFocus>
         {actionLabel(quote, side, coins)}
       </Button>
       <p className="text-xs text-muted text-center">
