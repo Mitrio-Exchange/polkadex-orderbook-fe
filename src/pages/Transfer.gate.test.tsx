@@ -1,5 +1,6 @@
 import { render as rtlRender, screen } from "@testing-library/react";
 vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
+vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: () => ({ limit: null, loading: false, failed: false }) }));
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -24,7 +25,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false }),
   useFunds: () => ({
     balances: [
-      { asset: { id: "PDEX", ticker: "PDEX", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" },
+      { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" },
     ],
   }),
   // A SUCCEEDED quote, so these tests exercise the normal path. The states
@@ -118,7 +119,7 @@ describe("transfer", () => {
     await typeAmount("1");
     await userEvent.click(screen.getByRole("button", { name: /move to funding/i }));
 
-    expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ asset: "PDEX", amount: "1" }));
+    expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ asset: "native", amount: "1" }));
     expect(screen.queryByLabelText(/password/i)).toBeNull();
   });
 

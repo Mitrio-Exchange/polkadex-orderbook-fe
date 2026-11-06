@@ -8,6 +8,9 @@ import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { RECOVERY_PRIVACY } from "@/copy/recoveryPrivacy";
 import { DEPOSIT_RECOVERY_EVENT } from "@/lib/wallet/depositRecovery";
+vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: () => ({
+  limit: { balance: 20_000_000n, minimum: 1n, max: 19_999_999n, blocked: null }, loading: false, failed: false,
+}) }));
 const mock = vi.hoisted(() => ({ main: "wallet-a", read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), deposit: vi.fn(), withdraw: vi.fn(), progress: vi.fn(),
   previewFile: vi.fn(), restore: vi.fn(), exportFile: vi.fn(), node: vi.fn(), nodeCheck: vi.fn(), close: vi.fn(), saved: null as unknown }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "chain", venueId: 0, pallet: "VenueSettlement", gatewayUrl: "https://node.invalid" } },

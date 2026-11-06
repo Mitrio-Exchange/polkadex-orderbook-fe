@@ -1,5 +1,10 @@
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
+vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: (_main: string, id: string) => {
+  const row = (mock.funds as { asset: { id: string; decimal: number }; onChainBalance: string }[]).find(r => r.asset.id === id);
+  const balance = row ? textUnits(row.onChainBalance, row.asset.decimal) : null;
+  return { limit: balance === null ? null : { balance, minimum: 1n, max: balance > 1n ? balance - 1n : 0n, blocked: balance === 0n ? "empty" : balance === 1n ? "minimum" : null }, loading: false, failed: false };
+} }));
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HashRouter, MemoryRouter, Route, Routes } from "react-router-dom";
@@ -8,6 +13,7 @@ import { Deposit } from "./Deposit";
 import { Transfer } from "./Transfer";
 import { ADD_FUNDS as T } from "@/copy/addFunds";
 import { fundingState } from "@/lib/wallet/fundingDraft";
+import { textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
 import { useState } from "react";
 import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
 import type { SimpleDraft } from "@/lib/trade/draft";
@@ -202,10 +208,10 @@ it("does not truncate a withdrawal finer than the coin's smallest unit", async (
   expect(screen.getByText(T.precise)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Move to funding" })).toBeDisabled();
 });
-it("preserves and submits a one-unit coin balance with 38 decimals", async () => {
+it("preserves and submits one movable unit with 38 decimals, keeping the minimum", async () => {
   const tiny = `0.${"0".repeat(37)}1`;
   mock.funds = [{ asset: assets[0], freeText: "0", onChainBalance: "100" },
-    { asset: { ...assets[1], decimal: 38 }, freeText: tiny, onChainBalance: tiny }];
+    { asset: { ...assets[1], decimal: 38 }, freeText: tiny, onChainBalance: `0.${"0".repeat(37)}2` }];
   open({ path: "/wallet/transfer" });
   await userEvent.click(screen.getByRole("button", { name: "Max" }));
   expect(screen.getByPlaceholderText("0.00")).toHaveValue(tiny);

@@ -4,6 +4,8 @@ import { DepositRecoveryFile } from "@/components/wallet/DepositRecoveryFile";
 import { WalletRemainder } from "@/components/wallet/WalletRemainder";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
+import { useLocalDepositLimit } from "@orderbook/core/hooks/useLocalDepositLimit";
+import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import type { TransferOutcome, TransferPhase } from "@/lib/wallet/transferProgress";
@@ -36,6 +38,7 @@ import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { CHAIN } from "@/config/brand";
 import { venueConfig, venueNative } from "@/config/venue";
 import { ADD_FUNDS as T } from "@/copy/addFunds";
+import { LOCAL_DEPOSIT_LIMIT as L } from "@/copy/localDepositLimit";
 import { exactFundingAmount, fundingContext, fundingShortfall, readFundingDraft, type FundingDraft } from "@/lib/wallet/fundingDraft";
 import { amountText } from "@/lib/trade/display";
 import { sameAccount } from "@/venue/codec";
@@ -113,10 +116,6 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
 
   const row = assetId ? rows.find((r) => r.id === assetId || (!draft && r.ticker === assetId)) : rows[0];
   const metadata = (balances as { asset?: { id?: string; decimal?: number } }[] | undefined)?.find((b) => b.asset?.id === row?.id)?.asset;
-  const available = row
-    ? sourceBalance(direction, { funding: row.funding, trading: row.trading })
-    : null;
-
   const { api } = useNativeApi();
   const senderAddress = (selectedWallet as { address?: string } | undefined)?.address ?? "";
   const identity = JSON.stringify([mainAddress, senderAddress, venueConfig.ok ? venueConfig.config : null]);
@@ -126,30 +125,40 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
   const existential = venueNative ? existentialDepositText(api, venueNative.decimals) : null;
   const decimals = metadata?.decimal;
   const hasDecimals = typeof decimals === "number" && Number.isSafeInteger(decimals) && decimals >= 0 && decimals <= 38;
+  const needsLocalLimit = direction === "to-trading" && !!row && row.id !== venueNative?.id;
+  const localCheck = useLocalDepositLimit(mainAddress, row?.id ?? "", needsLocalLimit);
+  const localLimit = needsLocalLimit && hasDecimals ? localCheck.limit : null;
+  const localMax = localLimit ? unitsText(localLimit.max, decimals!) : null;
+  const localMinimum = localLimit ? unitsText(localLimit.minimum, decimals!) : null;
+  const available = needsLocalLimit ? localLimit ? unitsText(localLimit.balance, decimals!) : null
+    : row ? sourceBalance(direction, { funding: row.funding, trading: row.trading }) : null;
   const exact = balanceText(amount);
   const quoteAmount = direction === "to-trading" && exact && exactFundingAmount(exact, decimals) ? exact : null;
-  // Max uses a separately quoted full-balance call. Submission prices the exact
-  // requested call. Neither quote signs or submits anything.
+  // Native Max prices the full balance before fee/reserve subtraction. Local
+  // Max prices only the movable coins. Neither quote signs or submits anything.
   const quote = useTransactionFee({ sender: senderAddress, extrinsicFn: useMemo(() => () =>
     depositExtrinsic({ api: api as never, assetId: row?.id ?? "", amount: quoteAmount }),
   [api, row?.id, quoteAmount, decimals]) });
+  const maxQuoteAmount = direction === "to-trading" ? needsLocalLimit ? localMax : available : null;
   const maxQuote = useTransactionFee({ sender: senderAddress, extrinsicFn: useMemo(() => () =>
-    depositExtrinsic({ api: api as never, assetId: row?.id ?? "", amount: direction === "to-trading" ? available : null }),
-  [api, row?.id, available, direction, decimals]) });
+    depositExtrinsic({ api: api as never, assetId: row?.id ?? "", amount: maxQuoteAmount }),
+  [api, row?.id, maxQuoteAmount, decimals]) });
   const shownQuote = quoteAmount ? quote : maxQuote;
   const fee = direction === "to-funding" ? "0" : quotedFeeText(shownQuote);
-  const capacityInput = { isNative: row?.id === venueNative?.id, source: available,
+  const capacityInput = { isNative: row?.id === venueNative?.id, source: needsLocalLimit ? localMax : available,
     native: nativeRow?.funding ?? null, reserve: existential, fromWallet: direction === "to-trading" };
   const capacity = row ? exactCapacity({ ...capacityInput, fee }) : null;
   const maxCapacity = row ? exactCapacity({ ...capacityInput, fee: quotedFeeText(maxQuote) }) : null;
-  const limitReason = capacity?.blocked === "empty" ? T.noCoins
+  const localReason = localLimit?.blocked === "minimum" ? L.keep(amountText(localMinimum, 38, "up"), row!.ticker)
+    : localLimit?.blocked === "empty" ? T.noCoins : localLimit?.blocked ? L[localLimit.blocked] : null;
+  const limitReason = localReason ?? (capacity?.blocked === "empty" ? T.noCoins
     : capacity?.blocked === "fee" ? T.feeNeeded(amountText(fee, 38, "up"), nativeSymbol)
-    : capacity?.blocked === "reserve" ? T.reserveNeeded(amountText(existential, 38, "up"), nativeSymbol) : null;
+    : capacity?.blocked === "reserve" ? T.reserveNeeded(amountText(existential, 38, "up"), nativeSymbol) : null);
 
   const readiness = transferReadiness({
     direction,
     raw: amount,
-    balances: { funding: row?.funding ?? null, trading: row?.trading ?? null },
+    balances: { funding: direction === "to-trading" ? available : row?.funding ?? null, trading: row?.trading ?? null },
     assetSelected: !!row,
     hasTradingAccount: (localTradingAccounts ?? []).length > 0,
   });
@@ -175,13 +184,13 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
   const overCapacity = readiness.ok && capacity && capacity.max !== null &&
     fundingShortfall(readiness.text, capacity.max) !== null;
   const remainder = !busy && direction === "to-trading" && quoteAmount && readiness.ok && venueNative &&
-    !wrongWallet && !missingFundingWallet && !overCapacity && !capacity?.blocked
+    !wrongWallet && !missingFundingWallet && !overCapacity && !capacity?.blocked && (!needsLocalLimit || !!localLimit)
     ? walletRemainder({ isNative: row?.id === venueNative.id, amount: quoteAmount, decimals,
-      balance: walletBalanceState === "ready" ? row?.funding : null,
+      balance: walletBalanceState === "ready" ? available : null,
       nativeBalance: walletBalanceState === "ready" ? nativeRow?.funding : null,
       nativeDecimals: venueNative.decimals, fee: quotedFeeText(quote) }) : null;
   const canSubmit = !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
-    !capacity?.blocked && !overCapacity && !(direction === "to-trading" && quote.loading);
+    !capacity?.blocked && !overCapacity && (!needsLocalLimit || !!localLimit) && !(direction === "to-trading" && quote.loading);
 
   const setDirection = (d: Direction) => {
     if (submitting.current || busy) return;
@@ -275,6 +284,14 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
           {limitReason}
         </p>
       )}
+      {needsLocalLimit && !localLimit && <p role="status" className="text-xs text-muted">
+        {!hasDecimals ? T.coinDetails : localCheck.loading ? L.checking : L.failed}
+      </p>}
+      {needsLocalLimit && localCheck.failed && !localCheck.loading &&
+        <Button variant="secondary" disabled={busy || !localCheck.canRefresh} onClick={() => { void localCheck.refresh(); }}>{L.retry}</Button>}
+      {localLimit && !localLimit.blocked && row && <p className="text-xs text-muted">
+        {L.keep(amountText(localMinimum, 38, "up"), row.ticker)}
+      </p>}
 
       <Field
         label="Amount"
@@ -320,13 +337,13 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
         </p>
       )}
       {imprecise && <p role="alert" className="text-xs text-down">{T.precise}</p>}
-      {unknownDetails && <p role="alert" className="text-xs text-down">{T.coinDetails}</p>}
+      {unknownDetails && !needsLocalLimit && <p role="alert" className="text-xs text-down">{T.coinDetails}</p>}
       {overCapacity && capacity && capacity.max !== null && row && <p role="alert" className="text-xs text-down">
-        {T.tooMuch(amountText(capacity.max, 38, "down"), row.ticker)}
+        {(needsLocalLimit ? L.tooMuch : T.tooMuch)(amountText(capacity.max, 38, "down"), row.ticker)}
       </p>}
       {wrongWallet && <p role="alert" className="text-xs text-down">{T.walletChanged}</p>}
 
-      {row && available === null && <p role="status" className="text-xs text-muted">{T.balanceUnknown}</p>}
+      {row && available === null && !needsLocalLimit && <p role="status" className="text-xs text-muted">{T.balanceUnknown}</p>}
       {direction === "to-trading" && row && !limitReason && (
         <p role="status" className="text-xs text-muted">
           {shownQuote.loading ? T.feePending : fee === null ? T.feeUnknown
