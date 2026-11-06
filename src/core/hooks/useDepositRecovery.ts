@@ -28,6 +28,23 @@ export function useDepositRecovery(main: string) {
     return () => { window.removeEventListener("storage", refresh); window.removeEventListener(DEPOSIT_RECOVERY_EVENT, refresh); };
   }, [identity, client]);
   const current = () => mounted.current && live.current === identity;
+  const restore = async (text: string) => {
+    if (!current()) throw Error(T.fileChanged);
+    if (active.current) throw Error(T.otherTab);
+    const job = { identity, stop: new AbortController() }; active.current = job;
+    setState({ identity, busy: true, stopped: false, error: "" });
+    try {
+      const attempt = await venueService().depositRecovery(main).restore(text, job.stop.signal);
+      job.stop.signal.throwIfAborted();
+      if (current()) client.setQueryData(queryKey, attempt);
+    } finally {
+      if (active.current === job) active.current = null;
+      if (current()) {
+        setState(s => ({ ...s, busy: false }));
+        void client.invalidateQueries({ queryKey });
+      }
+    }
+  };
   const run = async (kind: "check" | "done", hash: string) => {
     if (!current() || active.current) return;
     const job = { identity, stop: new AbortController() }; active.current = job;
@@ -57,6 +74,15 @@ export function useDepositRecovery(main: string) {
   return { main, attempt: query.isError ? null : query.data ?? null, loading: !!main && query.isPending, failed: query.isError,
     busy: state.identity === identity && state.busy, stopped: state.identity === identity && state.stopped,
     error: state.identity === identity ? state.error : "",
+    restore,
+    previewFile: (text: string) => {
+      if (!current()) throw Error(T.fileChanged);
+      return venueService().depositRecovery(main).previewFile(text);
+    },
+    exportFile: (hash: string) => {
+      if (!current()) throw Error(T.fileChanged);
+      return venueService().depositRecovery(main).exportFile(hash);
+    },
     refresh: () => { if (current()) void query.refetch(); },
     check: (hash: string) => run("check", hash), acknowledge: (hash: string) => run("done", hash),
     stop: () => { if (current() && active.current?.identity === identity) {

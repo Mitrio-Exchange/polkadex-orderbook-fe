@@ -1,7 +1,10 @@
 import { TransferResult, type TransferResultValue } from "@/components/wallet/TransferResult";
 import { DepositRecovery } from "@/components/wallet/DepositRecovery";
+import { DepositRecoveryFile } from "@/components/wallet/DepositRecoveryFile";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
+import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import type { TransferOutcome, TransferPhase } from "@/lib/wallet/transferProgress";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -61,8 +64,9 @@ export function Transfer() {
         subtitle={`Between your funding account and your trading balance. Neither direction leaves ${CHAIN.name}.`}
       />
       <ConnectGate label="Connect to move funds">
-        <TransferForm key={`${location.key}:${JSON.stringify(context)}:${mainAddress}`} draft={draft}
-          mainAddress={mainAddress} ignored={!!location.state?.addFunds && !draft} />
+        <ErrorBoundary label={P.title} key={`${location.key}:${JSON.stringify(context)}:${mainAddress}`}>
+          <TransferForm draft={draft} mainAddress={mainAddress} ignored={!!location.state?.addFunds && !draft} />
+        </ErrorBoundary>
       </ConnectGate>
     </Page>
   );
@@ -81,6 +85,7 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
   const deposit = useDeposit();
   const withdraw = useWithdraw();
   const recovery = useDepositRecovery(mainAddress);
+  const [fileReview, setFileReview] = useState(false);
 
   const rows = useMemo(
     () =>
@@ -165,7 +170,7 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
   const imprecise = readiness.ok && hasDecimals && !exactFundingAmount(readiness.text, decimals);
   const overCapacity = readiness.ok && capacity && capacity.max !== null &&
     fundingShortfall(readiness.text, capacity.max) !== null;
-  const canSubmit = !savedDeposit && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
+  const canSubmit = !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
     !capacity?.blocked && !overCapacity && !(direction === "to-trading" && quote.loading);
 
   const setDirection = (d: Direction) => {
@@ -216,6 +221,7 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
 
   return (
     <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
+      {direction === "to-trading" && <DepositRecoveryFile recovery={recovery} disabled={busy} onReviewChange={setFileReview} />}
       <fieldset disabled={busy} className="contents">
         <Segmented
           value={direction}
@@ -336,6 +342,7 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
 
       {failure && <p role="alert" className="text-xs text-down">{P.notSent}</p>}
       {busy && <p role="status" className="text-sm">{P[phase]}</p>}
+      {direction === "to-trading" && fileReview && <p role="status" className="text-sm">{R.filePause}</p>}
 
       <Button
         full

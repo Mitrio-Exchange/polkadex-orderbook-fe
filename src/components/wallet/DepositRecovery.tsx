@@ -9,10 +9,12 @@ import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { deviceAmountText } from "@/lib/account/deviceScope";
 import type { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
 import { TransferReference, TransferResult } from "./TransferResult";
+import { DepositFileDetails, DepositRecoveryFile } from "./DepositRecoveryFile";
 
 export function DepositRecovery({ recovery: r, onDone }: { recovery: ReturnType<typeof useDepositRecovery>; onDone: () => void }) {
   const withdraw = <Link className="text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
-  const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p></div>;
+  const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p>
+    {r.attempt?.imported && <DepositFileDetails {...r.attempt} />}</div>;
   if (r.loading || r.failed) return <Card className="p-5 flex flex-col gap-4">
     <p role={r.failed ? "alert" : "status"}>{r.failed ? T.readFailed : T.loading}</p>
     {r.failed && <Button variant="secondary" onClick={r.refresh}>{T.retry}</Button>}{withdraw}
@@ -28,6 +30,7 @@ export function DepositRecovery({ recovery: r, onDone }: { recovery: ReturnType<
           context: config ? { mainAddress: r.main, genesisHash: config.genesisHash, venueId: config.venueId, pallet: config.pallet, gatewayUrl: config.gatewayUrl } : null }}
         back={() => { onDone(); void r.acknowledge(a.hash); }} />
       {r.error && <p role="alert">{r.error}</p>}{withdraw}
+      <DepositRecoveryFile recovery={r} />
     </div>;
   }
   const more = moreDepositHistory(a.history);
@@ -46,5 +49,6 @@ export function DepositRecovery({ recovery: r, onDone }: { recovery: ReturnType<
     <TransferReference hash={a.hash} />
     <details className="text-xs"><summary>{T.details}</summary><p>{T.wallet}</p><code>{a.main}</code></details>
     <Link className="text-accent-2 font-semibold" to={WALLET.root}>{P.funds}</Link>{withdraw}
+    <DepositRecoveryFile recovery={r} />
   </Card>;
 }

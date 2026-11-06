@@ -105,3 +105,45 @@ it("requires browser coordination for writes, without a localStorage-lock fallba
   } } });
   await expect(withDepositLock("test", action)).rejects.toThrow(); expect(action).not.toHaveBeenCalled();
 });
+it("moves a public reference to another origin as unknown, without replaying or trusting old results", async () => {
+  const first = fixture(); first.send.mockResolvedValueOnce(finalized as never);
+  await first.make().start(first.prepare);
+  const text = first.make().exportFile(hash);
+  const second = fixture(); const target = second.make();
+  const restored = await target.restore(text);
+  expect(restored).toMatchObject({ ...request, outcome: unknown, imported: true });
+  expect(restored.history).toBeUndefined(); expect(second.readChain).not.toHaveBeenCalled();
+  expect(second.send).not.toHaveBeenCalled(); expect(second.prepare).not.toHaveBeenCalled();
+  await expect(target.start(second.prepare)).rejects.toThrow();
+  await expect(target.acknowledge(hash)).rejects.toThrow();
+  second.readChain.mockResolvedValueOnce({ outcome: finalized } as never);
+  expect((await target.check(hash)).outcome).toEqual(finalized);
+  expect(second.make().read()?.imported).toBe(true);
+  await target.acknowledge(hash); expect(target.read()).toBeNull();
+});
+it("never replaces an existing, known, or unreadable record with a file", async () => {
+  const f = fixture(); await f.make().start(f.prepare); const text = f.make().exportFile(hash);
+  for (const existing of [f.make().read(), { ...f.make().read(), outcome: finalized }, "broken"]) {
+    const stored = typeof existing === "string" ? existing : JSON.stringify(existing);
+    f.data.set(f.make().key, stored);
+    await expect(f.make().restore(text)).rejects.toThrow(); expect(f.data.get(f.make().key)).toBe(stored);
+  }
+});
+it("rejects wrong context and failed storage without calling the network", async () => {
+  const source = fixture(); await source.make().start(source.prepare); const text = source.make().exportFile(hash);
+  const f = fixture(); await expect(f.make(main, { ...config, venueId: 1 }).restore(text)).rejects.toThrow();
+  f.storage.setItem.mockImplementation(() => undefined);
+  await expect(f.make().restore(text)).rejects.toThrow(); expect(f.make().read()).toBeNull();
+  expect(f.readChain).not.toHaveBeenCalled();
+});
+it("shares the send lock and cancels a late import before writing", async () => {
+  const f = fixture(); await f.make().start(f.prepare); const text = f.make().exportFile(hash); f.data.clear();
+  let finish!: () => void;
+  f.prepare.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ ...request, send: f.send }); }));
+  const sending = f.make().start(f.prepare);
+  await expect(f.make().restore(text)).rejects.toThrow("other tab"); finish(); await sending;
+  f.data.clear(); const stop = new AbortController();
+  const late = createDepositRecovery({ main, config, storage: f.storage as never, lookup: f.readChain,
+    lock: async (_key, action) => { stop.abort(); return action(); } });
+  await expect(late.restore(text, stop.signal)).rejects.toThrow(); expect(late.read()).toBeNull();
+});

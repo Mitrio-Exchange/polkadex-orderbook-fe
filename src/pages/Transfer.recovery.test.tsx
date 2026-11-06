@@ -7,7 +7,8 @@ import { Transfer } from "./Transfer";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY_EVENT } from "@/lib/wallet/depositRecovery";
-const mock = vi.hoisted(() => ({ main: "wallet-a", read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), deposit: vi.fn(), withdraw: vi.fn(), progress: vi.fn(), saved: null as unknown }));
+const mock = vi.hoisted(() => ({ main: "wallet-a", read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), deposit: vi.fn(), withdraw: vi.fn(), progress: vi.fn(),
+  previewFile: vi.fn(), restore: vi.fn(), exportFile: vi.fn(), saved: null as unknown }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "chain", venueId: 0, pallet: "VenueSettlement", gatewayUrl: "https://node.invalid" } },
   venueNative: { id: "native", symbol: "UNIT", decimals: 12 } }));
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ depositRecovery: () => mock, depositProgress: mock.progress }) }));
@@ -31,6 +32,11 @@ beforeEach(() => {
   mock.deposit.mockReset().mockImplementation(async () => { mock.saved = saved; window.dispatchEvent(new Event(DEPOSIT_RECOVERY_EVENT)); return saved.outcome; });
   mock.withdraw.mockReset().mockResolvedValue({ state: "requested", seq: 1 });
   mock.progress.mockReset().mockResolvedValue("waiting");
+  mock.previewFile.mockReset().mockReturnValue(saved);
+  mock.exportFile.mockReset();
+  mock.restore.mockReset().mockImplementation(async () => {
+    mock.saved = { ...saved, imported: true, history: undefined }; window.dispatchEvent(new Event(DEPOSIT_RECOVERY_EVENT)); return mock.saved;
+  });
 });
 function open(ipfs = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -66,8 +72,9 @@ it("keeps send-to-wallet reachable while a deposit is unresolved", async () => {
   expect(mock.withdraw).toHaveBeenCalledOnce(); expect(mock.deposit).not.toHaveBeenCalled();
 });
 it("requires acknowledgement of a restored known result before another deposit", async () => {
-  mock.saved = { ...saved, outcome: { state: "finalized", hash, blockHash, ingressNonce: "41" } }; open();
+  mock.saved = { ...saved, imported: true, outcome: { state: "finalized", hash, blockHash, ingressNonce: "41" } }; open();
   expect(await screen.findByText(P.finalized)).toBeInTheDocument();
+  expect(screen.getByText(T.fileDisplay)).toBeInTheDocument(); expect(screen.getByRole("button", { name: T.fileSave })).toBeEnabled();
   expect(screen.getByText(T.kept)).toBeInTheDocument(); expect(screen.queryByText(P.scope)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: T.done }));
   await screen.findByPlaceholderText("0.00"); expect(mock.acknowledge).toHaveBeenCalledWith(hash);
@@ -93,4 +100,46 @@ it("uses portable hash links when served from IPFS", async () => {
     const link = await screen.findByRole("link", { name: T.withdraw }); expect(link.getAttribute("href")).toContain("#/wallet/transfer?");
     await userEvent.click(link); expect(await screen.findByRole("button", { name: "Move to funding" })).toBeInTheDocument();
   } finally { view.unmount(); window.history.replaceState(null, "", "/"); }
+});
+it("previews a browser file, guards new sends, and imports without a wallet prompt or automatic check", async () => {
+  mock.main = `0x${"11".repeat(32)}`;
+  const portable = { format: "venue-deposit-recovery", version: 1, genesisHash: `0x${"33".repeat(32)}`,
+    venueId: 0, pallet: "venueSettlement", main: mock.main, hash, beforeBlock: saved.beforeBlock, beforeHash: blockHash,
+    assetId: saved.assetId, units: saved.units, decimals: saved.decimals, ticker: saved.ticker, createdAt: saved.createdAt };
+  const text = JSON.stringify(portable);
+  mock.previewFile.mockReturnValue(portable);
+  mock.restore.mockImplementationOnce(async () => {
+    mock.saved = { ...saved, main: mock.main, imported: true, history: undefined };
+    window.dispatchEvent(new Event(DEPOSIT_RECOVERY_EVENT)); return mock.saved;
+  });
+  open(); await screen.findByPlaceholderText("0.00");
+  fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled();
+  await userEvent.click(screen.getByText(T.fileTitle));
+  const file = new File([text], "transfer.json", { type: "application/json" });
+  await userEvent.upload(screen.getByLabelText(T.fileChoose), file);
+  await screen.findByRole("button", { name: T.fileUse });
+  expect(mock.previewFile).toHaveBeenCalledWith(text);
+  expect(screen.getByText(T.fileDisplay)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByText(T.filePause)).toBeVisible();
+  expect(mock.restore).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: T.fileUse }));
+  await screen.findByRole("heading", { name: T.title });
+  expect(screen.getByText(T.fileDisplay)).toBeInTheDocument();
+  expect(mock.restore).toHaveBeenCalledWith(text, expect.any(AbortSignal));
+  expect(mock.deposit).not.toHaveBeenCalled(); expect(mock.withdraw).not.toHaveBeenCalled(); expect(mock.check).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: T.check })); expect(mock.check).toHaveBeenCalledOnce();
+});
+it("contains a rendering fault in the transfer panel and leaves the page usable", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    mock.previewFile.mockReturnValue({ ...saved, units: "broken" }); open(); await screen.findByPlaceholderText("0.00");
+    await userEvent.click(screen.getByText(T.fileTitle));
+    await userEvent.upload(screen.getByLabelText(T.fileChoose), new File(["file"], "transfer.json"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(`${P.title} could not load.`);
+    expect(screen.getByRole("heading", { name: "Transfer" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByPlaceholderText("0.00"); expect(mock.restore).not.toHaveBeenCalled(); expect(mock.deposit).not.toHaveBeenCalled();
+  } finally { log.mockRestore(); }
 });
