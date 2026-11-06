@@ -248,8 +248,8 @@ Increment 15 implements the entry flow: **In this wallet**, **On another
 network**, or **In another wallet**. A Simple trade's same-chain coin and
 missing amount pass into the existing transfer form. Another network opens
 the bridge's own coin/amount choices. Wallet-remainder display and first-use
-setup remain separate funding work. Increment 17 adds progress while the
-transfer page stays open; saved recovery remains future work.
+setup remain separate funding work. Increment 17 adds transfer progress;
+increment 18 saves wallet-to-trading deposits for recovery on the same origin.
 
 Increment 16 preserves exact wallet and trading balances for transfer limits.
 **Max** keeps every remaining coin unit after the known native fee and wallet
@@ -272,10 +272,26 @@ status read leaves network confirmation intact and offers **Check trading
 update**, which repeats reads only.
 
 A lost sent result remains unknown and offers no resend on that result screen.
-Explain that leaving or reloading loses these details. Durable requests,
-cross-tab guards and recovery need the next increment; this screen does not
-block another form after navigation. See `UX-IMPLEMENTATION-17.md` for exact
-receipt checks, deadlines and the public endpoint's trust limits.
+See `UX-IMPLEMENTATION-17.md` for exact receipt checks, deadlines and the public
+endpoint's trust limits.
+
+Increment 18 saves a deposit's public reference before broadcasting it. A
+browser lock prevents two tabs on the same origin from opening deposit wallets
+at once. **Saved transfer to trading** restores the exact amount and reference
+after reload and blocks another deposit until the result is resolved and
+acknowledged. Failed storage reads/writes do not silently remove this guard.
+The **Move trading funds to your wallet** link remains available.
+
+Offer **Check this transfer**, then **Keep searching** if needed. Search
+finalized history in saved batches, with **Stop search** and a bounded amount
+of work per click. A missing match, pruned history or unchanged balance is not
+proof of failure. Require the exact signed deposit call and its receipt.
+Do not resend or ask for a new signature during a check.
+
+Explain that these details live in this browser on this site. Other browsers
+and IPFS origins do not share the record or lock; clearing site data can remove
+it. Cross-origin request files and archive-node choice remain future work.
+See `UX-IMPLEMENTATION-18.md` for the storage, history and trust boundaries.
 
 Target flow once the remaining work has landed: Funds > **Add funds**: pick
 the coin (only coins you hold are shown first),

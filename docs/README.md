@@ -22,6 +22,7 @@ working on.
 | [UX-IMPLEMENTATION-15.md](UX-IMPLEMENTATION-15.md) | Coin and exact shortfall carried into Add funds, wallet-scoped suggestions, transfer precision and known capacity checks |
 | [UX-IMPLEMENTATION-16.md](UX-IMPLEMENTATION-16.md) | Exact transfer balances and Max, fees for the entered amount, bounded fee checks and retry, with backend and IPFS boundaries |
 | [UX-IMPLEMENTATION-17.md](UX-IMPLEMENTATION-17.md) | Transfer stages, exact deposit receipts, separately attributed node reports, uncertain sent results and truthful withdrawal requests |
+| [UX-IMPLEMENTATION-18.md](UX-IMPLEMENTATION-18.md) | Saved deposit recovery after reload, tab coordination before signing, bounded finalized-history search and origin isolation |
 | [MATCHING-ENGINE-WHITEPAPER.md](MATCHING-ENGINE-WHITEPAPER.md) | Code-grounded matching engine whitepaper: rules, independent verification, settlement, trust assumptions and IPFS roles |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |

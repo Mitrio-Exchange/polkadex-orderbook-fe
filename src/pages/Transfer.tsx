@@ -1,4 +1,6 @@
 import { TransferResult, type TransferResultValue } from "@/components/wallet/TransferResult";
+import { DepositRecovery } from "@/components/wallet/DepositRecovery";
+import { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import type { TransferOutcome, TransferPhase } from "@/lib/wallet/transferProgress";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -78,6 +80,7 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
   };
   const deposit = useDeposit();
   const withdraw = useWithdraw();
+  const recovery = useDepositRecovery(mainAddress);
 
   const rows = useMemo(
     () =>
@@ -157,11 +160,12 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
   });
 
   const busy = sending || deposit.loading || withdraw.loading;
+  const savedDeposit = direction === "to-trading" && (recovery.loading || recovery.failed || !!recovery.attempt);
   const unknownDetails = readiness.ok && !hasDecimals;
   const imprecise = readiness.ok && hasDecimals && !exactFundingAmount(readiness.text, decimals);
   const overCapacity = readiness.ok && capacity && capacity.max !== null &&
     fundingShortfall(readiness.text, capacity.max) !== null;
-  const canSubmit = !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
+  const canSubmit = !savedDeposit && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
     !capacity?.blocked && !overCapacity && !(direction === "to-trading" && quote.loading);
 
   const setDirection = (d: Direction) => {
@@ -207,6 +211,7 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
     }
   };
 
+  if (!busy && savedDeposit) return <DepositRecovery recovery={recovery} onDone={() => { setResult(null); setFailure(false); }} />;
   if (result) return <TransferResult result={result} back={() => { setResult(null); setFailure(false); }} />;
 
   return (

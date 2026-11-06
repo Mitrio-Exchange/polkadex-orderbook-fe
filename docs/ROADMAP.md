@@ -27,7 +27,8 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Simple v3 follow-ups: "Set my price"; explicit amount conversion when carrying a Simple buy into Advanced; the right sentence for each kind of device block; the chart with its coverage label | next |
 | Exact transfer balance/capacity comparisons and Max; quote the entered transfer, with timeout/retry and sender/call/runtime-scoped fees | implemented in increment 16; live wallet, runtime and narrow-screen qualification remain |
 | Transfer progress while the page is open: exact finalized deposit receipts, bounded public node reports, truthful withdrawal requests and uncertain-send handling | implemented in increment 17; live wallet/IPFS qualification remains |
-| Funding follow-ups: durable journal and cross-tab exclusion, finalized-history recovery, independently verified trading-credit evidence, claim tracker, setup, exact wallet remainder and bridge amount handoff | next |
+| Deposits saved before broadcast, same-origin tab coordination and bounded finalized-history recovery after reload, with Stop/Continue and explicit acknowledgement | implemented in increment 18; real wallet/browser/archive-RPC qualification remains |
+| Funding follow-ups: durable withdrawal requests and claim tracker; deposit recovery files and archive-node choice; independently verified trading-credit evidence; setup, exact wallet remainder and bridge amount handoff | next |
 | Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
 

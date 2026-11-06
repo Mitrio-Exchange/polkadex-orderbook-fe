@@ -29,24 +29,31 @@ export const useDeposit = () => {
       const config = venueConfig.config;
       const venue = venueService();
       const id = String(asset?.id ?? "");
-      const { call, units } = await transferDeadline(async signal => {
-        const held = (await venue.markets()).assets.find(a => a.id === id);
-        signal.throwIfAborted(); live();
-        if (!held) throw new Error(`${id || "That asset"} is not an asset this venue takes`);
-        const units = floorUnits(amount, held.decimal);
-        if (!units) throw new Error(`Enter an amount of ${held.ticker} above zero`);
-        const api = await venue.connection().isReady;
-        signal.throwIfAborted(); live();
-        if (api.genesisHash.toHex().toLowerCase() !== config.genesisHash.toLowerCase()) throw new Error(T.notReady);
-        const call = await venue.calls.deposit(id, units);
-        signal.throwIfAborted();
-        return { call, units };
-      }, 10_000);
-      live(); onProgress?.("wallet");
-      const signed = await call.signAsync(account.address, { signer: account.signer });
-      // A wallet can answer after the user left or selected another account.
-      live(); onProgress?.("network");
-      return sendDeposit(signed, { main: account.address, assetId: id, units: units.toString(), pallet: config.pallet });
+      return venue.depositRecovery(account.address).start(async () => {
+        const { call, units, held, anchor } = await transferDeadline(async signal => {
+          const held = (await venue.markets()).assets.find(a => a.id === id);
+          signal.throwIfAborted(); live();
+          if (!held) throw new Error(`${id || "That asset"} is not an asset this venue takes`);
+          const units = floorUnits(amount, held.decimal);
+          if (!units) throw new Error(`Enter an amount of ${held.ticker} above zero`);
+          const api = await venue.connection().isReady;
+          signal.throwIfAborted(); live();
+          if (api.genesisHash.toHex().toLowerCase() !== config.genesisHash.toLowerCase()) throw new Error(T.notReady);
+          const anchor = await venue.depositAnchor(signal);
+          signal.throwIfAborted(); live();
+          const call = await venue.calls.deposit(id, units);
+          signal.throwIfAborted();
+          return { call, units, held, anchor };
+        }, 10_000);
+        live(); onProgress?.("wallet");
+        const signed = await call.signAsync(account.address, { signer: account.signer });
+        // A wallet can answer after the user left or selected another account.
+        live();
+        return { ...anchor, hash: signed.hash.toHex(), assetId: id, units: units.toString(), decimals: held.decimal, ticker: held.ticker,
+          send: () => { live(); onProgress?.("network");
+            return sendDeposit(signed, { main: account.address, assetId: id, units: units.toString(), pallet: config.pallet }); },
+        };
+      }, canSend);
     },
     // A failed balance refresh must not rewrite a known transaction outcome.
     onSettled: () => { void refreshFunds(queryClient).catch(() => undefined); },

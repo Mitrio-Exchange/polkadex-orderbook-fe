@@ -1,0 +1,73 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { useDepositRecovery } from "./useDepositRecovery";
+import { DEPOSIT_RECOVERY_EVENT } from "@/lib/wallet/depositRecovery";
+const mock = vi.hoisted(() => ({ read: vi.fn(), check: vi.fn(), acknowledge: vi.fn() }));
+vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "chain", venueId: 0, pallet: "VenueSettlement" } } }));
+vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => ({ depositRecovery: () => mock }) }));
+const saved = { hash: "hash", main: "wallet-a", beforeBlock: "1000", outcome: { state: "unknown" },
+  history: { floorBlock: "1000", headBlock: "1100", nextBlock: "1084" } };
+let client: QueryClient;
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+beforeEach(() => { client = new QueryClient(); mock.read.mockReset().mockReturnValue(saved); mock.check.mockReset(); mock.acknowledge.mockReset(); });
+afterEach(() => client.clear());
+it("restores the saved result without sending or starting a search on mount", async () => {
+  const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  expect(mock.check).not.toHaveBeenCalled();
+});
+it("responds to both another tab's storage event and this tab's save", async () => {
+  const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  mock.read.mockReturnValue(null); act(() => window.dispatchEvent(new Event("storage")));
+  await waitFor(() => expect(result.current.attempt).toBeNull());
+  mock.read.mockReturnValue(saved); act(() => window.dispatchEvent(new Event(DEPOSIT_RECOVERY_EVENT)));
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+});
+it("does not expose an unreadable record as an empty usable deposit form", async () => {
+  mock.read.mockImplementation(() => { throw Error("blocked"); });
+  const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+  await waitFor(() => expect(result.current.failed).toBe(true));
+  expect(result.current.attempt).toBeNull();
+});
+it("deduplicates search clicks, stops on wallet change and ignores old callbacks", async () => {
+  let finish!: (v: unknown) => void; mock.check.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const { result, rerender } = renderHook(({ main }) => useDepositRecovery(main), { wrapper, initialProps: { main: "wallet-a" } });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  const oldCheck = result.current.check;
+  let first!: Promise<void>; let second!: Promise<void>;
+  await act(async () => { first = oldCheck("hash"); second = oldCheck("hash"); });
+  expect(mock.check).toHaveBeenCalledOnce(); const signal = mock.check.mock.calls[0][1] as AbortSignal;
+  mock.read.mockReturnValue(null); rerender({ main: "wallet-b" });
+  expect(signal.aborted).toBe(true);
+  await act(async () => { finish(saved); await first; await second; await oldCheck("hash"); });
+  expect(result.current.attempt).toBeNull(); expect(mock.check).toHaveBeenCalledOnce();
+});
+it("keeps a stopped page and its cursor, and can resume with another explicit check", async () => {
+  const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  mock.check.mockImplementationOnce(async (_hash, signal: AbortSignal) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))));
+  let pending!: Promise<void>; await act(async () => { pending = result.current.check("hash"); });
+  await act(async () => { result.current.stop(); await pending; });
+  expect(result.current.stopped).toBe(true); expect(result.current.attempt).toEqual(saved);
+  mock.check.mockResolvedValue({ ...saved, history: { ...saved.history, nextBlock: "1000" } });
+  await act(async () => { await result.current.check("hash"); });
+  expect(result.current.stopped).toBe(false); expect(mock.check).toHaveBeenCalledTimes(2);
+});
+it("searches up to sixteen pages per click and preserves the cursor for a later click", async () => {
+  let next = 1000;
+  const attempt = { ...saved, beforeBlock: "0", history: { floorBlock: "0", headBlock: "1000", nextBlock: String(next) } };
+  mock.read.mockReturnValue(attempt);
+  mock.check.mockImplementation(async () => {
+    next -= 16; const found = { ...attempt, history: { ...attempt.history, nextBlock: String(next) } };
+    mock.read.mockReturnValue(found); return found;
+  });
+  const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+  await waitFor(() => expect(result.current.attempt).toEqual(attempt));
+  await act(async () => { await result.current.check("hash"); });
+  expect(mock.check).toHaveBeenCalledTimes(16); expect(result.current.attempt?.history?.nextBlock).toBe("744");
+  await act(async () => { await result.current.check("hash"); });
+  expect(mock.check).toHaveBeenCalledTimes(32); expect(result.current.attempt?.history?.nextBlock).toBe("488");
+});

@@ -1,4 +1,5 @@
 import { render as rtlRender, screen } from "@testing-library/react";
+vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 

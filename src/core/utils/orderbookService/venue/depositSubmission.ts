@@ -6,7 +6,7 @@ import { palletKey, type Extrinsic } from "./chain";
 type Target = { main: string; assetId: string; units: string; pallet: string };
 const hashLike = (value: string) => /^0x[0-9a-f]{64}$/i.test(value);
 
-function receipt(result: ISubmittableResult, hash: string, target: Target): TransferOutcome {
+export function depositReceipt(result: ISubmittableResult, hash: string, target: Target): TransferOutcome {
   const unknown: TransferOutcome = { state: "unknown", hash };
   try {
     const index = result.txIndex;
@@ -47,7 +47,7 @@ export const sendDeposit = (signed: Extrinsic, target: Target): Promise<Transfer
     signed.send(result => {
       try {
         const { status } = result;
-        if (status.isFinalized) finish(receipt(result, hash, target));
+        if (status.isFinalized) finish(depositReceipt(result, hash, target));
         else if (status.isInvalid || status.isDropped || status.isUsurped || status.isFinalityTimeout) unknown();
       } catch { unknown(); }
     }).then(stop => { if (finished) close(stop); else unsubscribe = stop; }).catch(unknown);
