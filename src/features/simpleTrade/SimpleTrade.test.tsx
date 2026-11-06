@@ -8,6 +8,8 @@ import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { WALLET } from "@/lib/routes/wallet";
 
 import { SimpleTrade } from "./SimpleTrade";
+import { useState } from "react";
+import type { SimpleDraft } from "@/lib/trade/draft";
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
   state: "open", ready: true, checking: false, canSubmit: () => true, refresh: vi.fn(),
 }) }));
@@ -52,10 +54,14 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvide
 
 const usdt = (free: number) => [{ asset: { id: "local:7" }, free, reserved: 0 }, { asset: { id: "native" }, free: 50, reserved: 0 }];
 
+function Subject() {
+  const [draft, setDraft] = useState<SimpleDraft>({ side: "buy", typed: "" });
+  return <SimpleTrade market={MARKET} onAdvanced={vi.fn()} draft={draft} setDraft={setDraft} />;
+}
 const open = () =>
   render(
     <MemoryRouter>
-      <SimpleTrade market={MARKET} onAdvanced={vi.fn()} />
+      <Subject />
     </MemoryRouter>
   );
 

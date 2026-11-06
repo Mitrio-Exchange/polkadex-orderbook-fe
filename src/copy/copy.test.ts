@@ -9,8 +9,12 @@ import { HOSTING } from "./hosting";
 import { DEVICE_ACCESS } from "./deviceAccess";
 import { DEVICE_REMOVAL } from "./deviceRemoval";
 import { ORDER_READINESS } from "./orderReadiness";
+import { TRADE_VIEW } from "./tradeView";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  it.each(allStrings(TRADE_VIEW).map((s) => [s]))("trading view: %s", (text) => {
+    expect(copyProblems(text)).toEqual([]);
+  });
   it.each(allStrings(ORDER_READINESS).map((s) => [s]))("order readiness: %s", (text) => {
     expect(copyProblems(text)).toEqual([]);
   });

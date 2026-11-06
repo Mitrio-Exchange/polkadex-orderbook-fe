@@ -28,6 +28,9 @@ vi.mock("@orderbook/core/hooks", () => ({
   useCancelAllOrders: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({}) }));
+vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({
+  selectedAddresses: { mainAddress: "wallet", tradeAddress: "key" },
+}) }));
 vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => true }));
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({
   run: async (action: () => Promise<void>) => { state.unlock(); if (state.deferUnlock) state.pending = action; else await action(); },
