@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
+import { RECOVERY_PRIVACY } from "@/copy/recoveryPrivacy";
 import { DEVICE_REMOVAL_EVENT, type RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DeviceRemovalStatus } from "@/components/account/DeviceRemovalStatus";
 import { useDeviceRemovalRecovery } from "./useDeviceRemovalRecovery";
@@ -59,6 +60,8 @@ describe("removal recovery with real hooks and rendered status", () => {
     state.nodeCheck.mockResolvedValueOnce(searching("1168")).mockResolvedValueOnce(searching("1000"));
     render(<Panel />, { wrapper });
     await userEvent.click(await screen.findByText(T.nodeTitle));
+    for (const notice of Object.values(RECOVERY_PRIVACY)) expect(screen.getByText(notice)).toBeVisible();
+    expect(screen.getByLabelText(T.nodeLabel)).toHaveAccessibleDescription(`${RECOVERY_PRIVACY.reports} ${RECOVERY_PRIVACY.node}`);
     await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test/path?token=private");
     expect(state.nodeOpen).not.toHaveBeenCalled(); expect(state.check).not.toHaveBeenCalled();
     expect(screen.getByText(T.nodeTrust)).toBeInTheDocument();

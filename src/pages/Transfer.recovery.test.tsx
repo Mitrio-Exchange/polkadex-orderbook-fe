@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { Transfer } from "./Transfer";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
+import { RECOVERY_PRIVACY } from "@/copy/recoveryPrivacy";
 import { DEPOSIT_RECOVERY_EVENT } from "@/lib/wallet/depositRecovery";
 const mock = vi.hoisted(() => ({ main: "wallet-a", read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), deposit: vi.fn(), withdraw: vi.fn(), progress: vi.fn(),
   previewFile: vi.fn(), restore: vi.fn(), exportFile: vi.fn(), node: vi.fn(), nodeCheck: vi.fn(), close: vi.fn(), saved: null as unknown }));
@@ -150,7 +151,9 @@ it("connects only on an explicit custom-node check after the default node fails"
   mock.saved = saved; mock.check.mockRejectedValueOnce(Error("offline")); open();
   await userEvent.click(await screen.findByRole("button", { name: T.more })); await screen.findByText(T.checkFailed);
   await userEvent.click(screen.getByText(T.nodeTitle));
+  for (const notice of Object.values(RECOVERY_PRIVACY)) expect(screen.getByText(notice)).toBeVisible();
   const input = screen.getByLabelText(T.nodeLabel);
+  expect(input).toHaveAccessibleDescription(`${RECOVERY_PRIVACY.reports} ${RECOVERY_PRIVACY.node}`);
   await userEvent.type(input, "http://bad.test");
   await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
   expect(screen.getByText(T.nodeUrl)).toBeInTheDocument(); expect(mock.node).not.toHaveBeenCalled();
