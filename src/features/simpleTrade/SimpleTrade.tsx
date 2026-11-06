@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness, type OrderReadinessView } from "@orderbook/core/hooks/useOrderReadiness";
@@ -22,6 +22,7 @@ import { displayPlaces } from "@/config/display";
 import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
 import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
 import { WALLET } from "@/lib/routes/wallet";
+import type { SimpleDraft } from "@/lib/trade/draft";
 
 import { actionLabel, fieldLine, resultView, reviewLines, uncertainResult, type Coins, type TradeFailure } from "./messages";
 
@@ -50,7 +51,10 @@ const freeText = (balances: { asset: { id: string }; free: number; freeText?: st
 /** A market as the markets list carries it: the market plus its ticker figures. */
 type ListedMarket = Market & { last?: string | number | null; price_change_percent_num?: number | null };
 
-export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | undefined; onAdvanced: () => void }) {
+export function SimpleTrade({ market, onAdvanced, draft, setDraft, onBusyChange }: {
+  market: ListedMarket | undefined; onAdvanced: () => void;
+  draft: SimpleDraft; setDraft: Dispatch<SetStateAction<SimpleDraft>>; onBusyChange?: (busy: boolean) => void;
+}) {
   const navigate = useNavigate();
   const { onToogleConnectExtension } = useSettingsProvider();
   const connected = useIsConnected();
@@ -59,9 +63,13 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
   const book = useBookLevels(market?.id);
   const readiness = useOrderReadiness(!!market);
 
-  const [side, setSide] = useState<Side>("buy");
-  const [typed, setTyped] = useState("");
+  const { side, typed } = draft;
+  const setSide = (side: Side) => setDraft((current) => ({ ...current, side }));
+  const setTyped = (typed: string) => setDraft((current) => ({ ...current, typed }));
   const [stage, setStage] = useState<Stage>({ at: "form" });
+  const busy = stage.at !== "form" || gate.unlockFor !== null;
+  const report = useRef(onBusyChange); report.current = onBusyChange;
+  useEffect(() => { report.current?.(busy); return () => report.current?.(false); }, [busy]);
   // Set when the main button is pressed with nothing sendable, so the field says why (UX learnings 5.6).
   const [tried, setTried] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -278,7 +286,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
         )}
 
         <div className="flex justify-between text-sm">
-          <button type="button" className="text-muted hover:text-text" onClick={onAdvanced}>
+          <button type="button" className="text-muted hover:text-text disabled:opacity-50" disabled={busy} onClick={onAdvanced}>
             {T.advanced}
           </button>
         </div>

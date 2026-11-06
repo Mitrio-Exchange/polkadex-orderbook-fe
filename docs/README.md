@@ -17,6 +17,7 @@ working on.
 | [UX-IMPLEMENTATION-10.md](UX-IMPLEMENTATION-10.md) | Public removal request files for another browser or IPFS origin, explicit import and fresh chain checks |
 | [UX-IMPLEMENTATION-11.md](UX-IMPLEMENTATION-11.md) | Explicit node choice for removal status, network and venue checks, bounded connections and no replay |
 | [UX-IMPLEMENTATION-12.md](UX-IMPLEMENTATION-12.md) | New-order readiness in Simple and Advanced, fresh public checks before signing, preserved drafts and backend gate compatibility |
+| [UX-IMPLEMENTATION-13.md](UX-IMPLEMENTATION-13.md) | Drafts retained across trading views, a local view preference, wallet-change boundaries and protected review/unlock/submission |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |
 | [INDEXER.md](INDEXER.md) | The contract for the SubQuery indexer the app reads: entities, queries, how to stand up the testnet one |

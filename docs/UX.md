@@ -40,11 +40,14 @@ One list of destinations drives both the desktop top bar and the mobile tab bar.
 
 ## 2. Two views of one market
 
-**Simple** (default for everyone) and **Advanced** (one toggle, remembered per
-browser). Same account, same balances, same History. Switching never loses what
-you typed: an amount in Simple becomes the order size in Advanced.
+**Simple** (default for a new visitor) and **Advanced** (one toggle, remembered
+per browser origin). Same account, same balances, same History. Each view
+retains its own draft while switching. Converting a Simple spending amount
+into an Advanced coin quantity requires an explicit handoff, still planned;
+see section 2.4 for the implemented behavior.
 
-`/trade/PDEX-USDT` shows the active view; `?view=advanced` opens Advanced.
+The current route is `/trading/:id`, using hash routing in IPFS builds.
+A `?view=advanced` override remains planned.
 
 ### 2.1 Simple: the screen
 
@@ -170,6 +173,42 @@ Order history, Trade history, Funds.
   market by default.
 
 Narrow screens: book and form on one screen, chart and orders on tabs.
+
+### 2.4 Switching views without losing work
+
+Implemented in [increment 13](UX-IMPLEMENTATION-13.md):
+
+1. Start in Simple for a new visitor. Remember a deliberate Simple/Pro choice
+   on this browser origin. A saved Pro choice still passes the market-loading
+   gate before the terminal renders. An invalid preference starts in Simple.
+2. Keep separate drafts in page memory. Simple keeps its typed amount and
+   Buy/Sell side. Advanced keeps amount, price, side and Limit/Market type.
+   Both the header switch and **Advanced view** use the same preference.
+3. Show: "Each view keeps its own draft. Drafts clear when you leave or change
+   wallets or keys." Switching views restores their own inputs; it never
+   starts a review, unlock or trade. Quotes and readiness are read again by
+   the active form instead of restoring an old approval.
+4. Keep input when connecting the first wallet or choosing its first key.
+   Clear both drafts and transient reviews when replacing or clearing an
+   existing wallet/key, changing markets, leaving Trade or reloading.
+   A late result for an old wallet must not clear a new wallet's draft.
+5. Hold the view while Simple's review, sending or result step is open, or
+   while either form is unlocking/sending. Say: "Finish or close this trade
+   step to switch views." Keep the applicable Back, Done, result-recovery or
+   unlock-cancel action available. Disable Advanced input changes while its
+   submission is pending. Cancellation and recovery remain separate controls.
+6. Save only the view name. Drafts, amounts, wallets, private keys, signatures,
+   pending actions and review decisions never enter this preference. The
+   existing durable order-recovery journal remains separate.
+7. If preference storage is blocked or full, keep switching usable and say:
+   "Your view choice may reset when you return. You can still switch views
+   here." Do not turn a preference error into an order or wallet error.
+
+A Simple buy is a spending budget in the quote coin. Advanced's Amount is a
+quantity in the base coin. Copying `30 USDT` into `30 PDEX` would change the
+trade. Explicit conversion with a fresh quote and a review remains future
+work; this increment preserves each form's own draft without converting units
+or changing order type/time in force behind the user's back.
 
 ---
 

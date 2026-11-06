@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useMarkets, useOrderbook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
@@ -7,6 +7,7 @@ import { OrderReadinessStatus } from "@/components/trading/OrderReadinessStatus"
 import { getCurrentMarket } from "@orderbook/core/helpers";
 import { defaultConfig } from "@orderbook/core/config";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
+import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
 import { num } from "@/lib/format";
@@ -28,15 +29,43 @@ import { PriceChart } from "@/components/trading/PriceChart";
 import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
+import { TRADE_VIEW } from "@/copy/tradeView";
+import { loadTradeView, saveTradeView, type TradeView } from "@/lib/trade/viewPreference";
+import type { SimpleDraft, AdvancedDraft } from "@/lib/trade/draft";
 
 export function Trade() {
   const { id = defaultConfig.landingPageMarket } = useParams();
   const { list, loading: marketsLoading } = useMarkets();
   const market = useMemo(() => getCurrentMarket(list, id), [list, id]);
-  // Default to the Simple view (docs/UX.md 2.1): spend-first buy and sell. Both views reach the
-  // venue through the same service: Simple sends a capped limit order that fills now or cancels
-  // the rest (useSimpleOrder), the Pro terminal the order the trader sets (useCreateOrder).
-  const [mode, setMode] = useState<"simple" | "pro">("simple");
+  const { selectedAddresses: { mainAddress, tradeAddress } } = useProfile();
+  const [preference, setPreference] = useState(loadTradeView);
+  const setMode = (view: TradeView) => setPreference({ view, failed: !saveTradeView(view) });
+  const [context, setContext] = useState({ id, mainAddress, tradeAddress, version: 0 });
+  let current = context;
+  if (id !== context.id || mainAddress !== context.mainAddress || tradeAddress !== context.tradeAddress) {
+    // Connecting for the first time must preserve input. Replacing or clearing
+    // a previously selected wallet/key must discard its drafts and held actions.
+    const reset = id !== context.id ||
+      (!!context.mainAddress && mainAddress !== context.mainAddress) ||
+      (!!context.tradeAddress && tradeAddress !== context.tradeAddress);
+    current = { id, mainAddress, tradeAddress, version: context.version + Number(reset) };
+    setContext(current);
+  }
+  // Reset drafts, reviews and held actions as one unit when their context changes.
+  // Only the preferred view survives, so a storage failure cannot reset it mid-visit.
+  return <TradeWorkspace key={current.version}
+    market={market} id={id} marketsLoading={marketsLoading} mode={preference.view}
+    setMode={setMode} preferenceFailed={preference.failed} />;
+}
+
+function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceFailed }: {
+  market: ReturnType<typeof getCurrentMarket>; id: string; marketsLoading: boolean;
+  mode: TradeView; setMode: (view: TradeView) => void; preferenceFailed: boolean;
+}) {
+  const [simple, setSimple] = useState<SimpleDraft>({ side: "buy", typed: "" });
+  const [advanced, setAdvanced] = useState<AdvancedDraft>({ side: "Bid", amount: "", price: "", type: "LIMIT" });
+  const [busy, setBusy] = useState(false);
+  const switchView = (view: TradeView) => { if (!busy && view !== mode) setMode(view); };
   /*
     Decided once, for BOTH modes. Until 2026-10-02 the market lookup never said
     "not found" (it fell back to the first market), so an unknown id never
@@ -47,7 +76,11 @@ export function Trade() {
 
   return (
     <div className="flex-1 flex flex-col">
-      <MarketBar market={market} id={id} mode={mode} setMode={setMode} />
+      <MarketBar market={market} id={id} mode={mode} setMode={switchView} busy={busy} />
+      <div className="px-4 py-2 text-xs text-muted">
+        <p>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
+        {preferenceFailed && <p role="status">{TRADE_VIEW.failed}</p>}
+      </div>
       <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery /></ErrorBoundary>
       {unknown ? (
         <MarketUnavailable id={id} />
@@ -61,9 +94,9 @@ export function Trade() {
             ProGate answers the question once, before anything that depends on it.
           */}
           {mode === "simple" ? (
-            <SimpleTrade market={market} onAdvanced={() => setMode("pro")} />
+            <SimpleTrade market={market} onAdvanced={() => switchView("pro")} draft={simple} setDraft={setSimple} onBusyChange={setBusy} />
           ) : (
-            <ProGate market={market} id={id} isLoading={marketsLoading} />
+            <ProGate market={market} id={id} isLoading={marketsLoading} draft={advanced} setDraft={setAdvanced} onBusyChange={setBusy} />
           )}
         </>
       )}
@@ -90,11 +123,12 @@ function ProGate({
   market,
   id,
   isLoading,
+  ...form
 }: {
   market: any;
   id: string;
   isLoading: boolean;
-}) {
+} & AdvancedFormProps) {
   const readiness = marketReadiness(market, id, isLoading);
 
   if (readiness.state === "loading") {
@@ -118,22 +152,16 @@ function ProGate({
   // that made this bug expensive to report.
   return (
     <ErrorBoundary label="The Pro terminal">
-      <ProTerminal market={market} id={id} />
+      <ProTerminal market={market} id={id} {...form} />
     </ErrorBoundary>
   );
 }
 
-function ProTerminal({ market, id }: { market: any; id: string }) {
-  /*
-    PRICE AND TYPE LIVE HERE, NOT IN THE ORDER FORM.
+type AdvancedFormProps = { draft: AdvancedDraft; setDraft: Dispatch<SetStateAction<AdvancedDraft>>; onBusyChange: (busy: boolean) => void };
 
-    They were PlaceOrder's own state. Click-to-fill (E12-S10) needs the order
-    book to set them, and the book is a sibling - so they are lifted to the
-    nearest common parent rather than pushed sideways through a ref or an event
-    bus. Everything else about the form stays where it was.
-  */
-  const [price, setPrice] = useState("");
-  const [type, setType] = useState<OrderType>("LIMIT");
+function ProTerminal({ market, id, draft, setDraft, onBusyChange }: { market: any; id: string } & AdvancedFormProps) {
+  const [busy, setBusy] = useState(false);
+  const reportBusy = (value: boolean) => { setBusy(value); onBusyChange(value); };
   /*
     Announced to assistive technology only.
 
@@ -146,13 +174,13 @@ function ProTerminal({ market, id }: { market: any; id: string }) {
   const [announcement, setAnnouncement] = useState("");
 
   const pickPrice = (row: BookRow) => {
-    const intent = fillIntent(row, type);
+    if (busy) return;
+    const intent = fillIntent(row, draft.type);
     // Null means the row has no usable price. Doing nothing is deliberate:
     // filling "0" would put a real number in a price field, and filling ""
     // would wipe a price the user had already typed. See clickToFill.ts.
     if (!intent) return;
-    setPrice(intent.price);
-    setType(intent.type);
+    setDraft((current) => ({ ...current, price: intent.price, type: intent.type }));
     setAnnouncement(
       intent.switchedType
         ? `Price set to ${intent.price}. Order type switched to limit.`
@@ -175,10 +203,9 @@ function ProTerminal({ market, id }: { market: any; id: string }) {
       <PlaceOrder
         market={market}
         id={id}
-        price={price}
-        setPrice={setPrice}
-        type={type}
-        setType={setType}
+        draft={draft}
+        setDraft={setDraft}
+        onBusyChange={reportBusy}
       />
       <span aria-live="polite" className="sr-only">
         {announcement}
@@ -192,11 +219,13 @@ function MarketBar({
   id,
   mode,
   setMode,
+  busy,
 }: {
   market: any;
   id: string;
   mode: "simple" | "pro";
   setMode: (m: "simple" | "pro") => void;
+  busy: boolean;
 }) {
   const navigate = useNavigate();
   const change = tickerChange(market?.price_change_percent_num);
@@ -219,7 +248,7 @@ function MarketBar({
         tone={change.tone === "up" ? "up" : change.tone === "down" ? "down" : undefined}
       />
       <Stat label="24h Volume" value={tickerNumber(market?.volume, 0)} />
-      <div className="ml-auto shrink-0">
+      <fieldset disabled={busy} aria-label={TRADE_VIEW.title} className="ml-auto shrink-0 disabled:opacity-50">
         <Segmented
           value={mode}
           onChange={(v) => setMode(v as "simple" | "pro")}
@@ -228,7 +257,7 @@ function MarketBar({
             { value: "pro", label: "Pro" },
           ]}
         />
-      </div>
+      </fieldset>
     </div>
   );
 }
@@ -309,25 +338,24 @@ function OrderbookPanel({
 function PlaceOrder({
   market,
   id,
-  price,
-  setPrice,
-  type,
-  setType,
+  draft,
+  setDraft,
+  onBusyChange,
 }: {
   market: any;
   id: string;
-  // Owned by ProTerminal so the order book can fill them. See E12-S10.
-  price: string;
-  setPrice: (v: string) => void;
-  type: OrderType;
-  setType: (v: OrderType) => void;
-}) {
+} & AdvancedFormProps) {
   const { onToogleConnectExtension } = useSettingsProvider();
   const create = useCreateOrder();
   const readiness = useOrderReadiness(!!market);
   const gate = useSigningGate();
-  const [side, setSide] = useState<"Bid" | "Ask">("Bid");
-  const [amount, setAmount] = useState("");
+  const { side, amount, price, type } = draft;
+  const patch = (change: Partial<AdvancedDraft>) => setDraft((current) => ({ ...current, ...change }));
+  const [sending, setSending] = useState(false);
+  const submitting = useRef(false);
+  const busy = sending || gate.unlockFor !== null;
+  const report = useRef(onBusyChange); report.current = onBusyChange;
+  useEffect(() => { report.current(busy); return () => report.current(false); }, [busy]);
   const connected = useIsConnected();
   const total = amountForDisplay(price) * amountForDisplay(amount);
   const amountProblem = describeAmountProblem(amount, {
@@ -341,11 +369,12 @@ function PlaceOrder({
       : describeAmountProblem(price, { ticker: market?.quoteAsset?.ticker });
 
   async function submit() {
-    if (!market || !readiness.canSubmit()) return;
+    if (!market || busy || !readiness.canSubmit()) return;
     // Same gate as the Simple panel. Two order forms that disagree about
     // whether an account can sign is how one of them ends up wrong.
     await gate.run(async () => {
-      if (!readiness.canSubmit()) return;
+      if (submitting.current || !readiness.canSubmit()) return;
+      submitting.current = true; setSending(true);
       try {
         await create.mutateAsync({
           symbol: [market.baseAsset.id, market.quoteAsset.id],
@@ -355,18 +384,21 @@ function PlaceOrder({
           amount: parseFloat(amount),
           market,
         });
-        setAmount("");
+        patch({ amount: "" });
       } catch {
         /* errors surfaced via provider toast */
+      } finally {
+        submitting.current = false; setSending(false);
       }
     });
   }
 
   return (
     <Card className="flex flex-col p-3 gap-3 h-fit">
+      <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0">
       <Segmented
         value={side}
-        onChange={(v) => setSide(v as any)}
+        onChange={(v) => patch({ side: v as AdvancedDraft["side"] })}
         items={[
           { value: "Bid", label: "Buy" },
           { value: "Ask", label: "Sell" },
@@ -374,20 +406,21 @@ function PlaceOrder({
       />
       <Tabs
         value={type}
-        onChange={(v) => setType(v as any)}
+        onChange={(v) => patch({ type: v as OrderType })}
         items={[
           { value: "LIMIT", label: "Limit" },
           { value: "MARKET", label: "Market" },
         ]}
       />
       {type === "LIMIT" && (
-        <LabeledInput label={`Price (${market?.quoteAsset?.ticker || ""})`} value={price} onChange={setPrice} problem={priceProblem} />
+        <LabeledInput label={`Price (${market?.quoteAsset?.ticker || ""})`} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
       )}
-      <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={setAmount} problem={amountProblem} />
+      <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} />
       <div className="flex justify-between text-xs text-muted">
         <span>Total</span>
         <span className="mono">{num(total)} {market?.quoteAsset?.ticker}</span>
       </div>
+      </fieldset>
       <OrderReadinessStatus readiness={readiness} />
       {connected ? (
         <>
@@ -397,6 +430,7 @@ function PlaceOrder({
             onClick={submit}
             disabled={
               create.isPending ||
+              busy ||
               !readiness.ready ||
               !canSubmitAmount(amount) ||
               (type !== "MARKET" && !canSubmitAmount(price))
