@@ -44,6 +44,8 @@ import { createDeviceRemoval } from "@/lib/account/deviceRemoval";
 import { createRemovalNodeReader } from "./removalNode";
 import { readOrderReadiness, assertOrderEntry } from "./orderReadiness";
 import { orderReadinessFresh } from "@/lib/trade/orderReadiness";
+import { readResultBalances } from "./resultBalances";
+import { ResultBalanceError } from "@/lib/trade/resultBalances";
 import { sendRemoval } from "./removalSubmission";
 import { quoteRemovalFee } from "./removalFee";
 import { assertRemovalFeeReview } from "@/lib/account/removalFee";
@@ -436,6 +438,32 @@ export const createVenueService = (deps: {
     balances: async (): Promise<Balance[]> => {
       const c = await markets();
       return balancesOf(c, (await read(t, (token) => rest.balances(token))).balances);
+    },
+    resultBalances: async (marketId: string, orderId: number, signal?: AbortSignal) => {
+      signal?.throwIfAborted();
+      // A completed trade already loaded its catalogue. Never start an unbounded
+      // metadata lookup or trust coin decimals supplied by a result component.
+      const market = loaded?.lookup.get(marketId)?.market;
+      if (!market) throw new ResultBalanceError("failed");
+      return readResultBalances({ main: t.mainAddress, orderId, assets: [market.baseAsset, market.quoteAsset],
+        read: async (stop) => {
+          stop.throwIfAborted();
+          const cached = sessionOf(t).cachedToken();
+          if (cached) {
+            try { return await rest.balances(cached, undefined, stop); }
+            catch (error) {
+              stop.throwIfAborted();
+              if (!(error instanceof VenueError) || !["bad_token", "missing_token"].includes(error.kind)) throw error;
+            }
+          }
+          // This session belongs to this bounded read; cancelling it cannot
+          // cancel another form's shared session or continue into a late read.
+          const grant = await openSession(rest, binding, keyOf(t, unlockToReadMessage()), stop);
+          stop.throwIfAborted();
+          if (!sameAccount(grant.main, t.mainAddress)) throw new ResultBalanceError("failed");
+          return rest.balances(grant.token, undefined, stop);
+        },
+      }, signal);
     },
     place: async (o: OrderArgs): Promise<WriteReply> => {
       const journal = orderJournal(t);

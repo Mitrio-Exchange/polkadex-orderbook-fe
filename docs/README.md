@@ -18,6 +18,8 @@ working on.
 | [UX-IMPLEMENTATION-11.md](UX-IMPLEMENTATION-11.md) | Explicit node choice for removal status, network and venue checks, bounded connections and no replay |
 | [UX-IMPLEMENTATION-12.md](UX-IMPLEMENTATION-12.md) | New-order readiness in Simple and Advanced, fresh public checks before signing, preserved drafts and backend gate compatibility |
 | [UX-IMPLEMENTATION-13.md](UX-IMPLEMENTATION-13.md) | Drafts retained across trading views, a local view preference, wallet-change boundaries and protected review/unlock/submission |
+| [UX-IMPLEMENTATION-14.md](UX-IMPLEMENTATION-14.md) | Checked trading funds on Simple results, bounded balance-only reads, wallet context and backend evidence |
+| [MATCHING-ENGINE-WHITEPAPER.md](MATCHING-ENGINE-WHITEPAPER.md) | Code-grounded matching engine whitepaper: rules, independent verification, settlement, trust assumptions and IPFS roles |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |
 | [INDEXER.md](INDEXER.md) | The contract for the SubQuery indexer the app reads: entities, queries, how to stand up the testnet one |

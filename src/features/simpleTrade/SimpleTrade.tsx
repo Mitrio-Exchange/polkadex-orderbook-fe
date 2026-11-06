@@ -7,7 +7,7 @@ import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { failureOf } from "@orderbook/core/utils/orderbookService/venue/service";
 import type { Market } from "@orderbook/core/utils/orderbookService";
-import type { FillSummary } from "@orderbook/core/utils/orderbookService/venue/mapping";
+import type { SimpleOrderResult } from "@orderbook/core/hooks/useSimpleOrder";
 
 import { Button, Card, Spinner, cn } from "@/ui";
 import { Sheet } from "@/ui/Sheet";
@@ -25,6 +25,7 @@ import { WALLET } from "@/lib/routes/wallet";
 import type { SimpleDraft } from "@/lib/trade/draft";
 
 import { actionLabel, fieldLine, resultView, reviewLines, uncertainResult, type Coins, type TradeFailure } from "./messages";
+import { ResultBalances } from "./ResultBalances";
 
 const CHIPS = [25, 50, 75, 100] as const;
 
@@ -34,7 +35,7 @@ type Stage =
   | { at: "form" }
   | { at: "review"; quote: Extract<Quote, { kind: "ok" }> }
   | { at: "sending" }
-  | { at: "result"; result: FillSummary | { error: Failure } };
+  | { at: "result"; result: SimpleOrderResult | { error: Failure } };
 
 /** A balance the app has read, as exact text; null when it is not known (P5: never a fake zero). */
 const freeText = (balances: { asset: { id: string }; free: number; freeText?: string }[], assetId: string | undefined): string | null => {
@@ -375,7 +376,7 @@ function Result({
   onDone,
   onAgain,
 }: {
-  result: FillSummary | { error: Failure };
+  result: SimpleOrderResult | { error: Failure };
   side: Side;
   coins: Coins;
   onDone: () => void;
@@ -395,6 +396,7 @@ function Result({
       </div>
       <p className="text-lg font-bold">{v.headline}</p>
       {v.detail && <p className="text-sm text-muted">{v.detail}</p>}
+      {!("error" in result) && result.balanceTarget && <ResultBalances target={result.balanceTarget} />}
       <Button full size="lg" onClick={onDone} autoFocus>
         {T.done}
       </Button>

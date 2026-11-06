@@ -10,8 +10,12 @@ import { DEVICE_ACCESS } from "./deviceAccess";
 import { DEVICE_REMOVAL } from "./deviceRemoval";
 import { ORDER_READINESS } from "./orderReadiness";
 import { TRADE_VIEW } from "./tradeView";
+import { RESULT_BALANCES } from "./resultBalances";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  it.each(allStrings(RESULT_BALANCES).map((s) => [s]))("result balances: %s", (text) => {
+    expect(copyProblems(text)).toEqual([]);
+  });
   it.each(allStrings(TRADE_VIEW).map((s) => [s]))("trading view: %s", (text) => {
     expect(copyProblems(text)).toEqual([]);
   });

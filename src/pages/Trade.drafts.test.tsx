@@ -13,6 +13,9 @@ const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "nati
   quoteAsset: { id: "local:7", ticker: "USDT", decimal: 6 }, price_tick_size: 0.0001, qty_step_size: 0.1,
   minVolume: 5, minNotionalText: "5", takerFeeBps: 20, last: "0.8" };
 const other = { ...market, id: "native-local:8", name: "PDEX/UNIT", quoteAsset: { id: "local:8", ticker: "UNIT", decimal: 6 } };
+// These draft fixtures have no captured result target; balance behavior is
+// exercised with the real query/component in ResultBalances.test.tsx.
+vi.mock("@orderbook/core/hooks/useResultBalances", () => ({ useResultBalances: vi.fn() }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({
   selectedAddresses: { mainAddress: state.main, tradeAddress: state.key },
 }) }));

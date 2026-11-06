@@ -42,6 +42,13 @@ const gateway = (issued: Partial<{ chain_genesis_hash: string; venue_id: number 
 });
 
 describe("openSession (api.md §4)", () => {
+  it("does not sign a challenge that arrives after cancellation", async () => {
+    const rest = gateway(); const stop = new AbortController(); const original = rest.challenge;
+    rest.challenge = vi.fn(async (address: string) => { const result = await original(address); stop.abort(); return result; });
+    const sign = vi.spyOn(proxy, "sign");
+    await expect(openSession(rest, BINDING, proxy, stop.signal)).rejects.toThrow();
+    expect(sign).not.toHaveBeenCalled(); expect(rest.session).not.toHaveBeenCalled(); sign.mockRestore();
+  });
   it("signs the challenge for this chain and venue, and the gateway can check it", async () => {
     const rest = gateway();
     const session = await openSession(rest, BINDING, proxy);
@@ -77,6 +84,14 @@ const session = (n: number, expires = 100_000): Session => ({
 const refused = (kind: "bad_token" | "unregistered_proxy" | "rate_limited") => new VenueError({ kind, message: kind });
 
 describe("sessionKeeper (api.md §4)", () => {
+  it("exposes only a current cached token without opening or renewing a session", async () => {
+    let now = 0; const open = vi.fn(async () => session(1));
+    const keeper = sessionKeeper(open, { now: () => now });
+    expect(keeper.cachedToken()).toBeNull(); expect(open).not.toHaveBeenCalled();
+    await keeper.token(); expect(keeper.cachedToken()).toBe(session(1).token);
+    now = session(1).expires_at_ms; expect(keeper.cachedToken()).toBeNull(); expect(open).toHaveBeenCalledTimes(1);
+    keeper.reset(); expect(keeper.cachedToken()).toBeNull();
+  });
   it("reuses one token until it nears expiry, then opens another", async () => {
     let now = 0;
     const open = vi.fn().mockResolvedValueOnce(session(1)).mockResolvedValueOnce(session(2, 200_000));
