@@ -23,7 +23,9 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Separate Simple and Advanced drafts retained while switching views; preferred view remembered locally; drafts cleared on market or existing wallet/key changes | implemented in increment 13; browser qualification remains |
 | Trading funds on known Simple results, checked against wallet and order sequence; independent read failures and manual refresh | implemented in increment 14; browser and deployment qualification remains |
 | Matching-engine whitepaper grounded in the reviewed backend, with decentralization assumptions and defined IPFS roles | documented in increment 14; live operator configuration and backend qualification not established |
-| Simple v3 follow-ups: "Set my price"; Add funds carrying the amount; explicit amount conversion when carrying a Simple buy into Advanced; the right sentence for each kind of device block; the chart with its coverage label | next |
+| Simple Add funds carries the spending coin and exact shortfall into wallet-to-trading, with editable wallet/network-scoped suggestions | implemented in increment 15; live wallet/IPFS qualification and bridge prefill remain |
+| Simple v3 follow-ups: "Set my price"; explicit amount conversion when carrying a Simple buy into Advanced; the right sentence for each kind of device block; the chart with its coverage label | next |
+| Funding follow-ups: integer balance/capacity comparisons, quote the requested transfer, status/recovery tracker, setup and bridge amount handoff | next |
 | Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
 

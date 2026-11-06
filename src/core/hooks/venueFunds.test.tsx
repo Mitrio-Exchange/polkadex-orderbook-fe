@@ -122,6 +122,12 @@ beforeEach(() => {
 });
 
 describe("useDeposit", () => {
+  it("keeps an exact decimal string through the real smallest-unit conversion", async () => {
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    await act(() => result.current.mutateAsync({ asset: { id: "local:7" }, amount: "9007199254740993.000001", account: funding as never }));
+    expect(venue.calls.deposit).toHaveBeenCalledWith("local:7", 9007199254740993000001n);
+    expect(signedBy).toEqual(["5Main"]);
+  });
   it("deposits whole units, cut to the asset's places, signed by the funding wallet", async () => {
     const { result } = renderHook(() => useDeposit(), { wrapper });
     await act(() => result.current.mutateAsync({ asset: { id: "local:7" }, amount: 2.5000009, account: funding as never }));

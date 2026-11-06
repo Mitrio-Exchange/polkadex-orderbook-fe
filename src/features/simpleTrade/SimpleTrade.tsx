@@ -4,6 +4,7 @@ import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness, type OrderReadinessView } from "@orderbook/core/hooks/useOrderReadiness";
 import { OrderReadinessStatus } from "@/components/trading/OrderReadinessStatus";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
+import { useProfile } from "@orderbook/core/providers/user/profile";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { failureOf } from "@orderbook/core/utils/orderbookService/venue/service";
 import type { Market } from "@orderbook/core/utils/orderbookService";
@@ -21,7 +22,9 @@ import { amountText } from "@/lib/trade/display";
 import { displayPlaces } from "@/config/display";
 import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
 import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
-import { WALLET } from "@/lib/routes/wallet";
+import { WALLET, depositLink } from "@/lib/routes/wallet";
+import { fundingContext, fundingShortfall, fundingState } from "@/lib/wallet/fundingDraft";
+import { venueConfig } from "@/config/venue";
 import type { SimpleDraft } from "@/lib/trade/draft";
 
 import { actionLabel, fieldLine, resultView, reviewLines, uncertainResult, type Coins, type TradeFailure } from "./messages";
@@ -59,6 +62,7 @@ export function SimpleTrade({ market, onAdvanced, draft, setDraft, onBusyChange 
   const navigate = useNavigate();
   const { onToogleConnectExtension } = useSettingsProvider();
   const connected = useIsConnected();
+  const { selectedAddresses: { mainAddress } } = useProfile();
   const gate = useSigningGate();
   const { balances } = useFunds();
   const book = useBookLevels(market?.id);
@@ -87,6 +91,10 @@ export function SimpleTrade({ market, onAdvanced, draft, setDraft, onBusyChange 
   const payPlaces = side === "buy" ? coins.quotePlaces : coins.basePlaces;
   const available = connected ? freeText(balances as never, payAsset?.id) : null;
   const amount = normaliseTypedAmount(typed);
+  const shortfall = fundingShortfall(amount, available);
+  const addFunds = () => navigate(depositLink(payAsset?.id), { state: fundingState(
+    fundingContext(mainAddress, venueConfig.ok ? venueConfig.config : null), payAsset?.id ?? "", shortfall
+  ) });
 
   const quote: Quote = useMemo(() => {
     if (!market) return { kind: "loading" };
@@ -263,8 +271,8 @@ export function SimpleTrade({ market, onAdvanced, draft, setDraft, onBusyChange 
           <Button full size="lg" onClick={() => onToogleConnectExtension(true)}>
             {T.connect}
           </Button>
-        ) : available !== null && Number(available) === 0 ? (
-          <Button full size="lg" onClick={() => navigate(WALLET.deposit)}>
+        ) : available !== null && (Number(available) === 0 || shortfall !== null) ? (
+          <Button full size="lg" onClick={addFunds}>
             {T.addFunds}
           </Button>
         ) : (

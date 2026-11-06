@@ -23,7 +23,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false }),
   useFunds: () => ({
     balances: [
-      { asset: { id: "PDEX", ticker: "PDEX" }, free: "50", onChainBalance: "100" },
+      { asset: { id: "PDEX", ticker: "PDEX", decimal: 12 }, free: "50", onChainBalance: "100" },
     ],
   }),
   // A SUCCEEDED quote, so these tests exercise the normal path. The states
