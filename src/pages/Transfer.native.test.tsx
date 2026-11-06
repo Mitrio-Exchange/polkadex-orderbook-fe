@@ -1,5 +1,8 @@
 import { render as rtlRender, screen } from "@testing-library/react";
 vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
+vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: () => ({
+  limit: { balance: 250_000_000n, minimum: 1_000_000n, max: 249_000_000n, blocked: null }, loading: false, failed: false,
+}) }));
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -83,11 +86,11 @@ describe("the native token on the Transfer page", () => {
     expect(document.body.textContent).not.toMatch(/PDEX|AKSUM/);
   });
 
-  it("moves another asset in full: only the native token keeps a deposit", async () => {
+  it("uses the local coin's limit without subtracting its fee in that coin", async () => {
     render();
     await userEvent.selectOptions(screen.getByRole("combobox"), "local:7");
     await userEvent.click(screen.getByRole("button", { name: "Max" }));
-    expect(amount()).toHaveValue("250");
+    expect(amount()).toHaveValue("249");
   });
 
   it("offers no native maximum before the chain has answered", () => {

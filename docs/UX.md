@@ -253,7 +253,8 @@ increment 18 saves wallet-to-trading deposits for recovery on the same origin.
 
 Increment 16 preserves exact wallet and trading balances for transfer limits.
 **Max** keeps every remaining coin unit after the known native fee and wallet
-reserve; another coin uses its own exact balance. Show the exact limit beside
+reserve; increment 23 limits another coin by its chain minimum and freeze state.
+Show the exact limit beside
 the amount field. Quote the entered amount separately and say **Network fee:
 about X PDEX. Your wallet pays this cost.** Use the configured native symbol.
 While checking, pause the transfer button. After ten seconds without an answer,
@@ -261,6 +262,17 @@ show the failed check and **Check fee again**. Unknown fees are not zero: native
 Max stays unavailable, while manual entry retains the wallet-cost explanation.
 A withdrawal request has no deposit fee; its later chain claim is separate.
 See `UX-IMPLEMENTATION-16.md` for assumptions and validation.
+
+For a local coin, read its details and this wallet's asset account at one
+finalized block. Keep its minimum in the wallet; the network fee is separate
+and uses the native coin. Name asset-wide freezes, wallet locks and assets
+being removed before asking for a wallet action. Pause Max and submission
+while the limit is unknown, including a failed refresh with cached data.
+Offer **Check coin limit again** after a failed read. A disconnected or
+wrong-chain connection must recover before that check can run.
+Recheck the limit before signing, even if a prior preview allowed the amount.
+These sender limits do not guarantee acceptance by all settlement rules.
+See `UX-IMPLEMENTATION-23.md` for the pinned runtime contract and tests.
 
 Increment 22 shows **Left after this move** for a valid wallet-to-trading amount.
 Subtract the entered amount and its own fee quote from their respective coins;

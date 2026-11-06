@@ -6,12 +6,21 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { Transfer } from "./Transfer";
 import { ADD_FUNDS as T } from "@/copy/addFunds";
 import { WALLET_REMAINDER as W } from "@/copy/walletRemainder";
+import { LOCAL_DEPOSIT_LIMIT as L } from "@/copy/localDepositLimit";
+import { textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
 
 const mock = vi.hoisted(() => ({ deposit: vi.fn(), price: vi.fn(), connected: true,
+  read: vi.fn(), minimum: 1n, assetStatus: "Live", accountStatus: "Liquid", runtime: "1",
   walletState: "ready", native: "10.000001", local: "10.000001", main: "wallet-a", sender: "wallet-a" }));
 const assets = [{ id: "native", ticker: "Unit", decimal: 12 }, { id: "local:7", ticker: "VQ", decimal: 6 }];
 const api = {
-  runtimeVersion: { specVersion: { toString: () => "1" } },
+  genesisHash: { toHex: () => "0xchain" },
+  runtimeVersion: { specVersion: { toString: () => mock.runtime } },
+  rpc: { chain: { getFinalizedHead: () => mock.read() } },
+  at: async () => ({ query: { assets: {
+    asset: async () => ({ isSome: true, unwrap: () => ({ status: { toString: () => mock.assetStatus }, minBalance: { toBigInt: () => mock.minimum }, supply: { toBigInt: () => (1n << 128n) - 1n } }) }),
+    account: async () => ({ isSome: true, unwrap: () => ({ status: { toString: () => mock.accountStatus }, balance: { toBigInt: () => textUnits(mock.local, 6)! } }) }),
+  } } }),
   consts: { balances: { existentialDeposit: { toString: () => "1000000000" } } },
   tx: { venueSettlement: { deposit: (asset: unknown, units: string) => ({
     toHex: () => JSON.stringify([asset, units]), // Identical call bytes iff identical arguments.
@@ -38,15 +47,17 @@ const open = (direction = "to-trading", asset = "local:7") => {
   const tree = () => <QueryClientProvider client={client}>
     <MemoryRouter initialEntries={[`/wallet/transfer?asset=${asset}&direction=${direction}`]}><Transfer /></MemoryRouter>
   </QueryClientProvider>;
-  const view = render(tree()); return { ...view, refresh: () => view.rerender(tree()) };
+  const view = render(tree()); return { ...view, client, refresh: () => view.rerender(tree()) };
 };
 beforeEach(() => {
   Object.assign(mock, { connected: true, walletState: "ready", native: "10.000001", local: "10.000001", main: "wallet-a", sender: "wallet-a" });
+  Object.assign(mock, { minimum: 1n, assetStatus: "Live", accountStatus: "Liquid", runtime: "1" });
+  mock.read.mockReset().mockResolvedValue("0xfinal");
   mock.deposit.mockReset().mockResolvedValue(undefined); mock.price.mockReset().mockResolvedValue(response());
 });
 
 it("quotes the typed amount with the actual deposit encoding, without signing", async () => {
-  open(); await waitFor(() => expect(mock.price).toHaveBeenCalledWith({ Local: "7" }, "10000001", "wallet-a"));
+  open(); await waitFor(() => expect(mock.price).toHaveBeenCalledWith({ Local: "7" }, "10000000", "wallet-a"));
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1.000001" } });
   await waitFor(() => expect(mock.price).toHaveBeenCalledWith({ Local: "7" }, "1000001", "wallet-a"));
   await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
@@ -102,11 +113,11 @@ it("subtracts the native fee once and shows the reserve still in the wallet afte
   fireEvent.click(screen.getByRole("button", { name: "Max" }));
   expect(await screen.findByText(W.about("0.001", "Unit"))).toBeInTheDocument();
 });
-it("preserves the last unit of a large local balance and shows a real zero after Max", async () => {
+it("preserves the last unit of a large local balance after Max", async () => {
   mock.local = "9007199254740993.000001"; open(); type("9007199254740993");
   expect(await screen.findByText(W.about("0.000001", "VQ"))).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Max" }));
-  expect(await screen.findByText(W.about("0", "VQ"))).toBeInTheDocument();
+  expect(await screen.findByText(W.about("0.000001", "VQ"))).toBeInTheDocument();
 });
 it("never reuses the full-balance quote while the entered amount is being priced", async () => {
   open(); await waitFor(() => expect(mock.price).toHaveBeenCalled());
@@ -158,4 +169,63 @@ it("stops projecting once a transfer starts, so a new balance cannot subtract th
   expect(screen.queryByRole("region", { name: W.title })).not.toBeInTheDocument();
   await act(async () => finish());
   expect(screen.queryByRole("region", { name: W.title })).not.toBeInTheDocument();
+});
+
+it("keeps a local coin's minimum, prices its movable amount, and rejects one unit over", async () => {
+  mock.minimum = 1_000_000n; open();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Max" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("9.000001");
+  expect(screen.getByText(L.keep("1", "VQ"))).toBeInTheDocument();
+  expect(await screen.findByText(W.about("1", "VQ"))).toBeInTheDocument();
+  expect(mock.price).toHaveBeenCalledWith({ Local: "7" }, "9000001", "wallet-a");
+  type("9.000002");
+  expect(screen.getByText(L.tooMuch("9.000001", "VQ"))).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.queryByRole("region", { name: W.title })).not.toBeInTheDocument();
+});
+it.each([["Frozen", "Liquid", "assetFrozen"], ["Live", "Frozen", "accountFrozen"], ["Live", "Blocked", "accountFrozen"], ["Destroying", "Liquid", "inactive"]] as const)(
+  "names %s / %s restrictions before any wallet prompt", async (assetStatus, accountStatus, reason) => {
+    Object.assign(mock, { assetStatus, accountStatus }); open(); type("1");
+    expect(await screen.findByText(L[reason])).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Max" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+    expect(mock.deposit).not.toHaveBeenCalled();
+  });
+it("blocks pending or failed limits, then recovers through a read-only retry", async () => {
+  let reject!: (reason: Error) => void;
+  mock.read.mockImplementationOnce(() => new Promise((_, no) => { reject = no; }));
+  open(); type("1");
+  expect(await screen.findByText(L.checking)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Max" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  await act(async () => reject(Error("offline")));
+  expect(await screen.findByText(L.failed)).toBeInTheDocument();
+  expect(screen.queryByText(T.noCoins)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: L.retry }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+it("discards cached limits on a failed refresh and reads again after runtime changes", async () => {
+  const view = open(); type("1");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
+  mock.read.mockRejectedValueOnce(Error("offline"));
+  await act(() => view.client.invalidateQueries({ queryKey: ["localDepositLimit"] }));
+  expect(await screen.findByText(L.failed)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Max" })).toBeDisabled();
+  mock.runtime = "2"; mock.accountStatus = "Frozen"; view.refresh();
+  expect(await screen.findByText(L.accountFrozen)).toBeInTheDocument();
+});
+it("distinguishes zero coins and the coin minimum, and leaves withdrawals available", async () => {
+  mock.local = "0"; const view = open(); type("1");
+  expect(await screen.findByText(T.noCoins)).toBeInTheDocument();
+  mock.local = "0.000001";
+  await act(() => view.client.invalidateQueries({ queryKey: ["localDepositLimit"] }));
+  expect(await screen.findByText(L.keep("0.000001", "VQ"))).toBeInTheDocument();
+  expect(screen.queryByText(T.noCoins)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Trading to Funding" })); type("1");
+  expect(screen.getByRole("button", { name: "Move to funding" })).toBeEnabled();
+  expect(screen.queryByText(L.keep("0.000001", "VQ"))).not.toBeInTheDocument();
 });

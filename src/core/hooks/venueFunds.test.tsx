@@ -6,6 +6,9 @@ import type { ReactNode } from "react";
 
 import { QUERY_KEYS } from "../constants";
 import { VenueError } from "@/venue/errors";
+import { LOCAL_DEPOSIT_LIMIT as L } from "@/copy/localDepositLimit";
+import { readLocalDepositLimit } from "../utils/orderbookService/venue/localDepositLimit";
+vi.mock("../utils/orderbookService/venue/localDepositLimit", () => ({ readLocalDepositLimit: vi.fn() }));
 
 /*
  * The funds and trading-account paths on the settlement pallet: what each
@@ -119,6 +122,7 @@ beforeEach(() => {
   sent.length = 0;
   signedBy.length = 0;
   registered = false;
+  vi.mocked(readLocalDepositLimit).mockReset().mockResolvedValue({ balance: 10n ** 30n, minimum: 1n, max: 10n ** 30n - 1n, blocked: null });
   wallet.getPair.mockReturnValue(undefined);
   profile.selectedAddresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -127,6 +131,42 @@ beforeEach(() => {
 });
 
 describe("useDeposit", () => {
+  it("never signs after a timed-out limit read answers late", async () => {
+    vi.useFakeTimers();
+    let finish!: (value: Awaited<ReturnType<typeof readLocalDepositLimit>>) => void;
+    vi.mocked(readLocalDepositLimit).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    let failure: unknown;
+    await act(async () => {
+      void result.current.mutateAsync({ asset: { id: "local:7" }, amount: "1", account: funding as never }).catch(e => { failure = e; });
+      await vi.advanceTimersByTimeAsync(10_001);
+    });
+    expect(failure).toBeInstanceOf(Error);
+    await act(async () => finish({ balance: 10_000_000n, minimum: 1n, max: 9_999_999n, blocked: null }));
+    expect(venue.calls.deposit).not.toHaveBeenCalled(); expect(signedBy).toEqual([]); expect(sent).toEqual([]);
+  });
+  it.each(["assetFrozen", "accountFrozen", "inactive", "minimum"] as const)("rechecks %s before asking the wallet to sign", async blocked => {
+    vi.mocked(readLocalDepositLimit).mockResolvedValue({ balance: 10_000_000n, minimum: 1_000_000n, max: 0n, blocked });
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    await act(async () => { await expect(result.current.mutateAsync({ asset: { id: "local:7" }, amount: "2", account: funding as never })).rejects.toThrow(); });
+    expect(readLocalDepositLimit).toHaveBeenCalledWith(expect.anything(), "5Main", "local:7", expect.any(AbortSignal));
+    expect(signedBy).toEqual([]); expect(sent).toEqual([]);
+  });
+  it("refuses stale Max and unreadable limits before signing, but accepts the exact live maximum", async () => {
+    const limitKey = ["localDepositLimit", "chain", "node", "1", "5Main", "local:7"];
+    client.setQueryData(limitKey, { max: 3_000_001n });
+    expect(stale(limitKey)).toBe(false);
+    vi.mocked(readLocalDepositLimit).mockResolvedValue({ balance: 3_000_001n, minimum: 1_000_000n, max: 2_000_001n, blocked: null });
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    await act(async () => { await expect(result.current.mutateAsync({ asset: { id: "local:7" }, amount: "2.000002", account: funding as never })).rejects.toThrow(L.changed); });
+    expect(stale(limitKey)).toBe(true);
+    expect(signedBy).toEqual([]); expect(sent).toEqual([]);
+    vi.mocked(readLocalDepositLimit).mockRejectedValueOnce(Error(L.failed));
+    await act(async () => { await expect(result.current.mutateAsync({ asset: { id: "local:7" }, amount: "1", account: funding as never })).rejects.toThrow(L.failed); });
+    expect(signedBy).toEqual([]); expect(sent).toEqual([]);
+    await act(() => result.current.mutateAsync({ asset: { id: "local:7" }, amount: "2.000001", account: funding as never }));
+    expect(signedBy).toEqual(["5Main"]); expect(sent).toEqual(["deposit:local:7:2000001"]);
+  });
   it("hands the signed deposit to durable storage before its broadcast can run", async () => {
     const canSend = vi.fn(() => true);
     const start = vi.fn(async (prepare: () => Promise<{ send: () => Promise<unknown> }>) => {

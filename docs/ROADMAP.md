@@ -32,7 +32,8 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Explicit archive-node choice for saved deposits, isolated read connections, identity/receipt checks, Stop and bounded cleanup | implemented in increment 20; live archive-node and browser qualification remain |
 | Keep node links out of optional error reports and replay diagnostics; shared plain-language privacy notices | implemented in increment 21; full browser replay and operator qualification remain |
 | Exact wallet remainder preview before moving into trading, separate fee-coin cost and wallet-read failure state | implemented in increment 22; live wallet and narrow-screen qualification remain |
-| Funding follow-ups: asset-specific keep-alive/freeze-aware capacity; durable withdrawal requests and claim tracker with verified request-to-ID mapping; evidence for never-included transactions; independently verified trading-credit evidence; setup and bridge amount handoff | next |
+| Local-coin Max preserves the asset minimum and respects asset/account status; failed reads block the move; recheck before signing | implemented in increment 23 for the reviewed runtime; live wallet, independent-node and narrow-screen qualification remain |
+| Funding follow-ups: durable withdrawal requests and claim tracker with verified request-to-ID mapping; evidence for never-included transactions; independently verified trading-credit evidence; setup and bridge amount handoff; requalify limits when runtime balance hooks change | next |
 | Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
 

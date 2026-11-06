@@ -4,6 +4,10 @@ Status: implemented locally for review, based on merged PR #21,
 `10880838f13eace30da6541215b6d5637392af35` on `venue/api-scope-reasons`.
 Backend reviewed at `738a2c50efc49c2319563958bbf38217831754b8`.
 
+Follow-up: `UX-IMPLEMENTATION-23.md` addresses the local-asset Max limitation
+identified in section 7. For that runtime, local Max now keeps the asset
+minimum; the zero-after-Max case below records this increment's old behavior.
+
 ## 1. Goal and user instructions
 
 Before moving coins into trading, answer the question "What will I have left?"

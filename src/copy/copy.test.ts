@@ -16,8 +16,12 @@ import { ADD_FUNDS } from "./addFunds";
 import { DEPOSIT_RECOVERY } from "./depositRecovery";
 import { RECOVERY_PRIVACY } from "./recoveryPrivacy";
 import { WALLET_REMAINDER } from "./walletRemainder";
+import { LOCAL_DEPOSIT_LIMIT } from "./localDepositLimit";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  it.each(allStrings(LOCAL_DEPOSIT_LIMIT).map(s => [s]))("local coin limit: %s", text => {
+    expect(copyProblems(text)).toEqual([]);
+  });
   it.each(allStrings(WALLET_REMAINDER).map(s => [s]))("wallet remainder: %s", text => {
     expect(copyProblems(text)).toEqual([]);
   });
