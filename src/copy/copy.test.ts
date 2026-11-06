@@ -14,8 +14,12 @@ import { RESULT_BALANCES } from "./resultBalances";
 import { TRANSFER_PROGRESS } from "./transferProgress";
 import { ADD_FUNDS } from "./addFunds";
 import { DEPOSIT_RECOVERY } from "./depositRecovery";
+import { RECOVERY_PRIVACY } from "./recoveryPrivacy";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  it.each(allStrings(RECOVERY_PRIVACY).map(s => [s]))("recovery privacy: %s", text => {
+    expect(copyProblems(text)).toEqual([]);
+  });
   it.each(allStrings(DEPOSIT_RECOVERY).map(s => [s]))("deposit recovery: %s", text => {
     expect(copyProblems(text)).toEqual([]);
   });

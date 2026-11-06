@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { useDeviceRemovalRecovery } from "@orderbook/core/hooks/useDeviceRemovalRecovery";
 import { removalNodeUrl } from "@/lib/account/removalNode";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
+import { RECOVERY_PRIVACY } from "@/copy/recoveryPrivacy";
 import { Button, Input } from "@/ui";
 
 export function RemovalNodeChoice({ recovery: r, hash }: { recovery: ReturnType<typeof useDeviceRemovalRecovery>; hash: string }) {
@@ -21,10 +22,11 @@ export function RemovalNodeChoice({ recovery: r, hash }: { recovery: ReturnType<
       <p className="text-xs text-muted">{T.nodeHelp}</p>
       <p className="text-xs text-muted">{T.nodeTrust}</p>
       <p className="text-xs text-muted">{T.nodeUnverified}</p>
+      <p id={`${id}-privacy`} className="text-xs text-muted"><span>{RECOVERY_PRIVACY.reports}</span>{" "}<span>{RECOVERY_PRIVACY.node}</span></p>
       <label htmlFor={id}>{T.nodeLabel}</label>
       <Input id={id} value={url} onChange={(e) => { setUrl(e.target.value); setError(null); }}
         inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off"
-        disabled={r.busy} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} />
+        disabled={r.busy} aria-invalid={!!error} aria-describedby={`${id}-privacy${error ? ` ${id}-error` : ""}`} />
       {error && <p id={`${id}-error`} role="alert">{error}</p>}
       <p className="text-xs text-muted">{T.nodeScope}</p>
       <Button type="submit" variant="secondary" disabled={r.busy || !url.trim()}>{T.nodeCheck}</Button>

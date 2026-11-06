@@ -197,6 +197,12 @@ and [CIDv1 guidance](https://docs.ipfs.tech/how-to/best-practices-for-ipfs-build
    metadata, pruned events, Stop and navigation. Confirm the custom connection
    closes after each bounded search and the shared signing connection is
    unaffected. Full instructions are in [increment 11](UX-IMPLEMENTATION-11.md).
+9. Qualify deposit node choice with the same failures and trust limits using
+   [increment 20](UX-IMPLEMENTATION-20.md). With optional reporting configured,
+   use disposable keyed test links and inspect error and compressed replay
+   traffic. Confirm input masking, diagnostic filtering and node-choice
+   notices using [increment 21](UX-IMPLEMENTATION-21.md). Repeat with reporting
+   absent; no reporting service may be required for recovery or trading.
 
 General provider choice and verified failover, portability for other pending operations,
 verified expiry of never-included transactions and complete device management

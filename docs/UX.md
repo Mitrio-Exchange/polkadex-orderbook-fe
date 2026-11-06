@@ -335,6 +335,13 @@ the transfer unresolved. Do not reset progress, infer failure or silently
 switch providers. A later main-button check uses the configured node again.
 See `UX-IMPLEMENTATION-20.md` for limits, backend evidence and acceptance steps.
 
+In both deposit and device-removal node forms, explain that this app hides node
+links in error reports while the chosen node still sees the connection. Link
+the notice to the input for screen readers. Optional reporting must scrub
+URL-bearing provider diagnostics as well as mask inputs; local browser logs
+are a separate exposure. See `UX-IMPLEMENTATION-21.md` for reporting boundaries,
+acceptance criteria and real-browser qualification.
+
 Target flow once the remaining work has landed: Funds > **Add funds**: pick
 the coin (only coins you hold are shown first),
 amount with **Max**, "Left in your wallet after: 20 USDT", **Confirm in wallet**,

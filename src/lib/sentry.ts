@@ -56,6 +56,7 @@ export const isIgnoredMessage = (message: string): boolean =>
   );
 
 import { REPLAY_POLICY } from "./sentryReplayPolicy";
+import { privateBreadcrumb, privateReplayEvent, privateTelemetryTransport } from "./telemetryPrivacy";
 
 const env = import.meta.env as unknown as Record<string, string | undefined>;
 
@@ -82,6 +83,8 @@ export const initSentry = (): void => {
     .then((Sentry) => {
       Sentry.init({
         dsn: DSN,
+        transport: options => privateTelemetryTransport(Sentry.makeFetchTransport(options)),
+        beforeBreadcrumb: privateBreadcrumb,
         // Without this every event claims to be "production" and the
         // environment filter is useless - OFE's whole issue list looked like
         // prod for weeks.
@@ -108,6 +111,9 @@ export const initSentry = (): void => {
         },
 
         integrations: [
+          // Provider console arguments may contain keyed node links. Neither
+          // DOM masking nor input masking protects diagnostic breadcrumbs.
+          Sentry.breadcrumbsIntegration({ console: false }),
           /*
             MASKING IS STATED, NOT INHERITED.
 
@@ -121,7 +127,7 @@ export const initSentry = (): void => {
             one is what it is and is asserted by test against the SDK's defaults,
             so a version that flips one fails locally rather than on a user.
           */
-          Sentry.replayIntegration({ ...REPLAY_POLICY }),
+          Sentry.replayIntegration({ ...REPLAY_POLICY, networkCaptureBodies: false, beforeAddRecordingEvent: privateReplayEvent }),
         ],
         tracesSampleRate: rate(env.VITE_SENTRY_TRACES_SAMPLE_RATE, 0.1),
         // Record no routine sessions, but keep 100% of sessions that hit an
@@ -136,5 +142,5 @@ export const initSentry = (): void => {
         replaysOnErrorSampleRate: 1.0,
       });
     })
-    .catch((e) => console.error("[sentry] failed to initialise:", e));
+    .catch(() => console.error("[sentry] failed to initialise; private details omitted"));
 };
