@@ -32,3 +32,9 @@ it("surfaces a manual connection failure without retrying", async () => {
   await expect(connection.ready).rejects.toThrow("offline"); await connection.disconnect();
   expect(state.connect).toHaveBeenCalledTimes(1); expect(state.disconnect).toHaveBeenCalledTimes(1);
 });
+it("keeps a synchronous connection failure closable instead of leaking its API", async () => {
+  state.connect.mockImplementationOnce(() => { throw Error("connect threw"); });
+  const connection = connectRemovalNode("wss://independent.test/");
+  await expect(connection.ready).rejects.toThrow("connect threw");
+  await connection.disconnect(); expect(state.disconnect).toHaveBeenCalledOnce();
+});

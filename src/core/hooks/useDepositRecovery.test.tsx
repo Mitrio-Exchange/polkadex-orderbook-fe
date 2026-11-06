@@ -4,15 +4,19 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { useDepositRecovery } from "./useDepositRecovery";
 import { DEPOSIT_RECOVERY_EVENT } from "@/lib/wallet/depositRecovery";
-const mock = vi.hoisted(() => ({ read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), restore: vi.fn(), exportFile: vi.fn(), previewFile: vi.fn() }));
+import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
+const mock = vi.hoisted(() => ({ read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), restore: vi.fn(), exportFile: vi.fn(), previewFile: vi.fn(),
+  node: vi.fn(), nodeCheck: vi.fn(), close: vi.fn() }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "chain", venueId: 0, pallet: "VenueSettlement" } } }));
-vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => ({ depositRecovery: () => mock }) }));
+vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => ({ depositRecovery: () => mock, depositNode: mock.node }) }));
 const saved = { hash: "hash", main: "wallet-a", beforeBlock: "1000", outcome: { state: "unknown" },
   history: { floorBlock: "1000", headBlock: "1100", nextBlock: "1084" } };
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 beforeEach(() => { client = new QueryClient(); mock.read.mockReset().mockReturnValue(saved); mock.check.mockReset(); mock.acknowledge.mockReset();
-  mock.restore.mockReset(); mock.exportFile.mockReset(); mock.previewFile.mockReset(); });
+  mock.restore.mockReset(); mock.exportFile.mockReset(); mock.previewFile.mockReset();
+  mock.nodeCheck.mockReset(); mock.close.mockReset().mockResolvedValue(undefined);
+  mock.node.mockReset().mockReturnValue({ check: mock.nodeCheck, close: mock.close }); });
 afterEach(() => client.clear());
 it("restores the saved result without sending or starting a search on mount", async () => {
   const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
@@ -104,4 +108,55 @@ it("rejects duplicate import clicks and exposes failed saves for the caller", as
   await expect(result.current.restore("file")).rejects.toThrow();
   await act(async () => { reject(Error("storage failed")); expect(await first).toBeInstanceOf(Error); });
   expect(result.current.busy).toBe(false); expect(mock.restore).toHaveBeenCalledOnce();
+});
+it("uses one chosen node across bounded pages and uses the default only on its own button", async () => {
+  let next = 1084;
+  mock.nodeCheck.mockImplementation(async () => {
+    next -= 16; const a = { ...saved, history: { ...saved.history, nextBlock: String(Math.max(1000, next)) } };
+    mock.read.mockReturnValue(a); return a;
+  });
+  const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved)); expect(mock.node).not.toHaveBeenCalled();
+  await act(async () => { await result.current.checkAtNode("hash", "wss://archive.test/private?key=secret"); });
+  expect(mock.node).toHaveBeenCalledOnce(); expect(mock.nodeCheck).toHaveBeenCalledTimes(6); expect(mock.close).toHaveBeenCalledOnce();
+  expect(result.current.nodeHost).toBe("archive.test"); expect(mock.check).not.toHaveBeenCalled();
+  mock.check.mockResolvedValue(mock.read());
+  await act(async () => { await result.current.check("hash"); });
+  expect(mock.check).toHaveBeenCalledOnce(); expect(result.current.nodeHost).toBeNull(); expect(mock.node).toHaveBeenCalledOnce();
+});
+it("reports invalid URLs and node errors without fallback or exposing secrets", async () => {
+  const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  await act(async () => { await result.current.checkAtNode("hash", "http://bad.test"); });
+  expect(result.current.error).toBe(T.nodeUrl); expect(mock.node).not.toHaveBeenCalled();
+  mock.nodeCheck.mockRejectedValueOnce(Error("secret"));
+  await act(async () => { await result.current.checkAtNode("hash", "wss://node.test/private?key=secret"); });
+  expect(result.current.error).toBe(T.nodeFailed); expect(mock.close).toHaveBeenCalledOnce(); expect(mock.check).not.toHaveBeenCalled();
+});
+it.each(["stop", "wallet", "unmount"])("closes the custom connection on %s and ignores stale actions", async reason => {
+  const { result, rerender, unmount } = renderHook(({ main }) => useDepositRecovery(main), { wrapper, initialProps: { main: "wallet-a" } });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  mock.node.mockImplementation((_main, _url, signal: AbortSignal) => ({ close: mock.close,
+    check: () => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))) }));
+  const old = result.current.checkAtNode; let pending!: Promise<void>;
+  await act(async () => { pending = old("hash", "wss://node.test"); });
+  if (reason === "stop") act(() => result.current.stop());
+  else if (reason === "wallet") { mock.read.mockReturnValue(null); rerender({ main: "wallet-b" }); }
+  else unmount();
+  await act(async () => { await pending; });
+  expect(mock.close).toHaveBeenCalledOnce(); expect(mock.check).not.toHaveBeenCalled();
+  if (reason === "stop") expect(result.current.stopped).toBe(true);
+  else { await act(async () => { await old("hash", "wss://node.test"); }); expect(mock.node).toHaveBeenCalledOnce(); }
+});
+it("keeps a known result when closing fails and clears old source labels for a new request", async () => {
+  const known = { ...saved, outcome: { state: "finalized", hash: "hash" } };
+  mock.nodeCheck.mockImplementation(async () => { mock.read.mockReturnValue(known); return known; });
+  mock.close.mockRejectedValueOnce(Error("secret"));
+  const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  await act(async () => { await result.current.checkAtNode("hash", "wss://archive.test"); });
+  expect(result.current.attempt).toEqual(known); expect(result.current.closeError).toBe(T.nodeClose); expect(result.current.busy).toBe(false);
+  mock.read.mockReturnValue({ ...saved, hash: "next-hash" }); act(() => window.dispatchEvent(new Event("storage")));
+  await waitFor(() => expect(result.current.attempt?.hash).toBe("next-hash"));
+  expect(result.current.nodeHost).toBeNull(); expect(result.current.closeError).toBe("");
 });

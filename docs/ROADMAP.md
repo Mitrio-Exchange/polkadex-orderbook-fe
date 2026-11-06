@@ -29,7 +29,8 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Transfer progress while the page is open: exact finalized deposit receipts, bounded public node reports, truthful withdrawal requests and uncertain-send handling | implemented in increment 17; live wallet/IPFS qualification remains |
 | Deposits saved before broadcast, same-origin tab coordination and bounded finalized-history recovery after reload, with Stop/Continue and explicit acknowledgement | implemented in increment 18; real wallet/browser/archive-RPC qualification remains |
 | Public deposit recovery files, explicit preview/import, same-wallet and network checks, fresh history search across browser/IPFS origins | implemented in increment 19; real browser downloads and independent-node qualification remain |
-| Funding follow-ups: durable withdrawal requests and claim tracker; deposit archive-node choice and evidence for never-included transactions; independently verified trading-credit evidence; setup, exact wallet remainder and bridge amount handoff | next |
+| Explicit archive-node choice for saved deposits, isolated read connections, identity/receipt checks, Stop and bounded cleanup | implemented in increment 20; live archive-node and browser qualification remain |
+| Funding follow-ups: durable withdrawal requests and claim tracker; evidence for never-included transactions; independently verified trading-credit evidence; setup, exact wallet remainder and bridge amount handoff | next |
 | Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
 
