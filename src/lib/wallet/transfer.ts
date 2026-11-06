@@ -1,3 +1,7 @@
+import { balanceText } from "./exactCapacity";
+import { fundingShortfall } from "./fundingDraft";
+import { ADD_FUNDS } from "@/copy/addFunds";
+import { amountText } from "@/lib/trade/display";
 import { amountValue, canonicalAmountText, isAmountLike } from "@/lib/amount/amountFormat";
 
 /**
@@ -19,7 +23,7 @@ import { amountValue, canonicalAmountText, isAmountLike } from "@/lib/amount/amo
  *
  * The only real way in or out of Polkadex is the bridge.
  *
- * Import-free.
+ * Pure decision logic.
  */
 
 export type Direction = "to-trading" | "to-funding";
@@ -71,12 +75,12 @@ export const directionCopy = (d: Direction): DirectionCopy =>
 /** Which balance limits this move. */
 export const sourceBalance = (
   d: Direction,
-  balances: { funding: number | null; trading: number | null }
-): number | null => (d === "to-trading" ? balances.funding : balances.trading);
+  balances: { funding: string | null; trading: string | null }
+): string | null => (d === "to-trading" ? balances.funding : balances.trading);
 
 export type TransferReadiness =
   /**
-   * `amount` is for comparisons and display. `text` is what gets SENT: a
+   * `amount` is a legacy display approximation. `text` is what gets compared and SENT: a
    * withdrawal's amount is converted from the typed decimal to the asset's
    * smallest units exactly, which a float's binary noise would not allow.
    */
@@ -100,7 +104,7 @@ export const transferReadiness = ({
 }: {
   direction: Direction;
   raw: string;
-  balances: { funding: number | null; trading: number | null };
+  balances: { funding: string | null; trading: string | null };
   assetSelected: boolean;
   hasTradingAccount: boolean;
 }): TransferReadiness => {
@@ -120,6 +124,7 @@ export const transferReadiness = ({
     // two complaints about one input is noise.
     return { ok: false, reason: "" };
   }
+  if (balanceText(raw) === null) return { ok: false, reason: ADD_FUNDS.precise };
 
   const amount = amountValue(raw);
   if (amount <= 0) return { ok: false, reason: "" };
@@ -129,11 +134,11 @@ export const transferReadiness = ({
   // Unknown is not zero. If we could not read the balance we do not know that
   // this is too much, and blocking on a failed read would strand a user whose
   // funds are fine.
-  if (available !== null && amount > available) {
+  if (fundingShortfall(raw, available) !== null) {
     const { from } = directionCopy(direction);
     return {
       ok: false,
-      reason: `You have ${available} in ${from}.`,
+      reason: ADD_FUNDS.have(amountText(available, 38, "down"), from),
     };
   }
 

@@ -59,6 +59,7 @@ export function useFunds() {
       const defaultBalance = {
         asset,
         reserved: unread,
+        freeText: tradingBalances ? "0" : undefined,
         free: unread,
         onChainBalance: "",
       };

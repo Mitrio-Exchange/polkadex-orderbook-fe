@@ -1,6 +1,9 @@
+import { exactFundingAmount } from "./fundingDraft";
+import type { SubmittableExtrinsic } from "@polkadot/api/types";
+import type { ISubmittableResult } from "@polkadot/types/types";
 import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
 import { assetArg, palletKey } from "@orderbook/core/utils/orderbookService/venue/chain";
-import { floorUnits } from "@orderbook/core/utils/orderbookService/venue/units";
+import { textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
 import { venueConfig } from "@/config/venue";
 
 /**
@@ -14,9 +17,8 @@ import { venueConfig } from "@/config/venue";
  *
  * THE ENCODING MUST MATCH THE ONE THAT ACTUALLY GETS SUBMITTED, or the quote
  * prices a different call than the user sends: the asset as the pallet's
- * `AssetId`, and the amount in the asset's smallest units, cut to its decimals
- * (never rounded up: one unit over an exactly-available balance fails on
- * chain), through the same helper `useDeposit` uses.
+ * `AssetId`, and the exact amount in the asset's smallest units. This form
+ * rejects subunit amounts; it never prices a silently truncated amount.
  *
  * Returns null rather than throwing when the chain, the venue's settings or the
  * asset are not ready yet. `useTransactionFee` is disabled in that state anyway,
@@ -30,14 +32,14 @@ export const depositExtrinsic = ({
 }: {
   api: { tx?: Record<string, Record<string, unknown> | undefined> } | null | undefined;
   assetId: string;
-  amount: number;
-}): never => {
-  if (!venueConfig.ok || !assetId || !Number.isFinite(amount) || amount <= 0) return null as never;
+  amount: string | null;
+}): SubmittableExtrinsic<"promise", ISubmittableResult> | null => {
+  if (!venueConfig.ok || !assetId || !amount) return null;
   const deposit = api?.tx?.[palletKey(venueConfig.config.pallet)]?.deposit as
     | ((asset: unknown, units: string) => unknown)
     | undefined;
   const asset = venueService().loadedAsset(assetId);
-  const units = asset ? floorUnits(amount, asset.decimal) : null;
-  if (!deposit || !units) return null as never;
-  return deposit(assetArg(assetId), units.toString()) as never;
+  const units = asset && exactFundingAmount(amount, asset.decimal) ? textUnits(amount, asset.decimal) : null;
+  if (!deposit || !units) return null;
+  return deposit(assetArg(assetId), units.toString()) as SubmittableExtrinsic<"promise", ISubmittableResult>;
 };

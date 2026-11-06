@@ -39,7 +39,7 @@ export type ChainReader = {
   proxiesOf: (main: string) => Promise<string[]>;
   registered: (main: string) => Promise<boolean>;
   allowlist: () => Promise<Listed[]>;
-  holdings: (main: string, assets: Asset[]) => Promise<Map<string, number>>;
+  holdings: (main: string, assets: Asset[]) => Promise<Map<string, string>>;
   depositLog: (main: string, assets: string[]) => Promise<LoggedDeposit[]>;
   claimRecord: (leaf: { snapshotId: number; index: number; asset: string }) => Promise<ClaimRecord>;
 };
@@ -122,9 +122,14 @@ export const batches = (api: ApiPromise | undefined): boolean => typeof api?.tx.
 
 // pallet_balances' ExistentialDeposit, what an account must keep to stay open, in whole native
 // tokens; null until the connection has the chain's metadata.
+export const existentialDepositText = (api: ApiPromise | undefined, decimals: number): string | null => {
+  const units = api?.consts.balances?.existentialDeposit?.toString();
+  return units && /^\d+$/.test(units) && Number.isSafeInteger(decimals) && decimals >= 0 && decimals <= 38
+    ? unitsText(units, decimals) : null;
+};
 export const existentialDeposit = (api: ApiPromise | undefined, decimals: number): number | null => {
-  const units = api?.consts.balances?.existentialDeposit;
-  return units ? Number(unitsText(units.toString(), decimals)) : null;
+  const text = existentialDepositText(api, decimals);
+  return text === null ? null : Number(text);
 };
 
 type Storage = ((...keys: unknown[]) => Promise<Codec>) & {
@@ -182,7 +187,7 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
     holdings: (main, assets) =>
       timed(
         ready().then(async (api) => {
-          const held = new Map<string, number>();
+          const held = new Map<string, string>();
           for (const asset of assets) {
             let units: bigint;
             if (asset.id === "native") {
@@ -194,7 +199,7 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
               const account = await api.query.assets.account(BigInt(asset.id.slice("local:".length)), main);
               units = account.isSome ? account.unwrap().balance.toBigInt() : 0n;
             }
-            held.set(asset.id, Number(unitsText(units, asset.decimal)));
+            held.set(asset.id, unitsText(units, asset.decimal));
           }
           return held;
         }),

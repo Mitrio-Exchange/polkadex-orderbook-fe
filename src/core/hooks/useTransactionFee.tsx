@@ -1,82 +1,67 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { formatBalance } from "@polkadot/util";
 import { SubmittableExtrinsic } from "@polkadot/api/types";
 import { ISubmittableResult } from "@polkadot/types/types";
-
 import { venueConfig } from "@/config/venue";
-
+import { unitsText } from "../utils/orderbookService/venue/units";
 import { useNativeApi } from "../providers/public/nativeApi";
-import { QUERY_KEYS } from "../constants";
-import { useConnectWalletProvider } from "../providers/user/connectWalletProvider";
 
 export interface TransactionFeeProps {
-  extrinsicFn: () => SubmittableExtrinsic<"promise", ISubmittableResult>;
+  extrinsicFn: () => SubmittableExtrinsic<"promise", ISubmittableResult> | null;
   sender: string;
 }
+const initialData = { fee: 0, feeText: null as string | null, hash: "", extrinsicName: "", palletName: "" };
 
-const intiialData = {
-  fee: 0,
-  hash: "",
-  extrinsicName: "",
-  palletName: "",
-};
-export function useTransactionFee({
-  extrinsicFn,
-  sender,
-}: TransactionFeeProps) {
+async function withinDeadline<T>(read: Promise<T>, signal: AbortSignal): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let abort = () => {};
+  const stopped = new Promise<never>((_, reject) => {
+    abort = () => reject(new Error("Fee check cancelled"));
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    timer = setTimeout(() => reject(new Error("Fee check timed out")), 10_000);
+  });
+  try { return await Promise.race([read, stopped]); }
+  finally { clearTimeout(timer); signal.removeEventListener("abort", abort); }
+}
+
+export function useTransactionFee({ extrinsicFn, sender }: TransactionFeeProps) {
   const { connected, api } = useNativeApi();
-
-  const { selectedWallet } = useConnectWalletProvider();
-
-  const enabled = useMemo(
-    () =>
-      !!connected &&
-      !!extrinsicFn &&
-      typeof extrinsicFn === "function" &&
-      !!selectedWallet?.address,
-    [connected, selectedWallet?.address, extrinsicFn]
-  );
-
-  const { data, isLoading, isFetching, isSuccess } = useQuery({
-    enabled,
-    queryKey: [
-      QUERY_KEYS.transactionFees(
-        selectedWallet?.address ?? "",
-        extrinsicFn.toString()
-      ),
-    ],
-    queryFn: async () => {
-      if (!extrinsicFn) throw new Error("No Extrinsic");
-      if (!api) throw new Error("You are not connected to blockchain");
+  const runtime = api?.runtimeVersion?.specVersion?.toString();
+  const built = useMemo(() => {
+    try {
       const extrinsic = extrinsicFn();
-      if (!venueConfig.ok) throw new Error("The venue is not configured");
-      const res = await extrinsic.paymentInfo(sender);
-      // The fee is in the venue chain's native token, at its decimals (VENUE_NATIVE_DECIMALS).
-      const fee = formatBalance(res.partialFee.toNumber(), {
-        decimals: venueConfig.config.nativeDecimals,
-        withSi: false,
-        forceUnit: "-",
-      });
-
-      const data = extrinsic.meta.toHuman();
-      const hash = extrinsic.hash.toString();
-      const extrinsicName = data?.name?.toString();
-      const docs = data.docs as string[];
-      const palletName = docs?.[0] ?? "";
-
+      return extrinsic ? { extrinsic, hex: extrinsic.toHex() } : null;
+    } catch { return null; } // Metadata or asset details may not be ready yet.
+  }, [extrinsicFn, runtime]);
+  const config = venueConfig.ok ? venueConfig.config : null;
+  const enabled = !!(connected && api && api.isConnected !== false && config && sender.trim() && built);
+  const { data, isFetching, isSuccess, refetch } = useQuery({
+    enabled,
+    // Factory source text is identical across amounts, coins and closures.
+    // Price the encoded call, on this runtime, for this sender instead.
+    queryKey: ["transactionFees", config?.genesisHash, config?.rpcUrl, config?.nativeDecimals,
+      runtime, sender, built?.hex],
+    staleTime: 0,
+    refetchInterval: 12_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!built || !config) throw new Error("No transfer to quote");
+      const res = await withinDeadline(built.extrinsic.paymentInfo(sender), signal);
+      const units = res.partialFee.toString();
+      if (!/^\d+$/.test(units)) throw new Error("Invalid network fee");
+      const feeText = unitsText(units, config.nativeDecimals);
+      const meta = built.extrinsic.meta.toHuman();
       return {
-        fee: Number(fee),
-        hash: hash,
-        extrinsicName: extrinsicName,
-        palletName: palletName,
+        fee: Number(feeText), // Compatibility only; transfer limits use feeText.
+        feeText,
+        hash: built.extrinsic.hash.toString(),
+        extrinsicName: meta?.name?.toString() ?? "",
+        palletName: (meta?.docs as string[] | undefined)?.[0] ?? "",
       };
     },
   });
-
-  return {
-    ...(data ?? intiialData),
-    success: isSuccess,
-    loading: isLoading || isFetching,
-  };
+  const success = enabled && isSuccess && !isFetching;
+  return { ...(success ? data! : initialData), success, loading: enabled && isFetching,
+    refresh: () => enabled ? refetch({ cancelRefetch: false }) : Promise.resolve(null) };
 }

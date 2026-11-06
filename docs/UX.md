@@ -6,8 +6,10 @@ How the app looks, moves and talks. Read `PRODUCT.md` first: the principles
 This builds on the Mitrio UX v2 brief (`archive/mitrio/`), updated with the
 venue team's answers of 27 October 2026: verifiers claim withdrawals for the
 user, the treasury sponsors setup, fees can be paid in the deposited asset, and
-the venue publishes exit proofs. Those answers remove most of the waiting and
-most of the wallet confirmations the v2 brief had to design around.
+the venue publishes exit proofs. Those are product targets, not a claim that
+each deployed flow provides them. The current wallet-to-trading transfer still
+uses a native-token chain fee and a wallet confirmation. Each implementation
+note records what was checked against the backend.
 
 Implementation status: [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) describes
 the reviewed device setup and uncertain-trade handling now implemented locally.
@@ -246,6 +248,17 @@ network**, or **In another wallet**. A Simple trade's same-chain coin and
 missing amount pass into the existing transfer form. Another network opens
 the bridge's own coin/amount choices. The tracker, wallet-remainder display
 and first-use setup described below remain separate funding work.
+
+Increment 16 preserves exact wallet and trading balances for transfer limits.
+**Max** keeps every remaining coin unit after the known native fee and wallet
+reserve; another coin uses its own exact balance. Show the exact limit beside
+the amount field. Quote the entered amount separately and say **Network fee:
+about X PDEX. Your wallet pays this cost.** Use the configured native symbol.
+While checking, pause the transfer button. After ten seconds without an answer,
+show the failed check and **Check fee again**. Unknown fees are not zero: native
+Max stays unavailable, while manual entry retains the wallet-cost explanation.
+A withdrawal request has no deposit fee; its later chain claim is separate.
+See `UX-IMPLEMENTATION-16.md` for assumptions and validation.
 
 Funds > **Add funds**: pick the coin (only coins you hold are shown first),
 amount with **Max**, "Left in your wallet after: 20 USDT", **Confirm in wallet**,

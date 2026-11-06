@@ -20,7 +20,7 @@ export const amountText = (value: string | null | undefined, places: number, rou
   if (value === null || value === undefined) return "";
   const n = new BN(value);
   if (!n.isFinite()) return "";
-  const p = Math.max(0, Math.min(places, 18));
+  const p = Math.max(0, Math.min(places, 38));
   const r = n.decimalPlaces(p, MODES[round]);
   if (r.isZero() && !n.isZero()) return `<${new BN(1).shiftedBy(-p).toFixed()}`;
   return r.toFormat({ groupSize: 3, groupSeparator: ",", decimalSeparator: "." }).replace(/\.?0+$/, (m) => (m.includes(".") || r.decimalPlaces() ? "" : m));

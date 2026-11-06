@@ -8,7 +8,7 @@ import {
   transferReadiness,
 } from "./transfer";
 
-const ok = { funding: 100, trading: 50 };
+const ok = { funding: "100", trading: "50" };
 
 /**
  * Narrows properly.
@@ -65,12 +65,12 @@ describe("directionCopy", () => {
 
 describe("sourceBalance", () => {
   it("limits each direction by the balance it spends", () => {
-    expect(sourceBalance("to-trading", ok)).toBe(100);
-    expect(sourceBalance("to-funding", ok)).toBe(50);
+    expect(sourceBalance("to-trading", ok)).toBe("100");
+    expect(sourceBalance("to-funding", ok)).toBe("50");
   });
 
   it("passes an unknown balance through as unknown", () => {
-    expect(sourceBalance("to-trading", { funding: null, trading: 1 })).toBeNull();
+    expect(sourceBalance("to-trading", { funding: null, trading: "1" })).toBeNull();
   });
 });
 

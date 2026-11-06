@@ -1,13 +1,8 @@
-import { canonicalAmountText } from "@/lib/amount/amountFormat";
+import { balanceText as decimal } from "./exactCapacity";
 import { parseDecimal, textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 
 export type FundingContext = { mainAddress: string; genesisHash: string; venueId: number; pallet: string };
 export type FundingDraft = FundingContext & { version: 1; assetId: string; amount: string | null };
-const decimal = (value: unknown): string | null => {
-  if (typeof value !== "string" || value.length > 100) return null;
-  const text = canonicalAmountText(value);
-  return text !== null && (parseDecimal(text)?.scale ?? 39) <= 38 ? text : null;
-};
 
 /** Exact amount missing from the known trading balance. Unknown never means zero. */
 export function fundingShortfall(amount: string | null, available: string | null): string | null {
