@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { venueConfig } from "@/config/venue";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -51,7 +52,7 @@ const venue = {
   registered: vi.fn(async () => registered),
   forget: vi.fn(),
   account: vi.fn(() => account),
-  connection: () => ({ isReady: Promise.resolve({ events: {} }) }),
+  connection: vi.fn(() => ({ isReady: Promise.resolve({ events: {}, genesisHash: { toHex: () => venueConfig.ok ? venueConfig.config.genesisHash : "" } }) })),
   calls: {
     register: vi.fn(async () => extrinsic("register")),
     addProxy: vi.fn(async (proxy: string) => extrinsic(`addProxy:${proxy}`)),
@@ -108,6 +109,7 @@ const funding = { address: "5Main", signer: { signPayload: vi.fn() } };
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 const stale = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
+afterEach(() => { client.clear(); vi.useRealTimers(); });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -122,6 +124,26 @@ beforeEach(() => {
 });
 
 describe("useDeposit", () => {
+  it("ends a stalled preparation without signing when the late connection finally answers", async () => {
+    vi.useFakeTimers();
+    let ready!: (value: unknown) => void;
+    venue.connection.mockReturnValueOnce({ isReady: new Promise(resolve => { ready = resolve; }) } as never);
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    let failure: unknown;
+    await act(async () => {
+      void result.current.mutateAsync({ asset: { id: "local:7" }, amount: "1", account: funding as never }).catch(e => { failure = e; });
+      await vi.advanceTimersByTimeAsync(10_001);
+    });
+    expect(failure).toBeInstanceOf(Error);
+    await act(async () => { ready({ genesisHash: { toHex: () => venueConfig.ok ? venueConfig.config.genesisHash : "" } }); });
+    expect(venue.calls.deposit).not.toHaveBeenCalled(); expect(signedBy).toEqual([]); expect(sent).toEqual([]);
+  });
+  it("refuses to ask for a signature when the RPC reports another chain", async () => {
+    venue.connection.mockReturnValueOnce({ isReady: Promise.resolve({ genesisHash: { toHex: () => `0x${"ff".repeat(32)}` } }) } as never);
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    await act(async () => { await expect(result.current.mutateAsync({ asset: { id: "local:7" }, amount: "1", account: funding as never })).rejects.toThrow(); });
+    expect(venue.calls.deposit).not.toHaveBeenCalled(); expect(signedBy).toEqual([]);
+  });
   it("keeps an exact decimal string through the real smallest-unit conversion", async () => {
     const { result } = renderHook(() => useDeposit(), { wrapper });
     await act(() => result.current.mutateAsync({ asset: { id: "local:7" }, amount: "9007199254740993.000001", account: funding as never }));
@@ -155,8 +177,8 @@ describe("useWithdraw", () => {
   it("asks the venue with the funding wallet as the signer", async () => {
     const { result } = renderHook(() => useWithdraw(), { wrapper });
     await act(() => result.current.mutateAsync({ asset: "local:7", amount: "1.5" }));
-    expect(account.withdraw).toHaveBeenCalledWith({ asset: "local:7", amount: "1.5" }, { address: "5Main", signer });
-    expect(toast.onHandleAlert).toHaveBeenCalledWith(expect.stringMatching(/claim it in Activity/));
+    expect(account.withdraw).toHaveBeenCalledWith({ asset: "local:7", amount: "1.5" }, { address: "5Main", signer }, expect.objectContaining({ beforeSign: expect.any(Function), beforeSend: expect.any(Function) }));
+    expect(toast.onHandleAlert).not.toHaveBeenCalled();
   });
 });
 
@@ -293,4 +315,39 @@ describe("claims", () => {
     expect(sent).toEqual(["claim-0", "claim-3"]);
     expect(toast.onHandleError).not.toHaveBeenCalled();
   });
+});
+
+it("does not announce a deposit as ready when the finalized event is missing", async () => {
+  const { result } = renderHook(() => useDeposit(), { wrapper });
+  let outcome: unknown;
+  await act(async () => { outcome = await result.current.mutateAsync({ asset: { id: "local:7" }, amount: "1", account: funding as never }); });
+  expect(outcome).toMatchObject({ state: "unknown" });
+  expect(toast.onHandleAlert).not.toHaveBeenCalled();
+});
+
+it("does not broadcast a deposit after a delayed wallet answer belongs to a different page", async () => {
+  let live = true; let sign!: (v: unknown) => void;
+  const send = vi.fn();
+  venue.calls.deposit.mockResolvedValueOnce({ signAsync: () => new Promise(r => { sign = r; }) } as never);
+  const { result } = renderHook(() => useDeposit(), { wrapper });
+  let pending!: Promise<unknown>;
+  await act(async () => { pending = result.current.mutateAsync({ asset: { id: "local:7" }, amount: "1", account: funding as never, canSend: () => live }).catch(e => e); });
+  await waitFor(() => expect(sign).toBeDefined()); live = false;
+  await act(async () => { sign({ send }); await pending; });
+  expect(send).not.toHaveBeenCalled(); expect(toast.onHandleAlert).not.toHaveBeenCalled();
+});
+it.each(["network", "malformed", "log_failed"])("an uncertain withdrawal response (%s) never offers false success", async kind => {
+  account.withdraw.mockImplementationOnce(async (_w, _key, control: any) => {
+    control.beforeSign(); control.beforeSend();
+    throw new VenueError({ kind: kind as never, endpoint: "POST /v1/withdrawals", message: "unread reply" });
+  });
+  const { result } = renderHook(() => useWithdraw(), { wrapper });
+  let outcome: unknown;
+  await act(async () => { outcome = await result.current.mutateAsync({ asset: "local:7", amount: "1" }); });
+  expect(outcome).toEqual({ state: "unknown" }); expect(toast.onHandleAlert).not.toHaveBeenCalled();
+});
+it("keeps a wallet refusal distinct from an uncertain sent withdrawal", async () => {
+  account.withdraw.mockImplementationOnce(async (_w, _key, control: any) => { control.beforeSign(); throw new Error("wallet declined"); });
+  const { result } = renderHook(() => useWithdraw(), { wrapper });
+  await act(async () => { await expect(result.current.mutateAsync({ asset: "local:7", amount: "1" })).rejects.toThrow("wallet declined"); });
 });

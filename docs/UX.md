@@ -13,7 +13,8 @@ note records what was checked against the backend.
 
 Implementation status: [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) describes
 the reviewed device setup and uncertain-trade handling now implemented locally.
-Other flows below remain product requirements unless that note says otherwise.
+Other flows below remain product requirements unless an implementation note
+linked here or in `README.md` records them as implemented.
 The follow-up [UX-IMPLEMENTATION-04.md](UX-IMPLEMENTATION-04.md) adds a saved
 request and status panel that survive a reload on the same origin.
 
@@ -246,8 +247,9 @@ or changing order type/time in force behind the user's back.
 Increment 15 implements the entry flow: **In this wallet**, **On another
 network**, or **In another wallet**. A Simple trade's same-chain coin and
 missing amount pass into the existing transfer form. Another network opens
-the bridge's own coin/amount choices. The tracker, wallet-remainder display
-and first-use setup described below remain separate funding work.
+the bridge's own coin/amount choices. Wallet-remainder display and first-use
+setup remain separate funding work. Increment 17 adds progress while the
+transfer page stays open; saved recovery remains future work.
 
 Increment 16 preserves exact wallet and trading balances for transfer limits.
 **Max** keeps every remaining coin unit after the known native fee and wallet
@@ -260,7 +262,23 @@ Max stays unavailable, while manual entry retains the wallet-cost explanation.
 A withdrawal request has no deposit fee; its later chain claim is separate.
 See `UX-IMPLEMENTATION-16.md` for assumptions and validation.
 
-Funds > **Add funds**: pick the coin (only coins you hold are shown first),
+Increment 17 shows preparation, the wallet step and the network wait. A deposit
+needs its exact finalized event before saying **The network confirmed this
+transfer went through.** Then check the configured node's public ingress count.
+Say **The trading node reports this transfer was added.** Keep the source
+clear: **This is the node's report. Check your funds before trading.** Public
+health cannot independently prove this wallet's trading balance. A failed
+status read leaves network confirmation intact and offers **Check trading
+update**, which repeats reads only.
+
+A lost sent result remains unknown and offers no resend on that result screen.
+Explain that leaving or reloading loses these details. Durable requests,
+cross-tab guards and recovery need the next increment; this screen does not
+block another form after navigation. See `UX-IMPLEMENTATION-17.md` for exact
+receipt checks, deadlines and the public endpoint's trust limits.
+
+Target flow once the remaining work has landed: Funds > **Add funds**: pick
+the coin (only coins you hold are shown first),
 amount with **Max**, "Left in your wallet after: 20 USDT", **Confirm in wallet**,
 tracker "Adding 100 USDT. About 20 seconds.", result "100 USDT added."
 
@@ -270,6 +288,14 @@ answer A4).
 
 ### 3.3 Send to wallet
 
+Implemented in increment 17: after the signed request is received, say **The
+trading node received your request. This does not mean the coins have reached
+your wallet.** Offer **View transfers** and explain collection when ready.
+An uncertain response does not become a failure or a safe retry. The existing
+claim flow remains separate; this increment does not prove payout or promise
+automatic collection. Its progress details last only while this page is open.
+
+Target flow after payout tracking and operator behavior are qualified:
 Funds > **Send to wallet**: coin, amount with **Max**, "Goes to: your wallet
 'Alice' (5Grw...k3)", "Arrives in about 6 minutes", **Confirm in wallet** (a
 message, no network fee). Tracker: "On its way. About 6 minutes." Result:

@@ -185,7 +185,7 @@ const leafHex = () =>
   );
 const calls: Call[] = [];
 let orderBarrier: Promise<void> | null = null;
-const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+const answerFetch = async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(String(input));
   const headers = (init?.headers ?? {}) as Record<string, string>;
   const call: Call = {
@@ -199,7 +199,8 @@ const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit
   if (call.method === "POST" && call.path === "/orders" && orderBarrier) await orderBarrier;
   const [status, body] = (routes[`${call.method} ${call.path}`] ?? (() => [404, { error: "no route" }]))(call);
   return new Response(JSON.stringify(body), { status });
-});
+};
+const fakeFetch = vi.fn(answerFetch);
 const called = (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path);
 
 const fakeChain = (): ChainReader => ({
@@ -1002,3 +1003,52 @@ describe("funds (api.md §5.3, §7, §11)", () => {
   });
 });
 
+
+it("checks that the wallet context still matches after signing, before sending a withdrawal", async () => {
+  const signer = { signRaw: vi.fn(async ({ data }: { data: string }) => ({ id: 1, signature: u8aToHex(main.sign(u8aWrapBytes(hexToU8a(data)))) })) };
+  const beforeSign = vi.fn();
+  await expect(service().account(trader).withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never), {
+    beforeSign, beforeSend: () => { throw new Error("wallet changed"); },
+  })).rejects.toThrow("wallet changed");
+  expect(beforeSign).toHaveBeenCalledOnce(); expect(signer.signRaw).toHaveBeenCalledOnce();
+  expect(called("POST", "/withdrawals")).toHaveLength(0);
+});
+it("reports deposit progress with a public read, without a wallet session", async () => {
+  expect(await service().depositProgress("40")).toBe("applied");
+  expect(await service().depositProgress("41")).toBe("waiting");
+  expect(called("POST", "/auth/challenge")).toHaveLength(0);
+});
+it("bounds a sent withdrawal even when fetch ignores cancellation and never retries it", async () => {
+  const original = answerFetch;
+  const posted = vi.fn(); let signal: AbortSignal | null | undefined;
+  fakeFetch.mockImplementation((input, init) => {
+    if (String(input).endsWith("/withdrawals") && init?.method === "POST") {
+      posted(); signal = init.signal; return new Promise(() => {});
+    }
+    return original(input, init);
+  });
+  const signer = { signRaw: vi.fn(async ({ data }: { data: string }) => ({ id: 1, signature: u8aToHex(main.sign(u8aWrapBytes(hexToU8a(data)))) })) };
+  vi.useFakeTimers();
+  try {
+    const pending = service().account(trader).withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never));
+    const failure = expect(pending).rejects.toThrow("timed out");
+    await vi.advanceTimersByTimeAsync(45_001); await failure;
+    expect(posted).toHaveBeenCalledOnce(); expect(signer.signRaw).toHaveBeenCalledOnce();
+    expect(signal?.aborted).toBe(true);
+  } finally { fakeFetch.mockImplementation(original); vi.useRealTimers(); }
+});
+it("keeps the existing safe nonce retry with a new signature after an explicit withdrawal refusal", async () => {
+  const original = routes["POST /withdrawals"];
+  routes["POST /withdrawals"] = call => {
+    if (call.body?.nonce === 5) { state.withdrawalNonce = 9; return [409, { error: "the nonce must be greater than the last one this account used" }]; }
+    return original(call);
+  };
+  const signer = { signRaw: vi.fn(async ({ data }: { data: string }) => ({ id: 1, signature: u8aToHex(main.sign(u8aWrapBytes(hexToU8a(data)))) })) };
+  const beforeSign = vi.fn(); const beforeSend = vi.fn();
+  try {
+    const reply = await service().account(trader).withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never), { beforeSign, beforeSend });
+    expect(reply.logged).toBe(true);
+    expect(called("POST", "/withdrawals").map(call => call.body?.nonce)).toEqual([5, 10]);
+    expect(signer.signRaw).toHaveBeenCalledTimes(2); expect(beforeSign).toHaveBeenCalledTimes(2); expect(beforeSend).toHaveBeenCalledTimes(2);
+  } finally { routes["POST /withdrawals"] = original; }
+});

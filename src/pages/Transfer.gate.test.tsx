@@ -117,7 +117,7 @@ describe("transfer", () => {
     await typeAmount("1");
     await userEvent.click(screen.getByRole("button", { name: /move to funding/i }));
 
-    expect(withdrawMutate).toHaveBeenCalledWith({ asset: "PDEX", amount: "1" });
+    expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ asset: "PDEX", amount: "1" }));
     expect(screen.queryByLabelText(/password/i)).toBeNull();
   });
 

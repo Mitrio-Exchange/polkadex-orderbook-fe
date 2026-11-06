@@ -141,7 +141,7 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
     cancelOrder: ({ order_id, body }: SignedCancel) =>
       call("DELETE", `/orders/${whole(order_id, "order id")}`, wire.parseWriteReply, { body }),
     cancelAll: (body: BulkCancelBody) => call("DELETE", "/orders", wire.parseWriteReply, { body }),
-    requestWithdrawal: (body: WithdrawBody) => call("POST", "/withdrawals", wire.parseWriteReply, { body }),
+    requestWithdrawal: (body: WithdrawBody, signal?: AbortSignal) => call("POST", "/withdrawals", wire.parseWriteReply, { body, signal }),
     // Pallet spec §18.14 ruling 77: the gateway's sponsor, from the next venue release (sponsor.ts).
     sponsorRegister: (body: RegisterBody) => call("POST", "/sponsor/register", wire.parseSponsorReply, { body }),
   };

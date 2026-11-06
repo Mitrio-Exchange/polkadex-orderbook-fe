@@ -1,3 +1,4 @@
+import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HashRouter, MemoryRouter, Route, Routes } from "react-router-dom";
@@ -11,7 +12,7 @@ import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
 import type { SimpleDraft } from "@/lib/trade/draft";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 
-const mock = vi.hoisted(() => ({ owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false }));
+const mock = vi.hoisted(() => ({ owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
 const context = { mainAddress: "wallet-a", genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" };
 const assets = [ { id: "native", ticker: "PDEX", decimal: 12 }, { id: "local:7", ticker: "USDT", decimal: 6 } ];
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" } }, venueNative: { id: "native", symbol: "PDEX", decimals: 12 } }));
@@ -35,8 +36,10 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvide
 vi.mock("@orderbook/core/providers/public/nativeApi", () => ({ useNativeApi: () => ({ api: { consts: { balances: { existentialDeposit: { toString: () => "1000000000" } } } } }) }));
 vi.mock("@/lib/wallet/depositExtrinsic", () => ({ depositExtrinsic: vi.fn(() => null) }));
 
+vi.mock("@orderbook/core/hooks/useDepositProgress", () => ({ useDepositProgress: () => ({ state: mock.progress, checking: mock.progressLoading, refresh: mock.refresh }) }));
+
 beforeEach(() => {
-  mock.owner = mock.signer = "wallet-a"; mock.pending = false;
+  mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
   mock.funds = assets.map((asset) => ({ asset, free: 0, freeText: "0", onChainBalance: "100" }));
   mock.deposit.mockReset().mockResolvedValue(undefined); mock.withdraw.mockReset(); mock.order.mockReset();
 });
@@ -213,4 +216,66 @@ it("shows the exact maximum instead of rounding a transfer limit to the ticker's
   mock.funds = assets.map(asset => ({ asset, freeText: "0", onChainBalance: "10.000000000001" }));
   open({ path: "/wallet/transfer", asset: "native", amount: "10" });
   expect(screen.getByText(T.tooMuch("9.986200000001", "PDEX"))).toBeInTheDocument();
+});
+
+it("shows chain confirmation separately from the trading node, with read-only retry", async () => {
+  const receipt = { state: "finalized", hash: `0x${"ab".repeat(32)}`, blockHash: `0x${"cd".repeat(32)}`, ingressNonce: "41" };
+  mock.deposit.mockResolvedValue(receipt); const view = open({ path: "/wallet/transfer" });
+  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  expect(screen.getByText(P.finalized)).toBeInTheDocument();
+  expect(screen.getByText(P.waiting)).toBeInTheDocument();
+  expect(screen.queryByText(P.applied)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: P.check }));
+  expect(mock.refresh).toHaveBeenCalledOnce(); expect(mock.deposit).toHaveBeenCalledOnce();
+  mock.progress = "failed"; view.redraw();
+  expect(screen.getByText(P.checkFailed)).toBeInTheDocument();
+  expect(screen.getByText(P.finalized)).toBeInTheDocument();
+  expect(screen.queryByText(P.failed)).not.toBeInTheDocument();
+  mock.progress = "applied"; view.redraw();
+  expect(screen.getByText(P.applied)).toBeInTheDocument();
+  expect(screen.getByText(P.reported)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: P.funds })).toHaveAttribute("href", "/wallet");
+});
+it("shows each signing stage and discards a late result after the wallet changes", async () => {
+  let finish!: (outcome: unknown) => void;
+  mock.deposit.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const view = open({ path: "/wallet/transfer" });
+  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  expect(screen.getByText(P.preparing)).toBeInTheDocument();
+  const controls = mock.deposit.mock.calls[0][0];
+  act(() => controls.onProgress("wallet")); expect(screen.getByText(P.wallet)).toBeInTheDocument();
+  act(() => controls.onProgress("network")); expect(screen.getByText(P.network)).toBeInTheDocument();
+  mock.owner = mock.signer = "wallet-b"; view.redraw();
+  expect(controls.canSend()).toBe(false);
+  await act(async () => { finish({ state: "unknown" }); });
+  expect(screen.queryByText(P.unknown)).not.toBeInTheDocument();
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("");
+});
+it("keeps a definitively refused amount editable only after returning to the form", async () => {
+  mock.deposit.mockResolvedValue({ state: "failed", hash: `0x${"ab".repeat(32)}` });
+  open({ path: "/wallet/transfer" }); await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  expect(screen.getByText(P.failed)).toBeInTheDocument();
+  expect(screen.queryByText(P.finalized)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: P.again }));
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("17.7");
+  expect(mock.deposit).toHaveBeenCalledOnce();
+});
+it("does not call an uncertain send a failure or offer a resend", async () => {
+  mock.deposit.mockResolvedValue({ state: "unknown", hash: `0x${"ab".repeat(32)}` });
+  open({ path: "/wallet/transfer" }); await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  expect(screen.getByText(P.unknown)).toBeInTheDocument(); expect(screen.getByText(P.noRepeat)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: P.again })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: P.activity })).toHaveAttribute("href", "/wallet/activity");
+});
+it("a withdrawal request points to collection, not an arrived balance", async () => {
+  mock.funds = assets.map(asset => ({ asset, free: 20, freeText: "20", onChainBalance: "100" }));
+  mock.withdraw.mockResolvedValue({ state: "requested", seq: 34 });
+  const view = open({ path: "/wallet/transfer" });
+  await userEvent.click(screen.getByRole("button", { name: "Trading to Funding" }));
+  fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
+  await userEvent.click(screen.getByRole("button", { name: "Move to funding" }));
+  expect(screen.getByText(P.requested)).toBeInTheDocument(); expect(screen.getByText(P.claim)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: P.again })).toBeEnabled();
+  mock.owner = mock.signer = "wallet-b"; view.redraw();
+  expect(screen.queryByText(P.requested)).not.toBeInTheDocument();
 });

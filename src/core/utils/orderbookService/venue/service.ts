@@ -1,3 +1,5 @@
+import { readDepositProgress } from "./depositProgress";
+import { transferDeadline } from "./transferDeadline";
 // The venue behind the trading screens (src/venue): its markets once, a session per trading key and a
 // nonce per account. The hooks and providers call this; nothing else in the app calls the gateway.
 import type { KeyringPair } from "@polkadot/keyring/types";
@@ -523,15 +525,18 @@ export const createVenueService = (deps: {
     withdrawals: () => withdrawalsOf(t),
     deposits: () => depositsOf(t.mainAddress),
     // api.md §5.3: signed by the main account, here its wallet, with the next nonce of its withdrawal counter.
-    withdraw: async (w: { asset: string; amount: string }, main: VenueKey): Promise<WriteReply> => {
+    withdraw: async (w: { asset: string; amount: string }, main: VenueKey, control?: { beforeSign?: () => void; beforeSend?: () => void }): Promise<WriteReply> => {
       const c = await markets();
       const asset = c.assets.find((a) => a.id === w.asset) ?? refuse(`${w.asset} is not an asset of this venue`);
       // Cut to the asset's places, never rounded up past the balance it came from.
       const amount = floorUnits(w.amount, asset.decimal) ?? refuse(`${w.amount} is not an amount of ${asset.ticker}`);
       if (amount === 0n) refuse(rejectionText("ZeroAmount"));
-      const reply = await withNonce(noncesOf(t).withdrawal, async (nonce) =>
-        rest.requestWithdrawal(await signWithdraw(binding, main, { main: t.mainAddress, asset: w.asset, amount, nonce }))
-      );
+      const reply = await withNonce(noncesOf(t).withdrawal, async (nonce) => {
+        control?.beforeSign?.();
+        const body = await signWithdraw(binding, main, { main: t.mainAddress, asset: w.asset, amount, nonce });
+        control?.beforeSend?.();
+        return transferDeadline(signal => rest.requestWithdrawal(body, signal), 45_000);
+      });
       return settled(reply, "POST /v1/withdrawals");
     },
     // api.md §7: a leaf's claim, with the proof the gateway serves this account; any wallet may submit it.
@@ -693,6 +698,7 @@ export const createVenueService = (deps: {
     calls,
     deviceSetup: createDeviceRegistration({ config, api: () => chainConnection(config.rpcUrl), rest, calls }),
     deviceAccess: (main: string) => readDeviceAccess(chainConnection(config.rpcUrl), config, main),
+    depositProgress: (nonce: string, signal?: AbortSignal) => readDepositProgress(rest, nonce, signal),
     orderReadiness: (signal?: AbortSignal) => readOrderReadiness(rest, signal),
     removalNode: (main: string, url: string, signal: AbortSignal) => createRemovalNodeReader({ config, main, url, signal }),
     removalFee: async (main: string, proxy: string) => (await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls)).quote,

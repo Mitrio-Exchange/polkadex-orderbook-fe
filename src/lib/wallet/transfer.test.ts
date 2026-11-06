@@ -1,3 +1,4 @@
+import { TRANSFER_PROGRESS as T } from "@/copy/transferProgress";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -47,19 +48,13 @@ describe("directionCopy", () => {
     expect(a.to).toBe(b.from);
   });
 
-  it("says the funding direction is NOT an exit from Polkadex", () => {
-    /*
-      This direction used to be labelled "Withdraw". On a self-custodial
-      exchange, "withdraw" meaning "moved two inches sideways" is the failure
-      that makes someone believe their money left and never arrived.
-    */
+  it("describes an accepted withdrawal as a request rather than an arrived balance", () => {
     const msg = directionCopy("to-funding").result;
-    expect(msg).toContain("still on Polkadex");
-    expect(msg).toContain("Bridge");
+    expect(msg).toBe(T.requested);
   });
 
-  it("tells the trading direction they can now trade", () => {
-    expect(directionCopy("to-trading").result).toContain("trade with it now");
+  it("distinguishes network confirmation from the trading update", () => {
+    expect(directionCopy("to-trading").result).toBe(T.finalized);
   });
 });
 

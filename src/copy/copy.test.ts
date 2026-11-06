@@ -11,9 +11,13 @@ import { DEVICE_REMOVAL } from "./deviceRemoval";
 import { ORDER_READINESS } from "./orderReadiness";
 import { TRADE_VIEW } from "./tradeView";
 import { RESULT_BALANCES } from "./resultBalances";
+import { TRANSFER_PROGRESS } from "./transferProgress";
 import { ADD_FUNDS } from "./addFunds";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  it.each(allStrings(TRANSFER_PROGRESS).map(s => [s]))("transfer progress: %s", text => {
+    expect(copyProblems(text)).toEqual([]);
+  });
   it.each(allStrings(ADD_FUNDS).map((s) => [s]))("add funds: %s", (text) => {
     expect(copyProblems(text)).toEqual([]);
   });
