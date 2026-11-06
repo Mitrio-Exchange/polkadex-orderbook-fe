@@ -50,6 +50,7 @@ import { createRemovalNodeReader } from "./removalNode";
 import { readOrderReadiness, assertOrderEntry } from "./orderReadiness";
 import { orderReadinessFresh } from "@/lib/trade/orderReadiness";
 import { readResultBalances } from "./resultBalances";
+import { readRecentPrices } from "./recentPrices";
 import { ResultBalanceError } from "@/lib/trade/resultBalances";
 import { sendRemoval } from "./removalSubmission";
 import { quoteRemovalFee } from "./removalFee";
@@ -693,6 +694,14 @@ export const createVenueService = (deps: {
     recentTrades: async (marketId: string, limit: number): Promise<PublicTrade[]> => {
       const { terms } = await entryOf(marketId);
       return (await rest.trades(terms.venueId, limit)).trades.map((w) => toPublicTrade(w, terms)).reverse();
+    },
+    recentPrices: async (marketId: string, signal?: AbortSignal) => {
+      signal?.throwIfAborted();
+      // Simple selects a market from this already-loaded catalogue. Do not
+      // start an unbounded chain metadata read for a supplementary chart.
+      const terms = loaded?.lookup.get(marketId)?.terms;
+      if (!terms) throw new VenueError({ kind: "invalid", message: "Choose a loaded market to read its prices." });
+      return readRecentPrices(rest, terms, signal);
     },
     account,
     watch,

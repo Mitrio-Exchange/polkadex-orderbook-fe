@@ -31,6 +31,7 @@ working on.
 | [UX-IMPLEMENTATION-24.md](UX-IMPLEMENTATION-24.md) | Set my price: explicit Simple-to-Advanced draft review, exact budget conversion, backend price/quantity steps and unchanged signing boundaries |
 | [UX-IMPLEMENTATION-25.md](UX-IMPLEMENTATION-25.md) | Chosen-price placement in Simple, frozen review, funds and unlock checks, waiting-aware replies and existing decentralized signing/recovery |
 | [UX-IMPLEMENTATION-26.md](UX-IMPLEMENTATION-26.md) | Specific device trade-block explanations, key recovery routes, balance-read remedies and unlock actions bound to their wallet, key and prompt |
+| [UX-IMPLEMENTATION-27.md](UX-IMPLEMENTATION-27.md) | Public recent-price chart in Simple, bounded coverage, readable trade details, stale/read-failure states and direct-node IPFS compatibility |
 | [MATCHING-ENGINE-WHITEPAPER.md](MATCHING-ENGINE-WHITEPAPER.md) | Code-grounded matching engine whitepaper: rules, independent verification, settlement, trust assumptions and IPFS roles |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |

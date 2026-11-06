@@ -99,8 +99,8 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
 
   const book = (market: string, depth?: number) =>
     call("GET", `/markets/${at(market)}/book`, wire.parseBook, { query: { depth } });
-  const trades = (market: string, limit?: number) =>
-    call("GET", `/markets/${at(market)}/trades`, wire.parseTrades, { query: { limit } });
+  const trades = (market: string, limit?: number, signal?: AbortSignal) =>
+    call("GET", `/markets/${at(market)}/trades`, wire.parseTrades, { query: { limit }, signal, cache: "no-store" });
 
   return {
     health: (signal?: AbortSignal) => call("GET", "/healthz", wire.parseHealth, { signal, cache: "no-store" }),

@@ -375,6 +375,22 @@ describe("the catalogue (api.md §8)", () => {
 });
 
 describe("market reads (api.md §8)", () => {
+  it("reads chart prices with trusted market terms and no account session", async () => {
+    const venue = service();
+    await expect(venue.recentPrices("native-local:7")).rejects.toMatchObject({ kind: "invalid" });
+    expect(calls).toHaveLength(0);
+    await venue.markets();
+    const original = routes["GET /markets/native_local:7/trades"];
+    routes["GET /markets/native_local:7/trades"] = () => [200, { seq: 26, market: M, trades: [fill(19), fill(21)] }];
+    try {
+      const prices = await venue.recentPrices("native-local:7");
+      expect(prices.points.map((p) => p.price)).toEqual(["1.5", "1.5"]);
+      expect(called("GET", "/markets/native_local:7/trades")[0]).toMatchObject({ auth: null });
+      expect(called("GET", "/markets/native_local:7/trades")[0].query.get("limit")).toBe("500");
+      expect(called("POST", "/auth/session")).toHaveLength(0);
+      await expect(venue.recentPrices("native-local:99")).rejects.toMatchObject({ kind: "invalid" });
+    } finally { routes["GET /markets/native_local:7/trades"] = original; }
+  });
   it("shows the book, the newest trade first and the last price in whole tokens", async () => {
     const venue = service();
     // 5 lots of 0.001 Unit at 900 quote units a lot.

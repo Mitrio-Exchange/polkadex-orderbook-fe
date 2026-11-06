@@ -33,6 +33,9 @@ import type { SimpleDraft } from "@/lib/trade/draft";
 import { actionLabel, fieldLine, resultView, reviewLines, uncertainResult, type Coins, type TradeFailure } from "./messages";
 import { ResultBalances } from "./ResultBalances";
 import { DeviceTradeHelp } from "./DeviceTradeHelp";
+import { RecentPrices } from "./RecentPrices";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { RECENT_PRICES } from "@/copy/recentPrices";
 
 const CHIPS = [25, 50, 75, 100] as const;
 
@@ -198,6 +201,10 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
             {change.text}
           </span>
         </header>
+
+        {market && <ErrorBoundary key={market.id} label={RECENT_PRICES.title}>
+          <RecentPrices marketId={market.id} base={coins.base} quote={coins.quote} />
+        </ErrorBoundary>}
 
         <div role="tablist" className="grid grid-cols-2 bg-surface-2 border border-border rounded-xl p-1">
           {(["buy", "sell"] as const).map((s) => (
