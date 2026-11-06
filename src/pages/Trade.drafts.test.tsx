@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,12 +6,14 @@ import { Trade } from "./Trade";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 import { TRADE_VIEW as V } from "@/copy/tradeView";
 import { TRADE_VIEW_KEY } from "@/lib/trade/viewPreference";
+import { PRICE_DRAFT as P } from "@/copy/priceDraft";
 
 const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, deferUnlock: false,
   simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
 const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
   quoteAsset: { id: "local:7", ticker: "USDT", decimal: 6 }, price_tick_size: 0.0001, qty_step_size: 0.1,
-  minVolume: 5, minNotionalText: "5", takerFeeBps: 20, last: "0.8" };
+  minVolume: 5, minNotionalText: "5", takerFeeBps: 20, last: "0.8",
+  orderTerms: { lot: "100000000000", tick: "10", minNotional: "5000000" } };
 const other = { ...market, id: "native-local:8", name: "PDEX/UNIT", quoteAsset: { id: "local:8", ticker: "UNIT", decimal: 6 } };
 // These draft fixtures have no captured result target; balance behavior is
 // exercised with the real query/component in ResultBalances.test.tsx.
@@ -65,12 +67,81 @@ const enterPro = async () => {
   await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "0.8");
   await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "12.3");
 };
+const startPrice = async () => {
+  await userEvent.click(screen.getByRole("button", { name: P.title }));
+  return within(screen.getByRole("dialog", { name: P.title }));
+};
 beforeEach(() => {
   vi.resetAllMocks(); state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
   state.simple.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all" });
 });
 
 describe("trade drafts across views", () => {
+  it("reviews a buy budget in its own coin, then explicitly opens an exact Advanced limit draft", async () => {
+    open(); await userEvent.type(screen.getByRole("textbox"), "30.01");
+    const dialog = await startPrice();
+    expect(dialog.getByRole("textbox", { name: P.buyAmount("USDT") })).toHaveValue("30.01");
+    await userEvent.type(dialog.getByRole("textbox", { name: P.price("PDEX", "USDT") }), "0.8");
+    expect(dialog.getByText("37.5 PDEX")).toBeInTheDocument();
+    expect(dialog.getByText("30 USDT")).toBeInTheDocument();
+    expect(dialog.getByText("0.01 USDT")).toBeInTheDocument();
+    expect(dialog.getByText(P.timing)).toBeInTheDocument();
+    expect(state.unlock).not.toHaveBeenCalled(); expect(state.place).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Pro", exact: true })).toBeDisabled();
+    await userEvent.click(dialog.getByRole("button", { name: P.apply }));
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("37.5");
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("0.8");
+    expect(state.place).not.toHaveBeenCalled(); expect(state.simple).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ amount: "37.5", price: "0.8", side: "Bid", orderType: "LIMIT" }));
+    await toSimple(); expect(screen.getByRole("textbox")).toHaveValue("30.01");
+  });
+  it("keeps an existing Advanced draft on Back and replaces it only after explicit acceptance", async () => {
+    open(); await toPro(); await enterPro(); await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+    await toSimple(); await userEvent.click(screen.getByRole("tab", { name: S.sell }));
+    await userEvent.type(screen.getByRole("textbox"), "12.35");
+    let dialog = await startPrice(); expect(dialog.getByText(P.replace)).toBeInTheDocument();
+    await userEvent.type(dialog.getByRole("textbox", { name: P.price("PDEX", "USDT") }), "2");
+    await userEvent.click(dialog.getByRole("button", { name: P.back }));
+    expect(screen.getByRole("button", { name: P.title })).toHaveFocus();
+    await toPro(); expect(screen.queryByRole("textbox", { name: /Price/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("12.3");
+    await toSimple(); dialog = await startPrice();
+    await userEvent.type(dialog.getByRole("textbox", { name: P.price("PDEX", "USDT") }), "2");
+    expect(dialog.getByText("24.6 USDT")).toBeInTheDocument();
+    expect(dialog.getByText("0.05 PDEX")).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: P.apply }));
+    expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("2");
+    expect(screen.getByRole("button", { name: "Sell PDEX" })).toBeEnabled();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+  it("keeps large amounts exact through Advanced submission", async () => {
+    open(); const dialog = await startPrice();
+    fireEvent.change(dialog.getByRole("textbox", { name: P.buyAmount("USDT") }), { target: { value: "9007199254740993.04" } });
+    fireEvent.change(dialog.getByRole("textbox", { name: P.price("PDEX", "USDT") }), { target: { value: "0.8" } });
+    await userEvent.click(dialog.getByRole("button", { name: P.apply }));
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("11258999068426241.3");
+    expect(screen.getByText("9,007,199,254,740,993.04 USDT")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ amount: "11258999068426241.3" }));
+  });
+  it("discards an open handoff on wallet or market changes", async () => {
+    const view = open(); await startPrice(); state.main = "wallet-b"; view.redraw();
+    expect(screen.queryByRole("dialog", { name: P.title })).not.toBeInTheDocument();
+    await startPrice(); await userEvent.click(screen.getByRole("button", { name: "Other market" }));
+    expect(screen.queryByRole("dialog", { name: P.title })).not.toBeInTheDocument();
+    expect(state.unlock).not.toHaveBeenCalled(); expect(state.place).not.toHaveBeenCalled();
+  });
+  it("keeps Back reachable when market details disappear during a handoff", async () => {
+    const view = open(); await startPrice(); state.loading = true; view.redraw();
+    const dialog = within(screen.getByRole("dialog", { name: P.title }));
+    expect(dialog.getByText(P.detailsError)).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: P.apply })).toBeDisabled();
+    await userEvent.click(dialog.getByRole("button", { name: P.back }));
+    expect(screen.queryByRole("dialog", { name: P.title })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pro", exact: true })).toBeEnabled();
+  });
   it("keeps an unsent draft while connecting the first wallet and adding its first key", async () => {
     state.main = ""; state.key = ""; const view = open();
     await userEvent.type(screen.getByRole("textbox"), "30");
@@ -141,7 +212,7 @@ describe("trade drafts across views", () => {
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
     await userEvent.click(screen.getByRole("button", { name: "Unlock test key" }));
     expect(state.place).toHaveBeenCalledTimes(1);
-    expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ amount: 12.3, price: "0.8", side: "Bid", orderType: "LIMIT" }));
+    expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ amount: "12.3", price: "0.8", side: "Bid", orderType: "LIMIT" }));
     expect(screen.getByRole("button", { name: "Simple", exact: true })).toBeEnabled();
   });
 
@@ -159,6 +230,7 @@ describe("trade drafts across views", () => {
     open(); await userEvent.type(screen.getByRole("textbox"), "30");
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
     expect(screen.getByRole("button", { name: "Pro", exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: P.title })).toBeDisabled();
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.back }));
     await toPro(); await toSimple(); expect(screen.getByRole("textbox")).toHaveValue("30");
     expect(state.simple).not.toHaveBeenCalled();

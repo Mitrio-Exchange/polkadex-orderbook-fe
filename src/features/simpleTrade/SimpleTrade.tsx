@@ -13,6 +13,7 @@ import type { SimpleOrderResult } from "@orderbook/core/hooks/useSimpleOrder";
 import { Button, Card, Spinner, cn } from "@/ui";
 import { Sheet } from "@/ui/Sheet";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { PRICE_DRAFT } from "@/copy/priceDraft";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
@@ -55,8 +56,9 @@ const freeText = (balances: { asset: { id: string }; free: number; freeText?: st
 /** A market as the markets list carries it: the market plus its ticker figures. */
 type ListedMarket = Market & { last?: string | number | null; price_change_percent_num?: number | null };
 
-export function SimpleTrade({ market, onAdvanced, draft, setDraft, onBusyChange }: {
+export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, onBusyChange }: {
   market: ListedMarket | undefined; onAdvanced: () => void;
+  onSetPrice?: () => void;
   draft: SimpleDraft; setDraft: Dispatch<SetStateAction<SimpleDraft>>; onBusyChange?: (busy: boolean) => void;
 }) {
   const navigate = useNavigate();
@@ -295,6 +297,9 @@ export function SimpleTrade({ market, onAdvanced, draft, setDraft, onBusyChange 
         )}
 
         <div className="flex justify-between text-sm">
+          {onSetPrice && <button type="button" className="text-muted hover:text-text disabled:opacity-50" disabled={busy || !market} onClick={onSetPrice}>
+            {PRICE_DRAFT.title}
+          </button>}
           <button type="button" className="text-muted hover:text-text disabled:opacity-50" disabled={busy} onClick={onAdvanced}>
             {T.advanced}
           </button>

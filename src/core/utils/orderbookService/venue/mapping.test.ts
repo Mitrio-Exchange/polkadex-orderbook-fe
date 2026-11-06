@@ -99,6 +99,7 @@ describe("toMarket (api.md §8)", () => {
       minVolume: 0.000001,
       basePrecision: 3,
       quotePrecision: 3,
+      orderTerms: { lot: "1000000000", tick: "1", minNotional: "1" },
     });
     expect(market.maxVolume).toBe(Number.POSITIVE_INFINITY);
     expect(terms).toMatchObject({ venueId: WIRE.id, lot: 1_000_000_000n, tick: 1n, minNotional: 1n, enabled: true });
