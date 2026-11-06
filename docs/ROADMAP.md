@@ -26,7 +26,8 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Simple Add funds carries the spending coin and exact shortfall into wallet-to-trading, with editable wallet/network-scoped suggestions | implemented in increment 15; live wallet/IPFS qualification and bridge prefill remain |
 | Set my price: explicit review and conversion from Simple spending to an Advanced limit draft, exact amount submission and backend step checks | implemented in increment 24; live wallet and mobile/browser qualification remain |
 | Chosen-price placement in Simple: separate review, GTC submission, current-context checks and waiting-aware results | implemented in increment 25; live wallet, independent-node and mobile/browser qualification remain |
-| Simple v3 follow-ups: the right sentence for each kind of device block; the chart with its coverage label; live waiting-order tracking in Simple | next |
+| Device trade blocks in Simple: distinct local-key and named-node reasons, explicit recovery routes and context-bound unlock actions | implemented in increment 26; real wallet, independent-node and mobile/browser qualification remain |
+| Simple v3 follow-ups: the chart with its coverage label; live waiting-order tracking in Simple | next |
 | Exact transfer balance/capacity comparisons and Max; quote the entered transfer, with timeout/retry and sender/call/runtime-scoped fees | implemented in increment 16; live wallet, runtime and narrow-screen qualification remain |
 | Transfer progress while the page is open: exact finalized deposit receipts, bounded public node reports, truthful withdrawal requests and uncertain-send handling | implemented in increment 17; live wallet/IPFS qualification remains |
 | Deposits saved before broadcast, same-origin tab coordination and bounded finalized-history recovery after reload, with Stop/Continue and explicit acknowledgement | implemented in increment 18; real wallet/browser/archive-RPC qualification remains |

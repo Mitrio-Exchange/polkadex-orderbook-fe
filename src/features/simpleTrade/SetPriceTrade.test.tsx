@@ -5,14 +5,17 @@ import { SetPriceTrade } from "./SetPriceTrade";
 import { PRICE_DRAFT as P } from "@/copy/priceDraft";
 import { PRICED_ORDER as T } from "@/copy/pricedOrder";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
+import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
+import type { LocalDeviceProblem } from "@/lib/trade/deviceProblem";
 import { VenueError } from "@/venue/errors";
 import type { Market } from "@orderbook/core/utils/orderbookService";
 
 const state = vi.hoisted(() => ({ connected: true, ready: true, fundsState: "ready", free: "30", locked: false,
-  held: null as null | (() => Promise<void>), send: vi.fn(), refresh: vi.fn(), connect: vi.fn() }));
+  held: null as null | (() => Promise<void>), send: vi.fn(), refresh: vi.fn(), connect: vi.fn(),
+  issue: null as LocalDeviceProblem | null, balanceError: null as unknown }));
 vi.mock("@orderbook/core/hooks", () => ({
   useFunds: () => ({ balances: [{ asset: { id: "quote" }, free: Number(state.free), freeText: state.free },
-    { asset: { id: "base" }, free: 12.35, freeText: "12.35" }], tradingBalanceState: state.fundsState, refreshTradingBalance: state.refresh }),
+    { asset: { id: "base" }, free: 12.35, freeText: "12.35" }], tradingBalanceState: state.fundsState, tradingBalanceError: state.balanceError, refreshTradingBalance: state.refresh }),
   useSimpleOrder: () => ({ mutateAsync: state.send }),
 }));
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
@@ -24,7 +27,7 @@ vi.mock("@/lib/account/useSigningGate", async () => {
   const { useState } = await import("react");
   return { useSigningGate: () => {
     const [unlockFor, setUnlockFor] = useState<string | null>(null);
-    return { unlockFor, pair: undefined, blocked: null,
+    return { issue: state.issue, unlockFor, pair: undefined, blocked: null,
       run: async (action: () => Promise<void>) => { if (state.locked) { state.held = action; setUnlockFor("key"); } else await action(); },
       onDismiss: () => { state.held = null; setUnlockFor(null); },
       onUnlocked: async () => { const action = state.held; state.held = null; setUnlockFor(null); await action?.(); },
@@ -49,6 +52,7 @@ const confirm = () => fireEvent.click(screen.getByRole("button", { name: T.confi
 beforeEach(() => {
   vi.clearAllMocks(); state.connected = true; state.ready = true; state.fundsState = "ready"; state.free = "30";
   state.locked = false; state.held = null;
+  state.issue = null; state.balanceError = null;
   state.send.mockResolvedValue({ orderId: 40, outcome: "resting", restingBase: "37.5", base: "0", quote: "0", fee: "0", feeIn: "base" });
 });
 it("reviews an exact buy and places it in Simple with GTC only after a second action", async () => {
@@ -85,6 +89,30 @@ it("keeps draft handoff available without funds, but requires a wallet and funds
   expect(screen.getByText(T.short("29.999999", "QUOTE"))).toBeInTheDocument();
   expect(screen.getByRole("link", { name: T.addFunds })).toHaveAttribute("href", "/wallet/deposit?asset=quote");
   state.free = "30"; refresh(); expect(screen.getByRole("button", { name: T.review })).toBeEnabled();
+});
+it("offers key recovery before a chosen-price review without blocking the Advanced draft handoff", () => {
+  state.issue = "missingKey"; const { refresh } = open();
+  expect(screen.getByText(D.reason.missingKey)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: T.review })).toBeDisabled();
+  expect(screen.getByRole("button", { name: P.apply })).toBeEnabled();
+  state.issue = null; refresh(); expect(screen.getByRole("button", { name: T.review })).toBeEnabled();
+  review(); state.issue = "chooseKey"; refresh();
+  expect(screen.getByText(D.reason.chooseKey)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: T.confirm })).toBeDisabled();
+});
+it("names an expired funds read instead of asking the user to keep retrying it", () => {
+  state.fundsState = "failed"; state.balanceError = new VenueError({ kind: "scope_expired", message: "expired" }); open();
+  expect(screen.getByText(D.reason.expired)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: T.checkFunds })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: D.manage })).toBeInTheDocument();
+});
+it("offers device management through IPFS hash routes after a named expiry refusal", async () => {
+  state.send.mockRejectedValue(new VenueError({ kind: "rejected", reason: "ProxyExpired", message: "new words" }));
+  open("buy", HashRouter); review(); confirm();
+  expect(await screen.findByText(D.reason.expired)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: D.manage })).toHaveAttribute("href", "#/wallet/accounts");
+  expect(screen.queryByRole("button", { name: T.edit })).not.toBeInTheDocument();
+  expect(state.send).toHaveBeenCalledOnce();
 });
 it.each(["funds", "rules", "readiness", "disconnect"])("rechecks %s when a held unlock resumes", async kind => {
   state.locked = true; const { refresh } = open(); review(); confirm();
@@ -142,6 +170,7 @@ it.each(["network", "rejected"])("distinguishes a %s result and its safe next ac
   if (kind === "network") {
     expect(screen.getByText(S.unknownResult)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: T.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: D.manage })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: T.orders })).toHaveAttribute("href", "/wallet/activity?tab=orders&check=trade");
   } else expect(screen.getByRole("button", { name: T.edit })).toBeInTheDocument();
   expect(state.send).toHaveBeenCalledOnce();

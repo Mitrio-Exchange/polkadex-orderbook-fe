@@ -86,6 +86,7 @@ describe("useFunds on the venue", () => {
     const { result } = renderHook(() => useFunds(), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.tradingBalanceState).toBe("failed");
+    expect(result.current.tradingBalanceError).toMatchObject({ kind: "locked" });
     expect(Number.isNaN(result.current.balances[0].free)).toBe(true);
   });
 });
@@ -96,6 +97,7 @@ it("does not treat retained trading funds as a successful refresh", async () => 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = renderHook(() => useFunds(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
   await waitFor(() => expect(view.result.current.tradingBalanceState).toBe("ready"));
+  expect(view.result.current.tradingBalanceError).toBeNull();
   balances.mockRejectedValue(new VenueError({ kind: "locked", message: "locked" }));
   await act(async () => { await view.result.current.refreshTradingBalance(); });
   await waitFor(() => expect(view.result.current.tradingBalanceState).toBe("failed"));

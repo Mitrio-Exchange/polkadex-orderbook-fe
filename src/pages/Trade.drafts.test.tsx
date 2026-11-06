@@ -225,6 +225,21 @@ describe("trade drafts across views", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("keeps Simple review intact while its unlock is open, then allows Back after dismissal", async () => {
+    state.deferUnlock = true; open(); await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    const review = screen.getByRole("dialog");
+    await userEvent.click(within(review).getByRole("button", { name: "Buy PDEX" }));
+    expect(within(review).getByRole("button", { name: S.back })).toBeDisabled();
+    fireEvent.keyDown(review, { key: "Escape" });
+    expect(review).toBeInTheDocument(); expect(state.simple).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel unlock" }));
+    expect(within(review).getByRole("button", { name: S.back })).toBeEnabled();
+    await userEvent.click(within(review).getByRole("button", { name: S.back }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("30");
+  });
+
   it("submits the unchanged Advanced draft once after unlock", async () => {
     state.deferUnlock = true; open(); await toPro(); await enterPro();
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));

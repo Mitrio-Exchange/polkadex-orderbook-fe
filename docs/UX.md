@@ -167,11 +167,31 @@ after pressing:
 | Sell leaves a crumb below the smallest amount | "0.0004 PDEX is too small to sell. It stays in your funds." |
 | New orders paused | "New trades are paused. Check again in a moment." beside a disabled trade button and **Check again**; keep the draft |
 | More than you have | "You can spend up to 120 USDT." |
-| This browser has no key for the account | "Confirm once to use this device." with **Confirm in wallet** |
+| No trading key chosen | Choose a key or review setup through **Check this device** |
+| This browser has no private key for the selected trading key | Choose a key stored here or restore a backup through **Check this device**; explain browser/site isolation |
+| Device access ended, pair not allowed, per-trade cap or rolling cap exceeded | Name the specific known restriction; use device management, another pair or an edited amount as appropriate |
+| Funds read blocked by a locked key | Explicit **Check funds** unlocks for that read only |
 | Session ended | Renewed silently; only shown if renewal fails |
 | Venue refused (reply `rejected`) | The reason in plain words, for example "Your funds are still updating. Try again in a moment." |
 | Two tabs at once (nonce clash) | Retried once silently; if it fails, "Something else used your account at the same time. Try again." |
 | Too many waiting orders (500) | "You have 500 waiting orders. Cancel some to place more." |
+
+Increment 26 implements specific device guidance in both Simple trade flows,
+including errors from the trading-balance read. Local key availability and a
+trading node's refusal are distinct evidence. Show an actionable explanation
+inside an open review, not behind it. Do not guess remaining rolling allowance
+or a reset time, create a new key, or expand permissions automatically.
+
+**Check this device** opens the existing Wallet > Trading accounts page;
+**Choose another pair** opens Markets. Explain that leaving the trade page
+clears its in-memory drafts. A funds check reads only; placing a trade still
+requires a separate review. Unknown trade outcomes keep their history/recovery
+route without an immediate retry or advice based on an unverified device cause.
+
+Bind each held unlock action to its wallet, keypair and prompt. Discard it on
+context changes, dismissal or unmount. An old callback cannot approve a newer
+action. Keep the review intact until its unlock is dismissed, then allow Back.
+See `UX-IMPLEMENTATION-26.md` for backend mappings, tests and remaining checks.
 
 ### 2.3 Advanced: the terminal
 

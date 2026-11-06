@@ -37,6 +37,7 @@ describe("gateDecision", () => {
     for (const isLocked of [true, false, undefined]) {
       expect(gateDecision({ route: "extension", address: "5Main", isLocked })).toEqual({
         action: "blocked",
+        reason: "chooseKey",
         message: tradingKeyMessage(),
       });
     }

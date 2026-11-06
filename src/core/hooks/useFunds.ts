@@ -32,6 +32,7 @@ export function useFunds() {
     isLoading: isTradingBalanceLoading,
     isSuccess: isTradingBalanceSuccess,
     isError: isTradingBalanceError,
+    error: tradingBalanceError,
     isFetching: isTradingBalanceFetching,
     refetch: refetchTradingBalance,
     data: tradingBalances,
@@ -129,6 +130,7 @@ export function useFunds() {
     // Keep a failed trading refresh distinct from cached values and chain reads.
     tradingBalanceState: !shouldFetchTradingBalance || isTradingBalanceFetching ? "loading" as const
       : isTradingBalanceError ? "failed" as const : isTradingBalanceSuccess ? "ready" as const : "loading" as const,
+    tradingBalanceError,
     refreshTradingBalance: async () => { if (shouldFetchTradingBalance) await refetchTradingBalance(); },
     getFreeProxyBalance,
     onChangeChainBalance,

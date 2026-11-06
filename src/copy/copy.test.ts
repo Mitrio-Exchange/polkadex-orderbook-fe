@@ -19,9 +19,10 @@ import { WALLET_REMAINDER } from "./walletRemainder";
 import { LOCAL_DEPOSIT_LIMIT } from "./localDepositLimit";
 import { PRICE_DRAFT } from "./priceDraft";
 import { PRICED_ORDER } from "./pricedOrder";
+import { DEVICE_TRADE } from "./deviceTrade";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
-  it.each(allStrings({ PRICE_DRAFT, PRICED_ORDER }).map(s => [s]))("price draft and order: %s", text => {
+  it.each(allStrings({ PRICE_DRAFT, PRICED_ORDER, DEVICE_TRADE }).map(s => [s]))("price draft, order and device: %s", text => {
     expect(copyProblems(text)).toEqual([]);
   });
   it.each(allStrings(LOCAL_DEPOSIT_LIMIT).map(s => [s]))("local coin limit: %s", text => {
