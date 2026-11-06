@@ -491,7 +491,8 @@ export const ConnectWalletProvider = ({
         tempMnemonic,
         tempTrading,
 
-        walletBalance: onChainBalances?.get(POLKADEX_ASSET.id) || 0,
+        // Legacy wallet summary remains numeric; transfers use the exact chain text.
+        walletBalance: Number(onChainBalances?.get(POLKADEX_ASSET.id) ?? 0),
         walletHasError: isOnChainBalanceError,
         walletLoading: isOnChainBalanceLoading,
         walletSuccess: isOnChainBalanceSuccess,

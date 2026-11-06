@@ -36,3 +36,8 @@ describe("displayPlaces", () => {
     expect(displayPlaces("XYZ", 3)).toBe(3);
   });
 });
+
+it("can display an actionable limit down to one unit at the backend's full precision", () => {
+  const unit = `0.${"0".repeat(37)}1`;
+  expect(amountText(unit, 38, "down")).toBe(unit);
+});

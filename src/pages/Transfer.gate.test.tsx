@@ -23,14 +23,14 @@ vi.mock("@orderbook/core/hooks", () => ({
   useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false }),
   useFunds: () => ({
     balances: [
-      { asset: { id: "PDEX", ticker: "PDEX", decimal: 12 }, free: "50", onChainBalance: "100" },
+      { asset: { id: "PDEX", ticker: "PDEX", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" },
     ],
   }),
   // A SUCCEEDED quote, so these tests exercise the normal path. The states
   // where the fee is unknown are covered in feeQuote.test.ts and
   // capacity.test.ts against the pure functions, which is where the decision
   // actually lives - rendering the form to assert a null is the long way round.
-  useTransactionFee: () => ({ fee: 0.0128, success: true, loading: false }),
+  useTransactionFee: () => ({ fee: 0.0128, feeText: "0.0128", success: true, loading: false }),
 }));
 
 vi.mock("@orderbook/core/providers/public/nativeApi", () => ({

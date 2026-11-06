@@ -21,7 +21,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useFunds: () => ({ balances: mock.funds }),
   useDeposit: () => ({ mutateAsync: mock.deposit, loading: mock.pending }),
   useWithdraw: () => ({ mutateAsync: mock.withdraw, loading: false }),
-  useTransactionFee: () => ({ fee: 0.0128, success: true, loading: false }),
+  useTransactionFee: () => ({ fee: 0.0128, feeText: "0.0128", success: true, loading: false }),
 }));
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({ state: "open", ready: true, canSubmit: () => true, refresh: vi.fn() }) }));
 vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => true }));
@@ -170,4 +170,47 @@ it("keeps the amount after a refused wallet action so it can be corrected", asyn
   expect(screen.getByPlaceholderText("0.00")).toHaveValue("17.7");
   await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
   expect(mock.deposit).toHaveBeenCalledTimes(1);
+});
+
+it("blocks an amount just one unit above a large exact balance", () => {
+  mock.funds = assets.map((asset) => ({ asset, free: 0, onChainBalance: "9007199254740993.000001" }));
+  open({ path: "/wallet/transfer", amount: "9007199254740993.000002" });
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+});
+it("Max preserves every native unit after the fee and reserve", async () => {
+  mock.funds = assets.map((asset) => ({ asset, free: 0, onChainBalance: "10.000000000001" }));
+  open({ path: "/wallet/transfer", asset: "native" });
+  await userEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("9.986200000001");
+});
+
+it("explains an oversized pasted amount instead of silently disabling the button", () => {
+  open({ path: "/wallet/transfer" });
+  fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1".repeat(101) } });
+  expect(screen.getByText(T.precise)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+});
+it("does not truncate a withdrawal finer than the coin's smallest unit", async () => {
+  mock.funds = assets.map(asset => ({ asset, free: 20, freeText: "20", onChainBalance: "100" }));
+  open({ path: "/wallet/transfer" });
+  await userEvent.click(screen.getByRole("button", { name: "Trading to Funding" }));
+  fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1.0000001" } });
+  expect(screen.getByText(T.precise)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Move to funding" })).toBeDisabled();
+});
+it("preserves and submits a one-unit coin balance with 38 decimals", async () => {
+  const tiny = `0.${"0".repeat(37)}1`;
+  mock.funds = [{ asset: assets[0], freeText: "0", onChainBalance: "100" },
+    { asset: { ...assets[1], decimal: 38 }, freeText: tiny, onChainBalance: tiny }];
+  open({ path: "/wallet/transfer" });
+  await userEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue(tiny);
+  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  expect(mock.deposit).toHaveBeenCalledWith(expect.objectContaining({ amount: tiny }));
+});
+
+it("shows the exact maximum instead of rounding a transfer limit to the ticker's display places", () => {
+  mock.funds = assets.map(asset => ({ asset, freeText: "0", onChainBalance: "10.000000000001" }));
+  open({ path: "/wallet/transfer", asset: "native", amount: "10" });
+  expect(screen.getByText(T.tooMuch("9.986200000001", "PDEX"))).toBeInTheDocument();
 });

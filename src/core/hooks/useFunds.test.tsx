@@ -9,7 +9,7 @@ const UNIT = { id: "native", ticker: "Unit", name: "Unit", decimal: 12 };
 const VQ = { id: "local:7", ticker: "VQ", name: "Venue Quote", decimal: 6 };
 
 let addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
-let chain: { onChainBalances?: Map<string, number>; isOnChainBalanceError: boolean } = {
+let chain: { onChainBalances?: Map<string, string>; isOnChainBalanceError: boolean } = {
   onChainBalances: undefined,
   isOnChainBalanceError: false,
 };
@@ -60,8 +60,8 @@ describe("useFunds on the venue", () => {
   });
 
   it("once read, gives each asset its balance, and 0 to an asset the venue does not list", async () => {
-    balances.mockResolvedValue([{ asset: VQ, free: 5, reserved: 1.5 }]);
-    chain = { onChainBalances: new Map([["native", 900], ["local:7", 0]]), isOnChainBalanceError: false };
+    balances.mockResolvedValue([{ asset: VQ, free: 5, freeText: "5", reserved: 1.5 }]);
+    chain = { onChainBalances: new Map([["native", "900"], ["local:7", "0"]]), isOnChainBalanceError: false };
     const { result } = renderHook(() => useFunds(), { wrapper });
     await waitFor(() => expect(result.current.balances[1].free).toBe(5));
     expect(figures(result.current.balances)).toEqual([
@@ -84,4 +84,14 @@ describe("useFunds on the venue", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(Number.isNaN(result.current.balances[0].free)).toBe(true);
   });
+});
+
+it("passes exact chain and venue text through even when the summary number rounds", async () => {
+  const exact = "9007199254740993.000001";
+  balances.mockResolvedValue([{ asset: VQ, free: Number(exact), freeText: exact, reserved: 0 }]);
+  chain = { onChainBalances: new Map([["local:7", exact]]), isOnChainBalanceError: false };
+  const { result } = renderHook(() => useFunds(), { wrapper });
+  await waitFor(() => expect(result.current.balances[1].freeText).toBe(exact));
+  expect(result.current.balances[1].onChainBalance).toBe(exact);
+  expect(result.current.balances[0].freeText).toBe("0");
 });
