@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { TypeRegistry } from "@polkadot/types/create";
 import { readDepositReceipt, readDepositAnchor } from "./depositRecovery";
 import { createVenueService } from "./service";
+import { encodeAddress, decodeAddress } from "@polkadot/util-crypto";
 const connection = vi.hoisted(() => ({ api: undefined as unknown }));
 vi.mock("./chain", async actual => ({ ...(await actual<Record<string, unknown>>()), chainConnection: () => connection.api }));
 
@@ -46,6 +47,25 @@ it("the real service saves before broadcast and recovers through chain history a
   const restored = service().depositRecovery(main);
   expect((await restored.check(hash)).outcome.state).toBe("finalized");
   expect(send).toHaveBeenCalledOnce(); await restored.acknowledge(hash); expect(restored.read()).toBeNull();
+});
+it("imports an exported reference on a fresh origin and checks the real service's chain boundary", async () => {
+  const f = fixture(1100); connection.api = f.api;
+  const data = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) });
+  vi.stubGlobal("navigator", { locks: { request: async (_key: string, _options: unknown, action: (lock: unknown) => unknown) => action({}) } });
+  const service = createVenueService({ config: { ...config, gatewayUrl: "https://node.invalid", wsUrl: "wss://node.invalid", rpcUrl: "wss://rpc.invalid",
+    nativeAssetId: "native", nativeSymbol: "UNIT", nativeDecimals: 12 } });
+  const source = service.depositRecovery(main); const send = vi.fn(async () => ({ state: "unknown" as const, hash }));
+  await source.start(async () => ({ ...f.attempt, send }));
+  await source.check(hash); const text = source.exportFile(hash);
+  data.clear(); f.api.rpc.chain.getBlock.mockClear();
+  const target = service.depositRecovery(encodeAddress(decodeAddress(main), 88));
+  await target.restore(text);
+  expect(target.read()?.outcome.state).toBe("unknown"); expect(target.read()?.history).toBeUndefined();
+  expect(f.api.rpc.chain.getBlock).not.toHaveBeenCalled();
+  expect((await target.check(hash)).outcome).toEqual({ state: "finalized", hash, blockHash: f.headers.get(1100)!.hash.toHex(), ingressNonce: "41" });
+  expect(f.api.rpc.chain.getBlock).toHaveBeenCalledOnce(); expect(send).toHaveBeenCalledOnce();
+  expect(target.read()?.imported).toBe(true);
 });
 it("finds the exact older deposit through bounded pages, with real SCALE field shapes", async () => {
   const f = fixture(); let result = await f.read();

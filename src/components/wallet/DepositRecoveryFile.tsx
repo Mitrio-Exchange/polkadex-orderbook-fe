@@ -1,0 +1,100 @@
+import { useEffect, useId, useRef, useState } from "react";
+import type { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
+import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { deviceAmountText } from "@/lib/account/deviceScope";
+import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
+import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
+import type { DepositRecoveryFile as PublicFile } from "@/lib/wallet/depositRecoveryFile";
+import { downloadDepositFile, readDepositFile } from "@/lib/wallet/depositRecoveryIO";
+import { Button } from "@/ui";
+
+export function DepositFileDetails({ assetId, units }: { assetId: string; units: string }) {
+  return <div className="text-xs text-muted">
+    <p>{T.fileDisplay}</p>
+    <details className="mt-2"><summary>{T.details}</summary>
+      <dl className="break-all"><dt>{T.fileAsset}</dt><dd>{assetId}</dd>
+        <dt>{T.fileUnits}</dt><dd>{deviceAmountText(BigInt(units), 0)}</dd></dl>
+    </details>
+  </div>;
+}
+
+export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = false }: {
+  recovery: ReturnType<typeof useDepositRecovery>; onReviewChange?: (pending: boolean) => void; disabled?: boolean;
+}) {
+  const id = useId();
+  const generation = useRef(0);
+  const saving = useRef<number | null>(null);
+  const [reading, setReading] = useState(false);
+  const [preview, setPreview] = useState<{ text: string; file: PublicFile } | null>(null);
+  const [error, setError] = useState("");
+  const [downloaded, setDownloaded] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const blocked = disabled || r.loading || r.failed || r.busy || !!r.attempt;
+  const liveBlocked = useRef(blocked); liveBlocked.current = blocked;
+  useEffect(() => {
+    generation.current++; setPreview(null); setError(""); setReading(false); setDownloaded(false); setImporting(false);
+    return () => { generation.current++; };
+  }, [r.main, r.attempt?.hash]);
+  useEffect(() => { onReviewChange?.(reading || !!preview); }, [reading, preview, onReviewChange]);
+  useEffect(() => () => { onReviewChange?.(false); }, [onReviewChange]);
+  const choose = async (file: File | undefined) => {
+    if (blocked || saving.current !== null) return;
+    const ticket = ++generation.current;
+    setPreview(null); setError(""); setReading(!!file);
+    if (!file) return;
+    try {
+      const text = await readDepositFile(file);
+      if (generation.current !== ticket || liveBlocked.current) return;
+      setPreview({ text, file: r.previewFile(text) });
+    } catch (e) {
+      if (generation.current === ticket) setError(e instanceof Error ? e.message : T.fileReadFailed);
+    } finally { if (generation.current === ticket) setReading(false); }
+  };
+  const useFile = async () => {
+    if (!preview || blocked || reading || saving.current !== null) return;
+    const ticket = ++generation.current; saving.current = ticket; setImporting(true); setError("");
+    try {
+      await r.restore(preview.text);
+      if (generation.current === ticket) setPreview(null);
+    } catch (e) {
+      if (generation.current === ticket) setError(e instanceof Error ? e.message : T.fileStoreFailed);
+    } finally {
+      if (saving.current === ticket) saving.current = null;
+      if (generation.current === ticket) setImporting(false);
+    }
+  };
+  if (!r.main) return null;
+  if (r.attempt) return <div className="border-t border-border pt-3 flex flex-col gap-3 text-sm">
+    <h3 className="font-semibold">{T.fileTitle}</h3>
+    <p className="text-xs text-muted">{T.fileHelp}</p><p className="text-xs text-muted">{T.filePublic}</p>
+    <Button variant="secondary" onClick={() => {
+      setDownloaded(false); setError("");
+      try { downloadDepositFile(r.exportFile(r.attempt!.hash)); setDownloaded(true); }
+      catch { setError(T.fileDownloadFailed); }
+    }}>{T.fileSave}</Button>
+    {downloaded && <p role="status">{T.fileDownload}</p>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+  return <details className="border-b border-border pb-3 text-sm">
+    <summary className="cursor-pointer">{T.fileTitle}</summary>
+    <div className="flex flex-col gap-3 mt-3">
+      <p>{T.fileOpenHelp}</p><p className="text-xs text-muted">{T.filePublic}</p>
+      <label htmlFor={id}>{T.fileChoose}</label>
+      <input id={id} className="max-w-full" type="file" accept=".json,application/json" disabled={blocked || importing}
+        onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; void choose(file); }} />
+      {reading && <p role="status">{T.fileReading}</p>}
+      {preview && <>
+        <p>{P.summary(unitsText(BigInt(preview.file.units), preview.file.decimals), preview.file.ticker)}</p>
+        <DepositFileDetails {...preview.file} />
+        <dl className="text-xs break-all"><dt>{T.wallet}</dt><dd>{preview.file.main}</dd>
+          <dt>{P.reference}</dt><dd>{preview.file.hash}</dd></dl>
+        <p>{T.fileReview}</p><p>{T.fileBlocks}</p>
+        <Button disabled={blocked || reading || importing} onClick={() => { void useFile(); }}>{importing ? T.fileSaving : T.fileUse}</Button>
+      </>}
+      {(preview || reading) && <Button variant="secondary" disabled={r.busy || importing} onClick={() => {
+        generation.current++; setPreview(null); setError(""); setReading(false);
+      }}>{T.fileCancel}</Button>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  </details>;
+}

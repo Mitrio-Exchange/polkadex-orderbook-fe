@@ -290,8 +290,31 @@ Do not resend or ask for a new signature during a check.
 
 Explain that these details live in this browser on this site. Other browsers
 and IPFS origins do not share the record or lock; clearing site data can remove
-it. Cross-origin request files and archive-node choice remain future work.
+it. Increment 19 adds explicit cross-origin request files; archive-node choice
+remains future work.
 See `UX-IMPLEMENTATION-18.md` for the storage, history and trust boundaries.
+
+For another browser or IPFS site, offer **Save transfer file** on both pending
+and resolved saved transfers. Explain that the file includes public wallet,
+coin and amount details, and no keys. A download request is not proof that the
+file reached the user's device. Do not clear the local record on download.
+
+On an empty wallet-to-trading form, offer **Take this transfer to a new site**.
+Let users choose a saved file, review its wallet, reference and amount, then
+press **Use this file**. Pause new deposits while reading/reviewing the file.
+Allow closing the preview before import. Check wallet bytes, chain genesis,
+venue ID and runtime pallet; reject files for another context, unknown fields,
+oversized files and unsupported versions. Never overwrite an existing record.
+
+Treat an imported file as an unresolved reference, with fresh search progress.
+Label its coin name and shown amount as file contents even after finding a
+receipt; these display fields are not authenticated chain metadata. Keep exact
+asset ID and raw units under details. Offer **Check this transfer** as a separate
+read-only action. Do not import old success claims, cursors, URLs, keys or signed
+requests. No import, download or check may sign or resend a transaction.
+
+See `UX-IMPLEMENTATION-19.md` for the portable format, acceptance checks and
+remaining decentralized recovery work.
 
 Target flow once the remaining work has landed: Funds > **Add funds**: pick
 the coin (only coins you hold are shown first),
