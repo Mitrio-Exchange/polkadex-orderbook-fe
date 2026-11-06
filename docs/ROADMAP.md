@@ -31,7 +31,8 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Public deposit recovery files, explicit preview/import, same-wallet and network checks, fresh history search across browser/IPFS origins | implemented in increment 19; real browser downloads and independent-node qualification remain |
 | Explicit archive-node choice for saved deposits, isolated read connections, identity/receipt checks, Stop and bounded cleanup | implemented in increment 20; live archive-node and browser qualification remain |
 | Keep node links out of optional error reports and replay diagnostics; shared plain-language privacy notices | implemented in increment 21; full browser replay and operator qualification remain |
-| Funding follow-ups: durable withdrawal requests and claim tracker; evidence for never-included transactions; independently verified trading-credit evidence; setup, exact wallet remainder and bridge amount handoff | next |
+| Exact wallet remainder preview before moving into trading, separate fee-coin cost and wallet-read failure state | implemented in increment 22; live wallet and narrow-screen qualification remain |
+| Funding follow-ups: asset-specific keep-alive/freeze-aware capacity; durable withdrawal requests and claim tracker with verified request-to-ID mapping; evidence for never-included transactions; independently verified trading-credit evidence; setup and bridge amount handoff | next |
 | Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
 
@@ -71,7 +72,7 @@ build, performance budgets, closed beta.
 | V5 | A quote-sized market buy ("spend X") | Lets Simple drop its IOC workaround (old ask A6) | later |
 | V6 | Average fill price and fee per order on `GET /v1/orders`, and history beyond 500 | History detail until the indexer has everything (old ask A8) | later |
 | V7 | In `src/venue/errors.ts`, keep the core's reject reason name on the error (for example `reason: "InsufficientFunds"`) beside the sentence | The app words failures itself and today has to match the English sentence | sent 2026-10-29 |
-| V8 | Expose the existing `withdrawal_id` in pending and leaf stream JSON | Discover the exact saved request without amount-only guesses; accepted proof leaves already carry this identity. See increment 21 | proposed, not sent |
+| V8 | Expose a recoverable mapping from signed withdrawal request identity to assigned `withdrawal_id`, in replies and a read path | The signed request nonce and leaf counter differ. Stream IDs alone cannot reconcile a lost reply; verified public-log derivation is an alternative. See increment 22 | proposed, not sent |
 
 Already answered on 27 October (A1, A2, A3, A4, A10, A11, A16, A17, A18, A19):
 see `UX.md` and `src/venue/README.md`.

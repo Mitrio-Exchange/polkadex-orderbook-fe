@@ -1,6 +1,7 @@
 import { TransferResult, type TransferResultValue } from "@/components/wallet/TransferResult";
 import { DepositRecovery } from "@/components/wallet/DepositRecovery";
 import { DepositRecoveryFile } from "@/components/wallet/DepositRecoveryFile";
+import { WalletRemainder } from "@/components/wallet/WalletRemainder";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
@@ -20,6 +21,7 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Button, Input, Field, Select, Segmented, Spinner } from "@/ui";
 import { WALLET } from "@/lib/routes/wallet";
 import { balanceText, exactCapacity } from "@/lib/wallet/exactCapacity";
+import { walletRemainder } from "@/lib/wallet/walletRemainder";
 import {
   directionCopy,
   parseDirection,
@@ -77,7 +79,9 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
   const direction = parseDirection(params.get("direction"));
   const copy = directionCopy(direction);
 
-  const { balances, loading } = useFunds() as { balances?: unknown[]; loading?: boolean };
+  const { balances, loading, walletBalanceState } = useFunds() as {
+    balances?: unknown[]; loading?: boolean; walletBalanceState?: "ready" | "failed" | "loading";
+  };
   const { localTradingAccounts, selectedWallet } = useConnectWalletProvider() as {
     localTradingAccounts?: unknown[];
     selectedWallet?: unknown;
@@ -170,6 +174,12 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
   const imprecise = readiness.ok && hasDecimals && !exactFundingAmount(readiness.text, decimals);
   const overCapacity = readiness.ok && capacity && capacity.max !== null &&
     fundingShortfall(readiness.text, capacity.max) !== null;
+  const remainder = !busy && direction === "to-trading" && quoteAmount && readiness.ok && venueNative &&
+    !wrongWallet && !missingFundingWallet && !overCapacity && !capacity?.blocked
+    ? walletRemainder({ isNative: row?.id === venueNative.id, amount: quoteAmount, decimals,
+      balance: walletBalanceState === "ready" ? row?.funding : null,
+      nativeBalance: walletBalanceState === "ready" ? nativeRow?.funding : null,
+      nativeDecimals: venueNative.decimals, fee: quotedFeeText(quote) }) : null;
   const canSubmit = !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
     !capacity?.blocked && !overCapacity && !(direction === "to-trading" && quote.loading);
 
@@ -327,6 +337,9 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
         <p role="status" className="text-xs text-muted">{T.reserveUnknown}</p>}
       {direction === "to-trading" && quoteAmount && fee === null && !shownQuote.loading && !limitReason &&
         <Button variant="secondary" disabled={busy} onClick={() => { void quote.refresh(); void maxQuote.refresh(); }}>{T.retryFee}</Button>}
+
+      {remainder && row && <WalletRemainder estimate={remainder} coin={row.ticker} nativeCoin={nativeSymbol}
+        isNative={row.id === venueNative?.id} walletState={walletBalanceState} />}
 
       {/* A precondition the amount field cannot express, named before the
           button rather than after the signature. */}

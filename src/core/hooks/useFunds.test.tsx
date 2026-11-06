@@ -95,3 +95,17 @@ it("passes exact chain and venue text through even when the summary number round
   expect(result.current.balances[1].onChainBalance).toBe(exact);
   expect(result.current.balances[0].freeText).toBe("0");
 });
+
+it("distinguishes the wallet read from a failed trading read and stale cached wallet data", async () => {
+  balances.mockRejectedValue(new VenueError({ kind: "locked", message: "locked" }));
+  const { result, rerender } = renderHook(() => useFunds(), { wrapper });
+  expect(result.current.walletBalanceState).toBe("loading");
+  chain = { onChainBalances: new Map([["native", "10"]]), isOnChainBalanceError: false };
+  rerender();
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(result.current.walletBalanceState).toBe("ready");
+  chain.isOnChainBalanceError = true;
+  rerender();
+  expect(result.current.balances[0].onChainBalance).toBe("10"); // React Query can retain data after a failed refresh.
+  expect(result.current.walletBalanceState).toBe("failed");
+});

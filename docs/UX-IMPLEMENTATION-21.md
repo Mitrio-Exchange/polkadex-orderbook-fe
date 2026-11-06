@@ -104,22 +104,27 @@ remains a separate read connection. The configured trading connection and the
 user's self-custody boundary remain unchanged. Optional Sentry is an external
 diagnostic service, not an authority for recovery, balances or order matching.
 
-Backend review also refined the next withdrawal increment:
+Backend review also refined the next withdrawal increment. The identity
+instructions below were corrected in increment 22 after tracing `apply_withdraw`:
+the signed request nonce and the engine-assigned withdrawal counter are separate.
 
 | Source | Observed contract and instruction |
 |---|---|
 | `engine/venue-engine/src/gateway/mod.rs`, `withdrawals_message` | Pending JSON entries expose asset, amount and status; leaf entries expose snapshot/index and lane state. Neither entry exposes the stable request ID. Do not match a lost request by amount alone. |
-| Same file, orders read | `withdrawal_nonce` is an account counter. A larger counter alone does not prove a particular saved request succeeded. |
+| Same file, orders read | `withdrawal_nonce` is the last accepted signed-request nonce; gaps are allowed. It is not the per-account counter assigned to withdrawal leaves. |
 | Same file, `withdrawal_proof` | The existing proof endpoint returns the SCALE withdrawal leaf. Candidate leaves can be checked without inventing a new endpoint. |
-| `engine/venue-core/src/types.rs`, `Withdrawal` and `WithdrawalId`; `docs/engine/formats.md` | The leaf contains stable `(account, nonce)` identity. Snapshot/index may change between proposals. Use the stable identity and verify the proof against the appropriate chain commitment. |
+| `engine/venue-core/src/state.rs`, `apply_withdraw`; `types.rs`, `WithdrawalId` | The leaf's stable `(account, nonce)` uses a separate engine counter incremented once per accepted request. Do not substitute the nonce the wallet signed. |
+| Gateway `render_effect` | The write reply omits the assigned `withdrawal_id`, even though the core effect carries it. A reply sequence or tree index does not provide the missing request-to-ID mapping. |
 | Frontend `src/venue/codec.ts` and `src/venue/wire.ts` | Existing decoding already exposes `withdrawal_id`. Reuse it for later request matching; decoding alone is not proof verification. |
 
-Next-sprint instructions: persist the exact withdrawal request identity before
-sending, preserve uncertain results after reload, and reconcile accepted leaves
-using their stable identity and proof. Keep pending-only reads unresolved when
-they cannot identify the request. Exposing the existing ID in stream JSON would
-simplify discovery; it is a proposed backend improvement, not a prerequisite
-for all proof-based recovery. No backend changes were made in this increment.
+Future instructions: persist the signed request's public identity before
+sending and preserve uncertain results. Establish a verifiable mapping from
+that request to the assigned `withdrawal_id` before matching an accepted leaf.
+Then verify its proof against the appropriate chain commitment. Equal amounts,
+larger request nonces and equal-looking counters do not establish that mapping.
+Exposing the ID only in stream JSON is insufficient for a lost-reply request;
+see increment 22 for the required contract and public-log alternative. No
+backend changes were made in this increment.
 
 ## 6. Self-review findings
 
@@ -140,8 +145,8 @@ for all proof-based recovery. No backend changes were made in this increment.
    The real-SDK test requires ordinary events, transactions, logs and metrics
    to survive. Its unguarded counterpart demonstrates the original leak.
 6. The withdrawal stream omits a stable identity, but the proof leaf contains
-   one. Document both facts; do not imply that all durable recovery requires
-   a new backend API or that equal amounts establish a match.
+   one. Increment 22 corrects the missing distinction: that identity is assigned
+   by a separate engine counter, so a request-to-ID mapping is also required.
 
 ## 7. Validation
 
