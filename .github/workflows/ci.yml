@@ -34,4 +34,5 @@ jobs:
       - run: bash scripts/check-brand.sh
 
       - run: node node_modules/typescript/bin/tsc --noEmit
-      - run: yarn test
+      # The app reads its VENUE_* settings at load; the tests use the testnet values in .env.example.
+      - run: set -a && . ./.env.example && set +a && yarn test
