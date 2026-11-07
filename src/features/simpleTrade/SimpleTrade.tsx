@@ -36,6 +36,8 @@ import { DeviceTradeHelp } from "./DeviceTradeHelp";
 import { RecentPrices } from "./RecentPrices";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { RECENT_PRICES } from "@/copy/recentPrices";
+import { WaitingTrades } from "./WaitingTrades";
+import { WAITING_TRADES } from "@/copy/waitingTrades";
 
 const CHIPS = [25, 50, 75, 100] as const;
 
@@ -62,10 +64,11 @@ const freeText = (balances: { asset: { id: string }; free: number; freeText?: st
 /** A market as the markets list carries it: the market plus its ticker figures. */
 type ListedMarket = Market & { last?: string | number | null; price_change_percent_num?: number | null };
 
-export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, onBusyChange }: {
+export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, onBusyChange, pauseReads = false }: {
   market: ListedMarket | undefined; onAdvanced: () => void;
   onSetPrice?: () => void;
   draft: SimpleDraft; setDraft: Dispatch<SetStateAction<SimpleDraft>>; onBusyChange?: (busy: boolean) => void;
+  pauseReads?: boolean;
 }) {
   const navigate = useNavigate();
   const { onToogleConnectExtension } = useSettingsProvider();
@@ -322,6 +325,9 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
             {T.advanced}
           </button>
         </div>
+        {market && <ErrorBoundary key={`waiting-${market.id}`} label={WAITING_TRADES.title}>
+          <WaitingTrades marketId={market.id} base={coins.base} quote={coins.quote} disabled={busy || pauseReads} />
+        </ErrorBoundary>}
       </Card>
 
       <Sheet

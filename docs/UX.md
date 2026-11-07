@@ -303,6 +303,15 @@ Increment 25 extends the same editor with direct Simple placement:
 
 See `UX-IMPLEMENTATION-25.md` for the state table, backend contract and validation.
 
+Increment 28 adds **Show waiting trades** below the Simple form. This optional
+panel reads the selected pair's remaining amounts and held funds from the
+configured node, checking periodically while open and visible. It shows when
+the list was read, distinguishes failed/expired/partial/empty states and pauses
+for both instant-trade review and the chosen-price sheet. Unlock resumes a read
+only. **Manage waiting trades** opens existing Activity cancellation controls,
+with a warning that leaving clears drafts. A missing row never proves what
+happened to the order. See [UX-IMPLEMENTATION-28.md](UX-IMPLEMENTATION-28.md).
+
 ---
 
 ## 3. Other flows

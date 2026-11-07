@@ -124,8 +124,8 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
     challenge: (proxy: string, signal?: AbortSignal) => call("POST", "/auth/challenge", wire.parseChallenge, { body: { proxy }, signal }),
     session: (body: SessionBody, signal?: AbortSignal) => call("POST", "/auth/session", wire.parseSession, { body, signal }),
     // api.md §9: main may be left out, and then the session's own account is read.
-    orders: (token: string, query: { main?: string; limit?: number; offset?: number } = {}) =>
-      call("GET", "/orders", wire.parseAccountOrders, { token, query }),
+    orders: (token: string, query: { main?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+      call("GET", "/orders", wire.parseAccountOrders, { token, query, signal, cache: "no-store" }),
     balances: (token: string, main?: string, signal?: AbortSignal) =>
       call("GET", "/balances", wire.parseBalances, { token, query: { main }, signal, cache: "no-store" }),
     accountTrades: (token: string, query: { main?: string; limit?: number } = {}) =>

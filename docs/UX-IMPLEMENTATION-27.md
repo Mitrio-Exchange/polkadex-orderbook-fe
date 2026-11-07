@@ -210,6 +210,8 @@ reviewed. The OFE comparison script reports its checkout absent.
 4. Ask beginners to explain the coverage notice, old-data message and the
    difference between historical prices and their reviewed trade quote.
    Copy/readability tests alone do not prove Binance/KuCoin usability parity.
-5. Continue live waiting-trade management within Simple. Longer chart periods,
+5. Increment 28 adds optional waiting-trade tracking in Simple with existing
+   management routes; see [UX-IMPLEMENTATION-28.md](UX-IMPLEMENTATION-28.md).
+   Inline cancellation remains planned. Longer chart periods,
    candles, accurate 24-hour metrics and complete history require coverage-aware
    public history/indexer support before their controls can be offered.
