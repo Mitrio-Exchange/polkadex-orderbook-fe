@@ -5,6 +5,7 @@ import { u8aToHex, hexToU8a } from "@polkadot/util";
 import { TypeRegistry } from "@polkadot/types/create";
 import { confirmDevice, createDeviceRegistration, scopeArgument, readDeviceRegistration, readDeviceSetup, type DeviceRequest } from "./deviceRegistration";
 import { createVenueRest } from "@/venue/rest";
+import { VenueError } from "@/venue/errors";
 
 const main = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
 const proxy = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
@@ -77,7 +78,7 @@ describe("setup reads", () => {
       rpc: { chain: { getFinalizedHead: vi.fn().mockResolvedValue("0xfinal"), getHeader: vi.fn().mockResolvedValue({ number: number(1000) }) } },
       at: vi.fn().mockResolvedValue(finalized),
       consts: {
-        venueSettlement: { registrationDeposit: number(10), proxyDeposit: number(5), dailyWindow: number(7200) },
+        venueSettlement: { venueId: number(0), registrationDeposit: number(10), proxyDeposit: number(5), dailyWindow: number(7200) },
         babe: { expectedBlockTime: number(12000) },
       },
     };
@@ -146,6 +147,21 @@ describe("setup reads", () => {
     expect(calls.addProxy).toHaveBeenCalledWith(proxy, scope);
     expect(send.mock.calls.map(([call]) => call.name)).toEqual(["register", "add"]);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("does not classify a failed read after sponsor acceptance as a fresh refusal", async () => {
+    const { setup, fetch, mainKey, proxyOwner } = flow();
+    proxyOwner.mockResolvedValueOnce({ isSome: false } as never)
+      .mockRejectedValueOnce(new VenueError({ kind: "config", message: "node settings changed" }));
+    await expect(setup.register(request, { main: mainKey, mode: "sponsored", send: vi.fn() }))
+      .rejects.toMatchObject({ kind: "network", reason: "setup_pending" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses the wrong venue before setup reads can claim success", async () => {
+    const { api } = fixture();
+    await expect(readDeviceRegistration(api as never, { genesisHash, pallet: "VenueSettlement", venueId: 9 }, proxy))
+      .rejects.toMatchObject({ kind: "config" });
   });
 
   it("only reads when resuming and never signs or posts again", async () => {

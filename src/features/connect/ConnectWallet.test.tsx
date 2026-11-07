@@ -3,8 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { SetupRetry } from "@/lib/account/setupOutcome";
 
-const { provider, setup, estimate } = vi.hoisted(() => ({
+const { provider, setup, estimate, refresh } = vi.hoisted(() => ({
   provider: {
     selectedWallet: { address: "main", name: "My wallet", source: "talisman" },
     selectedExtension: { id: "talisman" }, onSelectExtension: vi.fn(), onSelectWallet: vi.fn(),
@@ -12,6 +13,7 @@ const { provider, setup, estimate } = vi.hoisted(() => ({
   },
   setup: { isError: false, refetch: vi.fn(), data: undefined as unknown },
   estimate: vi.fn(async () => "1000"),
+  refresh: vi.fn(),
 }));
 vi.mock("@aksumite/react-providers", () => ({
   useExtensions: () => ({ extensionsStatus: { talisman: "installed" } }),
@@ -21,12 +23,15 @@ vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConn
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ connectExtension: true, onToogleConnectExtension: vi.fn() }) }));
 vi.mock("@orderbook/core/helpers", () => ({ getAddressFromMnemonic: () => "proxy" }));
 vi.mock("@polkadot/util-crypto", () => ({ mnemonicGenerate: () => "test phrase only" }));
-vi.mock("@orderbook/core/hooks/useDeviceSetup", () => ({ useDeviceSetup: () => setup, estimateDeviceSetup: estimate }));
+vi.mock("@orderbook/core/hooks/useDeviceSetup", () => ({ useDeviceSetup: () => setup, estimateDeviceSetup: estimate, refreshDeviceSetupFacts: refresh }));
 vi.mock("@/config/venue", () => ({ venueNative: { symbol: "PDEX", decimals: 12 }, venueConfig: { ok: true, config: { sponsoredRegistration: true } } }));
 import { ConnectWallet } from "./ConnectWallet";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  provider.onRegisterTradeAccount.mockReset().mockResolvedValue(undefined);
+  setup.refetch.mockImplementation(async () => ({ isError: false, data: setup.data }));
+  refresh.mockImplementation(async () => (setup.data as { facts: unknown }).facts);
   Object.defineProperty(window, "injectedWeb3", { value: { talisman: {} }, configurable: true });
   setup.isError = false;
   setup.data = {
@@ -74,5 +79,37 @@ describe("connecting through a reviewed device setup", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(T.loadFailed);
     expect(screen.queryByText(T.noMarkets)).not.toBeInTheDocument();
     expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
+  it("drops the saved check-only key only after a proved failure and a fresh review", async () => {
+    const approval = { mode: "direct", scope: { markets: ["native_local:7"], max_order_notional: "1000000000", daily_notional: "5000000000", expires_at: 9000 }, checkOnly: true };
+    setup.data = { ...(setup.data as object), pending: { proxy: "old-proxy", approval } };
+    provider.onRegisterTradeAccount.mockRejectedValueOnce(new SetupRetry("too_many_keys"));
+    await reachSetup(); await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(await screen.findByRole("button", { name: T.review })).toBeEnabled();
+    expect(provider.onRegisterTradeAccount).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(estimate).toHaveBeenCalledWith(expect.objectContaining({ proxy: "proxy" }));
+    await userEvent.click(screen.getByRole("button", { name: T.confirm }));
+    expect(provider.onRegisterTradeAccount).toHaveBeenLastCalledWith(expect.objectContaining({
+      resumeProxy: undefined, mnemonic: "test phrase only", deviceApproval: expect.objectContaining({ mode: "direct" }),
+    }));
+    expect(provider.onRegisterTradeAccount).toHaveBeenLastCalledWith(expect.objectContaining({
+      deviceApproval: { mode: "direct", scope: expect.any(Object) },
+    }));
+  });
+
+  it("preserves typed limits when refreshing the direct setup costs fails", async () => {
+    await reachSetup();
+    await userEvent.click(screen.getByRole("radio", { name: T.direct }));
+    const input = screen.getByLabelText(/Most per trade/);
+    await userEvent.clear(input); await userEvent.type(input, "12.5");
+    refresh.mockRejectedValueOnce(new Error("offline"));
+    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.feeFailed);
+    expect(input).toHaveValue("12.5"); expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    expect(await screen.findByRole("button", { name: T.confirm })).toBeEnabled();
   });
 });

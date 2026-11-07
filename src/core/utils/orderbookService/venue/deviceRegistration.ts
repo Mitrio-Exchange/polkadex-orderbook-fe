@@ -8,6 +8,7 @@ import { registerWithSponsor } from "@/venue/sponsor";
 import type { VenueKey } from "@/venue/signer";
 import type { VenueRest } from "@/venue/rest";
 import { palletKey, type ChainCalls, type Extrinsic } from "./chain";
+import { readSetupReceipt, type SetupTransaction } from "./setupReceipt";
 export { scopeArgument } from "./chain";
 
 export type DeviceRequest = { main: string; proxy: string; scope: ScopeInput };
@@ -17,7 +18,7 @@ export type DeviceSetupFacts = {
 };
 export type DeviceApproval = { scope: ScopeInput; mode: "sponsored" | "direct"; checkOnly?: boolean };
 type RegistrationRecord = { main: string; scopeHex: string };
-type BindingConfig = Pick<VenueConfig, "genesisHash" | "pallet">;
+type BindingConfig = Pick<VenueConfig, "genesisHash" | "pallet"> & Partial<Pick<VenueConfig, "venueId">>;
 
 const fail = (kind: "config" | "invalid" | "network" | "forbidden", message: string, reason?: string): never => {
   throw new VenueError({ kind, message, reason });
@@ -45,6 +46,9 @@ const finalized = async (api: ApiPromise, config: BindingConfig) => {
   const [at, header] = await Promise.all([api.at(head), api.rpc.chain.getHeader(head)]);
   const pallet = at.query[palletKey(config.pallet)];
   if (!pallet) return fail("config", "This network has no configured exchange pallet.");
+  if (config.venueId !== undefined && String((at.consts ?? api.consts)[palletKey(config.pallet)]?.venueId) !== String(config.venueId)) {
+    return fail("config", "This connection is for a different exchange.");
+  }
   return { at, pallet, block: integer(header.number) };
 };
 
@@ -128,6 +132,28 @@ export const createDeviceRegistration = (deps: {
   };
   return {
     info,
+    check: async (request: DeviceRequest, transaction?: SetupTransaction) => {
+      const stop = new AbortController();
+      try { return await bounded((async () => {
+        const api = deps.api();
+        const record = await read(request.proxy);
+        stop.signal.throwIfAborted();
+        if (record) {
+          await confirmDevice(request, { read: async () => record, attempts: 1 });
+          return { state: "ready" as const, transaction };
+        }
+        if (!transaction) return { state: "pending" as const, transaction };
+        const head = await api.rpc.chain.getFinalizedHead();
+        stop.signal.throwIfAborted();
+        const result = await readSetupReceipt(api, head.toHex(), { ...transaction, main: request.main, pallet: deps.config.pallet }, stop.signal);
+        // Do not save a cursor past a terminal receipt: another tab/reload must recheck it.
+        if (result.receipt === "failed") return { state: "retry" as const, reason: result.reason!, transaction };
+        if (result.receipt === "success" && transaction.step === "register") {
+          return { state: "retry" as const, reason: "setup_incomplete" as const, transaction };
+        }
+        return { state: "pending" as const, transaction: result.receipt ? transaction : { ...transaction, history: result.history } };
+      })()); } finally { stop.abort(); }
+    },
     estimate: async (request: DeviceRequest): Promise<string> => {
       const context = await info(request.main);
       const calls = await transactions(request, context.registered);
@@ -135,7 +161,7 @@ export const createDeviceRegistration = (deps: {
       return fees.reduce((sum, fee) => sum + BigInt(fee.partialFee.toString()), 0n).toString();
     },
     register: async (request: DeviceRequest, options: {
-      main: VenueKey; mode: DeviceApproval["mode"]; send: (call: Extrinsic) => Promise<void>; checkOnly?: boolean;
+      main: VenueKey; mode: DeviceApproval["mode"]; send: (call: Extrinsic, beforeBlock: number) => Promise<void>; checkOnly?: boolean;
     }): Promise<void> => {
       // Copy before the first await so editing a field cannot change what a pending wallet request signs.
       const frozen: DeviceRequest = {
@@ -156,9 +182,14 @@ export const createDeviceRegistration = (deps: {
           enabled: deps.config.sponsoredRegistration,
         }, options.main, { ...frozen, expires_at: context.block + 10 });
       } else {
-        for (const call of await transactions(frozen, context.registered)) await options.send(call);
+        for (const call of await transactions(frozen, context.registered)) await options.send(call, context.block);
       }
-      await confirmDevice(frozen, { read });
+      try { await confirmDevice(frozen, { read }); }
+      catch (error) {
+        if (error instanceof VenueError && error.reason === "setup_mismatch") throw error;
+        // Once sent, a later read/configuration failure says nothing about acceptance.
+        return fail("network", "The network has not confirmed this device's setup yet.", "setup_pending");
+      }
     },
   };
 };

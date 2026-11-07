@@ -5,6 +5,8 @@ import { amountText } from "@/lib/trade/display";
 import { buildDeviceScope, deviceAmountText, DEVICE_LIMITS } from "@/lib/account/deviceScope";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
 import { Button } from "@/ui";
+import { SetupRetry } from "@/lib/account/setupOutcome";
+import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 
 type Review = { approval: DeviceApproval; market: Market; fee: string | null };
 export type DeviceSetupProps = {
@@ -29,6 +31,7 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, onConfirm,
   const [error, setError] = useState<string | null>(resume ? T.pending : null);
   const [pending, setPending] = useState(!!resume);
   const [mismatch, setMismatch] = useState(false);
+  const [retryReview, setRetryReview] = useState(false);
   const inFlight = useRef(false);
   const market = markets.find((m) => m.id === marketId);
   const money = (raw: bigint | string | null | undefined, decimals: number) => deviceAmountText(raw ?? "0", decimals);
@@ -59,8 +62,24 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, onConfirm,
     setError(null);
     try { await onConfirm(pending ? { ...review.approval, checkOnly: true } : review.approval); }
     catch (e) {
+      if (e instanceof SetupRetry) {
+        setPending(false);
+        setReview(null);
+        setRetryReview(true);
+        setMarketId(review.market.id);
+        setMode(review.approval.mode);
+        setPerOrder(unitsText(review.approval.scope.max_order_notional!, review.market.quoteAsset.decimal));
+        setRolling(unitsText(review.approval.scope.daily_notional!, review.market.quoteAsset.decimal));
+        setError(T.errors[e.reason as keyof typeof T.errors]);
+        return;
+      }
       const failure = e as { kind?: string; reason?: string } | null;
       const name = failure?.reason ?? failure?.kind ?? "unknown";
+      const localHelp = { setup_storage: T.storage, setup_other_tab: T.otherTab, setup_no_locks: T.noLocks };
+      if (Object.prototype.hasOwnProperty.call(localHelp, name)) {
+        setError(localHelp[name as keyof typeof localHelp]);
+        return;
+      }
       const known = Object.prototype.hasOwnProperty.call(T.errors, name) ? T.errors[name as keyof typeof T.errors] : undefined;
       const uncertain = !known || ["proxy_registered", "authorisation_used"].includes(name);
       setPending(uncertain || pending);
@@ -74,7 +93,8 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, onConfirm,
     <p className="text-sm text-muted">{T.walletControl}</p>
     <p className="text-xs text-muted">{T.risk} {T.revoke}</p>
     {error && <p role="alert" className="text-sm text-down">{error}</p>}
-    {busy && <p role="status" className="text-sm">{review ? T.working : T.loading}</p>}
+    {retryReview && <p className="text-sm text-muted">{T.retryHelp}</p>}
+    {busy && <p role="status" className="text-sm">{pending ? T.checking : review ? T.working : T.loading}</p>}
     {review ? <section aria-label={T.reviewTitle} className="flex flex-col gap-3">
       <h3 className="font-semibold">{T.reviewTitle}</h3>
       <dl className="grid grid-cols-2 gap-2 text-sm">
