@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Trade } from "./Trade";
+import { Swap } from "./Swap";
+import { BUY_COINS as B } from "@/copy/buyCoins";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 import { TRADE_VIEW as V } from "@/copy/tradeView";
 import { TRADE_VIEW_KEY } from "@/lib/trade/viewPreference";
@@ -62,9 +64,12 @@ vi.mock("@/features/simpleTrade/RecentPrices", () => ({ RecentPrices: () => null
 vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => null }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }) }));
 
-function Navigation() { const go = useNavigate(); return <button onClick={() => go(`/trading/${other.id}`)}>Other market</button>; }
-function open() {
-  const ui = () => <MemoryRouter initialEntries={[`/trading/${market.id}`]}><Navigation />
+function Navigation() { const go = useNavigate(); return <>
+  <button onClick={() => go(`/trading/${other.id}`)}>Other market</button>
+  <button onClick={() => go("?view=simple")}>Simple URL</button>
+</>; }
+function open(search = "") {
+  const ui = () => <MemoryRouter initialEntries={[`/trading/${market.id}${search}`]}><Navigation />
     <Routes><Route path="/trading/:id" element={<Trade />} /></Routes></MemoryRouter>;
   const view = render(ui()); return { ...view, redraw: () => view.rerender(ui()) };
 }
@@ -84,6 +89,55 @@ beforeEach(() => {
 });
 
 describe("trade drafts across views", () => {
+  it("opens a buy entry in Simple without changing a saved Pro preference or sending", async () => {
+    localStorage.setItem(TRADE_VIEW_KEY, "pro");
+    render(<MemoryRouter initialEntries={["/swap"]}><Routes>
+      <Route path="/swap" element={<Swap />} /><Route path="/trading/:id" element={<Trade />} />
+    </Routes></MemoryRouter>);
+    await userEvent.click(screen.getByRole("link", { name: `${B.buy("PDEX")} ${B.spend("USDT")}` }));
+    expect(screen.getByRole("button", { name: "Simple", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("tab", { name: S.buy })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(localStorage.getItem(TRADE_VIEW_KEY)).toBe("pro");
+    expect(state.unlock).not.toHaveBeenCalled(); expect(state.simple).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: S.buyButton("PDEX") }));
+    const review = screen.getByRole("dialog", { name: S.reviewBuy("PDEX") });
+    expect(state.unlock).not.toHaveBeenCalled(); expect(state.simple).not.toHaveBeenCalled();
+    await userEvent.click(within(review).getByRole("button", { name: S.buyButton("PDEX") }));
+    expect(state.unlock).toHaveBeenCalledTimes(1);
+    expect(state.simple).toHaveBeenCalledTimes(1);
+    expect(state.place).not.toHaveBeenCalled();
+  });
+  it("opens a bookmarked buy link without reading or writing the view preference", () => {
+    const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("storage blocked"); });
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    open("?view=simple");
+    expect(screen.getByRole("tab", { name: S.buy })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(read.mock.calls.filter(([key]) => key === TRADE_VIEW_KEY)).toEqual([]);
+    expect(write.mock.calls.filter(([key]) => key === TRADE_VIEW_KEY)).toEqual([]);
+    expect(state.unlock).not.toHaveBeenCalled();
+    read.mockRestore(); write.mockRestore();
+  });
+  it("does not reset a held Pro action when only the entry hint changes", async () => {
+    state.deferUnlock = true; open(); await toPro(); await enterPro();
+    await userEvent.click(screen.getByRole("button", { name: S.buyButton("PDEX") }));
+    expect(screen.getByRole("button", { name: "Unlock test key" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Simple URL" }));
+    expect(screen.getByRole("button", { name: "Pro", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("12.3");
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toBeDisabled();
+    expect(state.place).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Unlock test key" }));
+    expect(state.place).toHaveBeenCalledTimes(1);
+  });
+  it("ignores unknown entry hints and keeps the saved view", () => {
+    localStorage.setItem(TRADE_VIEW_KEY, "pro"); open("?view=buy-now");
+    expect(screen.getByRole("button", { name: "Pro", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
+    expect(state.unlock).not.toHaveBeenCalled(); expect(state.place).not.toHaveBeenCalled();
+  });
   it("places a chosen-price trade in Simple, then clears its amount without touching Advanced", async () => {
     open(); await toPro(); await enterPro(); await toSimple();
     await userEvent.type(screen.getByRole("textbox"), "30.01");

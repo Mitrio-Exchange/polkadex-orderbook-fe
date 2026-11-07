@@ -34,6 +34,8 @@ working on.
 | [UX-IMPLEMENTATION-27.md](UX-IMPLEMENTATION-27.md) | Public recent-price chart in Simple, bounded coverage, readable trade details, stale/read-failure states and direct-node IPFS compatibility |
 | [UX-IMPLEMENTATION-28.md](UX-IMPLEMENTATION-28.md) | Optional waiting-trade tracking in Simple, exact remaining/held funds, bounded consistent account reads, unlock and existing management routes |
 | [UX-IMPLEMENTATION-29.md](UX-IMPLEMENTATION-29.md) | Confirmed setup refusals, public transaction recovery, fresh review, tab coordination and preserved uncertain outcomes |
+| [UX-IMPLEMENTATION-30.md](UX-IMPLEMENTATION-30.md) | Real buy entry replacing simulated Swap success, exact market links, preserved trade consent and the completion baseline |
+| [FEATURE-COMPLETION.md](FEATURE-COMPLETION.md) | Stable feature acceptance IDs, current gaps, backend dependencies, decentralization constraints and release qualification |
 | [MATCHING-ENGINE-WHITEPAPER.md](MATCHING-ENGINE-WHITEPAPER.md) | Code-grounded matching engine whitepaper: rules, independent verification, settlement, trust assumptions and IPFS roles |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where every piece of data comes from, and how trade history lives on chain and in a rebuildable indexer instead of a database of ours |

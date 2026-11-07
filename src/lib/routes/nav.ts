@@ -2,6 +2,7 @@ import { WALLET } from "./wallet";
 import { defaultConfig } from "@orderbook/core/config";
 
 import { faucetEnabled } from "@/lib/faucet/api";
+import { BUY_COINS } from "@/copy/buyCoins";
 
 /**
  * The navigation, once, for every viewport.
@@ -57,7 +58,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: WALLET.root, label: "Wallet" },
   { to: WALLET.activity, label: "Activity" },
   { to: "/rewards", label: "Rewards", mobileOnly: true },
-  { to: "/swap", label: "Buy / Swap", mobileOnly: true },
+  { to: "/swap", label: BUY_COINS.title, mobileOnly: true },
   /*
     DELIBERATELY NOT mobileOnly, and I had it wrong first.
 

@@ -20,7 +20,8 @@ import { Transfer } from "@/pages/Transfer";
   someone navigates to a route that needs them. The Next equivalent in the
   handover is `next/dynamic` with `ssr: false`; this is the Vite one.
 
-  Swap is here for the same reason - it pulls the swap SDK.
+  The /swap buy entry is also loaded on demand. It lists real markets and
+  opens the existing Simple form; it does not load a swap or bridge SDK.
 */
 const Bridge = lazy(() =>
   import("@/pages/Bridge").then((m) => ({ default: m.Bridge }))

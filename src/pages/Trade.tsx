@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useMarkets, useOrderbook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness } from "@orderbook/core/hooks/useOrderReadiness";
@@ -40,10 +40,17 @@ import type { SimpleDraft, AdvancedDraft } from "@/lib/trade/draft";
 
 export function Trade() {
   const { id = defaultConfig.landingPageMarket } = useParams();
+  const { search } = useLocation();
   const { list, loading: marketsLoading } = useMarkets();
   const market = useMemo(() => getCurrentMarket(list, id), [list, id]);
   const { selectedAddresses: { mainAddress, tradeAddress } } = useProfile();
-  const [preference, setPreference] = useState(loadTradeView);
+  // A buy entry starts a blank Simple form. This is only a mount-time hint:
+  // later URL changes must not replace drafts, reviews or held actions, and
+  // entering from /swap must not overwrite the user's saved Pro preference.
+  const [preference, setPreference] = useState(() =>
+    new URLSearchParams(search).get("view") === "simple"
+      ? { view: "simple" as TradeView, failed: false }
+      : loadTradeView());
   const setMode = (view: TradeView) => setPreference({ view, failed: !saveTradeView(view) });
   const [context, setContext] = useState({ id, mainAddress, tradeAddress, version: 0 });
   let current = context;

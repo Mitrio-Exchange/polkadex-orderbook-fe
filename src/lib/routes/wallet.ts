@@ -36,6 +36,7 @@ export const WALLET = {
 export const TRADE = {
   markets: "/markets",
   trading: (id: string) => `/trading/${id}`,
+  buy: (id: string) => `/trading/${encodeURIComponent(id)}?view=simple`,
   rewards: "/rewards",
 } as const;
 

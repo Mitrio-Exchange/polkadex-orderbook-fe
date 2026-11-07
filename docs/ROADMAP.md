@@ -4,6 +4,10 @@ The order of work, what is done, what we need from the venue team, and what is
 still open. Updated as work lands. Phases refer to the parity matrix in
 `PRODUCT.md` section 5.
 
+[FEATURE-COMPLETION.md](FEATURE-COMPLETION.md) fixes the acceptance checklist
+for this scope. Use its stable IDs in future sprints and record evidence when
+closing a criterion. Implementation and launch qualification are separate.
+
 ---
 
 ## Phase A: foundations and the Simple buy (now, no venue dependency)
@@ -30,6 +34,7 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 | Recent-price chart in Simple: direct public node reads, bounded coverage labels, stale/failure states and text details | implemented in increment 27; independent-node, IPFS/browser and beginner qualification remain |
 | Waiting trades in Simple: optional polling, exact remaining/held amounts, bounded consistent reads, failure states and existing management routes | implemented in increment 28; wallet, independent-node and browser qualification remain |
 | Device setup recovery: named finalized refusals, saved direct transaction identity, bounded receipt checks and a fresh explicit review | implemented in increment 29; legacy/sponsor receipts and live wallet/IPFS qualification remain |
+| Real buy entry at `/swap`: listed markets, exact Simple buy links and separate funding, replacing simulated quotes and success | implemented in increment 30; live browser/IPFS qualification and actual routed Convert remain |
 | Simple v3 follow-ups: inline waiting-trade cancellation and confirmed outcome tracking; longer chart periods and daily metrics with verified history coverage | next |
 | Exact transfer balance/capacity comparisons and Max; quote the entered transfer, with timeout/retry and sender/call/runtime-scoped fees | implemented in increment 16; live wallet, runtime and narrow-screen qualification remain |
 | Transfer progress while the page is open: exact finalized deposit receipts, bounded public node reports, truthful withdrawal requests and uncertain-send handling | implemented in increment 17; live wallet/IPFS qualification remains |
