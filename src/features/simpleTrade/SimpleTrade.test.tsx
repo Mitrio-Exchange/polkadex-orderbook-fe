@@ -23,6 +23,7 @@ vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: (
   state: state.entryReady ? "open" : "paused", ready: state.entryReady, checking: false, canSubmit: () => state.entryReady, refresh: vi.fn(),
 }) }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => ({ mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined }) }));
+vi.mock("@orderbook/core/hooks/useCancelRecovery", () => ({ useCancelRecovery: () => ({ attempts: [], loading: false, failed: false, action: null }) }));
 
 /*
  * The Simple buy and sell, as a first-time buyer goes through it (docs/UX.md 2.2):

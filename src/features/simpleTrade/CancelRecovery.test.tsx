@@ -1,0 +1,105 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { CancelRecovery } from "./CancelRecovery";
+import { CANCEL_RECOVERY as T } from "@/copy/cancelRecovery";
+import { STOP_TRADE as C } from "@/copy/stopTrade";
+import { CANCEL_JOURNAL_EVENT, type CancelAttempt } from "@/venue/cancelJournal";
+
+const mock = vi.hoisted(() => ({ read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), gate: vi.fn(),
+  trader: { mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined },
+  held: null as null | (() => Promise<void>), defer: false, issue: null as null | "missingKey",
+}));
+const config = vi.hoisted(() => ({ genesisHash: "chain", venueId: 0, gatewayUrl: "https://node-a.test" }));
+vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config } }));
+vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => mock.trader }));
+vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ account: (owner: unknown) => ({
+  cancelAttempts: () => mock.read(owner), checkCancelAttempt: (...args: unknown[]) => mock.check(owner, ...args),
+  acknowledgeCancelAttempt: (...args: unknown[]) => mock.acknowledge(owner, ...args),
+}) }) }));
+vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ issue: mock.issue, unlockFor: null,
+  run: async (fn: () => Promise<void>) => { mock.gate(); if (mock.defer) mock.held = fn; else await fn(); }, onDismiss: vi.fn(),
+}) }));
+vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
+let client: QueryClient;
+const a: CancelAttempt = { id: "attempt-a", orderId: 13, createdAt: 1000, state: "pending", reply: null, acknowledged: false };
+const tree = (disabled = false) => <QueryClientProvider client={client}><MemoryRouter><CancelRecovery disabled={disabled} /></MemoryRouter></QueryClientProvider>;
+beforeEach(() => {
+  client = new QueryClient(); mock.read.mockReset().mockReturnValue([a]); mock.check.mockReset(); mock.acknowledge.mockReset(); mock.gate.mockReset();
+  mock.trader = { mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined };
+  mock.held = null; mock.defer = false; mock.issue = null; config.gatewayUrl = "https://node-a.test";
+});
+afterEach(() => { client.clear(); });
+
+it("shows the saved request after remount without sending any check automatically", async () => {
+  const view = render(tree()); expect(await screen.findByText(T.pending)).toBeVisible();
+  expect(screen.getByRole("button", { name: T.check })).toBeEnabled();
+  expect(screen.getByText(T.keep)).toBeVisible(); expect(mock.check).not.toHaveBeenCalled();
+  view.unmount(); render(tree()); expect(await screen.findByText(T.pending)).toBeVisible();
+  expect(mock.check).not.toHaveBeenCalled();
+});
+it.each(["waiting", "closed", "filled", "unknown"] as const)("labels the node's %s observation while preserving the unknown request", async state => {
+  mock.check.mockResolvedValue({ state, seq: 32, checkedAt: Date.now() }); render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  expect(await screen.findByText(T.reports[state])).toBeVisible(); expect(screen.getByText(T.pending)).toBeVisible();
+  expect(screen.queryByText(C.stopped)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: T.done })).not.toBeInTheDocument();
+  expect(mock.check).toHaveBeenCalledTimes(1); expect(mock.acknowledge).not.toHaveBeenCalled();
+});
+it("shows exact saved receipts and closes known results without unlocking", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped", reply: { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] } }]);
+  mock.acknowledge.mockImplementation(async () => { mock.read.mockReturnValue([{ ...a, state: "stopped", acknowledged: true }]); });
+  render(tree()); expect(await screen.findByText(C.stopped)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: T.done }));
+  await waitFor(() => expect(screen.queryByText(C.stopped)).not.toBeInTheDocument());
+  expect(mock.gate).not.toHaveBeenCalled(); expect(mock.check).not.toHaveBeenCalled();
+});
+it("shows failed local reads and retries them without pretending there are no requests", async () => {
+  mock.read.mockImplementation(() => { throw Error("denied"); }); render(tree());
+  expect(await screen.findByText(T.readFailed)).toBeVisible();
+  mock.read.mockReturnValue([a]); fireEvent.click(screen.getByRole("button", { name: T.refresh }));
+  expect(await screen.findByText(T.pending)).toBeVisible();
+});
+it("keeps a failed node check distinct from an empty or cancelled result", async () => {
+  mock.check.mockRejectedValue(Error("offline")); render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  expect(await screen.findByText(T.checkFailed)).toBeVisible(); expect(screen.getByText(T.pending)).toBeVisible();
+});
+it.each(["wallet", "key", "node", "disabled", "unmount"])("does not resume a held read after %s changes", async changed => {
+  mock.defer = true; const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  const held = mock.held!;
+  if (changed === "wallet") mock.trader = { ...mock.trader, mainAddress: "wallet-b" };
+  if (changed === "key") mock.trader = { ...mock.trader, tradeAddress: "key-b" };
+  if (changed === "node") config.gatewayUrl = "https://node-b.test";
+  if (changed === "unmount") view.unmount(); else view.rerender(tree(changed === "disabled"));
+  await act(async () => held()); expect(mock.check).not.toHaveBeenCalled();
+});
+it("aborts a running check on wallet change and ignores its late response", async () => {
+  let finish!: (value: unknown) => void; mock.check.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  expect(await screen.findByText(T.checking)).toBeVisible(); const signal = mock.check.mock.calls[0][2];
+  mock.trader = { ...mock.trader, mainAddress: "wallet-b" }; mock.read.mockReturnValue([]); view.rerender(tree());
+  expect(signal.aborted).toBe(true);
+  await act(async () => finish({ state: "closed", seq: 32, checkedAt: Date.now() }));
+  expect(screen.queryByText(T.reports.closed)).not.toBeInTheDocument();
+});
+it("refreshes saved results from this tab and other tabs", async () => {
+  mock.read.mockReturnValue([]); render(tree()); await waitFor(() => expect(mock.read).toHaveBeenCalled());
+  mock.read.mockReturnValue([a]); act(() => { window.dispatchEvent(new Event(CANCEL_JOURNAL_EVENT)); });
+  expect(await screen.findByText(T.pending)).toBeVisible();
+  mock.read.mockReturnValue([]); act(() => { window.dispatchEvent(new Event("storage")); });
+  await waitFor(() => expect(screen.queryByText(T.pending)).not.toBeInTheDocument());
+});
+it("can retry after disabling aborts an active check", async () => {
+  mock.check.mockReturnValue(new Promise(() => {})); const view = render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check })); await screen.findByText(T.checking);
+  view.rerender(tree(true)); view.rerender(tree());
+  expect(screen.getByRole("button", { name: T.check })).toBeEnabled();
+});
+it("discards held reads even if the user changes nodes and returns", async () => {
+  mock.defer = true; const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  const held = mock.held!;
+  config.gatewayUrl = "https://node-b.test"; view.rerender(tree());
+  config.gatewayUrl = "https://node-a.test"; view.rerender(tree());
+  await act(async () => held()); expect(mock.check).not.toHaveBeenCalled();
+});

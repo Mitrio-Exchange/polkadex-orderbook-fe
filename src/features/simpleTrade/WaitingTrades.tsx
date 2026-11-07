@@ -12,6 +12,8 @@ import { STOP_TRADE } from "@/copy/stopTrade";
 import type { WaitingTrade } from "@/lib/trade/waitingTrades";
 import { waitingTradeCurrent } from "@/lib/trade/stopTrade";
 import { StopWaitingTrade } from "./StopWaitingTrade";
+import { CancelRecovery } from "./CancelRecovery";
+import { useCancelRecovery } from "@orderbook/core/hooks/useCancelRecovery";
 
 type Props = { marketId: string; base: string; quote: string; disabled?: boolean; onBusyChange?: (busy: boolean) => void };
 
@@ -28,6 +30,7 @@ export function WaitingTrades({ disabled = false, onBusyChange, ...props }: Prop
     <div id={`${id}-body`}>
       {open && (disabled ? <p>{T.finish}</p> : <WaitingTradesGate key={props.marketId} {...props} onBusyChange={reportBusy} />)}
     </div>
+    <CancelRecovery disabled={disabled || managing} />
   </section>;
 }
 
@@ -46,9 +49,12 @@ function WaitingTradesGate(props: Props) {
 
 function WaitingTradesList({ marketId, base, quote, gate, onBusyChange }: Props & { gate: ReturnType<typeof useSigningGate> }) {
   const { state: readState, query, refresh, identity } = useWaitingTrades(marketId);
+  const recovery = useCancelRecovery();
+  const savedFloor = recovery.attempts.reduce((seq, a) => Math.max(seq, a.reply?.seq ?? 0), 0);
   const [minimum, setMinimum] = useState({ identity: "", seq: 0 });
-  const state = ["ready", "empty", "partialEmpty"].includes(readState) && minimum.identity === identity &&
-    query.data && query.data.seq < minimum.seq ? "stale" : readState;
+  const floor = Math.max(savedFloor, minimum.identity === identity ? minimum.seq : 0);
+  const state = ["ready", "empty", "partialEmpty"].includes(readState) &&
+    query.data && query.data.seq < floor ? "stale" : readState;
   const [selection, setSelection] = useState<{ identity: string; row: WaitingTrade } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -76,7 +82,8 @@ function WaitingTradesList({ marketId, base, quote, gate, onBusyChange }: Props 
             <div className="flex justify-between gap-2"><dt>{T.held}</dt><dd className="mono text-right">{amountText(row.held, 38)} {row.side === "buy" ? quote : base}</dd></div>
           </dl>
           <button type="button" className="text-accent-2 underline py-2 disabled:opacity-50"
-            disabled={managing || query.isFetching || !!gate.unlockFor || !waitingTradeCurrent(row.id, query.data)}
+            disabled={managing || query.isFetching || !!gate.unlockFor || recovery.loading || recovery.failed ||
+              recovery.attempts.some(a => a.orderId === row.id && ["pending", "stopped"].includes(a.state)) || !waitingTradeCurrent(row.id, query.data)}
             onClick={event => { trigger.current = event.currentTarget; setSelection({ identity, row }); }}>{STOP_TRADE.stop}</button>
         </section>)}
       </div>

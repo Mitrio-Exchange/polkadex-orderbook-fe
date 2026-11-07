@@ -11,6 +11,7 @@ import { TRADE_VIEW_KEY } from "@/lib/trade/viewPreference";
 import { PRICE_DRAFT as P } from "@/copy/priceDraft";
 import { PRICED_ORDER as L } from "@/copy/pricedOrder";
 import { WAITING_TRADES as W } from "@/copy/waitingTrades";
+vi.mock("@orderbook/core/hooks/useCancelRecovery", () => ({ useCancelRecovery: () => ({ attempts: [], loading: false, failed: false, action: null }) }));
 vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () => ({
   state: "empty", refresh: vi.fn(), query: { isFetching: false, data: { checkedAt: Date.now(), complete: true, rows: [] } },
 }) }));
