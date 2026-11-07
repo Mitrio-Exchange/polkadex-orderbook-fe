@@ -8,6 +8,10 @@ import { TRADE_VIEW as V } from "@/copy/tradeView";
 import { TRADE_VIEW_KEY } from "@/lib/trade/viewPreference";
 import { PRICE_DRAFT as P } from "@/copy/priceDraft";
 import { PRICED_ORDER as L } from "@/copy/pricedOrder";
+import { WAITING_TRADES as W } from "@/copy/waitingTrades";
+vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () => ({
+  state: "empty", refresh: vi.fn(), query: { isFetching: false, data: { checkedAt: Date.now(), complete: true, rows: [] } },
+}) }));
 
 const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, deferUnlock: false,
   simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
@@ -95,6 +99,13 @@ describe("trade drafts across views", () => {
     await userEvent.click(screen.getByRole("button", { name: S.done }));
     expect(screen.getByRole("textbox")).toHaveValue("");
     await toPro(); expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("12.3");
+  });
+  it("suspends the waiting-trade reader while the chosen-price sheet is open", async () => {
+    open(); await userEvent.click(screen.getByRole("button", { name: W.show }));
+    expect(screen.getByText(W.empty)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: P.title }));
+    expect(screen.queryByText(W.empty)).not.toBeInTheDocument();
+    expect(screen.getByText(W.finish)).toBeInTheDocument();
   });
   it("reviews a buy budget in its own coin, then explicitly opens an exact Advanced limit draft", async () => {
     open(); await userEvent.type(screen.getByRole("textbox"), "30.01");

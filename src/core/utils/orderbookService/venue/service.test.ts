@@ -408,6 +408,53 @@ describe("market reads (api.md §8)", () => {
 });
 
 describe("account reads (api.md §4, §9)", () => {
+  it("reads waiting trades from state with a bounded session and no trade writes or fill history", async () => {
+    const venue = service(); const market = (await venue.markets()).markets[0];
+    const result = await venue.account(trader).waitingTrades(market.id);
+    expect(result).toMatchObject({ complete: true, seq: 30, rows: [
+      { id: 17, price: "1", remaining: "0.004", held: "0.004" },
+      { id: 15, price: "1", remaining: "0.004", held: "0.004" },
+      { id: 13, price: "1", remaining: "0.004", held: "0.004" },
+    ] });
+    expect(called("GET", "/orders").map(c => c.query.get("offset"))).toEqual(["0", "2"]);
+    expect(called("POST", "/auth/session")).toHaveLength(1);
+    expect(called("GET", "/trades")).toHaveLength(0);
+    expect(calls.filter(c => c.method !== "GET").map(c => c.path)).toEqual(["/auth/challenge", "/auth/session"]);
+    const requests = fakeFetch.mock.calls.filter(c => String(c[0]).includes("/v1/orders"));
+    expect(requests.every(c => c[1]?.cache === "no-store" && c[1]?.signal instanceof AbortSignal)).toBe(true);
+  });
+  it("uses an existing read token without signing and renews a refused token once", async () => {
+    const venue = service(); const market = (await venue.markets()).markets[0]; await venue.account(trader).orders();
+    const sign = vi.spyOn(proxy, "sign");
+    await venue.account(trader).waitingTrades(market.id); expect(sign).not.toHaveBeenCalled();
+    const original = routes["GET /orders"]; let refusals = 0;
+    routes["GET /orders"] = c => ++refusals === 1 ? [401, { error: "invalid token", reason: "bad_token" }] : original(c);
+    try {
+      expect((await venue.account(trader).waitingTrades(market.id)).complete).toBe(true);
+      expect(sign).toHaveBeenCalledTimes(1); expect(called("POST", "/auth/session")).toHaveLength(2);
+    } finally { routes["GET /orders"] = original; }
+  });
+  it("does not sign a read challenge that arrives after its deadline", async () => {
+    const venue = service(); const market = (await venue.markets()).markets[0]; const sign = vi.spyOn(proxy, "sign");
+    let finish!: (reply: Response) => void;
+    fakeFetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    vi.useFakeTimers();
+    try {
+      const request = venue.account(trader).waitingTrades(market.id);
+      const rejected = expect(request).rejects.toMatchObject({ reason: "failed" });
+      await vi.advanceTimersByTimeAsync(10_000); await rejected;
+      finish(new Response(JSON.stringify({ challenge: `0x${"07".repeat(32)}`, expires_at_ms: 9e12, chain_genesis_hash: G, venue_id: 0 })));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sign).not.toHaveBeenCalled(); expect(called("GET", "/orders")).toHaveLength(0);
+      expect(called("POST", "/auth/session")).toHaveLength(0);
+    } finally { vi.useRealTimers(); }
+  });
+  it("rejects a session for another wallet before reading its private orders", async () => {
+    const venue = service(); const market = (await venue.markets()).markets[0];
+    state.granted = ss58(proxy.address);
+    await expect(venue.account(trader).waitingTrades(market.id)).rejects.toMatchObject({ reason: "failed" });
+    expect(called("GET", "/orders")).toHaveLength(0);
+  });
   it("reads every page of resting orders through one session its trading key signed", async () => {
     const venue = service();
     const view = await venue.account(trader).orders();
