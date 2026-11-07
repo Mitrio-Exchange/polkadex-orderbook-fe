@@ -318,6 +318,15 @@ happened to the order. See [UX-IMPLEMENTATION-28.md](UX-IMPLEMENTATION-28.md).
 
 ### 3.1 First visit to first trade
 
+Implemented in [increment 30](UX-IMPLEMENTATION-30.md): the old `/swap` link
+opens **Buy coins**, a searchable list of actual buy/spend pairs. Choosing one
+opens that exact market in Simple with a blank Buy form. The normal amount,
+review and confirmation steps follow; selection sends nothing. The user's
+saved Advanced preference stays intact. **Add funds** is a separate link,
+including when coins must come from another network. No combined bridge/swap
+or simulated success is offered. The table below remains the full target
+journey; [FEATURE-COMPLETION.md](FEATURE-COMPLETION.md) tracks its gaps.
+
 | Step | User sees | Behind the scenes |
 |---|---|---|
 | 1 | Home: prices and the Buy card. No wallet needed to look. | Gateway markets and ticker |

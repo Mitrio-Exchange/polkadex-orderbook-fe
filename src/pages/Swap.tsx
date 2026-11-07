@@ -1,109 +1,60 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { RiFlashlightLine, RiArrowDownLine } from "@remixicon/react";
-import { toast } from "sonner";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useMarkets } from "@orderbook/core/hooks";
 
 import { Page, PageTitle } from "./_shared";
-import { Card, Button, Select, Spinner } from "@/ui";
-import { num } from "@/lib/format";
-import { CHAIN } from "@/config/brand";
+import { Button, Card, Input } from "@/ui";
+import { BUY_COINS as T } from "@/copy/buyCoins";
+import { TRADE, WALLET } from "@/lib/routes/wallet";
 
-/**
- * New "Buy / Swap PDEX" onboarding entry point (feedback #4). Sources assets cross-chain
- * via Hyperbridge. Quote is illustrative here - wire to the routing/quote API when ready.
- */
-const SOURCES: Record<string, { label: string; rate: number; chain: string }> = {
-  USDC: { label: "USDC", rate: 2.85, chain: "Ethereum" },
-  USDT: { label: "USDT", rate: 2.85, chain: "Ethereum" },
-  DOT: { label: "DOT", rate: 1.6, chain: "Polkadot" },
-};
-
+/** Keep /swap bookmarks working, but only offer the real orderbook buy path. */
 export function Swap() {
-  const navigate = useNavigate();
-  const [from, setFrom] = useState("USDC");
-  const [amount, setAmount] = useState("100");
-  const [step, setStep] = useState<"form" | "pending" | "done">("form");
-
-  const src = SOURCES[from];
-  const out = useMemo(() => (parseFloat(amount || "0") / src.rate), [amount, src.rate]);
-
-  async function swap() {
-    setStep("pending");
-    await new Promise((r) => setTimeout(r, 1600));
-    setStep("done");
-    toast.success("PDEX added to your account");
-  }
+  const { list, loading, isError } = useMarkets();
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  // This shared catalogue already excludes disabled and blocked markets.
+  // Never guess a market from a ticker, or show choices from a failed read.
+  const rows = list.filter(market =>
+    `${market.baseAsset.ticker} ${market.quoteAsset.ticker} ${market.name}`.toLowerCase().includes(query));
 
   return (
-    <Page className="max-w-md">
-      <PageTitle title="Get PDEX" subtitle="Acquire PDEX cross-chain via Hyperbridge - no CEX required" />
-      <Card className="p-5">
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-accent-2 bg-accent/10 border border-accent/30 rounded-full px-2.5 py-1 mb-4">
-          <RiFlashlightLine className="w-3.5 h-3.5" /> Powered by Hyperbridge
+    <Page className="max-w-lg">
+      <PageTitle title={T.title} subtitle={T.subtitle} />
+      <Card className="p-5 space-y-4">
+        <div className="text-sm text-muted space-y-1">
+          <p>{T.next}</p>
+          <p>{T.confirm}</p>
         </div>
-
-        {step === "form" && (
-          <>
-            <div className="bg-surface-2 border border-border rounded-xl p-4 mb-2">
-              <div className="flex justify-between text-xs text-muted mb-2">
-                <span>You pay</span>
-                <span>{src.chain}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  value={amount}
-                  inputMode="decimal"
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="bg-transparent text-2xl font-bold w-1/2 outline-none mono"
-                />
-                <Select value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto">
-                  {Object.keys(SOURCES).map((k) => (
-                    <option key={k} value={k}>{SOURCES[k].label}</option>
-                  ))}
-                </Select>
-              </div>
+        <div>
+          <label htmlFor="buy-coin-search" className="block text-sm font-semibold mb-2">{T.search}</label>
+          <Input id="buy-coin-search" value={search} placeholder={T.placeholder}
+            onChange={event => setSearch(event.target.value)} />
+        </div>
+        {isError ? <p role="alert" className="text-sm text-down">{T.failed}</p>
+          : loading ? <p role="status" className="text-sm text-muted">{T.loading}</p>
+          : list.length === 0 ? <p role="status" className="text-sm text-muted">{T.empty}</p>
+          : rows.length === 0 ? <div className="space-y-2">
+              <p role="status" className="text-sm text-muted">{T.noMatch}</p>
+              <Button variant="secondary" onClick={() => setSearch("")}>{T.clear}</Button>
             </div>
-            <div className="flex justify-center -my-1">
-              <div className="w-9 h-9 rounded-lg bg-surface border border-border grid place-items-center text-accent-2">
-                <RiArrowDownLine className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="bg-surface-2 border border-border rounded-xl p-4 mt-2 mb-4">
-              <div className="flex justify-between text-xs text-muted mb-2">
-                <span>You receive (est.)</span>
-                <span>1 PDEX ≈ {src.rate} {from}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-2xl font-bold mono">{num(out)}</span>
-                <span className="flex items-center gap-2 font-bold bg-surface border border-border rounded-full px-3 py-1.5 text-sm">
-                  <span className="w-4 h-4 rounded-full bg-accent" /> PDEX
-                </span>
-              </div>
-            </div>
-            <Button full size="lg" onClick={swap} disabled={!amount}>Review swap</Button>
-          </>
-        )}
-
-        {step === "pending" && (
-          <div className="flex flex-col items-center text-center py-8 gap-3">
-            <Spinner />
-            <div className="font-semibold">Bridging &amp; swapping…</div>
-            <p className="text-sm text-muted">Routing via Hyperbridge to {CHAIN.name}</p>
-          </div>
-        )}
-
-        {step === "done" && (
-          <div className="flex flex-col items-center text-center py-6 gap-3">
-            <div className="grid place-items-center w-14 h-14 rounded-full bg-up text-white text-2xl">✓</div>
-            <div className="font-bold text-lg">{num(out)} PDEX in your account</div>
-            <p className="text-sm text-muted">Funds are tradable now.</p>
-            <div className="flex gap-2 w-full mt-1">
-              <Button full variant="secondary" onClick={() => setStep("form")}>Buy more</Button>
-              <Button full onClick={() => navigate("/trading/PDEXUSDT")}>Trade PDEX</Button>
-            </div>
-          </div>
-        )}
+          : <ul className="space-y-2">
+              {rows.map(market => <li key={market.id}>
+                <Link to={TRADE.buy(market.id)}
+                  className="flex flex-wrap items-center justify-between gap-2 min-h-12 p-3 rounded-lg border border-border hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-2">
+                  <span className="font-semibold text-sm">{T.buy(market.baseAsset.ticker)}</span>
+                  <span className="text-sm text-muted">{T.spend(market.quoteAsset.ticker)}</span>
+                </Link>
+              </li>)}
+            </ul>}
       </Card>
+      <div className="mt-4 text-sm text-muted space-y-2">
+        <p>{T.funds}</p>
+        <p>{T.network}</p>
+        <div className="flex flex-wrap gap-4">
+          <Link to={WALLET.deposit} className="text-accent-2 underline py-2">{T.add}</Link>
+          <Link to={TRADE.markets} className="text-accent-2 underline py-2">{T.browse}</Link>
+        </div>
+      </div>
     </Page>
   );
 }
