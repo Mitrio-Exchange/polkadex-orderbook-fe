@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { VenueError } from "@/venue/errors";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
+import { WAITING_TRADES as W } from "@/copy/waitingTrades";
 import type { LocalDeviceProblem } from "@/lib/trade/deviceProblem";
 import { WALLET } from "@/lib/routes/wallet";
 
@@ -49,7 +50,14 @@ const state = vi.hoisted(() => ({
   balanceError: null as unknown,
   refresh: vi.fn(),
   chartFails: false,
+  waitingFails: false,
 }));
+vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () => {
+  if (state.waitingFails) throw new Error("Waiting list failed");
+  return { state: "ready", refresh: vi.fn(), query: { isFetching: false, data: {
+    checkedAt: Date.now(), complete: true, rows: [{ id: 17, side: "buy", price: "0.8", remaining: "2", held: "1.6" }],
+  } } };
+} }));
 
 vi.mock("./RecentPrices", () => ({ RecentPrices: ({ marketId, base, quote }: { marketId: string; base: string; quote: string }) => {
   if (state.chartFails) throw new Error("Price panel failed");
@@ -88,9 +96,33 @@ beforeEach(() => {
   state.mutateAsync = vi.fn();
   state.issue = null; state.balanceError = null; state.refresh = vi.fn();
   state.chartFails = false;
+  state.waitingFails = false;
 });
 
 describe("buying with the Simple view", () => {
+  it("shows waiting trades without losing the draft and pauses their reader during review", async () => {
+    open(); await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: W.show }));
+    expect(screen.getByRole("group", { name: W.trade("17") })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: W.trade("17") })).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.back }));
+    expect(screen.getByRole("textbox")).toHaveValue("30");
+    expect(screen.getByRole("group", { name: W.trade("17") })).toBeInTheDocument();
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+  it("contains waiting-list render errors without taking away the trade controls", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      state.waitingFails = true; open();
+      await userEvent.click(screen.getByRole("button", { name: W.show }));
+      expect(screen.getByRole("alert")).toHaveTextContent("Waiting trades could not load.");
+      await userEvent.type(screen.getByRole("textbox"), "30");
+      await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    } finally { log.mockRestore(); }
+  });
   it("shows the selected pair's price panel", () => {
     open(); expect(screen.getByTestId("price-panel")).toHaveTextContent("PDEX/USDT");
   });

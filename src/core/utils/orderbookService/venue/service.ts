@@ -51,6 +51,8 @@ import { readOrderReadiness, assertOrderEntry } from "./orderReadiness";
 import { orderReadinessFresh } from "@/lib/trade/orderReadiness";
 import { readResultBalances } from "./resultBalances";
 import { readRecentPrices } from "./recentPrices";
+import { readWaitingTrades } from "./waitingTrades";
+import { WaitingTradesError } from "@/lib/trade/waitingTrades";
 import { ResultBalanceError } from "@/lib/trade/resultBalances";
 import { sendRemoval } from "./removalSubmission";
 import { quoteRemovalFee } from "./removalFee";
@@ -428,6 +430,32 @@ export const createVenueService = (deps: {
     orders: async (): Promise<AccountOrdersView> => {
       const [c, page, fills] = await Promise.all([markets(), ordersOf(t), fillsOf(t)]);
       return viewOf(c, page, fills, t);
+    },
+    waitingTrades: async (marketId: string, signal?: AbortSignal) => {
+      signal?.throwIfAborted();
+      const terms = loaded?.lookup.get(marketId)?.terms;
+      if (!terms) throw new WaitingTradesError("failed");
+      let token: string | null = null; let renewed = false;
+      return readWaitingTrades({ main: t.mainAddress, terms, read: async (offset, limit, stop) => {
+        const renew = async () => {
+          // An isolated read session keeps cancellation from affecting another
+          // form's auth request. Its challenge is checked before any signature.
+          const grant = await openSession(rest, binding, keyOf(t, unlockToReadMessage()), stop);
+          stop.throwIfAborted();
+          if (!sameAccount(grant.main, t.mainAddress)) throw new WaitingTradesError("failed");
+          renewed = true; token = grant.token;
+        };
+        stop.throwIfAborted();
+        token ??= sessionOf(t).cachedToken();
+        if (!token) await renew();
+        try { return await rest.orders(token!, { offset, limit }, stop); }
+        catch (error) {
+          stop.throwIfAborted();
+          if (renewed || !(error instanceof VenueError) || !["bad_token", "missing_token"].includes(error.kind)) throw error;
+          await renew();
+          return rest.orders(token!, { offset, limit }, stop);
+        }
+      } }, signal);
     },
     // api.md §9: the account's recent fills, newest first.
     trades: async (): Promise<Trade[]> => {

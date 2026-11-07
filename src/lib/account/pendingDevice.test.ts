@@ -30,4 +30,25 @@ describe("resuming an uncertain device setup", () => {
     localStorage.setItem(localStorage.key(0)!, "broken");
     expect(() => store.read()).toThrow();
   });
+
+  it("preserves the exact public transaction identity without saving extra fields", () => {
+    const store = storeFor("chain-a", 1, main);
+    const transaction = { hash: `0x${"ab".repeat(32)}`, callHex: "0x0102", step: "add" as const, beforeBlock: "1000" };
+    store.write({ version: 2, proxy, approval, transaction: { ...transaction, ignored: "not persisted" } } as never);
+    expect(store.read()).toMatchObject({ version: 2, transaction });
+    expect(localStorage.getItem(localStorage.key(0)!)!).not.toContain("ignored");
+  });
+
+  it.each([null, {}, { hash: "bad" }, { hash: `0x${"ab".repeat(32)}`, callHex: "0x0102", step: "add", beforeBlock: "1", history: {} }])(
+    "refuses a corrupt transaction instead of downgrading it to an unsent attempt", (transaction) => {
+      const store = storeFor("chain-a", 1, main);
+      store.write({ version: 2, proxy, approval });
+      localStorage.setItem(localStorage.key(0)!, JSON.stringify({ version: 2, proxy, approval, transaction }));
+      expect(() => store.read()).toThrow();
+    });
+
+  it("refuses silently dropped writes before a caller can send", () => {
+    const storage = { ...localStorage, setItem: () => {} } as Storage;
+    expect(() => pendingDeviceStore("chain-a", 1, main, storage).write({ proxy, approval })).toThrow();
+  });
 });

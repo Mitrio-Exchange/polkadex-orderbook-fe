@@ -21,8 +21,12 @@ import { PRICE_DRAFT } from "./priceDraft";
 import { PRICED_ORDER } from "./pricedOrder";
 import { DEVICE_TRADE } from "./deviceTrade";
 import { RECENT_PRICES } from "./recentPrices";
+import { WAITING_TRADES } from "./waitingTrades";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  it.each(allStrings(WAITING_TRADES).map(s => [s]))("waiting trades: %s", text => {
+    expect(copyProblems(text)).toEqual([]);
+  });
   it.each(allStrings(RECENT_PRICES).map(s => [s]))("recent prices: %s", text => {
     expect(copyProblems(text)).toEqual([]);
   });

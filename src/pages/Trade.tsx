@@ -103,7 +103,7 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
           */}
           {mode === "simple" ? (
             <fieldset disabled={!!handoff} className="contents">
-              <SimpleTrade market={market} onAdvanced={() => switchView("pro")} draft={simple} setDraft={setSimple} onBusyChange={setBusy}
+              <SimpleTrade market={market} onAdvanced={() => switchView("pro")} draft={simple} setDraft={setSimple} onBusyChange={setBusy} pauseReads={!!handoff}
                 onSetPrice={() => { if (!busy) setHandoff({ ...simple }); }} />
             </fieldset>
           ) : (

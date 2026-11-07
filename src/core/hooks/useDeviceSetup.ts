@@ -5,6 +5,7 @@ import { pendingDeviceStore } from "@/lib/account/pendingDevice";
 import type { DeviceRequest } from "../utils/orderbookService/venue/deviceRegistration";
 
 export const estimateDeviceSetup = (request: DeviceRequest) => venueService().deviceSetup.estimate(request);
+export const refreshDeviceSetupFacts = (main: string) => venueService().deviceSetup.info(main);
 
 export const deviceSetupStore = (main: string) => {
   if (!venueConfig.ok) throw new Error("Check the network settings before setting up this device.");

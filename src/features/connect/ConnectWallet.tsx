@@ -5,8 +5,8 @@ import { useConnectWalletProvider } from "@orderbook/core/providers/user/connect
 import { listExtensions } from "@/lib/connect/extensionList";
 import { venueConfig, venueNative } from "@/config/venue";
 import { getAddressFromMnemonic } from "@orderbook/core/helpers";
-import { estimateDeviceSetup, useDeviceSetup } from "@orderbook/core/hooks/useDeviceSetup";
-import type { DeviceApproval } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
+import { estimateDeviceSetup, refreshDeviceSetupFacts, useDeviceSetup } from "@orderbook/core/hooks/useDeviceSetup";
+import type { DeviceApproval, DeviceSetupFacts } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
 import { DeviceSetup } from "./DeviceSetup";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
@@ -52,6 +52,7 @@ function SetupStep({ main, proxy, onBack, onConfirm }: {
   onConfirm: (approval: DeviceApproval, resumeProxy?: string) => Promise<void>;
 }) {
   const setup = useDeviceSetup(main);
+  const [freshFacts, setFreshFacts] = useState<DeviceSetupFacts>();
   if (setup.isError || !venueNative) return <div className="flex flex-col gap-3">
     <p role="alert">{T.loadFailed}</p>
     <Button onClick={() => setup.refetch()}>{T.retry}</Button>
@@ -62,11 +63,17 @@ function SetupStep({ main, proxy, onBack, onConfirm }: {
   if (pending && !markets.some((m) => m.id.replace("-", "_") === pending.approval.scope.markets[0])) {
     return <div><p role="alert">{T.pendingPair}</p><Button variant="secondary" onClick={onBack}>{T.back}</Button></div>;
   }
-  return <DeviceSetup markets={markets} facts={facts} native={venueNative}
+  return <DeviceSetup markets={markets} facts={freshFacts ?? facts} native={venueNative}
     sponsorEnabled={venueConfig.ok && venueConfig.config.sponsoredRegistration === true}
     resume={pending?.approval} onBack={onBack}
-    onEstimate={(approval) => estimateDeviceSetup({ main, proxy, scope: approval.scope })}
-    onConfirm={(approval) => onConfirm(approval, pending?.proxy)} />;
+    onEstimate={async (approval) => {
+      const [nextFacts, fee] = await Promise.all([
+        refreshDeviceSetupFacts(main), estimateDeviceSetup({ main, proxy, scope: approval.scope }),
+      ]);
+      setFreshFacts(nextFacts);
+      return fee;
+    }}
+    onConfirm={(approval) => onConfirm(approval, approval.checkOnly ? pending?.proxy : undefined)} />;
 }
 
 function ConnectFlow({ onClose }: { onClose: () => void }) {

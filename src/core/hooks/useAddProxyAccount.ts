@@ -21,6 +21,11 @@ import { walletKey } from "@/venue/signer";
 import { VenueError } from "@/venue/errors";
 import { pairOrUndefined } from "../helpers/keyringPair";
 import { deviceSetupStore } from "./useDeviceSetup";
+import { sendSetupTransaction } from "../utils/orderbookService/venue/setupReceipt";
+import { SetupRetry } from "@/lib/account/setupOutcome";
+import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { venueConfig } from "@/config/venue";
+import { sameAccount } from "@/venue/codec";
 
 import { handleTransaction } from "./../helpers/signAndSendExtrinsic";
 import { refreshAccounts } from "./venueQueries";
@@ -82,32 +87,71 @@ export function useAddProxyAccount({
       };
 
       if (resumeProxy && !deviceApproval?.checkOnly) throw new Error("A saved setup can only be checked.");
-      const proxy = resumeProxy ?? getAddressFromMnemonic(mnemonic);
+      const pendingStore = deviceApproval ? deviceSetupStore(selectedWallet.address) : null;
+      const proxy = (deviceApproval?.checkOnly ? pendingStore?.read()?.proxy : undefined) ?? resumeProxy ?? getAddressFromMnemonic(mnemonic);
       let pair = pairOrUndefined(wallet, proxy);
       if (deviceApproval) {
+        const saved = pendingStore!;
         if (!pair) {
-          if (resumeProxy) throw new VenueError({ kind: "locked", message: "Restore this device's key before checking setup." });
+          if (resumeProxy || deviceApproval.checkOnly) throw new VenueError({ kind: "locked", message: "Restore this device's key before checking setup." });
           pair = wallet.addFromMnemonic(mnemonic, name, password).pair;
         }
-        const saved = deviceSetupStore(selectedWallet.address);
-        // If local storage is blocked, stop before any request is sent.
-        saved.write({ proxy, approval: deviceApproval });
-        const key = walletKey(selectedWallet.address, selectedWallet.signer);
-        try {
-          await venue.deviceSetup.register({ main: selectedWallet.address, proxy, scope: deviceApproval.scope }, {
-            main: { ...key, sign: async (message) => {
-              try { return await key.sign(message); }
-              catch { throw new VenueError({ kind: "invalid", reason: "wallet_declined", message: "The wallet did not confirm setup." }); }
-            } },
-            mode: deviceApproval.mode, checkOnly: deviceApproval.checkOnly, send,
-          });
-        } catch (error) {
-          // A known refusal before acceptance permits a fresh review. Uncertain writes stay saved.
-          if (!deviceApproval.checkOnly && error instanceof VenueError &&
-            ["bad_request", "bad_signature", "expired", "expiry_too_far", "below_sponsor_minimum", "too_many_keys", "rate_limited", "sponsor_unavailable", "wallet_declined", "not_found", "config", "invalid"].includes(error.reason ?? error.kind)) saved.clear();
-          throw error;
-        }
-        saved.clear();
+        await saved.lock(async () => {
+          const previous = saved.read();
+          if (previous) {
+            if (deviceApproval.checkOnly && previous.proxy !== proxy && !sameAccount(previous.proxy, proxy)) {
+              throw new VenueError({ kind: "network", reason: "setup_pending", message: T.pending });
+            }
+            // Version 2 direct setup saves the signed hash before any send. Under
+            // this same tab lock, no hash proves this local attempt never left.
+            // Older records and sponsor requests do not provide that guarantee.
+            const result = previous.version === 2 && previous.approval.mode === "direct" && !previous.transaction
+              ? { state: "retry" as const, reason: "setup_not_sent" as const, transaction: undefined }
+              : await venue.deviceSetup.check({ main: selectedWallet.address, proxy: previous.proxy, scope: previous.approval.scope }, previous.transaction);
+            if (result.transaction) saved.write({ ...previous, transaction: result.transaction });
+            if (deviceApproval.checkOnly) {
+              if (result.state === "ready") { saved.clear(); return; }
+              if (result.state === "retry") throw new SetupRetry(result.reason!);
+            }
+            // A fresh review may replace only a transaction whose outcome was verified now.
+            if (result.state !== "retry" || deviceApproval.checkOnly) {
+              throw new VenueError({ kind: "network", reason: "setup_pending", message: T.pending });
+            }
+          } else if (deviceApproval.checkOnly) {
+            throw new VenueError({ kind: "network", reason: "setup_pending", message: T.pending });
+          }
+          // If local storage is blocked, stop before any request is sent.
+          saved.write({ version: 2, proxy, approval: deviceApproval });
+          const key = walletKey(selectedWallet.address, selectedWallet.signer);
+          try {
+            await venue.deviceSetup.register({ main: selectedWallet.address, proxy, scope: deviceApproval.scope }, {
+              main: { ...key, sign: async (message) => {
+                try { return await key.sign(message); }
+                catch { throw new VenueError({ kind: "invalid", reason: "wallet_declined", message: "The wallet did not confirm setup." }); }
+              } },
+              mode: deviceApproval.mode, send: async (call, beforeBlock) => {
+                const signed = await call.signAsync(selectedWallet.address, { signer: selectedWallet.signer })
+                  .catch(() => { throw new VenueError({ kind: "invalid", reason: "wallet_declined", message: T.errors.wallet_declined }); });
+                saved.write({ version: 2, proxy, approval: deviceApproval, transaction: {
+                  hash: signed.hash.toHex(), beforeBlock: String(beforeBlock), callHex: signed.method.toHex(),
+                  step: call.method.method === "register" ? "register" : "add",
+                } });
+                // No network submission until the signed identity is safely saved.
+                addToTxQueue(signed);
+                if (!venueConfig.ok) throw new VenueError({ kind: "config", message: T.errors.config });
+                await sendSetupTransaction(signed, venueConfig.config.pallet);
+              },
+            });
+          } catch (error) {
+            // A known refusal before acceptance permits a fresh review. Uncertain writes stay saved.
+            if (!saved.read()?.transaction && error instanceof VenueError &&
+              ["bad_request", "bad_signature", "expired", "expiry_too_far", "below_sponsor_minimum", "too_many_keys", "rate_limited", "sponsor_unavailable", "wallet_declined", "not_found", "config", "invalid"].includes(error.reason ?? error.kind)) saved.clear();
+            // A named error after submission is still uncertain unless finalization proved failure.
+            else if (!(error instanceof SetupRetry)) throw new VenueError({ kind: "network", reason: "setup_pending", message: T.pending });
+            throw error;
+          }
+          saved.clear();
+        });
       } else {
         const add = await venue.calls.addProxy(proxy);
         if (await venue.registered(selectedWallet.address)) await send(add);

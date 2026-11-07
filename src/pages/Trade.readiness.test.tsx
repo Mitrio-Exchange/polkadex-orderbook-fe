@@ -39,6 +39,7 @@ vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({
 vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
 vi.mock("@/components/trading/PriceChart", () => ({ PriceChart: () => null }));
 vi.mock("@/features/simpleTrade/RecentPrices", () => ({ RecentPrices: () => null }));
+vi.mock("@/features/simpleTrade/WaitingTrades", () => ({ WaitingTrades: () => null }));
 vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => null }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }) }));
 let client: QueryClient;

@@ -53,7 +53,7 @@ const venue = {
   depositRecovery: vi.fn(() => ({ start: async (prepare: () => Promise<{ send: () => Promise<unknown> }>) => (await prepare()).send() })),
   depositAnchor: vi.fn(async () => ({ beforeBlock: "1000", beforeHash: `0x${"33".repeat(32)}` })),
   deviceRemoval: vi.fn(() => ({ start: vi.fn(async (proxy: string) => ({ state: "confirmed", main: profile.selectedAddresses.mainAddress, proxy })) })),
-  deviceSetup: { register: vi.fn(async () => undefined) },
+  deviceSetup: { register: vi.fn(async () => undefined), check: vi.fn(async () => ({ state: "ready" })) },
   markets: vi.fn(async () => ({ markets: [], assets: [VQ], lookup: new Map() })),
   registered: vi.fn(async () => registered),
   forget: vi.fn(),
@@ -79,7 +79,7 @@ const wallet = {
   remove: vi.fn(),
   getPair: vi.fn(() => undefined as unknown),
 };
-const deviceState = { write: vi.fn(), clear: vi.fn() };
+const deviceState = { write: vi.fn(), clear: vi.fn(), read: vi.fn(), lock: async <R,>(action: () => Promise<R>) => action() };
 vi.mock("./useDeviceSetup", () => ({ deviceSetupStore: () => deviceState }));
 const profile = {
   selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" },
@@ -124,6 +124,7 @@ beforeEach(() => {
   registered = false;
   vi.mocked(readLocalDepositLimit).mockReset().mockResolvedValue({ balance: 10n ** 30n, minimum: 1n, max: 10n ** 30n - 1n, blocked: null });
   wallet.getPair.mockReturnValue(undefined);
+  deviceState.read.mockReset().mockReturnValue(null);
   profile.selectedAddresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(QUERY_KEYS.tradingBalances("5Main"), []);
@@ -269,7 +270,7 @@ describe("trading accounts on the settlement pallet", () => {
     const scope = { markets: ["native_local:7"], max_order_notional: "100", daily_notional: "500", expires_at: 9000 };
     venue.deviceSetup.register.mockImplementationOnce(async () => {
       expect(wallet.addFromMnemonic).toHaveBeenCalled();
-      expect(deviceState.write).toHaveBeenCalledWith({ proxy: "5NewKey", approval: { mode: "sponsored", scope } });
+      expect(deviceState.write).toHaveBeenCalledWith({ version: 2, proxy: "5NewKey", approval: { mode: "sponsored", scope } });
       expect(profile.onUserSelectTradingAddress).not.toHaveBeenCalled();
       throw new VenueError({ kind: "network", reason: "setup_pending", message: "waiting" });
     });
@@ -283,10 +284,12 @@ describe("trading accounts on the settlement pallet", () => {
     expect(venue.calls.addProxy).not.toHaveBeenCalled();
 
     wallet.getPair.mockReturnValue({ address: "5NewKey" });
+    deviceState.read.mockReturnValue({ version: 2, proxy: "5NewKey", approval: { mode: "sponsored", scope } });
     wallet.addFromMnemonic.mockClear();
     await act(() => result.current.mutateAsync({ mnemonic: "", resumeProxy: "5NewKey", name: "device", selectedWallet: funding as never,
       deviceApproval: { mode: "sponsored", scope, checkOnly: true } }));
-    expect(venue.deviceSetup.register).toHaveBeenLastCalledWith({ main: "5Main", proxy: "5NewKey", scope }, expect.objectContaining({ checkOnly: true }));
+    expect(venue.deviceSetup.check).toHaveBeenLastCalledWith({ main: "5Main", proxy: "5NewKey", scope }, undefined);
+    expect(venue.deviceSetup.register).toHaveBeenCalledTimes(1);
     expect(wallet.addFromMnemonic).not.toHaveBeenCalled();
     expect(profile.onUserSelectTradingAddress).toHaveBeenCalledWith({ tradeAddress: "5NewKey", isNew: true });
     expect(deviceState.clear).toHaveBeenCalledOnce();
