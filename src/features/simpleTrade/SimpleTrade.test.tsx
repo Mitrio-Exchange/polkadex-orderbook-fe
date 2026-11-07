@@ -48,7 +48,13 @@ const state = vi.hoisted(() => ({
   issue: null as LocalDeviceProblem | null,
   balanceError: null as unknown,
   refresh: vi.fn(),
+  chartFails: false,
 }));
+
+vi.mock("./RecentPrices", () => ({ RecentPrices: ({ marketId, base, quote }: { marketId: string; base: string; quote: string }) => {
+  if (state.chartFails) throw new Error("Price panel failed");
+  return <div data-testid="price-panel">{marketId} {base}/{quote}</div>;
+} }));
 
 vi.mock("@orderbook/core/hooks", () => ({
   useFunds: () => ({ balances: state.balances, tradingBalanceState: state.balanceError ? "failed" : "ready",
@@ -81,9 +87,24 @@ beforeEach(() => {
   state.balances = usdt(120);
   state.mutateAsync = vi.fn();
   state.issue = null; state.balanceError = null; state.refresh = vi.fn();
+  state.chartFails = false;
 });
 
 describe("buying with the Simple view", () => {
+  it("shows the selected pair's price panel", () => {
+    open(); expect(screen.getByTestId("price-panel")).toHaveTextContent("PDEX/USDT");
+  });
+  it("keeps the trade draft and controls usable when the price panel crashes", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      state.chartFails = true; open();
+      expect(screen.getByRole("alert")).toHaveTextContent("Recent prices could not load.");
+      await userEvent.type(screen.getByRole("textbox"), "30");
+      await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(state.mutateAsync).not.toHaveBeenCalled();
+    } finally { log.mockRestore(); }
+  });
   it("keeps the known trade result and Done when its balance read fails", async () => {
     state.mutateAsync.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all",
       balanceTarget: { mainAddress: "wallet", tradeAddress: "key", marketId: "native-local:7", orderId: 9 } });

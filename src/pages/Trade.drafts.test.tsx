@@ -54,6 +54,7 @@ vi.mock("@/lib/account/useSigningGate", async () => {
 vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: ({ open, onClose, onUnlocked }: any) => open ?
   <div><button onClick={onClose}>Cancel unlock</button><button onClick={onUnlocked}>Unlock test key</button></div> : null }));
 vi.mock("@/components/trading/PriceChart", () => ({ PriceChart: () => null }));
+vi.mock("@/features/simpleTrade/RecentPrices", () => ({ RecentPrices: () => null }));
 vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => null }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }) }));
 

@@ -16,6 +16,7 @@ import { fundingState } from "@/lib/wallet/fundingDraft";
 import { textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
 import { useState } from "react";
 import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
+vi.mock("@/features/simpleTrade/RecentPrices", () => ({ RecentPrices: () => null }));
 import type { SimpleDraft } from "@/lib/trade/draft";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 

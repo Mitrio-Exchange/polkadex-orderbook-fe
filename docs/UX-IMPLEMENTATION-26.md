@@ -210,6 +210,8 @@ checkout. Existing backend documentation edits were left untouched.
    isolation; a new host must not silently import a key or change permissions.
 5. Ask beginners to choose the right next action for each device problem.
    Readability tests do not establish usability parity with a centralized exchange.
-6. Continue chart coverage, live waiting-trade management in Simple, and the
+6. Increment 27 adds a bounded recent-price chart with coverage labels; see
+   [UX-IMPLEMENTATION-27.md](UX-IMPLEMENTATION-27.md). Continue longer-history
+   coverage, live waiting-trade management in Simple, and the
    documented funding/recovery work. Exact rolling-cap usage and reset timing
    need authoritative backend evidence before the UI can display them.

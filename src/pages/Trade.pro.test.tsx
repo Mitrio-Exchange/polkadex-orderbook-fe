@@ -51,6 +51,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useCancelAllOrders: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/components/trading/PriceChart", () => ({ PriceChart: () => null }));
+vi.mock("@/features/simpleTrade/RecentPrices", () => ({ RecentPrices: () => null }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { getPair: () => undefined } }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" } }),

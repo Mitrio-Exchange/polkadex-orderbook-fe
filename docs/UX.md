@@ -56,10 +56,14 @@ A `?view=advanced` override remains planned.
 
 ### 2.1 Simple: the screen
 
-From top to bottom, on one screen with no scrolling at 390x844:
+From top to bottom. A single screen without scrolling at 390x844 remains the
+layout target; the recent-price addition still needs real-browser qualification.
 
-1. Coin name and icon, price, change today ("+2.4% today"), a small line chart
-   with 1D / 1W / 1M / 1Y chips.
+1. Coin name and price, followed by a small recent-price trace. Increment 27
+   reads up to 500 public trades from the configured node. Steps represent trade
+   order, not time gaps. Show approximate sample highs/lows and the reported UTC
+   date range, with an always-visible warning that older trades may be missing.
+   **About these prices** gives source limits, check time and a text table.
 2. **Buy** and **Sell** tabs. Buy is selected by default.
 3. The amount card:
    - Buy: "You pay" with the quote coin (USDT), a big number field.
@@ -70,9 +74,12 @@ From top to bottom, on one screen with no scrolling at 390x844:
      receives: a buyer pays the fee in PDEX, a seller in USDT.
 4. One line: "Fee about 0.03 PDEX, taken from what you get". One line: "Price
    guard: we stop if the price moves more than 1%." (tap for one sentence more).
-5. The chart says how far back it reaches ("Since 14:05") until the indexer
-   provides longer history; the 1W, 1M and 1Y chips appear only when there is
-   data for them. "Today" changes are shown only when the data covers 24 hours.
+5. Loading, failed and empty reads have separate states. **Check prices** retries
+   a read. Keep a prior nonempty sample with an old-data notice after failure or
+   expiry; a stale empty response becomes a read failure. A chart error leaves
+   trading controls usable. Add 1D / 1W / 1M / 1Y only when complete coverage
+   for each offered interval is established. "Today" changes need complete
+   24-hour data. See [UX-IMPLEMENTATION-27.md](UX-IMPLEMENTATION-27.md).
 6. The main button, full width, saying the action and the coin:
    **Buy PDEX** (green) or **Sell PDEX** (red).
 7. A small link: **Set my price** opens a draft review at a price you choose.
