@@ -4,10 +4,13 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WaitingTrades } from "./WaitingTrades";
 import { WAITING_TRADES as T } from "@/copy/waitingTrades";
+import { STOP_TRADE as C } from "@/copy/stopTrade";
 import { WaitingTradesError, type WaitingTrades as Snapshot } from "@/lib/trade/waitingTrades";
+import { VenueError } from "@/venue/errors";
+import { STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
 
 const mock = vi.hoisted(() => ({
-  read: vi.fn(), connect: vi.fn(), gate: vi.fn(),
+  read: vi.fn(), connect: vi.fn(), gate: vi.fn(), cancel: vi.fn(),
   trader: { mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined },
   issue: null as null | "connect" | "missingKey" | "chooseKey",
   pending: null as null | (() => Promise<void>), defer: false,
@@ -15,7 +18,9 @@ const mock = vi.hoisted(() => ({
 const config = vi.hoisted(() => ({ gatewayUrl: "https://node-a.test", genesisHash: "0xchain", venueId: 0 }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config } }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => mock.trader }));
-vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ account: (owner: unknown) => ({ waitingTrades: (...args: unknown[]) => mock.read(owner, ...args) }) }) }));
+vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ account: (owner: unknown) => ({
+  waitingTrades: (...args: unknown[]) => mock.read(owner, ...args), cancel: (...args: unknown[]) => mock.cancel(owner, ...args),
+}) }) }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: mock.connect }) }));
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ issue: mock.issue, unlockFor: null, onDismiss: vi.fn(),
   run: async (fn: () => Promise<void>) => { mock.gate(); if (mock.defer) mock.pending = fn; else await fn(); },
@@ -31,7 +36,7 @@ const tree = (marketId = "native-local:7", disabled = false) => <QueryClientProv
 </MemoryRouter></QueryClientProvider>;
 const mount = () => { const view = render(tree()); fireEvent.click(screen.getByRole("button", { name: T.show })); return view; };
 beforeEach(() => {
-  client = new QueryClient(); mock.read.mockReset(); mock.gate.mockReset(); mock.connect.mockReset();
+  client = new QueryClient(); mock.read.mockReset(); mock.gate.mockReset(); mock.connect.mockReset(); mock.cancel.mockReset();
   mock.issue = null; mock.pending = null; mock.defer = false;
   config.gatewayUrl = "https://node-a.test";
   mock.trader = { mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined };
@@ -39,6 +44,135 @@ beforeEach(() => {
 afterEach(() => { client.clear(); vi.useRealTimers(); focusManager.setFocused(undefined); onlineManager.setOnline(true); });
 
 describe("waiting trades inside Simple", () => {
+  const reviewStop = async () => {
+    const row = await screen.findByRole("group", { name: T.trade("13") });
+    fireEvent.click(within(row).getByRole("button", { name: C.stop }));
+    return within(screen.getByRole("dialog", { name: C.title }));
+  };
+  it("returns from a stop review without signing and keeps the list available", async () => {
+    mock.read.mockResolvedValue(sample()); mount(); const review = await reviewStop();
+    expect(screen.getByRole("button", { name: T.hide })).toBeDisabled();
+    fireEvent.click(review.getByRole("button", { name: C.back }));
+    expect(screen.queryByRole("dialog", { name: C.title })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: T.hide })).toBeEnabled();
+    expect(mock.gate).not.toHaveBeenCalled(); expect(mock.cancel).not.toHaveBeenCalled();
+  });
+  it.each(["no_such_order", "rate_limited", "venue_stopped", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign(); control.beforeSend(); throw new VenueError({ kind, message: "raw backend words" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const text = kind === "no_such_order" ? C.missing : ["network", "malformed"].includes(kind) ? C.unknown : C.refused;
+    expect(await screen.findByText(text)).toBeVisible();
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(C.stopped)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: C.confirm })).not.toBeInTheDocument();
+  });
+  it("does not accept a logged reply about another order as a successful stop", async () => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign(); control.beforeSend();
+      return { seq: 32, logged: true, rejected: null, outcome: [{ closed: 14, reason: "Cancelled" }] };
+    });
+    mount(); const review = await reviewStop(); fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    expect(await screen.findByText(C.unknown)).toBeVisible();
+    expect(screen.queryByText(C.stopped)).not.toBeInTheDocument();
+  });
+  it.each(["wallet", "key", "market", "node", "missingKey"])("discards a held stop after a %s change", async changed => {
+    mock.read.mockResolvedValue(sample()); const view = mount(); const review = await reviewStop();
+    mock.defer = true; fireEvent.click(review.getByRole("button", { name: C.confirm })); const held = mock.pending!;
+    expect(mock.cancel).not.toHaveBeenCalled();
+    if (changed === "wallet") mock.trader = { ...mock.trader, mainAddress: "wallet-b" };
+    if (changed === "key") mock.trader = { ...mock.trader, tradeAddress: "key-b" };
+    if (changed === "node") config.gatewayUrl = "https://node-b.test";
+    if (changed === "missingKey") mock.issue = "missingKey";
+    view.rerender(tree(changed === "market" ? "native-local:8" : "native-local:7"));
+    await act(async () => held());
+    expect(mock.cancel).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: C.title })).not.toBeInTheDocument();
+  });
+  it("rechecks a held stop after a read shows the row gone, without claiming cancellation", async () => {
+    mock.read.mockResolvedValue(sample()); mount(); const review = await reviewStop();
+    mock.defer = true; fireEvent.click(review.getByRole("button", { name: C.confirm })); const held = mock.pending!;
+    await act(async () => { client.setQueriesData({ queryKey: ["venue", "waitingTrades"] }, { ...sample(), rows: [] }); });
+    expect(await review.findByText(C.changed)).toBeVisible();
+    await act(async () => held());
+    expect(await screen.findByText(C.unsent)).toBeVisible(); expect(mock.cancel).not.toHaveBeenCalled();
+    expect(screen.queryByText(C.stopped)).not.toBeInTheDocument();
+  });
+  it.each([false, true])("bounds a stuck stop with sent=%s, without late sends or result changes", async sent => {
+    vi.useFakeTimers(); focusManager.setFocused(false); mock.read.mockResolvedValue(sample());
+    let release!: () => void;
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign(); if (sent) control.beforeSend();
+      await new Promise<void>(resolve => { release = resolve; });
+      if (!sent) control.beforeSend();
+      return { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] };
+    });
+    mount(); await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    fireEvent.click(within(screen.getByRole("group", { name: T.trade("13") })).getByRole("button", { name: C.stop }));
+    const confirm = screen.getByRole("button", { name: C.confirm });
+    fireEvent.click(confirm); fireEvent.click(confirm);
+    expect(screen.getByText(C.sending)).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(STOP_TRADE_TIMEOUT_MS); });
+    expect(screen.getByText(sent ? C.unknown : C.unsent)).toBeVisible();
+    const signal = mock.cancel.mock.calls[0][2].signal;
+    expect(signal.aborted).toBe(true); expect(mock.cancel).toHaveBeenCalledTimes(1);
+    await act(async () => release());
+    expect(screen.queryByText(C.stopped)).not.toBeInTheDocument();
+    expect(screen.getByText(sent ? C.unknown : C.unsent)).toBeVisible();
+  });
+  it.each([false, true])("checks whether the page is still present before a delayed send, unmount=%s", async leave => {
+    mock.read.mockResolvedValue(sample());
+    let release!: () => void; const broadcast = vi.fn();
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      await new Promise<void>(resolve => { release = resolve; });
+      control.beforeSign(); control.beforeSend(); broadcast();
+      return { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] };
+    });
+    const view = mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    expect(screen.getByText(C.sending)).toBeVisible();
+    const signal = mock.cancel.mock.calls[0][2].signal;
+    if (leave) view.unmount();
+    await act(async () => release());
+    expect(broadcast).toHaveBeenCalledTimes(leave ? 0 : 1);
+    expect(signal.aborted).toBe(leave);
+    if (!leave) expect(await screen.findByText(C.stopped)).toBeVisible();
+  });
+  it("reviews the exact waiting trade, then reports only its confirmed cancellation", async () => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign(); control.beforeSend();
+      return { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] };
+    });
+    mount();
+    const row = await screen.findByRole("group", { name: T.trade("13") });
+    fireEvent.click(within(row).getByRole("button", { name: C.stop }));
+    const review = within(screen.getByRole("dialog", { name: C.title }));
+    expect(review.getByText("0.002 PDEX")).toBeVisible();
+    expect(review.getByText("0.003 USDT")).toBeVisible();
+    expect(review.getByText("1.5 USDT")).toBeVisible();
+    expect(review.getByText(C.race)).toBeVisible();
+    expect(mock.cancel).not.toHaveBeenCalled(); expect(mock.gate).not.toHaveBeenCalled();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    expect(await screen.findByText(C.stopped)).toBeVisible();
+    expect(review.queryByText("0.002 PDEX")).not.toBeInTheDocument();
+    expect(review.queryByText("0.003 USDT")).not.toBeInTheDocument();
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+    expect(mock.cancel.mock.calls[0].slice(0, 2)).toEqual([mock.trader, "13"]);
+    expect(screen.getByText(C.balance)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: C.done }));
+    // A node still serving sequence 30 cannot undo the cancellation at 32.
+    expect(await screen.findByText(T.stale)).toBeVisible();
+    expect(screen.queryByRole("group", { name: T.trade("13") })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("group", { name: T.title })).toHaveFocus());
+    mock.read.mockResolvedValue({ ...sample(), seq: 32, rows: [] });
+    fireEvent.click(screen.getByRole("button", { name: T.refresh }));
+    expect(await screen.findByText(T.empty)).toBeVisible();
+  });
   it("reads only after opening, shows exact remaining/held coins and the existing cancel route", async () => {
     mock.read.mockResolvedValue(sample()); render(tree()); expect(mock.read).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: T.show }));
@@ -164,8 +298,9 @@ describe("waiting trades inside Simple", () => {
     await screen.findByText(T.failed);
     mock.read.mockResolvedValue({ ...sample(), rows: Array.from({ length: 12 }, (_, i) => ({ ...sample().rows[0], id: 12 - i })) });
     fireEvent.click(screen.getByRole("button", { name: T.refresh })); await screen.findByRole("group", { name: T.trade("12") });
-    expect(screen.getAllByRole("group")).toHaveLength(10); expect(screen.queryByRole("group", { name: T.trade("1") })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: T.more })); expect(screen.getAllByRole("group")).toHaveLength(12);
+    const rows = () => within(screen.getByRole("group", { name: T.title })).getAllByRole("group");
+    expect(rows()).toHaveLength(10); expect(screen.queryByRole("group", { name: T.trade("1") })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: T.more })); expect(rows()).toHaveLength(12);
     expect(screen.getByRole("group", { name: T.trade("1") })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: T.hide })); await waitFor(() => expect(client.getQueryCache().getAll()).toHaveLength(0));
   });

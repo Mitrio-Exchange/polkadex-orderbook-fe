@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDisplay } from "@orderbook/format";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
@@ -8,18 +8,25 @@ import { UnlockModal } from "@/components/account/UnlockModal";
 import { WAITING_TRADES as T } from "@/copy/waitingTrades";
 import { amountText } from "@/lib/trade/display";
 import { WALLET } from "@/lib/routes/wallet";
+import { STOP_TRADE } from "@/copy/stopTrade";
+import type { WaitingTrade } from "@/lib/trade/waitingTrades";
+import { waitingTradeCurrent } from "@/lib/trade/stopTrade";
+import { StopWaitingTrade } from "./StopWaitingTrade";
 
-type Props = { marketId: string; base: string; quote: string; disabled?: boolean };
+type Props = { marketId: string; base: string; quote: string; disabled?: boolean; onBusyChange?: (busy: boolean) => void };
 
-export function WaitingTrades({ disabled = false, ...props }: Props) {
+export function WaitingTrades({ disabled = false, onBusyChange, ...props }: Props) {
   const [open, setOpen] = useState(false); const id = useId();
+  const [managing, setManaging] = useState(false);
+  const report = useRef(onBusyChange); report.current = onBusyChange;
+  const reportBusy = useCallback((busy: boolean) => { setManaging(busy); report.current?.(busy); }, []);
   return <section aria-labelledby={`${id}-title`} className="border-t border-border pt-3 text-sm min-w-0">
     <h2 id={`${id}-title`} className="font-semibold">{T.title}</h2>
     <p className="text-xs text-muted mt-1">{T.intro}</p>
-    <button type="button" aria-expanded={open} aria-controls={`${id}-body`} disabled={disabled}
+    <button type="button" aria-expanded={open} aria-controls={`${id}-body`} disabled={disabled || managing}
       className="text-accent-2 underline py-2 disabled:opacity-50" onClick={() => setOpen(value => !value)}>{open ? T.hide : T.show}</button>
     <div id={`${id}-body`}>
-      {open && (disabled ? <p>{T.finish}</p> : <WaitingTradesGate key={props.marketId} {...props} />)}
+      {open && (disabled ? <p>{T.finish}</p> : <WaitingTradesGate key={props.marketId} {...props} onBusyChange={reportBusy} />)}
     </div>
   </section>;
 }
@@ -37,12 +44,22 @@ function WaitingTradesGate(props: Props) {
   return <WaitingTradesList {...props} gate={gate} />;
 }
 
-function WaitingTradesList({ marketId, base, quote, gate }: Props & { gate: ReturnType<typeof useSigningGate> }) {
-  const { state, query, refresh } = useWaitingTrades(marketId);
+function WaitingTradesList({ marketId, base, quote, gate, onBusyChange }: Props & { gate: ReturnType<typeof useSigningGate> }) {
+  const { state: readState, query, refresh, identity } = useWaitingTrades(marketId);
+  const [minimum, setMinimum] = useState({ identity: "", seq: 0 });
+  const state = ["ready", "empty", "partialEmpty"].includes(readState) && minimum.identity === identity &&
+    query.data && query.data.seq < minimum.seq ? "stale" : readState;
+  const [selection, setSelection] = useState<{ identity: string; row: WaitingTrade } | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const selected = selection && selection.identity === identity ? selection.row : null;
+  const managing = !!selected;
+  const activeSelection = useRef(managing); activeSelection.current = managing;
+  useEffect(() => { onBusyChange?.(managing); return () => onBusyChange?.(false); }, [managing, onBusyChange]);
   const [shown, setShown] = useState(10);
   const read = state === "ready" || state === "empty" || state === "partialEmpty";
   const notice = state === "ready" ? null : T[state];
-  return <div className="space-y-3">
+  return <div ref={panel} role="group" aria-label={T.title} tabIndex={-1} className="space-y-3">
     <div role="status">{notice && <p>{notice}</p>}</div>
     {read && query.data && <>
       <p className="text-xs text-muted">{T.checked}: <time dateTime={new Date(query.data.checkedAt).toISOString()}>
@@ -58,11 +75,14 @@ function WaitingTradesList({ marketId, base, quote, gate }: Props & { gate: Retu
             <div className="flex justify-between gap-2"><dt>{T.price}</dt><dd className="mono text-right">{amountText(row.price, 38)} {quote}</dd></div>
             <div className="flex justify-between gap-2"><dt>{T.held}</dt><dd className="mono text-right">{amountText(row.held, 38)} {row.side === "buy" ? quote : base}</dd></div>
           </dl>
+          <button type="button" className="text-accent-2 underline py-2 disabled:opacity-50"
+            disabled={managing || query.isFetching || !!gate.unlockFor || !waitingTradeCurrent(row.id, query.data)}
+            onClick={event => { trigger.current = event.currentTarget; setSelection({ identity, row }); }}>{STOP_TRADE.stop}</button>
         </section>)}
       </div>
       {query.data.rows.length > shown && <button type="button" className="text-accent-2 underline py-1" onClick={() => setShown(n => n + 10)}>{T.more}</button>}
     </>}
-    <button type="button" className="text-accent-2 underline py-1 disabled:opacity-50" disabled={query.isFetching || !!gate.unlockFor}
+    <button type="button" className="text-accent-2 underline py-1 disabled:opacity-50" disabled={query.isFetching || !!gate.unlockFor || managing}
       onClick={() => { if (state === "locked") void gate.run(refresh); else void refresh(); }}>
       {query.isFetching ? T.checking : state === "locked" ? T.unlock : T.refresh}
     </button>
@@ -74,5 +94,15 @@ function WaitingTradesList({ marketId, base, quote, gate }: Props & { gate: Retu
     </div>
     <p className="text-xs text-muted">{T.draft}</p>
     <UnlockModal open={!!gate.unlockFor} account={gate.pair} purpose={T.purpose} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
+    {selected && <StopWaitingTrade key={`${identity}:${selected.id}`} row={selected} base={base} quote={quote}
+      snapshot={query.data} readable={state === "ready" && !query.isFetching} onClose={seq => {
+        if (seq !== undefined) setMinimum({ identity, seq: Math.max(minimum.identity === identity ? minimum.seq : 0, seq) });
+        setSelection(null); void refresh();
+        requestAnimationFrame(() => {
+          if (activeSelection.current) return;
+          if (trigger.current?.isConnected && !trigger.current.disabled) trigger.current.focus();
+          else panel.current?.focus();
+        });
+      }} />}
   </div>;
 }
