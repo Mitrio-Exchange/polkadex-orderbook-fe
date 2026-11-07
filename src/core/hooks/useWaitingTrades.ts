@@ -44,5 +44,5 @@ export function useWaitingTrades(marketId: string) {
     ? query.error instanceof WaitingTradesError ? query.error.reason : "failed"
     : !query.data || Date.now() - query.data.checkedAt >= WAITING_TRADES_MAX_AGE_MS ? "stale"
     : query.data.rows.length ? "ready" : query.data.complete ? "empty" : "partialEmpty";
-  return { query, state, refresh } as const;
+  return { query, state, refresh, identity } as const;
 }

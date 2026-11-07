@@ -17,6 +17,7 @@ vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () 
 
 const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, deferUnlock: false,
   simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
+vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => ({ mainAddress: state.main, tradeAddress: state.key, pair: () => undefined }) }));
 const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
   quoteAsset: { id: "local:7", ticker: "USDT", decimal: 6 }, price_tick_size: 0.0001, qty_step_size: 0.1,
   minVolume: 5, minNotionalText: "5", takerFeeBps: 20, last: "0.8",

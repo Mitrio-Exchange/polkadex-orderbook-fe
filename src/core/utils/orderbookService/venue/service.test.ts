@@ -870,6 +870,27 @@ describe("writes (api.md §5, §6)", () => {
     const bulk = encodeBulkCancel({ main: main.address, proxy: proxy.address, market: M, nonce: all.nonce as number });
     expect(sr25519Verify(signingMessage(DOMAIN.bulkCancel, BINDING, bulk), all.signature as string, proxy.publicKey)).toBe(true);
   });
+  it.each(["beforeSign", "beforeSend"] as const)("checks cancel context at %s before sending", async (boundary) => {
+    const guard = vi.fn(() => { throw new Error("cancel context changed"); });
+    await expect(service().account(trader).cancel("13", { [boundary]: guard })).rejects.toThrow("cancel context changed");
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(called("DELETE", "/orders/13")).toHaveLength(0);
+  });
+  it("never starts a cancel after its control was aborted", async () => {
+    const stop = new AbortController(); stop.abort(new Error("cancel ended"));
+    await expect(service().account(trader).cancel("13", { signal: stop.signal })).rejects.toThrow("cancel ended");
+    expect(called("DELETE", "/orders/13")).toHaveLength(0);
+  });
+  it.each(["empty", "wrong order", "wrong reason", "not logged"])("does not let any cancel caller report success for %s", async mode => {
+    const original = routes["DELETE /orders/13"];
+    routes["DELETE /orders/13"] = () => [202, { seq: 32, logged: mode !== "not logged", rejected: null,
+      outcome: mode === "empty" ? [] : [{ closed: mode === "wrong order" ? 14 : 13,
+        reason: mode === "wrong reason" ? "Expired" : "Cancelled" }] }];
+    try {
+      await expect(service().account(trader).cancel("13")).rejects.toMatchObject({ kind: "malformed", reason: "cancel_unknown" });
+      expect(called("DELETE", "/orders/13")).toHaveLength(1);
+    } finally { routes["DELETE /orders/13"] = original; }
+  });
 });
 
 describe("streams (api.md §12)", () => {

@@ -138,8 +138,8 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
         { token }
       ),
     placeOrder: (body: OrderBody) => call("POST", "/orders", wire.parseWriteReply, { body }),
-    cancelOrder: ({ order_id, body }: SignedCancel) =>
-      call("DELETE", `/orders/${whole(order_id, "order id")}`, wire.parseWriteReply, { body }),
+    cancelOrder: ({ order_id, body }: SignedCancel, signal?: AbortSignal) =>
+      call("DELETE", `/orders/${whole(order_id, "order id")}`, wire.parseWriteReply, { body, signal }),
     cancelAll: (body: BulkCancelBody) => call("DELETE", "/orders", wire.parseWriteReply, { body }),
     requestWithdrawal: (body: WithdrawBody, signal?: AbortSignal) => call("POST", "/withdrawals", wire.parseWriteReply, { body, signal }),
     // Pallet spec §18.14 ruling 77: the gateway's sponsor, from the next venue release (sponsor.ts).

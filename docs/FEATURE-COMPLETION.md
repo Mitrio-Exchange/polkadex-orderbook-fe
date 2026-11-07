@@ -1,7 +1,7 @@
 # Feature completion checklist
 
-Baseline: integration branch `venue/api-scope-reasons` at `79e9fe9`, plus
-increment 30. This is the acceptance checklist for the scope in
+Baseline: integration branch `venue/api-scope-reasons` at `ee4536a`, plus
+increment 31. This is the acceptance checklist for the scope in
 [PRODUCT.md](PRODUCT.md), [UX.md](UX.md) and [ROADMAP.md](ROADMAP.md).
 It does not replace those documents or quietly remove unfinished features.
 
@@ -30,7 +30,7 @@ It does not replace those documents or quietly remove unfinished features.
 | ID | Target and evidence already present | Remaining acceptance instructions | Baseline |
 |---|---|---|---|
 | FC-01 | Simple buy/sell: exact spend-first amounts, review, price guard, fees, replies and unknown-result recovery. Increment 30 replaces the simulated `/swap` page with real market selection. | Run connect, fund, buy, partial buy, sell and lost-reply recovery against the supported runtime. Show checked balances after known results. Keep a missing result unresolved without duplicate submission. | Partial: implementation exists; full integration evidence due |
-| FC-02 | Chosen-price trades and waiting-trade reads, increments 24-28. | Let a beginner view, cancel and follow a waiting trade through its final outcome without needing Advanced. Preserve exact held amounts and distinguish cancellation requests from confirmed cancellation. | Partial |
+| FC-02 | Chosen-price trades and waiting-trade reads, increments 24-28. Reviewed inline cancellation with exact node evidence, bounded sends and preserved drafts in increment 31. | Complete durable cancellation recovery and follow a waiting trade through filled, expired or cancelled outcomes without needing Advanced. Preserve exact held amounts and distinguish node reports from chain-verified evidence. Record live wallet, browser and independent-IPFS checks. | Partial |
 | FC-03 | Reviewed device limits, local keys, direct setup recovery, removal receipts and encrypted backups, increments 3-11 and 26/29. | Complete renewal/limit changes, sponsor and legacy setup recovery, and portable recovery where supported. Exercise key-slot limits, lost replies, restored keys, expired access and two tabs. Never infer an old request failed from missing local data. | Partial; sponsor policy remains a dependency |
 | FC-04 | Wallet connection exists; mobile onboarding is a Phase B goal. | Finish the Get a wallet path and supported mobile wallet/browser flows. Preserve the chosen market and entered amount through connection. Record the actual supported wallets, deep-link return behavior, rejection and reconnect cases. | Partial |
 | FC-05 | Exact Add funds suggestions, fee/remainder previews, minimum balances and deposit receipt recovery, increments 15-23. | Finish setup/funding handoff and show separately when the chain received funds and when they became usable for trading. Establish the required trading-credit evidence. Test reload, another browser origin, pruned history and never-included sends without guessing success or enabling a duplicate. | Partial |
@@ -96,7 +96,9 @@ Use the rows above to revise it as evidence accumulates.
 
 Prioritize the full connect -> fund -> trade -> send to wallet -> recover
 journey. Next, make FC-06's request identity/recovery design concrete against
-V8, while advancing FC-02's inline cancellation independently if that backend
-mapping is still unresolved. Record an evidenced dependency resolution before
+V8, while advancing independently possible FC-02 recovery or FC-09 transfer
+history work. Increment 31 implements inline cancellation; V8 remains unresolved
+in the inspected backend, including sponsor branch `07905b6`.
+Record an evidenced dependency resolution before
 implementing withdrawal-ID inference. Keep V1/D1 and FC-09 on the critical
 path rather than postponing history until all UI polish is done.

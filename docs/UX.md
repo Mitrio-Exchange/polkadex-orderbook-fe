@@ -312,6 +312,20 @@ only. **Manage waiting trades** opens existing Activity cancellation controls,
 with a warning that leaving clears drafts. A missing row never proves what
 happened to the order. See [UX-IMPLEMENTATION-28.md](UX-IMPLEMENTATION-28.md).
 
+Increment 31 adds **Stop trade** beside each current waiting row. A separate
+review names the trade, remaining coins, price and held funds. **Stop the rest**
+uses the device key after any required unlock. **Keep waiting** returns without
+signing. The Simple draft stays in place; other trade controls wait until this
+step finishes. Cancellation is available independently of new-order readiness.
+
+Say the rest stopped only for an exact logged `Cancelled` reply for that order.
+Name missing/refused requests separately and keep lost or mismatched replies
+unknown. A stop can race a trade; coins already traded are not undone. Refresh
+the list on return, reject older node sequences after confirmed cancellation,
+and never infer success or a new balance from a disappearing row. This is a
+node report, not a chain proof. The result is not saved across reloads. See
+[UX-IMPLEMENTATION-31.md](UX-IMPLEMENTATION-31.md) for evidence and limits.
+
 ---
 
 ## 3. Other flows

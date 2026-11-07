@@ -7,6 +7,7 @@ import { VenueError } from "@/venue/errors";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
 import { WAITING_TRADES as W } from "@/copy/waitingTrades";
+import { STOP_TRADE as C } from "@/copy/stopTrade";
 import type { LocalDeviceProblem } from "@/lib/trade/deviceProblem";
 import { WALLET } from "@/lib/routes/wallet";
 
@@ -19,8 +20,9 @@ vi.mock("@orderbook/core/hooks/useResultBalances", () => ({ useResultBalances: (
   sameOwner: true, refresh: vi.fn(), query: { isError: true, error: new ResultBalanceError("failed") },
 }) }));
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
-  state: "open", ready: true, checking: false, canSubmit: () => true, refresh: vi.fn(),
+  state: state.entryReady ? "open" : "paused", ready: state.entryReady, checking: false, canSubmit: () => state.entryReady, refresh: vi.fn(),
 }) }));
+vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => ({ mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined }) }));
 
 /*
  * The Simple buy and sell, as a first-time buyer goes through it (docs/UX.md 2.2):
@@ -51,11 +53,13 @@ const state = vi.hoisted(() => ({
   refresh: vi.fn(),
   chartFails: false,
   waitingFails: false,
+  entryReady: true,
+  busy: vi.fn(),
 }));
 vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () => {
   if (state.waitingFails) throw new Error("Waiting list failed");
-  return { state: "ready", refresh: vi.fn(), query: { isFetching: false, data: {
-    checkedAt: Date.now(), complete: true, rows: [{ id: 17, side: "buy", price: "0.8", remaining: "2", held: "1.6" }],
+  return { identity: "test-wallet-market", state: "ready", refresh: vi.fn(), query: { isFetching: false, data: {
+    seq: 30, checkedAt: Date.now(), complete: true, rows: [{ id: 17, side: "buy", price: "0.8", remaining: "2", held: "1.6" }],
   } } };
 } }));
 
@@ -81,7 +85,7 @@ const usdt = (free: number) => [{ asset: { id: "local:7" }, free, reserved: 0 },
 
 function Subject() {
   const [draft, setDraft] = useState<SimpleDraft>({ side: "buy", typed: "" });
-  return <SimpleTrade market={MARKET} onAdvanced={vi.fn()} draft={draft} setDraft={setDraft} />;
+  return <SimpleTrade market={MARKET} onAdvanced={vi.fn()} draft={draft} setDraft={setDraft} onBusyChange={state.busy} />;
 }
 const open = () =>
   render(
@@ -97,9 +101,24 @@ beforeEach(() => {
   state.issue = null; state.balanceError = null; state.refresh = vi.fn();
   state.chartFails = false;
   state.waitingFails = false;
+  state.entryReady = true; state.busy.mockReset();
 });
 
 describe("buying with the Simple view", () => {
+  it("keeps its draft during stop review, including when new orders are paused", async () => {
+    state.entryReady = false; open(); await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: W.show }));
+    await userEvent.click(within(screen.getByRole("group", { name: W.trade("17") })).getByRole("button", { name: C.stop }));
+    expect(screen.getByRole("dialog", { name: C.title })).toBeVisible();
+    expect(screen.getByRole("textbox")).toBeDisabled();
+    expect(screen.getByRole("button", { name: T.advanced })).toBeDisabled();
+    expect(state.busy).toHaveBeenLastCalledWith(true);
+    await userEvent.click(screen.getByRole("button", { name: C.back }));
+    expect(screen.getByRole("textbox")).toBeEnabled();
+    expect(screen.getByRole("textbox")).toHaveValue("30");
+    expect(state.busy).toHaveBeenLastCalledWith(false);
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
   it("shows waiting trades without losing the draft and pauses their reader during review", async () => {
     open(); await userEvent.type(screen.getByRole("textbox"), "30");
     await userEvent.click(screen.getByRole("button", { name: W.show }));

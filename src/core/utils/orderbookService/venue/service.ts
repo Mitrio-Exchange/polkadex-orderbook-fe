@@ -27,6 +27,8 @@ import type { VenueConfig } from "@/venue/config";
 import { VenueError, definiteOrderFailure, rejection, rejectionText } from "@/venue/errors";
 import { makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
+import { STOP_TRADE } from "@/copy/stopTrade";
+import { confirmedStop } from "@/lib/trade/stopTrade";
 import { nonceKeepers, withNonce, type NonceKeepers } from "@/venue/nonce";
 import { createVenueRest } from "@/venue/rest";
 import { openSession, sessionKeeper, type Session, type SessionStore } from "@/venue/session";
@@ -537,13 +539,22 @@ export const createVenueService = (deps: {
       return fillSummary(reply, (await entryOf(o.market.id)).terms, o.side === "Bid" ? "buy" : "sell");
     },
     // api.md §5.2: an order is named by the seq of the entry that created it.
-    cancel: async (orderId: string): Promise<WriteReply> => {
+    cancel: async (orderId: string, control?: { beforeSign?: () => void; beforeSend?: () => void; signal?: AbortSignal }): Promise<WriteReply> => {
+      control?.signal?.throwIfAborted();
       const key = keyOf(t, unlockToSignMessage());
       const order_id = Number(orderId);
-      const reply = await withNonce(noncesOf(t).trading, async (nonce) =>
-        rest.cancelOrder(await signCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, order_id, nonce }))
-      );
-      return settled(reply, `DELETE /v1/orders/${orderId}`);
+      const reply = await withNonce(noncesOf(t).trading, async (nonce) => {
+        control?.signal?.throwIfAborted(); control?.beforeSign?.();
+        const body = await signCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, order_id, nonce });
+        control?.signal?.throwIfAborted(); control?.beforeSend?.();
+        return rest.cancelOrder(body, control?.signal);
+      });
+      settled(reply, `DELETE /v1/orders/${orderId}`);
+      // Every caller, including the older Activity/Advanced toast, needs the
+      // exact cancellation effect. Logged alone does not establish success.
+      if (!confirmedStop(reply, order_id)) throw new VenueError({ kind: "malformed", reason: "cancel_unknown",
+        endpoint: `DELETE /v1/orders/${orderId}`, message: STOP_TRADE.unknown });
+      return reply;
     },
     // api.md §5.2a: one market's resting orders, or every market's when none is named.
     cancelAll: async (marketId?: string): Promise<WriteReply> => {
