@@ -26,9 +26,11 @@ import { sameAccount, ss58, toBinding } from "@/venue/codec";
 import type { VenueConfig } from "@/venue/config";
 import { VenueError, definiteOrderFailure, rejection, rejectionText } from "@/venue/errors";
 import { makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
+import { makeCancelJournal, cancelObservation, withBrowserCancelLock, type CancelAttempt, type CancelCheck } from "@/venue/cancelJournal";
+import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { STOP_TRADE } from "@/copy/stopTrade";
-import { confirmedStop } from "@/lib/trade/stopTrade";
+import { confirmedStop, STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
 import { nonceKeepers, withNonce, type NonceKeepers } from "@/venue/nonce";
 import { createVenueRest } from "@/venue/rest";
 import { openSession, sessionKeeper, type Session, type SessionStore } from "@/venue/session";
@@ -161,6 +163,10 @@ export const createVenueService = (deps: {
   const calls = deps.calls ?? onChain.calls;
   const transport = deps.transport ?? browserTransport;
   const orderLock = deps.orderLock ?? withBrowserOrderLock;
+  const cancelLock = deps.orderLock ?? withBrowserCancelLock;
+  const cancelJournal = (t: Trader) => makeCancelJournal({
+    genesisHash: config.genesisHash, venueId: config.venueId, main: t.mainAddress, storage: deps.orderStorage,
+  });
   const orderJournal = (t: Trader) => makeOrderJournal({
     genesisHash: config.genesisHash, venueId: config.venueId, main: t.mainAddress, storage: deps.orderStorage,
   });
@@ -408,6 +414,36 @@ export const createVenueService = (deps: {
   };
 
   const account = (t: Trader) => ({
+    cancelAttempts: () => cancelJournal(t).read(),
+    acknowledgeCancelAttempt: (id: string) => {
+      const journal = cancelJournal(t);
+      return cancelLock(journal.key, async () => journal.acknowledge(id));
+    },
+    checkCancelAttempt: (id: string, signal?: AbortSignal): Promise<CancelCheck> => transferDeadline(async stop => {
+      const journal = cancelJournal(t);
+      const attempt = journal.read().find(a => a.id === id);
+      if (!attempt) throw new VenueError({ kind: "invalid", message: CANCEL_RECOVERY.changed });
+      // A session read may need unlock, but this path never signs or sends a cancel.
+      let renewed = false;
+      const renew = async () => {
+        const grant = await openSession(rest, binding, keyOf(t, unlockToReadMessage()), stop);
+        stop.throwIfAborted();
+        if (!sameAccount(grant.main, t.mainAddress)) throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
+        renewed = true; return grant.token;
+      };
+      const token = sessionOf(t).cachedToken() ?? await renew();
+      let page: AccountOrders;
+      try { page = await rest.orders(token, { limit: 500 }, stop); }
+      catch (error) {
+        stop.throwIfAborted();
+        if (renewed || !(error instanceof VenueError) || !["bad_token", "missing_token"].includes(error.kind)) throw error;
+        page = await rest.orders(await renew(), { limit: 500 }, stop);
+      }
+      stop.throwIfAborted();
+      if (!sameAccount(page.main, t.mainAddress) || journal.read().find(a => a.orderId === attempt.orderId)?.id !== id)
+        throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
+      return { state: cancelObservation(attempt.orderId, page), seq: page.seq, checkedAt: Date.now() };
+    }, 15_000, signal),
     // Local recovery data is available even before a read session is opened.
     orderAttempt: () => orderJournal(t).read(),
     acknowledgeOrderAttempt: (id: string) => {
@@ -541,20 +577,42 @@ export const createVenueService = (deps: {
     // api.md §5.2: an order is named by the seq of the entry that created it.
     cancel: async (orderId: string, control?: { beforeSign?: () => void; beforeSend?: () => void; signal?: AbortSignal }): Promise<WriteReply> => {
       control?.signal?.throwIfAborted();
-      const key = keyOf(t, unlockToSignMessage());
-      const order_id = Number(orderId);
-      const reply = await withNonce(noncesOf(t).trading, async (nonce) => {
-        control?.signal?.throwIfAborted(); control?.beforeSign?.();
-        const body = await signCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, order_id, nonce });
-        control?.signal?.throwIfAborted(); control?.beforeSend?.();
-        return rest.cancelOrder(body, control?.signal);
-      });
-      settled(reply, `DELETE /v1/orders/${orderId}`);
-      // Every caller, including the older Activity/Advanced toast, needs the
-      // exact cancellation effect. Logged alone does not establish success.
-      if (!confirmedStop(reply, order_id)) throw new VenueError({ kind: "malformed", reason: "cancel_unknown",
-        endpoint: `DELETE /v1/orders/${orderId}`, message: STOP_TRADE.unknown });
-      return reply;
+      const journal = cancelJournal(t);
+      return cancelLock(journal.key, () => transferDeadline(async stop => {
+        const order_id = Number(orderId); journal.assertClear(order_id);
+        stop.throwIfAborted();
+        const key = keyOf(t, unlockToSignMessage());
+        let attempt: CancelAttempt | undefined;
+        let dispatched = false; let uncertain = false;
+        const refused = (error: unknown) => error instanceof VenueError &&
+          (error.kind === "no_such_order" || definiteOrderFailure(error.kind));
+        let reply: WriteReply;
+        try {
+          reply = await withNonce(noncesOf(t).trading, async nonce => {
+            stop.throwIfAborted(); control?.beforeSign?.();
+            const body = await signCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, order_id, nonce });
+            stop.throwIfAborted();
+            attempt ??= journal.begin(order_id, Date.now());
+            control?.beforeSend?.();
+            dispatched = true; uncertain = true;
+            try { return await rest.cancelOrder(body, stop); }
+            catch (error) {
+              if (refused(error)) uncertain = false;
+              throw error;
+            }
+          });
+          stop.throwIfAborted();
+          settled(reply, `DELETE /v1/orders/${orderId}`);
+          if (!confirmedStop(reply, order_id)) throw new VenueError({ kind: "malformed", reason: "cancel_unknown",
+            endpoint: `DELETE /v1/orders/${orderId}`, message: STOP_TRADE.unknown });
+        } catch (error) {
+          if (!stop.aborted && attempt && (!dispatched || !uncertain || refused(error)))
+            journal.finish(attempt.id, dispatched ? "refused" : "unsent");
+          throw error;
+        }
+        journal.finish(attempt!.id, "stopped", reply);
+        return reply;
+      }, STOP_TRADE_TIMEOUT_MS, control?.signal));
     },
     // api.md §5.2a: one market's resting orders, or every market's when none is named.
     cancelAll: async (marketId?: string): Promise<WriteReply> => {

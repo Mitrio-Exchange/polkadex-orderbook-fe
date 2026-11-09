@@ -13,6 +13,7 @@ import { VenueError, rejection, refusal } from "@/venue/errors";
 import { ORDER_READINESS_MAX_AGE_MS } from "@/lib/trade/orderReadiness";
 import { failureOf } from "./service";
 import { withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
+import { makeCancelJournal } from "@/venue/cancelJournal";
 import {
   DOMAIN,
   accountBytes,
@@ -49,6 +50,114 @@ describe("screen error evidence", () => {
       .toMatchObject({ kind: "network", reason: null, status: null });
     expect(failureOf(new Error("private diagnostic")))
       .toEqual({ kind: "unknown", message: "", reason: null, status: null });
+  });
+});
+
+describe("recoverable single-order stops", () => {
+  it("releases the browser lock after a stuck cancel and ignores its late reply", async () => {
+    const storage = memoryStorage(); const held = new Set<string>();
+    const lock: OrderLock = async (key, action) => {
+      if (held.has(key)) throw Error("busy"); held.add(key);
+      try { return await action(); } finally { held.delete(key); }
+    };
+    const account = service(storage, lock).account(trader);
+    let release!: () => void;
+    fakeFetch.mockImplementation(async (input, init) => {
+      if (init?.method === "DELETE") await new Promise<void>(resolve => { release = resolve; });
+      return answerFetch(input, init);
+    });
+    const stop = new AbortController(); const pending = account.cancel("13", { signal: stop.signal });
+    const rejected = expect(pending).rejects.toThrow();
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    stop.abort(Error("deadline"));
+    await vi.waitFor(() => expect(held.size).toBe(0));
+    await rejected; expect(account.cancelAttempts()[0].state).toBe("pending");
+    release(); await flush(); await flush();
+    expect(account.cancelAttempts()[0].state).toBe("pending");
+  });
+  it("does not sign a late read challenge after a recovery check is aborted", async () => {
+    const storage = memoryStorage();
+    const journal = makeCancelJournal({ genesisHash: G, venueId: 0, main: main.address, storage });
+    const attempt = journal.begin(13, 1000);
+    let release!: () => void;
+    fakeFetch.mockImplementationOnce(async (input, init) => {
+      await new Promise<void>(resolve => { release = resolve; }); return answerFetch(input, init);
+    });
+    const account = service(storage).account(trader); const stop = new AbortController();
+    const pending = account.checkCancelAttempt(attempt.id, stop.signal); const rejected = expect(pending).rejects.toThrow();
+    await flush(); stop.abort(new Error("left page")); await rejected;
+    release(); await flush(); await flush();
+    expect(called("POST", "/auth/challenge")).toHaveLength(1);
+    expect(called("POST", "/auth/session")).toHaveLength(0);
+    expect(called("GET", "/orders")).toHaveLength(0);
+  });
+  it("marks a definite missing-order refusal without claiming the trade stopped", async () => {
+    const previous = routes["DELETE /orders/13"];
+    routes["DELETE /orders/13"] = () => [404, { error: "not waiting", reason: "no_such_order" }];
+    try {
+      const account = service().account(trader); await expect(account.cancel("13")).rejects.toThrow();
+      expect(account.cancelAttempts()[0]).toMatchObject({ state: "refused", reply: null });
+    } finally { routes["DELETE /orders/13"] = previous; }
+  });
+  it("keeps one record across the existing definite stale-nonce retry", async () => {
+    const previous = routes["DELETE /orders/13"]; let count = 0;
+    routes["DELETE /orders/13"] = call => {
+      if (count++) return previous(call);
+      state.nonce = 9; return [409, { error: "the nonce must be greater than the last one this account used" }];
+    };
+    try {
+      const account = service().account(trader); await account.cancel("13");
+      expect(called("DELETE", "/orders/13").map(c => c.body?.nonce)).toEqual([5, 10]);
+      expect(account.cancelAttempts()).toHaveLength(1); expect(account.cancelAttempts()[0].state).toBe("stopped");
+    } finally { routes["DELETE /orders/13"] = previous; }
+  });
+  it("leaves an unknown request intact when checking the wrong wallet's response", async () => {
+    const storage = memoryStorage(); const journal = makeCancelJournal({ genesisHash: G, venueId: 0, main: main.address, storage });
+    const a = journal.begin(13, 1000); const previous = routes["GET /orders"];
+    routes["GET /orders"] = call => { const [status, body] = previous(call); return [status, { ...(body as object), main: proxy.address }]; };
+    try { await expect(service(storage).account(trader).checkCancelAttempt(a.id)).rejects.toThrow(); expect(journal.read()[0].state).toBe("pending"); }
+    finally { routes["GET /orders"] = previous; }
+  });
+  it("saves before dispatch and blocks a repeat after a lost reply and reload", async () => {
+    const storage = memoryStorage(); const venue = service(storage);
+    const previous = routes["DELETE /orders/13"];
+    routes["DELETE /orders/13"] = () => {
+      expect(venue.account(trader).cancelAttempts()[0]).toMatchObject({ orderId: 13, state: "pending" });
+      throw Error("lost reply");
+    };
+    try {
+      await expect(venue.account(trader).cancel("13")).rejects.toThrow();
+      const reloaded = service(storage).account(trader);
+      expect(reloaded.cancelAttempts()[0]).toMatchObject({ orderId: 13, state: "pending" });
+      await expect(reloaded.cancel("13")).rejects.toMatchObject({ reason: "cancel_pending" });
+      expect(calls.filter(c => c.method === "DELETE")).toHaveLength(1);
+    } finally { routes["DELETE /orders/13"] = previous; }
+  });
+  it("never dispatches when durable storage is unavailable", async () => {
+    const storage = memoryStorage(); storage.setItem = () => { throw Error("full"); };
+    await expect(service(storage).account(trader).cancel("13")).rejects.toMatchObject({ reason: "cancel_storage" });
+    expect(calls.filter(c => c.method === "DELETE")).toHaveLength(0);
+  });
+  it("restores exact receipts and acknowledges them without another cancel", async () => {
+    const storage = memoryStorage(); await service(storage).account(trader).cancel("13");
+    const reloaded = service(storage).account(trader); const a = reloaded.cancelAttempts()[0];
+    expect(a).toMatchObject({ state: "stopped", reply: { seq: 32 } });
+    await reloaded.acknowledgeCancelAttempt(a.id);
+    expect(reloaded.cancelAttempts()[0].acknowledged).toBe(true);
+    expect(calls.filter(c => c.method === "DELETE")).toHaveLength(1);
+  });
+  it("reads bounded history after a lost reply without treating closed as cancelled", async () => {
+    const previous = routes["DELETE /orders/13"];
+    routes["DELETE /orders/13"] = () => { throw Error("lost reply"); };
+    try {
+      const account = service().account(trader); await expect(account.cancel("13")).rejects.toThrow();
+      state.orders = []; state.history = [past(13, "closed")];
+      const a = account.cancelAttempts()[0];
+      expect(await account.checkCancelAttempt(a.id)).toMatchObject({ state: "closed", seq: 30 });
+      expect(account.cancelAttempts()[0].state).toBe("pending");
+      expect(calls.filter(c => c.method === "DELETE")).toHaveLength(1);
+      expect(calls.filter(c => c.path === "/orders").at(-1)?.query.get("limit")).toBe("500");
+    } finally { routes["DELETE /orders/13"] = previous; }
   });
 });
 const CONFIG: VenueConfig = {

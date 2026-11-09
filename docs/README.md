@@ -36,6 +36,7 @@ working on.
 | [UX-IMPLEMENTATION-29.md](UX-IMPLEMENTATION-29.md) | Confirmed setup refusals, public transaction recovery, fresh review, tab coordination and preserved uncertain outcomes |
 | [UX-IMPLEMENTATION-30.md](UX-IMPLEMENTATION-30.md) | Real buy entry replacing simulated Swap success, exact market links, preserved trade consent and the completion baseline |
 | [UX-IMPLEMENTATION-31.md](UX-IMPLEMENTATION-31.md) | Reviewed cancellation inside Simple, exact node receipts, bounded sends, preserved drafts and honest unknown outcomes |
+| [UX-IMPLEMENTATION-32.md](UX-IMPLEMENTATION-32.md) | Saved stop requests across reload, same-origin duplicate prevention, bounded read-only checks and preserved uncertainty |
 | [FEATURE-COMPLETION.md](FEATURE-COMPLETION.md) | Stable feature acceptance IDs, current gaps, backend dependencies, decentralization constraints and release qualification |
 | [MATCHING-ENGINE-WHITEPAPER.md](MATCHING-ENGINE-WHITEPAPER.md) | Code-grounded matching engine whitepaper: rules, independent verification, settlement, trust assumptions and IPFS roles |
 | [IPFS.md](IPFS.md) | Configure, build, verify and pin the frontend on independent nodes |

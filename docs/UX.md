@@ -323,8 +323,18 @@ Name missing/refused requests separately and keep lost or mismatched replies
 unknown. A stop can race a trade; coins already traded are not undone. Refresh
 the list on return, reject older node sequences after confirmed cancellation,
 and never infer success or a new balance from a disappearing row. This is a
-node report, not a chain proof. The result is not saved across reloads. See
+node report, not a chain proof. See
 [UX-IMPLEMENTATION-31.md](UX-IMPLEMENTATION-31.md) for evidence and limits.
+
+Increment 32 saves single-stop requests before dispatch and retains exact
+receipts across reloads. **Saved stop requests** stays visible when the waiting
+panel is closed. Unknown requests block repeat stops for the same order;
+**Check this trade** reads recent account history without resending. Say what
+the node reports and when it was checked. A closed or missing row cannot prove
+a cancellation. Known results can be closed explicitly. Unresolved records
+remain, with clear browser/site limits and no automatic replay. Retained
+receipts keep older waiting lists hidden after reopening. See
+[UX-IMPLEMENTATION-32.md](UX-IMPLEMENTATION-32.md).
 
 ---
 

@@ -24,8 +24,12 @@ import { RECENT_PRICES } from "./recentPrices";
 import { WAITING_TRADES } from "./waitingTrades";
 import { BUY_COINS } from "./buyCoins";
 import { STOP_TRADE } from "./stopTrade";
+import { CANCEL_RECOVERY } from "./cancelRecovery";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  it.each(allStrings(CANCEL_RECOVERY).map(s => [s]))("saved stop: %s", text => {
+    expect(copyProblems(text)).toEqual([]);
+  });
   it.each(allStrings(STOP_TRADE).map(s => [s]))("stop trade: %s", text => {
     expect(copyProblems(text)).toEqual([]);
   });
