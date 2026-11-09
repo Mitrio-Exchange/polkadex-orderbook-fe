@@ -1,0 +1,56 @@
+import { Link } from "react-router-dom";
+import type { ReactNode } from "react";
+import { toast } from "sonner";
+import { Card, Button } from "@/ui";
+import { WALLET } from "@/lib/routes/wallet";
+import { TRANSFER_PROGRESS as T } from "@/copy/transferProgress";
+import { amountText } from "@/lib/trade/display";
+import type { TransferOutcome } from "@/lib/wallet/transferProgress";
+import type { FundingContext } from "@/lib/wallet/fundingDraft";
+import { useDepositProgress, type DepositProgressTarget } from "@orderbook/core/hooks/useDepositProgress";
+
+export type TransferResultValue = { outcome: TransferOutcome; amount: string; ticker: string;
+  context: (FundingContext & { gatewayUrl: string }) | null };
+
+function TradingUpdate({ target }: { target: DepositProgressTarget }) {
+  const { state, checking, refresh } = useDepositProgress(target);
+  return <div className="flex flex-col gap-2">
+    <p role="status">{checking ? T.checking : state === "applied" ? T.applied : state === "failed" ? T.checkFailed : T.waiting}</p>
+    {state === "applied" && !checking ? <p className="text-xs text-muted">{T.reported}</p>
+      : <Button variant="secondary" disabled={checking} onClick={() => { void refresh(); }}>{T.check}</Button>}
+  </div>;
+}
+
+export function TransferReference({ hash }: { hash: string }) {
+  return <div className="text-xs">
+    <p>{T.reference}</p><code className="select-all break-all">{hash}</code>
+    <Button variant="secondary" onClick={async () => {
+      try { await navigator.clipboard.writeText(hash); toast.success(T.copied); }
+      catch { toast.error(T.copyFailed); }
+    }}>{T.copy}</Button>
+  </div>;
+}
+
+export function TransferResult({ result, back, scope, title = T.title, backLabel = T.again, busy = false }: {
+  result: TransferResultValue; back: () => void; scope?: ReactNode; title?: string; backLabel?: string; busy?: boolean;
+}) {
+  const { outcome } = result;
+  const hash = "hash" in outcome ? outcome.hash : undefined;
+  const message = outcome.state === "finalized" ? T.finalized : outcome.state === "requested" ? T.requested
+    : outcome.state === "failed" ? T.failed : outcome.state === "refused" ? T.refused : T.unknown;
+  return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={title}>
+    <h2 className="text-lg font-bold">{title}</h2>
+    <p>{T.summary(amountText(result.amount, 38), result.ticker)}</p>
+    <p role="status">{message}</p>
+    {outcome.state === "finalized" && (result.context
+      ? <TradingUpdate key={hash} target={{ ...result.context, receipt: outcome }} />
+      : <p role="status">{T.checkFailed}</p>)}
+    {outcome.state === "requested" && <p>{T.claim}</p>}
+    {outcome.state === "unknown" && <p>{T.noRepeat}</p>}
+    {hash && <TransferReference hash={hash} />}
+    {scope ?? <p className="text-xs text-muted">{T.scope}</p>}
+    <Link className="text-accent-2 font-semibold" to={WALLET.root}>{T.funds}</Link>
+    <Link className="text-accent-2 font-semibold" to={WALLET.activity}>{T.activity}</Link>
+    {outcome.state !== "unknown" && <Button variant="secondary" disabled={busy} onClick={back}>{backLabel}</Button>}
+  </Card>;
+}

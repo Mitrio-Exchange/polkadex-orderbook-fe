@@ -1,5 +1,4 @@
-// number type can be used for all calculations as it supports up to 15 digits after decimal point
-// while max precision of backend is 8 digits after decimal point
+// Numeric fields support legacy displays. Actionable amounts use exact strings.
 
 export interface MarketBase {
   id: string; // eg: "123-231"
@@ -19,6 +18,8 @@ export interface Market extends MarketBase {
   qty_step_size: number;
   /** The smallest order value in the quote coin, as exact text (`minVolume` is its number). */
   minNotionalText?: string;
+  /** Raw gateway integers: base units per lot, quote units per price tick/lot, minimum quote units. */
+  orderTerms?: { lot: string; tick: string; minNotional: string };
   /** Fee rates in basis points (venue api.md section 8); absent when the source did not say. */
   makerFeeBps?: number;
   takerFeeBps?: number;

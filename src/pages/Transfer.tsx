@@ -1,17 +1,29 @@
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { TransferResult, type TransferResultValue } from "@/components/wallet/TransferResult";
+import { DepositRecovery } from "@/components/wallet/DepositRecovery";
+import { DepositRecoveryFile } from "@/components/wallet/DepositRecoveryFile";
+import { WalletRemainder } from "@/components/wallet/WalletRemainder";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
+import { useLocalDepositLimit } from "@orderbook/core/hooks/useLocalDepositLimit";
+import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
+import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
+import type { TransferOutcome, TransferPhase } from "@/lib/wallet/transferProgress";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
-import { existentialDeposit } from "@orderbook/core/utils/orderbookService/venue/chain";
+import { existentialDepositText } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
 import { RiArrowLeftRightLine, RiInformationLine } from "@remixicon/react";
 import { toast } from "sonner";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Button, Input, Field, Select, Segmented, Spinner } from "@/ui";
-import { num } from "@/lib/format";
 import { WALLET } from "@/lib/routes/wallet";
-import { toAssetRow } from "@/lib/wallet/overview";
+import { balanceText, exactCapacity } from "@/lib/wallet/exactCapacity";
+import { walletRemainder } from "@/lib/wallet/walletRemainder";
 import {
   directionCopy,
   parseDirection,
@@ -20,12 +32,16 @@ import {
   type Direction,
 } from "@/lib/wallet/transfer";
 import { describeAmountProblem } from "@/lib/amount/amountInput";
-import { transferCapacity } from "@/lib/wallet/capacity";
-import { transferFee, feeStatus } from "@/lib/wallet/feeQuote";
+import { quotedFeeText } from "@/lib/wallet/feeQuote";
 import { depositExtrinsic } from "@/lib/wallet/depositExtrinsic";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { CHAIN } from "@/config/brand";
-import { venueNative } from "@/config/venue";
+import { venueConfig, venueNative } from "@/config/venue";
+import { ADD_FUNDS as T } from "@/copy/addFunds";
+import { LOCAL_DEPOSIT_LIMIT as L } from "@/copy/localDepositLimit";
+import { exactFundingAmount, fundingContext, fundingShortfall, readFundingDraft, type FundingDraft } from "@/lib/wallet/fundingDraft";
+import { amountText } from "@/lib/trade/display";
+import { sameAccount } from "@/venue/codec";
 
 /**
  * Move funds between the funding account and the trading balance.
@@ -42,6 +58,10 @@ import { venueNative } from "@/config/venue";
  * bridge does that.
  */
 export function Transfer() {
+  const location = useLocation();
+  const { selectedAddresses: { mainAddress } } = useProfile();
+  const context = fundingContext(mainAddress, venueConfig.ok ? venueConfig.config : null);
+  const draft = readFundingDraft(location.state, context);
   return (
     <Page className="max-w-lg">
       <PageTitle
@@ -49,118 +69,96 @@ export function Transfer() {
         subtitle={`Between your funding account and your trading balance. Neither direction leaves ${CHAIN.name}.`}
       />
       <ConnectGate label="Connect to move funds">
-        <TransferForm />
+        <ErrorBoundary label={P.title} key={`${location.key}:${JSON.stringify(context)}:${mainAddress}`}>
+          <TransferForm draft={draft} mainAddress={mainAddress} ignored={!!location.state?.addFunds && !draft} />
+        </ErrorBoundary>
       </ConnectGate>
     </Page>
   );
 }
 
-function TransferForm() {
+function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | null; mainAddress: string; ignored: boolean }) {
   const [params, setParams] = useSearchParams();
   const direction = parseDirection(params.get("direction"));
   const copy = directionCopy(direction);
 
-  const { balances, loading } = useFunds() as { balances?: unknown[]; loading?: boolean };
+  const { balances, loading, walletBalanceState } = useFunds() as {
+    balances?: unknown[]; loading?: boolean; walletBalanceState?: "ready" | "failed" | "loading";
+  };
   const { localTradingAccounts, selectedWallet } = useConnectWalletProvider() as {
     localTradingAccounts?: unknown[];
     selectedWallet?: unknown;
   };
   const deposit = useDeposit();
   const withdraw = useWithdraw();
+  const recovery = useDepositRecovery(mainAddress);
+  const [fileReview, setFileReview] = useState(false);
 
   const rows = useMemo(
     () =>
-      ((balances ?? []) as { asset?: unknown }[])
+      ((balances ?? []) as { asset?: { id: string; ticker: string; decimal?: number }; onChainBalance?: string; freeText?: string }[])
         .filter((b) => b?.asset)
-        .map((b) => toAssetRow(b as never)),
+        .map((b) => ({ id: b.asset!.id, ticker: b.asset!.ticker, decimals: b.asset!.decimal,
+          funding: balanceText(b.onChainBalance), trading: balanceText(b.freeText) })),
     [balances]
   );
 
-  const [assetId, setAssetId] = useState(params.get("asset") ?? "");
-  const [amount, setAmount] = useState("");
+  const [assetId, setAssetId] = useState(draft?.assetId ?? params.get("asset") ?? "");
+  const [amount, setAmount] = useState(direction === "to-trading" ? draft?.amount ?? "" : "");
+  const [suggested, setSuggested] = useState(direction === "to-trading" && !!draft?.amount);
+  const [sending, setSending] = useState(false);
+  const submitting = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const [phase, setPhase] = useState<TransferPhase>("preparing");
+  const [result, setResult] = useState<TransferResultValue | null>(null);
+  const [failure, setFailure] = useState(false);
 
-  const row = rows.find((r) => r.id === assetId || r.ticker === assetId) ?? rows[0];
-  const available = row
-    ? sourceBalance(direction, { funding: row.funding, trading: row.trading })
-    : null;
-
-  /*
-    THE CONSTRAINT THAT ACTUALLY BINDS (UX learnings 5.11).
-
-    The first version of this form checked only `amount > balance`, so it would
-    have let someone move their entire funding balance - leaving nothing for the
-    fee, and on the native token nothing for the existential deposit the chain
-    requires an account to hold. The chain would then reject it, or reap the
-    account. That deposit is the runtime's own constant, read below.
-
-    `transferCapacity` owns the rule, names whichever limit bound, and states
-    the number that would work.
-
-    THE FEE IS NOW QUOTED, NOT ASSUMED (E17-S13).
-
-    This used to be `FEE_ESTIMATE_PDEX = 0.02` - the same number and the same
-    mistake as learnings 5.11's third rule, which OFE shipped. Two things were
-    wrong with it, and only one was the one being tracked.
-
-    1. It was a guess. It is now `paymentInfo` on the real extrinsic, via
-       `useTransactionFee`. When the quote is not available the fee is NULL, not
-       a fallback constant: `transferCapacity` then offers no maximum and Max
-       disables itself. A stale constant that stops being conservative announces
-       nothing; a null propagates.
-
-    2. IT WAS CHARGED IN BOTH DIRECTIONS, and only one of them is a
-       transaction. `useWithdraw` has the wallet sign a request and posts it to
-       the venue's gateway - no `api.tx`, no `signAndSend`. Reserving 0.02
-       against trading -> funding took capacity away for a cost nobody charges.
-       `transferFee` owns that asymmetry and is tested.
-
-    The quote is priced on the deposit extrinsic at the FULL AVAILABLE BALANCE
-    rather than the typed amount. Substrate fees are weight-and-length based, so
-    the amount moves the figure by a rounding error at most, and quoting per
-    keystroke would refetch on every character for no gain.
-  */
+  const row = assetId ? rows.find((r) => r.id === assetId || (!draft && r.ticker === assetId)) : rows[0];
+  const metadata = (balances as { asset?: { id?: string; decimal?: number } }[] | undefined)?.find((b) => b.asset?.id === row?.id)?.asset;
   const { api } = useNativeApi();
-  const senderAddress =
-    (selectedWallet as { address?: string } | undefined)?.address ?? "";
-
-  // The venue's native token by its asset id from configuration (api.md §2), never by a symbol;
-  // what it must keep from the chain's constant, named by VENUE_NATIVE_SYMBOL. No usable settings
-  // means no rows at all, so nothing here is shown without them.
+  const senderAddress = (selectedWallet as { address?: string } | undefined)?.address ?? "";
+  const identity = JSON.stringify([mainAddress, senderAddress, venueConfig.ok ? venueConfig.config : null]);
+  const liveIdentity = useRef(identity); liveIdentity.current = identity;
   const nativeRow = rows.find((r) => r.id === venueNative?.id);
   const nativeSymbol = venueNative?.symbol ?? "";
-  const existential = venueNative ? existentialDeposit(api, venueNative.decimals) : null;
-
-  const quote = useTransactionFee({
-    sender: senderAddress,
-    extrinsicFn: useMemo(
-      () => () =>
-        depositExtrinsic({
-          api: api as never,
-          assetId: row?.id ?? "",
-          amount: available ?? 0,
-        }),
-      [api, row?.id, available]
-    ),
-  });
-
-  const fee = transferFee(direction, quote);
-
-  const capacity = row
-    ? transferCapacity({
-        isNative: row.id === venueNative?.id,
-        sourceBalance: available,
-        nativeBalance: nativeRow?.funding ?? null,
-        fee,
-        spendingFromFunding: direction === "to-trading",
-        existential,
-        symbol: nativeSymbol,
-      })
-    : null;
+  const existential = venueNative ? existentialDepositText(api, venueNative.decimals) : null;
+  const decimals = metadata?.decimal;
+  const hasDecimals = typeof decimals === "number" && Number.isSafeInteger(decimals) && decimals >= 0 && decimals <= 38;
+  const needsLocalLimit = direction === "to-trading" && !!row && row.id !== venueNative?.id;
+  const localCheck = useLocalDepositLimit(mainAddress, row?.id ?? "", needsLocalLimit);
+  const localLimit = needsLocalLimit && hasDecimals ? localCheck.limit : null;
+  const localMax = localLimit ? unitsText(localLimit.max, decimals!) : null;
+  const localMinimum = localLimit ? unitsText(localLimit.minimum, decimals!) : null;
+  const available = needsLocalLimit ? localLimit ? unitsText(localLimit.balance, decimals!) : null
+    : row ? sourceBalance(direction, { funding: row.funding, trading: row.trading }) : null;
+  const exact = balanceText(amount);
+  const quoteAmount = direction === "to-trading" && exact && exactFundingAmount(exact, decimals) ? exact : null;
+  // Native Max prices the full balance before fee/reserve subtraction. Local
+  // Max prices only the movable coins. Neither quote signs or submits anything.
+  const quote = useTransactionFee({ sender: senderAddress, extrinsicFn: useMemo(() => () =>
+    depositExtrinsic({ api: api as never, assetId: row?.id ?? "", amount: quoteAmount }),
+  [api, row?.id, quoteAmount, decimals]) });
+  const maxQuoteAmount = direction === "to-trading" ? needsLocalLimit ? localMax : available : null;
+  const maxQuote = useTransactionFee({ sender: senderAddress, extrinsicFn: useMemo(() => () =>
+    depositExtrinsic({ api: api as never, assetId: row?.id ?? "", amount: maxQuoteAmount }),
+  [api, row?.id, maxQuoteAmount, decimals]) });
+  const shownQuote = quoteAmount ? quote : maxQuote;
+  const fee = direction === "to-funding" ? "0" : quotedFeeText(shownQuote);
+  const capacityInput = { isNative: row?.id === venueNative?.id, source: needsLocalLimit ? localMax : available,
+    native: nativeRow?.funding ?? null, reserve: existential, fromWallet: direction === "to-trading" };
+  const capacity = row ? exactCapacity({ ...capacityInput, fee }) : null;
+  const maxCapacity = row ? exactCapacity({ ...capacityInput, fee: quotedFeeText(maxQuote) }) : null;
+  const localReason = localLimit?.blocked === "minimum" ? L.keep(amountText(localMinimum, 38, "up"), row!.ticker)
+    : localLimit?.blocked === "empty" ? T.noCoins : localLimit?.blocked ? L[localLimit.blocked] : null;
+  const limitReason = localReason ?? (capacity?.blocked === "empty" ? T.noCoins
+    : capacity?.blocked === "fee" ? T.feeNeeded(amountText(fee, 38, "up"), nativeSymbol)
+    : capacity?.blocked === "reserve" ? T.reserveNeeded(amountText(existential, 38, "up"), nativeSymbol) : null);
 
   const readiness = transferReadiness({
     direction,
     raw: amount,
-    balances: { funding: row?.funding ?? null, trading: row?.trading ?? null },
+    balances: { funding: direction === "to-trading" ? available : row?.funding ?? null, trading: row?.trading ?? null },
     assetSelected: !!row,
     hasTradingAccount: (localTradingAccounts ?? []).length > 0,
   });
@@ -168,65 +166,93 @@ function TransferForm() {
   // The funding wallet signs the to-trading leg. Without it the extrinsic
   // throws at signing time, which is after the user has committed - the funds
   // proposal lists exactly this class as "detect before the button".
-  const missingFundingWallet = direction === "to-trading" && !selectedWallet;
+  const missingFundingWallet = direction === "to-trading" && !senderAddress.trim();
+  const wrongWallet = useMemo(() => {
+    if (!senderAddress || senderAddress === mainAddress) return false;
+    try { return !sameAccount(senderAddress, mainAddress); }
+    catch { return true; } // Invalid addresses cannot authorize a different wallet.
+  }, [senderAddress, mainAddress]);
 
   const amountProblem = describeAmountProblem(amount, {
-    balance: available,
     ticker: row?.ticker,
   });
 
-  const busy = deposit.loading || withdraw.loading;
+  const busy = sending || deposit.loading || withdraw.loading;
+  const savedDeposit = direction === "to-trading" && (recovery.loading || recovery.failed || !!recovery.attempt);
+  const unknownDetails = readiness.ok && !hasDecimals;
+  const imprecise = readiness.ok && hasDecimals && !exactFundingAmount(readiness.text, decimals);
+  const overCapacity = readiness.ok && capacity && capacity.max !== null &&
+    fundingShortfall(readiness.text, capacity.max) !== null;
+  const remainder = !busy && direction === "to-trading" && quoteAmount && readiness.ok && venueNative &&
+    !wrongWallet && !missingFundingWallet && !overCapacity && !capacity?.blocked && (!needsLocalLimit || !!localLimit)
+    ? walletRemainder({ isNative: row?.id === venueNative.id, amount: quoteAmount, decimals,
+      balance: walletBalanceState === "ready" ? available : null,
+      nativeBalance: walletBalanceState === "ready" ? nativeRow?.funding : null,
+      nativeDecimals: venueNative.decimals, fee: quotedFeeText(quote) }) : null;
+  const canSubmit = !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
+    !capacity?.blocked && !overCapacity && (!needsLocalLimit || !!localLimit) && !(direction === "to-trading" && quote.loading);
 
   const setDirection = (d: Direction) => {
+    if (submitting.current || busy) return;
     // Direction lives in the URL so the form is linkable and the back button
     // works, per the routes decision.
     const next = new URLSearchParams(params);
     next.set("direction", d);
+    if (row) next.set("asset", row.id);
     setParams(next, { replace: true });
     setAmount("");
+    setSuggested(false);
   };
 
-  // The funding wallet signs both directions, so neither asks to unlock the trading key.
+  // A result and its late callbacks belong to the wallet/page that submitted it.
   const submit = async () => {
-    if (!readiness.ok || !row) return;
+    if (submitting.current || !canSubmit || !readiness.ok || !row) return;
+    const canSend = () => mounted.current && liveIdentity.current === identity;
+    const config = venueConfig.ok ? venueConfig.config : null;
+    const context = fundingContext(mainAddress, config);
+    const controls = { canSend, onProgress: (next: TransferPhase) => { if (canSend()) setPhase(next); } };
+    submitting.current = true; setSending(true); setPhase("preparing"); setFailure(false);
     try {
-      if (direction === "to-trading") {
-        // `account` is the EXTENSION account that signs this extrinsic - the
-        // funding wallet. Passing undefined here would have thrown at signing
-        // time, after the user committed.
-        await deposit.mutateAsync({
-          asset: { id: row.id } as never,
-          amount: readiness.amount,
-          account: selectedWallet as never,
-        });
-      } else {
-        // venue api.md §5.3: the wallet signs the request as the main account; its
-        // nonce is read through the trading key's session stored for the tab.
-        // The TEXT, not the number, and no `as never`: that cast is what hid
-        // a Number reaching a String field on the server.
-        await withdraw.mutateAsync({ asset: row.id, amount: readiness.text });
+      const outcome: TransferOutcome = direction === "to-trading"
+        ? await deposit.mutateAsync({ asset: { id: row.id }, amount: readiness.text, account: selectedWallet as never, ...controls })
+        : await withdraw.mutateAsync({ asset: row.id, amount: readiness.text, ...controls });
+      if (!canSend()) return;
+      // An absent receipt is never an optimistic success, including older adapters.
+      const observed = outcome ?? { state: "unknown" as const };
+      setResult({ outcome: observed, amount: readiness.text, ticker: row.ticker,
+        context: context && config ? { ...context, gatewayUrl: config.gatewayUrl } : null });
+      if (observed.state === "finalized" || observed.state === "requested") {
+        setAmount(""); setSuggested(false);
       }
-      setAmount("");
-      toast.success(copy.result);
     } catch (e) {
-      // The venue's or the chain's own words. "Insufficient balance" and a
-      // refused signature need different responses.
-      toast.error("Transfer failed", {
-        description: e instanceof Error ? e.message : undefined,
-      });
+      if (canSend()) {
+        setFailure(true);
+        toast.error(P.notSent, { description: e instanceof Error ? e.message : undefined });
+      }
+    } finally {
+      submitting.current = false;
+      if (canSend()) setSending(false);
     }
   };
 
+  if (!busy && savedDeposit) return <DepositRecovery recovery={recovery} onDone={() => { setResult(null); setFailure(false); }} />;
+  if (result) return <TransferResult result={result} back={() => { setResult(null); setFailure(false); }} />;
+
   return (
-    <Card className="p-5 flex flex-col gap-4">
-      <Segmented
-        value={direction}
-        onChange={(v) => setDirection(v as Direction)}
-        items={[
-          { value: "to-trading", label: "Funding to Trading" },
-          { value: "to-funding", label: "Trading to Funding" },
-        ]}
-      />
+    <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
+      {direction === "to-trading" && <DepositRecoveryFile recovery={recovery} disabled={busy} onReviewChange={setFileReview} />}
+      <fieldset disabled={busy} className="contents">
+        <Segmented
+          value={direction}
+          onChange={(v) => setDirection(v as Direction)}
+          items={[
+            { value: "to-trading", label: "Funding to Trading" },
+            { value: "to-funding", label: "Trading to Funding" },
+          ]}
+        />
+      </fieldset>
+      {ignored && <p role="status" className="text-sm text-muted">{T.ignored}</p>}
+      {suggested && <p className="text-sm text-muted">{T.check} {T.notTrade}</p>}
 
       <div className="flex items-center justify-center gap-3 text-sm">
         <span className="font-semibold">{copy.from}</span>
@@ -235,8 +261,10 @@ function TransferForm() {
       </div>
 
       <Field label="Asset">
-        <Select value={row?.id ?? ""} onChange={(e) => setAssetId(e.target.value)}>
-          {rows.length === 0 && <option value="">No assets</option>}
+        <Select disabled={busy} value={row?.id ?? ""} onChange={(e) => {
+          setAssetId(e.target.value); setAmount(""); setSuggested(false);
+        }}>
+          {!row && <option value="">{loading ? T.loadingCoin : T.pickCoin}</option>}
           {rows.map((r) => (
             <option key={r.id} value={r.id}>
               {r.ticker}
@@ -244,33 +272,43 @@ function TransferForm() {
           ))}
         </Select>
       </Field>
+      {assetId && !row && !loading && <p role="alert" className="text-xs text-down">{T.chooseCoin}</p>}
 
       {/*
         Said at the input, not at the confirmation. 5.11's second rule: the form
         knows everything needed to say "you cannot move anything" before the
         user types, and failing later turns a hint into a dead end.
       */}
-      {capacity && !capacity.movable && (
+      {limitReason && (
         <p role="alert" className="text-xs text-down">
-          {capacity.reason}
+          {limitReason}
         </p>
       )}
+      {needsLocalLimit && !localLimit && <p role="status" className="text-xs text-muted">
+        {!hasDecimals ? T.coinDetails : localCheck.loading ? L.checking : L.failed}
+      </p>}
+      {needsLocalLimit && localCheck.failed && !localCheck.loading &&
+        <Button variant="secondary" disabled={busy || !localCheck.canRefresh} onClick={() => { void localCheck.refresh(); }}>{L.retry}</Button>}
+      {localLimit && !localLimit.blocked && row && <p className="text-xs text-muted">
+        {L.keep(amountText(localMinimum, 38, "up"), row.ticker)}
+      </p>}
 
       <Field
         label="Amount"
         hint={
           row
-            ? `${copy.from}: ${available === null ? UNKNOWN_FIGURE : num(available, 6)} ${row.ticker}`
+            ? `${copy.from}: ${available === null ? UNKNOWN_FIGURE : amountText(available, 38, "down")} ${row.ticker}`
             : undefined
         }
       >
         <div className="flex gap-2">
           <Input
+            disabled={busy}
             inputMode="decimal"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => { setAmount(e.target.value); setSuggested(false); }}
             placeholder="0.00"
-            className="flex-1"
+            className="flex-1 min-w-0"
           />
           {/*
             Max fills the CAPACITY, not the balance. Filling the raw balance
@@ -281,18 +319,12 @@ function TransferForm() {
             <Button
               variant="secondary"
               onClick={() => {
-                // Reads the capacity already computed above rather than calling
-                // maxMovable with its own copy of the inputs. That duplication
-                // is the exact failure capacity.ts's header is about: two
-                // components enforcing two versions of one chain rule is how
-                // they come to disagree. It was harmless while both passed the
-                // same constant and would NOT have been once one of them read a
-                // live quote and the other did not.
-                if (capacity?.movable && capacity.max !== null) {
-                  setAmount(String(capacity.max));
+                if (maxCapacity?.max !== null && maxCapacity?.max !== undefined) {
+                  setAmount(maxCapacity.max);
+                  setSuggested(false);
                 }
               }}
-              disabled={!capacity?.movable || capacity.max === null}
+              disabled={busy || !hasDecimals || !maxCapacity || maxCapacity.blocked !== null || maxCapacity.max === null}
             >
               Max
             </Button>
@@ -304,25 +336,32 @@ function TransferForm() {
           {amountProblem}
         </p>
       )}
+      {imprecise && <p role="alert" className="text-xs text-down">{T.precise}</p>}
+      {unknownDetails && !needsLocalLimit && <p role="alert" className="text-xs text-down">{T.coinDetails}</p>}
+      {overCapacity && capacity && capacity.max !== null && row && <p role="alert" className="text-xs text-down">
+        {(needsLocalLimit ? L.tooMuch : T.tooMuch)(amountText(capacity.max, 38, "down"), row.ticker)}
+      </p>}
+      {wrongWallet && <p role="alert" className="text-xs text-down">{T.walletChanged}</p>}
 
-      {/* WHY MAX IS UNAVAILABLE.
-          A disabled control with no reason is the same defect as a spinner for
-          a list that will never load: the screen knows something and does not
-          say it. Only shown when the fee is the thing stopping us - if the
-          capacity is blocked outright, `capacity.reason` above already names
-          the constraint and this would be a second voice saying less. */}
-      {capacity?.movable && capacity.max === null && available !== null && (
-        <p className="text-xs text-muted">
-          {feeStatus(quote) === "pending"
-            ? "Working out the network fee, so the maximum is not available yet."
-            : `The network fee could not be quoted, so there is no safe maximum to fill in. You can still enter an amount - leave a little ${nativeSymbol} spare for the fee.`}
+      {row && available === null && !needsLocalLimit && <p role="status" className="text-xs text-muted">{T.balanceUnknown}</p>}
+      {direction === "to-trading" && row && !limitReason && (
+        <p role="status" className="text-xs text-muted">
+          {shownQuote.loading ? T.feePending : fee === null ? T.feeUnknown
+            : T.feeEstimate(amountText(fee, 38, "up"), nativeSymbol)}
         </p>
       )}
+      {direction === "to-trading" && row?.id === venueNative?.id && existential === null &&
+        <p role="status" className="text-xs text-muted">{T.reserveUnknown}</p>}
+      {direction === "to-trading" && quoteAmount && fee === null && !shownQuote.loading && !limitReason &&
+        <Button variant="secondary" disabled={busy} onClick={() => { void quote.refresh(); void maxQuote.refresh(); }}>{T.retryFee}</Button>}
+
+      {remainder && row && <WalletRemainder estimate={remainder} coin={row.ticker} nativeCoin={nativeSymbol}
+        isNative={row.id === venueNative?.id} walletState={walletBalanceState} />}
 
       {/* A precondition the amount field cannot express, named before the
           button rather than after the signature. */}
       {!readiness.ok && readiness.reason && (
-        <p className="text-xs text-muted">{readiness.reason}</p>
+        <p role="alert" className="text-xs text-muted">{readiness.reason}</p>
       )}
 
       {missingFundingWallet && (
@@ -331,13 +370,15 @@ function TransferForm() {
         </p>
       )}
 
+      {failure && <p role="alert" className="text-xs text-down">{P.notSent}</p>}
+      {busy && <p role="status" className="text-sm">{P[phase]}</p>}
+      {direction === "to-trading" && fileReview && <p role="status" className="text-sm">{R.filePause}</p>}
+
       <Button
         full
         size="lg"
         onClick={submit}
-        disabled={
-          busy || !readiness.ok || missingFundingWallet || capacity?.movable === false
-        }
+        disabled={!canSubmit}
       >
         {busy ? <Spinner className="w-4 h-4" /> : copy.action}
       </Button>

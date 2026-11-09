@@ -9,6 +9,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { onStreamReconnected } from "@orderbook/core/helpers/streamHealth";
 import { keyElsewhereMessage } from "@/lib/account/backup";
 import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/lib/account/signingGate";
+import { VenueError, rejection, refusal } from "@/venue/errors";
+import { ORDER_READINESS_MAX_AGE_MS } from "@/lib/trade/orderReadiness";
+import { failureOf } from "./service";
+import { withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
 import {
   DOMAIN,
   accountBytes,
@@ -30,6 +34,23 @@ import type { ChainCalls, ChainReader, ClaimRecord } from "./chain";
 import { createVenueService, orderFields, walletKey, type AccountOrdersView, type Trader } from "./service";
 
 const G = "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c";
+
+describe("screen error evidence", () => {
+  it("preserves a logged refusal's name even when its sentence changes", () => {
+    expect(failureOf(rejection("ProxyExpired", "POST /v1/orders"))).toMatchObject({
+      kind: "rejected", reason: "ProxyExpired", status: 202,
+    });
+    expect(failureOf(refusal(403, { error: "new wording", reason: "order_notional_exceeded" }, "POST /v1/orders")))
+      .toMatchObject({ kind: "order_notional_exceeded", reason: "order_notional_exceeded", status: 403 });
+  });
+
+  it("does not invent a refusal name for a local or unexpected failure", () => {
+    expect(failureOf(new VenueError({ kind: "network", message: "lost reply" })))
+      .toMatchObject({ kind: "network", reason: null, status: null });
+    expect(failureOf(new Error("private diagnostic")))
+      .toEqual({ kind: "unknown", message: "", reason: null, status: null });
+  });
+});
 const CONFIG: VenueConfig = {
   gatewayUrl: "http://gateway.test",
   wsUrl: "ws://gateway.test",
@@ -128,7 +149,14 @@ const routes: Record<string, Route> = {
   },
   "GET /balances": () => [200, { seq: 5, main: state.granted, balances: [{ asset: "local:7", free: "100000000", reserved: "1500000" }, { asset: "local:99", free: "1", reserved: "0" }] }],
   "GET /trades": () => [200, { seq: 6, main: state.granted, trades: [fill(19), fill(21)] }],
-  "POST /orders": () => [202, { seq: 31, logged: true, rejected: null, outcome: [{ accepted: 31, market: M, side: "buy", lots: "2" }] }],
+  "POST /orders": ({ body }) => {
+    const type = body!.order_type as { qty: string; type: string; tif?: string };
+    const lots = (BigInt(type.qty) / 1000000000n).toString();
+    return [202, { seq: 31, logged: true, rejected: null, outcome: [
+      { accepted: 31, market: body!.market, side: body!.side, lots },
+      type.type === "limit" && type.tif === "gtc" ? { resting: 31, remaining_lots: lots } : { closed: 31, reason: "Remainder" },
+    ] }];
+  },
   "DELETE /orders/13": () => [202, { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] }],
   "DELETE /orders": () => [202, { seq: 33, logged: true, rejected: null, outcome: [{ bulk_cancelled: 3, market: M }] }],
   "GET /healthz": () => [200, { role: "sequencer", last_ingress_nonce: 40, chain_lag: 0, order_entry_open: true, fatal: false }],
@@ -156,7 +184,8 @@ const leafHex = () =>
     concat(u32(0), accountBytes(main.address), u64(9), accountBytes(main.address), assetBytes("native"), u128(1_000_000_000n))
   );
 const calls: Call[] = [];
-const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+let orderBarrier: Promise<void> | null = null;
+const answerFetch = async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(String(input));
   const headers = (init?.headers ?? {}) as Record<string, string>;
   const call: Call = {
@@ -167,9 +196,11 @@ const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit
     auth: headers.authorization ?? null,
   };
   calls.push(call);
+  if (call.method === "POST" && call.path === "/orders" && orderBarrier) await orderBarrier;
   const [status, body] = (routes[`${call.method} ${call.path}`] ?? (() => [404, { error: "no route" }]))(call);
   return new Response(JSON.stringify(body), { status });
-});
+};
+const fakeFetch = vi.fn(answerFetch);
 const called = (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path);
 
 const fakeChain = (): ChainReader => ({
@@ -234,13 +265,19 @@ class FakeSocket {
   }
 }
 
-const service = () =>
+const memoryStorage = () => {
+  const values = new Map<string, string>();
+  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } } as Storage;
+};
+const service = (orderStorage = memoryStorage(), orderLock: OrderLock = async (_key, action) => action()) =>
   createVenueService({
     config: CONFIG,
     fetch: fakeFetch as typeof fetch,
     chain: fakeChain(),
     calls: (chainCalls = fakeCalls()),
     transport: (url, token) => new FakeSocket(url, token) as never,
+    orderStorage,
+    orderLock,
   });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -249,9 +286,11 @@ beforeEach(() => {
   // native_local:9 names an asset the chain has no metadata for, and every load says so.
   warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   calls.length = 0;
+  orderBarrier = null;
   fakeFetch.mockClear();
   FakeSocket.made = [];
   state.orders = [resting(13), resting(15), resting(17)];
+  state.history = [past(13, "resting", "2"), past(15, "resting"), past(17, "resting"), past(18, "filled", "6")];
   state.nonce = 4;
   state.withdrawalNonce = undefined;
   state.seq = 30;
@@ -262,6 +301,57 @@ afterEach(() => {
 });
 
 describe("the catalogue (api.md §8)", () => {
+  it("bounds authentication too and never signs a challenge arriving after the deadline", async () => {
+    const venue = service(); const m = (await venue.markets()).markets[0];
+    const sign = vi.spyOn(proxy, "sign");
+    let finish!: (response: Response) => void;
+    fakeFetch.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    vi.useFakeTimers();
+    try {
+      const pending = venue.account(trader).resultBalances(m.id, 5);
+      const rejected = expect(pending).rejects.toMatchObject({ reason: "failed" });
+      await vi.advanceTimersByTimeAsync(5_000); await rejected;
+      finish(new Response(JSON.stringify({ challenge: `0x${"07".repeat(32)}`, chain_genesis_hash: G, venue_id: 0, expires_at_ms: 9e12 })));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sign).not.toHaveBeenCalled(); expect(called("POST", "/auth/session")).toHaveLength(0);
+      expect(called("GET", "/balances")).toHaveLength(0);
+    } finally { vi.useRealTimers(); }
+  });
+  it("opens a bounded result-read session without placing an order or allocating a nonce", async () => {
+    const venue = service(); const m = (await venue.markets()).markets[0];
+    expect(await venue.account(trader).resultBalances(m.id, 5)).toMatchObject({ seq: 5 });
+    expect(called("POST", "/auth/session")).toHaveLength(1);
+    expect(called("GET", "/nonce")).toHaveLength(0); expect(called("POST", "/orders")).toHaveLength(0);
+  });
+  it.each(["bad_token", "missing_token", "scope_expired"])("limits result-read session renewal for %s", async (reason) => {
+    const venue = service(); const m = (await venue.markets()).markets[0];
+    await venue.account(trader).balances();
+    const original = routes["GET /balances"]; let tries = 0;
+    routes["GET /balances"] = (call) => ++tries === 1 ? [401, { error: reason, reason }] : original(call);
+    try {
+      if (reason === "scope_expired") await expect(venue.account(trader).resultBalances(m.id, 5)).rejects.toMatchObject({ reason: "failed" });
+      else expect(await venue.account(trader).resultBalances(m.id, 5)).toMatchObject({ seq: 5 });
+      expect(called("POST", "/auth/session")).toHaveLength(reason === "scope_expired" ? 1 : 2);
+      expect(called("POST", "/orders")).toHaveLength(0);
+    } finally { routes["GET /balances"] = original; }
+  });
+  it("reads result balances using the trade's session, without another signature or order", async () => {
+    const original = routes["GET /balances"];
+    routes["GET /balances"] = () => [200, { seq: 31, main: ss58(main.address), balances: [
+      { asset: "native", free: "1100000000000", reserved: "300000000000" },
+      { asset: "local:7", free: "99000000", reserved: "0" },
+    ] }];
+    try {
+      const venue = service(); const m = (await venue.markets()).markets[0];
+      await venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 });
+      const sign = vi.spyOn(proxy, "sign");
+      expect(await venue.account(trader).resultBalances(m.id, 31)).toMatchObject({ seq: 31, rows: [
+        { assetId: "native", free: "1.1", reserved: "0.3" }, { assetId: "local:7", free: "99", reserved: "0" },
+      ] });
+      expect(sign).not.toHaveBeenCalled(); expect(called("POST", "/orders")).toHaveLength(1);
+      expect(called("POST", "/auth/session")).toHaveLength(1);
+    } finally { routes["GET /balances"] = original; }
+  });
   it("lists the enabled markets with each asset's symbol and decimals from the chain, once", async () => {
     const venue = service();
     const { markets, assets, lookup } = await venue.markets();
@@ -285,6 +375,22 @@ describe("the catalogue (api.md §8)", () => {
 });
 
 describe("market reads (api.md §8)", () => {
+  it("reads chart prices with trusted market terms and no account session", async () => {
+    const venue = service();
+    await expect(venue.recentPrices("native-local:7")).rejects.toMatchObject({ kind: "invalid" });
+    expect(calls).toHaveLength(0);
+    await venue.markets();
+    const original = routes["GET /markets/native_local:7/trades"];
+    routes["GET /markets/native_local:7/trades"] = () => [200, { seq: 26, market: M, trades: [fill(19), fill(21)] }];
+    try {
+      const prices = await venue.recentPrices("native-local:7");
+      expect(prices.points.map((p) => p.price)).toEqual(["1.5", "1.5"]);
+      expect(called("GET", "/markets/native_local:7/trades")[0]).toMatchObject({ auth: null });
+      expect(called("GET", "/markets/native_local:7/trades")[0].query.get("limit")).toBe("500");
+      expect(called("POST", "/auth/session")).toHaveLength(0);
+      await expect(venue.recentPrices("native-local:99")).rejects.toMatchObject({ kind: "invalid" });
+    } finally { routes["GET /markets/native_local:7/trades"] = original; }
+  });
   it("shows the book, the newest trade first and the last price in whole tokens", async () => {
     const venue = service();
     // 5 lots of 0.001 Unit at 900 quote units a lot.
@@ -302,6 +408,53 @@ describe("market reads (api.md §8)", () => {
 });
 
 describe("account reads (api.md §4, §9)", () => {
+  it("reads waiting trades from state with a bounded session and no trade writes or fill history", async () => {
+    const venue = service(); const market = (await venue.markets()).markets[0];
+    const result = await venue.account(trader).waitingTrades(market.id);
+    expect(result).toMatchObject({ complete: true, seq: 30, rows: [
+      { id: 17, price: "1", remaining: "0.004", held: "0.004" },
+      { id: 15, price: "1", remaining: "0.004", held: "0.004" },
+      { id: 13, price: "1", remaining: "0.004", held: "0.004" },
+    ] });
+    expect(called("GET", "/orders").map(c => c.query.get("offset"))).toEqual(["0", "2"]);
+    expect(called("POST", "/auth/session")).toHaveLength(1);
+    expect(called("GET", "/trades")).toHaveLength(0);
+    expect(calls.filter(c => c.method !== "GET").map(c => c.path)).toEqual(["/auth/challenge", "/auth/session"]);
+    const requests = fakeFetch.mock.calls.filter(c => String(c[0]).includes("/v1/orders"));
+    expect(requests.every(c => c[1]?.cache === "no-store" && c[1]?.signal instanceof AbortSignal)).toBe(true);
+  });
+  it("uses an existing read token without signing and renews a refused token once", async () => {
+    const venue = service(); const market = (await venue.markets()).markets[0]; await venue.account(trader).orders();
+    const sign = vi.spyOn(proxy, "sign");
+    await venue.account(trader).waitingTrades(market.id); expect(sign).not.toHaveBeenCalled();
+    const original = routes["GET /orders"]; let refusals = 0;
+    routes["GET /orders"] = c => ++refusals === 1 ? [401, { error: "invalid token", reason: "bad_token" }] : original(c);
+    try {
+      expect((await venue.account(trader).waitingTrades(market.id)).complete).toBe(true);
+      expect(sign).toHaveBeenCalledTimes(1); expect(called("POST", "/auth/session")).toHaveLength(2);
+    } finally { routes["GET /orders"] = original; }
+  });
+  it("does not sign a read challenge that arrives after its deadline", async () => {
+    const venue = service(); const market = (await venue.markets()).markets[0]; const sign = vi.spyOn(proxy, "sign");
+    let finish!: (reply: Response) => void;
+    fakeFetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    vi.useFakeTimers();
+    try {
+      const request = venue.account(trader).waitingTrades(market.id);
+      const rejected = expect(request).rejects.toMatchObject({ reason: "failed" });
+      await vi.advanceTimersByTimeAsync(10_000); await rejected;
+      finish(new Response(JSON.stringify({ challenge: `0x${"07".repeat(32)}`, expires_at_ms: 9e12, chain_genesis_hash: G, venue_id: 0 })));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sign).not.toHaveBeenCalled(); expect(called("GET", "/orders")).toHaveLength(0);
+      expect(called("POST", "/auth/session")).toHaveLength(0);
+    } finally { vi.useRealTimers(); }
+  });
+  it("rejects a session for another wallet before reading its private orders", async () => {
+    const venue = service(); const market = (await venue.markets()).markets[0];
+    state.granted = ss58(proxy.address);
+    await expect(venue.account(trader).waitingTrades(market.id)).rejects.toMatchObject({ reason: "failed" });
+    expect(called("GET", "/orders")).toHaveLength(0);
+  });
   it("reads every page of resting orders through one session its trading key signed", async () => {
     const venue = service();
     const view = await venue.account(trader).orders();
@@ -427,6 +580,109 @@ describe("a session kept for the tab", () => {
 describe("writes (api.md §5, §6)", () => {
   const market = async () => (await service().markets()).markets[0] as Market;
 
+  it("keeps a lost response across service restart and checks history without sending again", async () => {
+    const storage = memoryStorage();
+    const venue = service(storage);
+    const m = (await venue.markets()).markets[0];
+    const route = routes["POST /orders"];
+    let body: Record<string, unknown> | undefined;
+    try {
+      routes["POST /orders"] = (call) => {
+        body = call.body;
+        // This is the invariant: recovery data exists BEFORE the request reaches the node.
+        expect(venue.account(trader).orderAttempt()).toMatchObject({ state: "pending", body });
+        throw new Error("response lost after application");
+      };
+      await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002, tif: "ioc" }))
+        .rejects.toMatchObject({ kind: "network" });
+      expect(called("POST", "/orders")).toHaveLength(1);
+      const reopened = service(storage).account(trader);
+      expect(reopened.orderAttempt()?.body).toEqual(body);
+      await expect(reopened.place({ market: m, side: "Ask", type: "MARKET", price: "0", amount: 0.001 }))
+        .rejects.toMatchObject({ reason: "order_pending" });
+      // A higher nonce and an absent bounded-history row prove nothing about this request.
+      state.nonce = 99;
+      state.history = [];
+      expect((await reopened.checkOrderAttempt(String(body?.client_id))).state).toBe("pending");
+      state.history = [{ ...past(31, "closed", "1"), side: "buy", price: "1500", qty: "2000000000", tif: "ioc", client_id: String(body?.client_id) }];
+      state.seq = 31;
+      expect(await reopened.checkOrderAttempt(String(body?.client_id))).toMatchObject({ state: "matched", match: { order_id: 31, filled_lots: "1" } });
+      expect(called("POST", "/orders")).toHaveLength(1);
+    } finally { routes["POST /orders"] = route; }
+  });
+
+  it("does not send an order when its exact request cannot be saved", async () => {
+    const storage = { ...memoryStorage(), setItem: () => { throw new Error("full"); } };
+    const venue = service(storage);
+    const m = (await venue.markets()).markets[0];
+    await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+      .rejects.toMatchObject({ reason: "order_storage" });
+    expect(called("POST", "/orders")).toHaveLength(0);
+  });
+
+  it("keeps an accepted request unresolved if its receipt cannot be saved", async () => {
+    const memory = memoryStorage();
+    let writes = 0;
+    const storage = { ...memory, setItem: (key: string, value: string) => {
+      if (writes++ > 0) throw new Error("storage became full");
+      memory.setItem(key, value);
+    } };
+    const venue = service(storage);
+    const m = (await venue.markets()).markets[0];
+    await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+      .rejects.toMatchObject({ kind: "network", reason: "order_storage" });
+    expect(service(memory).account(trader).orderAttempt()?.state).toBe("pending");
+    expect(called("POST", "/orders")).toHaveLength(1);
+  });
+
+  it("does not report an unknown 202 outcome as a placed order", async () => {
+    const venue = service();
+    const m = (await venue.markets()).markets[0];
+    const route = routes["POST /orders"];
+    try {
+      routes["POST /orders"] = () => [202, { seq: 31, logged: true, rejected: null, outcome: [{ effect: "new protocol effect" }] }];
+      await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+        .rejects.toMatchObject({ kind: "network", reason: "order_pending" });
+      expect(venue.account(trader).orderAttempt()).toMatchObject({ state: "pending", reply: { seq: 31 } });
+    } finally { routes["POST /orders"] = route; }
+  });
+
+  it("keeps an accepted marker without a fill, rest or close outcome unresolved", async () => {
+    const venue = service();
+    const m = (await venue.markets()).markets[0];
+    const route = routes["POST /orders"];
+    try {
+      routes["POST /orders"] = () => [202, { seq: 31, logged: true, rejected: null, outcome: [{ accepted: 31, market: M, side: "buy", lots: "2" }] }];
+      await expect(venue.account(trader).trade({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002, tif: "ioc" }))
+        .rejects.toMatchObject({ kind: "network", reason: "order_pending" });
+      expect(venue.account(trader).orderAttempt()?.state).toBe("pending");
+    } finally { routes["POST /orders"] = route; }
+  });
+
+  it("does not queue a second tab's order behind the first request", async () => {
+    const occupied = new Set<string>();
+    const locks = { request: async (name: string, _options: unknown, use: (lock: unknown) => Promise<unknown>) => {
+      if (occupied.has(name)) return use(null);
+      occupied.add(name);
+      try { return await use({ name }); } finally { occupied.delete(name); }
+    } };
+    const lock: OrderLock = (key, action) => withBrowserOrderLock(key, action, locks as never);
+    const storage = memoryStorage();
+    const first = service(storage, lock);
+    const second = service(storage, lock);
+    const m = (await first.markets()).markets[0];
+    let release!: () => void;
+    orderBarrier = new Promise<void>((resolve) => { release = resolve; });
+    const args = { market: m, side: "Bid" as const, type: "LIMIT" as const, price: "1.5", amount: 0.002 };
+    const sending = first.account(trader).place(args);
+    try {
+      await vi.waitFor(() => expect(called("POST", "/orders")).toHaveLength(1));
+      await expect(second.account(trader).place(args)).rejects.toMatchObject({ reason: "order_pending" });
+      expect(called("POST", "/orders")).toHaveLength(1);
+    } finally { release(); await sending; }
+    expect(called("POST", "/orders")).toHaveLength(1);
+  });
+
   it("places a limit order of whole lots at a whole tick, signed by the trading key with the next nonce", async () => {
     const venue = service();
     const m = (await venue.markets()).markets[0];
@@ -442,7 +698,9 @@ describe("writes (api.md §5, §6)", () => {
       nonce: 5,
       expires_at_ms: null,
     });
-    const payload = encodeOrder({ ...(body as never), client_id: undefined });
+    expect(body.client_id).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(body.client_id).not.toBe(`0x${"00".repeat(16)}`);
+    const payload = encodeOrder(body as never);
     expect(sr25519Verify(signingMessage(DOMAIN.order, BINDING, payload), body.signature as string, proxy.publicKey)).toBe(true);
     // The next write counts on from the last without asking again.
     await venue.account(trader).cancel("13");
@@ -455,6 +713,54 @@ describe("writes (api.md §5, §6)", () => {
     const m = (await venue.markets()).markets[0];
     await venue.account(trader).place({ market: m, side: "Ask", type: "MARKET", price: "0", amount: 1 });
     expect(called("POST", "/orders")[0].body).toMatchObject({ side: "sell", order_type: { type: "market", qty: "1000000000000" } });
+  });
+
+  it.each(["paused", "stopped", "unreadable"])("stops %s readiness before signing, nonce allocation or journaling an order", async (kind) => {
+    const original = routes["GET /healthz"];
+    routes["GET /healthz"] = () => [200, kind === "unreadable" ? {} : {
+      role: "sequencer", last_ingress_nonce: 40, chain_lag: 0,
+      order_entry_open: kind === "stopped", fatal: kind === "stopped",
+    }];
+    try {
+      const venue = service(); const m = (await venue.markets()).markets[0];
+      const sign = vi.spyOn(proxy, "sign");
+      await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+        .rejects.toMatchObject({ kind: "invalid", reason: kind === "unreadable" ? "order_preflight_unavailable" : `order_preflight_${kind}` });
+      expect(sign).not.toHaveBeenCalled(); expect(called("POST", "/orders")).toHaveLength(0);
+      expect(called("GET", "/orders")).toHaveLength(0);
+      expect(venue.account(trader).orderAttempt()).toBeNull();
+    } finally { routes["GET /healthz"] = original; }
+  });
+
+  it("checks again before the order signature when the nonce read outlives the health check", async () => {
+    const originalHealth = routes["GET /healthz"]; const originalOrders = routes["GET /orders"];
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    routes["GET /orders"] = (call) => {
+      clock.mockReturnValue(Date.now() + ORDER_READINESS_MAX_AGE_MS);
+      routes["GET /healthz"] = () => [200, { role: "sequencer", last_ingress_nonce: 40,
+        chain_lag: 0, order_entry_open: false, fatal: false }];
+      return originalOrders(call);
+    };
+    try {
+      const venue = service(); const m = (await venue.markets()).markets[0];
+      const sign = vi.spyOn(proxy, "sign");
+      await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+        .rejects.toMatchObject({ reason: "order_preflight_paused" });
+      // One signature opened the read session. There is no order signature.
+      expect(sign).toHaveBeenCalledTimes(1); expect(called("GET", "/healthz")).toHaveLength(2);
+      expect(called("POST", "/orders")).toHaveLength(0); expect(venue.account(trader).orderAttempt()).toBeNull();
+    } finally { routes["GET /healthz"] = originalHealth; routes["GET /orders"] = originalOrders; }
+  });
+
+  it("does not add a health gate to order cancellation", async () => {
+    const original = routes["GET /healthz"];
+    routes["GET /healthz"] = () => { throw new Error("health unavailable"); };
+    try {
+      const venue = service(); await venue.account(trader).cancel("13");
+      await venue.account(trader).cancelAll("native-local:7");
+      expect(called("DELETE", "/orders/13")).toHaveLength(1); expect(called("DELETE", "/orders")).toHaveLength(1);
+      expect(called("GET", "/healthz")).toHaveLength(0);
+    } finally { routes["GET /healthz"] = original; }
   });
 
   it("refuses an amount off the lot or a price off the tick before signing anything", async () => {
@@ -563,6 +869,27 @@ describe("writes (api.md §5, §6)", () => {
     expect(all).toMatchObject({ market: M, nonce: (one.nonce as number) + 1 });
     const bulk = encodeBulkCancel({ main: main.address, proxy: proxy.address, market: M, nonce: all.nonce as number });
     expect(sr25519Verify(signingMessage(DOMAIN.bulkCancel, BINDING, bulk), all.signature as string, proxy.publicKey)).toBe(true);
+  });
+  it.each(["beforeSign", "beforeSend"] as const)("checks cancel context at %s before sending", async (boundary) => {
+    const guard = vi.fn(() => { throw new Error("cancel context changed"); });
+    await expect(service().account(trader).cancel("13", { [boundary]: guard })).rejects.toThrow("cancel context changed");
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(called("DELETE", "/orders/13")).toHaveLength(0);
+  });
+  it("never starts a cancel after its control was aborted", async () => {
+    const stop = new AbortController(); stop.abort(new Error("cancel ended"));
+    await expect(service().account(trader).cancel("13", { signal: stop.signal })).rejects.toThrow("cancel ended");
+    expect(called("DELETE", "/orders/13")).toHaveLength(0);
+  });
+  it.each(["empty", "wrong order", "wrong reason", "not logged"])("does not let any cancel caller report success for %s", async mode => {
+    const original = routes["DELETE /orders/13"];
+    routes["DELETE /orders/13"] = () => [202, { seq: 32, logged: mode !== "not logged", rejected: null,
+      outcome: mode === "empty" ? [] : [{ closed: mode === "wrong order" ? 14 : 13,
+        reason: mode === "wrong reason" ? "Expired" : "Cancelled" }] }];
+    try {
+      await expect(service().account(trader).cancel("13")).rejects.toMatchObject({ kind: "malformed", reason: "cancel_unknown" });
+      expect(called("DELETE", "/orders/13")).toHaveLength(1);
+    } finally { routes["DELETE /orders/13"] = original; }
   });
 });
 
@@ -760,3 +1087,52 @@ describe("funds (api.md §5.3, §7, §11)", () => {
   });
 });
 
+
+it("checks that the wallet context still matches after signing, before sending a withdrawal", async () => {
+  const signer = { signRaw: vi.fn(async ({ data }: { data: string }) => ({ id: 1, signature: u8aToHex(main.sign(u8aWrapBytes(hexToU8a(data)))) })) };
+  const beforeSign = vi.fn();
+  await expect(service().account(trader).withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never), {
+    beforeSign, beforeSend: () => { throw new Error("wallet changed"); },
+  })).rejects.toThrow("wallet changed");
+  expect(beforeSign).toHaveBeenCalledOnce(); expect(signer.signRaw).toHaveBeenCalledOnce();
+  expect(called("POST", "/withdrawals")).toHaveLength(0);
+});
+it("reports deposit progress with a public read, without a wallet session", async () => {
+  expect(await service().depositProgress("40")).toBe("applied");
+  expect(await service().depositProgress("41")).toBe("waiting");
+  expect(called("POST", "/auth/challenge")).toHaveLength(0);
+});
+it("bounds a sent withdrawal even when fetch ignores cancellation and never retries it", async () => {
+  const original = answerFetch;
+  const posted = vi.fn(); let signal: AbortSignal | null | undefined;
+  fakeFetch.mockImplementation((input, init) => {
+    if (String(input).endsWith("/withdrawals") && init?.method === "POST") {
+      posted(); signal = init.signal; return new Promise(() => {});
+    }
+    return original(input, init);
+  });
+  const signer = { signRaw: vi.fn(async ({ data }: { data: string }) => ({ id: 1, signature: u8aToHex(main.sign(u8aWrapBytes(hexToU8a(data)))) })) };
+  vi.useFakeTimers();
+  try {
+    const pending = service().account(trader).withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never));
+    const failure = expect(pending).rejects.toThrow("timed out");
+    await vi.advanceTimersByTimeAsync(45_001); await failure;
+    expect(posted).toHaveBeenCalledOnce(); expect(signer.signRaw).toHaveBeenCalledOnce();
+    expect(signal?.aborted).toBe(true);
+  } finally { fakeFetch.mockImplementation(original); vi.useRealTimers(); }
+});
+it("keeps the existing safe nonce retry with a new signature after an explicit withdrawal refusal", async () => {
+  const original = routes["POST /withdrawals"];
+  routes["POST /withdrawals"] = call => {
+    if (call.body?.nonce === 5) { state.withdrawalNonce = 9; return [409, { error: "the nonce must be greater than the last one this account used" }]; }
+    return original(call);
+  };
+  const signer = { signRaw: vi.fn(async ({ data }: { data: string }) => ({ id: 1, signature: u8aToHex(main.sign(u8aWrapBytes(hexToU8a(data)))) })) };
+  const beforeSign = vi.fn(); const beforeSend = vi.fn();
+  try {
+    const reply = await service().account(trader).withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never), { beforeSign, beforeSend });
+    expect(reply.logged).toBe(true);
+    expect(called("POST", "/withdrawals").map(call => call.body?.nonce)).toEqual([5, 10]);
+    expect(signer.signRaw).toHaveBeenCalledTimes(2); expect(beforeSign).toHaveBeenCalledTimes(2); expect(beforeSend).toHaveBeenCalledTimes(2);
+  } finally { routes["POST /withdrawals"] = original; }
+});

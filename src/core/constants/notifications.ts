@@ -17,7 +17,7 @@ export const NOTIFICATIONS = {
   placeOrder: (
     _side: OrderSide,
     _type: OrderType,
-    quantity: number,
+    quantity: number | string,
     baseTicker: string,
     quoteTicker: string
   ): NotificationPayload => {

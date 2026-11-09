@@ -145,6 +145,7 @@ export type Ticker = ReturnType<typeof ticker>;
 export type Trade = ReturnType<typeof trade>;
 export type RestingOrder = ReturnType<typeof restingOrder>;
 export type HistoryOrder = ReturnType<typeof historyOrder>;
+export const parseHistoryOrder = historyOrder;
 
 // api.md §14: the public health body is exactly five fields.
 export const parseHealth = shape({

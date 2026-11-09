@@ -59,6 +59,7 @@ export const toMarket = (w: WireMarket, base: Asset, quote: Asset): { market: Ma
       price_tick_size: Number(tick),
       qty_step_size: Number(lot),
       minNotionalText: unitsText(terms.minNotional, quote.decimal),
+      orderTerms: { lot: terms.lot.toString(), tick: terms.tick.toString(), minNotional: terms.minNotional.toString() },
       makerFeeBps: w.maker_fee_bps,
       takerFeeBps: w.taker_fee_bps,
     },
@@ -209,6 +210,8 @@ export type FillSummary = {
   /** The placer's fee, in the coin they received, whole tokens. */
   fee: string;
   feeIn: "base" | "quote";
+  /** Base coins left on the book in this reply, not a live order-status read. */
+  restingBase?: string;
   /**
    * all: filled in full; part: some filled, the rest did not; none: nothing filled; resting: on the
    * book; unknown: logged, but the reply did not say which order it was, so what it did is not known
@@ -220,7 +223,7 @@ export type FillSummary = {
 export const fillSummary = (reply: WriteReply, t: Terms, side: "buy" | "sell"): FillSummary => {
   let orderId: number | null = null;
   let ordered = 0n;
-  let resting = false;
+  let resting: string | undefined;
   for (const e of reply.outcome) {
     if ("accepted" in e) {
       orderId = e.accepted;
@@ -232,7 +235,7 @@ export const fillSummary = (reply: WriteReply, t: Terms, side: "buy" | "sell"): 
   let quote = 0n;
   let fee = 0n;
   for (const e of reply.outcome) {
-    if ("resting" in e && e.resting === orderId) resting = true;
+    if ("resting" in e && e.resting === orderId) resting = lotsText(BigInt(e.remaining_lots), t);
     if (!("filled" in e) || orderId === null) continue;
     const f = e.filled;
     // The placer is the taker of every fill its own entry made; as maker it rested earlier.
@@ -259,5 +262,6 @@ export const fillSummary = (reply: WriteReply, t: Terms, side: "buy" | "sell"): 
     fee: unitsText(fee, feeIn === "base" ? t.baseDecimals : t.quoteDecimals),
     feeIn,
     outcome,
+    ...(resting === undefined ? {} : { restingBase: resting }),
   };
 };

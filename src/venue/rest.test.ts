@@ -76,6 +76,17 @@ describe("requests (api.md §3)", () => {
     await expect(rest.withdrawalProof(TOKEN, 2, 0)).rejects.toMatchObject({ kind: "not_found" });
     expect(sent(fetch).url).toBe(`${BASE}/v1/withdrawals/2/0/proof`);
   });
+  it("passes a cancel's abort signal to fetch and refuses an already-ended send", async () => {
+    const { fetch, rest } = client(answer(202, WRITE));
+    const stop = new AbortController();
+    const cancel = { order_id: 42, body: { main: ALICE, proxy: ALICE, nonce: 2, signature: "0x" } };
+    await rest.cancelOrder(cancel, stop.signal);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][1]?.signal).toBe(stop.signal);
+    stop.abort(new Error("ended"));
+    await expect(rest.cancelOrder(cancel, stop.signal)).rejects.toThrow("ended");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 
   it("calls the page's own fetch with its receiver, which browsers require ('Illegal invocation')", async () => {
     let receiver: unknown = "not called";

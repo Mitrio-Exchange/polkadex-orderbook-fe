@@ -15,11 +15,11 @@
     -->
     <title>%BRAND_TITLE%</title>
     <meta name="description" content="%BRAND_TAGLINE%" />
-    <link rel="canonical" href="%BRAND_URL%" />
+    <link data-hosted-only rel="canonical" href="%BRAND_URL%" />
 
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <link rel="manifest" href="%BASE_URL%site.webmanifest" />
 
     <!--
       Two values, one per theme. A single theme-color would tint the mobile
@@ -33,24 +33,25 @@
     <meta property="og:site_name" content="%BRAND_NAME%" />
     <meta property="og:title" content="%BRAND_NAME%" />
     <meta property="og:description" content="%BRAND_TAGLINE%" />
-    <meta property="og:url" content="%BRAND_URL%" />
-    <meta property="og:image" content="%BRAND_OG_IMAGE%" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta data-hosted-only property="og:url" content="%BRAND_URL%" />
+    <meta data-hosted-only property="og:image" content="%BRAND_OG_IMAGE%" />
+    <meta data-hosted-only property="og:image:width" content="1200" />
+    <meta data-hosted-only property="og:image:height" content="630" />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="%BRAND_NAME%" />
     <meta name="twitter:description" content="%BRAND_TAGLINE%" />
-    <meta name="twitter:image" content="%BRAND_OG_IMAGE%" />
+    <meta data-hosted-only name="twitter:image" content="%BRAND_OG_IMAGE%" />
 
     <!--
       IBM Plex only. This file used to preconnect and load Inter, which nothing
       renders - index.css and tailwind.config.ts both set IBM Plex. That was a
       render-blocking request for a font the app never used, on every page load.
     -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link data-hosted-only rel="preconnect" href="https://fonts.googleapis.com" />
+    <link data-hosted-only rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      data-hosted-only
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
     />

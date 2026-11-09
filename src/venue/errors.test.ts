@@ -90,6 +90,63 @@ describe("refusal", () => {
   });
 });
 
+// Ruling 80: every name a gateway puts on a refusal is one VenueErrorKind lists; the rest are named
+// on this side of the wire, or by the core, and a gateway's body never sets them.
+const GATEWAY_NAMES = [
+  "order_entry_closed", "venue_stopped", "withdrawals_closed", "too_many_open_orders", "bad_signature",
+  "not_registered", "proxy_not_registered", "bad_nonce", "no_such_order", "bad_withdrawal", "log_failed",
+  "entry_budget_reached", "awaiting_recovery", "out_of_scope_market", "order_notional_exceeded",
+  "missing_token", "bad_token", "bad_challenge", "unregistered_proxy", "wrong_account", "scope_expired",
+  "bad_request", "unauthorized", "forbidden", "not_found", "conflict", "too_large", "rate_limited",
+  "unavailable", "server",
+] as const satisfies readonly VenueErrorKind[];
+const LOCAL_NAMES = ["rejected", "network", "malformed", "invalid", "locked", "config"] as const satisfies readonly VenueErrorKind[];
+// Compile time: a kind added to VenueErrorKind must be placed in one list or the other.
+const placed: Exclude<VenueErrorKind, (typeof GATEWAY_NAMES)[number] | (typeof LOCAL_NAMES)[number]> extends never
+  ? true
+  : false = true;
+
+describe("refusal names (ruling 80)", () => {
+  it("keeps the name a refusal carries, and takes it for the kind, over the sentence", () => {
+    const message = "the nonce must be greater than the last one this account used";
+    const error = refusal(409, { error: message, reason: "bad_nonce" }, "POST /v1/orders");
+    expect(error).toMatchObject({ kind: "bad_nonce", reason: "bad_nonce", status: 409, message, endpoint: "POST /v1/orders" });
+    const reworded = refusal(409, { error: "a sentence from a later build", reason: "bad_nonce" }, "x");
+    expect(reworded).toMatchObject({ kind: "bad_nonce", reason: "bad_nonce" });
+  });
+
+  it("takes every name the gateway gives for its kind, and none of this side's", () => {
+    expect(placed).toBe(true);
+    for (const name of GATEWAY_NAMES) {
+      expect(refusal(400, { error: "a sentence from a later build", reason: name }, "x")).toMatchObject({ kind: name, reason: name });
+    }
+    for (const name of LOCAL_NAMES) {
+      expect(refusal(503, { error: "a sentence from a later build", reason: name }, "x")).toMatchObject({ kind: "unavailable", reason: name });
+    }
+  });
+
+  it("keeps a name it has no kind for, the status and sentence deciding the kind", () => {
+    const error = refusal(409, { error: "that proxy is registered already", reason: "proxy_registered" }, "x");
+    expect(error).toMatchObject({ kind: "conflict", reason: "proxy_registered" });
+    expect(refusal(429, { error: "this account already has 500 orders resting, which is the cap", reason: "too_many_open_orders" }, "x").cap).toBe(500);
+  });
+
+  it("names a refusal without a name by its sentence, as an older gateway sends it", () => {
+    for (const [status, message, kind] of REAL) {
+      expect(refusal(status, { error: message }, "x")).toMatchObject({ kind, reason: kind });
+    }
+    for (const reason of ["", 7, null, ["bad_nonce"]]) {
+      expect(refusal(409, { error: "a sentence from a later build", reason }, "x")).toMatchObject({ kind: "conflict", reason: "conflict" });
+    }
+    expect(refusal(502, undefined, "x")).toMatchObject({ kind: "server", reason: "server" });
+  });
+
+  it("has no name for a failure on this side of the wire", () => {
+    expect(new VenueError({ kind: "network", message: "Failed to fetch" }).reason).toBeNull();
+    expect(asVenueError(new TypeError("Failed to fetch")).reason).toBeNull();
+  });
+});
+
 describe("what clears by itself (api.md §13)", () => {
   const of = (kind: VenueErrorKind) => new VenueError({ kind, message: kind });
 
@@ -135,5 +192,10 @@ describe("rejection (api.md §5.1)", () => {
 
   it("names a reason it has no words for rather than hiding it", () => {
     expect(rejection("Overflow", "DELETE /v1/orders").message).toBe("The venue refused it: Overflow.");
+  });
+
+  it("keeps the core's RejectReason name beside the sentence, for a screen that words it itself", () => {
+    expect(rejection("InsufficientFunds", "POST /v1/orders")).toMatchObject({ kind: "rejected", reason: "InsufficientFunds" });
+    expect(rejection("Overflow", "DELETE /v1/orders").reason).toBe("Overflow");
   });
 });

@@ -1,0 +1,26 @@
+{
+  "genesis_hash": "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+  "venue_id": 0,
+  "vectors": [
+    {"name": "unscoped, the API guide's worked example", "proxy_uri": "//Bob//proxy", "proxy": "5C7whn5ZMJjkA74e51jMLK99RbqCo4BFKpLse5zgcU8zry3a",
+      "scope": null,
+      "expires_at": 1000,
+      "scale": "0x02785930bc990faf593e741435801a0834842618025b6e4aece5b4b09698695000e803000000000000",
+      "message": "0x4862c01c4e7153994629f203d07d4caeb03bc4e11f12f924365b4ccc2faa32b9"},
+    {"name": "one market and every limit", "proxy_uri": "//Bob//proxy", "proxy": "5C7whn5ZMJjkA74e51jMLK99RbqCo4BFKpLse5zgcU8zry3a",
+      "scope": {"markets": ["native_local:7"], "max_order_notional": "1000000000", "daily_notional": "10000000000", "expires_at": 100800},
+      "expires_at": 1000,
+      "scale": "0x02785930bc990faf593e741435801a0834842618025b6e4aece5b4b09698695001040001070000000000000000000000000000000100ca9a3b0000000000000000000000000100e40b5402000000000000000000000001c089010000000000e803000000000000",
+      "message": "0xa2408df4ab540840d25415b5f372747503d064f9f73f1f4cff4b7388aa21eb78"},
+    {"name": "every market and no limits", "proxy_uri": "//Bob//proxy", "proxy": "5C7whn5ZMJjkA74e51jMLK99RbqCo4BFKpLse5zgcU8zry3a",
+      "scope": {"markets": [], "max_order_notional": null, "daily_notional": null, "expires_at": null},
+      "expires_at": 1000,
+      "scale": "0x02785930bc990faf593e741435801a0834842618025b6e4aece5b4b0969869500100000000e803000000000000",
+      "message": "0x96da176159f2da1d0c39d5ba24b79e6d0e818ab5e6f88b64aff01a1441bb8f44"},
+    {"name": "two markets, a daily limit beyond a u64, the largest exact expiry", "proxy_uri": "//Alice//proxy", "proxy": "5FhGWKvivA9bJ6edxSRGTFwfv8HHGJ9ZU2WMT2rRKSLhpM8u",
+      "scope": {"markets": ["local:7_native", "local:1984_local:7"], "max_order_notional": null, "daily_notional": "18446744073709551616", "expires_at": 9007199254740991},
+      "expires_at": 4294967296,
+      "scale": "0xa0977133dfc5dec94ac92c2c2dc9795b41c6d57bd523cb33a953b7e84eeca050010801070000000000000000000000000000000001c0070000000000000000000000000000010700000000000000000000000000000000010000000000000000010000000000000001ffffffffffff1f000000000001000000",
+      "message": "0x583c001a503012a7847561ab2e36fa3d70203fcadaaf4c1d96f49e633eeced03"}
+  ]
+}

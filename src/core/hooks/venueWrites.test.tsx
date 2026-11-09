@@ -61,6 +61,14 @@ beforeEach(() => {
 });
 
 describe("useCreateOrder", () => {
+  it("keeps an exact Advanced quantity through the service and notification", async () => {
+    place.mockResolvedValue(reply);
+    const { result } = renderHook(() => useCreateOrder(), { wrapper });
+    const amount = "9007199254740993.000001";
+    await act(() => result.current.mutateAsync({ symbol: ["native", "local:7"], side: "Bid", price: "1.5", orderType: "LIMIT", amount, market: MARKET }));
+    expect(place).toHaveBeenCalledWith({ market: MARKET, side: "Bid", type: "LIMIT", price: "1.5", amount });
+    expect(toast.onPushNotification).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining(amount) }));
+  });
   it("sends the form's order to the venue and says it was placed", async () => {
     place.mockResolvedValue(reply);
     const { result } = renderHook(() => useCreateOrder(), { wrapper });

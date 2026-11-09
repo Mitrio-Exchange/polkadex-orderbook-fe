@@ -1,0 +1,104 @@
+# Feature completion checklist
+
+Baseline: integration branch `venue/api-scope-reasons` at `ee4536a`, plus
+increment 31. This is the acceptance checklist for the scope in
+[PRODUCT.md](PRODUCT.md), [UX.md](UX.md) and [ROADMAP.md](ROADMAP.md).
+It does not replace those documents or quietly remove unfinished features.
+
+## 1. Use one finish line
+
+1. Keep the IDs below stable. Each sprint names the IDs it advances and the
+   exact acceptance cases it closes. A sprint or PR count is not a completion
+   measure; one row can need several focused PRs.
+2. Mark a row **Implemented** only when every acceptance case has a real path,
+   backend compatibility evidence, regression coverage, and recorded integration
+   checks. A prototype, fake timer, recent-only substitute for full history, or
+   unexplained empty state does not close it.
+3. **Partial** means useful code exists but acceptance work remains.
+   **Blocked** means the listed dependency prevents completion, not that all
+   independent work must stop. **Planned** means the target still needs a path.
+   No row below is claimed complete by this baseline.
+4. Record evidence beside each row: PR/commit, runtime and API version, tests,
+   browser/host, node source, and the observed result. Never use a green CI run
+   as evidence of a live wallet test or successful independent hosting.
+5. Feature complete means every in-scope row is Implemented. Launch also needs
+   the release checks in section 4. A scope change needs an explicit product
+   decision, recorded in the product document and here.
+
+## 2. Product acceptance
+
+| ID | Target and evidence already present | Remaining acceptance instructions | Baseline |
+|---|---|---|---|
+| FC-01 | Simple buy/sell: exact spend-first amounts, review, price guard, fees, replies and unknown-result recovery. Increment 30 replaces the simulated `/swap` page with real market selection. | Run connect, fund, buy, partial buy, sell and lost-reply recovery against the supported runtime. Show checked balances after known results. Keep a missing result unresolved without duplicate submission. | Partial: implementation exists; full integration evidence due |
+| FC-02 | Chosen-price trades and waiting-trade reads, increments 24-28. Reviewed inline cancellation with exact node evidence, bounded sends and preserved drafts in increment 31. | Complete durable cancellation recovery and follow a waiting trade through filled, expired or cancelled outcomes without needing Advanced. Preserve exact held amounts and distinguish node reports from chain-verified evidence. Record live wallet, browser and independent-IPFS checks. | Partial |
+| FC-03 | Reviewed device limits, local keys, direct setup recovery, removal receipts and encrypted backups, increments 3-11 and 26/29. | Complete renewal/limit changes, sponsor and legacy setup recovery, and portable recovery where supported. Exercise key-slot limits, lost replies, restored keys, expired access and two tabs. Never infer an old request failed from missing local data. | Partial; sponsor policy remains a dependency |
+| FC-04 | Wallet connection exists; mobile onboarding is a Phase B goal. | Finish the Get a wallet path and supported mobile wallet/browser flows. Preserve the chosen market and entered amount through connection. Record the actual supported wallets, deep-link return behavior, rejection and reconnect cases. | Partial |
+| FC-05 | Exact Add funds suggestions, fee/remainder previews, minimum balances and deposit receipt recovery, increments 15-23. | Finish setup/funding handoff and show separately when the chain received funds and when they became usable for trading. Establish the required trading-credit evidence. Test reload, another browser origin, pruned history and never-included sends without guessing success or enabling a duplicate. | Partial |
+| FC-06 | Withdrawal request submission and separate claims exist; page-local progress does not prove arrival. | Save a request before sending. Resolve its exact assigned withdrawal ID after a lost response. Track delays, claim/return states and the actual wallet payout after reload. Qualify automatic claims and an explicit recovery path if the operator is absent. | Blocked on ROADMAP V8 or a verified public-log derivation |
+| FC-07 | The bridge has execution and staged modes; it is separate from buying. | Complete coin/amount handoff, source-network costs, approval/send review, arrival tracking and resumable recovery. Distinguish bridge arrival from trading readiness. Exercise each enabled network; a staged route must never report a completed transfer. | Partial; operator/runtime qualification required |
+| FC-08 | Funds and exact balances exist, but Funding/Trading panels remain. | Present one holding per asset, with usable and held portions. Put wallet funds on a separate explanatory line. Show optional fiat estimates with source/age and an unknown state when absent. Keep full decimal amounts available. | Partial |
+| FC-09 | Recent gateway history and CSV exist. `src/lib/indexer` is still a planned client. | Implement transfers from chain events, and trades/orders from the agreed committed public log. Verify commitments, paginate, deduplicate, cache locally and label coverage/age. Rebuild from independent sources. Export the requested history range, not just visible rows. | Blocked for full trade history on ROADMAP V1/D1; transfer work can proceed |
+| FC-10 | Recent-price chart and explicit bounded coverage, increment 27. | Add longer ranges, candles and daily metrics using verified coverage from FC-09. Gaps or missing history must stay visible, not become flat prices or fabricated 24-hour changes. | Partial; depends on FC-09 |
+| FC-11 | Markets search and local favourites exist. | Complete sort, gainers/losers, sparklines and the agreed Home/mobile navigation. Verify all supported screen widths, keyboard operation and no-wallet discovery. Derive metrics from covered data, with truthful loading/failure/empty states. | Partial |
+| FC-12 | Advanced terminal, click-to-fill, cancellation, CSV and draft preservation exist. | Finish the supported time-in-force, maker-only and expiry controls, book grouping, size slider, wide-screen forms, keyboard shortcuts and explicit review preference. Check exact quantities and backend refusals for each control. | Partial |
+| FC-13 | Real direct buying now replaces fake Swap success. Routed conversion is still a separate Phase C target. | Quote both supported legs and their fees, require explicit consent, and track each real outcome. Stop and explain partial completion or an unknown leg before any retry. Do not claim two orders are atomic or invent a `/swap` API. | Planned |
+| FC-14 | Plain-language copy checks and some contextual help exist. | Finish in-app help for the complete beginner journey and device/funds recovery. Move remaining user-facing flow copy into the copy deck. Add an explicitly labelled demo with isolated mock funds and realistic refusals for usability testing. | Partial; demo planned |
+| FC-15 | Static IPFS packaging, hash routes, origin isolation, and selected independent archive-node recovery paths exist. | Serve the same reviewed CID on at least two independently operated isolated origins. Exercise direct live reads and supported node changes, identity mismatch, CORS/WebSocket restrictions and host loss. Document operator setup and available source choices. Verify recovery portability without copying keys or automatically replaying writes. | Partial |
+| FC-16 | `src/venue/exit.ts` contains exit primitives; no complete exit screen exists. | Build the halted-venue exit flow from independently obtained, verified data and chain calls. Drill it with the normal gateway unavailable. Explain proof, eligibility or chain failures without claiming a successful exit. | Partial; UI and operator-offline drill pending |
+| FC-17 | Price alerts are a Phase C goal. | Implement local, opt-in alerts with clear tab-open limitations. Test permission denial, stale prices, market changes and duplicate suppression. Do not introduce a mandatory central push service. | Planned |
+
+The existing roadmap treats card/on-ramp partners and help chat as product
+decisions, not agreed features. Stop-limit/OCO depend on venue support (V4).
+Record those decisions before expanding this checklist; do not advertise them
+as supported. V5's quote-sized buy can replace the current exact IOC-based
+implementation later, but is not a prerequisite for the existing Simple flow.
+
+## 3. Preserve decentralization in every row
+
+- Users keep their keys. No recovery or convenience feature may upload a seed,
+  private key or reusable signed request to a hosted account service.
+- IPFS distributes the frontend and public archives. It does not itself run
+  the matching engine, turn any serving node into a verifier, or make a gateway
+  report a chain proof. Keep those roles explicit in operator documentation.
+- History must remain independently rebuildable and verifiable. An indexer is
+  a replaceable cache. No authoritative history may exist only in our database.
+- Keep direct gateway/RPC connections and compatible independent hosting.
+  Check network and venue identity. A matching identity does not prove a node
+  is honest; distinguish node reports from independently verified evidence.
+- Origin isolation is mandatory for wallet use. Public recovery-file import
+  requires review and fresh checks. A new origin does not inherit keys, pending
+  requests or cross-tab locks, and must not silently retry an uncertain write.
+- Convenience cannot bypass a review, invent a price or promise funds arrived.
+  Optional charts, fiat prices, analytics and alerts must not become trading or
+  recovery dependencies.
+
+## 4. Release qualification after feature implementation
+
+1. Run the beginner tasks and pass criteria in UX section 8, including finding
+   history and sending funds out. Record time, mistakes and requests for help.
+   Automated copy checks alone do not establish CEX-level ease of use.
+2. Check keyboard and screen-reader use, focus return, touch targets, contrast,
+   zoom and narrow layouts across the supported browsers and wallets.
+3. Run the complete journey and failure cases on the release runtime through
+   hosted and independent IPFS origins. Include lost replies, paused trading,
+   restart, node loss, pruned history and the operator-offline exit drill.
+4. Record measurable performance budgets for the roadmap's launch phase, then
+   meet them and complete the closed beta. Run preflight and IPFS artifact
+   verification for the reviewed commit;
+   keep the release CID, configuration and results with that release.
+
+## 5. Next planning decisions
+
+The previous planning range was about 20-30 further PR-sized sprints for
+features, followed by 4-6 for launch testing and fixes. It is an estimate, not
+a calendar promise; dependency work and integration findings can change it.
+Use the rows above to revise it as evidence accumulates.
+
+Prioritize the full connect -> fund -> trade -> send to wallet -> recover
+journey. Next, make FC-06's request identity/recovery design concrete against
+V8, while advancing independently possible FC-02 recovery or FC-09 transfer
+history work. Increment 31 implements inline cancellation; V8 remains unresolved
+in the inspected backend, including sponsor branch `07905b6`.
+Record an evidenced dependency resolution before
+implementing withdrawal-ID inference. Keep V1/D1 and FC-09 on the critical
+path rather than postponing history until all UI polish is done.

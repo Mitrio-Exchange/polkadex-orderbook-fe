@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { bool, concat, option, reader, u128, u32, u64, u8, uint } from "./scale";
+import { bool, compact, concat, option, reader, u128, u32, u64, u8, uint, vec } from "./scale";
 
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
+
+// formats.md §0: a compact length in each of its four forms, at every boundary.
+const COMPACT: [string, number][] = [
+  ["00", 0],
+  ["04", 1],
+  ["a8", 42],
+  ["fc", 63],
+  ["0101", 64],
+  ["fdff", 16383],
+  ["02000100", 16384],
+  ["feffffff", 2 ** 30 - 1],
+  ["0300000040", 2 ** 30],
+  ["03ffffffff", 2 ** 32 - 1],
+];
 
 describe("fixed-width integers (formats.md §0)", () => {
   it("are little endian at every width", () => {
@@ -39,6 +53,22 @@ describe("bool, Option and concatenation (formats.md §0)", () => {
   });
 });
 
+describe("Vec and its compact length (formats.md §0)", () => {
+  it("writes each length in its shortest form, at every boundary", () => {
+    expect(COMPACT.map(([, n]) => hex(compact(n)))).toEqual(COMPACT.map(([bytes]) => bytes));
+  });
+
+  it("refuses a length beyond a u32 or below zero", () => {
+    for (const n of [2 ** 32, -1]) expect(() => compact(n)).toThrow(RangeError);
+  });
+
+  it("is the length, then each item in order", () => {
+    expect(hex(vec([], u8))).toBe("00");
+    expect(hex(vec([1, 2, 3], u8))).toBe("0c010203");
+    expect(hex(vec([7], u64))).toBe("040700000000000000");
+  });
+});
+
 describe("the reader (formats.md §6)", () => {
   it("reads little endian and ends exactly at the last byte", () => {
     const r = reader(Uint8Array.from([0x2a, 0, 0, 0, 0xff, 0x01]));
@@ -61,9 +91,7 @@ describe("the reader (formats.md §6)", () => {
       r.end();
       return n;
     };
-    expect(
-      ["00", "04", "a8", "fc", "0101", "fdff", "02000100", "feffffff", "0300000040", "03ffffffff"].map(length)
-    ).toEqual([0, 1, 42, 63, 64, 16383, 16384, 2 ** 30 - 1, 2 ** 30, 2 ** 32 - 1]);
+    expect(COMPACT.map(([bytes]) => length(bytes))).toEqual(COMPACT.map(([, n]) => n));
   });
 
   it("refuses a length that is not in its shortest form, beyond a u32, or cut short", () => {

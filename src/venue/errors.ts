@@ -51,6 +51,9 @@ export class VenueError extends Error {
   readonly endpoint: string | null;
   // api.md §13: the open-order cap a 429 names, so a screen can say how many may rest.
   readonly cap: number | null;
+  // The venue's name for what it refused, for a screen that words it itself: the core's RejectReason
+  // of a 202 (rejection), or a refusal's name (refusal). Null for a failure on this side of the wire.
+  readonly reason: string | null;
 
   constructor(init: {
     kind: VenueErrorKind;
@@ -58,6 +61,7 @@ export class VenueError extends Error {
     status?: number | null;
     endpoint?: string | null;
     cap?: number | null;
+    reason?: string | null;
   }) {
     super(init.message);
     this.name = "VenueError";
@@ -65,6 +69,7 @@ export class VenueError extends Error {
     this.status = init.status ?? null;
     this.endpoint = init.endpoint ?? null;
     this.cap = init.cap ?? null;
+    this.reason = init.reason ?? null;
   }
 }
 
@@ -104,19 +109,26 @@ const BY_STATUS: Record<number, VenueErrorKind> = {
   503: "unavailable",
 };
 
-// api.md §2: the body says only {"error": "..."}, so the status and the sentence decide the kind.
+// api.md §2: a gateway at 738a2c5 says only {"error": "..."}, so the status and the sentence decide the kind.
 export const classify = (status: number, message: string): VenueErrorKind =>
   SENTENCES.find(([code, start]) => code === status && message.startsWith(start))?.[2] ??
   BY_STATUS[status] ??
   (status >= 500 ? "server" : "bad_request");
 
-// A refusal carries the gateway's own sentence, verbatim (api.md §2).
+// Ruling 80: the names a refusal's body may carry that are kinds here, every kind the gateway names.
+const NAMED = new Set<string>([...SENTENCES.map(([, , kind]) => kind), ...Object.values(BY_STATUS), "server"]);
+const isNamed = (name: string | null): name is VenueErrorKind => name !== null && NAMED.has(name);
+
+// A refusal carries the gateway's own sentence, verbatim (api.md §2), and from the next venue release
+// its name (ruling 80), which is the kind when it is one; without a name the sentence decides both.
 export const refusal = (status: number, body: unknown, endpoint: string): VenueError => {
-  const said = (body as { error?: unknown } | null)?.error;
+  const { error: said, reason: name } = (body ?? {}) as { error?: unknown; reason?: unknown };
   const message = typeof said === "string" && said ? said : `the gateway answered ${status} with no reason`;
-  const kind = classify(status, message);
+  const reason = typeof name === "string" && name ? name : null;
+  const kind = isNamed(reason) ? reason : classify(status, message);
   const cap = kind === "too_many_open_orders" ? Number(/(\d+) orders resting/.exec(message)?.[1]) : NaN;
-  return new VenueError({ kind, message, status, endpoint, cap: Number.isSafeInteger(cap) ? cap : null });
+  const known = Number.isSafeInteger(cap) ? cap : null;
+  return new VenueError({ kind, message, status, endpoint, cap: known, reason: reason ?? kind });
 };
 
 export const asVenueError = (error: unknown, kind: VenueErrorKind = "network"): VenueError =>
@@ -140,6 +152,17 @@ const TRANSIENT = new Set<VenueErrorKind>([
 
 export const isTransient = (error: unknown): boolean =>
   error instanceof VenueError && TRANSIENT.has(error.kind);
+
+// Only known refusals or local validation establish that a new order was not accepted.
+// Transport, malformed replies, log failures and future kinds remain uncertain.
+const DEFINITE_ORDER_FAILURES = new Set([
+  "rejected", "invalid", "locked", "config", "bad_nonce", "conflict", "bad_request",
+  "bad_signature", "not_registered", "proxy_not_registered", "unregistered_proxy", "wrong_account",
+  "missing_token", "bad_token", "bad_challenge", "unauthorized", "forbidden", "not_found", "too_large",
+  "rate_limited", "too_many_open_orders", "out_of_scope_market", "order_notional_exceeded", "scope_expired",
+  "order_entry_closed", "entry_budget_reached", "awaiting_recovery", "venue_stopped",
+]);
+export const definiteOrderFailure = (kind: string): boolean => DEFINITE_ORDER_FAILURES.has(kind);
 
 export type EntryState = "open" | "paused" | "stopped";
 
@@ -176,4 +199,4 @@ export const rejectionText = (reason: string): string =>
   REJECTIONS[reason] ?? `The venue refused it: ${reason}.`;
 
 export const rejection = (reason: string, endpoint: string): VenueError =>
-  new VenueError({ kind: "rejected", status: 202, endpoint, message: rejectionText(reason) });
+  new VenueError({ kind: "rejected", status: 202, endpoint, message: rejectionText(reason), reason });

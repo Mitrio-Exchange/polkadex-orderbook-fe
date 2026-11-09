@@ -14,9 +14,12 @@ export type Session = SessionGrant;
 export const openSession = async (
   rest: Pick<VenueRest, "challenge" | "session">,
   binding: Binding,
-  proxy: VenueKey
+  proxy: VenueKey,
+  signal?: AbortSignal
 ): Promise<Session> => {
-  const issued = await rest.challenge(ss58(proxy.address));
+  signal?.throwIfAborted();
+  const issued = await rest.challenge(ss58(proxy.address), signal);
+  signal?.throwIfAborted();
   if (issued.chain_genesis_hash !== u8aToHex(binding.genesisHash) || issued.venue_id !== binding.venueId) {
     throw new VenueError({
       kind: "config",
@@ -26,7 +29,10 @@ export const openSession = async (
         "not the VENUE_GENESIS_HASH and VENUE_ID this app was built with, so its challenge is not signed",
     });
   }
-  const granted = await rest.session(await signSession(binding, proxy, issued.challenge));
+  const signed = await signSession(binding, proxy, issued.challenge);
+  signal?.throwIfAborted();
+  const granted = await rest.session(signed, signal);
+  signal?.throwIfAborted();
   if (!sameAccount(granted.proxy, proxy.address)) {
     const message = "the session was granted to another proxy";
     throw new VenueError({ kind: "malformed", endpoint: "POST /v1/auth/session", message });
@@ -108,5 +114,9 @@ export const sessionKeeper = (
     final = null;
   };
 
-  return { token, read, reset };
+  // A bounded private reader can reuse this grant without starting a shared,
+  // uncancellable session renewal. Missing/expired grants need its own session.
+  const cachedToken = (): string | null =>
+    !final && current && current.expires_at_ms - marginMs > now() ? current.token : null;
+  return { token, read, reset, cachedToken };
 };

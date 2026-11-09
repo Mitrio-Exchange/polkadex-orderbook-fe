@@ -1,3 +1,8 @@
+import { readDepositProgress } from "./depositProgress";
+import { transferDeadline } from "./transferDeadline";
+import { createDepositRecovery } from "@/lib/wallet/depositRecovery";
+import { readDepositAnchor, readDepositReceipt } from "./depositRecovery";
+import { createDepositNodeReader } from "./depositNode";
 // The venue behind the trading screens (src/venue): its markets once, a session per trading key and a
 // nonce per account. The hooks and providers call this; nothing else in the app calls the gateway.
 import type { KeyringPair } from "@polkadot/keyring/types";
@@ -19,7 +24,11 @@ import {
 import { toastTitle } from "@/lib/notify/toastTitle";
 import { sameAccount, ss58, toBinding } from "@/venue/codec";
 import type { VenueConfig } from "@/venue/config";
-import { VenueError, rejection, rejectionText } from "@/venue/errors";
+import { VenueError, definiteOrderFailure, rejection, rejectionText } from "@/venue/errors";
+import { makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
+import { ORDER_RECOVERY } from "@/copy/orderRecovery";
+import { STOP_TRADE } from "@/copy/stopTrade";
+import { confirmedStop } from "@/lib/trade/stopTrade";
 import { nonceKeepers, withNonce, type NonceKeepers } from "@/venue/nonce";
 import { createVenueRest } from "@/venue/rest";
 import { openSession, sessionKeeper, type Session, type SessionStore } from "@/venue/session";
@@ -36,6 +45,20 @@ import {
 
 import type { Asset, Balance, Market, Order, OrderSide, OrderType, PublicTrade, Ticker, Trade, Transaction } from "../types";
 import { chainConnection, chainReader, type ChainCalls, type ChainReader, type Extrinsic } from "./chain";
+import { createDeviceRegistration } from "./deviceRegistration";
+import { readDeviceAccess, readDeviceLink } from "./deviceAccess";
+import { createDeviceRemoval } from "@/lib/account/deviceRemoval";
+import { createRemovalNodeReader } from "./removalNode";
+import { readOrderReadiness, assertOrderEntry } from "./orderReadiness";
+import { orderReadinessFresh } from "@/lib/trade/orderReadiness";
+import { readResultBalances } from "./resultBalances";
+import { readRecentPrices } from "./recentPrices";
+import { readWaitingTrades } from "./waitingTrades";
+import { WaitingTradesError } from "@/lib/trade/waitingTrades";
+import { ResultBalanceError } from "@/lib/trade/resultBalances";
+import { sendRemoval } from "./removalSubmission";
+import { quoteRemovalFee } from "./removalFee";
+import { assertRemovalFeeReview } from "@/lib/account/removalFee";
 import { toDeposit, toPendingWithdrawal, toWithdrawal } from "./funds";
 import {
   currentOrder,
@@ -127,6 +150,8 @@ export const createVenueService = (deps: {
   chain?: ChainReader;
   calls?: ChainCalls;
   transport?: Transport;
+  orderStorage?: Storage;
+  orderLock?: OrderLock;
 }) => {
   const { config } = deps;
   const rest = createVenueRest({ baseUrl: config.gatewayUrl, fetch: deps.fetch });
@@ -135,6 +160,10 @@ export const createVenueService = (deps: {
   const chain = deps.chain ?? onChain.reader;
   const calls = deps.calls ?? onChain.calls;
   const transport = deps.transport ?? browserTransport;
+  const orderLock = deps.orderLock ?? withBrowserOrderLock;
+  const orderJournal = (t: Trader) => makeOrderJournal({
+    genesisHash: config.genesisHash, venueId: config.venueId, main: t.mainAddress, storage: deps.orderStorage,
+  });
   const native: Asset = { id: config.nativeAssetId, ticker: config.nativeSymbol, name: config.nativeSymbol, decimal: config.nativeDecimals };
 
   // api.md §8: the markets, and the assets the settlement pallet's registry takes, each with its
@@ -379,9 +408,56 @@ export const createVenueService = (deps: {
   };
 
   const account = (t: Trader) => ({
+    // Local recovery data is available even before a read session is opened.
+    orderAttempt: () => orderJournal(t).read(),
+    acknowledgeOrderAttempt: (id: string) => {
+      const journal = orderJournal(t);
+      return orderLock(journal.key, async () => journal.acknowledge(id));
+    },
+    checkOrderAttempt: (id: string) => {
+      const journal = orderJournal(t);
+      return orderLock(journal.key, async () => {
+        const attempt = journal.read();
+        if (!attempt || attempt.body.client_id !== id) throw new VenueError({ kind: "invalid", message: ORDER_RECOVERY.changed });
+        if (attempt.state !== "pending") return attempt;
+        // This API has bounded history, not an exact receipt endpoint. No POST /orders here.
+        const page = await read(t, (token) => rest.orders(token, { limit: 500 }));
+        if (!sameAccount(page.main, t.mainAddress)) throw new VenueError({ kind: "malformed", message: ORDER_RECOVERY.checkFailed });
+        noncesOf(t).observe(page);
+        const match = matchOrderAttempt(attempt.body, page.history);
+        if (!match || match.order_id > page.seq) return attempt;
+        return journal.match(id, match);
+      });
+    },
     orders: async (): Promise<AccountOrdersView> => {
       const [c, page, fills] = await Promise.all([markets(), ordersOf(t), fillsOf(t)]);
       return viewOf(c, page, fills, t);
+    },
+    waitingTrades: async (marketId: string, signal?: AbortSignal) => {
+      signal?.throwIfAborted();
+      const terms = loaded?.lookup.get(marketId)?.terms;
+      if (!terms) throw new WaitingTradesError("failed");
+      let token: string | null = null; let renewed = false;
+      return readWaitingTrades({ main: t.mainAddress, terms, read: async (offset, limit, stop) => {
+        const renew = async () => {
+          // An isolated read session keeps cancellation from affecting another
+          // form's auth request. Its challenge is checked before any signature.
+          const grant = await openSession(rest, binding, keyOf(t, unlockToReadMessage()), stop);
+          stop.throwIfAborted();
+          if (!sameAccount(grant.main, t.mainAddress)) throw new WaitingTradesError("failed");
+          renewed = true; token = grant.token;
+        };
+        stop.throwIfAborted();
+        token ??= sessionOf(t).cachedToken();
+        if (!token) await renew();
+        try { return await rest.orders(token!, { offset, limit }, stop); }
+        catch (error) {
+          stop.throwIfAborted();
+          if (renewed || !(error instanceof VenueError) || !["bad_token", "missing_token"].includes(error.kind)) throw error;
+          await renew();
+          return rest.orders(token!, { offset, limit }, stop);
+        }
+      } }, signal);
     },
     // api.md §9: the account's recent fills, newest first.
     trades: async (): Promise<Trade[]> => {
@@ -399,13 +475,63 @@ export const createVenueService = (deps: {
       const c = await markets();
       return balancesOf(c, (await read(t, (token) => rest.balances(token))).balances);
     },
+    resultBalances: async (marketId: string, orderId: number, signal?: AbortSignal) => {
+      signal?.throwIfAborted();
+      // A completed trade already loaded its catalogue. Never start an unbounded
+      // metadata lookup or trust coin decimals supplied by a result component.
+      const market = loaded?.lookup.get(marketId)?.market;
+      if (!market) throw new ResultBalanceError("failed");
+      return readResultBalances({ main: t.mainAddress, orderId, assets: [market.baseAsset, market.quoteAsset],
+        read: async (stop) => {
+          stop.throwIfAborted();
+          const cached = sessionOf(t).cachedToken();
+          if (cached) {
+            try { return await rest.balances(cached, undefined, stop); }
+            catch (error) {
+              stop.throwIfAborted();
+              if (!(error instanceof VenueError) || !["bad_token", "missing_token"].includes(error.kind)) throw error;
+            }
+          }
+          // This session belongs to this bounded read; cancelling it cannot
+          // cancel another form's shared session or continue into a late read.
+          const grant = await openSession(rest, binding, keyOf(t, unlockToReadMessage()), stop);
+          stop.throwIfAborted();
+          if (!sameAccount(grant.main, t.mainAddress)) throw new ResultBalanceError("failed");
+          return rest.balances(grant.token, undefined, stop);
+        },
+      }, signal);
+    },
     place: async (o: OrderArgs): Promise<WriteReply> => {
-      const key = keyOf(t, unlockToSignMessage());
-      const fields = orderFields(o, (await entryOf(o.market.id)).terms);
-      const reply = await withNonce(noncesOf(t).trading, async (nonce) =>
-        rest.placeOrder(await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce }))
-      );
-      return settled(reply, "POST /v1/orders");
+      const journal = orderJournal(t);
+      return orderLock(journal.key, async () => {
+        journal.assertClear();
+        const { terms } = await entryOf(o.market.id);
+        const fields = orderFields(o, terms);
+        const readiness = await readOrderReadiness(rest);
+        assertOrderEntry(readiness);
+        const key = keyOf(t, unlockToSignMessage());
+        return withNonce(noncesOf(t).trading, async (nonce) => {
+          // A slow session/nonce read must not carry an old approval to signing.
+          if (!orderReadinessFresh(readiness)) assertOrderEntry(await readOrderReadiness(rest));
+          const client_id = u8aToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
+          const body = await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce, client_id });
+          journal.begin(body, Date.now());
+          let reply: WriteReply;
+          try { reply = await rest.placeOrder(body); }
+          catch (error) {
+            if (error instanceof VenueError && definiteOrderFailure(error.kind)) {
+              try { journal.refuse(client_id, { kind: error.kind, reason: error.reason, status: error.status }); }
+              catch { throw new VenueError({ kind: "network", reason: "order_storage", message: ORDER_RECOVERY.storageAfterSend }); }
+            }
+            throw error;
+          }
+          let recorded;
+          try { recorded = journal.reply(client_id, reply, orderReplyKnown(reply, body, terms.lot)); }
+          catch { throw new VenueError({ kind: "network", reason: "order_storage", message: ORDER_RECOVERY.storageAfterSend }); }
+          if (recorded.state === "pending") throw new VenueError({ kind: "network", reason: "order_pending", message: ORDER_RECOVERY.pending });
+          return settled(reply, "POST /v1/orders");
+        });
+      });
     },
     // The Simple view's order: placed as above, and what it did read from the write's own reply.
     trade: async (o: OrderArgs): Promise<FillSummary> => {
@@ -413,13 +539,22 @@ export const createVenueService = (deps: {
       return fillSummary(reply, (await entryOf(o.market.id)).terms, o.side === "Bid" ? "buy" : "sell");
     },
     // api.md §5.2: an order is named by the seq of the entry that created it.
-    cancel: async (orderId: string): Promise<WriteReply> => {
+    cancel: async (orderId: string, control?: { beforeSign?: () => void; beforeSend?: () => void; signal?: AbortSignal }): Promise<WriteReply> => {
+      control?.signal?.throwIfAborted();
       const key = keyOf(t, unlockToSignMessage());
       const order_id = Number(orderId);
-      const reply = await withNonce(noncesOf(t).trading, async (nonce) =>
-        rest.cancelOrder(await signCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, order_id, nonce }))
-      );
-      return settled(reply, `DELETE /v1/orders/${orderId}`);
+      const reply = await withNonce(noncesOf(t).trading, async (nonce) => {
+        control?.signal?.throwIfAborted(); control?.beforeSign?.();
+        const body = await signCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, order_id, nonce });
+        control?.signal?.throwIfAborted(); control?.beforeSend?.();
+        return rest.cancelOrder(body, control?.signal);
+      });
+      settled(reply, `DELETE /v1/orders/${orderId}`);
+      // Every caller, including the older Activity/Advanced toast, needs the
+      // exact cancellation effect. Logged alone does not establish success.
+      if (!confirmedStop(reply, order_id)) throw new VenueError({ kind: "malformed", reason: "cancel_unknown",
+        endpoint: `DELETE /v1/orders/${orderId}`, message: STOP_TRADE.unknown });
+      return reply;
     },
     // api.md §5.2a: one market's resting orders, or every market's when none is named.
     cancelAll: async (marketId?: string): Promise<WriteReply> => {
@@ -433,15 +568,18 @@ export const createVenueService = (deps: {
     withdrawals: () => withdrawalsOf(t),
     deposits: () => depositsOf(t.mainAddress),
     // api.md §5.3: signed by the main account, here its wallet, with the next nonce of its withdrawal counter.
-    withdraw: async (w: { asset: string; amount: string }, main: VenueKey): Promise<WriteReply> => {
+    withdraw: async (w: { asset: string; amount: string }, main: VenueKey, control?: { beforeSign?: () => void; beforeSend?: () => void }): Promise<WriteReply> => {
       const c = await markets();
       const asset = c.assets.find((a) => a.id === w.asset) ?? refuse(`${w.asset} is not an asset of this venue`);
       // Cut to the asset's places, never rounded up past the balance it came from.
       const amount = floorUnits(w.amount, asset.decimal) ?? refuse(`${w.amount} is not an amount of ${asset.ticker}`);
       if (amount === 0n) refuse(rejectionText("ZeroAmount"));
-      const reply = await withNonce(noncesOf(t).withdrawal, async (nonce) =>
-        rest.requestWithdrawal(await signWithdraw(binding, main, { main: t.mainAddress, asset: w.asset, amount, nonce }))
-      );
+      const reply = await withNonce(noncesOf(t).withdrawal, async (nonce) => {
+        control?.beforeSign?.();
+        const body = await signWithdraw(binding, main, { main: t.mainAddress, asset: w.asset, amount, nonce });
+        control?.beforeSend?.();
+        return transferDeadline(signal => rest.requestWithdrawal(body, signal), 45_000);
+      });
       return settled(reply, "POST /v1/withdrawals");
     },
     // api.md §7: a leaf's claim, with the proof the gateway serves this account; any wallet may submit it.
@@ -596,11 +734,39 @@ export const createVenueService = (deps: {
       const { terms } = await entryOf(marketId);
       return (await rest.trades(terms.venueId, limit)).trades.map((w) => toPublicTrade(w, terms)).reverse();
     },
+    recentPrices: async (marketId: string, signal?: AbortSignal) => {
+      signal?.throwIfAborted();
+      // Simple selects a market from this already-loaded catalogue. Do not
+      // start an unbounded chain metadata read for a supplementary chart.
+      const terms = loaded?.lookup.get(marketId)?.terms;
+      if (!terms) throw new VenueError({ kind: "invalid", message: "Choose a loaded market to read its prices." });
+      return readRecentPrices(rest, terms, signal);
+    },
     account,
     watch,
     forget,
     // The settlement pallet's calls, for the funding wallet to sign, and the chain's one connection.
     calls,
+    deviceSetup: createDeviceRegistration({ config, api: () => chainConnection(config.rpcUrl), rest, calls }),
+    deviceAccess: (main: string) => readDeviceAccess(chainConnection(config.rpcUrl), config, main),
+    depositProgress: (nonce: string, signal?: AbortSignal) => readDepositProgress(rest, nonce, signal),
+    depositAnchor: (signal?: AbortSignal) => readDepositAnchor(chainConnection(config.rpcUrl), config, signal),
+    depositRecovery: (main: string) => createDepositRecovery({ main, config,
+      lookup: (attempt, signal) => readDepositReceipt(chainConnection(config.rpcUrl), config, attempt, signal) }),
+    depositNode: (main: string, url: string, signal: AbortSignal) => createDepositNodeReader({ main, config, url, signal }),
+    orderReadiness: (signal?: AbortSignal) => readOrderReadiness(rest, signal),
+    removalNode: (main: string, url: string, signal: AbortSignal) => createRemovalNodeReader({ config, main, url, signal }),
+    removalFee: async (main: string, proxy: string) => (await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls)).quote,
+    deviceRemoval: (main: string) => createDeviceRemoval({
+      config, main,
+      read: (proxy, request, signal) => readDeviceLink(chainConnection(config.rpcUrl), config, main, proxy, request, signal),
+      prepare: async (proxy, wallet, review) => {
+        const { call, quote } = await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls);
+        assertRemovalFeeReview(review, quote);
+        const signed = await call.signAsync(wallet.address, { signer: wallet.signer, tip: 0 });
+        return { hash: signed.hash.toHex(), send: () => sendRemoval(signed) };
+      },
+    }),
     connection: () => chainConnection(config.rpcUrl),
     // An asset of the loaded catalogue, for what must answer at once (a fee quote's call).
     loadedAsset: (id: string) => loaded?.assets.find((a) => a.id === id),
@@ -628,5 +794,8 @@ export const venueService = (): VenueService => {
 
 // What kind of failure a venue call ended in, for screens that word it themselves (src/copy): the
 // gateway's reason name, or for a logged rejection the core's sentence (rejectionText), never shown raw.
-export const failureOf = (e: unknown): { kind: string; message: string } =>
-  e instanceof VenueError ? { kind: e.kind, message: e.message } : { kind: "unknown", message: "" };
+export type ActionFailure = { kind: string; message: string; reason: string | null; status: number | null };
+export const failureOf = (e: unknown): ActionFailure =>
+  e instanceof VenueError
+    ? { kind: e.kind, message: e.message, reason: e.reason, status: e.status }
+    : { kind: "unknown", message: "", reason: null, status: null };

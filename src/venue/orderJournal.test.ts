@@ -1,0 +1,133 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock } from "./orderJournal";
+import type { OrderBody } from "./signer";
+import type { HistoryOrder, WriteReply } from "./wire";
+
+const main = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
+const proxy = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
+const body: OrderBody = { main, proxy, market: "native_local:7", side: "buy",
+  order_type: { type: "limit", price: "1500", qty: "2000000000", tif: "ioc", post_only: false },
+  client_id: `0x${"11".repeat(16)}`, nonce: 5, expires_at_ms: null, signature: `0x${"22".repeat(64)}` };
+// Real shape: mitra-venue engine/venue-engine/src/journal/mod.rs RecordedOrder::view.
+const history: HistoryOrder = { order_id: 31, ts_ms: 1790000000031, market: body.market, side: "buy",
+  price: "1500", qty: "2000000000", tif: "ioc", post_only: false, outcome: "closed", filled_lots: "1", client_id: body.client_id };
+const values = new Map<string, string>();
+const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } } as Storage;
+const journal = (chain = `0x${"55".repeat(32)}`, venueId = 0, account = main) => makeOrderJournal({ genesisHash: chain, venueId, main: account, storage });
+beforeEach(() => values.clear());
+
+describe("durable order requests", () => {
+  it("restores the exact signed body as unresolved after a new instance opens", () => {
+    const pending = journal().begin(body, 1000);
+    expect(journal().read()).toEqual(pending);
+    expect(pending).toMatchObject({ state: "pending", body, acknowledged: false });
+    expect(journal().read()?.body.signature).toBe(body.signature);
+  });
+  it("refuses to overwrite an unresolved order, even with another market or key", () => {
+    journal().begin(body, 1000);
+    expect(() => journal().begin({ ...body, client_id: `0x${"33".repeat(16)}`, market: "native_local:8" }, 1001)).toThrow();
+    expect(journal().read()?.body).toEqual(body);
+  });
+  it("keeps each chain, venue and main wallet separate", () => {
+    journal().begin(body, 1000);
+    expect(journal(`0x${"66".repeat(32)}`).read()).toBeNull();
+    expect(journal(undefined, 1).read()).toBeNull();
+    expect(journal(undefined, 0, proxy).read()).toBeNull();
+  });
+  it("treats corrupt saved data as an error, never as an empty journal", () => {
+    journal().begin(body, 1000);
+    const key = [...values.keys()][0];
+    for (const corrupt of ["broken", JSON.stringify({ version: 2 }), JSON.stringify({ ...journal().read(), state: "answered", reply: null })]) {
+      values.set(key, corrupt);
+      expect(() => journal().read()).toThrow();
+    }
+  });
+  it("does not acknowledge or erase an unresolved request", () => {
+    journal().begin(body, 1000);
+    expect(() => journal().acknowledge(body.client_id)).toThrow();
+    expect(journal().read()?.state).toBe("pending");
+  });
+  it("keeps a matching history observation, without inventing a fill receipt", () => {
+    journal().begin(body, 1000);
+    journal().match(body.client_id, history);
+    expect(journal().read()).toMatchObject({ state: "matched", match: history, reply: null, acknowledged: false });
+    journal().acknowledge(body.client_id);
+    expect(journal().read()?.acknowledged).toBe(true);
+  });
+  it("does not accept a late result for a different request", () => {
+    journal().begin(body, 1000);
+    expect(() => journal().match(`0x${"77".repeat(16)}`, history)).toThrow();
+    expect(journal().read()?.state).toBe("pending");
+  });
+  it("reports storage failure before a request can be sent", () => {
+    const broken = { ...storage, setItem: () => { throw new Error("full"); } };
+    const j = makeOrderJournal({ genesisHash: "chain", venueId: 0, main, storage: broken });
+    expect(() => j.begin(body, 1000)).toThrow();
+  });
+});
+
+describe("bounded history is evidence, not a receipt lookup", () => {
+  it("matches the reference AND all order terms", () => {
+    expect(matchOrderAttempt(body, [history])).toEqual(history);
+  });
+  it.each([
+    { client_id: `0x${"44".repeat(16)}` }, { price: "1501" }, { qty: "3000000000" },
+    { market: "native_local:8" }, { side: "sell" }, { tif: "gtc" }, { post_only: true },
+  ])("does not match changed terms: %j", (change) => {
+    expect(matchOrderAttempt(body, [{ ...history, ...change } as HistoryOrder])).toBeNull();
+  });
+  it("leaves missing and duplicate references unresolved", () => {
+    expect(matchOrderAttempt(body, [])).toBeNull();
+    expect(matchOrderAttempt(body, [history, { ...history, order_id: 32 }])).toBeNull();
+    expect(matchOrderAttempt(body, [history, { ...history, order_id: 32, price: "9999" }])).toBeNull();
+  });
+});
+
+describe("same-origin tab coordination", () => {
+  it("takes an exclusive non-queued lock before running a submission", async () => {
+    const action = vi.fn(async () => 7);
+    const locks = { request: vi.fn(async (_name, _options, use) => use({ name: "order" })) };
+    await expect(withBrowserOrderLock("wallet", action, locks as never)).resolves.toBe(7);
+    expect(locks.request).toHaveBeenCalledWith("wallet", { mode: "exclusive", ifAvailable: true }, expect.any(Function));
+    expect(action).toHaveBeenCalledOnce();
+  });
+  it("never runs a competing submission or silently falls back without a lock manager", async () => {
+    const action = vi.fn();
+    const locks = { request: vi.fn(async (_name, _options, use) => use(null)) };
+    await expect(withBrowserOrderLock("wallet", action, locks as never)).rejects.toThrow();
+    await expect(withBrowserOrderLock("wallet", action, null)).rejects.toThrow();
+    expect(action).not.toHaveBeenCalled();
+  });
+});
+
+describe("a complete order outcome", () => {
+  const accepted = { accepted: 31, market: body.market, side: body.side, lots: "2" };
+  const fill = { maker_order_id: 13, taker_order_id: 31, price: "1500", lots: "1", base_amount: "1000000000", quote_amount: "1500", maker_fee: "0", taker_fee: "0" };
+  const closed = { closed: 31, reason: "Remainder" };
+  const reply: WriteReply = { seq: 31, logged: true, rejected: null, outcome: [accepted, { filled: fill }, closed] };
+  it("accepts a consistent partial IOC result and an explicit no-fill close", () => {
+    expect(orderReplyKnown(reply, body, 1000000000n)).toBe(true);
+    expect(orderReplyKnown({ ...reply, outcome: [accepted, closed] }, body, 1000000000n)).toBe(true);
+  });
+  it("requires an outcome after acceptance and refuses unknown effects", () => {
+    expect(orderReplyKnown({ ...reply, outcome: [accepted] }, body, 1000000000n)).toBe(false);
+    expect(orderReplyKnown({ ...reply, outcome: [...reply.outcome, { effect: "new" }] }, body, 1000000000n)).toBe(false);
+  });
+  it("does not turn an empty refusal field into a successful placement", () => {
+    expect(orderReplyKnown({ seq: 31, logged: true, rejected: "", outcome: [] }, body, 1000000000n)).toBe(false);
+  });
+  it.each([
+    { lots: "3", base_amount: "3000000000", quote_amount: "4500" },
+    { taker_order_id: 32 }, { base_amount: "1" }, { quote_amount: "1" },
+    { price: "1501", quote_amount: "1501" }, { taker_fee: "1000000001" },
+  ])("keeps inconsistent or out-of-bounds fills unresolved: %j", (change) => {
+    expect(orderReplyKnown({ ...reply, outcome: [accepted, { filled: { ...fill, ...change } }, closed] }, body, 1000000000n)).toBe(false);
+  });
+  it("accepts resting GTC quantities but never a resting IOC or partial FOK", () => {
+    const resting = { ...reply, outcome: [accepted, { resting: 31, remaining_lots: "2" }] };
+    expect(orderReplyKnown(resting, { ...body, order_type: { ...body.order_type, tif: "gtc" } as never }, 1000000000n)).toBe(true);
+    expect(orderReplyKnown(resting, body, 1000000000n)).toBe(false);
+    expect(orderReplyKnown(reply, { ...body, order_type: { ...body.order_type, tif: "fok" } as never }, 1000000000n)).toBe(false);
+  });
+});

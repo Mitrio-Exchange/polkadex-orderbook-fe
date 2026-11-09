@@ -12,7 +12,7 @@ type CreateOrderArgs = {
   side: OrderSide;
   price: string;
   orderType: OrderType;
-  amount: number;
+  amount: number | string;
   market: Market;
 };
 

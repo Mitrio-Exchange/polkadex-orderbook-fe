@@ -1,0 +1,22 @@
+import type { ReactNode } from "react";
+import { BrowserRouter, HashRouter } from "react-router-dom";
+import { isIpfsMode, isSharedGatewayPath } from "@/config/hosting";
+import { HOSTING as T } from "@/copy/hosting";
+
+export function AppRouter({ children, mode = import.meta.env.MODE }: { children: ReactNode; mode?: string }) {
+  const Router = isIpfsMode(mode) ? HashRouter : BrowserRouter;
+  return <Router>{children}</Router>;
+}
+
+// Outside Providers, so blocked pages never open the key store or ask a wallet.
+export function HostingBoundary({ children, mode = import.meta.env.MODE, pathname = window.location.pathname }:
+  { children: ReactNode; mode?: string; pathname?: string }) {
+  if (!isIpfsMode(mode) || !isSharedGatewayPath(pathname)) return <>{children}</>;
+  return <main className="min-h-screen grid place-items-center bg-bg text-text p-6">
+    <section className="max-w-lg flex flex-col gap-4" role="alert">
+      <h1 className="text-xl font-semibold">{T.title}</h1>
+      <p>{T.reason}</p><p>{T.blocked}</p><p>{T.remedy}</p>
+      <p className="text-muted">{T.continuity}</p>
+    </section>
+  </main>;
+}

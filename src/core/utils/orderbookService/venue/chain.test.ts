@@ -169,9 +169,9 @@ describe("the reads", () => {
     const { reader: r } = reader();
     chain.held.set("7", 5_000_000n);
     const held = await r.holdings(ALICE, [UNIT, VQ, { ...VQ, id: "local:9" }]);
-    expect(held).toEqual(new Map([["native", 2], ["local:7", 5], ["local:9", 0]]));
+    expect(held).toEqual(new Map([["native", "2"], ["local:7", "5"], ["local:9", "0"]]));
     chain.native = { free: 1n, frozen: 5n };
-    expect((await r.holdings(ALICE, [UNIT])).get("native")).toBe(0);
+    expect((await r.holdings(ALICE, [UNIT])).get("native")).toBe("0");
   });
 
   it("reads the deposits the pallet still logs, per asset", async () => {
@@ -270,4 +270,10 @@ describe("the connection", () => {
     expect(chainConnection(url)).toBe(api);
     expect(made).toHaveBeenCalledTimes(1);
   });
+});
+
+it("keeps every smallest unit when reading a large chain balance", async () => {
+  const { reader: r } = reader();
+  chain.held.set("7", 9007199254740993000001n);
+  expect((await r.holdings(ALICE, [VQ])).get("local:7")).toBe("9007199254740993.000001");
 });

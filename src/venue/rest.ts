@@ -8,7 +8,7 @@ import type { BulkCancelBody, OrderBody, RegisterBody, SessionBody, SignedCancel
 import * as wire from "./wire";
 
 type Query = Record<string, string | number | undefined>;
-type Call = { token?: string; body?: unknown; query?: Query };
+type Call = { token?: string; body?: unknown; query?: Query; signal?: AbortSignal; cache?: RequestCache };
 
 export type VenueRest = ReturnType<typeof createVenueRest>;
 
@@ -42,6 +42,7 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
     read: wire.Read<T>,
     options: Call = {}
   ): Promise<T> => {
+    options.signal?.throwIfAborted();
     const { token, body, query } = options;
     const endpoint = `${method} /v1${path}`;
     const search = new URLSearchParams();
@@ -60,6 +61,8 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
+        ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.cache ? { cache: options.cache } : {}),
       });
     } catch (error) {
       const message = `${endpoint} got no answer: ${toastTitle(error)}`;
@@ -96,11 +99,11 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
 
   const book = (market: string, depth?: number) =>
     call("GET", `/markets/${at(market)}/book`, wire.parseBook, { query: { depth } });
-  const trades = (market: string, limit?: number) =>
-    call("GET", `/markets/${at(market)}/trades`, wire.parseTrades, { query: { limit } });
+  const trades = (market: string, limit?: number, signal?: AbortSignal) =>
+    call("GET", `/markets/${at(market)}/trades`, wire.parseTrades, { query: { limit }, signal, cache: "no-store" });
 
   return {
-    health: () => call("GET", "/healthz", wire.parseHealth),
+    health: (signal?: AbortSignal) => call("GET", "/healthz", wire.parseHealth, { signal, cache: "no-store" }),
     markets: () => call("GET", "/markets", wire.parseMarkets),
     book,
     trades,
@@ -118,13 +121,13 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
         last_lots: last ? last.lots : null,
       };
     },
-    challenge: (proxy: string) => call("POST", "/auth/challenge", wire.parseChallenge, { body: { proxy } }),
-    session: (body: SessionBody) => call("POST", "/auth/session", wire.parseSession, { body }),
+    challenge: (proxy: string, signal?: AbortSignal) => call("POST", "/auth/challenge", wire.parseChallenge, { body: { proxy }, signal }),
+    session: (body: SessionBody, signal?: AbortSignal) => call("POST", "/auth/session", wire.parseSession, { body, signal }),
     // api.md §9: main may be left out, and then the session's own account is read.
-    orders: (token: string, query: { main?: string; limit?: number; offset?: number } = {}) =>
-      call("GET", "/orders", wire.parseAccountOrders, { token, query }),
-    balances: (token: string, main?: string) =>
-      call("GET", "/balances", wire.parseBalances, { token, query: { main } }),
+    orders: (token: string, query: { main?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+      call("GET", "/orders", wire.parseAccountOrders, { token, query, signal, cache: "no-store" }),
+    balances: (token: string, main?: string, signal?: AbortSignal) =>
+      call("GET", "/balances", wire.parseBalances, { token, query: { main }, signal, cache: "no-store" }),
     accountTrades: (token: string, query: { main?: string; limit?: number } = {}) =>
       call("GET", "/trades", wire.parseAccountTrades, { token, query }),
     withdrawalProof: (token: string, snapshotId: number, index: number) =>
@@ -135,10 +138,10 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
         { token }
       ),
     placeOrder: (body: OrderBody) => call("POST", "/orders", wire.parseWriteReply, { body }),
-    cancelOrder: ({ order_id, body }: SignedCancel) =>
-      call("DELETE", `/orders/${whole(order_id, "order id")}`, wire.parseWriteReply, { body }),
+    cancelOrder: ({ order_id, body }: SignedCancel, signal?: AbortSignal) =>
+      call("DELETE", `/orders/${whole(order_id, "order id")}`, wire.parseWriteReply, { body, signal }),
     cancelAll: (body: BulkCancelBody) => call("DELETE", "/orders", wire.parseWriteReply, { body }),
-    requestWithdrawal: (body: WithdrawBody) => call("POST", "/withdrawals", wire.parseWriteReply, { body }),
+    requestWithdrawal: (body: WithdrawBody, signal?: AbortSignal) => call("POST", "/withdrawals", wire.parseWriteReply, { body, signal }),
     // Pallet spec §18.14 ruling 77: the gateway's sponsor, from the next venue release (sponsor.ts).
     sponsorRegister: (body: RegisterBody) => call("POST", "/sponsor/register", wire.parseSponsorReply, { body }),
   };

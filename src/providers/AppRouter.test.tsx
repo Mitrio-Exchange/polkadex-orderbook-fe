@@ -1,0 +1,63 @@
+import { useEffect } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { Link, useLocation } from "react-router-dom";
+import { AppRouter, HostingBoundary } from "./AppRouter";
+import { HOSTING } from "@/copy/hosting";
+import { LegalLinks } from "@/components/common/LegalLinks";
+import { LEGAL_DOCS } from "@/config/legal";
+
+function Probe() {
+  const location = useLocation();
+  return <><output aria-label="route">{location.pathname}{location.search}</output><Link to="/wallet/activity?tab=orders&check=trade">History</Link></>;
+}
+afterEach(() => { history.replaceState(null, "", "/"); vi.unstubAllEnvs(); });
+
+describe("the app router on a static host", () => {
+  it("restores a deep link and query on remount without changing the document path", () => {
+    history.replaceState(null, "", "/app/#/trading/PDEX-USDT?mode=advanced");
+    const first = render(<AppRouter mode="ipfs"><Probe /></AppRouter>);
+    expect(screen.getByLabelText("route")).toHaveTextContent("/trading/PDEX-USDT?mode=advanced");
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
+    expect(location.pathname).toBe("/app/");
+    expect(location.hash).toBe("#/wallet/activity?tab=orders&check=trade");
+    first.unmount();
+    render(<AppRouter mode="ipfs"><Probe /></AppRouter>);
+    expect(screen.getByLabelText("route")).toHaveTextContent("/wallet/activity?tab=orders&check=trade");
+  });
+  it("keeps regular hosted URLs working", () => {
+    history.replaceState(null, "", "/trading/PDEX-USDT");
+    render(<AppRouter mode="production"><Probe /></AppRouter>);
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
+    expect(location.pathname).toBe("/wallet/activity");
+    expect(location.search).toBe("?tab=orders&check=trade");
+    expect(location.hash).toBe("");
+  });
+  it("opens legal references on the static app, still in a separate tab", () => {
+    vi.stubEnv("MODE", "ipfs");
+    history.replaceState(null, "", "/app/#/markets");
+    render(<LegalLinks />);
+    const link = screen.getByRole("link", { name: LEGAL_DOCS.privacy.title });
+    expect(link).toHaveAttribute("href", "#/privacy");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(new URL((link as HTMLAnchorElement).href).pathname).toBe("/app/");
+  });
+});
+
+describe("wallet isolation before providers mount", () => {
+  const mounted = vi.fn();
+  function WalletTree() { useEffect(mounted, []); return <p>Wallet tree</p>; }
+  it("allows the wallet tree on an isolated site", () => {
+    render(<HostingBoundary pathname="/" mode="ipfs"><WalletTree /></HostingBoundary>);
+    expect(screen.getByText("Wallet tree")).toBeVisible();
+    expect(mounted).toHaveBeenCalled();
+  });
+  it.each(["/ipfs/bafyexample/", "/ipns/site.example/"])("never mounts wallet providers on %s", (pathname) => {
+    mounted.mockClear();
+    render(<HostingBoundary pathname={pathname} mode="ipfs"><WalletTree /></HostingBoundary>);
+    expect(screen.getByRole("heading", { name: HOSTING.title })).toBeVisible();
+    expect(screen.getByText(HOSTING.remedy)).toBeVisible();
+    expect(mounted).not.toHaveBeenCalled();
+    expect(screen.queryByText("Wallet tree")).not.toBeInTheDocument();
+  });
+});

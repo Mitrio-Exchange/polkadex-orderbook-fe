@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { NAV_ITEMS, desktopNav, mobileNav, visible, type NavItem } from "./nav";
 import { LEGACY_ROUTES } from "./wallet";
+import { BUY_COINS } from "@/copy/buyCoins";
 
 describe("navigation", () => {
+  it("names the old swap entry for the real buy flow", () => {
+    expect(mobileNav().find(item => item.to === "/swap")?.label).toBe(BUY_COINS.title);
+  });
   it("gives desktop and mobile the same items in the same order, bar declared exceptions", () => {
     /*
       UX learnings 5.9. MM had two hand-maintained arrays that had already

@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 import { History } from "./History";
+import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div data-testid="trade-recovery" /> }));
 
 /*
  * The Activity page's five tabs: each says why its list is empty, and shows its rows once the list
@@ -76,6 +78,13 @@ beforeEach(() => {
 });
 
 describe("each Activity tab shows its rows once the list is ready", () => {
+  it("opens order history from an uncertain trade and warns that missing rows are not a result", () => {
+    render(<MemoryRouter initialEntries={["/wallet/activity?tab=orders&check=trade"]}><History /></MemoryRouter>);
+    expect(text()).toContain("FILLED");
+    expect(screen.getByTestId("trade-recovery")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(T.checkHistory);
+    expect(screen.queryByRole("button", { name: "Cancel order 61" })).not.toBeInTheDocument();
+  });
   it("open orders, each with its cancel", async () => {
     await open("Open Orders");
     expect(screen.getByRole("button", { name: "Cancel order 61" })).toBeInTheDocument();

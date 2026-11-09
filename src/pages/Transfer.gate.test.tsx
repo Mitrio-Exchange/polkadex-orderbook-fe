@@ -1,4 +1,6 @@
 import { render as rtlRender, screen } from "@testing-library/react";
+vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
+vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: () => ({ limit: null, loading: false, failed: false }) }));
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -23,14 +25,14 @@ vi.mock("@orderbook/core/hooks", () => ({
   useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false }),
   useFunds: () => ({
     balances: [
-      { asset: { id: "PDEX", ticker: "PDEX" }, free: "50", onChainBalance: "100" },
+      { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" },
     ],
   }),
   // A SUCCEEDED quote, so these tests exercise the normal path. The states
   // where the fee is unknown are covered in feeQuote.test.ts and
   // capacity.test.ts against the pure functions, which is where the decision
   // actually lives - rendering the form to assert a null is the long way round.
-  useTransactionFee: () => ({ fee: 0.0128, success: true, loading: false }),
+  useTransactionFee: () => ({ fee: 0.0128, feeText: "0.0128", success: true, loading: false }),
 }));
 
 vi.mock("@orderbook/core/providers/public/nativeApi", () => ({
@@ -117,7 +119,7 @@ describe("transfer", () => {
     await typeAmount("1");
     await userEvent.click(screen.getByRole("button", { name: /move to funding/i }));
 
-    expect(withdrawMutate).toHaveBeenCalledWith({ asset: "PDEX", amount: "1" });
+    expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ asset: "native", amount: "1" }));
     expect(screen.queryByLabelText(/password/i)).toBeNull();
   });
 

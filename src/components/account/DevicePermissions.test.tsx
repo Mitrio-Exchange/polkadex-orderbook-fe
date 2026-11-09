@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { DevicePermissions } from "./DevicePermissions";
+import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
+import type { DeviceScope } from "@orderbook/core/utils/orderbookService/venue/deviceAccess";
+
+const scope: DeviceScope = { markets: ["native_local:7"], perOrder: "1000000001", rolling: "5000000000", expiresAt: "9000" };
+const assets = [{ id: "native", ticker: "PDEX", name: "Polkadex", decimal: 12 }, { id: "local:7", ticker: "USDT", name: "Tether", decimal: 6 }];
+const open = (s: DeviceScope | null = scope, block = "1000", coins = assets) => render(<DevicePermissions scope={s} block={block} dailyWindow="7200" assets={coins} />);
+
+describe("installed device permissions", () => {
+  it("shows exact limits in the price coin and never guesses remaining usage", () => {
+    open();
+    expect(screen.getByText("PDEX / USDT")).toBeInTheDocument();
+    expect(screen.getByText("1,000.000001 USDT")).toBeInTheDocument();
+    expect(screen.getByText("5,000 USDT")).toBeInTheDocument();
+    expect(screen.getByText(T.window("7,200"))).toBeInTheDocument();
+    expect(screen.getByText(T.remainingUnknown)).toBeInTheDocument();
+    expect(screen.getByText(T.windowUnknown)).toBeInTheDocument();
+  });
+  it.each(["8999", "9000", "9001"])("uses the inclusive expiry boundary at %s", (block) => {
+    open(scope, block);
+    expect(screen.getByText(BigInt(block) >= 9000n ? T.expired : T.notExpired)).toBeInTheDocument();
+  });
+  it("does not round a u64 expiry or a u128 cap", () => {
+    open({ ...scope, perOrder: "340282366920938463463374607431768211455", expiresAt: "18446744073709551615" });
+    expect(screen.getByText("340,282,366,920,938,463,463,374,607,431,768.211455 USDT")).toBeInTheDocument();
+    expect(screen.getByText("18,446,744,073,709,551,615")).toBeInTheDocument();
+  });
+  it.each([null, { markets: [], perOrder: null, rolling: null, expiresAt: null }])("makes all-pair, uncapped access explicit: %j", (s) => {
+    open(s);
+    expect(screen.getByText(T.allPairs)).toBeInTheDocument();
+    expect(screen.getByText(T.noCaps)).toBeInTheDocument();
+    expect(screen.getAllByText(T.noLimit).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(T.noEnd)).toBeInTheDocument();
+    expect(screen.queryByText(T.remainingUnknown)).not.toBeInTheDocument();
+  });
+  it("preserves zero caps instead of treating them as unlimited", () => {
+    open({ ...scope, perOrder: "0", rolling: "0" });
+    expect(screen.getAllByText("0 USDT")).toHaveLength(2);
+    expect(screen.queryByText(T.noLimit)).not.toBeInTheDocument();
+  });
+  it("shows raw units for unknown coins without guessing decimals", () => {
+    open(scope, "1000", []);
+    expect(screen.getByText("native / local:7")).toBeInTheDocument();
+    expect(screen.getByText(T.rawUnits("1,000,000,001"))).toBeInTheDocument();
+    expect(screen.getByText(T.unitUnknown)).toBeInTheDocument();
+  });
+  it.each([[], ["native_local:7", "local:7_native"]].map((markets) => ({ markets })))("does not turn a shared raw-unit cap into one coin total: %j", ({ markets }) => {
+    open({ ...scope, markets });
+    expect(screen.getByText(T.rawUnits("1,000,000,001"))).toBeInTheDocument();
+    expect(screen.getByText(T.sharedUnits)).toBeInTheDocument();
+    expect(screen.queryByText("1,000.000001 USDT")).not.toBeInTheDocument();
+  });
+});

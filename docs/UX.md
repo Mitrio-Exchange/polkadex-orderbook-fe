@@ -6,8 +6,17 @@ How the app looks, moves and talks. Read `PRODUCT.md` first: the principles
 This builds on the Mitrio UX v2 brief (`archive/mitrio/`), updated with the
 venue team's answers of 27 October 2026: verifiers claim withdrawals for the
 user, the treasury sponsors setup, fees can be paid in the deposited asset, and
-the venue publishes exit proofs. Those answers remove most of the waiting and
-most of the wallet confirmations the v2 brief had to design around.
+the venue publishes exit proofs. Those are product targets, not a claim that
+each deployed flow provides them. The current wallet-to-trading transfer still
+uses a native-token chain fee and a wallet confirmation. Each implementation
+note records what was checked against the backend.
+
+Implementation status: [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) describes
+the reviewed device setup and uncertain-trade handling now implemented locally.
+Other flows below remain product requirements unless an implementation note
+linked here or in `README.md` records them as implemented.
+The follow-up [UX-IMPLEMENTATION-04.md](UX-IMPLEMENTATION-04.md) adds a saved
+request and status panel that survive a reload on the same origin.
 
 ---
 
@@ -34,18 +43,27 @@ One list of destinations drives both the desktop top bar and the mobile tab bar.
 
 ## 2. Two views of one market
 
-**Simple** (default for everyone) and **Advanced** (one toggle, remembered per
-browser). Same account, same balances, same History. Switching never loses what
-you typed: an amount in Simple becomes the order size in Advanced.
+**Simple** (default for a new visitor) and **Advanced** (one toggle, remembered
+per browser origin). Same account, same balances, same History. Each view
+retains its own draft while switching. Converting a Simple spending amount
+into an Advanced coin quantity requires the explicit **Set my price** handoff
+implemented in increment 24; see section 2.4.
+Increment 25 also places the chosen-price trade directly within Simple after
+a separate review, using the same decentralized signing and recovery path.
 
-`/trade/PDEX-USDT` shows the active view; `?view=advanced` opens Advanced.
+The current route is `/trading/:id`, using hash routing in IPFS builds.
+A `?view=advanced` override remains planned.
 
 ### 2.1 Simple: the screen
 
-From top to bottom, on one screen with no scrolling at 390x844:
+From top to bottom. A single screen without scrolling at 390x844 remains the
+layout target; the recent-price addition still needs real-browser qualification.
 
-1. Coin name and icon, price, change today ("+2.4% today"), a small line chart
-   with 1D / 1W / 1M / 1Y chips.
+1. Coin name and price, followed by a small recent-price trace. Increment 27
+   reads up to 500 public trades from the configured node. Steps represent trade
+   order, not time gaps. Show approximate sample highs/lows and the reported UTC
+   date range, with an always-visible warning that older trades may be missing.
+   **About these prices** gives source limits, check time and a text table.
 2. **Buy** and **Sell** tabs. Buy is selected by default.
 3. The amount card:
    - Buy: "You pay" with the quote coin (USDT), a big number field.
@@ -56,17 +74,30 @@ From top to bottom, on one screen with no scrolling at 390x844:
      receives: a buyer pays the fee in PDEX, a seller in USDT.
 4. One line: "Fee about 0.03 PDEX, taken from what you get". One line: "Price
    guard: we stop if the price moves more than 1%." (tap for one sentence more).
-5. The chart says how far back it reaches ("Since 14:05") until the indexer
-   provides longer history; the 1W, 1M and 1Y chips appear only when there is
-   data for them. "Today" changes are shown only when the data covers 24 hours.
+5. Loading, failed and empty reads have separate states. **Check prices** retries
+   a read. Keep a prior nonempty sample with an old-data notice after failure or
+   expiry; a stale empty response becomes a read failure. A chart error leaves
+   trading controls usable. Add 1D / 1W / 1M / 1Y only when complete coverage
+   for each offered interval is established. "Today" changes need complete
+   24-hour data. See [UX-IMPLEMENTATION-27.md](UX-IMPLEMENTATION-27.md).
 6. The main button, full width, saying the action and the coin:
    **Buy PDEX** (green) or **Sell PDEX** (red).
-7. A small link: "Set my price" (buy or sell when the price reaches a number you
-   pick). A small link: "Advanced view".
+7. A small link: **Set my price** opens a draft review at a price you choose.
+   Buy at that price or less; sell at that price or more. When placed, it may
+   trade at once and any rest can wait for a match. This is not a stop trigger.
+   **Review trade**, then **Place trade**, places it within Simple. Check funds
+   and readiness before signing; distinguish coins traded from coins waiting.
+   **Use draft in Advanced** explicitly carries the reviewed limit draft into
+   Advanced, where a separate action places it. Keep **Advanced view** as the
+   ordinary switch that restores that view's independent draft.
 
 Not connected: the button says **Connect wallet** and the amount you typed is
-kept. No funds: the button says **Add funds** and opens Add funds with the amount
-already filled in.
+kept. No funds, or not enough for the typed amount: the button says **Add funds**.
+Carry the spending coin and exact shortfall into **In this wallet**, with that
+amount already entered for wallet-to-trading. For example, a `30 USDT` buy with
+`12.3 USDT` ready carries `17.7 USDT`. An unread balance is not zero. The
+suggestion is editable and tied to the same wallet and deployment; it never
+sends funds or places a trade by itself. See `UX-IMPLEMENTATION-15.md`.
 
 ### 2.2 Simple: buy or sell, step by step
 
@@ -95,7 +126,39 @@ Results, one sentence each:
 | Part filled | "You bought 9.1 PDEX for 74.10 USDT. The price moved, so we stopped. The rest of your USDT is still yours." |
 | Nothing filled | "Nothing was bought. The price moved more than 1%. Your USDT is still yours." Button: **Try again**. |
 | Refused before sending | Shown at the amount field, never as a result: "You can spend up to 120 USDT." |
-| Error | "That did not work. Nothing was bought." plus what to do. |
+| Definite refusal | "That did not work. Nothing was bought." plus the named reason in plain language. |
+| Lost reply or unknown outcome | "We could not see what happened. Check your history before you try again." **View history** opens order history. Do not show **Try again** as the next action. A missing history row is not proof of failure. |
+
+Save the exact signed request before sending. Use a random 16-byte `client_id`
+for correlation, never as an idempotency guarantee. Keep one unresolved request
+per main wallet, chain and venue. Pause new Simple and Advanced submissions for
+that wallet until a conclusive reply or matching node history resolves it.
+Keep cancel and withdrawal paths independent of this local pause.
+
+After a known all, partial or zero-fill result, show **Your trading funds** for
+both coins: **Ready to trade** and **In waiting trades**. Label the snapshot
+**At the last check. This does not include coins in your wallet.** Require the
+submitting wallet and a backend balance sequence at least as new as the order.
+Do not calculate these funds from the trade or put them into the live cache.
+Keep Done usable during the five-second bounded read. Failed, behind or locked
+reads offer a balance-only check; they never change the trade outcome or
+resubmit it. Unknown outcomes continue to history instead. See
+`UX-IMPLEMENTATION-14.md` for the full rules and remaining qualification.
+
+On Trade and Activity, show **Check your last trade** after an uncertain result,
+including after reload. **Check trade status** reads private order history;
+it may need the trading key unlocked for a read session, and never places an
+order. Compare the reference and all request terms. Missing or duplicate
+references, changed terms, failed reads and higher nonces remain unresolved.
+Label a match as the node's report, with a link to history, not as a verified
+receipt. The baseline API cannot resolve every lost result from bounded history.
+
+Coordinate tabs with an exclusive, non-queued Web Lock. If storage or tab
+coordination is unavailable, do not silently send without protection. Keep
+recovery state local; keys and signed requests must never go to analytics or
+support uploads. State and locks are origin-scoped, so tell users to stay on
+the same site for the check. This does not coordinate different devices or
+different IPFS gateway origins.
 
 If the book cannot fill the whole amount inside the guard, the review says so
 before the button: "Right now you can buy about 62 USDT worth at a fair price."
@@ -109,13 +172,33 @@ after pressing:
 | Below the smallest order | "The smallest buy is 5 USDT." |
 | Nobody selling (empty book side) | "Nobody is selling PDEX right now. Try again soon, or set your price." Button disabled with that reason. |
 | Sell leaves a crumb below the smallest amount | "0.0004 PDEX is too small to sell. It stays in your funds." |
-| New orders paused | Button stays pressable and says why on press: "New orders are paused for a moment." |
+| New orders paused | "New trades are paused. Check again in a moment." beside a disabled trade button and **Check again**; keep the draft |
 | More than you have | "You can spend up to 120 USDT." |
-| This browser has no key for the account | "Confirm once to use this device." with **Confirm in wallet** |
+| No trading key chosen | Choose a key or review setup through **Check this device** |
+| This browser has no private key for the selected trading key | Choose a key stored here or restore a backup through **Check this device**; explain browser/site isolation |
+| Device access ended, pair not allowed, per-trade cap or rolling cap exceeded | Name the specific known restriction; use device management, another pair or an edited amount as appropriate |
+| Funds read blocked by a locked key | Explicit **Check funds** unlocks for that read only |
 | Session ended | Renewed silently; only shown if renewal fails |
 | Venue refused (reply `rejected`) | The reason in plain words, for example "Your funds are still updating. Try again in a moment." |
 | Two tabs at once (nonce clash) | Retried once silently; if it fails, "Something else used your account at the same time. Try again." |
 | Too many waiting orders (500) | "You have 500 waiting orders. Cancel some to place more." |
+
+Increment 26 implements specific device guidance in both Simple trade flows,
+including errors from the trading-balance read. Local key availability and a
+trading node's refusal are distinct evidence. Show an actionable explanation
+inside an open review, not behind it. Do not guess remaining rolling allowance
+or a reset time, create a new key, or expand permissions automatically.
+
+**Check this device** opens the existing Wallet > Trading accounts page;
+**Choose another pair** opens Markets. Explain that leaving the trade page
+clears its in-memory drafts. A funds check reads only; placing a trade still
+requires a separate review. Unknown trade outcomes keep their history/recovery
+route without an immediate retry or advice based on an unverified device cause.
+
+Bind each held unlock action to its wallet, keypair and prompt. Discard it on
+context changes, dismissal or unmount. An old callback cannot approve a newer
+action. Keep the review intact until its unlock is dismissed, then allow Back.
+See `UX-IMPLEMENTATION-26.md` for backend mappings, tests and remaining checks.
 
 ### 2.3 Advanced: the terminal
 
@@ -143,24 +226,254 @@ Order history, Trade history, Funds.
 
 Narrow screens: book and form on one screen, chart and orders on tabs.
 
+### 2.4 Switching views without losing work
+
+Implemented in [increment 13](UX-IMPLEMENTATION-13.md):
+
+1. Start in Simple for a new visitor. Remember a deliberate Simple/Pro choice
+   on this browser origin. A saved Pro choice still passes the market-loading
+   gate before the terminal renders. An invalid preference starts in Simple.
+2. Keep separate drafts in page memory. Simple keeps its typed amount and
+   Buy/Sell side. Advanced keeps amount, price, side and Limit/Market type.
+   Both the header switch and **Advanced view** use the same preference.
+3. Show: "Each view keeps its own draft. Drafts clear when you leave or change
+   wallets or keys." Switching views restores their own inputs; it never
+   starts a review, unlock or trade. Quotes and readiness are read again by
+   the active form instead of restoring an old approval.
+4. Keep input when connecting the first wallet or choosing its first key.
+   Clear both drafts and transient reviews when replacing or clearing an
+   existing wallet/key, changing markets, leaving Trade or reloading.
+   A late result for an old wallet must not clear a new wallet's draft.
+5. Hold the view while Simple's review, sending or result step is open, or
+   while either form is unlocking/sending. Say: "Finish or close this trade
+   step to switch views." Keep the applicable Back, Done, result-recovery or
+   unlock-cancel action available. Disable Advanced input changes while its
+   submission is pending. Cancellation and recovery remain separate controls.
+6. Save only the view name. Drafts, amounts, wallets, private keys, signatures,
+   pending actions and review decisions never enter this preference. The
+   existing durable order-recovery journal remains separate.
+7. If preference storage is blocked or full, keep switching usable and say:
+   "Your view choice may reset when you return. You can still switch views
+   here." Do not turn a preference error into an order or wallet error.
+
+A Simple buy is a spending budget in the quote coin. Advanced's Amount is a
+quantity in the base coin. Copying `30 USDT` into `30 PDEX` would change the
+trade. Increment 24 adds a deliberate handoff through **Set my price**:
+
+1. Start with Simple's side and amount. Let the user edit the amount and choose
+   a price in a modal sheet. These edits do not change the Simple draft.
+2. Size a buy at the entered price using exact market lots and quote units.
+   Round quantity down. Show the spending cap, quantity before fees and unused
+   amount. For a sell, round base quantity down and show value before fees.
+3. Explain price direction, possible immediate trading, the waiting remainder
+   and fees taken from received coins. This is a draft calculation at the
+   chosen price, not a quote from the current book or a promise of execution.
+4. Name invalid steps, insufficient size or missing terms before the action.
+   A changed or unavailable market definition invalidates the current preview.
+5. Warn before replacing an existing Advanced draft. Only **Use draft in
+   Advanced** replaces it with the reviewed side, amount, price and Limit type.
+   Back or Escape leaves both prior drafts intact; keep Back reachable if
+   market details disappear. Focus Advanced Amount after acceptance.
+6. Do not sign, unlock or send during the handoff. Preserve existing readiness,
+   permission, recovery and submission checks on the later trade action.
+   Advanced's current limit default is GTC, not maker-only; a match may happen
+   immediately. Later edits can change the reviewed spending cap.
+7. Keep the handoff in page memory, within the existing wallet/key/market reset
+   boundary. Hold the ordinary view switches while the sheet is open. Preserve
+   exact amount strings through Advanced submission and display totals exactly.
+
+See `UX-IMPLEMENTATION-24.md` for integer sizing, backend evidence and tests.
+
+Increment 25 extends the same editor with direct Simple placement:
+
+1. Offer Review trade only with a valid exact draft, known sufficient trading
+   funds and current readiness. Offer Connect wallet or Check funds as needed.
+   A failed trading refresh remains unknown even when the cache retains a value.
+2. Freeze the reviewed amount, price and market rules. Explain immediate matching,
+   held funds and fees from received coins. Require a separate Place trade action.
+3. Recheck funds, rules, connection and readiness when unlock resumes. Discard
+   stale approvals on the existing wallet/key/market boundary. Send a GTC limit
+   order through the shared journal and signing path, with no automatic retry.
+4. For resting replies, show actual traded amounts after fees and separate base
+   coins left to buy or sell. Label the reply as the placement-time result. Use
+   Check my trades for later changes and existing cancellation controls.
+5. A known refusal permits editing and a new review. Uncertain replies require
+   checking trades before trying again. Done clears the Simple amount. The
+   independently retained Advanced draft is unchanged by direct placement.
+
+See `UX-IMPLEMENTATION-25.md` for the state table, backend contract and validation.
+
+Increment 28 adds **Show waiting trades** below the Simple form. This optional
+panel reads the selected pair's remaining amounts and held funds from the
+configured node, checking periodically while open and visible. It shows when
+the list was read, distinguishes failed/expired/partial/empty states and pauses
+for both instant-trade review and the chosen-price sheet. Unlock resumes a read
+only. **Manage waiting trades** opens existing Activity cancellation controls,
+with a warning that leaving clears drafts. A missing row never proves what
+happened to the order. See [UX-IMPLEMENTATION-28.md](UX-IMPLEMENTATION-28.md).
+
+Increment 31 adds **Stop trade** beside each current waiting row. A separate
+review names the trade, remaining coins, price and held funds. **Stop the rest**
+uses the device key after any required unlock. **Keep waiting** returns without
+signing. The Simple draft stays in place; other trade controls wait until this
+step finishes. Cancellation is available independently of new-order readiness.
+
+Say the rest stopped only for an exact logged `Cancelled` reply for that order.
+Name missing/refused requests separately and keep lost or mismatched replies
+unknown. A stop can race a trade; coins already traded are not undone. Refresh
+the list on return, reject older node sequences after confirmed cancellation,
+and never infer success or a new balance from a disappearing row. This is a
+node report, not a chain proof. The result is not saved across reloads. See
+[UX-IMPLEMENTATION-31.md](UX-IMPLEMENTATION-31.md) for evidence and limits.
+
 ---
 
 ## 3. Other flows
 
 ### 3.1 First visit to first trade
 
+Implemented in [increment 30](UX-IMPLEMENTATION-30.md): the old `/swap` link
+opens **Buy coins**, a searchable list of actual buy/spend pairs. Choosing one
+opens that exact market in Simple with a blank Buy form. The normal amount,
+review and confirmation steps follow; selection sends nothing. The user's
+saved Advanced preference stays intact. **Add funds** is a separate link,
+including when coins must come from another network. No combined bridge/swap
+or simulated success is offered. The table below remains the full target
+journey; [FEATURE-COMPLETION.md](FEATURE-COMPLETION.md) tracks its gaps.
+
 | Step | User sees | Behind the scenes |
 |---|---|---|
 | 1 | Home: prices and the Buy card. No wallet needed to look. | Gateway markets and ticker |
 | 2 | Types an amount, taps **Buy PDEX**. A sheet: "Connect your wallet to buy." It lists only the wallets installed in this browser. None found: "You need a wallet app first." with two recommended wallets, a short how-to, and "I have one now". On a phone: WalletConnect, or the wallet app's own browser. | Wallet discovery |
 | 3 | Picks the wallet and the account. | Reads the account on chain: not set up yet |
-| 4 | "Add funds to start": amount filled in with what the buy needs. One quiet line, only when setup is sponsored: "First time only: we set up your account. You do not pay for this." **Confirm in wallet**. Below the minimum: "You need at least 5 USDT in your wallet to start." with "Add from another network". | The pallet refuses a deposit from an account that is not registered, and registration holds a PDEX amount. So setup comes first, one of two ways (decision D8): **sponsored** (`registerWithSponsor`: the wallet signs a message, no fee; the venue registers the account and adds this device's key with its limits, which the user signs), then the deposit; or **paid by the user**: one confirmation of `batchAll([register, add device, deposit])` (on the Polkadex runtime), which needs some PDEX in the wallet. The sponsored gate (venue answer of 29 October) is a minimum balance in the wallet, set by governance (5 VQ or 10 native on the testnet), checked once; bridged funds stay in the wallet until the account is registered, so no deposit comes first. The sponsor endpoint has a per-IP limit and a daily cap; when they are reached, the screen falls back to the paid way, or says "Free sign-up is paused for now. Try again later." |
+| 4 | "Add funds to start": amount filled in with what the buy needs. One quiet line, only when setup is sponsored: "First time only: we set up your account. You do not pay for this." **Confirm in wallet**. Below the minimum: show the required coin and exact wallet amount from the chain, with "Add from another network". | The pallet refuses a deposit from an account that is not registered, and registration holds a PDEX amount. So setup comes first, one of two ways (decision D8): **sponsored** (`registerWithSponsor`: the wallet signs a message, no fee; the venue registers the account and adds this device's key with its limits, which the user signs), then the deposit; or **paid by the user**: one confirmation of `batchAll([register, add device, deposit])` (on the Polkadex runtime), which needs some PDEX in the wallet. The sponsored gate (venue answer of 29 October) is a minimum balance in the wallet, set by governance (5 VQ or 10 native on the testnet), checked once; bridged funds stay in the wallet until the account is registered, so no deposit comes first. The sponsor endpoint has a per-IP limit and a daily cap; when they are reached, say "Free sign-up is paused for now. Try again later." and offer paid setup with a new review of its costs. Never switch to paid setup without explicit confirmation. |
 | 5 | "Adding 100 USDT. About 20 seconds." | Waits for the chain, opens a session for this device |
 | 6 | The buy continues by itself at step 2 of 2.2. | |
 
 ### 3.2 Add funds
 
-Funds > **Add funds**: pick the coin (only coins you hold are shown first),
+Increment 15 implements the entry flow: **In this wallet**, **On another
+network**, or **In another wallet**. A Simple trade's same-chain coin and
+missing amount pass into the existing transfer form. Another network opens
+the bridge's own coin/amount choices. First-use setup remains separate funding
+work. Increment 22 adds a wallet-remainder preview. Increment 17 adds transfer progress;
+increment 18 saves wallet-to-trading deposits for recovery on the same origin.
+
+Increment 16 preserves exact wallet and trading balances for transfer limits.
+**Max** keeps every remaining coin unit after the known native fee and wallet
+reserve; increment 23 limits another coin by its chain minimum and freeze state.
+Show the exact limit beside
+the amount field. Quote the entered amount separately and say **Network fee:
+about X PDEX. Your wallet pays this cost.** Use the configured native symbol.
+While checking, pause the transfer button. After ten seconds without an answer,
+show the failed check and **Check fee again**. Unknown fees are not zero: native
+Max stays unavailable, while manual entry retains the wallet-cost explanation.
+A withdrawal request has no deposit fee; its later chain claim is separate.
+See `UX-IMPLEMENTATION-16.md` for assumptions and validation.
+
+For a local coin, read its details and this wallet's asset account at one
+finalized block. Keep its minimum in the wallet; the network fee is separate
+and uses the native coin. Name asset-wide freezes, wallet locks and assets
+being removed before asking for a wallet action. Pause Max and submission
+while the limit is unknown, including a failed refresh with cached data.
+Offer **Check coin limit again** after a failed read. A disconnected or
+wrong-chain connection must recover before that check can run.
+Recheck the limit before signing, even if a prior preview allowed the amount.
+These sender limits do not guarantee acceptance by all settlement rules.
+See `UX-IMPLEMENTATION-23.md` for the pinned runtime contract and tests.
+
+Increment 22 shows **Left after this move** for a valid wallet-to-trading amount.
+Subtract the entered amount and its own fee quote from their respective coins;
+show one row for a native transfer and two for another coin. Keep the reserve
+in the remainder. Use exact decimal arithmetic, show **Not known** for missing
+figures, and distinguish failed wallet reads from trading-read failures. State
+that the estimate starts from shown wallet balances, excludes locked native
+funds and may change with the fee. Clear it on coin/wallet changes and hide it
+during submission so a new balance cannot be debited twice in the projection.
+See `UX-IMPLEMENTATION-22.md` for acceptance checks and backend review.
+
+Increment 17 shows preparation, the wallet step and the network wait. A deposit
+needs its exact finalized event before saying **The network confirmed this
+transfer went through.** Then check the configured node's public ingress count.
+Say **The trading node reports this transfer was added.** Keep the source
+clear: **This is the node's report. Check your funds before trading.** Public
+health cannot independently prove this wallet's trading balance. A failed
+status read leaves network confirmation intact and offers **Check trading
+update**, which repeats reads only.
+
+A lost sent result remains unknown and offers no resend on that result screen.
+See `UX-IMPLEMENTATION-17.md` for exact receipt checks, deadlines and the public
+endpoint's trust limits.
+
+Increment 18 saves a deposit's public reference before broadcasting it. A
+browser lock prevents two tabs on the same origin from opening deposit wallets
+at once. **Saved transfer to trading** restores the exact amount and reference
+after reload and blocks another deposit until the result is resolved and
+acknowledged. Failed storage reads/writes do not silently remove this guard.
+The **Move trading funds to your wallet** link remains available.
+
+Offer **Check this transfer**, then **Keep searching** if needed. Search
+finalized history in saved batches, with **Stop search** and a bounded amount
+of work per click. A missing match, pruned history or unchanged balance is not
+proof of failure. Require the exact signed deposit call and its receipt.
+Do not resend or ask for a new signature during a check.
+
+Explain that these details live in this browser on this site. Other browsers
+and IPFS origins do not share the record or lock; clearing site data can remove
+it. Increment 19 adds explicit cross-origin request files. Increment 20 adds
+explicit archive-node choice for deposit checks.
+See `UX-IMPLEMENTATION-18.md` for the storage, history and trust boundaries.
+
+For another browser or IPFS site, offer **Save transfer file** on both pending
+and resolved saved transfers. Explain that the file includes public wallet,
+coin and amount details, and no keys. A download request is not proof that the
+file reached the user's device. Do not clear the local record on download.
+
+On an empty wallet-to-trading form, offer **Take this transfer to a new site**.
+Let users choose a saved file, review its wallet, reference and amount, then
+press **Use this file**. Pause new deposits while reading/reviewing the file.
+Allow closing the preview before import. Check wallet bytes, chain genesis,
+venue ID and runtime pallet; reject files for another context, unknown fields,
+oversized files and unsupported versions. Never overwrite an existing record.
+
+Treat an imported file as an unresolved reference, with fresh search progress.
+Label its coin name and shown amount as file contents even after finding a
+receipt; these display fields are not authenticated chain metadata. Keep exact
+asset ID and raw units under details. Offer **Check this transfer** as a separate
+read-only action. Do not import old success claims, cursors, URLs, keys or signed
+requests. No import, download or check may sign or resend a transaction.
+
+See `UX-IMPLEMENTATION-19.md` for the portable format, acceptance checks and
+remaining decentralized recovery work.
+
+For an unresolved saved transfer, keep the usual check button and offer
+**Check with another node** below it. Explain what a node does, that it may
+retain older history, and that a matching network does not prove its answers.
+Require an explicit secure `wss://` link and **Check with this node** click.
+Typing, opening the section and reloading must not connect to a chosen node.
+
+Keep the link in temporary form memory only. Show its hostname in the check
+status; never echo paths or query strings in errors, journals or recovery
+files. Use one separate read connection across the bounded search. Preserve
+the usual Stop control and withdrawal link. Close the connection on all exit
+paths, with a bounded cleanup wait and a visible error if closure is uncertain.
+The selected node must not become the trading or signing connection.
+
+Recheck genesis, finalized venue, canonical anchors/cursors and the exact
+signed deposit and receipt. A mismatched, older, pruned or stalled node leaves
+the transfer unresolved. Do not reset progress, infer failure or silently
+switch providers. A later main-button check uses the configured node again.
+See `UX-IMPLEMENTATION-20.md` for limits, backend evidence and acceptance steps.
+
+In both deposit and device-removal node forms, explain that this app hides node
+links in error reports while the chosen node still sees the connection. Link
+the notice to the input for screen readers. Optional reporting must scrub
+URL-bearing provider diagnostics as well as mask inputs; local browser logs
+are a separate exposure. See `UX-IMPLEMENTATION-21.md` for reporting boundaries,
+acceptance criteria and real-browser qualification.
+
+Target flow once the remaining work has landed: Funds > **Add funds**: pick
+the coin (only coins you hold are shown first),
 amount with **Max**, "Left in your wallet after: 20 USDT", **Confirm in wallet**,
 tracker "Adding 100 USDT. About 20 seconds.", result "100 USDT added."
 
@@ -170,6 +483,14 @@ answer A4).
 
 ### 3.3 Send to wallet
 
+Implemented in increment 17: after the signed request is received, say **The
+trading node received your request. This does not mean the coins have reached
+your wallet.** Offer **View transfers** and explain collection when ready.
+An uncertain response does not become a failure or a safe retry. The existing
+claim flow remains separate; this increment does not prove payout or promise
+automatic collection. Its progress details last only while this page is open.
+
+Target flow after payout tracking and operator behavior are qualified:
 Funds > **Send to wallet**: coin, amount with **Max**, "Goes to: your wallet
 'Alice' (5Grw...k3)", "Arrives in about 6 minutes", **Confirm in wallet** (a
 message, no network fee). Tracker: "On its way. About 6 minutes." Result:
@@ -193,41 +514,188 @@ shows sent items by the time they arrived.
 
 ### 3.4 New device
 
-Same wallet on a new browser: "Welcome back. Confirm once to use this device."
-**Confirm in wallet**. Settings > This device lists devices, greys the ones in
-other browsers and explains why.
+Connect the same wallet on a new browser, then review this device's limits
+before confirming setup. Wallet > Trading accounts lists the wallet's linked
+keys from finalized chain state, including keys absent from this browser.
+The chain cannot tell us which physical device holds a private key. Say
+**Key not found here**, and offer restoration from a backup; do not invent a
+device name or claim a key exists in another browser.
 
 ### 3.5 Closed or paused
 
+Implemented for new orders in [increment 12](UX-IMPLEMENTATION-12.md).
+Both trading views and the Simple review show the configured gateway's public
+health result. Check before review, after a delayed unlock and at the service
+boundary before signing. A good health read does not establish permission for
+this key, prove the engine has caught up, or guarantee an order will succeed.
+
 | State | Strip | What still works |
 |---|---|---|
-| Paused | "New orders are paused for a moment. You can still cancel." | Cancel, everything you can read |
-| Stopped | "Trading has stopped while the team checks a problem. Money already on its way can still arrive." | Reading, claims already paid |
-| Waiting for a network vote | "Trading is paused. The network stopped a group of payouts and must vote on a fix. There is no set time. You can still cancel orders." | Cancel, reading |
-| Closed on chain | "This exchange is closed. You can take out your funds from the network." **Take out my funds** | The exit screen, with no need for our servers |
-| No connection | "No connection. Trying again." | Cached view, marked with its age |
+| Checking | "Checking if new trades are open..." or "Checking again..." | Edit the draft; new-order buttons wait |
+| Open | "New trades were open at the last check." | Explicit review or submit, subject to existing key and order checks |
+| Paused | "New trades are paused. Check again in a moment." | Check again, edit the draft; cancellation and recovery controls remain available |
+| Stopped | "This exchange has stopped taking new trades. Check again later." | Check again, read status; no promise that cancellations or payouts will work |
+| Failed read | "We could not check if new trades are open. Try the check again." | Check again, edit the draft; never show cached open status as current |
+| Old check | "This check is old. Check again before you trade." | Check again, edit the draft |
+
+Refresh public status every 10 seconds while active, on focus and reconnect; treat checks
+15 seconds old, or dated in the future after a clock change, as unusable. Bound
+each read to five seconds, including its body. Reopening trading never submits
+the draft. A final preflight failure says the trade was not sent; a lost reply
+after submission still uses the existing uncertain-order recovery flow.
+
+Network votes and permanent on-chain closure need their own authoritative
+state reads and future exit flows. Neither can be inferred from these public
+health flags. Do not invent a reason, a repair deadline or a team intervention.
 
 ---
 
 ### 3.6 Device limits (decision D7)
 
-Each device's trading key is added with limits the user never has to set: USDT
-markets only (the venue counts the daily total in each market's quote coin, so
-one quote coin keeps the number meaningful), up to 1,000 USDT an order, 5,000
-USDT in any rolling 7,200 blocks (about a day), ending after about 90 days of
-blocks and renewed with the next deposit. The key can never send funds out.
+The new-device flow proposes one listed market and editable limits of 1,000
+quote tokens per order and 5,000 quote tokens over the runtime's `DailyWindow`.
+Display the actual quote token, never assume USDT or dollar value. Access ends
+after 90 of those runtime windows. Read the window from finalized metadata;
+show clock time only as an estimate using the runtime's expected block time.
+The review names the selected market, both limits, the expiry and who pays.
+No wallet request happens until the user confirms that review. The key cannot
+send funds out of the exchange, but trades can lose money.
+
+The following raise-limit and renewal screens remain planned. A room-left
+value needs authoritative per-key usage and the window captured when its scope
+was set. Current runtime constants and local order history cannot establish it.
 
 | Moment | What the user sees |
 |---|---|
 | An order over the order limit | At the amount: "This device can trade up to 1,000 USDT at a time." with **Raise limit** (one wallet confirmation) |
-| Over the day's room | "This device can trade 1,200 USDT more today." |
+| Over the total limit | Explain the refusal and offer a status check. Show an exact remaining amount only after the backend exposes authoritative usage and its window. Never describe a rolling cap as a midnight reset. |
 | A week before the end | A card: "This device stops trading on 3 March. Confirm once to keep it." Batched into the next deposit when there is one. |
 | After the end | The new-device screen (3.4), never an error |
 
-Sponsored registration takes the device's limits (`scope`), which the user
-signs with the registration (venue answer of 29 October). The venue layer
-still sends `scope: null` (`sponsor.ts`); the venue team is fixing that in
-their next PR.
+Both sponsored registration and direct `addProxy` now receive the reviewed
+scope. Never create an unrestricted key and promise to limit it later. The
+API still permits null scopes for legacy callers; the reviewed setup does not.
+Sponsored registration includes that scope in the registration message the
+wallet signs, as agreed with the venue team on 29 October.
+
+Offer sponsorship only when configured and the wallet meets at least one
+on-chain sponsor minimum. Sponsorship is optional. Direct wallet setup shows
+its network fee estimate and held funds before approval. Sponsor failure never
+silently switches to paid setup. A sponsor's HTTP response is pending until
+finalized `ProxyOwner` contains the expected owner and exact scope.
+
+Keep the candidate key in the existing local key store before sending. Save
+only public setup details for status checks after reopening the same origin.
+Unknown setup outcomes offer a read-only check, not another registration.
+Show **Device access is set up** only after confirmation. This does not claim
+that the gateway has caught up or that funds are ready for trading.
+
+### 3.7 Read installed device access
+
+Implemented in [increment 6](UX-IMPLEMENTATION-06.md):
+
+1. Read `Accounts`, each linked `ProxyOwner`, `MaxProxies` and `DailyWindow`
+   from one finalized chain state after checking the configured genesis hash.
+   Display the last checked height and explain that the node may lag.
+2. Show allowed pairs, exact per-trade and total caps, and the expiry height.
+   An empty pair list means every pair. Missing limits mean no limit; a zero
+   cap stays zero. Expiry applies at and after its height.
+3. Separate the chain record from key presence in this browser. Compare key
+   identities by bytes, not their SS58 spelling. Local-only keys remain
+   available for backup; say only that they are not linked to this wallet.
+4. Display the runtime slot limit instead of assuming three. A failed read
+   shows a retry action and hides cached permissions and counts. Local backup,
+   restoration and local deletion stay reachable with chain access unknown.
+5. Read without a wallet signature, private session, sponsor or application
+   server. Refresh every 30 seconds while visible, on focus, after key changes,
+   and on request. Keep an open form intact during a successful background read.
+6. Do not invent remaining allowance, a per-key time window, or trade readiness.
+   The current runtime window is labelled as the rule for new limits. The
+   engine retains the window from when each scope was set. Mixed price-coin
+   caps remain raw-unit values; they are not one dollar balance.
+
+Changing limits and renewing access remain separate work. Installed access
+reads and the removal flow below do not synchronize private keys across IPFS
+gateways or browser origins.
+
+### 3.8 Remove access and keep a backup
+
+Implemented in [increment 7](UX-IMPLEMENTATION-07.md), with fee review in
+[increment 8](UX-IMPLEMENTATION-08.md) and resumable receipt search in
+[increment 9](UX-IMPLEMENTATION-09.md), plus portable request files in
+[increment 10](UX-IMPLEMENTATION-10.md) and explicit status-node choice in
+[increment 11](UX-IMPLEMENTATION-11.md):
+
+1. Keep **Remove from this browser** and **Remove from the exchange** separate.
+   Removing chain access now keeps local keys and cloud backups. Deleting a
+   copy requires an explicit separate action.
+2. Before removal, name the owning wallet and full key address. Explain that
+   waiting trades are not cancelled and ask the user to cancel them first.
+   Show the actual removal call's network fee estimate in the native coin,
+   with exact units. State that this wallet pays and the final cost may change.
+   Held key funds return to their original payer, not necessarily this wallet;
+   do not subtract them from the fee. Failed or expired estimates block removal
+   and offer **Check fee again**. Clear typed approval on a fresh review.
+   Require the existing typed confirmation, then ask the owning wallet to sign.
+   Recheck the fee first: a higher estimate or changed wallet, key, call,
+   chain, venue, runtime version or token units requires another review.
+   Quotes last one minute; this is not a transaction expiry or a fee cap.
+3. Store public recovery data before broadcasting: wallet, key, transaction
+   hash, preflight height and status. Refuse a send if storage fails. Use a
+   same-origin Web Lock to prevent two tabs from sending or updating it at once.
+4. Keep unknown results visible after reload. **Check removal status** only
+   reads; it never signs or resends. A successful result needs the exact
+   transaction's finalized receipt and matching absence from both chain records.
+5. Label a finalized refusal separately. If the transaction succeeded but the
+   key is currently linked again, show that state without claiming access ended.
+   Only a known result offers **Done**; unresolved requests cannot be dismissed.
+6. Keep the main wallet connected after confirmed removal. Clear its trading
+   key selection only if it is still the affected wallet/key. An old result
+   must not reset a newly selected wallet.
+7. Search finalized history in pages of 16 blocks, saving progress after each
+   page. A user-requested search reads up to 16 pages, then offers **Continue
+   search** if more history remains. Show progress and **Stop search**; stopping
+   does not cancel the transaction. Reload restores the saved place without
+   starting another search. Revalidate saved hashes before resuming. A fully
+   scanned range without a receipt still means unknown; later checks cover new
+   finalized history. Missing or pruned reads retain the request and last saved
+   progress. Never clear its marker to force another attempt. The engine may
+   also lag behind the chain.
+8. For a local backup, separate the key unlock password from the file password.
+   Require at least 12 characters and reject numbers-only file passwords;
+   require matching entries. Export an encrypted copy without changing the
+   live key's password or lock state. Report file errors in the form, and say
+   **Backup download started**, not that the file was saved to disk.
+9. Offer **Save request file** for an outstanding removal, even when the node
+   is offline. This public file is separate from the encrypted key backup.
+   It carries the request's identity, never keys, signatures, a result or a
+   trusted search cursor. Say **File download started** after the browser
+   accepts the download; do not promise that the user saved it.
+10. On another browser or isolated IPFS origin, offer **Saved request file**.
+    Read a small JSON file locally, check its wallet and network settings, and
+    preview the full wallet, key and request hash. Picking a file performs no
+    write or node check. Explain that an unknown result blocks another removal.
+    Only **Use file and check** saves it as pending and starts a bounded search.
+    Never replace an existing request. Wrong files and storage failures need
+    clear errors; a failed node check keeps the saved request for a later check.
+11. For imported requests, require the matching signed transaction to call
+    the configured pallet's `removeProxy` with this wallet and this key. A
+    hash alone cannot establish those identities. Read the exact transaction's
+    finalized outcome, then the current finalized access state. A file's
+    contents can never authorize signing, resubmission or a success claim.
+12. For a pending removal, offer **Check with another node** in an expandable
+    section. Explain what a node does and that it can see public wallet details.
+    Accept a secure node link only on an explicit **Check with this node**
+    action. Use one separate connection for that bounded search, then close it.
+    Check genesis, configured pallet storage and finalized venue ID before
+    sending account addresses. Check saved canonical hashes before continuing
+    history. Wrong networks, missing history and timeouts keep the request.
+13. Show the hostname used by the chosen-node check without echoing its path
+    or query. Keep the full link in the editable form only. Do not store it
+    in browser storage or export it in request files. Clear the form on wallet
+    changes or navigation. The main status button and imported-file check use
+    the app's configured node. No silent fallback or write replay occurs, and
+    the signing connection stays under the existing deployment settings.
 
 ## 4. Screen changes and motion
 
@@ -324,3 +792,27 @@ differ by word and position), live regions for results and trackers.
 | Wallet count | The scripted session in P2 opens the wallet the stated number of times |
 | Reading level | Every Simple string at grade 5 or below (automated) |
 | Parity | The matrix in `PRODUCT.md` scored, no "worse" row without sign-off |
+
+---
+
+## 9. Static IPFS hosting
+
+The IPFS build keeps app routes after `#`, including history query parameters,
+so a shared link or reload works without a web-server rewrite. Legal reference
+links stay on that same document and still open a new tab. Relative assets and
+install URLs keep the app inside its release directory.
+
+Wallet use requires a separate browser origin. A shared IPFS path gateway shows
+**Open this app on its own site** before wallet providers mount, with an
+explanation and a request for an isolated link. No automatic gateway selection,
+key transfer or trade replay occurs. A different origin does not inherit device
+keys or pending trade records; status checks belong on the original site.
+Removal requests can be moved explicitly using a **Saved request file**.
+Each origin checks the result afresh. This does not move keys, orders or setup
+requests, and does not coordinate locks between origins.
+
+Static builds reject proxy-dependent chart and faucet settings. Their existing
+unavailable states explain the missing feature; the live book still uses the
+venue. Independent hosting and pinning instructions are in [IPFS.md](IPFS.md),
+with implementation and qualification limits in
+[increment 5](UX-IMPLEMENTATION-05.md).

@@ -4,6 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { Trade } from "./Trade";
+vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
+  state: "open", ready: true, checking: false, canSubmit: () => true, refresh: vi.fn(),
+}) }));
+vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div data-testid="trade-recovery" /> }));
 
 /*
  * The Pro terminal's book and open orders, as a trader reads them.
@@ -47,6 +51,8 @@ vi.mock("@orderbook/core/hooks", () => ({
   useCancelAllOrders: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/components/trading/PriceChart", () => ({ PriceChart: () => null }));
+vi.mock("@/features/simpleTrade/RecentPrices", () => ({ RecentPrices: () => null }));
+vi.mock("@/features/simpleTrade/WaitingTrades", () => ({ WaitingTrades: () => null }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { getPair: () => undefined } }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" } }),
@@ -72,6 +78,7 @@ const renderPro = async () => {
 describe("the Pro terminal", () => {
   it("shows the twelve best asks, the best one next to the mid price", async () => {
     await renderPro();
+    expect(screen.getByTestId("trade-recovery")).toBeInTheDocument();
     const asks = screen
       .getAllByRole("button", { name: /^Use ask price/ })
       .map((b) => Number(b.getAttribute("aria-label")?.match(/price ([\d.]+)/)?.[1]));

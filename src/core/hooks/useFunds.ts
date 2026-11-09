@@ -32,6 +32,9 @@ export function useFunds() {
     isLoading: isTradingBalanceLoading,
     isSuccess: isTradingBalanceSuccess,
     isError: isTradingBalanceError,
+    error: tradingBalanceError,
+    isFetching: isTradingBalanceFetching,
+    refetch: refetchTradingBalance,
     data: tradingBalances,
   } = useQuery({
     queryKey: QUERY_KEYS.tradingBalances(mainAddress),
@@ -59,6 +62,7 @@ export function useFunds() {
       const defaultBalance = {
         asset,
         reserved: unread,
+        freeText: tradingBalances ? "0" : undefined,
         free: unread,
         onChainBalance: "",
       };
@@ -119,6 +123,15 @@ export function useFunds() {
     success: isTradingBalanceSuccess || isOnChainBalanceSuccess,
     // Either read failing leaves its column unknown; the screen says so rather than list zeros.
     isError: isTradingBalanceError || isOnChainBalanceError,
+    // A failed refresh can retain cached values. Projections must use this
+    // wallet-specific state rather than the unrelated trading-read status.
+    walletBalanceState: isOnChainBalanceError ? "failed" as const
+      : isOnChainBalanceSuccess && isAssetsFetched && !!mainAddress ? "ready" as const : "loading" as const,
+    // Keep a failed trading refresh distinct from cached values and chain reads.
+    tradingBalanceState: !shouldFetchTradingBalance || isTradingBalanceFetching ? "loading" as const
+      : isTradingBalanceError ? "failed" as const : isTradingBalanceSuccess ? "ready" as const : "loading" as const,
+    tradingBalanceError,
+    refreshTradingBalance: async () => { if (shouldFetchTradingBalance) await refetchTradingBalance(); },
     getFreeProxyBalance,
     onChangeChainBalance,
 

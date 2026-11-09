@@ -2,6 +2,8 @@
 node_modules
 dist
 dist-ssr
+dist-ipfs
+.ipfs-build-*
 .vite
 .wrangler
 

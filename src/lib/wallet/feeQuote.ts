@@ -1,3 +1,4 @@
+import { balanceText } from "./exactCapacity";
 /**
  * Turn `useTransactionFee`'s result into a fee that can be trusted, or null.
  *
@@ -24,12 +25,13 @@
  * exactly what `docs/BACKLOG.md` E17-S13 flagged as the failure to watch.
  * Null propagates; a wrong number does not.
  *
- * Import-free.
+ * Pure fee interpretation.
  */
 
 export type FeeQuoteResult = {
   /** Meaningless unless `success` is true - see above. */
   fee: number;
+  feeText?: string | null;
   success: boolean;
   loading: boolean;
 };
@@ -94,3 +96,7 @@ export const transferFee = (
   direction: "to-trading" | "to-funding",
   quote: FeeQuoteResult | null | undefined,
 ): number | null => (direction === "to-funding" ? 0 : quotedFee(quote));
+
+/** Exact fee for transfer limits. Never recover it from an approximate number. */
+export const quotedFeeText = (quote: FeeQuoteResult | null | undefined): string | null =>
+  quote?.success && !quote.loading ? balanceText(quote.feeText) : null;

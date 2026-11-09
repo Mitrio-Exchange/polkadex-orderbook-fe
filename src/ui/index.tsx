@@ -234,6 +234,7 @@ export function Segmented({
         <button
           key={it.value}
           onClick={() => onChange(it.value)}
+          aria-pressed={value === it.value}
           className={cn(
             "flex-1 py-2.5 text-[13px] font-semibold transition",
             value === it.value ? "bg-accent text-on-accent" : "text-muted hover:text-text"

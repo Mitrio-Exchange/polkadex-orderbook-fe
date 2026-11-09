@@ -1,85 +1,35 @@
-import { MutateHookProps } from "@orderbook/core/hooks/types";
-import {
-  ExtensionAccount,
-  useTransactionManager,
-  useUserAccounts,
-} from "@aksumite/react-providers";
-import { useProfile } from "@orderbook/core/providers/user/profile";
+import type { ExtensionAccount } from "@aksumite/react-providers";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { handleTransaction, removeFromStorage } from "@orderbook/core/helpers";
-import { ACTIVE_ACCOUNT_KEY } from "@orderbook/core/providers/user/profile/constants";
-import { KeyringPair } from "@polkadot/keyring/types";
-
-import { NOTIFICATIONS } from "../constants";
-import { useSettingsProvider } from "../providers/public/settings";
+import { useProfile } from "../providers/user/profile";
 import { venueService } from "../utils/orderbookService/venue/service";
-
+import type { MutateHookProps } from "./types";
 import { refreshAccounts } from "./venueQueries";
+import { removalQueryKey, useRemovalCompletion } from "./useDeviceRemovalRecovery";
+import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
+import { useRef } from "react";
+import { sameAccount } from "@/venue/codec";
+import type { RemovalFeeQuote } from "@/lib/account/removalFee";
 
-export type RemoveProxyAccountArgs = {
-  proxy: string;
-  tokenFeeId?: string;
-  selectedWallet?: ExtensionAccount;
-};
+export type RemoveProxyAccountArgs = { proxy: string; selectedWallet?: ExtensionAccount; review: RemovalFeeQuote };
 
-interface RemoveProxyAccount extends MutateHookProps {
-  onRemoveGoogleDrive: (value: string) => Promise<void>;
-  googleDriveAccounts: KeyringPair[];
-}
-
-// The settlement pallet's `remove_proxy`, signed by the funding wallet; once finalised the key signs
-// nothing more, its session is forgotten, and the deposit held for it is released (pallet README).
-export function useRemoveProxyAccount({
-  onRemoveGoogleDrive,
-  googleDriveAccounts,
-  onError,
-  onSuccess,
-}: RemoveProxyAccount) {
-  const queryClient = useQueryClient();
-  const { wallet, localAddresses } = useUserAccounts();
-  const { selectedAddresses, onUserLogout } = useProfile();
-  const { onPushNotification } = useSettingsProvider();
-  const { addToTxQueue } = useTransactionManager();
-
-  const { mutateAsync, status, error } = useMutation({
-    mutationFn: async ({ proxy, selectedWallet }: RemoveProxyAccountArgs) => {
-      if (!wallet) throw new Error("This browser's key store is not ready yet");
-
-      if (!selectedWallet) throw new Error("seletedWallet is not defined");
-
-      const venue = venueService();
-      const call = await venue.calls.removeProxy(proxy);
-      const signed = await call.signAsync(selectedWallet.address, {
-        signer: selectedWallet.signer,
-      });
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
-      addToTxQueue(signed);
-      await handleTransaction(signed);
-      venue.forget(proxy);
-
-      if (proxy === selectedAddresses.tradeAddress) {
-        onUserLogout();
-        removeFromStorage(ACTIVE_ACCOUNT_KEY);
-      }
-      const isGDriveStored = googleDriveAccounts?.some((e) =>
-        e.address.includes(proxy)
-      );
-      const isLocalStored = localAddresses.includes(proxy);
-      if (isGDriveStored) await onRemoveGoogleDrive(proxy);
-      if (isLocalStored) wallet.remove(proxy);
+// Remove permission only. Local keys and backups require separate, explicit deletion.
+export function useRemoveProxyAccount(props: MutateHookProps = {}) {
+  const client = useQueryClient();
+  const { selectedAddresses: { mainAddress } } = useProfile();
+  const complete = useRemovalCompletion();
+  const current = useRef(mainAddress);
+  current.current = mainAddress;
+  const stillSelected = (main: string) => { try { return sameAccount(current.current, main); } catch { return false; } };
+  const mutation = useMutation({
+    mutationFn: async ({ proxy, selectedWallet, main, review }: RemoveProxyAccountArgs & { main: string }) => {
+      if (!selectedWallet) throw new Error(T.wrongWallet);
+      return venueService().deviceRemoval(main).start(proxy, selectedWallet, review);
     },
-    onSettled: () => refreshAccounts(queryClient),
-    onError: (error) => onError?.(error as Error),
-    onSuccess: () => {
-      onSuccess?.("Trading account removed from blockchain");
-      onPushNotification(NOTIFICATIONS.removeTradingAccount());
+    onSuccess: (result) => { complete(result); if (result.state === "confirmed" && stillSelected(result.main)) props.onSuccess?.(T.confirmed); },
+    onError: (error, job) => { if (stillSelected(job.main)) props.onError?.(error); },
+    onSettled: async (_result, _error, job) => {
+      await Promise.all([client.invalidateQueries({ queryKey: removalQueryKey(job.main) }), refreshAccounts(client)]);
     },
   });
-
-  return {
-    mutateAsync,
-    status,
-    error,
-  };
+  return { ...mutation, mutateAsync: (args: RemoveProxyAccountArgs) => mutation.mutateAsync({ ...args, main: mainAddress }) };
 }

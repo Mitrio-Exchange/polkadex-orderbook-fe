@@ -1,4 +1,6 @@
-import { useState, type ReactElement } from "react";
+import { type ReactElement } from "react";
+import { useSearchParams } from "react-router-dom";
+import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import {
   useOpenOrders,
   useOrderHistory,
@@ -17,6 +19,9 @@ import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
+import { OrderRecovery } from "@/components/trading/OrderRecovery";
+import { ORDER_RECOVERY } from "@/copy/orderRecovery";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 
 const TABS = [
   { value: "open", label: "Open Orders" },
@@ -27,10 +32,18 @@ const TABS = [
 ];
 
 export function History() {
-  const [tab, setTab] = useState("open");
+  const [search, setSearch] = useSearchParams();
+  const requestedTab = search.get("tab");
+  const tab = TABS.some((t) => t.value === requestedTab) ? requestedTab! : "open";
+  const setTab = (next: string) => setSearch((current) => {
+    current.set("tab", next);
+    return current;
+  }, { replace: true });
   return (
     <Page>
       <PageTitle title="Activity" subtitle="Your orders, trades and transfers - newest first" />
+      <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery /></ErrorBoundary>
+      {search.get("check") === "trade" && <p role="status" className="text-sm text-muted mb-3">{T.checkHistory}</p>}
       <ConnectGate label="Connect to view your transactions">
         <Card className="overflow-hidden">
           <div className="px-3 py-2 border-b border-border">

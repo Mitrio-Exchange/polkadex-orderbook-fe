@@ -1,0 +1,197 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, HashRouter } from "react-router-dom";
+import { beforeEach, expect, it, vi } from "vitest";
+import { Transfer } from "./Transfer";
+import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
+import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
+import { RECOVERY_PRIVACY } from "@/copy/recoveryPrivacy";
+import { DEPOSIT_RECOVERY_EVENT } from "@/lib/wallet/depositRecovery";
+vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: () => ({
+  limit: { balance: 20_000_000n, minimum: 1n, max: 19_999_999n, blocked: null }, loading: false, failed: false,
+}) }));
+const mock = vi.hoisted(() => ({ main: "wallet-a", read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), deposit: vi.fn(), withdraw: vi.fn(), progress: vi.fn(),
+  previewFile: vi.fn(), restore: vi.fn(), exportFile: vi.fn(), node: vi.fn(), nodeCheck: vi.fn(), close: vi.fn(), saved: null as unknown }));
+vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "chain", venueId: 0, pallet: "VenueSettlement", gatewayUrl: "https://node.invalid" } },
+  venueNative: { id: "native", symbol: "UNIT", decimals: 12 } }));
+vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ depositRecovery: () => mock, depositProgress: mock.progress, depositNode: mock.node }) }));
+vi.mock("@orderbook/core/hooks", () => ({
+  useFunds: () => ({ balances: [{ asset: { id: "local:7", ticker: "VQ", decimal: 6 }, freeText: "10", onChainBalance: "20" }] }),
+  useDeposit: () => ({ mutateAsync: mock.deposit, loading: false }), useWithdraw: () => ({ mutateAsync: mock.withdraw, loading: false }),
+  useTransactionFee: () => ({ feeText: "0.01", success: true, loading: false }),
+}));
+vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: mock.main, tradeAddress: "key" } }) }));
+vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConnectWalletProvider: () => ({ selectedWallet: { address: mock.main }, localTradingAccounts: [{ address: "key" }] }) }));
+vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }) }));
+vi.mock("@orderbook/core/providers/public/nativeApi", () => ({ useNativeApi: () => ({ api: { consts: { balances: { existentialDeposit: { toString: () => "1" } } } } }) }));
+vi.mock("@/lib/wallet/depositExtrinsic", () => ({ depositExtrinsic: () => null }));
+const hash = `0x${"aa".repeat(32)}`, blockHash = `0x${"bb".repeat(32)}`;
+const saved = { version: 1, hash, beforeBlock: "1000", beforeHash: blockHash, main: "wallet-a", assetId: "local:7", units: "2500001", decimals: 6, ticker: "VQ",
+  createdAt: 1, outcome: { state: "unknown", hash }, history: { floorBlock: "1000", headBlock: "1100", nextBlock: "1084", nextHash: blockHash, headHash: blockHash } };
+beforeEach(() => {
+  mock.main = "wallet-a"; mock.saved = null; mock.read.mockReset().mockImplementation(() => mock.saved);
+  mock.check.mockReset().mockImplementation(async () => mock.saved);
+  mock.acknowledge.mockReset().mockImplementation(async () => { mock.saved = null; window.dispatchEvent(new Event(DEPOSIT_RECOVERY_EVENT)); });
+  mock.deposit.mockReset().mockImplementation(async () => { mock.saved = saved; window.dispatchEvent(new Event(DEPOSIT_RECOVERY_EVENT)); return saved.outcome; });
+  mock.withdraw.mockReset().mockResolvedValue({ state: "requested", seq: 1 });
+  mock.progress.mockReset().mockResolvedValue("waiting");
+  mock.previewFile.mockReset().mockReturnValue(saved);
+  mock.exportFile.mockReset();
+  mock.close.mockReset().mockResolvedValue(undefined);
+  mock.nodeCheck.mockReset().mockImplementation(async () => { mock.saved = { ...saved, history: undefined }; return mock.saved; });
+  mock.node.mockReset().mockReturnValue({ check: mock.nodeCheck, close: mock.close });
+  mock.restore.mockReset().mockImplementation(async () => {
+    mock.saved = { ...saved, imported: true, history: undefined }; window.dispatchEvent(new Event(DEPOSIT_RECOVERY_EVENT)); return mock.saved;
+  });
+});
+function open(ipfs = false) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const child = <Transfer />;
+  return render(<QueryClientProvider client={client}>{ipfs ? <HashRouter>{child}</HashRouter>
+    : <MemoryRouter initialEntries={["/wallet/transfer?asset=local:7"]}>{child}</MemoryRouter>}</QueryClientProvider>);
+}
+it("restores an uncertain sent deposit after remount, with no resend action or wallet prompt", async () => {
+  const first = open(); await waitFor(() => expect(screen.getByPlaceholderText("0.00")).toBeInTheDocument());
+  fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "2.500001" } });
+  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await screen.findByRole("heading", { name: T.title }); first.unmount(); open();
+  await screen.findByRole("heading", { name: T.title });
+  expect(screen.getByText("2.500001 VQ")).toBeInTheDocument();
+  expect(screen.getByText(T.origin)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Move to trading" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: T.done })).not.toBeInTheDocument();
+  expect(mock.deposit).toHaveBeenCalledOnce(); expect(mock.check).not.toHaveBeenCalled();
+});
+it("offers a bounded read-only search and leaves a failed check visibly unresolved", async () => {
+  mock.saved = saved; mock.check.mockRejectedValueOnce(Error("offline")); open();
+  await userEvent.click(await screen.findByRole("button", { name: T.more }));
+  expect(await screen.findByText(T.checkFailed)).toBeInTheDocument();
+  expect(screen.getByText(T.pending)).toBeInTheDocument(); expect(mock.deposit).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: T.more })).toBeEnabled();
+});
+it("keeps send-to-wallet reachable while a deposit is unresolved", async () => {
+  mock.saved = saved; open();
+  await screen.findByRole("heading", { name: T.title });
+  await userEvent.click(await screen.findByRole("link", { name: T.withdraw }));
+  fireEvent.change(await screen.findByPlaceholderText("0.00"), { target: { value: "1" } });
+  await userEvent.click(screen.getByRole("button", { name: "Move to funding" }));
+  expect(mock.withdraw).toHaveBeenCalledOnce(); expect(mock.deposit).not.toHaveBeenCalled();
+});
+it("requires acknowledgement of a restored known result before another deposit", async () => {
+  mock.saved = { ...saved, imported: true, outcome: { state: "finalized", hash, blockHash, ingressNonce: "41" } }; open();
+  expect(await screen.findByText(P.finalized)).toBeInTheDocument();
+  expect(screen.getByText(T.fileDisplay)).toBeInTheDocument(); expect(screen.getByRole("button", { name: T.fileSave })).toBeEnabled();
+  expect(screen.getByText(T.kept)).toBeInTheDocument(); expect(screen.queryByText(P.scope)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: T.done }));
+  await screen.findByPlaceholderText("0.00"); expect(mock.acknowledge).toHaveBeenCalledWith(hash);
+});
+it("does not show an unreadable saved record as an empty form", async () => {
+  mock.read.mockImplementation(() => { throw Error("bad json"); }); open();
+  expect(await screen.findByText(T.readFailed)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Move to trading" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: T.withdraw })).toBeInTheDocument();
+});
+it("checks node progress for a restored receipt when the wallet display format changed", async () => {
+  mock.main = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
+  mock.saved = { ...saved, main: "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+    outcome: { state: "finalized", hash, blockHash, ingressNonce: "41" } };
+  open(); await screen.findByText(P.finalized);
+  await waitFor(() => expect(mock.progress).toHaveBeenCalledWith("41", expect.any(AbortSignal)));
+  expect(await screen.findByText(P.waiting)).toBeInTheDocument();
+});
+it("uses portable hash links when served from IPFS", async () => {
+  window.history.replaceState(null, "", "/#/wallet/transfer?asset=local:7"); mock.saved = saved;
+  const view = open(true);
+  try {
+    const link = await screen.findByRole("link", { name: T.withdraw }); expect(link.getAttribute("href")).toContain("#/wallet/transfer?");
+    await userEvent.click(link); expect(await screen.findByRole("button", { name: "Move to funding" })).toBeInTheDocument();
+  } finally { view.unmount(); window.history.replaceState(null, "", "/"); }
+});
+it("previews a browser file, guards new sends, and imports without a wallet prompt or automatic check", async () => {
+  mock.main = `0x${"11".repeat(32)}`;
+  const portable = { format: "venue-deposit-recovery", version: 1, genesisHash: `0x${"33".repeat(32)}`,
+    venueId: 0, pallet: "venueSettlement", main: mock.main, hash, beforeBlock: saved.beforeBlock, beforeHash: blockHash,
+    assetId: saved.assetId, units: saved.units, decimals: saved.decimals, ticker: saved.ticker, createdAt: saved.createdAt };
+  const text = JSON.stringify(portable);
+  mock.previewFile.mockReturnValue(portable);
+  mock.restore.mockImplementationOnce(async () => {
+    mock.saved = { ...saved, main: mock.main, imported: true, history: undefined };
+    window.dispatchEvent(new Event(DEPOSIT_RECOVERY_EVENT)); return mock.saved;
+  });
+  open(); await screen.findByPlaceholderText("0.00");
+  fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled();
+  await userEvent.click(screen.getByText(T.fileTitle));
+  const file = new File([text], "transfer.json", { type: "application/json" });
+  await userEvent.upload(screen.getByLabelText(T.fileChoose), file);
+  await screen.findByRole("button", { name: T.fileUse });
+  expect(mock.previewFile).toHaveBeenCalledWith(text);
+  expect(screen.getByText(T.fileDisplay)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByText(T.filePause)).toBeVisible();
+  expect(mock.restore).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: T.fileUse }));
+  await screen.findByRole("heading", { name: T.title });
+  expect(screen.getByText(T.fileDisplay)).toBeInTheDocument();
+  expect(mock.restore).toHaveBeenCalledWith(text, expect.any(AbortSignal));
+  expect(mock.deposit).not.toHaveBeenCalled(); expect(mock.withdraw).not.toHaveBeenCalled(); expect(mock.check).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: T.check })); expect(mock.check).toHaveBeenCalledOnce();
+});
+it("contains a rendering fault in the transfer panel and leaves the page usable", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    mock.previewFile.mockReturnValue({ ...saved, units: "broken" }); open(); await screen.findByPlaceholderText("0.00");
+    await userEvent.click(screen.getByText(T.fileTitle));
+    await userEvent.upload(screen.getByLabelText(T.fileChoose), new File(["file"], "transfer.json"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(`${P.title} could not load.`);
+    expect(screen.getByRole("heading", { name: "Transfer" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByPlaceholderText("0.00"); expect(mock.restore).not.toHaveBeenCalled(); expect(mock.deposit).not.toHaveBeenCalled();
+  } finally { log.mockRestore(); }
+});
+it("connects only on an explicit custom-node check after the default node fails", async () => {
+  mock.saved = saved; mock.check.mockRejectedValueOnce(Error("offline")); open();
+  await userEvent.click(await screen.findByRole("button", { name: T.more })); await screen.findByText(T.checkFailed);
+  await userEvent.click(screen.getByText(T.nodeTitle));
+  for (const notice of Object.values(RECOVERY_PRIVACY)) expect(screen.getByText(notice)).toBeVisible();
+  const input = screen.getByLabelText(T.nodeLabel);
+  expect(input).toHaveAccessibleDescription(`${RECOVERY_PRIVACY.reports} ${RECOVERY_PRIVACY.node}`);
+  await userEvent.type(input, "http://bad.test");
+  await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+  expect(screen.getByText(T.nodeUrl)).toBeInTheDocument(); expect(mock.node).not.toHaveBeenCalled();
+  await userEvent.clear(input); await userEvent.type(input, "wss://archive.test/private?key=secret");
+  expect(mock.node).not.toHaveBeenCalled(); expect(screen.getByText(T.nodeUnverified)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+  await waitFor(() => expect(mock.nodeCheck).toHaveBeenCalledOnce()); expect(mock.close).toHaveBeenCalledOnce();
+  expect(screen.getByText("archive.test")).toBeInTheDocument(); expect(screen.queryByText("private?key=secret")).not.toBeInTheDocument();
+  expect(mock.check).toHaveBeenCalledOnce(); expect(mock.deposit).not.toHaveBeenCalled(); expect(mock.withdraw).not.toHaveBeenCalled();
+});
+it("keeps Stop and withdrawals reachable during a custom search and forgets the URL on reload", async () => {
+  mock.saved = saved;
+  mock.node.mockImplementation((_main, _url, signal: AbortSignal) => ({ close: mock.close,
+    check: () => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))) }));
+  const first = open(); await screen.findByRole("heading", { name: T.title });
+  await userEvent.click(screen.getByText(T.nodeTitle)); await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+  await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+  expect(screen.getByLabelText(T.nodeLabel)).toBeDisabled(); expect(screen.getByRole("link", { name: T.withdraw })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: T.stop }));
+  await screen.findByText(T.stopped); await waitFor(() => expect(mock.close).toHaveBeenCalledOnce());
+  expect(screen.getByRole("button", { name: T.nodeCheck })).toBeEnabled();
+  first.unmount(); open(); await screen.findByRole("heading", { name: T.title });
+  await userEvent.click(screen.getByText(T.nodeTitle)); expect(screen.getByLabelText(T.nodeLabel)).toHaveValue("");
+  expect(mock.node).toHaveBeenCalledOnce(); expect(mock.deposit).not.toHaveBeenCalled();
+});
+it("shows a recovered result and a separate cleanup failure without losing acknowledgement", async () => {
+  mock.saved = saved; mock.close.mockRejectedValueOnce(Error("secret"));
+  mock.nodeCheck.mockImplementationOnce(async () => {
+    mock.saved = { ...saved, outcome: { state: "finalized", hash, blockHash, ingressNonce: "41" } }; return mock.saved;
+  });
+  open(); await screen.findByRole("heading", { name: T.title });
+  await userEvent.click(screen.getByText(T.nodeTitle)); await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+  await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+  expect(await screen.findByText(P.finalized)).toBeInTheDocument(); expect(await screen.findByText(T.nodeClose)).toBeInTheDocument();
+  expect(screen.getByText("archive.test")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: T.done })); await screen.findByPlaceholderText("0.00");
+  expect(mock.acknowledge).toHaveBeenCalledWith(hash);
+});

@@ -6,7 +6,7 @@ import { blake2AsU8a, decodeAddress, encodeAddress } from "@polkadot/util-crypto
 import { toastTitle } from "@/lib/notify/toastTitle";
 
 import { VenueError } from "./errors";
-import { bool, concat, option, reader, u128, u32, u64, u8, type Reader } from "./scale";
+import { bool, concat, option, reader, u128, u32, u64, u8, vec, type Reader } from "./scale";
 
 const invalid = (message: string): never => {
   throw new VenueError({ kind: "invalid", message });
@@ -161,13 +161,31 @@ export const encodeWithdraw = (r: WithdrawInput): Uint8Array =>
     u64(whole(r.nonce, "nonce"))
   );
 
-// Pallet spec §18.14 ruling 77: main authorises a sponsor to register it and add the trading key
-// until block expires_at. Main signs it, so main is not in it; the key is added unscoped.
-export type RegisterInput = { main: string; proxy: string; expires_at: number };
+// The pallet's ProxyScope, the key's limits: markets as GET /v1/markets names them, none meaning
+// every market; a missing or null limit or expiry is none.
+export type ScopeInput = {
+  markets: string[];
+  max_order_notional?: bigint | string | null;
+  daily_notional?: bigint | string | null;
+  expires_at?: number | null;
+};
 
-// Ruling 77: SCALE((proxy, scope: Option<ProxyScope>, expires_at: u64)), the scope None.
+// Pallet spec §18.14 ruling 77: main authorises a sponsor to register it and add the trading key
+// within scope until block expires_at. Main signs it, so main is not in it; no scope is unscoped.
+export type RegisterInput = { main: string; proxy: string; scope?: ScopeInput | null; expires_at: number };
+
+// The pallet's ProxyScope: markets, max_order_notional, daily_notional, expires_at, in that order.
+const scopeBytes = (s: ScopeInput): Uint8Array =>
+  concat(
+    vec(s.markets, marketBytes),
+    option(s.max_order_notional, (n) => u128(amount(n, "max_order_notional"))),
+    option(s.daily_notional, (n) => u128(amount(n, "daily_notional"))),
+    option(s.expires_at, (block) => u64(whole(block, "scope expires_at")))
+  );
+
+// Ruling 77, the pallet's registration_message: SCALE((proxy, scope: Option<ProxyScope>, expires_at: u64)).
 export const encodeRegistration = (r: RegisterInput): Uint8Array =>
-  concat(accountBytes(r.proxy, "proxy"), option(null, u8), u64(whole(r.expires_at, "expires_at")));
+  concat(accountBytes(r.proxy, "proxy"), option(r.scope, scopeBytes), u64(whole(r.expires_at, "expires_at")));
 
 // api.md §4 and §5, pallet spec §18.14 ruling 77: raw ASCII, no length prefix and no separator.
 export const DOMAIN = {

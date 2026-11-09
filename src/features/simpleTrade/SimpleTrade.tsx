@@ -1,15 +1,21 @@
-import { useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
+import { useOrderReadiness, type OrderReadinessView } from "@orderbook/core/hooks/useOrderReadiness";
+import { OrderReadinessStatus } from "@/components/trading/OrderReadinessStatus";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
+import { useProfile } from "@orderbook/core/providers/user/profile";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { failureOf } from "@orderbook/core/utils/orderbookService/venue/service";
 import type { Market } from "@orderbook/core/utils/orderbookService";
-import type { FillSummary } from "@orderbook/core/utils/orderbookService/venue/mapping";
+import type { SimpleOrderResult } from "@orderbook/core/hooks/useSimpleOrder";
 
 import { Button, Card, Spinner, cn } from "@/ui";
 import { Sheet } from "@/ui/Sheet";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { PRICE_DRAFT } from "@/copy/priceDraft";
+import { DEVICE_TRADE } from "@/copy/deviceTrade";
+import { canEditDeviceFailure, deviceFailureProblem, type DeviceProblem } from "@/lib/trade/deviceProblem";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
@@ -19,19 +25,29 @@ import { amountText } from "@/lib/trade/display";
 import { displayPlaces } from "@/config/display";
 import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
 import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
-import { WALLET } from "@/lib/routes/wallet";
+import { WALLET, depositLink } from "@/lib/routes/wallet";
+import { fundingContext, fundingShortfall, fundingState } from "@/lib/wallet/fundingDraft";
+import { venueConfig } from "@/config/venue";
+import type { SimpleDraft } from "@/lib/trade/draft";
 
-import { actionLabel, fieldLine, resultView, reviewLines, type Coins } from "./messages";
+import { actionLabel, fieldLine, resultView, reviewLines, uncertainResult, type Coins, type TradeFailure } from "./messages";
+import { ResultBalances } from "./ResultBalances";
+import { DeviceTradeHelp } from "./DeviceTradeHelp";
+import { RecentPrices } from "./RecentPrices";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { RECENT_PRICES } from "@/copy/recentPrices";
+import { WaitingTrades } from "./WaitingTrades";
+import { WAITING_TRADES } from "@/copy/waitingTrades";
 
 const CHIPS = [25, 50, 75, 100] as const;
 
 type Side = "buy" | "sell";
-type Failure = { kind: string; message: string };
+type Failure = TradeFailure;
 type Stage =
   | { at: "form" }
   | { at: "review"; quote: Extract<Quote, { kind: "ok" }> }
   | { at: "sending" }
-  | { at: "result"; result: FillSummary | { error: Failure } };
+  | { at: "result"; result: SimpleOrderResult | { error: Failure } };
 
 /** A balance the app has read, as exact text; null when it is not known (P5: never a fake zero). */
 const freeText = (balances: { asset: { id: string }; free: number; freeText?: string }[], assetId: string | undefined): string | null => {
@@ -48,20 +64,43 @@ const freeText = (balances: { asset: { id: string }; free: number; freeText?: st
 /** A market as the markets list carries it: the market plus its ticker figures. */
 type ListedMarket = Market & { last?: string | number | null; price_change_percent_num?: number | null };
 
-export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | undefined; onAdvanced: () => void }) {
+export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, onBusyChange, pauseReads = false }: {
+  market: ListedMarket | undefined; onAdvanced: () => void;
+  onSetPrice?: () => void;
+  draft: SimpleDraft; setDraft: Dispatch<SetStateAction<SimpleDraft>>; onBusyChange?: (busy: boolean) => void;
+  pauseReads?: boolean;
+}) {
   const navigate = useNavigate();
   const { onToogleConnectExtension } = useSettingsProvider();
   const connected = useIsConnected();
+  const { selectedAddresses: { mainAddress } } = useProfile();
   const gate = useSigningGate();
-  const { balances } = useFunds();
+  const funds = useFunds();
+  const { balances } = funds;
+  const readProblem = funds.tradingBalanceState === "failed" ? deviceFailureProblem(failureOf(funds.tradingBalanceError)) : null;
+  const deviceProblem = gate.issue ?? readProblem;
+  const [unlockPurpose, setUnlockPurpose] = useState<string>(T.unlockPurpose);
+  const checkFunds = () => {
+    setUnlockPurpose(DEVICE_TRADE.fundsPurpose);
+    void gate.run(async () => { await funds.refreshTradingBalance(); });
+  };
   const book = useBookLevels(market?.id);
+  const readiness = useOrderReadiness(!!market);
 
-  const [side, setSide] = useState<Side>("buy");
-  const [typed, setTyped] = useState("");
+  const { side, typed } = draft;
+  const setSide = (side: Side) => setDraft((current) => ({ ...current, side }));
+  const setTyped = (typed: string) => setDraft((current) => ({ ...current, typed }));
   const [stage, setStage] = useState<Stage>({ at: "form" });
+  const [stopBusy, setStopBusy] = useState(false);
+  const current = useRef({ stage, deviceProblem }); current.current = { stage, deviceProblem };
+  const tradeBusy = stage.at !== "form" || gate.unlockFor !== null;
+  const busy = tradeBusy || stopBusy;
+  const report = useRef(onBusyChange); report.current = onBusyChange;
+  useEffect(() => { report.current?.(busy); return () => report.current?.(false); }, [busy]);
   // Set when the main button is pressed with nothing sendable, so the field says why (UX learnings 5.6).
   const [tried, setTried] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const submitting = useRef(false);
 
   const coins: Coins = {
     base: market?.baseAsset?.ticker ?? "",
@@ -74,6 +113,10 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
   const payPlaces = side === "buy" ? coins.quotePlaces : coins.basePlaces;
   const available = connected ? freeText(balances as never, payAsset?.id) : null;
   const amount = normaliseTypedAmount(typed);
+  const shortfall = fundingShortfall(amount, available);
+  const addFunds = () => navigate(depositLink(payAsset?.id), { state: fundingState(
+    fundingContext(mainAddress, venueConfig.ok ? venueConfig.config : null), payAsset?.id ?? "", shortfall
+  ) });
 
   const quote: Quote = useMemo(() => {
     if (!market) return { kind: "loading" };
@@ -100,6 +143,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
   const readBack = amount && /[,\s]/.test(typed) ? T.readAs(amountText(amount, payPlaces, "nearest")) : null;
 
   const press = () => {
+    if (stopBusy || deviceProblem || !readiness.canSubmit()) return;
     if (ready && quote.kind === "ok") {
       setStage({ at: "review", quote });
       return;
@@ -111,8 +155,13 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
 
   const send = useSimpleOrder();
 
-  const confirm = (q: Extract<Quote, { kind: "ok" }>) =>
-    gate.run(async () => {
+  const confirm = (q: Extract<Quote, { kind: "ok" }>) => {
+    if (deviceProblem || !readiness.canSubmit()) return;
+    setUnlockPurpose(T.unlockPurpose);
+    return gate.run(async () => {
+      if (submitting.current || current.current.deviceProblem || current.current.stage.at !== "review" ||
+        current.current.stage.quote !== q || !readiness.canSubmit()) return;
+      submitting.current = true;
       setStage({ at: "sending" });
       try {
         if (!market) throw new Error(T.notTradable);
@@ -127,10 +176,14 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
         setStage({ at: "result", result });
       } catch (e) {
         setStage({ at: "result", result: { error: failureOf(e) } });
+      } finally {
+        submitting.current = false;
       }
     });
+  };
 
   const finish = (again: boolean) => {
+    gate.onDismiss();
     setStage({ at: "form" });
     setTried(false);
     if (!again) setTyped("");
@@ -154,6 +207,11 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
           </span>
         </header>
 
+        {market && <ErrorBoundary key={market.id} label={RECENT_PRICES.title}>
+          <RecentPrices marketId={market.id} base={coins.base} quote={coins.quote} />
+        </ErrorBoundary>}
+
+        <fieldset disabled={stopBusy} className="contents">
         <div role="tablist" className="grid grid-cols-2 bg-surface-2 border border-border rounded-xl p-1">
           {(["buy", "sell"] as const).map((s) => (
             <button
@@ -238,12 +296,13 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
           </details>
         </div>
 
+        <OrderReadinessStatus readiness={readiness} />
         {!connected ? (
           <Button full size="lg" onClick={() => onToogleConnectExtension(true)}>
             {T.connect}
           </Button>
-        ) : available !== null && Number(available) === 0 ? (
-          <Button full size="lg" onClick={() => navigate(WALLET.deposit)}>
+        ) : available !== null && (Number(available) === 0 || shortfall !== null) ? (
+          <Button full size="lg" onClick={addFunds}>
             {T.addFunds}
           </Button>
         ) : (
@@ -251,29 +310,33 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
             full
             size="lg"
             variant={side === "buy" ? "success" : "danger"}
-            aria-disabled={!ready}
+            disabled={!readiness.ready || !!deviceProblem}
+            aria-disabled={!ready || !readiness.ready || !!deviceProblem}
             className={cn(!ready && "opacity-60")}
             onClick={press}
           >
             {quote.kind === "ok" ? actionLabel(quote, side, coins) : side === "buy" ? T.buyButton(coins.base) : T.sellButton(coins.base)}
           </Button>
         )}
-        {gate.blocked && (
-          <p role="alert" className="text-sm text-down text-center">
-            {T.needThisDevice}
-          </p>
-        )}
+        {stage.at === "form" && <DeviceTradeHelp issue={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds} />}
 
         <div className="flex justify-between text-sm">
-          <button type="button" className="text-muted hover:text-text" onClick={onAdvanced}>
+          {onSetPrice && <button type="button" className="text-muted hover:text-text disabled:opacity-50" disabled={busy || !market} onClick={onSetPrice}>
+            {PRICE_DRAFT.title}
+          </button>}
+          <button type="button" className="text-muted hover:text-text disabled:opacity-50" disabled={busy} onClick={onAdvanced}>
             {T.advanced}
           </button>
         </div>
+        </fieldset>
+        {market && <ErrorBoundary key={`waiting-${market.id}`} label={WAITING_TRADES.title}>
+          <WaitingTrades marketId={market.id} base={coins.base} quote={coins.quote} disabled={tradeBusy || pauseReads} onBusyChange={setStopBusy} />
+        </ErrorBoundary>}
       </Card>
 
       <Sheet
         open={stage.at !== "form"}
-        onClose={stage.at === "sending" ? undefined : () => finish(stage.at === "review")}
+        onClose={stage.at === "sending" || gate.unlockFor !== null ? undefined : () => finish(stage.at === "review")}
         label={
           stage.at === "review"
             ? reviewLines(stage.quote, side, coins).title
@@ -284,7 +347,10 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
                 : T.selling(coins.base)
         }
       >
-        {stage.at === "review" && <Review quote={stage.quote} side={side} coins={coins} onConfirm={() => confirm(stage.quote)} onBack={() => finish(true)} />}
+        {stage.at === "review" && <Review quote={stage.quote} side={side} coins={coins} readiness={readiness}
+          deviceProblem={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds}
+          unlocking={gate.unlockFor !== null}
+          onConfirm={() => confirm(stage.quote)} onBack={() => finish(true)} />}
         {stage.at === "sending" && (
           <div className="py-10 flex flex-col items-center gap-3" role="status">
             <Spinner className="w-8 h-8" />
@@ -294,7 +360,7 @@ export function SimpleTrade({ market, onAdvanced }: { market: ListedMarket | und
         {stage.at === "result" && <Result result={stage.result} side={side} coins={coins} onDone={() => finish(false)} onAgain={() => finish(true)} />}
       </Sheet>
 
-      <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose={T.unlockPurpose} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
+      <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose={unlockPurpose} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
     </div>
   );
 }
@@ -303,14 +369,19 @@ function Review({
   quote,
   side,
   coins,
+  readiness,
   onConfirm,
   onBack,
+  deviceProblem, fromNode, onCheckFunds, unlocking,
 }: {
   quote: Extract<Quote, { kind: "ok" }>;
   side: Side;
   coins: Coins;
+  readiness: OrderReadinessView;
   onConfirm: () => void;
   onBack: () => void;
+  deviceProblem: DeviceProblem | null; fromNode: boolean; onCheckFunds: () => void;
+  unlocking: boolean;
 }) {
   const r = reviewLines(quote, side, coins);
   return (
@@ -321,14 +392,16 @@ function Review({
         <Row label={T.youGet} value={r.get} strong />
         {r.fee && <Row label={T.fee} value={r.fee} />}
       </dl>
-      <Button full size="lg" variant={side === "buy" ? "success" : "danger"} onClick={onConfirm} autoFocus>
+      <OrderReadinessStatus readiness={readiness} />
+      <DeviceTradeHelp issue={deviceProblem} fromNode={fromNode} onCheckFunds={onCheckFunds} />
+      <Button full size="lg" variant={side === "buy" ? "success" : "danger"} onClick={onConfirm} disabled={unlocking || !readiness.ready || !!deviceProblem} autoFocus>
         {actionLabel(quote, side, coins)}
       </Button>
       <p className="text-xs text-muted text-center">
         {r.cap ? `${r.cap} ` : ""}
         {T.guardLine(String(GUARD_BPS / 100))}
       </p>
-      <button type="button" className="text-sm text-muted hover:text-text" onClick={onBack}>
+      <button type="button" className="text-sm text-muted hover:text-text disabled:opacity-50" onClick={onBack} disabled={unlocking}>
         {T.back}
       </button>
     </div>
@@ -351,13 +424,14 @@ function Result({
   onDone,
   onAgain,
 }: {
-  result: FillSummary | { error: Failure };
+  result: SimpleOrderResult | { error: Failure };
   side: Side;
   coins: Coins;
   onDone: () => void;
   onAgain: () => void;
 }) {
   const v = resultView(result, side, coins);
+  const deviceProblem = "error" in result ? deviceFailureProblem(result.error) : null;
   return (
     <div className="flex flex-col gap-4 items-center text-center py-2" role="status" aria-live="polite">
       <div
@@ -371,10 +445,16 @@ function Result({
       </div>
       <p className="text-lg font-bold">{v.headline}</p>
       {v.detail && <p className="text-sm text-muted">{v.detail}</p>}
+      <DeviceTradeHelp issue={deviceProblem} fromNode showMessage={false} />
+      {!("error" in result) && result.balanceTarget && <ResultBalances target={result.balanceTarget} />}
       <Button full size="lg" onClick={onDone} autoFocus>
         {T.done}
       </Button>
-      {v.tone !== "good" && (
+      {uncertainResult(result) ? (
+        <Link to={`${WALLET.activity}?tab=orders&check=trade`} className="text-sm text-accent-2 underline">
+          {T.viewHistory}
+        </Link>
+      ) : v.tone !== "good" && (!deviceProblem || canEditDeviceFailure(deviceProblem)) && (
         <button type="button" className="text-sm text-muted hover:text-text" onClick={onAgain}>
           {T.tryAgain}
         </button>

@@ -24,6 +24,7 @@ import {
   type OrderInput,
   type OrderTypeInput,
   type RegisterInput,
+  type ScopeInput,
   type Side,
   type Tif,
   type WithdrawInput,
@@ -62,8 +63,14 @@ export type BulkCancelBody = {
 };
 export type WithdrawBody = { main: string; asset: string; amount: string; nonce: number; signature: string };
 export type SessionBody = { proxy: string; challenge: string; signature: string };
-// Ruling 77: what POST /v1/sponsor/register takes; the scope is null, an unscoped key.
-export type RegisterBody = { main: string; proxy: string; scope: null; expires_at: number; signature: string };
+// Ruling 77: what POST /v1/sponsor/register takes; a null scope is an unscoped key.
+export type ScopeBody = {
+  markets: string[];
+  max_order_notional: string | null;
+  daily_notional: string | null;
+  expires_at: number | null;
+};
+export type RegisterBody = { main: string; proxy: string; scope: ScopeBody | null; expires_at: number; signature: string };
 
 const invalid = (message: string): never => {
   throw new VenueError({ kind: "invalid", message });
@@ -179,6 +186,17 @@ export const signSession = async (
   return { proxy: ss58(proxy.address), challenge, signature };
 };
 
+const limit = (n: bigint | string | null | undefined, field: string): string | null =>
+  n === null || n === undefined ? null : amount(n, field).toString();
+
+// The contract's JSON form of the scope encodeRegistration signs: amounts as decimal strings.
+const scopeBody = (s: ScopeInput): ScopeBody => ({
+  markets: [...s.markets],
+  max_order_notional: limit(s.max_order_notional, "max_order_notional"),
+  daily_notional: limit(s.daily_notional, "daily_notional"),
+  expires_at: s.expires_at ?? null,
+});
+
 // Pallet spec §18.14 ruling 77: main authorises the sponsor, from its wallet (walletKey); the pallet
 // checks the signature, bare or wrapped, when the sponsor submits register_sponsored.
 export const signRegistration = async (
@@ -187,6 +205,7 @@ export const signRegistration = async (
   r: RegisterInput
 ): Promise<RegisterBody> => {
   const payload = encodeRegistration(r);
+  const scope = r.scope ? scopeBody(r.scope) : null;
   const signature = await sign(main, r.main, "main account", DOMAIN.register, binding, payload);
-  return { main: ss58(r.main), proxy: ss58(r.proxy), scope: null, expires_at: r.expires_at, signature };
+  return { main: ss58(r.main), proxy: ss58(r.proxy), scope, expires_at: r.expires_at, signature };
 };

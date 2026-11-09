@@ -8,7 +8,7 @@ import type { SubmittableExtrinsic } from "@polkadot/api/types";
 import type { Codec } from "@polkadot/types/types";
 import { base58Decode, checkAddressChecksum, decodeAddress, encodeAddress } from "@polkadot/util-crypto";
 
-import { ASSET } from "@/venue/codec";
+import { ASSET, MARKET, type ScopeInput } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
 
 import type { Asset } from "../types";
@@ -39,14 +39,14 @@ export type ChainReader = {
   proxiesOf: (main: string) => Promise<string[]>;
   registered: (main: string) => Promise<boolean>;
   allowlist: () => Promise<Listed[]>;
-  holdings: (main: string, assets: Asset[]) => Promise<Map<string, number>>;
+  holdings: (main: string, assets: Asset[]) => Promise<Map<string, string>>;
   depositLog: (main: string, assets: string[]) => Promise<LoggedDeposit[]>;
   claimRecord: (leaf: { snapshotId: number; index: number; asset: string }) => Promise<ClaimRecord>;
 };
 // The calls the funding wallet signs; the hooks sign and send them.
 export type ChainCalls = {
   register: () => Promise<Extrinsic>;
-  addProxy: (proxy: string) => Promise<Extrinsic>;
+  addProxy: (proxy: string, scope?: ScopeInput) => Promise<Extrinsic>;
   batch: (calls: Extrinsic[]) => Promise<Extrinsic | null>;
   removeProxy: (proxy: string) => Promise<Extrinsic>;
   deposit: (asset: string, units: bigint) => Promise<Extrinsic>;
@@ -72,6 +72,17 @@ export const assetArg = (asset: string): { Native: null } | { Local: string } =>
   if (!ASSET.test(asset)) throw new VenueError({ kind: "invalid", message: `${asset} is not an asset` });
   return asset === "native" ? { Native: null } : { Local: asset.slice("local:".length) };
 };
+
+export const scopeArgument = (scope: ScopeInput) => ({
+  markets: scope.markets.map((id) => {
+    if (!MARKET.test(id)) throw new VenueError({ kind: "invalid", message: "A market in this device's limits is not valid." });
+    const [base, quote] = id.split("_");
+    return [assetArg(base), assetArg(quote)];
+  }),
+  maxOrderNotional: scope.max_order_notional?.toString() ?? null,
+  dailyNotional: scope.daily_notional?.toString() ?? null,
+  expiresAt: scope.expires_at ?? null,
+});
 // The pallet's `AssetId` back as api.md §2 text.
 const assetText = (codec: Codec): string => {
   const e = codec as unknown as { type: string; value: Codec };
@@ -111,9 +122,14 @@ export const batches = (api: ApiPromise | undefined): boolean => typeof api?.tx.
 
 // pallet_balances' ExistentialDeposit, what an account must keep to stay open, in whole native
 // tokens; null until the connection has the chain's metadata.
+export const existentialDepositText = (api: ApiPromise | undefined, decimals: number): string | null => {
+  const units = api?.consts.balances?.existentialDeposit?.toString();
+  return units && /^\d+$/.test(units) && Number.isSafeInteger(decimals) && decimals >= 0 && decimals <= 38
+    ? unitsText(units, decimals) : null;
+};
 export const existentialDeposit = (api: ApiPromise | undefined, decimals: number): number | null => {
-  const units = api?.consts.balances?.existentialDeposit;
-  return units ? Number(unitsText(units.toString(), decimals)) : null;
+  const text = existentialDepositText(api, decimals);
+  return text === null ? null : Number(text);
 };
 
 type Storage = ((...keys: unknown[]) => Promise<Codec>) & {
@@ -171,7 +187,7 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
     holdings: (main, assets) =>
       timed(
         ready().then(async (api) => {
-          const held = new Map<string, number>();
+          const held = new Map<string, string>();
           for (const asset of assets) {
             let units: bigint;
             if (asset.id === "native") {
@@ -183,7 +199,7 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
               const account = await api.query.assets.account(BigInt(asset.id.slice("local:".length)), main);
               units = account.isSome ? account.unwrap().balance.toBigInt() : 0n;
             }
-            held.set(asset.id, Number(unitsText(units, asset.decimal)));
+            held.set(asset.id, unitsText(units, asset.decimal));
           }
           return held;
         }),
@@ -235,8 +251,8 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
 
   const calls: ChainCalls = {
     register: () => call("register"),
-    // An unscoped key: the venue's widest scope (pallet spec §18.11).
-    addProxy: (proxy) => call("addProxy", proxy, null),
+    // Legacy callers may omit scope. Device setup always supplies reviewed limits.
+    addProxy: (proxy, scope) => call("addProxy", proxy, scope ? scopeArgument(scope) : null),
     // One extrinsic for the calls where the runtime batches them, else null: each is then sent alone.
     batch: (list) =>
       timed(
