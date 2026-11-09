@@ -13,7 +13,7 @@ place each (`REBRANDING.md`). Where this document says "Polkadex Orderbook" or
 ## 1. The three objectives
 
 **O1. No central database for trade history.** Trades are settled and recorded
-on the Polkadex chain (decision D1 says how literally). Anything the app shows about the past (trades, orders,
+on the Polkadex chain (decision D1). Anything the app shows about the past (trades, orders,
 deposits, withdrawals) is read from the chain through an indexer, which is a
 cache that anyone can rebuild from the chain, never a source of truth we must
 keep alive. The browser keeps its own copy of what it has already read. No
@@ -230,11 +230,11 @@ the difference is structural say what replaces it.
 
 | # | Decision | Recommendation |
 |---|---|---|
-| D1 | How trades reach the chain | Two ways, both with no central database (`ARCHITECTURE.md` section 3). **B first:** the indexer reads the venue's public order log, which every snapshot already commits on chain by hash; no protocol change, so it can ship now. **A if you want trade records inside blocks:** the venue also posts each snapshot's fills as chunked call data with their own signed root; this is a protocol change for the venue team and costs block space. Recommendation: B now, ask the venue team to size A. |
+| D1 | How trades reach the chain | **Decided 2026-10-29.** Each snapshot publishes its trades and order outcomes in the public archive, and the validators sign a fingerprint of that file with the snapshot, as they do the balances. The indexer reads the file and checks it against the chain; no replay. Trades inside blocks were rejected: a full block every 12 seconds at the target rate. `ARCHITECTURE.md` section 3 |
 | D2 | Words for deposit and withdraw | "Add funds" and "Send to wallet" (set in the copy deck, easy to change) |
 | D3 | Bottom tabs on mobile | Home, Markets, Trade, Funds, with History inside Funds |
 | D4 | Default price guard for Simple | 1%, changeable in Advanced settings |
 | D5 | Card on-ramp | Not in scope until a partner is chosen |
 | D6 | Fiat value display | Show "about $" values from the datafeed's reference prices, labelled as estimates |
 | D7 | Limits on each device's trading key | Keep them (the venue answered how they work): each device trades only USDT markets, up to 1,000 USDT an order and 5,000 USDT a rolling day, for 90 days, renewed with the next deposit. A stolen device can trade within those limits but can never send funds out. `UX.md` section 3.6 |
-| D8 | Who pays first-time setup | The treasury, through sponsored registration with rate limits against farming (the venue's answer A2). Fallback: the user pays in one confirmation, which needs some PDEX in the wallet. `UX.md` section 3.1 |
+| D8 | Who pays first-time setup | The treasury, through sponsored registration (the venue's answer A2). Gate: a minimum balance in the wallet, set by governance; the sponsor endpoint has a per-IP limit and a daily cap and holds only a small float, so the worst case of farming pauses free sign-up. Fallback: the user pays in one confirmation, which needs some PDEX in the wallet. `UX.md` section 3.1 |

@@ -46,8 +46,11 @@ closing a criterion. Implementation and launch qualification are separate.
 | Exact wallet remainder preview before moving into trading, separate fee-coin cost and wallet-read failure state | implemented in increment 22; live wallet and narrow-screen qualification remain |
 | Local-coin Max preserves the asset minimum and respects asset/account status; failed reads block the move; recheck before signing | implemented in increment 23 for the reviewed runtime; live wallet, independent-node and narrow-screen qualification remain |
 | Funding follow-ups: durable withdrawal requests and claim tracker with verified request-to-ID mapping; evidence for never-included transactions; independently verified trading-credit evidence; setup and bridge amount handoff; requalify limits when runtime balance hooks change | next |
-| Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), trades once decision D1's shape is agreed | next |
+| Indexer client and browser cache (`src/lib/indexer`): transfers first (their events exist now), then trades and past orders from each snapshot's signed trades file once the venue PR fixes its format | next |
 | Demo mode: a mock venue that behaves and fails like the real one, needed before the usability test in `UX.md` section 8 | next |
+| Venue CI fix: Node 22 for `@hyperbridge/sdk` 2.5.0; tests read `.env.example` for the `VENUE_*` settings | merged into main in PR #1 on 2026-11-06 |
+| Named refusal codes through `failureOf` and Simple's `plainReason`, with compatibility for older gateway responses | implemented on this branch; runtime qualification remains |
+| When the venue PR with the fills file lands: the indexer contract's file name, format and root field (`INDEXER.md`) | waiting on the venue PR |
 
 ## Phase B: everyday use
 
@@ -79,13 +82,13 @@ build, performance budgets, closed beta.
 
 | # | Ask | Why | Status |
 |---|---|---|---|
-| V1 | Decision D1: fix the order log segment format and archive layout so an indexer can verify and read fills (option B); and size option A, fills as chunked call data with their own signed root (`ARCHITECTURE.md` 3.2, 3.3) | O1: trade history with no central database. On the critical path, so it goes first | sent 2026-10-29 |
+| V1 | Each snapshot publishes its fills and order outcomes next to `ledger.scale`, with a root in the summary the validators sign (decision D1, `ARCHITECTURE.md` 3.2) | O1: trade history with no central database | agreed 2026-10-29 with the venue team's details; in their next PR |
 | V2 | Send API PRs to `Mitrio-Exchange/polkadex-orderbook-fe` | The new repo replaces `mitrio-exchange-fe` | sent 2026-10-29 |
-| V3 | Sponsored setup: how farming is stopped when registration must come before the first deposit, and whether the sponsor can add the device key with limits (open question Q1) | The pallet refuses a deposit from an unregistered account | sent 2026-10-29 |
+| V3 | Sponsored setup: how farming is stopped, and the device key's limits | The pallet refuses a deposit from an unregistered account | answered 2026-10-29: a governance-set minimum wallet balance, a per-IP limit, a daily cap and a small float; reviewed setup now passes the signed scope; deployed sponsor qualification remains |
 | V4 | Stop-limit orders (and later OCO) | Advanced parity with Binance | later |
 | V5 | A quote-sized market buy ("spend X") | Lets Simple drop its IOC workaround (old ask A6) | later |
 | V6 | Average fill price and fee per order on `GET /v1/orders`, and history beyond 500 | History detail until the indexer has everything (old ask A8) | later |
-| V7 | In `src/venue/errors.ts`, keep the core's reject reason name on the error (for example `reason: "InsufficientFunds"`) beside the sentence | The app words failures itself and today has to match the English sentence | sent 2026-10-29 |
+| V7 | In `src/venue/errors.ts`, keep the core's reject reason name on the error (for example `reason: "InsufficientFunds"`) beside the sentence | The app words failures itself using stable reason names | agreed 2026-10-29 and implemented on this branch: `rejection()` keeps `reason`, and named gateway 4xx replies preserve it |
 | V8 | Expose a recoverable mapping from signed withdrawal request identity to assigned `withdrawal_id`, in replies and a read path | The signed request nonce and leaf counter differ. Stream IDs alone cannot reconcile a lost reply; verified public-log derivation is an alternative. See increment 22 | proposed, not sent |
 
 Already answered on 27 October (A1, A2, A3, A4, A10, A11, A16, A17, A18, A19):
@@ -95,8 +98,9 @@ see `UX.md` and `src/venue/README.md`.
 
 | # | Question | Owner |
 |---|---|---|
-| Q1 | Sponsored setup "only after the first deposit lands": the pallet refuses deposits from unregistered accounts, so what stops farming if the sponsor registers first? Rate limits, a deposit within N blocks, or something else? | Vivek |
-| Q2 | Which runtime and block the venue pallet arrives at on mainnet, so the mainnet indexer knows its start block | Vivek |
+| Q1 | Sponsored setup and farming | answered 2026-10-29 (V3) |
+| Q2 | Which runtime and block the venue pallet arrives at on mainnet | not fixed: earliest the release after 393, staged on the testnet first; Vivek posts the block when it enacts. Start at the first block whose metadata has the pallet |
 | Q3 | The testnet indexer host and URL | Ajeesh |
 | Q4 | The datafeed host and URL (`orderbook-addons/crypto-data-gateway-be`) | Ajeesh |
-| Q5 | `min_notional`: the app reads it as quote coin units compared with price x quantity in base coin. Confirm with one order at exactly the minimum on the testnet | us, on the testnet |
+| Q5 | `min_notional` | answered 2026-10-29: quote smallest units against price per lot x lots, the order's quote value. That is what `simpleQuote.ts` compares (quantity x guard price, in the quote coin) |
+| Q6 | Wallet addresses for the testnet tokens | Ajeesh, to Vivek |

@@ -346,7 +346,7 @@ journey; [FEATURE-COMPLETION.md](FEATURE-COMPLETION.md) tracks its gaps.
 | 1 | Home: prices and the Buy card. No wallet needed to look. | Gateway markets and ticker |
 | 2 | Types an amount, taps **Buy PDEX**. A sheet: "Connect your wallet to buy." It lists only the wallets installed in this browser. None found: "You need a wallet app first." with two recommended wallets, a short how-to, and "I have one now". On a phone: WalletConnect, or the wallet app's own browser. | Wallet discovery |
 | 3 | Picks the wallet and the account. | Reads the account on chain: not set up yet |
-| 4 | "Add funds to start": amount filled in with what the buy needs. One quiet line, only when setup is sponsored: "First time only: we set up your account. You do not pay for this." **Confirm in wallet**. | The pallet refuses a deposit from an account that is not registered, and registration holds a PDEX amount. So setup comes first, one of two ways (decision D8): **sponsored** (`registerWithSponsor`: the wallet signs a message, no fee; the venue registers the account and adds this device's key, rate-limited against farming; venue answer A2 and open question Q1), then the deposit; or **paid by the user**: one confirmation of `batchAll([register, add device, deposit])` (on the Polkadex runtime), which needs some PDEX in the wallet. If the wallet has no PDEX and setup is not sponsored, the screen says so and offers "Add from another network". |
+| 4 | "Add funds to start": amount filled in with what the buy needs. One quiet line, only when setup is sponsored: "First time only: we set up your account. You do not pay for this." **Confirm in wallet**. Below the minimum: show the required coin and exact wallet amount from the chain, with "Add from another network". | The pallet refuses a deposit from an account that is not registered, and registration holds a PDEX amount. So setup comes first, one of two ways (decision D8): **sponsored** (`registerWithSponsor`: the wallet signs a message, no fee; the venue registers the account and adds this device's key with its limits, which the user signs), then the deposit; or **paid by the user**: one confirmation of `batchAll([register, add device, deposit])` (on the Polkadex runtime), which needs some PDEX in the wallet. The sponsored gate (venue answer of 29 October) is a minimum balance in the wallet, set by governance (5 VQ or 10 native on the testnet), checked once; bridged funds stay in the wallet until the account is registered, so no deposit comes first. The sponsor endpoint has a per-IP limit and a daily cap; when they are reached, say "Free sign-up is paused for now. Try again later." and offer paid setup with a new review of its costs. Never switch to paid setup without explicit confirmation. |
 | 5 | "Adding 100 USDT. About 20 seconds." | Waits for the chain, opens a session for this device |
 | 6 | The buy continues by itself at step 2 of 2.2. | |
 
@@ -575,6 +575,8 @@ was set. Current runtime constants and local order history cannot establish it.
 Both sponsored registration and direct `addProxy` now receive the reviewed
 scope. Never create an unrestricted key and promise to limit it later. The
 API still permits null scopes for legacy callers; the reviewed setup does not.
+Sponsored registration includes that scope in the registration message the
+wallet signs, as agreed with the venue team on 29 October.
 
 Offer sponsorship only when configured and the wallet meets at least one
 on-chain sponsor minimum. Sponsorship is optional. Direct wallet setup shows

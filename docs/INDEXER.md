@@ -18,6 +18,11 @@ handlers for the venue settlement pallet, and the venue pallet is not on
 mainnet yet (open question Q2). The testnet indexer is the first one that
 matters.
 
+**Start block.** The venue pallet's arrival on mainnet is not fixed yet: the
+earliest is the release after spec 393, staged on the testnet first, and the
+venue team posts the block when it enacts. Start the mainnet indexer at the
+first block whose metadata has the pallet (open question Q2).
+
 From the venue settlement pallet (`VENUE_PALLET`, `VenueSettlement` on the
 testnet). The September specification is the only written list here and the
 pallet has grown since (disputes, revoked snapshots, device limits, deposits on
@@ -34,11 +39,20 @@ handler author works from the current pallet's event list, not this table:
 | snapshot accepted, governance snapshot accepted, snapshot revoked | `VenueSnapshot` |
 | dispute opened, resolved | `VenueDispute` |
 | halted, resumed | `VenueStatus` |
-| fills (decision D1: option B from the archive, or option A call data) | `VenueTrade` |
+| each accepted snapshot's trades and order outcomes file, from the archive, checked against the fingerprint the validators signed (`ARCHITECTURE.md` 3.2) | `VenueTrade`, `VenueOrder` |
 
 A snapshot event does not carry the summary's fields: the handler reads
-`Snapshots(id)` (or the call's arguments) for `last_block` and
-`order_log_hash`.
+`Snapshots(id)` (or the call's arguments) for `last_block`, `order_log_hash`
+and the fills root.
+
+**The fills file.** For each accepted snapshot the handler fetches its fills
+and order outcomes file from the archive, next to that snapshot's
+`ledger.scale` (`VenueEndpoints.archive_url`, or an IPFS mirror), computes its
+root, and refuses it unless the root equals the one in the snapshot summary the
+validators signed. A file that does not match is never indexed; the snapshot is
+retried from another mirror. A revoked snapshot's rows are marked, not
+deleted. The file's name, format and the fingerprint field come with the venue
+team's next PR; this section and the entities below follow them.
 
 Only finalised blocks: `unfinalizedBlocks: false` in the project, so a reorg
 never shows a deposit that did not happen.
@@ -76,6 +90,21 @@ type VenueTrade @entity {
   taker: String! @index
   takerOrder: BigInt!
   takerFee: String!          # in the asset the taker received
+}
+
+type VenueOrder @entity {
+  id: ID!                    # the order's id: the seq of the entry that accepted it
+  snapshotId: BigInt! @index # the snapshot whose file reported this outcome
+  account: String! @index    # hex public key of the main account
+  market: String! @index
+  side: String!              # "buy" | "sell"
+  type: String!              # "limit" | "market"
+  price: String              # raw, limit orders only
+  lots: String!
+  filledLots: String!
+  outcome: String!           # "resting" | "filled" | "cancelled" | "closed", as the venue names them
+  reason: String             # why it closed, when it did
+  tsMs: BigInt! @index       # when the outcome happened (the order log's time)
 }
 
 type VenueDeposit @entity {
@@ -146,6 +175,10 @@ query MyTrades($account: String!, $after: Cursor, $first: Int!) {
   }
 }
 ```
+
+**My past orders:** `venueOrders` filtered by `account`, ordered by
+`[TS_MS_ASC, ID_ASC]`, with the same cursor paging. An order can appear in more
+than one snapshot's file as it changes; the newest row wins.
 
 **My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
 ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.
