@@ -8,6 +8,7 @@ import type { SubmittableExtrinsic } from "@polkadot/api/types";
 import type { Codec } from "@polkadot/types/types";
 import { base58Decode, checkAddressChecksum, decodeAddress, encodeAddress } from "@polkadot/util-crypto";
 
+import { disputeThrough } from "@/venue/claims";
 import { ASSET, MARKET, type ScopeInput } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
 
@@ -21,7 +22,8 @@ export type Listed = { asset: string; cap: bigint; enabled: boolean };
 // One deposit the pallet still logs, since the last snapshot, by its ingress nonce (pallet spec §18.5).
 export type LoggedDeposit = { asset: string; ingressNonce: bigint; amount: bigint };
 // What the chain says about one leaf (pallet `verify_claim`): its snapshot's status and slow lane,
-// whether claims are closed, whether the leaf was paid, and the fast lane's room now.
+// whether claims are closed, whether the leaf was paid, and the fast lane's room now; and whether a
+// dispute holds the slow lane (venue ruling 82, `disputeThrough`), none when left out.
 export type ClaimRecord = {
   status: "accepted" | "disputed" | "revoked" | null;
   publicDispute: boolean;
@@ -30,6 +32,7 @@ export type ClaimRecord = {
   claimed: boolean;
   fastLaneRoom: bigint;
   now: bigint;
+  disputePending?: boolean;
 };
 
 // The reads this module makes, so a test can stand in for a node.
@@ -134,11 +137,12 @@ export const existentialDeposit = (api: ApiPromise | undefined, decimals: number
 
 type Storage = ((...keys: unknown[]) => Promise<Codec>) & {
   entries: () => Promise<[{ args: Codec[] }, Codec][]>;
+  keys: () => Promise<{ args: Codec[] }[]>;
 };
 
 export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainReader; calls: ChainCalls } => {
   const ready = () => chainConnection(rpcUrl).isReady;
-  const named = (api: ApiPromise, kind: "query" | "tx", name: string) => {
+  const named = (api: ApiPromise, kind: "query" | "tx" | "consts", name: string) => {
     const found = (api[kind] as unknown as Record<string, Record<string, unknown>>)[palletKey(pallet)]?.[name];
     if (!found) throw new VenueError({ kind: "config", message: `the chain has no ${pallet}.${name}: check VENUE_PALLET` });
     return found;
@@ -229,7 +233,10 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
           entry("fastLaneBps").then((q) => q()),
           entry("pool").then((q) => q(assetArg(asset))),
           ready().then((api) => api.query.system.number()),
-        ]).then(([record, dispute, claimed, paid, bps, pool, number]) => {
+          entry("disputes").then((q) => q.keys()),
+          entry("snapshotNonce").then((q) => q()),
+          ready().then((api) => named(api, "consts", "maxRevokeSpan")),
+        ]).then(([record, dispute, claimed, paid, bps, pool, number, disputed, nonce, span]) => {
           const status = typeof record?.status === "string" ? record.status.toLowerCase() : null;
           const by = dispute?.by;
           // pallet `fast_lane_cap`: FastLaneBps of the pool as it stands now, less what the lane paid.
@@ -243,6 +250,11 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
             claimed: !(claimed as unknown as { isNone: boolean }).isNone,
             fastLaneRoom: room > 0n ? room : 0n,
             now: BigInt(number.toString()),
+            disputePending: disputeThrough(snapshotId, {
+              disputed: disputed.map((key) => Number(key.args[0].toString())),
+              snapshotNonce: Number(nonce.toString()),
+              maxRevokeSpan: Number(String(span)),
+            }),
           };
         }),
         `for snapshot ${snapshotId}`

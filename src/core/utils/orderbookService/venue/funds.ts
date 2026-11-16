@@ -21,7 +21,10 @@ export const laneStatus = (amount: bigint, r: ClaimRecord): TransactionStatus =>
   if (r.claimsClosed) return "RETURNED: credited back to your trading balance";
   if (amount <= r.fastLaneRoom) return "READY: fast lane, paid at once";
   if (r.status === "disputed") return "DISPUTED: the fast lane has no room and the slow lane waits for the dispute";
-  if (r.slowLaneOpensAt !== null && r.now >= r.slowLaneOpensAt) return "READY: slow lane";
+  if (r.slowLaneOpensAt !== null && r.now >= r.slowLaneOpensAt) {
+    // Venue ruling 82: a dispute that could still revoke this snapshot holds the slow lane.
+    return r.disputePending ? "DISPUTED: the slow lane waits for a dispute on an earlier snapshot" : "READY: slow lane";
+  }
   return r.slowLaneOpensAt === null
     ? "WAITING: for the slow lane"
     : `WAITING: slow lane opens at block ${r.slowLaneOpensAt} (now ${r.now})`;

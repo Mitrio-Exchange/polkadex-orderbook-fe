@@ -14,6 +14,9 @@ const chain = {
   held: new Map<string, bigint>(),
   snapshot: { status: "Accepted", slowLaneOpensAt: 1240, claimsClosed: false } as Record<string, unknown> | null,
   dispute: null as Record<string, unknown> | null,
+  // Venue ruling 82: the snapshots with an open dispute, and the last accepted one.
+  disputed: [] as number[],
+  nonce: 2,
   claimed: false,
   hang: false,
 };
@@ -63,13 +66,18 @@ const api = {
         answer(JSON.stringify(asset) === JSON.stringify({ Local: "7" }) ? [[text(5), text(2_000_000)], [text(9), text(1)]] : [])
       ),
       snapshots: vi.fn((_id: number) => json(chain.snapshot)),
-      disputes: vi.fn((_id: number) => json(chain.dispute)),
+      disputes: Object.assign(
+        vi.fn((_id: number) => json(chain.dispute)),
+        { keys: vi.fn(() => answer(chain.disputed.map((id) => ({ args: [text(id)] })))) }
+      ),
+      snapshotNonce: vi.fn(() => answer(text(chain.nonce))),
       claimedIndex: vi.fn((_id: number, _index: number) => answer({ isNone: !chain.claimed })),
       fastLanePaid: vi.fn((_id: number, _asset: unknown) => answer(text(100))),
       fastLaneBps: vi.fn(() => answer(text(1000))),
       pool: vi.fn((_asset: unknown) => answer(text(5000))),
     },
   },
+  consts: { venueSettlement: { maxRevokeSpan: text(16) } },
   tx: {
     venueSettlement: {
       register: tx("register"),
@@ -110,6 +118,8 @@ beforeEach(() => {
     held: new Map(),
     snapshot: { status: "Accepted", slowLaneOpensAt: 1240, claimsClosed: false },
     dispute: null,
+    disputed: [],
+    nonce: 2,
     claimed: false,
     hang: false,
   });
@@ -193,6 +203,7 @@ describe("the reads", () => {
       claimed: false,
       fastLaneRoom: 400n,
       now: 1100n,
+      disputePending: false,
     });
     expect(api.query.venueSettlement.claimedIndex).toHaveBeenCalledWith(2, 0);
     chain.snapshot = { status: "Disputed", slowLaneOpensAt: 1240, claimsClosed: true };
@@ -206,6 +217,14 @@ describe("the reads", () => {
     });
     chain.snapshot = null;
     expect((await r.claimRecord({ snapshotId: 3, index: 0, asset: "native" })).status).toBeNull();
+  });
+
+  it("sees a dispute on an earlier snapshot holding the slow lane, and none on a later one (venue ruling 82)", async () => {
+    const { reader: r } = reader();
+    chain.disputed = [1];
+    expect((await r.claimRecord({ snapshotId: 2, index: 0, asset: "native" })).disputePending).toBe(true);
+    chain.disputed = [3];
+    expect((await r.claimRecord({ snapshotId: 2, index: 0, asset: "native" })).disputePending).toBe(false);
   });
 
   it("names the setting when the chain has no such pallet", async () => {

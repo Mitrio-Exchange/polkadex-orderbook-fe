@@ -5,7 +5,8 @@
 
 // What the chain says about one leaf, the reads of the pallet's verify_claim (chain.ts): its
 // snapshot's status and slow lane, whether claims closed, whether the leaf was paid, and the fast
-// lane's room now. status is null while the chain holds no record of the snapshot.
+// lane's room now. status is null while the chain holds no record of the snapshot. disputePending
+// is ruling 82's hold on the slow lane (disputeThrough); left out, as by a mock, there is none.
 export type ClaimRecord = {
   status: "accepted" | "disputed" | "revoked" | null;
   publicDispute: boolean;
@@ -14,6 +15,18 @@ export type ClaimRecord = {
   claimed: boolean;
   fastLaneRoom: bigint;
   now: bigint;
+  disputePending?: boolean;
+};
+
+// Pallet spec §18.14 ruling 82, ensure_no_dispute_through: a dispute open on the snapshot, or on an
+// earlier record that upheld could revoke it too (one within twice MaxRevokeSpan of the last
+// accepted snapshot, SnapshotNonce), holds its slow lane; a dispute on a later record does not.
+export const disputeThrough = (
+  snapshotId: number,
+  chain: { disputed: number[]; snapshotNonce: number; maxRevokeSpan: number }
+): boolean => {
+  const lowest = Math.max(1, chain.snapshotNonce + 1 - 2 * chain.maxRevokeSpan);
+  return chain.disputed.some((id) => id >= lowest && id <= snapshotId);
 };
 
 // claimed   paid to the leaf's account, by the verifiers or by hand
@@ -23,8 +36,10 @@ export type ClaimRecord = {
 // returned  claims closed, so the venue credited it back to the trading balance
 // claiming  a lane is open and the verifiers claim it within a few blocks: "claiming automatically"
 // waiting   over the fast lane's room until the slow lane opens at opensAt; the verifiers claim it then
+// held      the slow lane is open, but a dispute on an earlier snapshot could still revoke this one
+//           (DisputePending): the verifiers claim it once governance rejects the dispute
 export type ClaimState =
-  | { state: "claimed" | "revoked" | "pending" | "returned" }
+  | { state: "claimed" | "revoked" | "pending" | "returned" | "held" }
   | { state: "disputed"; bySigner: boolean }
   | { state: "claiming"; lane: "fast" | "slow" }
   | { state: "waiting"; opensAt: bigint | null; now: bigint };
@@ -38,7 +53,9 @@ export const claimState = (amount: bigint, r: ClaimRecord): ClaimState => {
   if (r.claimsClosed) return { state: "returned" };
   if (amount <= r.fastLaneRoom) return { state: "claiming", lane: "fast" };
   if (r.status === "disputed") return { state: "disputed", bySigner: false };
-  if (r.slowLaneOpensAt !== null && r.now >= r.slowLaneOpensAt) return { state: "claiming", lane: "slow" };
+  if (r.slowLaneOpensAt !== null && r.now >= r.slowLaneOpensAt) {
+    return r.disputePending === true ? { state: "held" } : { state: "claiming", lane: "slow" };
+  }
   return { state: "waiting", opensAt: r.slowLaneOpensAt, now: r.now };
 };
 
