@@ -63,7 +63,9 @@ export type NavItem = {
 */
 export const NAV_ITEMS: NavItem[] = [
   { to: TRADE.markets, label: TERMS.markets },
-  { to: TRADE.trading(defaultConfig.landingPageMarket), label: TERMS.trade },
+  // A getter: this array is built when the module loads, before main.tsx has set the runtime
+  // config, so a value read here was always the default pair, not the configured LANDING_PAGE.
+  { get to() { return TRADE.trading(defaultConfig.landingPageMarket); }, label: TERMS.trade },
   { to: WALLET.root, label: TERMS.funds },
   { to: "/swap", label: BUY_COINS.title, mobileOnly: true },
   /*

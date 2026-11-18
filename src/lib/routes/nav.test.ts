@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { resetRuntimeConfig, setRuntimeConfig } from "@orderbook/core/config";
 
 import { NAV_ITEMS, desktopNav, mobileNav, visible, type NavItem } from "./nav";
 import { LEGACY_ROUTES, TRADE } from "./wallet";
@@ -7,6 +8,12 @@ import { TERMS } from "@/copy/terms";
 import { WALLET } from "./wallet";
 
 describe("navigation", () => {
+  afterEach(() => resetRuntimeConfig());
+  it("sends Trade to the configured landing pair, set after this module loaded", () => {
+    setRuntimeConfig({ LANDING_PAGE: "UnitVQ" });
+    expect(desktopNav().find((item) => item.label === TERMS.trade)?.to).toBe(TRADE.trading("UnitVQ"));
+  });
+
   it("names the destinations as docs/UX.md section 1 does", () => {
     // Review 2026-11-18, 2.2 stuck point 11: the bar said Wallet and Activity.
     expect(desktopNav().slice(0, 3).map((i) => i.label)).toEqual([TERMS.markets, TERMS.trade, TERMS.funds]);
