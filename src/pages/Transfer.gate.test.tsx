@@ -24,6 +24,8 @@ const withdrawMutate = vi.fn();
 
 let addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
 let keys: { address: string }[] = [{ address: "5Trade" }];
+// The funding wallet's account, as the extension shares it; absent while the wallet reconnects.
+let fundingWallet: { address: string } | undefined = { address: "5Main" };
 let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
 
 vi.mock("@orderbook/core/hooks", () => ({
@@ -73,7 +75,7 @@ vi.mock("@orderbook/core/providers/user/profile", () => ({
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({
   useConnectWalletProvider: () => ({
     localTradingAccounts: keys,
-    selectedWallet: { address: "5Main" },
+    selectedWallet: fundingWallet,
   }),
 }));
 
@@ -93,6 +95,7 @@ beforeEach(() => {
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
   keys = [{ address: "5Trade" }];
+  fundingWallet = { address: "5Main" };
   pair = { isLocked: true, unlock: vi.fn(() => { throw new Error("locked"); }) };
 });
 
@@ -128,6 +131,17 @@ describe("transfer", () => {
 
     expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ asset: "native", amount: "1" }));
     expect(screen.queryByLabelText(/password/i)).toBeNull();
+  });
+
+  it("offers no withdrawal until the funding wallet that signs it is there", async () => {
+    // Just after a load the wallet is still reconnecting; a press then failed with "No signer
+    // found" and "This transfer was not sent". The button now waits for the wallet.
+    fundingWallet = undefined;
+    render("/wallet/transfer?direction=to-funding");
+    await typeAmount("1");
+    expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+    expect(screen.getByText(M.walletFirst)).toBeInTheDocument();
+    expect(withdrawMutate).not.toHaveBeenCalled();
   });
 
   it("says both directions stay on the settlement chain", async () => {

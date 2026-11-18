@@ -169,10 +169,11 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
     hasTradingAccount,
   });
 
-  // The funding wallet signs the to-trading leg. Without it the extrinsic
-  // throws at signing time, which is after the user has committed - the funds
-  // proposal lists exactly this class as "detect before the button".
-  const missingFundingWallet = direction === "to-trading" && !senderAddress.trim();
+  // The funding wallet signs both legs: the deposit extrinsic, and the withdrawal request as the
+  // main account (venue api.md §5.3). Without it the signature fails after the user has
+  // committed, and just after a page load the wallet is still reconnecting - the funds proposal
+  // lists exactly this class as "detect before the button".
+  const missingFundingWallet = !senderAddress.trim();
   const wrongWallet = useMemo(() => {
     if (!senderAddress || senderAddress === mainAddress) return false;
     try { return !sameAccount(senderAddress, mainAddress); }
