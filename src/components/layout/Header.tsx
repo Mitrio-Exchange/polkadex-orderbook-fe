@@ -60,10 +60,17 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
       </div>
 
       <div className="flex items-center gap-2">
+        {/*
+          Above phone width only: with it, the connected header was wider than a
+          390px screen and every page scrolled sideways. On a phone the drawer's
+          Wallet leads to the same deposit.
+        */}
         {connected && (
-          <Button variant="secondary" size="sm" onClick={() => navigate(WALLET.deposit)}>
-            {SHELL.addFunds}
-          </Button>
+          <span className="hidden sm:inline-flex">
+            <Button variant="secondary" size="sm" onClick={() => navigate(WALLET.deposit)}>
+              {SHELL.addFunds}
+            </Button>
+          </span>
         )}
         {/*
           AT EVERY WIDTH, not hidden on mobile. Learnings 3.6: hiding something
@@ -82,10 +89,11 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
               onClick={() => setMenu((v) => !v)}
               aria-haspopup="menu"
               aria-expanded={menu}
+              aria-label={SHELL.wallet(trunc(selectedAddresses.mainAddress))}
               className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl bg-surface-2 border border-border text-sm font-semibold"
             >
               <span className="w-5 h-5 rounded-full bg-accent" />
-              <span className="mono">{trunc(selectedAddresses.mainAddress)}</span>
+              <span className="mono hidden sm:inline">{trunc(selectedAddresses.mainAddress)}</span>
               <RiArrowDownSLine className="w-4 h-4 text-muted" />
             </button>
             {menu && (
