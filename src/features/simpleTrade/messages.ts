@@ -9,7 +9,8 @@ import { DEVICE_TRADE } from "@/copy/deviceTrade";
 import { deviceFailureProblem } from "@/lib/trade/deviceProblem";
 import { ORDER_RECOVERY as R } from "@/copy/orderRecovery";
 import { ORDER_READINESS } from "@/copy/orderReadiness";
-import { definiteOrderFailure } from "@/venue/errors";
+import { VenueError, definiteOrderFailure } from "@/venue/errors";
+import { toastTitle } from "@/lib/notify/toastTitle";
 import { amountText } from "@/lib/trade/display";
 import BigNumber from "bignumber.js";
 import type { Quote } from "@/lib/trade/simpleQuote";
@@ -141,6 +142,17 @@ export const plainReason = (f: TradeFailure): string => {
     default:
       return W.other;
   }
+};
+
+/**
+ * The Pro form's words for an order that was not placed. Its own checks (lot, tick) and the core's
+ * verdict on a logged order are written for traders already; a refusal the gateway named is said
+ * as the Simple view says it, never in the gateway's own sentence.
+ */
+export const orderFailureText = (e: unknown): string => {
+  if (!(e instanceof VenueError)) return toastTitle(e);
+  if (e.kind === "rejected" || (e.kind === "invalid" && !e.reason)) return e.message;
+  return plainReason({ kind: e.kind, message: e.message, reason: e.reason, status: e.status });
 };
 
 export const resultView = (r: TradeResult, side: "buy" | "sell", c: Coins): ResultView => {

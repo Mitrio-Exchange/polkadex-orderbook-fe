@@ -6,7 +6,8 @@ import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
 import { ORDER_READINESS as R } from "@/copy/orderReadiness";
 import { simpleQuote } from "@/lib/trade/simpleQuote";
 
-import { actionLabel, fieldLine, plainReason, resultView, reviewLines, type Coins } from "./messages";
+import { actionLabel, fieldLine, orderFailureText, plainReason, resultView, reviewLines, type Coins } from "./messages";
+import { VenueError, refusal, rejection } from "@/venue/errors";
 
 const coins: Coins = { base: "PDEX", quote: "USDT", basePlaces: 4, quotePlaces: 2 };
 const market = { tick: "0.0001", lot: "0.1", minNotional: "5", takerFeeBps: 20 };
@@ -174,3 +175,21 @@ describe("the result", () => {
     }
   });
 });
+
+describe("what the Pro form says when an order is not placed", () => {
+  it("says a refusal the gateway named in the copy deck's words, never the gateway's sentence", () => {
+    const said = (status: number, error: string, reason: string) => orderFailureText(refusal(status, { error, reason }, "POST /v1/orders"));
+    expect(said(429, "too many requests for this key", "rate_limited")).toBe(T.why.slowDown);
+    expect(said(503, "order entry is closed: the last snapshot has not been accepted", "order_entry_closed")).toBe(T.why.paused);
+    expect(said(409, "the nonce must be greater than the last one", "bad_nonce")).toBe(T.why.busy);
+    expect(said(403, "the order's notional is over this proxy's single-order cap", "order_notional_exceeded")).not.toMatch(/notional|proxy/);
+  });
+
+  it("keeps the words already written for traders: its own checks and the core's verdicts", () => {
+    expect(orderFailureText(new VenueError({ kind: "invalid", message: "The amount must be a whole multiple of 0.001 Unit." })))
+      .toBe("The amount must be a whole multiple of 0.001 Unit.");
+    expect(orderFailureText(rejection("InsufficientFunds", "POST /v1/orders"))).toBe("Your trading balance does not cover this order.");
+    expect(orderFailureText(new Error("boom"))).toBe("boom");
+  });
+});
+
