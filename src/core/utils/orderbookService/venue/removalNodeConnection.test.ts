@@ -2,6 +2,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiPromise, WsProvider } from "@polkadot/api";
 import { connectRemovalNode, REMOVAL_NODE_TIMEOUT } from "./removalNodeConnection";
+import { CHAIN_TYPES } from "./bareExtrinsic";
 
 const state = vi.hoisted(() => ({ connect: vi.fn(), disconnect: vi.fn(), on: vi.fn(), ready: Promise.resolve({}) }));
 vi.mock("@polkadot/api", () => ({
@@ -15,7 +16,7 @@ beforeEach(() => {
 it("owns a manually connected provider with no automatic retries or shared signer", async () => {
   const connection = connectRemovalNode("wss://independent.test/");
   expect(WsProvider).toHaveBeenCalledWith("wss://independent.test/", false, {}, REMOVAL_NODE_TIMEOUT);
-  expect(ApiPromise).toHaveBeenCalledWith({ provider: expect.any(Object), noInitWarn: true, throwOnConnect: true });
+  expect(ApiPromise).toHaveBeenCalledWith({ provider: expect.any(Object), noInitWarn: true, throwOnConnect: true, types: CHAIN_TYPES });
   expect(state.connect).toHaveBeenCalledTimes(1);
   expect(await connection.ready).toBe(await state.ready);
   await connection.disconnect(); expect(state.disconnect).toHaveBeenCalledTimes(1);

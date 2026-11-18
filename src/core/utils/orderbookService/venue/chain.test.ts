@@ -98,6 +98,7 @@ vi.mock("@polkadot/api", () => ({
 }));
 
 const { assetArg, batches, chainConnection, chainReader, existentialDeposit, inFormatOf, palletKey } = await import("./chain");
+const { CHAIN_TYPES } = await import("./bareExtrinsic");
 
 const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
 const BOB = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
@@ -288,6 +289,8 @@ describe("the connection", () => {
     await Promise.all([r.assetMeta(7n), r.ownerOf(BOB), calls.register()]);
     expect(chainConnection(url)).toBe(api);
     expect(made).toHaveBeenCalledTimes(1);
+    // Every block of the chain opens with a bare version 5 inherent (bareExtrinsic.ts).
+    expect(made).toHaveBeenCalledWith(expect.objectContaining({ types: CHAIN_TYPES }));
   });
 });
 
