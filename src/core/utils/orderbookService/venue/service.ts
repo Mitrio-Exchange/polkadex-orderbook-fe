@@ -106,6 +106,8 @@ export type OrderArgs = {
   tif?: "gtc" | "ioc" | "fok";
   /** A limit order that may only rest, never take. */
   postOnly?: boolean;
+  /** When the order leaves the book, Unix milliseconds (api.md section 5.1 expires_at_ms); never when absent. */
+  expiresAtMs?: number | null;
 };
 export type Book = { bids: string[][]; asks: string[][] };
 // The account's resting orders and its newest orders of every outcome, newest first (api.md §9).
@@ -137,7 +139,15 @@ export const orderFields = (o: OrderArgs, terms: Terms) => {
     return refuse(amountStepMessage(lotsText(1n, terms), o.market.baseAsset.ticker));
   }
   const side = o.side === "Bid" ? ("buy" as const) : ("sell" as const);
-  if (o.type === "MARKET") return { market: terms.venueId, side, order_type: { type: "market" as const, qty } };
+  // An expiry already past is the core's AlreadyExpired: refused here, before a nonce is spent.
+  const expires_at_ms = o.expiresAtMs ?? null;
+  if (expires_at_ms !== null && (!Number.isSafeInteger(expires_at_ms) || expires_at_ms <= Date.now())) {
+    refuse("The order's expiry has passed. Choose a later one.");
+  }
+  // Only an order given an expiry gains the field: a default order's fields stay the reviewed ones,
+  // and signOrder sends expires_at_ms null for it as before.
+  const expiry = expires_at_ms === null ? {} : { expires_at_ms };
+  if (o.type === "MARKET") return { market: terms.venueId, side, order_type: { type: "market" as const, qty }, ...expiry };
   const price = perLotPrice(o.price, terms);
   if (price === 0n) refuse(rejectionText("ZeroPrice"));
   if (price === null || price % terms.tick !== 0n) {
@@ -145,7 +155,7 @@ export const orderFields = (o: OrderArgs, terms: Terms) => {
   }
   if (o.postOnly && o.tif && o.tif !== "gtc") refuse("A maker-only order must stay on the book until cancelled.");
   const order_type = { type: "limit" as const, price, qty, tif: o.tif ?? ("gtc" as const), post_only: o.postOnly ?? false };
-  return { market: terms.venueId, side, order_type };
+  return { market: terms.venueId, side, order_type, ...expiry };
 };
 
 export const createVenueService = (deps: {

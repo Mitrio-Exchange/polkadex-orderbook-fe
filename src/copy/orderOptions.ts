@@ -14,6 +14,15 @@ export const ORDER_OPTIONS = {
   },
   postOnly: "Post only",
   postOnlyHelp: "Placed only if it waits in the book. Refused if it would trade at once.",
+  expires: "Expires",
+  expiries: {
+    never: "Never",
+    "10m": "In 10 minutes",
+    "1h": "In 1 hour",
+    "1d": "In 1 day",
+    "7d": "In 7 days",
+  },
+  expiresHelp: "Leaves the book at that time if it has not filled.",
   result: {
     resting: "Order placed",
     all: "Order filled",

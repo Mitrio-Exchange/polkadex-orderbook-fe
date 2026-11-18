@@ -428,6 +428,21 @@ describe("a Pro limit order's options", () => {
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
     const sent = state.place.mock.calls.at(-1)?.[0];
     expect(sent).toMatchObject({ orderType: "MARKET" });
-    expect(sent).not.toHaveProperty("tif"); expect(sent).not.toHaveProperty("postOnly");
+    expect(sent).not.toHaveProperty("tif"); expect(sent).not.toHaveProperty("postOnly"); expect(sent).not.toHaveProperty("expiresAtMs");
+  });
+
+  it("sends an expiry counted from the moment of sending, and none for an order that cannot rest", async () => {
+    open(); await toPro(); await enterPro();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Expires" }), "1h");
+    const sentAt = Date.now();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    const expires = state.place.mock.calls.at(-1)?.[0].expiresAtMs as number;
+    expect(expires - sentAt).toBeGreaterThanOrEqual(3_600_000 - 1000);
+    expect(expires - sentAt).toBeLessThanOrEqual(3_600_000 + 60_000);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Time in force" }), "fok");
+    expect(screen.getByRole("combobox", { name: "Expires" })).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "12.3");
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(state.place).toHaveBeenLastCalledWith(expect.objectContaining({ tif: "fok", expiresAtMs: null }));
   });
 });

@@ -32,7 +32,7 @@ import { CancelAllOrdersButton } from "@/components/trading/CancelAllOrdersButto
 import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToFill";
 import { OrderbookSide } from "@/components/trading/OrderbookSide";
 import { OrderOptions } from "@/components/trading/OrderOptions";
-import { settleOptions } from "@/lib/trade/orderOptions";
+import { requestOptions } from "@/lib/trade/orderOptions";
 import { PriceChart } from "@/components/trading/PriceChart";
 import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
 import { SetPriceTrade } from "@/features/simpleTrade/SetPriceTrade";
@@ -435,7 +435,7 @@ function PlaceOrder({
           amount: canonicalAmountText(amount) ?? "",
           market,
           // A market order runs immediate-or-cancel and takes none of a limit order's options.
-          ...(type === "LIMIT" ? settleOptions(draft) : {}),
+          ...(type === "LIMIT" ? requestOptions(draft, Date.now()) : {}),
         });
         patch({ amount: "" });
       } catch {

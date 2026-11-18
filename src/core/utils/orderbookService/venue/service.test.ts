@@ -911,6 +911,27 @@ describe("writes (api.md §5, §6)", () => {
     expect(called("POST", "/orders")).toHaveLength(0);
   });
 
+  it("signs a limit order's time in force, post-only and expiry into the request (api.md section 5.1)", async () => {
+    const m = await market();
+    const expires = Date.now() + 3_600_000;
+    await service().account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 1, tif: "gtc", postOnly: true, expiresAtMs: expires });
+    const body = called("POST", "/orders").at(-1)?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ expires_at_ms: expires, order_type: { type: "limit", tif: "gtc", post_only: true } });
+    // A default order keeps the reviewed fields, and its request still says no expiry.
+    const { terms } = (await service().markets()).lookup.get(m.id)!;
+    expect(orderFields({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 1 }, terms)).not.toHaveProperty("expires_at_ms");
+    await service().account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 1 });
+    expect((called("POST", "/orders").at(-1)?.body as Record<string, unknown>).expires_at_ms).toBeNull();
+  });
+
+  it("refuses an expiry already past before signing anything", async () => {
+    const m = await market();
+    const before = called("POST", "/orders").length;
+    await expect(service().account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 1, expiresAtMs: Date.now() - 1 }))
+      .rejects.toMatchObject({ kind: "invalid", message: "The order's expiry has passed. Choose a later one." });
+    expect(called("POST", "/orders")).toHaveLength(before);
+  });
+
   it("turns a logged rejection into the core's reason, never a success", async () => {
     const m = await market();
     const placed = routes["POST /orders"];

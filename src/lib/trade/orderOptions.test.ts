@@ -1,16 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
-import { orderResultText, settleOptions } from "./orderOptions";
+import { expiryAt, orderResultText, requestOptions, settleOptions } from "./orderOptions";
 
 describe("a limit order's options", () => {
   it("are good till cancelled and not post-only unless chosen", () => {
-    expect(settleOptions({})).toEqual({ tif: "gtc", postOnly: false });
+    expect(settleOptions({})).toEqual({ tif: "gtc", postOnly: false, expiry: "never" });
   });
 
-  it("drop post-only from an order that cannot rest (api.md section 5.1)", () => {
-    expect(settleOptions({ tif: "ioc", postOnly: true })).toEqual({ tif: "ioc", postOnly: false });
-    expect(settleOptions({ tif: "fok", postOnly: true })).toEqual({ tif: "fok", postOnly: false });
-    expect(settleOptions({ tif: "gtc", postOnly: true })).toEqual({ tif: "gtc", postOnly: true });
+  it("drop post-only and the expiry from an order that cannot rest (api.md section 5.1)", () => {
+    expect(settleOptions({ tif: "ioc", postOnly: true, expiry: "1h" })).toEqual({ tif: "ioc", postOnly: false, expiry: "never" });
+    expect(settleOptions({ tif: "fok", postOnly: true })).toEqual({ tif: "fok", postOnly: false, expiry: "never" });
+    expect(settleOptions({ tif: "gtc", postOnly: true, expiry: "1d" })).toEqual({ tif: "gtc", postOnly: true, expiry: "1d" });
+  });
+
+  it("count an expiry from the moment the order is sent, in Unix milliseconds", () => {
+    const now = 1_800_000_000_000;
+    expect(expiryAt("never", now)).toBeNull();
+    expect(expiryAt("10m", now)).toBe(now + 600_000);
+    expect(expiryAt("7d", now)).toBe(now + 604_800_000);
+    expect(requestOptions({ tif: "gtc", expiry: "1h" }, now)).toEqual({ tif: "gtc", postOnly: false, expiresAtMs: now + 3_600_000 });
+    expect(requestOptions({ tif: "ioc", expiry: "1h" }, now)).toEqual({ tif: "ioc", postOnly: false, expiresAtMs: null });
   });
 });
 

@@ -17,7 +17,7 @@ type CreateOrderArgs = {
   orderType: OrderType;
   amount: number | string;
   market: Market;
-} & Partial<Pick<OrderArgs, "tif" | "postOnly">>;
+} & Partial<Pick<OrderArgs, "tif" | "postOnly" | "expiresAtMs">>;
 
 // venue api.md §5.1: signed by the trading key in this browser; a logged rejection is an error. The
 // account streams carry what it changes (api.md §12), so nothing is read again after it.
@@ -28,10 +28,10 @@ export const useCreateOrder = () => {
 
   return useMutation({
     mutationFn: async (args: CreateOrderArgs) => {
-      const { side, price, orderType, amount, market, tif, postOnly } = args;
+      const { side, price, orderType, amount, market, tif, postOnly, expiresAtMs } = args;
       const summary = await venueService()
         .account(trader)
-        .trade({ market, side, type: orderType, price, amount, tif, postOnly });
+        .trade({ market, side, type: orderType, price, amount, tif, postOnly, expiresAtMs });
       return { ...args, summary };
     },
     onError: (error: Error) => onHandleError?.(orderFailureText(error)),
