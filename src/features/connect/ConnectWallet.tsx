@@ -84,7 +84,10 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const { extensionsStatus } = useExtensions() as { extensionsStatus: Record<string, string> };
-  const { extensionAccounts } = useExtensionAccounts() as { extensionAccounts: any[] };
+  const { extensionAccounts, connectExtensionAccounts } = useExtensionAccounts() as {
+    extensionAccounts: any[]; connectExtensionAccounts: (id: string) => Promise<boolean>;
+  };
+  const [walletProblem, setWalletProblem] = useState<string | null>(null);
   const {
     selectedExtension,
     onSelectExtension,
@@ -125,6 +128,23 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
       ),
     [extensionAccounts, selectedExtension]
   );
+
+  // A wallet shares its accounts only once it has allowed this site, so choosing it asks it to,
+  // on the user's tap; one it has allowed already is not asked again.
+  async function chooseExtension(ext: { id: string; title: string }) {
+    setBusy(true);
+    setWalletProblem(null);
+    try {
+      onSelectExtension?.({ id: ext.id, title: ext.title } as any);
+      if (extensionsStatus[ext.id] !== "connected" && !(await connectExtensionAccounts(ext.id))) {
+        setWalletProblem(T.walletRefused);
+        return;
+      }
+      setStep("accounts");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const finish = () => {
     onClose();
@@ -181,14 +201,14 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             then reload.
           </div>
         )}
+        {busy && <p role="status" className="text-sm text-muted">{T.walletAsking}</p>}
+        {walletProblem && <p role="alert" className="text-sm text-down">{walletProblem}</p>}
         {extensions.map((ext) => (
           <button
             key={ext.id}
-            disabled={!ext.usable}
+            disabled={!ext.usable || busy}
             onClick={() => {
-              if (!ext.usable) return;
-              onSelectExtension?.({ id: ext.id, title: ext.title } as any);
-              setStep("accounts");
+              if (ext.usable && !busy) void chooseExtension(ext);
             }}
             className="flex items-center gap-3 p-3.5 border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left disabled:opacity-50"
           >
