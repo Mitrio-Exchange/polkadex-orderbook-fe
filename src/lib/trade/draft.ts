@@ -1,2 +1,5 @@
+import type { OrderOptions } from "./orderOptions";
+
 export type SimpleDraft = { side: "buy" | "sell"; typed: string };
-export type AdvancedDraft = { side: "Bid" | "Ask"; amount: string; price: string; type: "LIMIT" | "MARKET" };
+// A limit order's options are optional here: a draft without them is good till cancelled.
+export type AdvancedDraft = { side: "Bid" | "Ask"; amount: string; price: string; type: "LIMIT" | "MARKET" } & Partial<OrderOptions>;

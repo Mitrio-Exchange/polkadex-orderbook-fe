@@ -404,3 +404,30 @@ describe("connecting from a market", () => {
     expect(screen.getByRole("textbox")).toHaveValue("30");
   });
 });
+
+describe("a Pro limit order's options", () => {
+  it("sends the time in force and post-only chosen, and offers post-only only to an order that rests", async () => {
+    open(); await toPro(); await enterPro();
+    const postOnly = screen.getByRole("checkbox", { name: "Post only" });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Time in force" }), "ioc");
+    expect(postOnly).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(state.place).toHaveBeenLastCalledWith(expect.objectContaining({ orderType: "LIMIT", tif: "ioc", postOnly: false }));
+    // A sent order clears its amount and keeps its price and options.
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "12.3");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Time in force" }), "gtc");
+    await userEvent.click(postOnly);
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(state.place).toHaveBeenLastCalledWith(expect.objectContaining({ orderType: "LIMIT", tif: "gtc", postOnly: true }));
+  });
+
+  it("sends none of them with a market order", async () => {
+    open(); await toPro(); await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+    expect(screen.queryByRole("combobox", { name: "Time in force" })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "1");
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    const sent = state.place.mock.calls.at(-1)?.[0];
+    expect(sent).toMatchObject({ orderType: "MARKET" });
+    expect(sent).not.toHaveProperty("tif"); expect(sent).not.toHaveProperty("postOnly");
+  });
+});

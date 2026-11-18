@@ -1,7 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { OrderSide, OrderType, Market } from "../utils/orderbookService";
-import { venueService } from "../utils/orderbookService/venue/service";
+import { venueService, type OrderArgs } from "../utils/orderbookService/venue/service";
+import type { FillSummary } from "../utils/orderbookService/venue/mapping";
+import { orderResultText } from "@/lib/trade/orderOptions";
 import { useSettingsProvider } from "../providers/public/settings";
 import { NOTIFICATIONS } from "../constants";
 
@@ -15,7 +17,7 @@ type CreateOrderArgs = {
   orderType: OrderType;
   amount: number | string;
   market: Market;
-};
+} & Partial<Pick<OrderArgs, "tif" | "postOnly">>;
 
 // venue api.md §5.1: signed by the trading key in this browser; a logged rejection is an error. The
 // account streams carry what it changes (api.md §12), so nothing is read again after it.
@@ -26,16 +28,18 @@ export const useCreateOrder = () => {
 
   return useMutation({
     mutationFn: async (args: CreateOrderArgs) => {
-      const { side, price, orderType, amount, market } = args;
-      await venueService()
+      const { side, price, orderType, amount, market, tif, postOnly } = args;
+      const summary = await venueService()
         .account(trader)
-        .place({ market, side, type: orderType, price, amount });
-      return args;
+        .trade({ market, side, type: orderType, price, amount, tif, postOnly });
+      return { ...args, summary };
     },
     onError: (error: Error) => onHandleError?.(orderFailureText(error)),
-    onSuccess: (order: CreateOrderArgs) => {
+    onSuccess: (order: CreateOrderArgs & { summary: FillSummary }) => {
       const { side, orderType, amount, market } = order;
-      onHandleAlert("Order placed");
+      // What the order did, from the write's own reply: an immediate-or-cancel order that traded
+      // nothing was not "placed" anywhere.
+      onHandleAlert(orderResultText(order.summary.outcome));
       onPushNotification(
         NOTIFICATIONS.placeOrder(
           side,

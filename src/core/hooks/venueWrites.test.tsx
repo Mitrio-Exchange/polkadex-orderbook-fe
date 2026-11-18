@@ -13,7 +13,8 @@ import { QUERY_KEYS } from "../constants";
  * none of them reads the account again - the account streams carry every write,
  * a bulk cancel's too since pallet spec §18.14 ruling 67.
  */
-const place = vi.fn();
+// useCreateOrder sends through the service's trade(): place, and what the order did from its reply.
+const trade = vi.fn();
 const cancel = vi.fn();
 const cancelAll = vi.fn();
 const toast = { onHandleError: vi.fn(), onHandleAlert: vi.fn(), onHandleInfo: vi.fn(), onPushNotification: vi.fn() };
@@ -27,7 +28,7 @@ vi.mock("./venueQueries", async (actual) => ({
   useTrader: () => TRADER,
 }));
 vi.mock("../utils/orderbookService/venue/service", () => ({
-  venueService: () => ({ account: () => ({ place, cancel, cancelAll }) }),
+  venueService: () => ({ account: () => ({ trade, cancel, cancelAll }) }),
 }));
 
 const { useCreateOrder } = await import("./useCreateOrder");
@@ -53,6 +54,7 @@ let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 const stale = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
 const reply = { seq: 61, logged: true, rejected: null, outcome: [] };
+const rested = { orderId: 61, base: "0", quote: "0", fee: "0", feeIn: "base", outcome: "resting", restingBase: "0.002" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,29 +65,44 @@ beforeEach(() => {
 
 describe("useCreateOrder", () => {
   it("keeps an exact Advanced quantity through the service and notification", async () => {
-    place.mockResolvedValue(reply);
+    trade.mockResolvedValue(rested);
     const { result } = renderHook(() => useCreateOrder(), { wrapper });
     const amount = "9007199254740993.000001";
     await act(() => result.current.mutateAsync({ symbol: ["native", "local:7"], side: "Bid", price: "1.5", orderType: "LIMIT", amount, market: MARKET }));
-    expect(place).toHaveBeenCalledWith({ market: MARKET, side: "Bid", type: "LIMIT", price: "1.5", amount });
+    expect(trade).toHaveBeenCalledWith({ market: MARKET, side: "Bid", type: "LIMIT", price: "1.5", amount });
     expect(toast.onPushNotification).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining(amount) }));
   });
   it("sends the form's order to the venue and says it was placed", async () => {
-    place.mockResolvedValue(reply);
+    trade.mockResolvedValue(rested);
     const { result } = renderHook(() => useCreateOrder(), { wrapper });
     await act(() =>
       result.current.mutateAsync({ symbol: ["native", "local:7"], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 0.002, market: MARKET })
     );
-    expect(place).toHaveBeenCalledWith({ market: MARKET, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 });
+    expect(trade).toHaveBeenCalledWith({ market: MARKET, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 });
     expect(toast.onHandleAlert).toHaveBeenCalledWith("Order placed");
     expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(false);
     expect(stale(QUERY_KEYS.tickers())).toBe(false);
   });
 
+  it.each([
+    ["all", "Order filled"],
+    ["part", "Order filled in part. The rest was cancelled."],
+    ["none", "Nothing traded, so the order was cancelled."],
+  ] as const)("says what an order that does not rest did: %s", async (outcome, words) => {
+    trade.mockResolvedValue({ ...rested, outcome, restingBase: undefined });
+    const { result } = renderHook(() => useCreateOrder(), { wrapper });
+    await act(() =>
+      result.current.mutateAsync({ symbol: [], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 0.002, market: MARKET, tif: "ioc" })
+    );
+    expect(trade).toHaveBeenCalledWith(expect.objectContaining({ tif: "ioc" }));
+    expect(toast.onHandleAlert).toHaveBeenCalledWith(words);
+    expect(toast.onHandleAlert).not.toHaveBeenCalledWith("Order placed");
+  });
+
   it("reports a refused order in the deck's words, never the venue's sentence, and never as placed", async () => {
     // The real shape: a logged rejection carries the core's reason and the venue's own sentence.
     const refused = rejection("InsufficientFunds", "POST /v1/orders");
-    place.mockRejectedValue(refused);
+    trade.mockRejectedValue(refused);
     const { result } = renderHook(() => useCreateOrder(), { wrapper });
     await act(async () => {
       await expect(

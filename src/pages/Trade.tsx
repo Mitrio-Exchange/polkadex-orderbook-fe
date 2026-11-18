@@ -31,6 +31,8 @@ import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelAllOrdersButton } from "@/components/trading/CancelAllOrdersButton";
 import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToFill";
 import { OrderbookSide } from "@/components/trading/OrderbookSide";
+import { OrderOptions } from "@/components/trading/OrderOptions";
+import { settleOptions } from "@/lib/trade/orderOptions";
 import { PriceChart } from "@/components/trading/PriceChart";
 import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
 import { SetPriceTrade } from "@/features/simpleTrade/SetPriceTrade";
@@ -432,6 +434,8 @@ function PlaceOrder({
           orderType: type,
           amount: canonicalAmountText(amount) ?? "",
           market,
+          // A market order runs immediate-or-cancel and takes none of a limit order's options.
+          ...(type === "LIMIT" ? settleOptions(draft) : {}),
         });
         patch({ amount: "" });
       } catch {
@@ -464,6 +468,7 @@ function PlaceOrder({
       {type === "LIMIT" && (
         <LabeledInput label={`Price (${market?.quoteAsset?.ticker || ""})`} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
       )}
+      {type === "LIMIT" && <OrderOptions value={draft} onChange={patch} />}
       <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
       <div className="flex justify-between text-xs text-muted">
         <span>Total</span>

@@ -1,0 +1,28 @@
+import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
+import { TIFS, settleOptions, type OrderOptions as Options } from "@/lib/trade/orderOptions";
+
+/**
+ * A limit order's options (venue api.md section 5.1). Post-only is offered only with good till
+ * cancelled, the one time in force that rests; choosing another clears it.
+ */
+export function OrderOptions({ value, onChange }: { value: Partial<Options>; onChange: (next: Options) => void }) {
+  const o = settleOptions(value);
+  const set = (change: Partial<Options>) => onChange(settleOptions({ ...o, ...change }));
+  return (
+    <div className="flex flex-col gap-2 text-xs">
+      <label className="flex items-center justify-between gap-2">
+        <span className="text-muted">{O.tif}</span>
+        <select aria-label={O.tif} value={o.tif} onChange={(e) => set({ tif: e.target.value as Options["tif"] })}
+          className="bg-surface-2 border border-border rounded-lg px-2 py-1.5 text-xs">
+          {TIFS.map((t) => <option key={t} value={t}>{O.tifs[t]}</option>)}
+        </select>
+      </label>
+      <p className="text-muted">{O.tifHelp[o.tif]}</p>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={o.postOnly} disabled={o.tif !== "gtc"} onChange={(e) => set({ postOnly: e.target.checked })} />
+        <span>{O.postOnly}</span>
+      </label>
+      {o.postOnly && <p className="text-muted">{O.postOnlyHelp}</p>}
+    </div>
+  );
+}
