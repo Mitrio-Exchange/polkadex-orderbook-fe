@@ -99,16 +99,18 @@ export const visibleRows = (rows: AssetRow[], hideZero: boolean): AssetRow[] =>
 export const columnTotal = (
   rows: AssetRow[],
   column: "trading" | "funding"
-): { value: number | null; complete: boolean } => {
+): { value: number | null; complete: boolean; ticker?: string; mixed?: boolean } => {
   const values = rows.map((r) => r[column]);
   const known = values.filter((v): v is number => v !== null);
 
   if (known.length === 0) return { value: null, complete: false };
+  const complete = known.length === values.length;
 
-  return {
-    value: known.reduce((a, b) => a + b, 0),
-    complete: known.length === values.length,
-  };
+  // Unlike coins are never added up: with no prices, a sum of two coins is a number of nothing.
+  const held = rows.filter((r) => r[column] !== null && r[column] !== 0);
+  if (new Set(held.map((r) => r.id)).size > 1) return { value: null, complete, mixed: true };
+
+  return { value: known.reduce((a, b) => a + b, 0), complete, ticker: held[0]?.ticker };
 };
 
 export type WalletOverviewState = "loading" | "failed" | "no-assets" | "ready";

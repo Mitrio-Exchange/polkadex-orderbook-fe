@@ -253,7 +253,7 @@ function AccountPanel({
 }: {
   title: string;
   caption: string;
-  total: { value: number | null; complete: boolean };
+  total: { value: number | null; complete: boolean; ticker?: string; mixed?: boolean };
   actions: React.ReactNode;
 }) {
   return (
@@ -263,8 +263,9 @@ function AccountPanel({
         <div className="text-xs text-muted">{caption}</div>
       </div>
       <div className="text-2xl font-bold mono">
-        {total.value === null ? UNKNOWN_FIGURE : num(total.value, 4)}
+        {total.value === null ? UNKNOWN_FIGURE : `${num(total.value, 4)}${total.ticker ? ` ${total.ticker}` : ""}`}
       </div>
+      {total.mixed && <div className="text-xs text-muted">Holds more than one coin. Each is listed below.</div>}
       {/*
         A partial total is stated as partial. Silently under-reporting is how a
         balance screen tells someone they have less than they do.
