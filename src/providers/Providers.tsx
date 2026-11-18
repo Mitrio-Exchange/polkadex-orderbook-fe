@@ -141,10 +141,15 @@ export const Providers = ({ children }: { children: ReactNode }) => {
 
   return (
     <Fragment>
+      {/*
+        Stacked, not expanded: laid out in full, three notices reached down over
+        the Pro form's Buy and Sell, and a pointer on them kept them there, so the
+        next order could not be started until they went. Hovering the stack still
+        opens it.
+      */}
       <Toaster
         theme="dark"
         position="top-right"
-        expand
         closeButton
         toastOptions={toastOptions}
       />
