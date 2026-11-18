@@ -108,3 +108,16 @@ describe("rows that cannot be priced", () => {
     expect(screen.getByText("-")).toBeTruthy();
   });
 });
+
+describe("the figures in each row", () => {
+  it("show every price to the tick's places and every size to the lot's, so the columns line up", () => {
+    render(<OrderbookSide rows={[[1.02, 1.5], [1.045, 0.25]]} tone="down" onPick={vi.fn()} pricePlaces={3} sizePlaces={3} />);
+    for (const text of ["1.020", "1.500", "1.045", "0.250"]) expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it("say a missing price is unknown rather than 0", () => {
+    render(<OrderbookSide rows={[[undefined, 2]]} tone="up" onPick={vi.fn()} pricePlaces={3} sizePlaces={3} />);
+    expect(screen.getByText("-")).toBeInTheDocument();
+    expect(screen.queryByText("0.000")).not.toBeInTheDocument();
+  });
+});

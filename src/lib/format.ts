@@ -30,6 +30,15 @@ export const num = (v: number | string | null | undefined, dp = 4): string => {
   return n === null ? UNKNOWN_FIGURE : n.toLocaleString("en-US", { maximumFractionDigits: dp });
 };
 
+// A figure to exactly the places of its step (a market's tick for a price, its lot for a size),
+// so a column lines up and no step is cut; unknown is a hyphen, never 0.
+export const stepped = (v: number | string | null | undefined, places: number | undefined): string => {
+  const n = typeof v === "string" ? parseFloat(v) : v;
+  if (n === undefined || n === null || !Number.isFinite(n)) return "-";
+  if (places === undefined || !Number.isInteger(places) || places < 0 || places > 20) return num(n);
+  return n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
+};
+
 export const usd = (v: number | string | null | undefined): string => {
   const n = figure(v);
   return n === null ? UNKNOWN_FIGURE : n.toLocaleString("en-US", { style: "currency", currency: "USD" });
