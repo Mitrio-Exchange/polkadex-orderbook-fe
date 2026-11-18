@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 import { close, hasStorage, open, said, saveStorage } from "../lib/app";
 import { chain, pairOf, registered } from "../lib/chain";
-import { ACCOUNTS, type Role } from "../lib/env";
+import { ACCOUNTS, ENV, type Role } from "../lib/env";
 import { LANDING, NO_KEY, connect, pro, setUpDevice } from "../lib/ui";
 
 const ROLES: Role[] = ["direct", "sponsored", "scripted", "spare"];
@@ -65,3 +65,39 @@ test("a reload keeps the account connected with its key, and no wallet prompt", 
     expect(app.wallet.signed).toEqual([]);
   } finally { await close(app, info); }
 });
+
+// Every extrinsic the page submits to the node, from the JSON-RPC it sends on the node's socket.
+const countSubmissions = async (app: Awaited<ReturnType<typeof open>>) => {
+  const sent: string[] = [];
+  await app.page.routeWebSocket(new RegExp(new URL(ENV.rpc).host.replace(/\./g, "\\.")), (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      try {
+        const call = JSON.parse(String(m)) as { method?: string; params?: unknown[] };
+        if (call.method?.startsWith("author_submit")) sent.push(String(call.params?.[0]));
+      } catch { /* Not JSON-RPC. */ }
+      server.send(m);
+    });
+  });
+  return sent;
+};
+
+test("a device setup sends each signed extrinsic to the node once", async ({ browser }, info) => {
+  test.setTimeout(8 * 60_000);
+  test.skip((await proxies(ACCOUNTS.fresh)).length > 0, `${ACCOUNTS.fresh} was set up by an earlier run`);
+  const app = await open(browser, { roles: [...ROLES, "fresh"] });
+  try {
+    const sent = await countSubmissions(app);
+    await app.page.goto(LANDING);
+    await connect(app.page, `e2e ${ACCOUNTS.fresh.slice(2)}`);
+    await setUpDevice(app.page, "direct");
+    await expect(app.page.getByText("Device access is set up")).toBeVisible({ timeout: 5 * 60_000 });
+    await said(app.page, info, "done");
+    info.annotations.push({ type: "submissions", description: String(sent.length) });
+    // register and add_proxy: two signatures, two submissions, no copy sent again.
+    expect(app.wallet.signed.map((s) => s.kind)).toEqual(["payload", "payload"]);
+    expect(sent).toHaveLength(2);
+    expect(new Set(sent).size).toBe(2);
+  } finally { await close(app, info); }
+});
+

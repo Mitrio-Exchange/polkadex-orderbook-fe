@@ -21,7 +21,7 @@ The run writes `results.json`, an HTML report, each test's screenshots and page 
 
 ## Accounts
 
-Development paths only, funded from `E2E_FUNDER` on first use: `//Fe1` sets up its device paying from its wallet, `//Fe2` through the sponsor, `//Fe3` is registered by script with the key `//Fe3//trade` placed in the browser, and `//Fe4` is registered with a key no browser holds.
+Development paths only, funded from `E2E_FUNDER` on first use: `//Fe1` sets up its device paying from its wallet, `//Fe2` through the sponsor, `//Fe3` is registered by script with the key `//Fe3//trade` placed in the browser, `//Fe4` is registered with a key no browser holds, and `//Fe5` sets up its device once while the spec counts what the page submits to the node. A setup spec runs once per account: later runs use the stored key.
 
 ## What each spec covers
 

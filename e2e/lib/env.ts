@@ -41,5 +41,7 @@ export const ACCOUNTS = {
   sponsored: "//Fe2",
   scripted: "//Fe3",
   spare: "//Fe4",
+  // Set up once, by the spec that counts what a device setup sends to the node.
+  fresh: "//Fe5",
 } as const;
 export type Role = keyof typeof ACCOUNTS;
