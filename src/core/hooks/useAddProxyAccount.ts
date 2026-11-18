@@ -29,7 +29,6 @@ import { sameAccount } from "@/venue/codec";
 
 import { handleTransaction } from "./../helpers/signAndSendExtrinsic";
 import { refreshAccounts } from "./venueQueries";
-const { googleDriveStore } = enabledFeatures;
 
 export type KeyringTypeProxy = {
   mnemonic: string;
@@ -162,7 +161,7 @@ export function useAddProxyAccount({
         }
         pair = wallet.addFromMnemonic(mnemonic, name, password).pair;
       }
-      if (importType === "GDrive" && googleDriveStore) {
+      if (importType === "GDrive" && enabledFeatures.googleDriveStore) {
         const jsonAccount = pair.toJson(password);
         await onAddAccountFromJson(jsonAccount);
         await onRefetchGoogleDriveAccounts();
