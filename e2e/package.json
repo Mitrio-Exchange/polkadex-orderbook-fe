@@ -1,0 +1,18 @@
+{
+  "name": "orderbook-fe-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests of the built app in headless Chromium against a venue testnet on loopback, with an injected test wallet.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@polkadot/api": "^17.0.2",
+    "@polkadot/keyring": "^14.0.1",
+    "@polkadot/util": "^14.0.1",
+    "@polkadot/util-crypto": "^14.0.1",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.6.3"
+  }
+}
