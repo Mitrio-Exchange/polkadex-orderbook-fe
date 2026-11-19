@@ -25,7 +25,8 @@ import { amountText } from "@/lib/trade/display";
 import { displayPlaces } from "@/config/display";
 import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
 import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
-import { WALLET, depositLink } from "@/lib/routes/wallet";
+import { depositLink } from "@/lib/routes/wallet";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { fundingContext, fundingShortfall, fundingState } from "@/lib/wallet/fundingDraft";
 import { venueConfig } from "@/config/venue";
 import type { SimpleDraft } from "@/lib/trade/draft";
@@ -451,7 +452,7 @@ function Result({
         {T.done}
       </Button>
       {uncertainResult(result) ? (
-        <Link to={`${WALLET.activity}?tab=orders&check=trade`} className="text-sm text-accent-2 underline">
+        <Link to={historyLink(HISTORY_TAB.orders, { check: true })} className="text-sm text-accent-2 underline">
           {T.viewHistory}
         </Link>
       ) : v.tone !== "good" && (!deviceProblem || canEditDeviceFailure(deviceProblem)) && (

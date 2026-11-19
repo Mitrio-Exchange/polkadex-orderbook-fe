@@ -1,9 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 import { History } from "./History";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { ORDER_STATUS } from "@/copy/orderStatus";
+import { HISTORY_TAB, HISTORY_TABS, historyLink } from "@/lib/routes/history";
+import { NOTIFICATIONS } from "@orderbook/core/constants/notifications";
 vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div data-testid="trade-recovery" /> }));
 
 /*
@@ -145,5 +149,80 @@ describe("each Activity tab says why it is empty", () => {
     await open("Deposits");
     expect(screen.getByText("No recent deposits. Older deposits are on chain.")).toBeInTheDocument();
     expect(text()).not.toMatch(/No deposits/);
+  });
+});
+
+/*
+ * Review 2026-11-18, 3.1 C3: notifications linked to tabs this page does not
+ * have, so they opened the first tab. Every link into the page now comes from
+ * lib/routes/history.ts, the same keys the page reads.
+ */
+describe("links into Activity open the tab they name", () => {
+  const at = (href: string) =>
+    render(<MemoryRouter initialEntries={[href]}><History /></MemoryRouter>);
+
+  it("an order-history link opens order history, not open orders", () => {
+    at(historyLink(HISTORY_TAB.orders));
+    expect(text()).toContain("FILLED");
+    expect(screen.queryByRole("button", { name: "Cancel order 61" })).toBeNull();
+  });
+
+  it("an open-orders link opens open orders", () => {
+    // Positive twin: the cancel button IS found on the tab that has it.
+    at(historyLink(HISTORY_TAB.open));
+    expect(screen.getByRole("button", { name: "Cancel order 61" })).toBeInTheDocument();
+  });
+
+  it("every link a notification carries opens a real tab", () => {
+    for (const n of [
+      NOTIFICATIONS.placeOrder("Bid", "LIMIT", "1", "Unit", "VQ"),
+      NOTIFICATIONS.filledOrder({ ...ROWS.orderHistory[0], quantity: "1", filledQuantity: "1", type: "LIMIT", market: { baseAsset: { ticker: "Unit" }, quoteAsset: { ticker: "VQ" } } } as never),
+    ]) {
+      const tab = new URLSearchParams(n.href?.split("?")[1]).get("tab");
+      expect(HISTORY_TABS).toContain(tab);
+    }
+  });
+});
+
+describe("an order with no status", () => {
+  it("is shown as not known, never as OPEN", async () => {
+    lists = { ...ROWS, openOrders: [{ ...ROWS.openOrders[0], status: undefined }], orderHistory: [{ ...ROWS.orderHistory[0], status: undefined }] };
+    const view = await open("Open Orders");
+    expect(screen.getByText(ORDER_STATUS.unknown)).toBeInTheDocument();
+    expect(text()).not.toContain("OPEN");
+    view.unmount();
+    await open("Order History");
+    expect(screen.getByText(ORDER_STATUS.unknown)).toBeInTheDocument();
+  });
+
+  it("shows the status that was sent", async () => {
+    // Positive twin: the same text query finds OPEN when the gateway sent it.
+    await open("Open Orders");
+    expect(text()).toContain("OPEN");
+    expect(screen.queryByText(ORDER_STATUS.unknown)).toBeNull();
+  });
+});
+
+/*
+ * Review 2026-11-18, 3.4 U1, on screen: num() turned a missing price into "0",
+ * so a row claimed a price nobody sent.
+ */
+describe("a row with a missing price", () => {
+  const priceCell = () => {
+    const row = screen.getByRole("button", { name: "Cancel order 61" }).closest("div.grid") as HTMLElement;
+    return within(row).getAllByText(/./).filter((el) => el.classList.contains("mono"))[0];
+  };
+
+  it("shows the unknown figure, not 0", async () => {
+    lists = { ...ROWS, openOrders: [{ ...ROWS.openOrders[0], price: undefined }] };
+    await open("Open Orders");
+    expect(priceCell()).toHaveTextContent(UNKNOWN_FIGURE);
+    expect(priceCell()).not.toHaveTextContent(/^0$/);
+  });
+
+  it("shows the price when there is one", async () => {
+    // Positive twin: the same cell holds the real figure.
+    await open("Open Orders");
+    expect(priceCell()).toHaveTextContent("0.5");
   });
 });

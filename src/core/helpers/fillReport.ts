@@ -29,8 +29,17 @@
  * they sold 3 PDEX when they sold 2.5. The number is not approximate, it is
  * wrong, and it is wrong in the direction of overstating execution.
  *
- * Import-free and pure so every shape is testable without a websocket.
+ * Pure, so every shape is testable without a websocket. Imports only the
+ * figure parser and the copy deck.
+ *
+ * UNKNOWN IS NOT ZERO (review of sprint 1). A missing or unparseable quantity
+ * used to read as 0, so a fill with no amount said "Filled 0 PDEX". Amounts are
+ * now `null` when unknown, parsed by the same rule as `num()` (lib/format.ts),
+ * and the sentence says what is not known rather than inventing a number.
  */
+
+import { figure } from "@/lib/format";
+import { FILL_REPORT } from "@/copy/fillReport";
 
 /** Just the fields this needs. Wire sends both as strings. */
 export type FillLike = {
@@ -39,26 +48,28 @@ export type FillLike = {
 };
 
 export type FillAmounts = {
-  /** How much actually traded. */
-  filled: number;
-  /** How much the order was placed for. */
-  ordered: number;
-  /** Placed minus filled, never negative. */
-  remainder: number;
-  /** Did the whole order trade? */
-  complete: boolean;
+  /** How much actually traded; null when not known. */
+  filled: number | null;
+  /** How much the order was placed for; null when not known. */
+  ordered: number | null;
+  /** Placed minus filled, never negative; null unless both are known. */
+  remainder: number | null;
+  /** Did the whole order trade? Null unless both are known. */
+  complete: boolean | null;
 };
 
-const num = (value: unknown): number => {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n) && n > 0 ? n : 0;
+/** A quantity, or null when missing, unparseable or negative. Zero is a real zero. */
+const quantity = (value: unknown): number | null => {
+  const n = typeof value === "number" || typeof value === "string" ? figure(value) : null;
+  return n !== null && n >= 0 ? n : null;
 };
 
 export const fillAmounts = (
   order: FillLike | null | undefined
 ): FillAmounts => {
-  const filled = num(order?.filledQuantity);
-  const ordered = num(order?.quantity);
+  const filled = quantity(order?.filledQuantity);
+  const ordered = quantity(order?.quantity);
+  if (filled === null || ordered === null) return { filled, ordered, remainder: null, complete: null };
   /*
    * `ordered` can legitimately be 0 or missing on some payload shapes, and a
    * market order's "quantity" may be denominated differently from its fill.
@@ -116,7 +127,9 @@ export const describeFill = ({
 }): string => {
   const { filled, ordered, remainder, complete } = fillAmounts(order);
 
-  if (complete)
+  if (filled === null) return FILL_REPORT.amountUnknown(baseTicker);
+  // Complete, or the placed size is unknown: what traded is still true to say.
+  if (complete !== false || ordered === null || remainder === null)
     return `Filled ${formatQty(filled)} ${baseTicker} by using ${quoteTicker}.`;
 
   const head = `Filled ${formatQty(filled)} of ${formatQty(ordered)} ${baseTicker} by using ${quoteTicker}.`;
@@ -148,6 +161,8 @@ export const fillTitle = ({
   closed: boolean;
 }): string => {
   const { complete } = fillAmounts(order);
+  // Not known whether it all traded: neither "Filled" nor "Partially Filled".
+  if (complete === null) return FILL_REPORT.tradedTitle(typeLabel, sideLabel);
   if (complete) return `${typeLabel} ${sideLabel} Order Filled 🎉`;
   return closed
     ? `${typeLabel} ${sideLabel} Order Partially Filled`

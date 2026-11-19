@@ -25,8 +25,10 @@
  *    now keeps the newest sixteen. Sorting by date here is still right for the
  *    same reason as 2: stored lists from before the fix.
  *
- * Import-free.
+ * Import-free apart from the route modules (lib/routes), which are import-free too.
  */
+
+import { notificationHref } from "@/lib/routes/notificationHref";
 
 export type RawNotification = {
   id?: unknown;
@@ -110,7 +112,8 @@ export const normaliseLog = (raw: unknown): LogEntry[] => {
       // Unread unless explicitly read. Defaulting the other way would silently
       // mark a corrupt entry as seen.
       active: n.active !== false,
-      href: str(n.href) || undefined,
+      // Stored links outlive route changes; see lib/routes/notificationHref.ts.
+      href: notificationHref(n.href),
       count: 1,
     });
   }

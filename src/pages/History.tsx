@@ -22,19 +22,21 @@ import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { HISTORY_TAB, historyTab } from "@/lib/routes/history";
+import { orderStatusText } from "@/lib/trading/orderStatus";
 
+// Keys from lib/routes/history.ts, which every link into this page also uses.
 const TABS = [
-  { value: "open", label: "Open Orders" },
-  { value: "orders", label: "Order History" },
-  { value: "trades", label: "Trade History" },
-  { value: "deposits", label: "Deposits" },
-  { value: "withdrawals", label: "Withdrawals" },
+  { value: HISTORY_TAB.open, label: "Open Orders" },
+  { value: HISTORY_TAB.orders, label: "Order History" },
+  { value: HISTORY_TAB.trades, label: "Trade History" },
+  { value: HISTORY_TAB.deposits, label: "Deposits" },
+  { value: HISTORY_TAB.withdrawals, label: "Withdrawals" },
 ];
 
 export function History() {
   const [search, setSearch] = useSearchParams();
-  const requestedTab = search.get("tab");
-  const tab = TABS.some((t) => t.value === requestedTab) ? requestedTab! : "open";
+  const tab = historyTab(search.get("tab"));
   const setTab = (next: string) => setSearch((current) => {
     current.set("tab", next);
     return current;
@@ -50,11 +52,11 @@ export function History() {
             <Tabs value={tab} onChange={setTab} items={TABS} />
           </div>
           <div className="min-h-[300px]">
-            {tab === "open" && <OpenOrders />}
-            {tab === "orders" && <OrderHistory />}
-            {tab === "trades" && <TradeHistory />}
-            {tab === "deposits" && <Deposits />}
-            {tab === "withdrawals" && <Withdrawals />}
+            {tab === HISTORY_TAB.open && <OpenOrders />}
+            {tab === HISTORY_TAB.orders && <OrderHistory />}
+            {tab === HISTORY_TAB.trades && <TradeHistory />}
+            {tab === HISTORY_TAB.deposits && <Deposits />}
+            {tab === HISTORY_TAB.withdrawals && <Withdrawals />}
           </div>
         </Card>
       </ConnectGate>
@@ -107,7 +109,7 @@ function OpenOrders() {
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
           <span className="text-right mono">{num(o.price)}</span>
           <span className="text-right mono">{num(o.qty ?? o.amount)}</span>
-          <span className="text-right text-muted">{o.status ?? "OPEN"}</span>
+          <span className="text-right text-muted">{orderStatusText(o.status)}</span>
           <span className="text-right">
             {/*
               Same component as the trading panel. Two cancel buttons that
@@ -166,7 +168,7 @@ function OrderHistory() {
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
           <span className="text-right mono">{num(o.price)}</span>
           <span className="text-right mono">{num(o.qty ?? o.filledQuantity ?? o.amount)}</span>
-          <span className="text-right text-muted">{o.status}</span>
+          <span className="text-right text-muted">{orderStatusText(o.status)}</span>
         </div>
       ))}
     </Table>

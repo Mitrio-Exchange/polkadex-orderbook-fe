@@ -34,4 +34,12 @@ export const ADD_FUNDS = {
   have: (amount: string, side: string) => `You have ${amount} in ${side}.`,
   feeEstimate: (fee: string, coin: string) => `Network fee: about ${fee} ${coin}. Your wallet pays this cost.`,
   walletChanged: "Choose the same wallet you used to view these funds.",
+  /*
+    Was "One is created the first time you trade", which is false: the trading
+    key is set up in the connect flow (review 2026-11-18, 3.1 C6). Transfer
+    shows it with a link to DEVICE_ACCESS.setup on the device page.
+  */
+  needsDevice: "This device is not set up to trade yet. Set it up first.",
+  /* The wallet address is not known yet, so there is nothing to copy (3.4 U6). */
+  addressUnknown: "We do not know your wallet address yet. Connect your wallet to see it.",
 } as const;

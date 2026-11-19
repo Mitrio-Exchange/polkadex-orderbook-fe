@@ -105,7 +105,7 @@ one.
 - `node node_modules/typescript/bin/tsc --noEmit`
 - `set -a && . ./.env.example && set +a && npx vitest run` (the tests read the
   `VENUE_*` settings at import time)
-- `yarn guards` (CI runs only some of them until sprint 1) and `yarn build`
+- `yarn guards` and `yarn build`
 - No em dashes or en dashes anywhere. Plain hyphens.
 - Test every feature touched, new or existing. Extract logic into import-free
   modules so it can be tested without a renderer.

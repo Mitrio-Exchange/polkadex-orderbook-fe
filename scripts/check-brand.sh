@@ -30,7 +30,18 @@ BRAND_FILE="src/config/brand.ts"
 #
 # Add the new name here as part of any future rename. A guard that does not know
 # the current brand passes happily while the thing it guards leaks.
-PATTERN='Polkadex Orderbook|orderbook\.polkadex\.ee|Mitrio|mitrio\.exchange|DexiFi|dexifi|Mitra Markets|mitra\.exchange'
+#
+# Both patterns are matched CASE-INSENSITIVELY, and the current name with a
+# space, a hyphen or no gap ("polkadex-orderbook" is how it appears in a file
+# name or a package id). The current name was case-sensitive and space-only, so
+# a slug of it typed into src would have passed. "Polkadex" alone is not
+# matched: that is the chain (see above). Retired names have no legitimate use
+# in src at any case; this was one case-sensitive list, so the CSV export's
+# retired-name file prefix sat in src unnoticed (review 2026-11-18, story A1).
+# "Mitra Markets" also matches with a hyphen or no gap; plain "mitra" does not,
+# because mitra-venue is the engine's repo.
+CURRENT='polkadex[ -]?orderbook|orderbook\.polkadex\.ee'
+RETIRED='Mitrio|DexiFi|Mitra[ -]?Markets|mitra\.exchange'
 
 # Paths that legitimately carry the name:
 #   brand.ts        - the single source
@@ -69,13 +80,19 @@ while IFS= read -r f; do
   case "$f" in src/*|index.html) untracked+=("$f") ;; esac
 done < <(git ls-files --others --exclude-standard 2>/dev/null)
 
-hits=""
-tracked_hits=$(git grep -nIE "$PATTERN" -- src index.html "${EXCLUDES[@]}" 2>/dev/null || true)
-untracked_hits=""
-if [ ${#untracked[@]} -gt 0 ]; then
-  untracked_hits=$(grep -nIE "$PATTERN" ${untracked[@]+"${untracked[@]}"} 2>/dev/null || true)
-fi
-hits=$(printf '%s\n%s' "$tracked_hits" "$untracked_hits" | sed '/^$/d')
+# One search per pattern, tracked then new files. $1 is the pattern, $2 is
+# empty or -i. Kept as a function so the two patterns cannot be searched
+# differently by accident; bash 3.2 compatible (scripts/check-bash32.sh).
+search() {
+  local pattern="$1" case_flag="$2" tracked untracked_out=""
+  tracked=$(git grep -nIE $case_flag "$pattern" -- src index.html "${EXCLUDES[@]}" 2>/dev/null || true)
+  if [ ${#untracked[@]} -gt 0 ]; then
+    untracked_out=$(grep -nIE $case_flag "$pattern" ${untracked[@]+"${untracked[@]}"} 2>/dev/null || true)
+  fi
+  printf '%s\n%s\n' "$tracked" "$untracked_out"
+}
+
+hits=$( { search "$CURRENT" "-i"; search "$RETIRED" "-i"; } | sed '/^$/d' | sort -u)
 
 if [ -z "$hits" ]; then
   echo "brand guard: clean - no brand literals outside $BRAND_FILE"

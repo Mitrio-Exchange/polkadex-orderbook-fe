@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrderRecovery } from "@orderbook/core/hooks/useOrderRecovery";
 import { ORDER_RECOVERY as T } from "@/copy/orderRecovery";
-import { WALLET } from "@/lib/routes/wallet";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { Button } from "@/ui";
@@ -45,7 +45,7 @@ export function OrderRecovery() {
       <Button disabled={recovery.checking} onClick={() => pending ? gate.run(act) : act()}>
         {recovery.checking ? T.checking : pending ? T.check : T.done}
       </Button>
-      <Link to={`${WALLET.activity}?tab=orders&check=trade`} className="text-accent-2 underline">{T.history}</Link>
+      <Link to={historyLink(HISTORY_TAB.orders, { check: true })} className="text-accent-2 underline">{T.history}</Link>
     </div>
     <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose={T.unlock} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
   </section>;

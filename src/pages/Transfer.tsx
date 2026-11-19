@@ -38,6 +38,7 @@ import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { CHAIN } from "@/config/brand";
 import { venueConfig, venueNative } from "@/config/venue";
 import { ADD_FUNDS as T } from "@/copy/addFunds";
+import { DEVICE_ACCESS } from "@/copy/deviceAccess";
 import { LOCAL_DEPOSIT_LIMIT as L } from "@/copy/localDepositLimit";
 import { exactFundingAmount, fundingContext, fundingShortfall, readFundingDraft, type FundingDraft } from "@/lib/wallet/fundingDraft";
 import { amountText } from "@/lib/trade/display";
@@ -155,12 +156,13 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
     : capacity?.blocked === "fee" ? T.feeNeeded(amountText(fee, 38, "up"), nativeSymbol)
     : capacity?.blocked === "reserve" ? T.reserveNeeded(amountText(existential, 38, "up"), nativeSymbol) : null);
 
+  const hasTradingAccount = (localTradingAccounts ?? []).length > 0;
   const readiness = transferReadiness({
     direction,
     raw: amount,
     balances: { funding: direction === "to-trading" ? available : row?.funding ?? null, trading: row?.trading ?? null },
     assetSelected: !!row,
-    hasTradingAccount: (localTradingAccounts ?? []).length > 0,
+    hasTradingAccount,
   });
 
   // The funding wallet signs the to-trading leg. Without it the extrinsic
@@ -362,6 +364,11 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
           button rather than after the signature. */}
       {!readiness.ok && readiness.reason && (
         <p role="alert" className="text-xs text-muted">{readiness.reason}</p>
+      )}
+      {/* Where the setup actually is (review 2026-11-18, 3.1 C6), shown with
+          the sentence that asks for it and never on its own. */}
+      {!readiness.ok && readiness.reason === T.needsDevice && (
+        <Link to={WALLET.accounts} className="text-xs text-accent-2 font-semibold">{DEVICE_ACCESS.setup}</Link>
       )}
 
       {missingFundingWallet && (

@@ -8,6 +8,7 @@ import { UnlockModal } from "@/components/account/UnlockModal";
 import { WAITING_TRADES as T } from "@/copy/waitingTrades";
 import { amountText } from "@/lib/trade/display";
 import { WALLET } from "@/lib/routes/wallet";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { STOP_TRADE } from "@/copy/stopTrade";
 import type { WaitingTrade } from "@/lib/trade/waitingTrades";
 import { waitingTradeCurrent } from "@/lib/trade/stopTrade";
@@ -96,8 +97,8 @@ function WaitingTradesList({ marketId, base, quote, gate, onBusyChange }: Props 
     {state === "access" && <Link className="block text-accent-2 underline" to={WALLET.accounts}>{T.device}</Link>}
     <p className="text-xs text-muted">{T.source}</p><p className="text-xs text-muted">{T.missing}</p>
     <div className="flex flex-wrap gap-3 text-xs">
-      <Link className="text-accent-2 underline" to={`${WALLET.activity}?tab=open`}>{T.manage}</Link>
-      <Link className="text-accent-2 underline" to={`${WALLET.activity}?tab=orders`}>{T.history}</Link>
+      <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.open)}>{T.manage}</Link>
+      <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>
     </div>
     <p className="text-xs text-muted">{T.draft}</p>
     <UnlockModal open={!!gate.unlockFor} account={gate.pair} purpose={T.purpose} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />

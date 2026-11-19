@@ -1,10 +1,14 @@
-import { Modal, Segmented, Select } from "@/ui";
+import { Modal, Segmented } from "@/ui";
 import { useTheme, useUpDown } from "@/lib/theme";
 import { LegalLinks } from "@/components/common/LegalLinks";
 
 /**
  * In-app settings - moved here (post-connect) instead of cluttering the top-level menu.
  * Unlike the old static block, these controls are wired and take effect immediately.
+ *
+ * There is no language control. The app has one language and no translations,
+ * so a language select changed nothing (review 2026-11-18, 3.1 C8). A control
+ * that does nothing is worse than no control (learnings 5.8a).
  */
 export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { theme, setTheme } = useTheme();
@@ -13,14 +17,6 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <Modal open={open} onClose={onClose} title="Settings">
       <div className="flex flex-col divide-y divide-border">
-        <Row label="Language">
-          <Select className="w-40" defaultValue="en">
-            <option value="en">English</option>
-            <option value="es">Español</option>
-            <option value="zh">中文</option>
-            <option value="ko">한국어</option>
-          </Select>
-        </Row>
         <Row label="Appearance">
           <Segmented
             className="w-44"

@@ -1,6 +1,7 @@
+import { BRAND } from "@/config/brand";
 import { describe, it, expect } from "vitest";
 
-import { csvField, toCsv, csvFilename, hasRows } from "./csv";
+import { csvField, toCsv, csvFilename, hasRows, CSV_PREFIX, fileSlug } from "./csv";
 
 /*
  * Two failure modes, and the second is the one that gets skipped.
@@ -106,7 +107,7 @@ describe("csvFilename", () => {
   const at = new Date("2026-09-15T16:45:31Z");
 
   it("sorts chronologically and says what it is", () => {
-    expect(csvFilename("trade history", at)).toBe("mitrio-trade-history-2026-09-15T16-45-31Z.csv");
+    expect(csvFilename("trade history", at)).toBe(`${CSV_PREFIX}-trade-history-2026-09-15T16-45-31Z.csv`);
   });
 
   it("contains no colon, which Windows refuses", () => {
@@ -115,7 +116,30 @@ describe("csvFilename", () => {
   });
 
   it("survives a label that is all punctuation", () => {
-    expect(csvFilename("///", at)).toContain("mitrio-export-");
+    expect(csvFilename("///", at)).toContain(`${CSV_PREFIX}-export-`);
+  });
+});
+
+describe("the file name's brand part", () => {
+  // Review 2026-11-18, story A1: downloads were named after a retired brand, a
+  // name typed into this file. It now comes from BRAND.
+  it("is the wordmark as a file-safe slug", () => {
+    expect(CSV_PREFIX).toBe(fileSlug(BRAND.wordmark));
+    expect(CSV_PREFIX).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    expect(csvFilename("orders").startsWith(`${CSV_PREFIX}-orders-`)).toBe(true);
+  });
+
+  it("is not a retired name", () => {
+    // Built from parts so this file carries no retired literal for the guard.
+    const retired = ["mit" + "rio", "dexi" + "fi", "mitra-" + "markets"];
+    expect(retired).not.toContain(CSV_PREFIX);
+    // Positive twin: the same check fires for one of them.
+    expect(retired).toContain(fileSlug("Mit" + "rio"));
+  });
+
+  it("slugs a name the way a file wants it", () => {
+    expect(fileSlug("  Acme Markets!  ")).toBe("acme-markets");
+    expect(fileSlug("///")).toBe("");
   });
 });
 

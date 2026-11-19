@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { CONNECT_WALLET as C } from "@/copy/connectWallet";
+import { defaultConfig } from "@orderbook/core/config";
+import { TRADE } from "@/lib/routes/wallet";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
 import { SetupRetry } from "@/lib/account/setupOutcome";
 
@@ -41,8 +44,13 @@ beforeEach(() => {
   };
 });
 
-const reachSetup = async () => {
-  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{pathname + search}</output>;
+}
+
+const reachSetup = async (from = "/") => {
+  render(<MemoryRouter initialEntries={[from]}><ConnectWallet /><Where /></MemoryRouter>);
   await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
   await userEvent.click(screen.getByRole("button", { name: /My wallet/ }));
   expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
@@ -111,5 +119,40 @@ describe("connecting through a reviewed device setup", () => {
     expect(input).toHaveValue("12.5"); expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: T.review }));
     expect(await screen.findByRole("button", { name: T.confirm })).toBeEnabled();
+  });
+
+  /*
+    Review 2026-11-18, 3.1 C5. finish() always went to the landing market, so a
+    user who connected from another market lost it and the amount they typed.
+  */
+  const finishSetup = async (from: string) => {
+    await reachSetup(from);
+    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    await userEvent.click(screen.getByRole("button", { name: T.confirm }));
+    await userEvent.click(await screen.findByRole("button", { name: C.startTrading }));
+  };
+
+  it("returns to the market the user started from, query and all", async () => {
+    const from = `${TRADE.trading("DOTUSDT")}?view=simple`;
+    await finishSetup(from);
+    expect(screen.getByTestId("where")).toHaveTextContent(from);
+  });
+
+  it("stays on any other page the user started from", async () => {
+    await finishSetup("/wallet");
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/wallet$/);
+  });
+
+  it("goes to the landing market only from a page that is not a place", async () => {
+    // Positive twin: finish() does navigate when there is nowhere to stay.
+    await finishSetup("/");
+    expect(screen.getByTestId("where")).toHaveTextContent(TRADE.trading(defaultConfig.landingPageMarket));
+  });
+
+  it("points backup files at a place that exists, and never at Google Drive", async () => {
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Advanced/ }));
+    expect(screen.getByText(C.backupFile)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Google Drive|account menu/);
   });
 });

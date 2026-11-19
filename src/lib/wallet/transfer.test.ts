@@ -8,6 +8,7 @@ import {
   sourceBalance,
   transferReadiness,
 } from "./transfer";
+import { ADD_FUNDS } from "@/copy/addFunds";
 
 const ok = { funding: "100", trading: "50" };
 
@@ -98,7 +99,7 @@ describe("transferReadiness", () => {
     // Saves someone filling in a form that could never submit.
     const r = transferReadiness({ ...base, raw: "", hasTradingAccount: false });
     expect(r.ok).toBe(false);
-    expect(blockedBecause(r)).toContain("trading account first");
+    expect(blockedBecause(r)).toBe(ADD_FUNDS.needsDevice);
   });
 
   it("asks for an asset first", () => {

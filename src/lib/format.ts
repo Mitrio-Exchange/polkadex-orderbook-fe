@@ -1,22 +1,44 @@
+import { UNKNOWN_FIGURE, tickerChange } from "@/lib/trading/tickerDisplay";
+
 export const trunc = (addr?: string, head = 6, tail = 4): string =>
   !addr ? "" : addr.length <= head + tail ? addr : `${addr.slice(0, head)}…${addr.slice(-tail)}`;
 
-export const num = (v: number | string | undefined, dp = 4): string => {
-  const n = typeof v === "string" ? parseFloat(v) : v;
-  if (n === undefined || n === null || Number.isNaN(n)) return "0";
-  return n.toLocaleString("en-US", { maximumFractionDigits: dp });
+/*
+  NEVER RENDER AN UNKNOWN AS A VALUE (review 2026-11-18, 3.4 U1).
+
+  These turned undefined, null, NaN and unparseable text into "0", "$0.00" and
+  "0.00%", and they sit behind every History row, the Pro book and recent
+  trades, open orders and the claim panel. A missing figure is now the app's
+  one unknown figure (UNKNOWN_FIGURE, the same hyphen the tickers use), and a
+  real zero still reads as zero.
+
+  A string counts only if it is a plain decimal. `parseFloat` reads a prefix,
+  so "0x1A" was 0, "12abc" was 12 and "1,234.5" was 1: a wrong figure, which is
+  worse than a missing one. A number counts if it is finite.
+*/
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+
+export const figure = (v: number | string | null | undefined): number | null => {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  return DECIMAL.test(t) ? Number(t) : null;
 };
 
-export const usd = (v: number | string | undefined): string => {
-  const n = typeof v === "string" ? parseFloat(v) : v;
-  if (!n || Number.isNaN(n)) return "$0.00";
-  return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+export const num = (v: number | string | null | undefined, dp = 4): string => {
+  const n = figure(v);
+  return n === null ? UNKNOWN_FIGURE : n.toLocaleString("en-US", { maximumFractionDigits: dp });
 };
 
-export const pct = (v: number | string | undefined): string => {
-  const n = typeof v === "string" ? parseFloat(v) : v;
-  if (n === undefined || Number.isNaN(n as number)) return "0.00%";
-  return `${(n as number) >= 0 ? "+" : ""}${(n as number).toFixed(2)}%`;
+export const usd = (v: number | string | null | undefined): string => {
+  const n = figure(v);
+  return n === null ? UNKNOWN_FIGURE : n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+};
+
+/** The same text as the ticker's 24h change (`tickerChange`), so a 0 move reads "0.00%" in both. */
+export const pct = (v: number | string | null | undefined): string => {
+  const n = figure(v);
+  return n === null ? UNKNOWN_FIGURE : tickerChange(n).text;
 };
 
 export const copy = async (text: string): Promise<boolean> => {

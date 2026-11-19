@@ -6,6 +6,9 @@ import { MemoryRouter } from "react-router-dom";
 
 import { Transfer } from "./Transfer";
 import { CHAIN } from "@/config/brand";
+import { ADD_FUNDS } from "@/copy/addFunds";
+import { DEVICE_ACCESS } from "@/copy/deviceAccess";
+import { WALLET } from "@/lib/routes/wallet";
 
 /*
  * No unlock gate on Transfer. The funding wallet signs both directions: the
@@ -18,6 +21,7 @@ const depositMutate = vi.fn();
 const withdrawMutate = vi.fn();
 
 let addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
+let keys: { address: string }[] = [{ address: "5Trade" }];
 let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
 
 vi.mock("@orderbook/core/hooks", () => ({
@@ -66,7 +70,7 @@ vi.mock("@orderbook/core/providers/user/profile", () => ({
 
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({
   useConnectWalletProvider: () => ({
-    localTradingAccounts: [{ address: "5Trade" }],
+    localTradingAccounts: keys,
     selectedWallet: { address: "5Main" },
   }),
 }));
@@ -86,6 +90,7 @@ beforeEach(() => {
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
+  keys = [{ address: "5Trade" }];
   pair = { isLocked: true, unlock: vi.fn(() => { throw new Error("locked"); }) };
 });
 
@@ -149,5 +154,24 @@ describe("transfer", () => {
   it("opens in the direction the link asked for", async () => {
     render("/wallet/transfer?direction=to-funding");
     expect(screen.getByRole("button", { name: /move to funding/i })).toBeInTheDocument();
+  });
+
+  /*
+    Review 2026-11-18, 3.1 C6. Without a trading key the form said one "is
+    created the first time you trade", which is false: it is set up in the
+    connect flow. It now says so and links to where setup lives.
+  */
+  it("without a trading key, says to set this device up and links to where that happens", async () => {
+    keys = [];
+    render("/wallet/transfer?direction=to-trading");
+    expect(screen.getByText(ADD_FUNDS.needsDevice)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: DEVICE_ACCESS.setup })).toHaveAttribute("href", WALLET.accounts);
+  });
+
+  it("with a trading key, shows neither", async () => {
+    // Positive twin: the same queries find nothing only because the key exists.
+    render("/wallet/transfer?direction=to-trading");
+    expect(screen.queryByText(ADD_FUNDS.needsDevice)).toBeNull();
+    expect(screen.queryByRole("link", { name: DEVICE_ACCESS.setup })).toBeNull();
   });
 });

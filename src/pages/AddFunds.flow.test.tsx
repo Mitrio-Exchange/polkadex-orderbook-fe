@@ -288,3 +288,23 @@ it("a withdrawal request points to collection, not an arrived balance", async ()
   mock.owner = mock.signer = "wallet-b"; view.redraw();
   expect(screen.queryByText(P.requested)).not.toBeInTheDocument();
 });
+
+/*
+ * Review 2026-11-18, 3.4 U6. An unknown wallet address rendered "-" with a
+ * live Copy button that copied an empty string.
+ */
+it("says the wallet address is not known yet, and offers nothing to copy", () => {
+  // ConnectGate already stops an EMPTY address before this card renders, so
+  // the shape that reaches it is a blank one. Either way: no address, no copy.
+  mock.owner = "   ";
+  open();
+  expect(screen.getByText(T.addressUnknown)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: T.copyAddress })).toBeNull();
+});
+it("shows a known wallet address with its Copy button", () => {
+  // Positive twin: the same query finds the button when there is an address.
+  open();
+  expect(screen.getByText("wallet-a")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: T.copyAddress })).toBeInTheDocument();
+  expect(screen.queryByText(T.addressUnknown)).toBeNull();
+});
