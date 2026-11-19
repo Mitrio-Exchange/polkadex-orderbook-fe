@@ -200,3 +200,23 @@ export const rejectionText = (reason: string): string =>
 
 export const rejection = (reason: string, endpoint: string): VenueError =>
   new VenueError({ kind: "rejected", status: 202, endpoint, message: rejectionText(reason), reason });
+
+// Pallet spec §18.14 ruling 82: why the chain refuses the forced exit, by the pallet's error name, in
+// the order it checks them; exitGate (exitGate.ts) lists those that stand and the block the exit
+// opens at. DisputePending also holds a slow-lane claim while a dispute could revoke its snapshot.
+export const EXIT_REFUSALS = {
+  NotHalted: "The venue is running. Withdraw as usual instead.",
+  ExitTooSoon: "The exit opens a set number of blocks after the venue halts.",
+  ExitNotOpen: "The exit cannot use the latest snapshot. After a recovery, claim from it instead.",
+  DisputeWindowOpen: "The exit opens once the latest snapshot can no longer be disputed.",
+  DisputePending: "A dispute is open. Governance has to resolve it first.",
+} as const;
+
+export type ExitRefusal = keyof typeof EXIT_REFUSALS;
+
+// The words for a refusal by its name, from exitGate or from a failed exit or claim on chain; a name
+// not here is said as it is, never hidden.
+export const exitRefusalText = (name: string): string =>
+  Object.prototype.hasOwnProperty.call(EXIT_REFUSALS, name)
+    ? EXIT_REFUSALS[name as ExitRefusal]
+    : `The chain refused it: ${name}.`;

@@ -1,12 +1,12 @@
 // The venue's text forms and byte layouts (api.md §2, formats.md §1, §2 and §4), and the 32 bytes a
 // signature covers (api.md §5).
-import { hexToU8a, isHex, stringToU8a } from "@polkadot/util";
+import { hexToU8a, isHex, stringToU8a, u8aToHex } from "@polkadot/util";
 import { blake2AsU8a, decodeAddress, encodeAddress } from "@polkadot/util-crypto";
 
 import { toastTitle } from "@/lib/notify/toastTitle";
 
 import { VenueError } from "./errors";
-import { bool, concat, option, reader, u128, u32, u64, u8, vec, type Reader } from "./scale";
+import { bool, concat, option, reader, u128, u32, u64, u8, uint, vec, type Reader } from "./scale";
 
 const invalid = (message: string): never => {
   throw new VenueError({ kind: "invalid", message });
@@ -261,4 +261,61 @@ export const decodeLedger = (bytes: Uint8Array): LedgerLeaf[] => {
   }
   r.end();
   return leaves;
+};
+
+// formats.md §1, SnapshotSummary: four u64, three H256, a u32 and a u16, then state_root and, since
+// pallet spec §18.14 ruling 79, outcomes_root, the root of the snapshot's order outcomes; 198 bytes.
+// The operators sign it under "vsop-snapshot" through signingMessage; Snapshots(id) holds it.
+export type SnapshotSummary = {
+  snapshot_id: number;
+  set_id: number;
+  last_ingress_nonce: number;
+  last_block: number;
+  balance_root: string;
+  order_log_hash: string;
+  withdrawals_root: string;
+  withdrawal_count: number;
+  state_version: number;
+  state_root: string;
+  outcomes_root: string;
+};
+
+const root = (hex: string, field: string): Uint8Array =>
+  isHex(hex, 256) ? hexToU8a(hex) : invalid(`${field} is not 32 bytes of 0x hex: ${hex}`);
+
+export const encodeSummary = (s: SnapshotSummary): Uint8Array =>
+  concat(
+    u64(whole(s.snapshot_id, "snapshot_id")),
+    u64(whole(s.set_id, "set_id")),
+    u64(whole(s.last_ingress_nonce, "last_ingress_nonce")),
+    u64(whole(s.last_block, "last_block")),
+    root(s.balance_root, "balance_root"),
+    root(s.order_log_hash, "order_log_hash"),
+    root(s.withdrawals_root, "withdrawals_root"),
+    u32(whole(s.withdrawal_count, "withdrawal_count")),
+    uint(whole(s.state_version, "state_version"), 2),
+    root(s.state_root, "state_root"),
+    root(s.outcomes_root, "outcomes_root")
+  );
+
+// A summary's 198 bytes back to its fields, read to the last byte.
+export const decodeSummary = (bytes: Uint8Array): SnapshotSummary => {
+  const r = reader(bytes);
+  const id = (field: string) => exact(r.uint(8), field);
+  const hash = () => u8aToHex(r.take(32));
+  const summary: SnapshotSummary = {
+    snapshot_id: id("snapshot_id"),
+    set_id: id("set_id"),
+    last_ingress_nonce: id("last_ingress_nonce"),
+    last_block: id("last_block"),
+    balance_root: hash(),
+    order_log_hash: hash(),
+    withdrawals_root: hash(),
+    withdrawal_count: Number(r.uint(4)),
+    state_version: Number(r.uint(2)),
+    state_root: hash(),
+    outcomes_root: hash(),
+  };
+  r.end();
+  return summary;
 };

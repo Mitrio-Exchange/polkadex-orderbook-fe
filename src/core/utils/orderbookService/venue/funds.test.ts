@@ -27,6 +27,13 @@ describe("laneStatus, in the order the pallet checks a claim", () => {
     expect(laneStatus(10n, record({ slowLaneOpensAt: null }))).toBe("WAITING: for the slow lane");
   });
 
+  it("holds the open slow lane while a dispute could revoke the snapshot, never the fast lane (venue ruling 82)", () => {
+    const held = record({ now: 1300n, disputePending: true });
+    expect(laneStatus(10n, held)).toBe("DISPUTED: the slow lane waits for a dispute on an earlier snapshot");
+    expect(laneStatus(10n, { ...held, fastLaneRoom: 10n })).toBe("READY: fast lane, paid at once");
+    expect(laneStatus(10n, { ...held, now: 1100n })).toMatch(/^WAITING: slow lane opens at block 1300/);
+  });
+
   it("under a public dispute pays only on the fast lane; under a signer's, nothing", () => {
     const disputed = record({ status: "disputed", publicDispute: true, now: 9999n });
     expect(laneStatus(10n, { ...disputed, fastLaneRoom: 10n })).toBe("READY: fast lane, paid at once");

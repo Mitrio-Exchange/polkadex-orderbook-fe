@@ -5,9 +5,10 @@ import { TypeRegistry } from "@polkadot/types";
 import { cryptoWaitReady } from "@polkadot/util-crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { assetArg, claimRecord, exitChain, palletKey } from "./chain";
+import { assetArg, claimRecord, exitChain, exitRecord, palletKey } from "./chain";
 import { claimState } from "./claims";
 import { exitProofs } from "./exit";
+import { exitGate } from "./exitGate";
 import V from "./fixtures/exit-proof-vectors.json";
 
 /*
@@ -29,6 +30,7 @@ registry.register({
     withdrawalCount: "u32",
     stateVersion: "u16",
     stateRoot: "H256",
+    outcomesRoot: "H256",
   },
   VenueSnapshotRecord: {
     summary: "VenueSummary",
@@ -62,11 +64,26 @@ const record = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const storage = (read: (...keys: unknown[]) => unknown, entries: unknown[] = []) =>
-  Object.assign(vi.fn(async (...keys: unknown[]) => read(...keys)), { entries: vi.fn(async () => entries) });
+const storage = (read: (...keys: unknown[]) => unknown, entries: [unknown, unknown][] = []) =>
+  Object.assign(vi.fn(async (...keys: unknown[]) => read(...keys)), {
+    entries: vi.fn(async () => entries),
+    keys: vi.fn(async () => entries.map(([key]) => key)),
+  });
+
+type Over = {
+  snapshot?: unknown;
+  dispute?: unknown;
+  claimed?: unknown;
+  archive?: string;
+  // Ruling 82: the snapshots with an open dispute, the last accepted one, and the halt.
+  disputed?: number[];
+  nonce?: number;
+  halted?: boolean;
+  haltedSince?: number | null;
+};
 
 // The pallet's storage for the vectors' snapshot 7: Alice's native deposit at ingress 12 is since it.
-const pallet = (over: { snapshot?: unknown; dispute?: unknown; claimed?: unknown; archive?: string } = {}) => ({
+const pallet = (over: Over = {}) => ({
   highestLive: storage(() => make("u64", 7)),
   snapshots: storage((id) => make("Option<VenueSnapshotRecord>", id === 7 ? (over.snapshot ?? record()) : null)),
   venueEndpoints: storage(() => make("VenueEndpoints", { archiveUrl: over.archive ?? "http://127.0.0.1:9100/archive" })),
@@ -78,19 +95,32 @@ const pallet = (over: { snapshot?: unknown; dispute?: unknown; claimed?: unknown
     const [, asset] = key as [string, { Native?: null }];
     return make("Vec<(u64, u128)>", "Native" in asset ? [[12, 70]] : []);
   }),
-  disputes: storage(() => make("Option<VenueDispute>", over.dispute ?? null)),
+  disputes: storage(
+    () => make("Option<VenueDispute>", over.dispute ?? null),
+    (over.disputed ?? []).map((id): [unknown, unknown] => [{ args: [make("u64", id)] }, null])
+  ),
   claimedIndex: storage(() => make("Option<(AccountId, u64)>", over.claimed ?? null)),
   fastLanePaid: storage(() => make("u128", 100)),
   fastLaneBps: storage(() => make("u16", 500)),
   pool: storage(() => make("u128", 10_000)),
+  snapshotNonce: storage(() => make("u64", over.nonce ?? 7)),
+  halted: storage(() => make("bool", over.halted ?? false)),
+  haltedSince: storage(() => make("Option<u32>", over.haltedSince ?? null)),
+  openDisputes: storage(() => make("u32", (over.disputed ?? []).length)),
 });
 
-const node = (best = pallet(), finalised = pallet()) => {
-  const at = vi.fn(async () => ({ query: { venueSettlement: finalised } }));
+// The constants of the development runtime: MaxRevokeSpan 16, ExitDelay 5.
+const CONSTS = { venueSettlement: { maxRevokeSpan: make("u32", 16), exitDelay: make("u32", 5) } };
+
+// The best block is 60, the finalised one 58.
+const node = (best = pallet(), finalised = pallet(), consts: unknown = CONSTS) => {
+  const system = { number: vi.fn(async () => make("u32", 58)) };
+  const at = vi.fn(async () => ({ query: { venueSettlement: finalised, system }, consts }));
   const api = {
     isReady: Promise.resolve(),
     query: { venueSettlement: best, system: { number: vi.fn(async () => make("u32", 60)) } },
     rpc: { chain: { getFinalizedHead: vi.fn(async () => make("Hash", HEAD)) } },
+    consts,
     at,
   };
   return { api: api as unknown as ApiPromise, at, best, finalised };
@@ -161,6 +191,7 @@ describe("claimRecord (pallet spec §18.14 ruling 74)", () => {
       claimed: false,
       fastLaneRoom: 400n,
       now: 60n,
+      disputePending: false,
     });
     expect(best.fastLanePaid).toHaveBeenCalledWith(7, { Native: null });
     expect(claimState(400n, r)).toEqual({ state: "claiming", lane: "fast" });
@@ -181,5 +212,71 @@ describe("claimRecord (pallet spec §18.14 ruling 74)", () => {
     const r = await claimRecord(node().api, "VenueSettlement")({ ...leaf, snapshot_id: 8 });
     expect(r).toMatchObject({ status: null, slowLaneOpensAt: null });
     expect(claimState(10n, r)).toEqual({ state: "pending" });
+  });
+
+  it("holds the slow lane while a dispute on an earlier snapshot could revoke this one (ruling 82)", async () => {
+    // Snapshot 7's slow lane opened at block 50; 401 is over the fast lane's room of 400.
+    const open = { snapshot: record({ slowLaneOpensAt: 50 }) };
+    const read = async (over: Over) => claimRecord(node(pallet({ ...open, ...over })).api, "VenueSettlement")(leaf);
+    expect(claimState(401n, await read({}))).toEqual({ state: "claiming", lane: "slow" });
+    const earlier = await read({ disputed: [5] });
+    expect(earlier.disputePending).toBe(true);
+    expect(claimState(401n, earlier)).toEqual({ state: "held" });
+    // The fast lane still pays under it.
+    expect(claimState(400n, earlier)).toEqual({ state: "claiming", lane: "fast" });
+    // A dispute on a later snapshot revokes nothing at or below it.
+    expect((await read({ disputed: [8] })).disputePending).toBe(false);
+    // Nor does one below the reach of an upheld dispute: with 37 accepted, 38 - 2 x 16 is the lowest, 6.
+    expect((await read({ disputed: [5], nonce: 37 })).disputePending).toBe(false);
+    expect((await read({ disputed: [6], nonce: 37 })).disputePending).toBe(true);
+  });
+
+  it("names a chain that lacks MaxRevokeSpan rather than guessing it", async () => {
+    await expect(claimRecord(node(pallet(), pallet(), { venueSettlement: {} }).api, "VenueSettlement")(leaf)).rejects.toThrow(
+      "the chain has no VenueSettlement.maxRevokeSpan: check VENUE_PALLET"
+    );
+  });
+});
+
+describe("exitRecord (pallet spec §18.14 ruling 82)", () => {
+  const read = (finalised: ReturnType<typeof pallet>, consts?: unknown) =>
+    exitRecord(node(pallet(), finalised, consts).api, "VenueSettlement")();
+
+  it("reads the halt, ExitDelay, the base and the open disputes at the finalised head", async () => {
+    const { api, at, best } = node(pallet(), pallet({ halted: true, haltedSince: 50 }));
+    const r = await exitRecord(api, "VenueSettlement")();
+    expect(at).toHaveBeenCalledTimes(1);
+    expect(best.halted).not.toHaveBeenCalled();
+    expect(r).toEqual({
+      halted: true,
+      haltedSince: 50n,
+      exitDelay: 5n,
+      base: { snapshotId: 7, governance: false, status: "accepted", slowLaneOpensAt: 80n },
+      openDisputes: 0,
+      now: 58n,
+    });
+    // Halted at 50 with a delay of 5, the delay is over at 58; the base's window runs to 80.
+    expect(exitGate(r)).toEqual({ state: "closed", refusals: ["DisputeWindowOpen"], opensAt: 80n, now: 58n });
+  });
+
+  it("sees a running venue, a governance base, no base, and an open dispute", async () => {
+    expect(exitGate(await read(pallet()))).toMatchObject({ state: "closed", refusals: ["NotHalted"], opensAt: null });
+    const governance = await read(pallet({ halted: true, haltedSince: 1, snapshot: record({ kind: "Governance", slowLaneOpensAt: 2 }) }));
+    expect(governance.base?.governance).toBe(true);
+    expect(exitGate(governance)).toMatchObject({ refusals: ["ExitNotOpen"], opensAt: null });
+    const none = pallet({ halted: true, haltedSince: 1 });
+    none.highestLive = storage(() => make("u64", 0));
+    expect((await read(none)).base).toBeNull();
+    const disputed = await read(pallet({ halted: true, haltedSince: 1, snapshot: record({ slowLaneOpensAt: 2 }), disputed: [3] }));
+    expect(exitGate(disputed)).toMatchObject({ refusals: ["DisputePending"], opensAt: null });
+    const open = await read(pallet({ halted: true, haltedSince: 1, snapshot: record({ slowLaneOpensAt: 2 }) }));
+    expect(exitGate(open)).toEqual({ state: "open", snapshotId: 7 });
+  });
+
+  it("names a chain from before ruling 82, which has no ExitDelay, and a wrong pallet", async () => {
+    await expect(read(pallet({ halted: true }), { venueSettlement: { maxRevokeSpan: make("u32", 16) } })).rejects.toThrow(
+      "the chain has no VenueSettlement.exitDelay: check VENUE_PALLET"
+    );
+    await expect(exitRecord(node().api, "OtherVenue")()).rejects.toThrow("the chain has no OtherVenue.highestLive: check VENUE_PALLET");
   });
 });

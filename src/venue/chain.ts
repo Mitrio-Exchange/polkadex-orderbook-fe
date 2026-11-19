@@ -1,14 +1,15 @@
 // The settlement pallet's storage behind a withdrawal's claim and the forced exit (pallet README,
-// Storage; pallet spec §18.14 rulings 74 and 76), read through the app's polkadot.js connection to
-// VENUE_RPC_URL. The connection is the caller's: only its type is imported here.
+// Storage; pallet spec §18.14 rulings 74, 76 and 82), read through the app's polkadot.js connection
+// to VENUE_RPC_URL. The connection is the caller's: only its type is imported here.
 import type { ApiPromise } from "@polkadot/api";
 import type { Codec } from "@polkadot/types/types";
 import { hexToString, isHex } from "@polkadot/util";
 
-import type { ClaimRecord } from "./claims";
+import { disputeThrough, type ClaimRecord } from "./claims";
 import { ASSET } from "./codec";
 import { VenueError } from "./errors";
 import type { DepositLogs, ExitChain } from "./exit";
+import type { ExitRecord } from "./exitGate";
 
 // polkadot.js names a pallet in lower camel case: VenueSettlement is api.query.venueSettlement.
 export const palletKey = (pallet: string): string => pallet.charAt(0).toLowerCase() + pallet.slice(1);
@@ -41,23 +42,35 @@ const timed = <T>(read: Promise<T>, what: string, ms = 20_000): Promise<T> => {
 
 type Storage = ((...keys: unknown[]) => Promise<Codec>) & {
   entries: () => Promise<[{ args: Codec[] }, Codec][]>;
+  keys: () => Promise<{ args: Codec[] }[]>;
 };
 
-const item = (query: unknown, pallet: string, name: string): Storage => {
-  const found = (query as Record<string, Record<string, Storage> | undefined>)[palletKey(pallet)]?.[name];
+// A storage item or a constant of the pallet, by polkadot.js's name for it.
+const named = <T>(root: unknown, pallet: string, name: string): T => {
+  const found = (root as Record<string, Record<string, T> | undefined>)[palletKey(pallet)]?.[name];
   if (!found) throw new VenueError({ kind: "config", message: `the chain has no ${pallet}.${name}: check VENUE_PALLET` });
   return found;
 };
+const item = (query: unknown, pallet: string, name: string): Storage => named<Storage>(query, pallet, name);
+const constant = (api: { consts: unknown }, pallet: string, name: string): bigint =>
+  BigInt(named<Codec>(api.consts, pallet, name).toString());
+
+// A snapshot record's status by name; null for no record.
+const statusOf = (record: { status?: unknown } | null): ClaimRecord["status"] => {
+  const status = typeof record?.status === "string" ? record.status.toLowerCase() : null;
+  return status === "accepted" || status === "disputed" || status === "revoked" ? status : null;
+};
 
 // Ruling 74: what the chain says about one leaf, the reads of the pallet's verify_claim, at the best
-// block. ClaimedIndex is set by the verifiers' unsigned claim as by a claim by hand.
+// block. ClaimedIndex is set by the verifiers' unsigned claim as by a claim by hand. Ruling 82: the
+// open disputes, SnapshotNonce and MaxRevokeSpan say whether a dispute holds the slow lane.
 export const claimRecord =
   (api: ApiPromise, pallet: string) =>
   async (leaf: { snapshot_id: number; index: number; asset: string }): Promise<ClaimRecord> => {
     await timed(api.isReady, "at all");
     const read = (name: string, ...keys: unknown[]) => item(api.query, pallet, name)(...keys);
     const id = leaf.snapshot_id;
-    const [snapshot, dispute, claimed, paid, bps, pool, number] = await timed(
+    const [snapshot, dispute, claimed, paid, bps, pool, number, disputed, nonce] = await timed(
       Promise.all([
         read("snapshots", id),
         read("disputes", id),
@@ -66,22 +79,28 @@ export const claimRecord =
         read("fastLaneBps"),
         read("pool", assetArg(leaf.asset)),
         (api.query as unknown as { system: { number: () => Promise<Codec> } }).system.number(),
+        item(api.query, pallet, "disputes").keys(),
+        read("snapshotNonce"),
       ]),
       `for snapshot ${id}`
     );
     const record = snapshot.toJSON() as Record<string, unknown> | null;
     const by = (dispute.toJSON() as { by?: unknown } | null)?.by;
-    const status = typeof record?.status === "string" ? record.status.toLowerCase() : null;
     // The pallet's fast_lane_cap: FastLaneBps of the pool as it stands, less what the lane has paid.
     const room = (BigInt(bps.toString()) * BigInt(pool.toString())) / 10_000n - BigInt(paid.toString());
     return {
-      status: status === "accepted" || status === "disputed" || status === "revoked" ? status : null,
+      status: statusOf(record),
       publicDispute: typeof by === "object" && by !== null && "public" in by,
       slowLaneOpensAt: big(record?.slowLaneOpensAt),
       claimsClosed: record?.claimsClosed === true,
       claimed: !(claimed as unknown as { isNone: boolean }).isNone,
       fastLaneRoom: room > 0n ? room : 0n,
       now: BigInt(number.toString()),
+      disputePending: disputeThrough(id, {
+        disputed: disputed.map((key) => Number(key.args[0].toString())),
+        snapshotNonce: Number(nonce.toString()),
+        maxRevokeSpan: Number(constant(api, pallet, "maxRevokeSpan")),
+      }),
     };
   };
 
@@ -89,16 +108,22 @@ export const claimRecord =
 const text = (value: unknown): string =>
   typeof value === "string" ? (isHex(value) ? hexToString(value) : value) : "";
 
+// The chain's state at its finalised head, and a timed read of the pallet's storage there.
+const finalised = async (api: ApiPromise, pallet: string) => {
+  await timed(api.isReady, "at all");
+  const head = await timed(api.rpc.chain.getFinalizedHead(), "for its finalised head");
+  const at = await timed(api.at(head), "for its finalised state");
+  const read = (name: string, ...keys: unknown[]) => timed(item(at.query, pallet, name)(...keys), `for ${name}`);
+  return { at, read };
+};
+
 // Ruling 76: the exit base and the account's deposits, read at the finalised head as `venue-verifier
 // exit-proof` reads them: HighestLive, its Snapshots record, VenueEndpoints, and DepositLog of every
 // asset in the Allowlist.
 export const exitChain =
   (api: ApiPromise, pallet: string): ExitChain =>
   async (account) => {
-    await timed(api.isReady, "at all");
-    const head = await timed(api.rpc.chain.getFinalizedHead(), "for its finalised head");
-    const at = await timed(api.at(head), "for its finalised state");
-    const read = (name: string, ...keys: unknown[]) => timed(item(at.query, pallet, name)(...keys), `for ${name}`);
+    const { at, read } = await finalised(api, pallet);
     const highest = Number((await read("highestLive")).toString());
     const [snapshot, endpoints, listed] = await Promise.all([
       read("snapshots", highest),
@@ -124,3 +149,36 @@ export const exitChain =
     const governance = String(record.kind).toLowerCase() === "governance";
     return { record: { governance, summary: base }, archiveUrl, logs };
   };
+
+// Ruling 82: what decides whether the forced exit is open, read at the finalised head as the pallet's
+// exit_base reads it: Halted, HaltedSince, the ExitDelay constant, HighestLive's record and
+// OpenDisputes, with the block's number. exitGate turns it into the block the exit opens at and why
+// it is refused until then.
+export const exitRecord = (api: ApiPromise, pallet: string) => async (): Promise<ExitRecord> => {
+  const { at, read } = await finalised(api, pallet);
+  const highest = Number((await read("highestLive")).toString());
+  const [halted, since, snapshot, disputes, number] = await Promise.all([
+    read("halted"),
+    read("haltedSince"),
+    read("snapshots", highest),
+    read("openDisputes"),
+    timed((at.query as unknown as { system: { number: () => Promise<Codec> } }).system.number(), "for its block"),
+  ]);
+  const record = snapshot.toJSON() as { kind?: unknown; status?: unknown; slowLaneOpensAt?: unknown } | null;
+  const missing = (): never => {
+    throw new VenueError({ kind: "malformed", message: `the chain's record of snapshot ${highest} has no slow_lane_opens_at` });
+  };
+  return {
+    halted: halted.toJSON() === true,
+    haltedSince: big(since.toJSON()),
+    exitDelay: constant(at, pallet, "exitDelay"),
+    base: record && {
+      snapshotId: highest,
+      governance: String(record.kind).toLowerCase() === "governance",
+      status: statusOf(record),
+      slowLaneOpensAt: big(record.slowLaneOpensAt) ?? missing(),
+    },
+    openDisputes: Number(disputes.toString()),
+    now: BigInt(number.toString()),
+  };
+};

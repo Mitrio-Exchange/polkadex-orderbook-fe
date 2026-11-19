@@ -5,41 +5,46 @@ import { hexToU8a, stringToU8a, u8aToHex } from "@polkadot/util";
 import { cryptoWaitReady, sr25519Verify } from "@polkadot/util-crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { signingMessage, toBinding } from "./codec";
-import { concat, u32, u64, uint } from "./scale";
+import { decodeSummary, encodeSummary, signingMessage, toBinding } from "./codec";
+import { VenueError } from "./errors";
+import { concat, u32, u64 } from "./scale";
 import V from "./fixtures/signing-vectors.json";
 
 /*
- * The settlement pallet's published vectors (docs/signing-vectors.json, copied byte for byte). They
- * sign a snapshot and a dispute rather than a client request, through the same preimage every
- * client signature uses: blake2_256(domain ++ genesis_hash ++ SCALE(venue_id) ++ SCALE(payload)).
+ * The settlement pallet's published vectors (docs/signing-vectors.json at d36488f, copied byte for
+ * byte). They sign a snapshot and a dispute rather than a client request, through the same preimage
+ * every client signature uses: blake2_256(domain ++ genesis_hash ++ SCALE(venue_id) ++ SCALE(payload)).
+ * The summary ends with outcomes_root since pallet spec §18.14 ruling 79: 198 bytes, a 247-byte preimage.
  */
 beforeAll(async () => {
   await cryptoWaitReady();
 });
 
-// formats.md §1, SnapshotSummary: four u64, three H256, u32, u16, H256; 166 bytes.
-const summary = () =>
-  concat(
-    u64(V.summary.snapshot_id),
-    u64(V.summary.set_id),
-    u64(V.summary.last_ingress_nonce),
-    u64(V.summary.last_block),
-    hexToU8a(V.summary.balance_root),
-    hexToU8a(V.summary.order_log_hash),
-    hexToU8a(V.summary.withdrawals_root),
-    u32(V.summary.withdrawal_count),
-    uint(V.summary.state_version, 2),
-    hexToU8a(V.summary.state_root)
-  );
+// formats.md §1, SnapshotSummary, through the layer's own codec.
+const summary = () => encodeSummary(V.summary);
 
 const dispute = () => concat(u64(V.dispute.snapshot_id), u64(V.dispute.set_id));
 
 describe("docs/signing-vectors.json", () => {
-  it("encodes the venue id and the summary as the pallet does", () => {
+  it("encodes the venue id and the summary as the pallet does, outcomes_root last", () => {
     expect(u8aToHex(u32(V.venue_id))).toBe(V.venue_id_scale);
-    expect(summary().length).toBe(166);
+    expect(summary().length).toBe(198);
     expect(u8aToHex(summary())).toBe(V.summary_scale);
+    expect(u8aToHex(summary().subarray(166))).toBe(V.summary.outcomes_root);
+  });
+
+  it("decodes the summary's 198 bytes to the vector's fields, and refuses a byte more or less", () => {
+    expect(decodeSummary(hexToU8a(V.summary_scale))).toEqual(V.summary);
+    expect(() => decodeSummary(hexToU8a(`${V.summary_scale}00`))).toThrow(/left over/);
+    expect(() => decodeSummary(hexToU8a(V.summary_scale).subarray(0, 197))).toThrow(RangeError);
+    // The 166 bytes of a summary from before ruling 79 are not a summary any more.
+    expect(() => decodeSummary(hexToU8a(V.summary_scale).subarray(0, 166))).toThrow(RangeError);
+  });
+
+  it("refuses a root that is not 32 bytes, before anything is signed", () => {
+    const short = { ...V.summary, outcomes_root: V.summary.outcomes_root.slice(0, -2) };
+    expect(() => encodeSummary(short)).toThrow(VenueError);
+    expect(() => encodeSummary(short)).toThrow(/outcomes_root is not 32 bytes/);
   });
 
   it("names the two domains by their raw ASCII bytes", () => {

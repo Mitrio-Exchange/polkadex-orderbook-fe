@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  EXIT_REFUSALS,
   VenueError,
   asVenueError,
   classify,
   entryState,
+  exitRefusalText,
   isTransient,
   refusal,
   rejection,
@@ -197,5 +199,30 @@ describe("rejection (api.md §5.1)", () => {
   it("keeps the core's RejectReason name beside the sentence, for a screen that words it itself", () => {
     expect(rejection("InsufficientFunds", "POST /v1/orders")).toMatchObject({ kind: "rejected", reason: "InsufficientFunds" });
     expect(rejection("Overflow", "DELETE /v1/orders").reason).toBe("Overflow");
+  });
+});
+
+describe("exit refusals (pallet spec §18.14 ruling 82)", () => {
+  it("words each refusal the exit meets before its leaf is checked, in the pallet's order", () => {
+    expect(Object.keys(EXIT_REFUSALS)).toEqual(["NotHalted", "ExitTooSoon", "ExitNotOpen", "DisputeWindowOpen", "DisputePending"]);
+    for (const name of ["ExitTooSoon", "DisputeWindowOpen", "DisputePending"] as const) {
+      expect(exitRefusalText(name)).toBe(EXIT_REFUSALS[name]);
+    }
+  });
+
+  it("says a name it has no words for rather than hiding it, inherited names included", () => {
+    expect(exitRefusalText("BadLedgerProof")).toBe("The chain refused it: BadLedgerProof.");
+    expect(exitRefusalText("toString")).toBe("The chain refused it: toString.");
+  });
+
+  it("speaks to the user: sentences of at most 15 words and no names from the code", () => {
+    const CODE = /[a-z][A-Z]|_/;
+    // The probe finds what it looks for (engineering rule 12).
+    expect("ExitTooSoon").toMatch(CODE);
+    expect("slow_lane_opens_at").toMatch(CODE);
+    for (const text of Object.values(EXIT_REFUSALS)) {
+      expect(text).not.toMatch(CODE);
+      for (const sentence of text.split(/(?<=\.)\s+/)) expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(15);
+    }
   });
 });
