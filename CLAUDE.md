@@ -22,6 +22,10 @@ diff docs/UX-LEARNINGS-FROM-TESTNET.md ../UX-LEARNINGS-FROM-TESTNET.md
 
 Then READ what changed, and resync the local copy.
 
+**On any other machine** (that path exists only on Ajeesh's computer): use
+the in-repo copy, say in your report that you could not diff it, and ask
+Ajeesh for the current file before a release.
+
 **Do not shortcut this to a heading diff.** I did, for several tasks, and it was
 weaker than it looked: it finds new sections but is blind to a revised one - and
 entry 7.3 has already been rewritten once because its first version was "a guess
@@ -43,6 +47,12 @@ outstanding. Read the source document too - the audit is a summary and summaries
 lose the cases.
 
 Related: `docs/ENGINEERING-RULES.md` holds the rules learned in this codebase.
+
+## Where development stands
+
+`docs/SPRINTS.md` says which sprint branch is the latest and what comes next.
+`docs/HANDOVER.md` is the project summary. Update `SPRINTS.md` at the end of
+every sprint.
 
 ## The plan of record
 
@@ -92,8 +102,10 @@ one.
 
 ## Before claiming anything is done
 
-- `node node_modules/typescript/bin/tsc --noEmit` and `yarn vitest run`
-- `bash scripts/preflight.sh` runs the guards, including `check-dashes.sh`
+- `node node_modules/typescript/bin/tsc --noEmit`
+- `set -a && . ./.env.example && set +a && npx vitest run` (the tests read the
+  `VENUE_*` settings at import time)
+- `yarn guards` (CI runs only some of them until sprint 1) and `yarn build`
 - No em dashes or en dashes anywhere. Plain hyphens.
 - Test every feature touched, new or existing. Extract logic into import-free
   modules so it can be tested without a renderer.

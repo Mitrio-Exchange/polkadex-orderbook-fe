@@ -4,6 +4,11 @@ The order of work, what is done, what we need from the venue team, and what is
 still open. Updated as work lands. Phases refer to the parity matrix in
 `PRODUCT.md` section 5.
 
+From 2026-11-18 the order of work is [SPRINTS.md](SPRINTS.md), built from the
+review in `reviews/2026-11-18-full-review.md` and the stories in
+[RELEASE-BACKLOG.md](RELEASE-BACKLOG.md). The phases below stay as the product
+scope; the sprints are how they are delivered.
+
 [FEATURE-COMPLETION.md](FEATURE-COMPLETION.md) fixes the acceptance checklist
 for this scope. Use its stable IDs in future sprints and record evidence when
 closing a criterion. Implementation and launch qualification are separate.
@@ -90,7 +95,7 @@ build, performance budgets, closed beta.
 | V5 | A quote-sized market buy ("spend X") | Lets Simple drop its IOC workaround (old ask A6) | later |
 | V6 | Average fill price and fee per order on `GET /v1/orders`, and history beyond 500 | History detail until the indexer has everything (old ask A8) | later |
 | V7 | In `src/venue/errors.ts`, keep the core's reject reason name on the error (for example `reason: "InsufficientFunds"`) beside the sentence | The app words failures itself using stable reason names | agreed 2026-10-29 and implemented on this branch: `rejection()` keeps `reason`, and named gateway 4xx replies preserve it |
-| V8 | Expose a recoverable mapping from signed withdrawal request identity to assigned `withdrawal_id`, in replies and a read path | The signed request nonce and leaf counter differ. Stream IDs alone cannot reconcile a lost reply; verified public-log derivation is an alternative. See increment 22 | proposed, not sent |
+| V8 | Expose a recoverable mapping from signed withdrawal request identity to assigned `withdrawal_id`, in replies and a read path | The signed request nonce and leaf counter differ. Stream IDs alone cannot reconcile a lost reply; verified public-log derivation is an alternative. See increment 22 | proposed; listed for the venue team in `HANDOVER.md` section 7 on 2026-11-18 |
 
 Already answered on 27 October (A1, A2, A3, A4, A10, A11, A16, A17, A18, A19):
 see `UX.md` and `src/venue/README.md`.
@@ -101,7 +106,11 @@ see `UX.md` and `src/venue/README.md`.
 |---|---|---|
 | Q1 | Sponsored setup and farming | answered 2026-10-29 (V3) |
 | Q2 | Which runtime and block the venue pallet arrives at on mainnet | not fixed: earliest the release after 393, staged on the testnet first; Vivek posts the block when it enacts. Start at the first block whose metadata has the pallet |
-| Q3 | The testnet indexer host and URL | Ajeesh |
+| Q3 | The testnet indexer host and URL, on the chain as reset on 17 Nov 2026 | Ajeesh |
 | Q4 | The datafeed host and URL (`orderbook-addons/crypto-data-gateway-be`) | Ajeesh |
 | Q5 | `min_notional` | answered 2026-10-29: quote smallest units against price per lot x lots, the order's quote value. That is what `simpleQuote.ts` compares (quantity x guard price, in the quote coin) |
 | Q6 | Wallet addresses for the testnet tokens | Ajeesh, to Vivek |
+| Q7 | The longest market list a device scope (`ProxyScope.markets`) accepts, so one setup covers every USDT market (decision D7) | Venue team |
+| Q8 | A test vector for each snapshot's fills and outcomes file and its `outcomes_root` (venue PR #33 adds the root to the 198-byte summary) | Venue team |
+| K1 | Device key protection: D7's limits alone, stated truthfully, or a passphrase or non-extractable browser key as well | Ajeesh |
+| W1 | Which wallets the "Get a wallet" sheet recommends | Ajeesh |
