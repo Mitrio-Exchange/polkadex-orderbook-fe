@@ -83,6 +83,20 @@ export const HEALTH = `query Health {
   _metadata { lastProcessedHeight targetHeight genesisHash deployments }
 }`;
 
+// Every revoked snapshot's id, so rows the browser cached before a revoke are marked too: the
+// indexer marks a revoked snapshot's rows in place, and a list's cursor has usually passed them.
+export const REVOKED_SNAPSHOTS = `query RevokedSnapshots($after: Cursor, $first: Int!) {
+  venueSnapshots(
+    first: $first
+    after: $after
+    orderBy: [ID_ASC]
+    filter: { revoked: { equalTo: true } }
+  ) {
+    nodes { id }
+    ${PAGE}
+  }
+}`;
+
 // The connection each kind's query reads.
 export const CONNECTION: Record<HistoryKind, string> = {
   trades: "venueTrades",

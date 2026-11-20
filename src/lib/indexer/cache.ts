@@ -46,6 +46,9 @@ export type ListState<K extends HistoryKind = HistoryKind> = {
   storage: StorageMode;
   // This read's failure; the rows are then what the browser already had.
   error: IndexerFailure | null;
+  // Whether this refresh read every revoked snapshot and applied it to the rows. False means a row
+  // may belong to a snapshot revoked since it was cached: nothing may be shown as proven.
+  revocationsChecked: boolean;
 };
 
 const HEX32 = /^0x[0-9a-f]{64}$/;
@@ -167,7 +170,13 @@ export const mergeRows = <K extends HistoryKind>(kind: K, existing: RowOf[K][], 
   return [...byId.values()].sort(compare);
 };
 
-const stateOf = <K extends HistoryKind>(list: StoredList<K>, storage: StorageMode, now: number, error: IndexerFailure | null): ListState<K> => ({
+const stateOf = <K extends HistoryKind>(
+  list: StoredList<K>,
+  storage: StorageMode,
+  now: number,
+  error: IndexerFailure | null,
+  revocationsChecked = false
+): ListState<K> => ({
   kind: list.kind,
   rows: list.rows,
   refreshedAt: list.refreshedAt,
@@ -175,7 +184,19 @@ const stateOf = <K extends HistoryKind>(list: StoredList<K>, storage: StorageMod
   complete: list.complete,
   storage,
   error,
+  revocationsChecked,
 });
+
+// The indexer marks a revoked snapshot's rows in place, but a list's cursor has usually passed them
+// by then, so every refresh applies the revoked snapshot ids to the rows already cached. A mark is
+// never taken back: a revoke is permanent, and a failed read is not evidence of anything.
+const withRevocations = <K extends HistoryKind>(kind: K, rows: RowOf[K][], revoked: ReadonlySet<string>): RowOf[K][] =>
+  kind !== "trades" && kind !== "orders"
+    ? rows
+    : rows.map((row) => {
+        const r = row as RowOf["trades" | "orders"];
+        return !r.revoked && revoked.has(r.snapshotId) ? ({ ...r, revoked: true } as RowOf[K]) : row;
+      });
 
 export type CacheDeps = {
   storage: ResilientStorage;
@@ -215,6 +236,9 @@ export const refreshList = async <K extends HistoryKind>(
   deps: CacheDeps & {
     pages: ((kind: K, account: string, after: string | null, since: Position | null) => Promise<Collected<RowOf[K]>>) | null;
     chain: ChainCheck | null;
+    // Every revoked snapshot id, read from the same indexer in this refresh (client.revokedSnapshots);
+    // null or absent when that read failed or was not made.
+    revoked?: ReadonlySet<string> | null;
   },
   args: ListArgs<K>
 ): Promise<ListState<K>> => {
@@ -245,10 +269,12 @@ export const refreshList = async <K extends HistoryKind>(
   }
   const last = got.rows.length > 0 ? positionOf(args.kind, got.rows[got.rows.length - 1]) : stored.position;
   const now = deps.now();
+  const revoked = deps.revoked ?? null;
+  const merged = mergeRows(args.kind, stored.rows, got.rows);
   const next: StoredList<K> = {
     version: LIST_VERSION,
     kind: args.kind,
-    rows: mergeRows(args.kind, stored.rows, got.rows),
+    rows: revoked === null ? merged : withRevocations(args.kind, merged, revoked),
     cursor: got.rows.length > 0 ? got.endCursor : stored.cursor,
     position: last,
     refreshedAt: got.error === null ? now : stored.refreshedAt,
@@ -261,7 +287,7 @@ export const refreshList = async <K extends HistoryKind>(
     next.position = stored.position;
   }
   await deps.storage.put(key, next);
-  return stateOf(next, deps.storage.mode(), now, got.error);
+  return stateOf(next, deps.storage.mode(), now, got.error, revoked !== null);
 };
 
 // Forget one account on one chain, one chain, or everything. Nothing is lost: the indexer rebuilds it.

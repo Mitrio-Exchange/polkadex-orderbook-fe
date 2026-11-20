@@ -118,7 +118,7 @@ type VenueOrder @entity {
   price: String              # raw, limit orders only
   lots: String!
   filledLots: String!
-  outcome: String!           # "resting" | "filled" | "cancelled" | "closed", as the venue names them
+  outcome: String!           # "resting" | "filled" | "cancelled" | "closed" | "rejected", as the venue names them
   reason: String             # why it closed, when it did ("" is read as none)
   revoked: Boolean!          # as on VenueTrade (proposed, sprint 3)
   tsMs: BigInt! @index       # when the outcome happened (the order log's time)
@@ -201,6 +201,12 @@ snapshot, not by time: a newly indexed row always belongs to a later snapshot
 than every row already read, so it always comes after the cursor, while a row
 sharing the cursor's time could sort before it and be skipped.
 
+**Revoked snapshots:** every `venueSnapshots` row with `revoked: { equalTo: true }`,
+ordered by `[ID_ASC]`, read in full on each refresh. The handler marks a revoked
+snapshot's trades and orders in place, but the app's cursor has usually passed
+them, so the app applies these ids to the rows it already cached. A mark is
+never taken back. When this read fails, the app shows nothing as proven.
+
 **My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
 ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.
 
@@ -256,7 +262,7 @@ is refused, not worked around.
 | Accounts | `maker`, `taker`, `account` and `recipient` are 32-byte hex keys, lowercase or not. An SS58 address there is malformed |
 | Ids | `VenueTrade.id` must equal `<seq>:<makerOrder>:<takerOrder>`, `VenueDeposit.id` `<blockNumber>-<eventIndex>`, `VenueWithdrawal.id` `<snapshotId>-<index>` |
 | Outcomes | `VenueOrder.outcome` is one of `resting`, `filled`, `cancelled`, `closed`, `rejected` (the gateway's names plus this document's `cancelled`, until `formats.md` section 10 says); a limit order has a `price` |
-| Rows | Every row of "my" lists belongs to the account asked for (maker or taker for trades). Rows arrive in the stated order, after the cursor the app resumes from: trades strictly by `(seq, fill)`, orders by `tsMs`, transfers by `blockNumber` |
+| Rows | Every row of "my" lists belongs to the account asked for (maker or taker for trades). Rows arrive in the stated order, after the cursor the app resumes from: trades strictly by `(seq, fill)`, orders by `snapshotId`, transfers by `blockNumber` |
 | Paging | `first` is 100 (at most 500); a refresh reads at most 20 pages and resumes from its cursor next time. `hasNextPage: true` needs an `endCursor`; an empty page may give `null` |
 | A bad page | Refused whole, with the field that failed. The list's cursor stays before it, so the app never skips past a row it could not read |
 

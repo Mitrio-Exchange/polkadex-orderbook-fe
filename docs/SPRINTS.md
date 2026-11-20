@@ -676,3 +676,21 @@ quota paths are handled in code (`idbStore.ts`) but tested only through the
 hand-written fake, not a real IndexedDB; and every contract assumption still
 needs replies recorded from a live indexer (Q3), because fixtures written from
 the same document cannot catch a wrong document.
+
+Fixes from Vivek's review of PR #38 (2026-11-20, changes requested),
+test-driven:
+
+- Revoked snapshots now reach rows already cached. The indexer marks a revoked
+  snapshot's rows in place, but the cache only read rows after its cursor, so a
+  trade cached before its revoke kept `revoked: false` and `merge.ts` called it
+  proven. Each refresh now reads every revoked snapshot id
+  (`client.revokedSnapshots`, `venueSnapshots` filtered on `revoked`) and marks
+  the cached trades and orders of those snapshots. A mark is never taken back.
+  `ListState.revocationsChecked` says whether the read succeeded, and
+  `mergeTrades` takes it: without it nothing is proven. Red first: four new
+  tests failed (the revoke after the cursor passed the row, the unread case,
+  and the client query twice). Probes: dropping the mark from the refresh fails
+  two tests; proving rows without the read fails one; both restored.
+- `INDEXER.md` now says orders arrive by `snapshotId` (the code pages them so)
+  and lists `rejected` among the outcomes; it documents the revoked-snapshots
+  query. `contract.test.ts` checks all three against the document.

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { createIndexerClient, type FetchLike } from "./client";
 import { refreshList, resilientStorage } from "./cache";
-import { DEPOSIT_FIELDS, HEALTH, MARKET_TRADES, MY_DEPOSITS, MY_ORDERS, MY_TRADES, MY_WITHDRAWALS, ORDER_FIELDS, TRADE_FIELDS, WITHDRAWAL_FIELDS } from "./queries";
+import { DEPOSIT_FIELDS, HEALTH, MARKET_TRADES, MY_DEPOSITS, MY_ORDERS, MY_TRADES, MY_WITHDRAWALS, ORDER_FIELDS, REVOKED_SNAPSHOTS, TRADE_FIELDS, WITHDRAWAL_FIELDS } from "./queries";
 import health from "./fixtures/health.json";
 import marketTrades from "./fixtures/marketTrades.json";
 import myDeposits from "./fixtures/myDeposits.json";
@@ -100,6 +100,13 @@ describe("the fixtures and the queries match INDEXER.md", () => {
     expect(HEALTH).toContain("_metadata { lastProcessedHeight targetHeight genesisHash deployments }");
     // INDEXER.md names the same health fields.
     expect(INDEXER_MD).toContain("_metadata { lastProcessedHeight targetHeight genesisHash deployments }");
+    // Revoked snapshots: the query and the document name the same filter and order.
+    expect(REVOKED_SNAPSHOTS).toContain("filter: { revoked: { equalTo: true } }");
+    expect(REVOKED_SNAPSHOTS).toContain("orderBy: [ID_ASC]");
+    expect(INDEXER_MD).toContain("`revoked: { equalTo: true }`");
+    // Orders page by snapshot in the query and in the document.
+    expect(INDEXER_MD).toContain("orders by `snapshotId`");
+    expect(INDEXER_MD).toMatch(/outcome: String!.*"rejected"/);
   });
 
   it("INDEXER.md says the fixtures are hand-written and the trade and order fields unconfirmed", () => {

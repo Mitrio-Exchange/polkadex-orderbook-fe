@@ -7,7 +7,7 @@
 // the indexer fills the gap instead of the app skipping past it forever.
 import { accountHex } from "./account";
 import { follows, positionOf, type Position } from "./order";
-import { CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY } from "./queries";
+import { CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, REVOKED_SNAPSHOTS } from "./queries";
 import { RowProblem, readDeposit, readHealth, readOrder, readTrade, readWithdrawal } from "./rows";
 import type { HistoryKind, IndexerFailure, IndexerHealth, IndexedTrade, Result, RowOf } from "./types";
 
@@ -281,6 +281,29 @@ export const createIndexerClient = (options: ClientOptions) => {
     return { rows, endCursor: cursor, hasMore: true, pages: count, error: null };
   };
 
+  // Every revoked snapshot's id, read in full on each refresh (revokes are rare and permanent). A
+  // failure is returned as such: the caller then shows nothing as proven, never as unrevoked.
+  const SNAPSHOT_ID = /^(0|[1-9][0-9]*)$/;
+  const readSnapshotId = (v: unknown, where: string): string => {
+    const id = typeof v === "object" && v !== null ? (v as { id?: unknown }).id : undefined;
+    if (typeof id !== "string" || !SNAPSHOT_ID.test(id)) throw new RowProblem(where, "is not a snapshot id");
+    return id;
+  };
+  const revokedSnapshots = async (signal?: AbortSignal): Promise<Result<Set<string>>> => {
+    const ids = new Set<string>();
+    let after: string | null = null;
+    for (let count = 0; count < MAX_PAGES_LIMIT; count++) {
+      const result: Result<Page<string>> = await request(REVOKED_SNAPSHOTS, { after, first: pageSize }, (data) =>
+        readConnection(data, "venueSnapshots", readSnapshotId, pageSize), signal);
+      if (!result.ok) return result;
+      result.value.rows.forEach((id) => ids.add(id));
+      if (!result.value.hasNextPage) return { ok: true, value: ids };
+      if (result.value.endCursor === after) return fail("malformed", "venueSnapshots.pageInfo.endCursor did not move");
+      after = result.value.endCursor;
+    }
+    return fail("malformed", "more revoked snapshots than the page budget");
+  };
+
   // A market's trades since a time, for candles: one page after `after`.
   const marketTrades = (market: string, fromMs: number, after: string | null, signal?: AbortSignal): Promise<Result<Page<IndexedTrade>>> => {
     if (!Number.isSafeInteger(fromMs) || fromMs < 0) return Promise.resolve(fail("malformed", "the start time is not a time"));
@@ -294,7 +317,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     }, signal);
   };
 
-  return { health, page, pages, marketTrades, pageSize, maxPages, timeoutMs };
+  return { health, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
 };
 
 export type IndexerClient = ReturnType<typeof createIndexerClient>;

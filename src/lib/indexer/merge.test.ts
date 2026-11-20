@@ -48,7 +48,7 @@ describe("trade ids agree across sources", () => {
 
 describe("mergeTrades", () => {
   it("dedupes by trade id, the indexer's row winning, and sorts by the trade's own time", () => {
-    const { rows, rejected } = mergeTrades([G4, G1], [I3, I1, I2], fromWireTrade);
+    const { rows, rejected } = mergeTrades([G4, G1], [I3, I1, I2], fromWireTrade, { revocationsChecked: true });
     expect(rejected).toBe(0);
     expect(rows.map((r) => [r.id, r.source])).toEqual([
       ["100:97:100", "indexer"],
@@ -61,7 +61,7 @@ describe("mergeTrades", () => {
   });
 
   it("before the indexer has anything, the gateway's rows alone, marked as the gateway's", () => {
-    const { rows } = mergeTrades([G4, G1], [], fromWireTrade);
+    const { rows } = mergeTrades([G4, G1], [], fromWireTrade, { revocationsChecked: true });
     expect(rows.map((r) => [r.id, r.source])).toEqual([
       ["100:97:100", "gateway"],
       ["230:210:230", "gateway"],
@@ -74,13 +74,13 @@ describe("mergeTrades", () => {
     const b = { ...I2, tsMs: sameTime, seq: "101", fill: 0, id: "101:98:101", makerOrder: "98" };
     const c = { ...I1, tsMs: sameTime, seq: "9", id: "9:97:9" };
     // seq is compared as a number: 9 before 100.
-    const { rows } = mergeTrades([], [a, I1, b, c], fromWireTrade);
+    const { rows } = mergeTrades([], [a, I1, b, c], fromWireTrade, { revocationsChecked: true });
     expect(rows.map((r) => r.id)).toEqual(["9:97:9", "100:97:100", "101:98:101", "101:99:101"]);
   });
 
   it("a gateway-only row at the same time and seq goes after the indexer's fills (it has no fill index)", () => {
     const g = wire(101, 50, 101, I2.tsMs);
-    const { rows } = mergeTrades([g], [I2], fromWireTrade);
+    const { rows } = mergeTrades([g], [I2], fromWireTrade, { revocationsChecked: true });
     expect(rows.map((r) => [r.id, r.source])).toEqual([
       ["101:99:101", "indexer"],
       ["101:50:101", "gateway"],
@@ -90,7 +90,7 @@ describe("mergeTrades", () => {
   it("the app's own Trade merges the same way", () => {
     const appTrade = { tradeId: "230:210:230", timestamp: new Date(G4.ts_ms) };
     const dup = { tradeId: I1.id, timestamp: new Date(I1.tsMs) };
-    const { rows } = mergeTrades([appTrade, dup], [I1], fromAppTrade);
+    const { rows } = mergeTrades([appTrade, dup], [I1], fromAppTrade, { revocationsChecked: true });
     expect(rows.map((r) => [r.id, r.source])).toEqual([
       [I1.id, "indexer"],
       ["230:210:230", "gateway"],
@@ -103,7 +103,7 @@ describe("mergeTrades", () => {
       { tradeId: "1:2:3", timestamp: new Date(Number.NaN) },
       { tradeId: "01:2:3", timestamp: new Date(1) },
     ];
-    const { rows, rejected } = mergeTrades(bad, [I1], fromAppTrade);
+    const { rows, rejected } = mergeTrades(bad, [I1], fromAppTrade, { revocationsChecked: true });
     expect(rejected).toBe(3);
     expect(rows.map((r) => r.id)).toEqual([I1.id]);
     expect(fromWireTrade({ ...G1, ts_ms: -1 })).toBeNull();
@@ -114,7 +114,7 @@ describe("mergeTrades", () => {
 describe("proof", () => {
   it("an indexed trade is proven unless its snapshot was revoked", () => {
     const revoked = { ...I2, revoked: true };
-    const { rows } = mergeTrades<ReturnType<typeof wire>>([], [I1, revoked], fromWireTrade);
+    const { rows } = mergeTrades<ReturnType<typeof wire>>([], [I1, revoked], fromWireTrade, { revocationsChecked: true });
     const byId = new Map(rows.map((r) => [r.id, r]));
     expect(byId.get(I1.id)).toMatchObject({ source: "indexer", proven: true });
     expect(byId.get(I2.id)).toMatchObject({ source: "indexer", proven: false });

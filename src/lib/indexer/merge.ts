@@ -15,7 +15,8 @@ import type { IndexedTrade } from "./types";
 export type GatewayTradeKey = { id: string; seq: bigint; tsMs: number };
 
 export type MergedTrade<G> =
-  // proven: a snapshot the validators signed carries this trade and it was not revoked since.
+  // proven: a snapshot the validators signed carries this trade, the revoked snapshots were read in
+  // this refresh, and its snapshot is not among them.
   | { source: "indexer"; id: string; tsMs: number; trade: IndexedTrade; proven: boolean }
   | { source: "gateway"; id: string; tsMs: number; trade: G };
 
@@ -49,7 +50,8 @@ const compare = (a: Sortable, b: Sortable): number => {
 export const mergeTrades = <G>(
   gateway: G[],
   indexed: IndexedTrade[],
-  keyOf: (g: G) => GatewayTradeKey | null
+  keyOf: (g: G) => GatewayTradeKey | null,
+  proof: { revocationsChecked: boolean }
 ): { rows: MergedTrade<G>[]; rejected: number } => {
   const byId = new Map<string, MergedTrade<G> & { sort: Sortable }>();
   let rejected = 0;
@@ -64,7 +66,7 @@ export const mergeTrades = <G>(
   for (const t of indexed) {
     // A revoked snapshot's row is still the indexer's row (the gateway's copy is no better), but it
     // is never marked proven.
-    byId.set(t.id, { source: "indexer", id: t.id, tsMs: t.tsMs, trade: t, proven: !t.revoked, sort: { id: t.id, tsMs: t.tsMs, seq: BigInt(t.seq), fill: t.fill } });
+    byId.set(t.id, { source: "indexer", id: t.id, tsMs: t.tsMs, trade: t, proven: proof.revocationsChecked && !t.revoked, sort: { id: t.id, tsMs: t.tsMs, seq: BigInt(t.seq), fill: t.fill } });
   }
   const rows = [...byId.values()]
     .sort((a, b) => compare(a.sort, b.sort))

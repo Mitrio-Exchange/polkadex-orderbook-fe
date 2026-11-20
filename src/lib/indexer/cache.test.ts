@@ -351,3 +351,45 @@ describe("orders page by snapshot", () => {
     expect(follows({ kind: "orders", snapshotId: "8", id: "1" }, { kind: "orders", snapshotId: "7", id: "2" })).toBe(false);
   });
 });
+
+describe("a revoke that lands after the cursor passed the row (PR #38 review)", () => {
+  it("marks cached trades and orders of a revoked snapshot, and never calls them proven", async () => {
+    const { mergeTrades, fromWireTrade } = await import("./merge");
+    const d = deps();
+    // First refresh: T1 is cached from its snapshot, not revoked, revocations checked.
+    await refreshList({ ...d, revoked: new Set<string>(), pages: script<"trades">(done([T1], "c0")).pages }, { genesis: GENESIS, account: ALICE, kind: "trades" });
+    // Later the snapshot is revoked. The cursor is past T1, so no row comes again.
+    const later = await refreshList(
+      { ...d, revoked: new Set([T1.snapshotId]), pages: script<"trades">(done([], null)).pages },
+      { genesis: GENESIS, account: ALICE, kind: "trades" }
+    );
+    expect(later.revocationsChecked).toBe(true);
+    expect(later.rows[0]).toMatchObject({ id: T1.id, revoked: true });
+    const merged = mergeTrades([], later.rows, fromWireTrade, { revocationsChecked: later.revocationsChecked });
+    expect(merged.rows[0]).toMatchObject({ id: T1.id, proven: false });
+    // It stays marked in the browser's store too.
+    expect((await readList(d, { genesis: GENESIS, account: ALICE, kind: "trades" })).rows[0].revoked).toBe(true);
+
+    const o = ORDERS[0];
+    await refreshList({ ...d, revoked: new Set<string>(), pages: script<"orders">(done([o], "o0")).pages }, { genesis: GENESIS, account: ALICE, kind: "orders" });
+    const orders = await refreshList(
+      { ...d, revoked: new Set([o.snapshotId]), pages: script<"orders">(done([], null)).pages },
+      { genesis: GENESIS, account: ALICE, kind: "orders" }
+    );
+    expect(orders.rows.find((r) => r.id === o.id)?.revoked).toBe(true);
+  });
+
+  it("without a read of the revoked snapshots, nothing is proven, and stored marks stay", async () => {
+    const { mergeTrades, fromWireTrade } = await import("./merge");
+    const d = deps();
+    await refreshList({ ...d, revoked: new Set([T1.snapshotId]), pages: script<"trades">(done([T1], "c0")).pages }, { genesis: GENESIS, account: ALICE, kind: "trades" });
+    const unread = await refreshList({ ...d, revoked: null, pages: script<"trades">(done([], null)).pages }, { genesis: GENESIS, account: ALICE, kind: "trades" });
+    expect(unread.revocationsChecked).toBe(false);
+    // A revoke is never undone by a failed read.
+    expect(unread.rows[0].revoked).toBe(true);
+    const merged = mergeTrades([], [{ ...T2, revoked: false }], fromWireTrade, { revocationsChecked: false });
+    expect(merged.rows[0]).toMatchObject({ proven: false });
+    // The twin: checked and not revoked is proven.
+    expect(mergeTrades([], [{ ...T2, revoked: false }], fromWireTrade, { revocationsChecked: true }).rows[0]).toMatchObject({ proven: true });
+  });
+});

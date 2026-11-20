@@ -244,3 +244,30 @@ describe("the market query", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+describe("revoked snapshots", () => {
+  it("reads every revoked snapshot id across pages", async () => {
+    const pagesOf = [
+      { data: { venueSnapshots: { nodes: [{ id: "7" }, { id: "9" }], pageInfo: { hasNextPage: true, endCursor: "s1" } } } },
+      { data: { venueSnapshots: { nodes: [{ id: "12" }], pageInfo: { hasNextPage: false, endCursor: "s2" } } } },
+    ];
+    const asked: unknown[] = [];
+    const client = createIndexerClient({
+      url: URL,
+      fetch: (_u, init) => {
+        asked.push(JSON.parse(init.body).variables);
+        return reply(pagesOf.shift());
+      },
+    });
+    const got = await client.revokedSnapshots();
+    expect(got).toEqual({ ok: true, value: new Set(["7", "9", "12"]) });
+    expect(asked).toEqual([{ after: null, first: PAGE_SIZE_DEFAULT }, { after: "s1", first: PAGE_SIZE_DEFAULT }]);
+  });
+
+  it("refuses an id that is not a snapshot number, and says why a read failed", async () => {
+    const bad = { data: { venueSnapshots: { nodes: [{ id: "x" }], pageInfo: { hasNextPage: false, endCursor: "s" } } } };
+    expect((await createIndexerClient({ url: URL, fetch: one(bad) }).revokedSnapshots()).ok).toBe(false);
+    const down = await createIndexerClient({ url: URL, fetch: () => Promise.reject(new TypeError("Failed to fetch")) }).revokedSnapshots();
+    expect(down).toEqual({ ok: false, error: { kind: "network", detail: "Failed to fetch" } });
+  });
+});
