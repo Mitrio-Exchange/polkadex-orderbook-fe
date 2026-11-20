@@ -1,0 +1,38 @@
+# End-to-end tests
+
+Playwright drives the built app in headless Chromium against a running venue: its gateway, its chain and its market maker. Every signature is real. The page sees a wallet extension (`window.injectedWeb3["polkadot-js"]`) whose keys stay in the test process: extrinsics are signed against the chain's own registry and raw messages are wrapped in `<Bytes></Bytes>`, as an extension does. The app's own trading key is made by the app, in the page, and kept between specs in the browser storage the run saves.
+
+## Running
+
+On a host that reaches the gateway and the node on loopback (the private testnet's host, or through its tunnel):
+
+```bash
+cp .env.example .env                       # the build and the tests read the same VENUE_* values
+yarn install --frozen-lockfile && yarn build
+yarn vite preview --host 127.0.0.1 --port 5191 --strictPort &
+cd e2e && npm install && npx playwright install chromium
+E2E_RUN_DIR=$PWD/.run npx playwright test
+node scripts/summary.mjs .run/results.json
+```
+
+`E2E_BASE_URL` (default `http://127.0.0.1:5191`), `E2E_RUN_DIR` (default `e2e/.run`) and `E2E_FUNDER` (default `//Alice`, a development chain's funded account) override the defaults; `E2E_GATEWAY_UPSTREAM`, `E2E_RPC_URL`, `E2E_GENESIS_HASH`, `E2E_ID` and `E2E_PALLET` override the env file's `VENUE_*` values. Set `VENUE_SPONSORED_REGISTRATION=true` in `.env` before the build to test sponsored registration.
+
+The run writes `results.json`, an HTML report, each test's screenshots and page text, `diagnostics.jsonl` (console errors, uncaught errors and failed requests per test) and `state/` (the browser storage a later spec starts from) under the run directory. Specs run in order on one worker: they share the chain and build on each other.
+
+## Accounts
+
+Development paths only, funded from `E2E_FUNDER` on first use: `//Fe1` sets up its device paying from its wallet, `//Fe2` through the sponsor, `//Fe3` is registered by script with the key `//Fe3//trade` placed in the browser, `//Fe4` is registered with a key no browser holds, and `//Fe5` sets up its device once while the spec counts what the page submits to the node. A setup spec runs once per account: later runs use the stored key.
+
+## What each spec covers
+
+| Spec | Flows |
+|---|---|
+| `00-accounts` | the gateway and chain answer; funding; scripted onboarding |
+| `10-onboarding` | connect, a key held in another browser, device setup paid by the wallet and by the sponsor, a reload |
+| `20-funds` | funding to trading for the quote coin and the native coin |
+| `30-trading` | markets, the book, a resting limit and its cancel, cancel all, a market buy, a crossing limit, the account's lists |
+| `40-errors` | lot and tick, insufficient funds, the key's per-trade limit, 429, 503 and 409 with their reason names, a declined signature |
+| `50-order-options` | post-only resting and refused, immediate-or-cancel, fill-or-kill, an expiry carried by the request and the resting order |
+| `60-streams` | two tabs of one account, a dropped stream, a stream silent for 45 seconds |
+| `70-readiness` | every route signed out and in, at desktop and phone width |
+| `80-withdraw` | trading to funding, paid with no claim by the user, every status shown on the way |
