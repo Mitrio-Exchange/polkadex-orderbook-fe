@@ -6,6 +6,7 @@ import {
   claimState,
   isClaimable,
   isSettling,
+  isHeld,
   claimHint,
 } from "./claims";
 
@@ -87,10 +88,11 @@ describe("claimState", () => {
       indistinguishable from no withdrawal - and the user who just moved funds
       is shown an empty panel.
     */
-    expect(claimState([w("PENDING")])).toEqual({ kind: "settling", pending: 1 });
+    expect(claimState([w("PENDING")])).toEqual({ kind: "settling", pending: 1, held: 0 });
     expect(claimState([w("CONFIRMED"), w("PENDING")])).toEqual({
       kind: "settling",
       pending: 2,
+      held: 0,
     });
   });
 
@@ -167,5 +169,40 @@ describe("the copy", () => {
     expect(many).toContain("3 times");
     expect(many.toLowerCase()).toContain("each costs");
     expect(many.toLowerCase()).not.toContain("one small");
+  });
+});
+
+describe("a dispute hold (venue ruling 82, sprint 10)", () => {
+  // The exact text the venue service writes for ruling 82's hold (venue/funds.ts laneStatus).
+  const HELD = "DISPUTED: the slow lane waits for a dispute on an earlier snapshot";
+
+  it("is settling and never claimable, so no Collect button is offered for it", () => {
+    expect(isClaimable(HELD)).toBe(false);
+    expect(isSettling(HELD)).toBe(true);
+    expect(isHeld(HELD)).toBe(true);
+    // Positive twin: the slow lane without a dispute is claimable.
+    expect(isClaimable("READY: slow lane")).toBe(true);
+    expect(isHeld("READY: slow lane")).toBe(false);
+  });
+
+  it("counts held sends apart from the others that are not ready", () => {
+    expect(claimState([w(HELD), w("WAITING: slow lane opens at block 1300 (now 1100)")])).toEqual({
+      kind: "settling",
+      pending: 2,
+      held: 1,
+    });
+  });
+
+  it("leaves a held send out of the collect groups beside a ready one", () => {
+    const s = claimState([w(HELD, 4), w("READY: fast lane, paid at once", 5)]);
+    if (s.kind !== "claimable") throw new Error("expected claimable");
+    expect(s.groups.map((g) => g.sid)).toEqual([5]);
+    expect(s.assetCount).toBe(1);
+  });
+
+  it("holds the other disputes too, by the word before the reason", () => {
+    expect(isHeld("DISPUTED: no lane pays while a signer's dispute stands")).toBe(true);
+    expect(isHeld("WAITING: not DISPUTED")).toBe(false);
+    expect(isHeld(undefined)).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { ORDER_STATUS } from "@/copy/orderStatus";
 import { COLLECT } from "@/copy/collect";
 import { TERMS } from "@/copy/terms";
+import { TRANSFER_STATUS } from "@/copy/transferStatus";
 import { HISTORY_TAB, HISTORY_TABS, historyLink } from "@/lib/routes/history";
 import { NOTIFICATIONS } from "@orderbook/core/constants/notifications";
 vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div data-testid="trade-recovery" /> }));
@@ -115,14 +116,18 @@ describe("each Activity tab shows its rows once the list is ready", () => {
 
   it("deposits", async () => {
     await open("Deposits");
-    expect(text()).toContain("CONFIRMED");
+    // The status in words (sprint 10), never the service's own word.
+    expect(text()).toContain(TRANSFER_STATUS.added);
+    expect(text()).not.toContain("CONFIRMED");
     expect(text()).toContain("1.5");
     expect(text()).not.toContain("No recent deposits");
   });
 
   it("withdrawals, with the card that claims the ready ones", async () => {
     await open("Withdrawals");
-    expect(text()).toContain("READY: fast lane, paid at once");
+    expect(text()).toContain(TRANSFER_STATUS.ready);
+    expect(text()).not.toContain("READY");
+    expect(text()).not.toContain("fast lane");
     expect(screen.getByRole("heading", { name: TERMS.history })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Activity" })).toBeNull();
     expect(text()).toContain(COLLECT.readyOne);
@@ -230,5 +235,65 @@ describe("a row with a missing price", () => {
     // Positive twin: the same cell holds the real figure.
     await open("Open Orders");
     expect(priceCell()).toHaveTextContent("0.5");
+  });
+});
+
+/*
+ * Sprint 10 (story R1, venue PR #33 ruling 82): a dispute on an earlier
+ * snapshot holds the slow lane, and the venue service writes "DISPUTED: the
+ * slow lane waits for a dispute on an earlier snapshot". History said statuses
+ * as they came; it now says them through lib/wallet/transferStatus.ts.
+ */
+describe("a withdrawal's status, in words", () => {
+  const HELD = "DISPUTED: the slow lane waits for a dispute on an earlier snapshot";
+  const withdrawal = (status: unknown, snapshot_id = 40) => ({ asset: { ticker: "VQ" }, amount: 0.25, status, snapshot_id, index: 0 });
+
+  it("says a dispute hold plainly and offers no Collect for it", async () => {
+    lists = { ...ROWS, allWithdrawals: [withdrawal(HELD)] };
+    await open("Withdrawals");
+    // The row and the panel each say it: two places, the same deck sentence.
+    expect(TRANSFER_STATUS.held).toBe(COLLECT.held);
+    expect(screen.getAllByText(COLLECT.held)).toHaveLength(2);
+    expect(text()).not.toContain(COLLECT.wait);
+    expect(text()).not.toContain(COLLECT.someHeld);
+    expect(text()).not.toContain("DISPUTED");
+    expect(text()).not.toContain("snapshot");
+    expect(screen.queryByRole("button", { name: COLLECT.collect })).toBeNull();
+  });
+
+  it("offers Collect for the ready send beside a held one", async () => {
+    // Positive twin: the same query finds the button for the send a lane pays.
+    lists = { ...ROWS, allWithdrawals: [withdrawal(HELD), ROWS.allWithdrawals[0]] };
+    await open("Withdrawals");
+    expect(screen.getAllByRole("button", { name: COLLECT.collect })).toHaveLength(1);
+    expect(text()).toContain(TRANSFER_STATUS.held);
+    expect(text()).toContain(TRANSFER_STATUS.ready);
+  });
+
+  it("with some sends held and some only not ready, says both, and the held line only on the held row", async () => {
+    lists = { ...ROWS, allWithdrawals: [withdrawal(HELD), withdrawal("WAITING: for the slow lane", 41)] };
+    await open("Withdrawals");
+    expect(text()).toContain(COLLECT.wait);
+    expect(text()).toContain(COLLECT.someHeld);
+    expect(screen.getAllByText(COLLECT.held)).toHaveLength(1);
+    expect(text()).toContain(TRANSFER_STATUS.notReady);
+  });
+
+  it("says the not-ready panel's usual line when nothing is held", async () => {
+    // Twin of the held line: a send waiting for its lane is not called held.
+    lists = { ...ROWS, allWithdrawals: [withdrawal("WAITING: slow lane opens at block 1300 (now 1100)")] };
+    await open("Withdrawals");
+    expect(text()).toContain(COLLECT.wait);
+    expect(text()).not.toContain(COLLECT.held);
+    expect(text()).toContain(TRANSFER_STATUS.notReady);
+    expect(text()).not.toContain("block 1300");
+  });
+
+  it("says an unknown or missing status as not known, never as a value", async () => {
+    lists = { ...ROWS, allWithdrawals: [withdrawal("SOMETHING_NEW: a reason"), withdrawal(undefined, 41)] };
+    await open("Withdrawals");
+    expect(screen.getAllByText(TRANSFER_STATUS.unknown)).toHaveLength(2);
+    expect(text()).not.toContain("SOMETHING_NEW");
+    expect(text()).not.toContain("a reason");
   });
 });

@@ -25,6 +25,8 @@ import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { HISTORY_TAB, historyTab } from "@/lib/routes/history";
 import { orderStatusText } from "@/lib/trading/orderStatus";
+import { transferStatusKind, type TransferDirection } from "@/lib/wallet/transferStatus";
+import { TRANSFER_STATUS } from "@/copy/transferStatus";
 
 // Keys from lib/routes/history.ts, which every link into this page also uses.
 const TABS = [
@@ -241,7 +243,7 @@ function Deposits() {
     />
   );
   if (notReady(state)) return state;
-  return <TxList items={deposits} label="deposits" />;
+  return <TxList items={deposits} label="deposits" direction="deposit" />;
 }
 function Withdrawals() {
   const connected = useIsConnected();
@@ -272,7 +274,7 @@ function Withdrawals() {
         invisible in the first place.
       */}
       <ReadyToClaim withdrawals={allWithdrawals} />
-      <TxList items={allWithdrawals} label="withdrawals" />
+      <TxList items={allWithdrawals} label="withdrawals" direction="withdrawal" />
     </>
   );
 }
@@ -282,9 +284,15 @@ function Withdrawals() {
  * `label` names the file. Passing it rather than deriving it keeps the two tabs
  * from producing identically-named downloads, which is how a user ends up with
  * `(1)` suffixes and no idea which is which.
+ *
+ * A status is said through its plain kind (lib/wallet/transferStatus.ts), on
+ * screen and in the file: the venue service's "DISPUTED: the slow lane waits
+ * for a dispute on an earlier snapshot" is never shown, and an unknown or
+ * missing status reads as not known (story R1, sprint 10).
  */
-function TxList({ items, label }: { items: any[]; label: string }) {
+function TxList({ items, label, direction }: { items: any[]; label: string; direction: TransferDirection }) {
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
+  const statusText = (t: any) => TRANSFER_STATUS[transferStatusKind(t?.status, direction)];
   return (
     <Table cols="3">
       <div className="flex justify-end px-3 pt-2">
@@ -295,7 +303,7 @@ function TxList({ items, label }: { items: any[]; label: string }) {
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             t.amount,
-            t.status ?? "",
+            statusText(t),
           ]}
         />
       </div>
@@ -304,7 +312,7 @@ function TxList({ items, label }: { items: any[]; label: string }) {
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span>{t.asset?.ticker ?? t.asset ?? t.ticker}</span>
           <span className="text-right mono">{num(t.amount)}</span>
-          <span className="text-right text-muted">{t.status ?? "-"}</span>
+          <span className="text-right text-muted">{statusText(t)}</span>
         </div>
       ))}
     </Table>

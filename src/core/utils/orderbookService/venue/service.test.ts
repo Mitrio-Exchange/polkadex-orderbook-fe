@@ -32,6 +32,9 @@ import type { HistoryOrder, Market as WireMarket, RestingOrder, Trade as WireTra
 
 import type { Market } from "../types";
 import type { ChainCalls, ChainReader, ClaimRecord } from "./chain";
+import type { ExitRecord } from "@/venue/exitGate";
+import { EXIT_REFUSALS } from "@/venue/errors";
+import { EXIT_STATUS } from "@/copy/exitStatus";
 import { createVenueService, orderFields, walletKey, type AccountOrdersView, type Trader } from "./service";
 
 const G = "0xe28fee3a101456781a10d4904289bff183716d0eaaebed07a990c295be31655c";
@@ -329,7 +332,19 @@ const fakeChain = (): ChainReader => ({
     { asset: "native", ingressNonce: 41n, amount: 1_000_000_000_000n },
   ]),
   claimRecord: vi.fn(async ({ snapshotId }: { snapshotId: number }) => records[snapshotId]),
+  exitRecord: vi.fn(async () => exitAt),
 });
+// Venue ruling 82: what the chain holds about the forced exit, as src/venue/chain.ts exitRecord reads it.
+const exitRecordOf = (o: Partial<ExitRecord> = {}): ExitRecord => ({
+  halted: true,
+  haltedSince: 50n,
+  exitDelay: 5n,
+  base: { snapshotId: 7, governance: false, status: "accepted", slowLaneOpensAt: 80n },
+  openDisputes: 0,
+  now: 58n,
+  ...o,
+});
+let exitAt: ExitRecord = exitRecordOf();
 const record = (o: Partial<ClaimRecord> = {}): ClaimRecord => ({
   status: "accepted",
   publicDispute: false,
@@ -1244,4 +1259,53 @@ it("keeps the existing safe nonce retry with a new signature after an explicit w
     expect(called("POST", "/withdrawals").map(call => call.body?.nonce)).toEqual([5, 10]);
     expect(signer.signRaw).toHaveBeenCalledTimes(2); expect(beforeSign).toHaveBeenCalledTimes(2); expect(beforeSend).toHaveBeenCalledTimes(2);
   } finally { routes["POST /withdrawals"] = original; }
+});
+
+describe("the forced exit's state (venue ruling 82, sprint 10)", () => {
+  // A mock of the chain's reads per src/venue/README.md, "For an adapter, or a mock of this layer".
+  it("says why the exit is closed in plain words, with the venue's sentence and the block it opens at", async () => {
+    exitAt = exitRecordOf();
+    expect(await service().exitStatus()).toEqual({
+      state: "closed",
+      reason: EXIT_STATUS.reason.DisputeWindowOpen,
+      worded: "DisputeWindowOpen",
+      refusal: "DisputeWindowOpen",
+      refusals: ["DisputeWindowOpen"],
+      detail: EXIT_REFUSALS.DisputeWindowOpen,
+      opensAt: 80n,
+      now: 58n,
+    });
+  });
+
+  it("says nothing is known about when while the exchange runs or a safety check is open", async () => {
+    exitAt = exitRecordOf({ halted: false, haltedSince: null });
+    expect(await service().exitStatus()).toMatchObject({ state: "closed", reason: EXIT_STATUS.reason.NotHalted, opensAt: null });
+    exitAt = exitRecordOf({ now: 90n, openDisputes: 1 });
+    expect(await service().exitStatus()).toMatchObject({
+      state: "closed",
+      reason: EXIT_STATUS.reason.DisputePending,
+      detail: EXIT_REFUSALS.DisputePending,
+      opensAt: null,
+    });
+  });
+
+  it("is open once nothing bars it", async () => {
+    // Positive twin of the closed cases: the same reads, past the delay and the window.
+    exitAt = exitRecordOf({ now: 90n });
+    expect(await service().exitStatus()).toEqual({ state: "open", snapshotId: 7 });
+  });
+
+  // Review of sprint 10: a failed read rejected with the chain's sentence, and a runtime from
+  // before ruling 82 with a config error naming VENUE_PALLET. Neither is a sentence for the user.
+  it.each([
+    ["a read the chain did not answer", new VenueError({ kind: "network", message: "the venue chain did not answer for its finalised head" }), "network"],
+    ["a runtime with no exit yet", new VenueError({ kind: "config", message: "the chain has no VenueSettlement.exitDelay: check VENUE_PALLET" }), "config"],
+    ["anything else", new Error("boom"), "unknown"],
+  ])("is unavailable after %s, in the deck's words, keeping only the kind", async (_name, error, kind) => {
+    const failing = { ...fakeChain(), exitRecord: vi.fn(async () => { throw error; }) };
+    const venue = createVenueService({ config: CONFIG, fetch: fakeFetch as typeof fetch, chain: failing, calls: fakeCalls() });
+    const status = await venue.exitStatus();
+    expect(status).toEqual({ state: "unavailable", reason: EXIT_STATUS.unreadable, kind });
+    expect(JSON.stringify(status)).not.toMatch(/VENUE_PALLET|did not answer|boom/);
+  });
 });

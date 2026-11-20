@@ -62,6 +62,8 @@ import { sendRemoval } from "./removalSubmission";
 import { quoteRemovalFee } from "./removalFee";
 import { assertRemovalFeeReview } from "@/lib/account/removalFee";
 import { toDeposit, toPendingWithdrawal, toWithdrawal } from "./funds";
+import { exitStatusOf, exitUnavailable } from "./exitStatus";
+import { exitGate } from "@/venue/exitGate";
 import {
   currentOrder,
   fillSummary,
@@ -778,6 +780,19 @@ export const createVenueService = (deps: {
 
   return {
     markets,
+    // Venue ruling 82: whether the forced exit is open, and if not why, in plain words (exitStatus.ts).
+    // Public: no session, no account. For the exit screen of sprint 19; no screen reads it yet. A
+    // failed read, or a runtime with no exit yet, is "unavailable" in the deck's words, never thrown
+    // with the chain's sentence.
+    exitStatus: async () => {
+      let record;
+      try {
+        record = await chain.exitRecord();
+      } catch (error) {
+        return exitUnavailable(error);
+      }
+      return exitStatusOf(exitGate(record), record);
+    },
     ticker: async (marketId: string): Promise<Ticker> => {
       const { terms } = await entryOf(marketId);
       return toTicker(await rest.ticker(terms.venueId), terms);

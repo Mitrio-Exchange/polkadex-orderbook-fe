@@ -193,6 +193,11 @@ the recorded signers, using configured payees under the current rules.
 Rounding remainders stay in the pool. The paper specifies no live percentage
 or commercial fee schedule. [S9]
 
+Since venue ruling 84 (venue d36488f, merged here in PR #33 on 2026-11-19) a
+fee split names the network treasury and the verifiers only; there is no fee
+account and no treasury share setting, and a fee override is governance's
+alone (`src/venue/README.md`). [S9] cites the earlier commit.
+
 The interface should show ready and reserved funds separately. Neither is
 the external wallet balance. It should not reconstruct either by subtracting
 the latest trade from an old browser value: concurrent trades, fees,
