@@ -373,6 +373,17 @@ Self-review:
    menu (Funds is in the bar). The inline-copy guard misses strings inside
    ternaries and prose lines with quotes, so 51 is a floor, not a count.
 
+Fixes from Vivek's review of PR #36 (2026-11-20), test-driven:
+
+- `src/lib/onboarding/tour.ts` still said "trading account" and claimed there
+  is no second account, which is false while Funds shows the wallet apart from
+  what is ready to trade (review C12, shown on Markets). The walk-through's
+  sentences now live in `src/copy/tour.ts` in plain words. Red first: the new
+  test failed on the missing deck; then it passed. Probe: putting "There is no
+  second account." back into the deck fails the test; restored.
+- `scripts/check-inline-copy.sh` exited 0 in warn mode at any count. It now
+  fails above a `BASELINE` of 62, so the count can only go down. Probe: one
+  typed sentence added to a screen made the guard exit 1 at 63; removed.
 
 ---
 

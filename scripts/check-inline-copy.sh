@@ -37,9 +37,11 @@
 # for a count that has to go down; neither would be for a type check.
 #
 # MODES
-# Warn (default): prints the count per file and exits 0. Sprint 2 adds it in
-# this mode with 62 findings left, mostly in screens other sprints rebuild
-# (connect, device page, History, Faucet, Bridge).
+# Warn (default): prints the count per file and exits 0 while the count is at
+# or below BASELINE, and exits 1 above it, so the count can only go down.
+# Sprint 2 added it with 62 findings left, mostly in screens other sprints
+# rebuild (connect, device page, History, Faucet, Bridge). Lower BASELINE in
+# the same change that moves sentences into src/copy; never raise it.
 # Fail: `--fail` or INLINE_COPY_MODE=fail exits 1 when anything is found.
 # Any other INLINE_COPY_MODE value exits 2 rather than quietly warning.
 # Sprint 7 (story A2 part 2) flips "guards" to fail mode.
@@ -48,6 +50,8 @@
 # Bash 3.2 compatible (scripts/check-bash32.sh): no mapfile, no associative
 # arrays. The scanning is POSIX awk, which macOS ships.
 set -uo pipefail
+
+BASELINE=62
 
 cd "$(dirname "$0")/.."
 
@@ -196,5 +200,10 @@ if [ "$mode" = "fail" ]; then
   exit 1
 fi
 
-echo "check-inline-copy: WARN - $count typed sentences in screens (warn mode until sprint 7; --list shows each)"
+if [ "$count" -gt "$BASELINE" ]; then
+  echo "check-inline-copy: FAIL - $count typed sentences in screens, more than the $BASELINE allowed. Move the new ones to src/copy (--list shows each)." >&2
+  exit 1
+fi
+
+echo "check-inline-copy: WARN - $count typed sentences in screens, at most $BASELINE allowed (warn mode until sprint 7; --list shows each)"
 exit 0
