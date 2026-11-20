@@ -1,107 +1,171 @@
 import { describe, expect, it } from "vitest";
 
-import { allStrings, copyProblems, syllables } from "./check";
-import { SIMPLE_TRADE } from "./simpleTrade";
+import { JARGON, allStrings, copyProblems, syllables } from "./check";
 import { TERMS } from "./terms";
-import { DEVICE_SETUP } from "./deviceSetup";
-import { ORDER_RECOVERY } from "./orderRecovery";
-import { HOSTING } from "./hosting";
-import { DEVICE_ACCESS } from "./deviceAccess";
-import { DEVICE_REMOVAL } from "./deviceRemoval";
-import { ORDER_READINESS } from "./orderReadiness";
-import { TRADE_VIEW } from "./tradeView";
-import { RESULT_BALANCES } from "./resultBalances";
-import { TRANSFER_PROGRESS } from "./transferProgress";
-import { ADD_FUNDS } from "./addFunds";
-import { DEPOSIT_RECOVERY } from "./depositRecovery";
-import { RECOVERY_PRIVACY } from "./recoveryPrivacy";
-import { WALLET_REMAINDER } from "./walletRemainder";
-import { LOCAL_DEPOSIT_LIMIT } from "./localDepositLimit";
-import { PRICE_DRAFT } from "./priceDraft";
-import { PRICED_ORDER } from "./pricedOrder";
-import { DEVICE_TRADE } from "./deviceTrade";
-import { RECENT_PRICES } from "./recentPrices";
-import { WAITING_TRADES } from "./waitingTrades";
-import { BUY_COINS } from "./buyCoins";
-import { STOP_TRADE } from "./stopTrade";
-import { CANCEL_RECOVERY } from "./cancelRecovery";
-import { MARKET_SWITCH } from "./marketSwitch";
-import { ORDER_STATUS } from "./orderStatus";
-import { CONNECT_WALLET } from "./connectWallet";
-import { FILL_REPORT } from "./fillReport";
 
-describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
-  // Sprint 1 (review 2026-11-18, story A1).
-  it.each(allStrings({ MARKET_SWITCH, ORDER_STATUS, CONNECT_WALLET, FILL_REPORT }).map((s) => [s]))("journey fixes: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
+/*
+  EVERY DECK, FOUND RATHER THAN LISTED (story A2, sprint 2).
+
+  This file used to import each deck by name, so a new deck was unchecked until
+  someone remembered to add it here. Every module in src/copy is now checked:
+  each string it exports, and each function called with sample values.
+*/
+const DECKS = import.meta.glob<Record<string, unknown>>(["./*.ts", "!./*.test.ts", "!./check.ts"], { eager: true });
+const SOURCES = import.meta.glob<string>(["./*.ts", "!./*.test.ts", "!./check.ts", "!./terms.ts"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+const deckName = (path: string) => path.replace(/^\.\//, "").replace(/\.ts$/, "");
+
+/**
+ * Strings per deck that use allowed jargon, as of sprint 2's review. Lower a
+ * number when a deck is reworded; never raise one.
+ */
+const MAX = {
+  deviceSetup: 17,
+  deviceAccess: 9,
+  deviceRemoval: 28,
+  depositRecovery: 13,
+  orderRecovery: 4,
+  cancelRecovery: 5,
+  recoveryPrivacy: 2,
+} as const;
+/**
+ * JARGON a deck may use, with the reason it is true in that deck's state.
+ *
+ * Scoped per deck so the words stay banned everywhere else. Only expert
+ * recovery decks are here: they explain a saved request the trading node may
+ * or may not have, and naming the node is the point. Their words are a known
+ * leftover of story A2 (docs/SPRINTS.md, sprint 2), not an endorsement.
+ *
+ * FROZEN (review of sprint 2). `max` is how many of the deck's strings use an
+ * allowed word today. The tests fail when a deck joins this list, when a count
+ * rises, and when a count falls without `max` being lowered, so the list can
+ * only shrink.
+ */
+const DECK_ALLOW: Record<string, { words: string[]; max: number; reason: string }> = {
+  deviceSetup: {
+    words: ["node", "chain", "sponsor"],
+    max: MAX.deviceSetup,
+    reason: "The limits form names chain heights and who pays setup. Replaced by A3's one review screen (sprint 4).",
+  },
+  deviceAccess: {
+    words: ["node", "chain"],
+    max: MAX.deviceAccess,
+    reason: "Reads installed access from the chain and the trading node. Expert page under This device.",
+  },
+  deviceRemoval: {
+    words: ["node", "chain"],
+    max: MAX.deviceRemoval,
+    reason: "Recovery after removing a device: which node was asked and what the chain shows.",
+  },
+  depositRecovery: {
+    words: ["node", "chain"],
+    max: MAX.depositRecovery,
+    reason: "Recovery for a saved add-funds request: the user picks a node to check.",
+  },
+  orderRecovery: {
+    words: ["node", "chain"],
+    max: MAX.orderRecovery,
+    reason: "Recovery for a trade whose reply was lost: the trading node is the one asked.",
+  },
+  cancelRecovery: {
+    words: ["node", "chain"],
+    max: MAX.cancelRecovery,
+    reason: "Recovery for a stop whose reply was lost: the trading node is the one asked.",
+  },
+  recoveryPrivacy: {
+    words: ["node"],
+    max: MAX.recoveryPrivacy,
+    reason: "Says what a custom node can see; the word is the warning.",
+  },
+};
+
+/** The only decks allowed any jargon. Adding one is a review decision, not an edit. */
+const FROZEN_DECKS = ["deviceSetup", "deviceAccess", "deviceRemoval", "depositRecovery", "orderRecovery", "cancelRecovery", "recoveryPrivacy"];
+
+describe("every deck passes the copy checks (PRODUCT.md P9, P10)", () => {
+  const cases = Object.entries(DECKS).flatMap(([path, deck]) => {
+    const name = deckName(path);
+    const allow = DECK_ALLOW[name]?.words ?? [];
+    return allStrings(deck).map((text) => [name, text, allow] as const);
   });
-  it.each(allStrings(CANCEL_RECOVERY).map(s => [s]))("saved stop: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
+
+  it.each(cases)("%s: %s", (_name, text, allow) => {
+    expect(copyProblems(text, allow)).toEqual([]);
   });
-  it.each(allStrings(STOP_TRADE).map(s => [s]))("stop trade: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
+
+  it("finds the decks on its own, including the ones added in sprint 2", () => {
+    const names = Object.keys(DECKS).map(deckName);
+    for (const known of ["simpleTrade", "addFunds", "funds", "moveFunds", "sendToWallet", "collect", "unlock", "shell"]) {
+      expect(names).toContain(known);
+    }
+    expect(names).not.toContain("check");
+    expect(names.some((n) => n.endsWith(".test"))).toBe(false);
   });
-  it.each(allStrings(BUY_COINS).map(s => [s]))("buy entry: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
+
+  it("allows jargon only in decks that exist, only for words that are jargon, each with a reason", () => {
+    const names = Object.keys(DECKS).map(deckName);
+    for (const [name, { words, reason }] of Object.entries(DECK_ALLOW)) {
+      expect(names).toContain(name);
+      expect(reason.length).toBeGreaterThan(20);
+      for (const w of words) expect(JARGON).toContain(w);
+    }
   });
-  it.each(allStrings(WAITING_TRADES).map(s => [s]))("waiting trades: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
+
+  it("allows no word a deck does not use, so the list cannot grow quietly", () => {
+    for (const [name, { words }] of Object.entries(DECK_ALLOW)) {
+      const strings = allStrings(DECKS[`./${name}.ts`]);
+      for (const w of words) {
+        const used = strings.some((text) => copyProblems(text).includes(`jargon "${w}"`));
+        expect(used, `${name} allows "${w}" but never uses it`).toBe(true);
+      }
+    }
   });
-  it.each(allStrings(RECENT_PRICES).map(s => [s]))("recent prices: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
+
+  it("freezes which decks may use jargon", () => {
+    expect(Object.keys(DECK_ALLOW).sort()).toEqual([...FROZEN_DECKS].sort());
   });
-  it.each(allStrings({ PRICE_DRAFT, PRICED_ORDER, DEVICE_TRADE }).map(s => [s]))("price draft, order and device: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(LOCAL_DEPOSIT_LIMIT).map(s => [s]))("local coin limit: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(WALLET_REMAINDER).map(s => [s]))("wallet remainder: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(RECOVERY_PRIVACY).map(s => [s]))("recovery privacy: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(DEPOSIT_RECOVERY).map(s => [s]))("deposit recovery: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(TRANSFER_PROGRESS).map(s => [s]))("transfer progress: %s", text => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(ADD_FUNDS).map((s) => [s]))("add funds: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(RESULT_BALANCES).map((s) => [s]))("result balances: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(TRADE_VIEW).map((s) => [s]))("trading view: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(ORDER_READINESS).map((s) => [s]))("order readiness: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(SIMPLE_TRADE).map((s) => [s]))("%s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
+
+  it("freezes how many strings in each deck use it", () => {
+    for (const [name, { words, max }] of Object.entries(DECK_ALLOW)) {
+      const count = allStrings(DECKS[`./${name}.ts`]).filter((text) =>
+        copyProblems(text).some((p) => words.some((w) => p === `jargon "${w}"`))
+      ).length;
+      expect(count, `${name}: ${count} strings use allowed jargon, over its max of ${max}. Reword the new string.`).toBeLessThanOrEqual(max);
+      expect(count, `${name}: ${count} strings use allowed jargon, under its max of ${max}. Lower MAX.${name} to ${count}.`).toBe(max);
+    }
   });
 
   it("every term passes too", () => {
     for (const t of Object.values(TERMS)) expect(copyProblems(t)).toEqual([]);
   });
+});
 
-  it.each(allStrings(DEVICE_SETUP).map((s) => [s]))("device setup: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
+describe("concept words are typed only in TERMS (docs/UX.md 6, REBRANDING.md)", () => {
+  // Terms of two or more words: single words like "Done" are also ordinary
+  // button labels ("Done" closing a panel) and are not the concept.
+  const phrases = [...new Set(Object.values(TERMS).filter((t) => t.includes(" ")))];
+
+  const literalOf = (phrase: string) =>
+    new RegExp(`["'\`]${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'\`](?![A-Za-z])`, "i");
+  const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+  it.each(Object.entries(SOURCES).map(([path, source]) => [deckName(path), source]))("%s retypes no term", (_name, source) => {
+    for (const phrase of phrases) expect(code(source), phrase).not.toMatch(literalOf(phrase));
   });
-  it.each(allStrings(ORDER_RECOVERY).map((s) => [s]))("trade recovery: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(HOSTING).map((s) => [s]))("static hosting: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(DEVICE_ACCESS).map((s) => [s]))("device access: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
-  });
-  it.each(allStrings(DEVICE_REMOVAL).map((s) => [s]))("device removal: %s", (text) => {
-    expect(copyProblems(text)).toEqual([]);
+
+  it("would catch a retyped term in any casing", () => {
+    // Positive twin: the probe above does match what it exists to catch.
+    const literal = literalOf(TERMS.connectWallet);
+    expect(code(`title: "Connect Wallet",`)).toMatch(literal);
+    expect(code(`title: TERMS.connectWallet,`)).not.toMatch(literal);
+    // A sentence that starts with a term is not the term: "This device's key".
+    expect(code(`stored: "This device's key",`)).not.toMatch(literalOf(TERMS.thisDevice));
+    // Comments may quote a term.
+    expect(code(`/* "Connect wallet" was here */`)).not.toMatch(literal);
   });
 });
 
@@ -116,6 +180,22 @@ describe("the checks catch what they exist to catch", () => {
     expect(copyProblems("Signed and deposited.")).toEqual(['jargon "deposit"', 'jargon "sign"']);
     // "sign" inside "design" or "signal" is not the word sign.
     expect(copyProblems("A design signal.")).toEqual([]);
+  });
+
+  it("the network words added in sprint 2", () => {
+    expect(copyProblems("The node is behind.")).toEqual(['jargon "node"']);
+    expect(copyProblems("It is on chain now.")).toEqual(['jargon "chain"']);
+    expect(copyProblems("We sponsor your setup.")).toEqual(['jargon "sponsor"']);
+    // Not inside other words.
+    expect(copyProblems("Check the nodes list.")).toEqual(['jargon "node"']);
+    expect(copyProblems("A keychain.")).toEqual([]);
+  });
+
+  it("an allow list skips only the named words", () => {
+    expect(copyProblems("The node said no to your deposit.", ["node"])).toEqual(['jargon "deposit"']);
+    expect(copyProblems("The node said no.", ["node"])).toEqual([]);
+    // Allowing jargon never skips the promise check.
+    expect(copyProblems("The node is safe.", ["node"])).toEqual(['promise "safe"']);
   });
 
   it("promises the venue cannot always keep", () => {

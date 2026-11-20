@@ -24,6 +24,8 @@
  *   - usable while unfunded, because "Explore trading" is a legitimate first
  *     choice and a tour that needs money to make sense is one nobody finishes.
  */
+import { TERMS } from "@/copy/terms";
+import { TOUR } from "@/copy/tour";
 
 /** The three phases the product is actually built around. */
 export type TourStep = "connect" | "fund" | "trade";
@@ -137,38 +139,34 @@ export type TourCopy = {
 };
 
 /**
- * What the wallet signs to set up a trading account. The settlement pallet
- * registers an account and adds its trading key in two calls: one transaction
- * where the runtime batches calls (utility.batchAll), two the first time where
- * it does not.
+ * What the wallet is asked, the first time, to set up this device. The settlement
+ * pallet registers an account and adds its trading key in two calls: one
+ * transaction where the runtime batches calls (utility.batchAll), two the first
+ * time where it does not.
  */
-export const setupSignatures = (batched: boolean): string =>
-  batched
-    ? "once, in one transaction that registers you and adds the account"
-    : "twice the first time, once to register you and once to add the account";
+export const setupSignatures = (batched: boolean): string => (batched ? TOUR.once : TOUR.twice);
 
-const connectBody = (batched: boolean): string =>
-  `Your wallet signs to set up your trading account: ${setupSignatures(batched)}. After that, orders don't ask your wallet for a signature at all.`;
+const connectBody = (batched: boolean): string => `${setupSignatures(batched)} ${TOUR.afterSetup}`;
 
 export const TOUR_COPY: Record<TourStep, TourCopy> = {
   connect: {
-    title: "Connect a wallet to begin",
+    title: TOUR.connectTitle,
     // Without a batch call, as on the venue's testnet; `tourCopy` gives the runtime's own.
     body: connectBody(false),
-    action: "Connect wallet",
-    secondary: "Look around first",
+    action: TERMS.connectWallet,
+    secondary: TOUR.lookAround,
   },
   fund: {
-    title: "Add money to trade with",
-    body: "Bring funds from any supported chain. They arrive as one spendable balance - there is no second account to move them into.",
-    action: "Add money",
-    secondary: "Look around first",
+    title: TOUR.fundTitle,
+    body: TOUR.fundBody,
+    action: TERMS.addFunds,
+    secondary: TOUR.lookAround,
   },
   trade: {
-    title: "Place your first order",
-    body: "Pick a market, enter an amount, confirm. Your trading account signs it, so there is no wallet pop-up.",
-    action: "Go to markets",
-    secondary: "Look around first",
+    title: TOUR.tradeTitle,
+    body: TOUR.tradeBody,
+    action: TOUR.goToMarkets,
+    secondary: TOUR.lookAround,
   },
 };
 

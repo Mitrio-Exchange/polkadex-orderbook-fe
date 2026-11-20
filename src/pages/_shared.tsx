@@ -3,6 +3,7 @@ import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { Button, EmptyState, cn } from "@/ui";
+import { SHELL } from "@/copy/shell";
 
 export function Page({ children, className }: PropsWithChildren<{ className?: string }>) {
   return <div className={cn("flex-1 w-full max-w-[1280px] mx-auto px-4 py-6", className)}>{children}</div>;
@@ -21,15 +22,15 @@ export function PageTitle({ title, subtitle, right }: { title: string; subtitle?
 }
 
 /** Renders children only when a wallet is connected; otherwise a connect CTA. */
-export function ConnectGate({ children, label = "Connect your wallet to continue" }: PropsWithChildren<{ label?: string }>) {
+export function ConnectGate({ children, label = SHELL.connectTitle }: PropsWithChildren<{ label?: string }>) {
   const { selectedAddresses } = useProfile();
   const { onToogleConnectExtension } = useSettingsProvider();
   if (selectedAddresses?.mainAddress) return <>{children}</>;
   return (
     <EmptyState
       title={label}
-      desc="Your account, balances and trading history appear here once connected."
-      action={<Button onClick={() => onToogleConnectExtension(true)}>Connect Wallet</Button>}
+      desc={SHELL.connectDetail}
+      action={<Button onClick={() => onToogleConnectExtension(true)}>{SHELL.connect}</Button>}
     />
   );
 }

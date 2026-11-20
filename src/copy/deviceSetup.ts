@@ -1,3 +1,5 @@
+import { TERMS } from "./terms";
+
 export const DEVICE_SETUP = {
   title: "Set up this device",
   intro: "Choose what this device can trade. Review the limits before your wallet asks you.",
@@ -53,7 +55,7 @@ export const DEVICE_SETUP = {
   noLocks: "This browser cannot protect setup across tabs. Use a browser with Web Locks.",
   errors: {
     setup_not_sent: "This request was not sent. Review setup when you are ready.",
-    setup_deposit: "Your wallet could not hold the setup funds. Add funds, then review setup again.",
+    setup_deposit: `Your wallet could not hold the setup funds. ${TERMS.addFunds}, then review setup again.`,
     setup_rejected: "The chain rejected this setup. Check your wallet, then review setup again.",
     setup_incomplete: "The first step finished. Review setup again to add this device.",
     wallet_declined: "Your wallet did not confirm setup. You can review it and try again.",

@@ -1,3 +1,4 @@
+import { TERMS } from "@/copy/terms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -331,7 +332,7 @@ describe("buying with the Simple view", () => {
   it("asks a visitor to connect, and someone with nothing to add funds", async () => {
     state.connected = false;
     const { unmount } = open();
-    expect(screen.getByRole("button", { name: "Connect wallet" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: TERMS.connectWallet })).toBeInTheDocument();
     unmount();
     state.connected = true;
     state.balances = usdt(0);

@@ -1,3 +1,5 @@
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
+import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
 vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: (_main: string, id: string) => {
@@ -69,24 +71,24 @@ it("carries the coin and amount through Add funds, without sending until the use
   await userEvent.click(screen.getByRole("link", { name: new RegExp(T.inWallet) }));
   expect(screen.getByRole("combobox")).toHaveValue("local:7"); expect(screen.getByPlaceholderText("0.00")).toHaveValue("17.7");
   expect(mock.deposit).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(mock.deposit).toHaveBeenCalledWith(expect.objectContaining({ asset: { id: "local:7" }, amount: "17.7", account: { address: "wallet-a" } }));
 });
 it("preserves more precision than a JavaScript number when submitting", async () => {
   mock.funds = assets.map((asset) => ({ asset, free: 0, onChainBalance: "100000000000000000" }));
   open({ path: "/wallet/transfer", amount: "9007199254740993.000001" });
-  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(mock.deposit).toHaveBeenCalledWith(expect.objectContaining({ amount: "9007199254740993.000001" }));
 });
 it("lets the user edit the suggested amount before signing", async () => {
   open({ path: "/wallet/transfer" }); const field = screen.getByPlaceholderText("0.00");
   await userEvent.clear(field); await userEvent.type(field, "12.25");
-  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(mock.deposit).toHaveBeenCalledWith(expect.objectContaining({ amount: "12.25" }));
 });
 it("waits for the exact requested asset instead of choosing the first row", () => {
   mock.funds = []; const view = open({ path: "/wallet/transfer" });
-  expect(screen.getByRole("combobox")).toHaveValue(""); expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("combobox")).toHaveValue(""); expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   mock.funds = [{ asset: assets[0], free: 0, onChainBalance: "100" }]; view.redraw();
   expect(screen.getByRole("combobox")).toHaveValue(""); expect(mock.deposit).not.toHaveBeenCalled();
   mock.funds = [...mock.funds, { asset: assets[1], free: 0, onChainBalance: "100" }]; view.redraw();
@@ -96,35 +98,35 @@ it("clears the amount when choosing another coin or direction", async () => {
   open({ path: "/wallet/transfer" });
   await userEvent.selectOptions(screen.getByRole("combobox"), "native"); expect(screen.getByPlaceholderText("0.00")).toHaveValue("");
   await userEvent.type(screen.getByPlaceholderText("0.00"), "1");
-  await userEvent.click(screen.getByRole("button", { name: "Trading to Funding" }));
+  await userEvent.click(screen.getByRole("button", { name: M.toWallet }));
   expect(screen.getByPlaceholderText("0.00")).toHaveValue(""); expect(mock.withdraw).not.toHaveBeenCalled();
 });
 it("drops a suggestion when the wallet changes, and refuses a mismatched signing wallet", async () => {
   const view = open({ path: "/wallet/transfer" }); mock.owner = "wallet-b"; view.redraw();
   expect(screen.getByPlaceholderText("0.00")).toHaveValue("");
   await userEvent.type(screen.getByPlaceholderText("0.00"), "1");
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled(); expect(mock.deposit).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled(); expect(mock.deposit).not.toHaveBeenCalled();
 });
 it("does not open the wallet when its selected entry has no address", () => {
   mock.signer = ""; open({ path: "/wallet/transfer" });
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   expect(mock.deposit).not.toHaveBeenCalled();
 });
 it("does not move a native amount that would consume the quoted fee or required reserve", async () => {
   mock.funds = assets.map((asset) => ({ asset, free: 0, onChainBalance: "10" }));
   open({ path: "/wallet/transfer", asset: "native", amount: "10" });
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Max" }));
-  expect(screen.getByPlaceholderText("0.00")).toHaveValue("9.9862"); expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled();
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("9.9862"); expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled();
 });
 it("does not silently truncate an amount finer than the coin supports", () => {
   open({ path: "/wallet/transfer", amount: "0.0000001" });
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled(); expect(mock.deposit).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled(); expect(mock.deposit).not.toHaveBeenCalled();
 });
 it("locks editing and prevents duplicate submission while waiting for the wallet", async () => {
   let finish!: () => void; mock.deposit.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
   open({ path: "/wallet/transfer" });
-  const submit = screen.getByRole("button", { name: "Move to trading" }); fireEvent.click(submit); fireEvent.click(submit);
+  const submit = screen.getByRole("button", { name: M.confirm }); fireEvent.click(submit); fireEvent.click(submit);
   await waitFor(() => expect(mock.deposit).toHaveBeenCalledTimes(1));
   expect(screen.getByRole("combobox")).toBeDisabled(); expect(screen.getByPlaceholderText("0.00")).toBeDisabled();
   await act(async () => finish());
@@ -178,16 +180,16 @@ it("rejects an amount saved for a different network before the form can send", (
 });
 it("keeps the amount after a refused wallet action so it can be corrected", async () => {
   mock.deposit.mockRejectedValue(new Error("user declined")); open({ path: "/wallet/transfer" });
-  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByPlaceholderText("0.00")).toHaveValue("17.7");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled());
   expect(mock.deposit).toHaveBeenCalledTimes(1);
 });
 
 it("blocks an amount just one unit above a large exact balance", () => {
   mock.funds = assets.map((asset) => ({ asset, free: 0, onChainBalance: "9007199254740993.000001" }));
   open({ path: "/wallet/transfer", amount: "9007199254740993.000002" });
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
 });
 it("Max preserves every native unit after the fee and reserve", async () => {
   mock.funds = assets.map((asset) => ({ asset, free: 0, onChainBalance: "10.000000000001" }));
@@ -200,15 +202,15 @@ it("explains an oversized pasted amount instead of silently disabling the button
   open({ path: "/wallet/transfer" });
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1".repeat(101) } });
   expect(screen.getByText(T.precise)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
 });
 it("does not truncate a withdrawal finer than the coin's smallest unit", async () => {
   mock.funds = assets.map(asset => ({ asset, free: 20, freeText: "20", onChainBalance: "100" }));
   open({ path: "/wallet/transfer" });
-  await userEvent.click(screen.getByRole("button", { name: "Trading to Funding" }));
+  await userEvent.click(screen.getByRole("button", { name: M.toWallet }));
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1.0000001" } });
   expect(screen.getByText(T.precise)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Move to funding" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
 });
 it("preserves and submits one movable unit with 38 decimals, keeping the minimum", async () => {
   const tiny = `0.${"0".repeat(37)}1`;
@@ -217,7 +219,7 @@ it("preserves and submits one movable unit with 38 decimals, keeping the minimum
   open({ path: "/wallet/transfer" });
   await userEvent.click(screen.getByRole("button", { name: "Max" }));
   expect(screen.getByPlaceholderText("0.00")).toHaveValue(tiny);
-  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(mock.deposit).toHaveBeenCalledWith(expect.objectContaining({ amount: tiny }));
 });
 
@@ -230,7 +232,7 @@ it("shows the exact maximum instead of rounding a transfer limit to the ticker's
 it("shows chain confirmation separately from the trading node, with read-only retry", async () => {
   const receipt = { state: "finalized", hash: `0x${"ab".repeat(32)}`, blockHash: `0x${"cd".repeat(32)}`, ingressNonce: "41" };
   mock.deposit.mockResolvedValue(receipt); const view = open({ path: "/wallet/transfer" });
-  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByText(P.finalized)).toBeInTheDocument();
   expect(screen.getByText(P.waiting)).toBeInTheDocument();
   expect(screen.queryByText(P.applied)).not.toBeInTheDocument();
@@ -249,7 +251,7 @@ it("shows each signing stage and discards a late result after the wallet changes
   let finish!: (outcome: unknown) => void;
   mock.deposit.mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const view = open({ path: "/wallet/transfer" });
-  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByText(P.preparing)).toBeInTheDocument();
   const controls = mock.deposit.mock.calls[0][0];
   act(() => controls.onProgress("wallet")); expect(screen.getByText(P.wallet)).toBeInTheDocument();
@@ -262,7 +264,7 @@ it("shows each signing stage and discards a late result after the wallet changes
 });
 it("keeps a definitively refused amount editable only after returning to the form", async () => {
   mock.deposit.mockResolvedValue({ state: "failed", hash: `0x${"ab".repeat(32)}` });
-  open({ path: "/wallet/transfer" }); await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  open({ path: "/wallet/transfer" }); await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByText(P.failed)).toBeInTheDocument();
   expect(screen.queryByText(P.finalized)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: P.again }));
@@ -271,20 +273,23 @@ it("keeps a definitively refused amount editable only after returning to the for
 });
 it("does not call an uncertain send a failure or offer a resend", async () => {
   mock.deposit.mockResolvedValue({ state: "unknown", hash: `0x${"ab".repeat(32)}` });
-  open({ path: "/wallet/transfer" }); await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  open({ path: "/wallet/transfer" }); await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByText(P.unknown)).toBeInTheDocument(); expect(screen.getByText(P.noRepeat)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: P.again })).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: P.activity })).toHaveAttribute("href", "/wallet/activity");
+  // An uncertain add is looked for where adds are listed, not on the first tab.
+  expect(screen.getByRole("link", { name: P.activity })).toHaveAttribute("href", historyLink(HISTORY_TAB.deposits));
 });
 it("a withdrawal request points to collection, not an arrived balance", async () => {
   mock.funds = assets.map(asset => ({ asset, free: 20, freeText: "20", onChainBalance: "100" }));
   mock.withdraw.mockResolvedValue({ state: "requested", seq: 34 });
   const view = open({ path: "/wallet/transfer" });
-  await userEvent.click(screen.getByRole("button", { name: "Trading to Funding" }));
+  await userEvent.click(screen.getByRole("button", { name: M.toWallet }));
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
-  await userEvent.click(screen.getByRole("button", { name: "Move to funding" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByText(P.requested)).toBeInTheDocument(); expect(screen.getByText(P.claim)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: P.again })).toBeEnabled();
+  // The collect step is on the withdrawals tab, so that is where the link lands.
+  expect(screen.getByRole("link", { name: P.activity })).toHaveAttribute("href", historyLink(HISTORY_TAB.withdrawals));
   mock.owner = mock.signer = "wallet-b"; view.redraw();
   expect(screen.queryByText(P.requested)).not.toBeInTheDocument();
 });

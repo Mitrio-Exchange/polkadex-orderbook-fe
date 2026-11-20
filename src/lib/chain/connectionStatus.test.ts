@@ -1,3 +1,4 @@
+import { CHAIN } from "@/config/brand";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -90,5 +91,9 @@ describe("connectionWarning", () => {
     // Never the internals.
     expect(text).not.toContain("WebSocket");
     expect(text).not.toContain("RPC");
+  });
+
+  it("names the chain from CHAIN, not a typed literal (review 2026-11-18, 2.4)", () => {
+    expect(connectionWarning()).toContain(`${CHAIN.name} network`);
   });
 });

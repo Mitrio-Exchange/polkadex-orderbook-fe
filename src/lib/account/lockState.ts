@@ -17,8 +17,9 @@
  * discovers a locked account by watching an action fail, which is exactly the
  * "find out when it fills" failure mode cancel was built to avoid.
  *
- * Import-free: no keyring, no React.
+ * Import-free apart from its copy deck: no keyring, no React.
  */
+import { UNLOCK } from "@/copy/unlock";
 
 /**
  * The shape we need from a trading account. Deliberately minimal - the real
@@ -42,15 +43,14 @@ export const signingReadiness = (account: LockableAccount): SigningReadiness => 
       // Distinct from "locked" on purpose. A person with no trading account
       // needs to create one; a person with a locked one needs a password. The
       // same sentence for both sends half of them to the wrong place.
-      message:
-        "You do not have a trading account yet. Connect a wallet to set one up.",
+      message: UNLOCK.noDevice,
     };
   }
 
   if (account.isLocked) {
     return {
       state: "locked",
-      message: "Your trading account is locked. Enter your password to continue.",
+      message: UNLOCK.locked,
       canUnlockHere: true,
     };
   }
@@ -85,7 +85,7 @@ export const attemptUnlock = (
   password: string
 ): UnlockOutcome => {
   if (!account) {
-    return { ok: false, message: "No trading account to unlock." };
+    return { ok: false, message: UNLOCK.nothingToUnlock };
   }
 
   if (!account.isLocked) return { ok: true };
@@ -96,7 +96,7 @@ export const attemptUnlock = (
   } catch {
     return {
       ok: false,
-      message: "That password did not work. Try again.",
+      message: UNLOCK.wrongPassword,
     };
   }
 };

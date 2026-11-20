@@ -6,6 +6,7 @@ import { signAndSendExtrinsic } from "@orderbook/core/helpers";
 import { venueService } from "../../../utils/orderbookService/venue/service";
 import { refreshFunds, useTrader } from "../../../hooks/venueQueries";
 import { isClaimable } from "@/lib/wallet/claims";
+import { COLLECT } from "@/copy/collect";
 
 import * as A from "./actions";
 import * as T from "./types";
@@ -18,6 +19,10 @@ import { initialState, withdrawsReducer } from "./reducer";
  * the gateway serves this account. The chain this runtime runs has no batch
  * call, so a snapshot holding several of the account's leaves is several
  * transactions, each signed by the funding wallet, in turn.
+ *
+ * Every message the user sees comes from COLLECT (review of sprint 2): it said
+ * "Processing Claim Withdraw ... the block is finalized" and "withdrawn your
+ * assets to your funding account", all on UX.md 6.1's never-say list.
  */
 export const WithdrawsProvider: T.WithdrawsComponent = ({ children }) => {
   const [state, dispatch] = useReducer(withdrawsReducer, initialState);
@@ -32,11 +37,9 @@ export const WithdrawsProvider: T.WithdrawsComponent = ({ children }) => {
   }: T.OnFetchClaimWithdraw) => {
     try {
       if (!selectedWallet?.address)
-        throw new Error("Funding account doesn't exists");
+        throw new Error(COLLECT.noWallet);
 
-      settingsState.onHandleAlert(
-        "Processing Claim Withdraw, please wait while the withdraw is processed and the block is finalized. This may take a few mins."
-      );
+      settingsState.onHandleAlert(COLLECT.started);
       dispatch(A.withdrawsClaimFetch({ sid, assetIds }));
 
       const venue = venueService();
@@ -46,7 +49,7 @@ export const WithdrawsProvider: T.WithdrawsComponent = ({ children }) => {
         (w) => w.snapshot_id === sid && w.index !== undefined && isClaimable(w.status)
       );
       if (leaves.length === 0)
-        throw new Error("Nothing in this snapshot can be claimed now. Its status says why.");
+        throw new Error(COLLECT.nothingReady);
 
       const api = await venue.connection().isReady;
       for (const leaf of leaves) {
@@ -58,16 +61,14 @@ export const WithdrawsProvider: T.WithdrawsComponent = ({ children }) => {
           selectedWallet.address,
           true
         );
-        if (!res.isSuccess) throw new Error("Claim Withdraw failed");
+        if (!res.isSuccess) throw new Error(COLLECT.failed);
       }
 
       dispatch(A.withdrawsClaimData({ sid }));
       // TODO?: Check delay
       // for ux
       setTimeout(() => {
-        settingsState.onHandleAlert(
-          "Congratulations! You have successfully withdrawn your assets to your funding account."
-        );
+        settingsState.onHandleAlert(COLLECT.collected);
 
         dispatch(A.withdrawClaimReset());
       }, 3000);

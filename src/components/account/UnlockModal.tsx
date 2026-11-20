@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { Modal, Button, Input, Field } from "@/ui";
 import { attemptUnlock } from "@/lib/account/lockState";
+import { UNLOCK as T } from "@/copy/unlock";
 
 /**
  * The password prompt for a locked trading account.
@@ -75,7 +76,7 @@ export function UnlockModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Unlock your trading account">
+    <Modal open={open} onClose={onClose} title={T.title}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -83,21 +84,28 @@ export function UnlockModal({
         }}
         className="flex flex-col gap-3"
       >
-        <p className="text-sm text-muted max-w-prose">
-          {/* Names the action. An unexplained password box mid-flow reads as
-              phishing, and on a self-custodial exchange that suspicion is
-              correct behaviour rather than paranoia. */}
-          Your trading key is encrypted on this device. Enter its password to{" "}
-          {purpose}.
-        </p>
+        {/*
+          Names the action. An unexplained password box mid-flow reads as
+          phishing, and on a self-custodial exchange that suspicion is correct
+          behaviour rather than paranoia.
 
-        <Field label="Password">
+          It said "Your trading key is encrypted on this device", which is not
+          true of a key stored with an empty password (review 2026-11-18, 3.2
+          S2). It now says only what is true in every state: where the key is,
+          and that D7's limits are what bound it.
+        */}
+        <p className="text-sm text-muted max-w-prose">
+          {T.stored} {T.limits}
+        </p>
+        <p className="text-sm max-w-prose">{T.prompt(purpose)}</p>
+
+        <Field label={T.password}>
           <Input
             type="password"
             autoFocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Trading account password"
+            placeholder={T.placeholder}
           />
         </Field>
 
@@ -122,9 +130,9 @@ export function UnlockModal({
             purpose string a caller might pass, so it must not be a verb at all.
           */}
           <Button type="button" variant="ghost" onClick={onClose}>
-            Not now
+            {T.notNow}
           </Button>
-          <Button type="submit">Unlock</Button>
+          <Button type="submit">{T.unlock}</Button>
         </div>
       </form>
     </Modal>

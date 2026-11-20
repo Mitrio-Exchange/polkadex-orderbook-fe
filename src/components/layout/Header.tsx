@@ -4,7 +4,7 @@ import {
   RiArrowDownSLine,
   RiSettings3Line,
   RiLogoutBoxRLine,
-  RiWalletLine,
+  RiShieldKeyholeLine,
   RiMenuLine,
 } from "@remixicon/react";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
@@ -19,6 +19,7 @@ import { WALLET } from "@/lib/routes/wallet";
 import { desktopNav } from "@/lib/routes/nav";
 import { Logo } from "./Logo";
 import { NotificationsPanel } from "@/components/common/NotificationsPanel";
+import { SHELL } from "@/copy/shell";
 
 // No "Home" entry. "/" redirects to /markets (AD-15), so a Home link is a
 // no-op that returns you to the page you are already on - it looked broken
@@ -36,7 +37,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 h-14 border-b border-border bg-bg">
       <div className="flex items-center gap-6">
-        <Link to="/" aria-label={`${BRAND.name} home`}>
+        <Link to="/" aria-label={SHELL.home(BRAND.name)}>
           <Logo />
         </Link>
         <nav className="hidden md:flex items-center gap-1">
@@ -61,7 +62,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
       <div className="flex items-center gap-2">
         {connected && (
           <Button variant="secondary" size="sm" onClick={() => navigate(WALLET.deposit)}>
-            Add money
+            {SHELL.addFunds}
           </Button>
         )}
         {/*
@@ -79,6 +80,8 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
           <div className="relative">
             <button
               onClick={() => setMenu((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={menu}
               className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl bg-surface-2 border border-border text-sm font-semibold"
             >
               <span className="w-5 h-5 rounded-full bg-accent" />
@@ -89,12 +92,18 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
                 <div className="absolute right-0 mt-2 w-56 z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
-                  <MenuItem icon={<RiWalletLine />} label="Wallet" onClick={() => { setMenu(false); navigate(WALLET.root); }} />
-                  <MenuItem icon={<RiSettings3Line />} label="Settings" onClick={() => { setMenu(false); onOpenSettings(); }} />
+                  {/*
+                    docs/UX.md 1 names the account menu's items: Settings,
+                    This device, Help, Status, Legal, Disconnect. "Wallet" went
+                    to Funds, which the bar already links. Help and Status do
+                    not exist yet; Legal is in the mobile drawer and Settings.
+                  */}
+                  <MenuItem icon={<RiShieldKeyholeLine />} label={SHELL.thisDevice} onClick={() => { setMenu(false); navigate(WALLET.accounts); }} />
+                  <MenuItem icon={<RiSettings3Line />} label={SHELL.settings} onClick={() => { setMenu(false); onOpenSettings(); }} />
                   <div className="border-t border-border" />
                   <MenuItem
                     icon={<RiLogoutBoxRLine />}
-                    label="Disconnect"
+                    label={SHELL.disconnect}
                     danger
                     onClick={() => { setMenu(false); onLogout?.(); navigate("/"); }}
                   />
@@ -104,10 +113,10 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
           </div>
         ) : (
           <Button size="sm" onClick={() => onToogleConnectExtension(true)}>
-            Connect Wallet
+            {SHELL.connect}
           </Button>
         )}
-        <button className="md:hidden grid place-items-center w-9 h-9 text-muted" onClick={onOpenMobileNav}>
+        <button className="md:hidden grid place-items-center w-9 h-9 text-muted" onClick={onOpenMobileNav} aria-label={SHELL.openMenu}>
           <RiMenuLine className="w-5 h-5" />
         </button>
       </div>

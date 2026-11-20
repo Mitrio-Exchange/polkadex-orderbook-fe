@@ -11,7 +11,7 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Button } from "@/ui";
 import { num } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
-import { WALLET, transferLink } from "@/lib/routes/wallet";
+import { TRADE, WALLET, transferLink } from "@/lib/routes/wallet";
 import {
   columnTotal,
   toAssetRow,
@@ -20,9 +20,18 @@ import {
 } from "@/lib/wallet/overview";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { displaySymbol } from "@/lib/chain/displaySymbol";
+import { FUNDS as T } from "@/copy/funds";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 
 /**
- * The wallet overview: Funding and Trading, side by side, on one screen.
+ * The Funds page: coins in your wallet and coins ready to trade, side by side.
+ *
+ * WORDS (story A2, sprint 2)
+ * The panels were "Funding" and "Trading" under a subtitle about a funding
+ * account and a trading account (review 2026-11-18, 2.2 stuck point 7), which
+ * PRODUCT.md P1 forbids. They now use docs/UX.md's names from TERMS. The two
+ * panels themselves stay until the one-balance page (story A7, sprint 9); the
+ * history below about why there are two is kept as the record of that choice.
  *
  * WHY TWO PANELS AND NOT TWO TABS
  * The hardest thing about this product is that a user must hold both accounts in
@@ -34,16 +43,28 @@ import { displaySymbol } from "@/lib/chain/displaySymbol";
  * NAMING
  * "Funding", never "Main". Main describes the architecture; Funding describes
  * what the account is for, and it is what Binance and Bybit call the same thing.
- * Decided by Ajeesh 2026-08-14.
+ * Decided by Ajeesh 2026-08-14. Superseded for the words the user sees by
+ * PRODUCT.md P1 and docs/UX.md 6.1; code identifiers still say funding.
  */
 export function Wallet() {
   return (
     <Page className="max-w-5xl">
+      {/*
+        History lives inside Funds (docs/UX.md 1, PRODUCT.md D3), so its link
+        sits in the title row. It opens the withdrawals tab, where coins sent
+        to the wallet are collected (review of sprint 2); the tab's own label
+        is History v2, sprint 7.
+      */}
       <PageTitle
-        title="Wallet"
-        subtitle="Your funding account holds deposits. Your trading account holds what you can trade."
+        title={T.title}
+        subtitle={T.subtitle}
+        right={
+          <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-sm text-accent-2 font-semibold">
+            {T.history}
+          </Link>
+        }
       />
-      <ConnectGate label="Connect to see your balances">
+      <ConnectGate label={T.connect}>
         <WalletOverview />
       </ConnectGate>
     </Page>
@@ -74,22 +95,15 @@ function WalletOverview() {
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 md:grid-cols-[1fr_auto_1fr] items-stretch">
         <AccountPanel
-          title="Funding"
-          caption="On chain, from deposits"
+          title={T.inWallet}
+          caption={T.inWalletDetail}
           total={fundingTotal}
           actions={
-            <>
-              <Link to={WALLET.deposit} className="flex-1">
-                <Button full size="sm" variant="secondary">
-                  <RiArrowDownLine className="w-3.5 h-3.5" /> Deposit
-                </Button>
-              </Link>
-              <Link to={WALLET.withdraw} className="flex-1">
-                <Button full size="sm" variant="ghost">
-                  <RiArrowUpLine className="w-3.5 h-3.5" /> Withdraw
-                </Button>
-              </Link>
-            </>
+            <Link to={WALLET.deposit} className="flex-1">
+              <Button full size="sm" variant="secondary">
+                <RiArrowDownLine className="w-3.5 h-3.5" /> {T.addFunds}
+              </Button>
+            </Link>
           }
         />
 
@@ -98,25 +112,36 @@ function WalletOverview() {
         <div className="hidden md:flex flex-col items-center justify-center gap-2 px-1">
           <RiArrowRightLine className="w-5 h-5 text-muted" />
           <Link to={transferLink("to-trading")}>
-            <Button size="sm" variant="secondary">Transfer</Button>
+            <Button size="sm" variant="secondary">{T.move}</Button>
           </Link>
         </div>
 
+        {/*
+          Send to wallet sits on this panel because it moves coins OUT of it.
+          It sat under the wallet panel, beside Add funds, as "Withdraw".
+        */}
         <AccountPanel
-          title="Trading"
-          caption="Available to trade"
+          title={T.ready}
+          caption={T.readyDetail}
           total={tradingTotal}
           actions={
-            <Link to="/markets" className="flex-1">
-              <Button full size="sm">Trade</Button>
-            </Link>
+            <>
+              <Link to={TRADE.markets} className="flex-1">
+                <Button full size="sm">{T.trade}</Button>
+              </Link>
+              <Link to={WALLET.withdraw} className="flex-1">
+                <Button full size="sm" variant="ghost">
+                  <RiArrowUpLine className="w-3.5 h-3.5" /> {T.sendToWallet}
+                </Button>
+              </Link>
+            </>
           }
         />
 
         <div className="md:hidden">
           <Link to={transferLink("to-trading")}>
             <Button full size="sm" variant="secondary">
-              Transfer between them
+              {T.move}
             </Button>
           </Link>
         </div>
@@ -128,27 +153,27 @@ function WalletOverview() {
         produce a file from here.
       */}
       <Link to={WALLET.accounts} className="text-xs text-accent-2 font-semibold self-start">
-        Trading accounts and backups
+        {T.device}
       </Link>
 
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <span className="text-sm font-semibold">Assets</span>
+          <span className="text-sm font-semibold">{T.coins}</span>
           <label className="flex items-center gap-2 text-xs text-muted cursor-pointer">
             <input
               type="checkbox"
               checked={hideZero}
               onChange={(e) => setHideZero(e.target.checked)}
             />
-            Hide zero balances
+            {T.hideZero}
           </label>
         </div>
 
         <div className="grid grid-cols-[2fr_1fr_1fr_1fr] gap-2 px-4 py-2.5 text-xs font-semibold text-muted border-b border-border">
-          <span>Asset</span>
-          <span className="text-right">Funding</span>
-          <span className="text-right">Trading</span>
-          <span className="text-right">In orders</span>
+          <span>{T.coin}</span>
+          <span className="text-right">{T.inWallet}</span>
+          <span className="text-right">{T.ready}</span>
+          <span className="text-right">{T.inWaitingTrades}</span>
         </div>
 
         {/*
@@ -161,13 +186,13 @@ function WalletOverview() {
           isLoading={!!loading}
           isError={!!isError}
           count={rows.length}
-          emptyText="No assets yet. Deposit to get started."
+          emptyText={T.empty}
           className="text-center py-12 text-sm"
         />
 
         {rows.length > 0 && shown.length === 0 && (
           <div className="text-center py-12 text-sm text-muted">
-            Every balance is zero. Untick "Hide zero balances" to see them.
+            {T.allZero}
           </div>
         )}
 
@@ -246,7 +271,7 @@ function AccountPanel({
       */}
       {total.value !== null && !total.complete && (
         <div className="text-xs text-muted">
-          Some balances could not be read, so this total is incomplete.
+          {T.partial}
         </div>
       )}
       <div className="flex gap-2 mt-auto">{actions}</div>

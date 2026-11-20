@@ -29,6 +29,10 @@ export const JARGON = [
   "trading account", "session", "main account", "funding account", "slippage", "tolerance",
   "bps", "ledger", "block", "finality", "snapshot", "nonce", "liquidity", "order book",
   "spread", "depth", "venue",
+  // Added in sprint 2 (review 2026-11-18, 3.3): the network's machinery is not
+  // a beginner's word. "chain" also catches "on chain". A deck that must name
+  // one of these says why in copy.test.ts (DECK_ALLOW), never by removing it here.
+  "node", "chain", "sponsor",
 ];
 
 /** Endings a jargon word may carry and still be the same word: "signed", "deposits", "claiming". */
@@ -64,8 +68,14 @@ const countable = (w: string) => !TICKER.test(w) && !NUMBER.test(w);
 const contains = (text: string, phrase: string, inflected = false) =>
   new RegExp(`(^|[^a-z])${phrase.replace(/[-]/g, "\\-")}${inflected ? INFLECTIONS : ""}([^a-z]|$)`, "i").test(text);
 
-/** Every problem with one user-facing string, as a sentence for the test report. Empty means it passes. */
-export const copyProblems = (text: string): string[] => {
+/**
+ * Every problem with one user-facing string, as a sentence for the test report. Empty means it passes.
+ *
+ * `allow` skips named JARGON entries for one deck whose state needs them (a
+ * recovery panel that must name the node it asked). It never skips the other
+ * checks, and a word not in JARGON cannot be allowed into it.
+ */
+export const copyProblems = (text: string, allow: readonly string[] = []): string[] => {
   const problems: string[] = [];
   const sentences = text.split(/(?<=[.?!])\s+/).filter((s) => s.trim());
   for (const s of sentences) {
@@ -80,7 +90,7 @@ export const copyProblems = (text: string): string[] => {
     const average = counted.reduce((sum, w) => sum + syllables(w), 0) / counted.length;
     if (average > MAX_AVERAGE_SYLLABLES) problems.push(`hard to read: ${average.toFixed(2)} syllables a word`);
   }
-  for (const j of JARGON) if (contains(text, j, true)) problems.push(`jargon "${j}"`);
+  for (const j of JARGON) if (!allow.includes(j) && contains(text, j, true)) problems.push(`jargon "${j}"`);
   for (const p of PROMISES) if (contains(text, p)) problems.push(`promise "${p}"`);
   return problems;
 };

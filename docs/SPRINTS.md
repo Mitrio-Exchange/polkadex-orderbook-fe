@@ -7,9 +7,9 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Current state
 
-- Latest sprint branch: `sprint-01-journey-defects` (done, reviewed, awaiting merge)
-- Based on: `sprint-00-handover`
-- Next: sprint 2, `sprint-02-one-vocabulary`
+- Latest sprint branch: `sprint-02-one-vocabulary` (done, reviewed, awaiting merge)
+- Based on: `sprint-01-journey-defects`
+- Next: sprint 3, `sprint-03-indexer-client`
 - Waiting on others: PR #33 merge (Ajeesh), Q3 testnet indexer (Ajeesh), Q4
   datafeed (Ajeesh), K1 and W1 decisions (Ajeesh), Q7, Q8, V3 and V8 (venue
   team). IDs are those in `HANDOVER.md` section 7 and `ROADMAP.md`
@@ -38,7 +38,7 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 |---|---|---|---|---|---|---|
 | 0 | `sprint-00-handover` | Handover, AI prompt, backlog, this plan, review | - | S | none | done |
 | 1 | `sprint-01-journey-defects` | A1, D6 | 01, 11, 14 | 2 d | none | done, reviewed, awaiting merge |
-| 2 | `sprint-02-one-vocabulary` | A2 part 1: Funds, Add funds, Transfer, header, navigation, shared, `TERMS`; inline-copy guard warns | 08, 14 | 3 d | none | todo |
+| 2 | `sprint-02-one-vocabulary` | A2 part 1: Funds, Add funds, Transfer, header, navigation, shared, `TERMS`; inline-copy guard warns | 08, 14 | 3 d | none | done, reviewed, awaiting merge |
 | 3 | `sprint-03-indexer-client` | B1 | 09 | 3 d | none (fixture); Q3 to go live | todo |
 | 4 | `sprint-04-setup-one-screen` | A3, D1 | 03, 04 | 3 d | Q7; K1 (default applies); V3 for the sponsored path | todo |
 | 5 | `sprint-05-get-a-wallet` | A4 | 04 | 2 d | W1 (default applies) | todo |
@@ -205,3 +205,177 @@ Self-review:
    callers, so their fix is latent. History's tab labels and the Trade screen's other typed
    words remain (A2).
 
+---
+
+## Sprint 2: one vocabulary
+
+Branch `sprint-02-one-vocabulary`, from `sprint-01-journey-defects`. Story A2
+part 1. Words only: no layout or flow was redesigned.
+
+Done:
+
+- Navigation (`lib/routes/nav.ts`): Markets, Trade, Funds, from `TERMS`. Wallet
+  and Activity are gone from the bar; History is linked from the Funds page and
+  its page title is `TERMS.history`. No Home link (no Home page until sprint 17).
+- View toggle: `TERMS.simple` / `TERMS.advanced`; the terminal's error label is
+  `TERMS.advancedView`. No user-visible "Pro" remains (identifiers keep `pro`).
+- New decks: `shell` (header, drawer, connect prompt), `funds`, `moveFunds`,
+  `sendToWallet`, `collect`, `unlock`. Funds page heading "Funds"; panels
+  "In your wallet" and "Ready to trade", column "In waiting trades"; Send to
+  wallet sits on the Ready to trade panel. The transfer page is titled Add
+  funds or Send to wallet by direction, its switch uses the same terms, its
+  button is `TERMS.confirmInWallet`, "Asset" is "Coin". Send to wallet offers
+  the wallet first, another network second (review 2.2 stuck point 9).
+  ReadyToClaim, `lib/wallet/claims.ts`, `lib/wallet/transfer.ts`,
+  `lib/account/lockState.ts` read from decks; claims say "collect"
+  (UX.md 3.3); an unknown fee coin is said in words, never "".
+- Account menu: This device (to `/wallet/accounts`), Settings, Disconnect.
+  "Add money" is Add funds; "Connect Wallet" is `TERMS.connectWallet` in the
+  header, `_shared`, Trade, ConnectWallet title and ConnectPrompt.
+- UnlockModal (review 3.2 S2): no "encrypted". It says the key is kept in this
+  browser, can trade within the device limits and cannot send funds out.
+- `TERMS` gained `collect`, `markets`, `trade`, `inWallet`, `readyToTrade`,
+  `inWaitingTrades`, `simple`, `advanced`; `UX.md` 6.1 gained the three
+  balance names and Collect. Decks no longer retype terms (`addFunds`,
+  `buyCoins`, `pricedOrder`, `waitingTrades`, `priceDraft`, `resultBalances`,
+  `connectWallet`, `tour.ts`).
+- Chain literals: `connectionStatus.ts` uses `CHAIN.name`; the two
+  `core/constants` errors use `CHAIN.nativeSymbol`.
+- `copy.test.ts` finds every deck with `import.meta.glob` (865 cases), fails
+  when a deck types a multi-word term as a string, and checks that the per-deck
+  allow list is used, real jargon, and reasoned. JARGON gained "node", "chain"
+  (catches "on chain") and "sponsor". `stopTrade`, `waitingTrades` and
+  `recentPrices` (Simple screens) were reworded to "the exchange" and "the
+  network" to pass without an exception.
+- `scripts/check-inline-copy.sh` (bash 3.2; `--fail` or
+  `INLINE_COPY_MODE=fail`; `--list`), in `yarn guards`, warn mode.
+  **51 findings at first** (62 after the review added toasts, below): TradingAccounts 10, Faucet 8, ConnectWallet 8,
+  History 6, Bridge 3, CancelAllOrdersButton 3, TourCard 2,
+  NotificationsPanel 2, ErrorBoundary 2, and one each in Trade, Markets,
+  Legal, PriceChart, SettingsPanel, Maintenance, BridgeFees. Planted samples
+  (title, aria-label, template label, one-line and multi-line JSX text) are
+  caught; the old Wallet, Transfer and ReadyToClaim each produced findings.
+- Tests: new `pages/Funds.test.tsx` (Funds and Send to wallet had none) and
+  `components/layout/Header.test.tsx`; existing tests that asserted old wording
+  (Trade drafts, Transfer, AddFunds flow, History, UnlockModal, lockState,
+  claims, transfer, nav) now import the decks. Negative assertions have
+  positive twins.
+
+Results before review: `tsc` clean; 207 test files, 3512 tests; guards pass
+(inline-copy warned 51); `vite build` succeeds.
+
+Review fixes (independent review of sprint 2, "ship after fixes").
+
+Answered questions: Collect is kept as the term; Confirm in wallet for both
+directions is correct (no direction signs with the device key, now tested);
+History stays under Funds; Send to wallet stays on the Ready to trade panel.
+
+1. The withdraws provider's toasts and errors ("Processing Claim Withdraw ...
+   block is finalized", "withdrawn your assets to your funding account") come
+   from `COLLECT`. Every sentence about collecting links to History's
+   withdrawals tab (`historyLink(HISTORY_TAB.withdrawals)`): the Funds page's
+   History link (moved into the title row), Send to wallet's note, and the
+   transfer result, which lands on withdrawals for a send and deposits for an
+   add (it went to Open Orders). Tab labels stay for sprint 7.
+2. `transferProgress` and `deviceTrade` reworded ("the exchange", "the
+   network") and removed from the allow list; `UX.md` 3.2 and 3.3 amended.
+3. "On their way to your wallet" is now "not ready to collect yet".
+   `src/venue/README.md` (ruling 74) says verifiers pay a leaf on their own
+   while a lane is open, but the app does not read that state until sprint 8
+   and it is unproven live, so `COLLECT.afterSend` says "You may need to
+   collect your coins in History later. That costs a small network fee."
+   Send to wallet's page, the send form and the transfer result all use that
+   one sentence (`SEND_TO_WALLET.collect` is `COLLECT.afterSend`).
+4. The send form shows `SEND_TO_WALLET.collect` above "Confirm in wallet",
+   with a test that it is above the button and a twin that it is absent when
+   adding.
+5. The allow list is frozen: a fixed set of seven decks, each with a `MAX`
+   count of jargon strings (deviceSetup 17, deviceAccess 9, deviceRemoval 28,
+   depositRecovery 13, orderRecovery 4, cancelRecovery 5, recoveryPrivacy 2).
+   A count over max fails; under max fails with "Lower MAX.x to n".
+6. Guard: an unknown `INLINE_COPY_MODE` exits 2; "/*" inside a "..." or
+   `...` string on the line no longer opens a comment; `toast(...)`,
+   `toast.error(...)` and the like with 3+ words are reported. Checked with
+   mawk (this machine's awk; no gawk features used). Findings: **62** (51 +
+   11 toasts in ConnectWallet, Bridge, TradingAccounts; the string fix found
+   none). One and two word labels are a documented gap: counting them gives
+   212 findings, mostly button names and headings, which would bury the
+   sentences. Blind spots, also in the script header: 1-2 word labels; strings in
+   expressions, function arguments, `purpose="..."`, `new Error(...)` and
+   `onHandleAlert(...)`; prose lines with quotes or brackets; multi-line
+   strings; "/*" inside a '...' string or multi-line template.
+7. Tests: `core/hooks/useWithdraw.test.tsx` pins that a send is signed with
+   `walletKey(main, getSigner(main))`, never the device; the Header test
+   checks Funds is `aria-current` on `/wallet/activity`.
+8. `UX.md` "Activity" to History (lines 148, 311). `TERMS` now has
+   `inSentence`, so sentences name terms mid-sentence ("or add funds", "to
+   collect") from `TERMS`; the terms.ts claim now says inflected forms
+   ("Collecting...", "sends") still need a hand check. Removed
+   `COLLECT.accepted` and its only caller `withdrawAcceptedMessage` (no screen
+   used it). Tour "Add money" is `TERMS.addFunds`. The button between the
+   Funds panels says Add funds. `UNLOCK.noDevice` no longer tells a
+   connected user to connect. Lowercase terms in sentences come from
+   `inSentence(TERMS.x)` (pricedOrder, addFunds, collect).
+
+Results after the review fixes: `tsc` clean; 208 test files, 3525 tests pass
+with `.env.example` sourced; `yarn guards` passes all ten (inline-copy warns
+62); `vite build` succeeds.
+
+Not done, with reasons:
+
+- Recovery decks keep "node" and "chain" under the frozen allow list
+  (`deviceSetup`, `deviceAccess`, `deviceRemoval`, `depositRecovery`,
+  `orderRecovery`, `cancelRecovery`, `recoveryPrivacy`). Not mass-rewritten,
+  per the brief; `deviceSetup` goes with A3 (sprint 4).
+- `TRANSFER_PROGRESS` still says "transfer"; the transfer page still has two
+  directions and a code-level funding/trading model until sprints 8 and 9.
+- The withdraws provider still passes chain and gateway error text through
+  `onHandleError` unchanged when signing or the venue fails; only the errors
+  it throws itself are from the deck.
+- `core/constants/notifications.ts`, History's tabs and empty texts,
+  ConnectWallet, TradingAccounts, Faucet, Bridge: A2 part 2 (sprint 7) and
+  later. `ErrorMessages` in `core/constants` still say "funding account" and
+  "atleast"; only the token symbol was fixed.
+- Trade.tsx passes `purpose="place this order"` to UnlockModal (a prop the
+  guard does not scan), and its stat labels ("Last", "24h Volume") are typed.
+- Chain and token literals left: `lib/hyperbridge/substrateToEthereum.ts`
+  (`web3Enable("Polkadex Bridge")`, console text, two errors),
+  `ethereumToSubstrate.ts:58`, `config/bridge.ts:82-90`,
+  `core/helpers/getChainFromTicker.ts`, `isAssetPDEX.ts`,
+  `signAndSendExtrinsic.ts:23` (asset ids), `Bridge.tsx` `AUTOSWAP_PDEX`.
+  Bridge files are sprint 13 or later; there is still no chain-literal guard.
+- Account menu has no Help or Status (they do not exist yet).
+- The maintained UX learnings file is not on this machine, so the local copy
+  was not diffed. Ask Ajeesh for the current file.
+
+Self-review:
+
+1. Which assumption did I make fastest? That "Collect" is UX.md's word: 3.3
+   uses "collected" in the Returned row and A6 names a "Collect" button, so I
+   added it to `TERMS` and 6.1. Second: that the transfer button can be
+   `Confirm in wallet` for both directions. Send to wallet is signed by the
+   wallet (`useWithdraw` uses the main address signer), so it is true today,
+   but a reviewer should confirm no direction signs with the device key.
+2. Did I do what the learnings warn against? Moving History out of the bar
+   removes a top-level route on desktop and mobile alike (no 5.9 drift), and
+   the Funds page links it; but it is one more click. Also, the new Funds
+   test asserts "deposit" and "withdraw" are absent from rendered text, which
+   would break if a coin were named so; it uses a fixture coin.
+3. What did I delete or skip? Deleted `ADD_FUNDS.have` (its caller moved to
+   `MOVE_FUNDS`) and the "Withdraw" button under the wallet panel (moved to
+   Ready to trade as Send to wallet). Removed the Wallet item from the account
+   menu (Funds is in the bar). The inline-copy guard misses strings inside
+   ternaries and prose lines with quotes, so 51 is a floor, not a count.
+
+
+Fixes from Vivek's review of PR #36 (2026-11-20), test-driven:
+
+- `src/lib/onboarding/tour.ts` still said "trading account" and claimed there
+  is no second account, which is false while Funds shows the wallet apart from
+  what is ready to trade (review C12, shown on Markets). The walk-through's
+  sentences now live in `src/copy/tour.ts` in plain words. Red first: the new
+  test failed on the missing deck; then it passed. Probe: putting "There is no
+  second account." back into the deck fails the test; restored.
+- `scripts/check-inline-copy.sh` exited 0 in warn mode at any count. It now
+  fails above a `BASELINE` of 62, so the count can only go down. Probe: one
+  typed sentence added to a screen made the guard exit 1 at 63; removed.

@@ -1,3 +1,5 @@
+import { COLLECT } from "@/copy/collect";
+
 /**
  * Withdrawals that are waiting to be claimed, and what to say about them.
  *
@@ -120,26 +122,16 @@ export const claimState = (
 };
 
 /**
- * The sentence shown after a withdrawal is accepted.
- *
- * The old one said the funds "will be credited in a few minutes". They will
- * not: they become claimable and then wait indefinitely for a signature. UX
- * learnings 5.11 is about naming the constraint that actually binds, and the
- * binding constraint here is an action the USER still has to take.
- */
-export const withdrawAcceptedMessage = (): string =>
-  "Withdrawal submitted. Once it settles you will need to claim it in Activity " +
-  "to release the funds to your funding account.";
-
-/**
  * What to show beside a claimable snapshot.
  *
  * Names the fee, because claiming is an extrinsic and someone who has just
  * emptied their trading balance may not be holding the native token needed to
  * pay for it. Better to say so next to the button than to let the signature
- * fail.
+ * fail. An unknown fee coin is said in words rather than printed as "".
  */
-export const claimHint = (assetCount: number, nativeSymbol: string): string =>
-  assetCount === 1
-    ? `One signature releases this to your funding account. It is a transaction, so it costs a small ${nativeSymbol} fee.`
-    : `Your funding wallet signs ${assetCount} transactions to release these, one for each, and each costs a small ${nativeSymbol} fee.`;
+export const claimHint = (assetCount: number, nativeSymbol: string): string => {
+  const coin = nativeSymbol.trim();
+  if (assetCount === 1) return coin ? COLLECT.feeOne(coin) : COLLECT.feeOneCoinUnknown;
+  const count = String(assetCount);
+  return coin ? COLLECT.feeMany(count, coin) : COLLECT.feeManyCoinUnknown(count);
+};

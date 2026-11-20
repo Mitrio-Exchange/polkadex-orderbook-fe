@@ -9,6 +9,7 @@ import { ConnectWallet } from "@/features/connect/ConnectWallet";
 import { cn } from "@/ui";
 import { mobileNav } from "@/lib/routes/nav";
 import { LegalLinks } from "@/components/common/LegalLinks";
+import { SHELL } from "@/copy/shell";
 
 
 export function AppShell() {
@@ -36,7 +37,7 @@ export function AppShell() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-end">
-              <button onClick={() => setDrawerOpen(false)} className="w-9 h-9 grid place-items-center text-muted">
+              <button onClick={() => setDrawerOpen(false)} className="w-9 h-9 grid place-items-center text-muted" aria-label={SHELL.closeMenu}>
                 <RiCloseLine className="w-5 h-5" />
               </button>
             </div>

@@ -1,3 +1,5 @@
+import { TERMS } from "./terms";
+
 export const WAITING_TRADES = {
   title: "Waiting trades",
   show: "Show waiting trades",
@@ -8,14 +10,14 @@ export const WAITING_TRADES = {
   refresh: "Check waiting trades",
   failed: "We could not read your waiting trades. Check again.",
   changed: "The list changed while we read it. Check again.",
-  busy: "This node asked us to wait. Try again in a moment.",
+  busy: "The exchange asked us to wait. Try again in a moment.",
   locked: "Unlock this device to read your waiting trades.",
-  access: "This node could not grant read access. Check this device, then try again.",
+  access: "The exchange could not grant read access. Check this device, then try again.",
   stale: "This list is out of date. Check again to see what is waiting.",
-  empty: "At the last check, this node showed no waiting trades for this pair.",
+  empty: "At the last check, the exchange showed no waiting trades for this pair.",
   partial: "Only part of your list was read. Some waiting trades may be missing.",
   partialEmpty: "No trades for this pair were in the part we read.",
-  source: "This list comes from your trading node. It is not proof from the chain.",
+  source: "This list comes from the exchange. It is not proof from the network.",
   missing: "A missing row does not tell us why it left. Check your past orders and trades.",
   checked: "Last check (UTC)",
   remaining: "Still waiting",
@@ -30,7 +32,7 @@ export const WAITING_TRADES = {
   draft: "Leaving this page clears its drafts. Note your amount and price first.",
   unlock: "Unlock to read trades",
   purpose: "read your waiting trades",
-  connect: "Connect wallet",
+  connect: TERMS.connectWallet,
   connectHelp: "Connect your wallet to read its waiting trades.",
   device: "Check this device",
   keyHelp: "Choose a key stored here, or restore your backup, to read your waiting trades.",

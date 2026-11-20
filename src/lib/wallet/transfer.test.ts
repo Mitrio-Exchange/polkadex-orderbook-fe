@@ -9,6 +9,8 @@ import {
   transferReadiness,
 } from "./transfer";
 import { ADD_FUNDS } from "@/copy/addFunds";
+import { MOVE_FUNDS } from "@/copy/moveFunds";
+import { TERMS } from "@/copy/terms";
 
 const ok = { funding: "100", trading: "50" };
 
@@ -41,10 +43,21 @@ describe("parseDirection", () => {
 });
 
 describe("directionCopy", () => {
+  it("uses the journey's words, never funding or trading account (PRODUCT.md P1)", () => {
+    expect(directionCopy("to-trading")).toMatchObject({ action: TERMS.confirmInWallet, from: TERMS.inWallet, to: TERMS.readyToTrade });
+    expect(directionCopy("to-funding")).toMatchObject({ action: TERMS.confirmInWallet, from: TERMS.readyToTrade, to: TERMS.inWallet });
+    for (const d of ["to-trading", "to-funding"] as const) {
+      const words = JSON.stringify(directionCopy(d)).toLowerCase();
+      expect(words).not.toContain("funding");
+    }
+  });
+
   it("never lets the two directions read the same", () => {
     const a = directionCopy("to-trading");
     const b = directionCopy("to-funding");
-    expect(a.action).not.toBe(b.action);
+    // The button is the same on purpose: both open the wallet (UX.md 3.2, 3.3).
+    expect(a.action).toBe(b.action);
+    expect(a.from).not.toBe(b.from);
     expect(a.from).toBe(b.to);
     expect(a.to).toBe(b.from);
   });
@@ -105,7 +118,7 @@ describe("transferReadiness", () => {
   it("asks for an asset first", () => {
     const r = transferReadiness({ ...base, assetSelected: false });
     expect(r.ok).toBe(false);
-    expect(blockedBecause(r)).toContain("Choose an asset");
+    expect(blockedBecause(r)).toBe(MOVE_FUNDS.chooseCoin);
   });
 
   it("stays silent about a malformed amount, because the field already says", () => {
@@ -118,8 +131,12 @@ describe("transferReadiness", () => {
   it("blocks a move larger than the source balance, naming the number", () => {
     const r = transferReadiness({ ...base, raw: "500" });
     expect(r.ok).toBe(false);
-    expect(blockedBecause(r)).toContain("100");
-    expect(blockedBecause(r)).toContain("Funding");
+    expect(blockedBecause(r)).toBe(MOVE_FUNDS.haveInWallet("100"));
+  });
+
+  it("names the trading balance for a send to the wallet", () => {
+    const r = transferReadiness({ ...base, direction: "to-funding", raw: "500" });
+    expect(blockedBecause(r)).toBe(MOVE_FUNDS.haveReady("50"));
   });
 
   it("checks the OTHER balance for the other direction", () => {

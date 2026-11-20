@@ -145,7 +145,7 @@ reads offer a balance-only check; they never change the trade outcome or
 resubmit it. Unknown outcomes continue to history instead. See
 `UX-IMPLEMENTATION-14.md` for the full rules and remaining qualification.
 
-On Trade and Activity, show **Check your last trade** after an uncertain result,
+On Trade and History, show **Check your last trade** after an uncertain result,
 including after reload. **Check trade status** reads private order history;
 it may need the trading key unlocked for a read session, and never places an
 order. Compare the reference and all request terms. Missing or duplicate
@@ -308,7 +308,7 @@ panel reads the selected pair's remaining amounts and held funds from the
 configured node, checking periodically while open and visible. It shows when
 the list was read, distinguishes failed/expired/partial/empty states and pauses
 for both instant-trade review and the chosen-price sheet. Unlock resumes a read
-only. **Manage waiting trades** opens existing Activity cancellation controls,
+only. **Manage waiting trades** opens existing History cancellation controls,
 with a warning that leaving clears drafts. A missing row never proves what
 happened to the order. See [UX-IMPLEMENTATION-28.md](UX-IMPLEMENTATION-28.md).
 
@@ -405,8 +405,8 @@ See `UX-IMPLEMENTATION-22.md` for acceptance checks and backend review.
 Increment 17 shows preparation, the wallet step and the network wait. A deposit
 needs its exact finalized event before saying **The network confirmed this
 transfer went through.** Then check the configured node's public ingress count.
-Say **The trading node reports this transfer was added.** Keep the source
-clear: **This is the node's report. Check your funds before trading.** Public
+Say **The exchange reports this transfer was added.** Keep the source
+clear: **This is the exchange's report. Check your funds before trading.** Public
 health cannot independently prove this wallet's trading balance. A failed
 status read leaves network confirmation intact and offers **Check trading
 update**, which repeats reads only.
@@ -494,8 +494,9 @@ answer A4).
 ### 3.3 Send to wallet
 
 Implemented in increment 17: after the signed request is received, say **The
-trading node received your request. This does not mean the coins have reached
-your wallet.** Offer **View transfers** and explain collection when ready.
+exchange received your request. This does not mean the coins have reached
+your wallet.** (Sprint 2 replaced "trading node" with "the exchange": "node"
+is on the never-say list.) Offer **View transfers** and explain collection when ready.
 An uncertain response does not become a failure or a safe retry. The existing
 claim flow remains separate; this increment does not prove payout or promise
 automatic collection. Its progress details last only while this page is open.
@@ -744,7 +745,8 @@ copy deck, the copy deck becomes i18next's English resource and the inline keys
 go, so there is one string system, not two. Two layers:
 
 - **Terms** (`src/copy/terms.ts`): the name the user sees for each concept.
-  Changing "Add funds" to "Deposit" across the app is one line.
+  Changing "Add funds" to "Deposit" across the app is one line. Copy decks read
+  terms from it; `copy.test.ts` fails when a deck types a term as a string.
 - **Strings** (`src/copy/en.ts`): sentences built from terms.
 
 ### 6.1 The plain-language list (Simple view)
@@ -758,10 +760,14 @@ go, so there is one string system, not two. Two layers:
 | Part finished | Part done | partially filled |
 | Deposit | Add funds | deposit, fund, credit |
 | Withdraw | Send to wallet | withdraw, withdrawal, claim, payout |
+| Take coins that were sent out (a claim) | Collect | claim, release, payout |
 | Wallet app | your wallet | extension, signer, account |
 | Confirm a transaction | Confirm in wallet | sign, approve, extrinsic, signature |
 | Trading key | this device | proxy, trading account, session key |
 | Account on the exchange | your funds | main account, funding account |
+| Coins in the wallet, not added yet | In your wallet | funding, funding account, on chain |
+| Coins on the exchange that can trade now | Ready to trade | trading balance, trading account, free |
+| Coins held by waiting trades | In waiting trades | in orders, reserved, locked |
 | Slippage protection | price guard | slippage, tolerance, IOC |
 | Fee | fee | taker fee, maker fee, bps |
 | History | History | activity log, ledger |
