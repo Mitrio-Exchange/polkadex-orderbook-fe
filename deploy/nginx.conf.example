@@ -15,6 +15,13 @@
 proxy_cache_path /var/cache/nginx/mm-datafeed levels=1:2 keys_zone=mm_datafeed:1m
                  max_size=50m inactive=10m use_temp_path=off;
 
+# A WebSocket upgrade passes Connection: upgrade on; anything else closes. Used by the
+# gateway route below, http-level like the cache above.
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
 server {
   listen 443 ssl http2;
   server_name orderbook.polkadex.ee;   # the live host
@@ -28,6 +35,13 @@ server {
   gzip on;
   gzip_types text/css application/javascript application/json image/svg+xml;
   gzip_min_length 1024;
+
+  # Security headers, from one file (deploy/security-headers.conf, installed as
+  # /etc/nginx/mm-security-headers.conf). nginx drops a level's add_header
+  # directives wherever a block sets its own, so every location below with an
+  # add_header includes the file again; without that, index.html, the one
+  # document a browser frames or runs, would leave without them.
+  include /etc/nginx/mm-security-headers.conf;
 
   # LOAD-BEARING 1: the SPA fallback.
   # Routing happens in the browser, so /trading/PDEX-2 is not a file. Without
@@ -45,13 +59,37 @@ server {
   # deploy - and reports the deploy as "not live".
   location /assets/ {
     expires 1y;
+    include /etc/nginx/mm-security-headers.conf;
     add_header Cache-Control "public, immutable";
     access_log off;
   }
 
   location = /index.html {
+    include /etc/nginx/mm-security-headers.conf;
     add_header Cache-Control "no-store, must-revalidate";
     expires 0;
+  }
+
+  # PROXY 0: the venue's gateway, REST and WebSocket streams, on this origin.
+  #
+  # The build's VENUE_GATEWAY_URL is "/", so the browser asks /v1/... here, as
+  # the dev and preview servers forward it (src/config/datafeedProxy.ts); without
+  # this block every market, balance and order read is a 404. Replace
+  # GATEWAY_UPSTREAM with VENUE_GATEWAY_UPSTREAM's host and port. The gateway
+  # limits requests per client address (venue api.md section 13): set its
+  # trusted_proxy_hops to 1 behind this proxy, or every visitor shares this
+  # host's address and one budget. A stream may be quiet for 15 s before its
+  # heartbeat, so idle sockets are kept well past that.
+  location /v1/ {
+    proxy_pass http://GATEWAY_UPSTREAM;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Cookie "";
+    proxy_buffering off;
+    proxy_read_timeout 120s;
   }
 
   # PROXY 1: the price chart's datafeed (E12-S6).
@@ -90,6 +128,7 @@ server {
     # A slow or failing gateway serves the last good answer briefly rather than
     # blanking every chart at once.
     proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+    include /etc/nginx/mm-security-headers.conf;
     add_header X-Cache-Status $upstream_cache_status always;
 
     # The gateway has been seen taking 45s cold; the app gives up at 20s.
