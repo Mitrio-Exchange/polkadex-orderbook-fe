@@ -32,6 +32,7 @@ Development paths only, funded from `E2E_FUNDER` on first use: `//Fe1` sets up i
 | `20-funds` | funding to trading for the quote coin and the native coin |
 | `30-trading` | markets, the book, a resting limit and its cancel, cancel all, a market buy, a crossing limit, the account's lists |
 | `40-errors` | lot and tick, insufficient funds, the key's per-trade limit, 429, 503 and 409 with their reason names, a declined signature |
+| `50-order-options` | post-only resting and refused, immediate-or-cancel, fill-or-kill, an expiry carried by the request and the resting order |
 | `60-streams` | two tabs of one account, a dropped stream, a stream silent for 45 seconds |
 | `70-readiness` | every route signed out and in, at desktop and phone width |
 | `80-withdraw` | trading to funding, paid with no claim by the user, every status shown on the way |

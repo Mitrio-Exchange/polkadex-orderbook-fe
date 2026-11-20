@@ -33,7 +33,7 @@ export const balances = async (token: string): Promise<Balances> => {
   const { balances } = await json<{ balances: { asset: string; free: string; reserved: string }[] }>("/balances", authed(token));
   return Object.fromEntries(balances.map((b) => [b.asset, { free: BigInt(b.free), reserved: BigInt(b.reserved) }]));
 };
-export type Resting = { order_id: number; side: string; price: string; remaining_lots: string };
+export type Resting = { order_id: number; side: string; price: string; remaining_lots: string; expires_at_ms: number | null };
 export const orders = (token: string) =>
   json<{ nonce: number; withdrawal_nonce: number; orders: Resting[]; history: { order_id: number; outcome: string }[] }>("/orders?limit=500", authed(token));
 export const health = () => json<{ order_entry_open: boolean; last_ingress_nonce: number }>("/healthz");

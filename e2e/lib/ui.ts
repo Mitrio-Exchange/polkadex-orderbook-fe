@@ -36,12 +36,17 @@ export const pro = async (page: Page, path = LANDING) => {
   await expect(button).toHaveAttribute("aria-pressed", "true");
 };
 
-export type Order = { side: "buy" | "sell"; type: "limit" | "market"; price?: string; amount: string };
-// The Pro form: side, type, price for a limit, amount, then its Buy or Sell button.
+// A limit order's options as the Pro form offers them: the option values of its selects.
+export type Options = { tif?: "gtc" | "ioc" | "fok"; postOnly?: boolean; expiry?: "never" | "10m" | "1h" | "1d" | "7d" };
+export type Order = { side: "buy" | "sell"; type: "limit" | "market"; price?: string; amount: string; options?: Options };
+// The Pro form: side, type, price for a limit, its options, amount, then its Buy or Sell button.
 export const placeOrder = async (page: Page, o: Order) => {
   await page.getByRole("button", exact(o.side === "buy" ? "Buy" : "Sell")).click();
   await page.getByRole("button", exact(o.type === "limit" ? "Limit" : "Market")).click();
   if (o.type === "limit") await page.getByLabel(/^Price \(/).fill(o.price ?? "");
+  if (o.options?.tif) await page.getByRole("combobox", { name: "Time in force" }).selectOption(o.options.tif);
+  if (o.options?.postOnly !== undefined) await page.getByRole("checkbox", { name: "Post only" }).setChecked(o.options.postOnly);
+  if (o.options?.expiry) await page.getByRole("combobox", { name: "Expires" }).selectOption(o.options.expiry);
   await page.getByLabel(/^Amount \(/).fill(o.amount);
   await page.getByRole("button", { name: new RegExp(`^${o.side === "buy" ? "Buy" : "Sell"} \\S+$`) }).click();
 };
