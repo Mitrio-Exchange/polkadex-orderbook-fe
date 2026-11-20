@@ -1,0 +1,52 @@
+{
+  "data": {
+    "venueTrades": {
+      "nodes": [
+        {
+          "id": "100:97:100",
+          "seq": "100",
+          "fill": 0,
+          "snapshotId": "12",
+          "blockNumber": "4810",
+          "tsMs": "1794995881123",
+          "market": "native_local:1",
+          "price": "2500000",
+          "lots": "40",
+          "quoteAmount": "100000000",
+          "makerSide": "sell",
+          "maker": "0x8eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a48",
+          "makerOrder": "97",
+          "makerFee": "100000",
+          "taker": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "takerOrder": "100",
+          "takerFee": "40000000000",
+          "revoked": false
+        },
+        {
+          "id": "101:99:101",
+          "seq": "101",
+          "fill": 1,
+          "snapshotId": "12",
+          "blockNumber": "4810",
+          "tsMs": "1794995884560",
+          "market": "native_local:1",
+          "price": "2510000",
+          "lots": "15",
+          "quoteAmount": "37650000",
+          "makerSide": "sell",
+          "maker": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "makerOrder": "99",
+          "makerFee": "37650",
+          "taker": "0x8eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a48",
+          "takerOrder": "101",
+          "takerFee": "15000000000",
+          "revoked": false
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": true,
+        "endCursor": "WyJzZXFfYXNjIiwiZmlsbF9hc2MiLFsiMTAxIiwxXV0="
+      }
+    }
+  }
+}

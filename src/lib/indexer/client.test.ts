@@ -1,0 +1,273 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { MAX_PAGES_DEFAULT, PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX, createIndexerClient, type FetchLike } from "./client";
+import tradesPage1 from "./fixtures/myTrades.page1.json";
+import tradesPage2 from "./fixtures/myTrades.page2.json";
+import myOrders from "./fixtures/myOrders.json";
+
+const URL = "https://indexer.example/graphql";
+const ALICE = "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d";
+const CAROL = "0x90b5ab205c6974c9ea841be688864633dc9ca8a357843eeacf2314649965fe22";
+
+const reply = (body: unknown, status = 200): ReturnType<FetchLike> =>
+  Promise.resolve({ ok: status >= 200 && status < 300, status, text: async () => (typeof body === "string" ? body : JSON.stringify(body)) });
+
+const one = (body: unknown, status = 200): FetchLike => () => reply(body, status);
+
+const tradeConn = (nodes: unknown[], hasNextPage: boolean, endCursor: string | null) => ({
+  data: { venueTrades: { nodes, pageInfo: { hasNextPage, endCursor } } },
+});
+const [T1, T2] = tradesPage1.data.venueTrades.nodes;
+const T3 = tradesPage2.data.venueTrades.nodes[0];
+
+describe("what is sent and how much is read", () => {
+  it("sends no credentials and refuses redirects", async () => {
+    const inits: Parameters<FetchLike>[1][] = [];
+    await createIndexerClient({ url: URL, fetch: (_u, init) => (inits.push(init), reply(tradesPage1)) }).page("trades", ALICE, null);
+    expect(inits[0]).toMatchObject({ method: "POST", credentials: "omit", redirect: "error" });
+  });
+
+  it("refuses a reply larger than the cap, by its declared length, its stream or its text", async () => {
+    const big = "x".repeat(2_000);
+    const declared: FetchLike = () =>
+      Promise.resolve({ ok: true, status: 200, text: async () => big, headers: { get: (n: string) => (n === "content-length" ? "999999999" : null) } });
+    const streamed: FetchLike = () =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        text: async () => { throw new Error("the stream is read, not text()"); },
+        body: new ReadableStream<Uint8Array>({
+          start(c) {
+            for (let i = 0; i < 4; i++) c.enqueue(new TextEncoder().encode(big));
+            c.close();
+          },
+        }),
+      });
+    for (const fetch of [declared, streamed, one(big)]) {
+      const got = await createIndexerClient({ url: URL, fetch, maxReplyBytes: 1_000 }).health();
+      expect(got).toEqual({ ok: false, error: { kind: "malformed", detail: "the reply is larger than 1000 bytes" } });
+    }
+    // The twin: a reply within the cap is read, from a stream too.
+    const small: FetchLike = () =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        text: async () => "",
+        body: new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(new TextEncoder().encode(JSON.stringify(tradesPage1)));
+            c.close();
+          },
+        }),
+      });
+    const got = await createIndexerClient({ url: URL, fetch: small }).page("trades", ALICE, null);
+    expect(got.ok).toBe(true);
+  });
+});
+
+describe("a good reply", () => {
+  it("is read, as the fixture tests prove the fixture is", async () => {
+    const client = createIndexerClient({ url: URL, fetch: one(tradesPage1) });
+    const got = await client.page("trades", ALICE, null);
+    expect(got.ok && got.value.rows.map((r) => r.id)).toEqual(["100:97:100", "101:99:101"]);
+  });
+});
+
+describe("failures are classified, never thrown", () => {
+  it("network", async () => {
+    const client = createIndexerClient({ url: URL, fetch: () => Promise.reject(new TypeError("Failed to fetch")) });
+    expect(await client.health()).toEqual({ ok: false, error: { kind: "network", detail: "Failed to fetch" } });
+  });
+
+  it("http status, with the server's GraphQL message kept as detail", async () => {
+    const got = await createIndexerClient({ url: URL, fetch: one({ errors: [{ message: "Syntax Error" }] }, 400) }).health();
+    expect(got).toEqual({ ok: false, error: { kind: "http", status: 400, detail: "HTTP 400: Syntax Error" } });
+    const page = await createIndexerClient({ url: URL, fetch: one("<html>bad gateway</html>", 502) }).health();
+    expect(page).toEqual({ ok: false, error: { kind: "http", status: 502, detail: "HTTP 502" } });
+  });
+
+  it("GraphQL errors, even beside partial data", async () => {
+    const body = { ...tradesPage1, errors: [{ message: "column \"fill\" does not exist" }] };
+    const got = await createIndexerClient({ url: URL, fetch: one(body) }).page("trades", ALICE, null);
+    expect(got).toEqual({ ok: false, error: { kind: "graphql", detail: "column \"fill\" does not exist" } });
+  });
+
+  it.each([
+    ["not JSON", "<!doctype html><title>app</title>"],
+    ["no data", { data: null }],
+    ["a list", [1, 2]],
+    ["no connection", { data: {} }],
+    ["no nodes", { data: { venueTrades: { pageInfo: { hasNextPage: false, endCursor: null } } } }],
+    ["no pageInfo", { data: { venueTrades: { nodes: [] } } }],
+    ["more but no cursor", tradeConn([T1], true, null)],
+    ["rows but no cursor", tradeConn([T1], false, null)],
+    ["more with no rows", tradeConn([], true, "abc")],
+    ["a bad row", tradeConn([T1, { ...T2, price: 2510000 }], false, "abc")],
+    ["another account's row", tradeConn([{ ...T3, taker: CAROL, maker: CAROL }], false, "abc")],
+  ])("malformed: %s", async (_, body) => {
+    const got = await createIndexerClient({ url: URL, fetch: one(body) }).page("trades", ALICE, null);
+    expect(!got.ok && got.error.kind).toBe("malformed");
+  });
+
+  it("names the field that failed, not the value", async () => {
+    const got = await createIndexerClient({ url: URL, fetch: one(tradeConn([T1, { ...T2, price: "-5" }], false, "abc")) }).page("trades", ALICE, null);
+    expect(got).toEqual({ ok: false, error: { kind: "malformed", detail: "venueTrades.nodes[1].price is not a whole number in digits" } });
+  });
+
+  it("refuses more rows than it asked for", async () => {
+    const client = createIndexerClient({ url: URL, fetch: one(tradeConn([T1, T2, T3], false, "abc")), pageSize: 2 });
+    const got = await client.page("trades", ALICE, null);
+    expect(!got.ok && got.error.detail).toContain("more than the 2 rows");
+  });
+
+  it("refuses an account it cannot read before asking", async () => {
+    const fetch = vi.fn(one(tradesPage1));
+    const got = await createIndexerClient({ url: URL, fetch }).page("trades", "nobody", null);
+    expect(!got.ok && got.error.kind).toBe("malformed");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("an order list holding someone else's order is refused", async () => {
+    const nodes = myOrders.data.venueOrders.nodes.map((o, i) => (i === 1 ? { ...o, account: CAROL } : o));
+    const body = { data: { venueOrders: { nodes, pageInfo: myOrders.data.venueOrders.pageInfo } } };
+    const got = await createIndexerClient({ url: URL, fetch: one(body) }).page("orders", ALICE, null);
+    expect(!got.ok && got.error.detail).toBe("venueOrders.nodes[1] is another account's");
+  });
+});
+
+describe("timeout and abort", () => {
+  it("times out a transport that never answers, even one that ignores its signal", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = createIndexerClient({ url: URL, fetch: () => new Promise(() => undefined), timeoutMs: 1_000 });
+      const pending = client.health();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await pending).toEqual({ ok: false, error: { kind: "timeout", detail: "no answer within 1000 ms" } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("passes the abort to fetch and says it was stopped", async () => {
+    const controller = new AbortController();
+    let seen: AbortSignal | null = null;
+    const fetch: FetchLike = (_, init) => {
+      seen = init.signal;
+      return new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+    };
+    const pending = createIndexerClient({ url: URL, fetch }).health(controller.signal);
+    controller.abort();
+    expect(await pending).toEqual({ ok: false, error: { kind: "aborted", detail: "stopped" } });
+    expect(seen!.aborted).toBe(true);
+  });
+
+  it("does not send when already stopped", async () => {
+    const fetch = vi.fn(one({ data: {} }));
+    const controller = new AbortController();
+    controller.abort();
+    const got = await createIndexerClient({ url: URL, fetch }).health(controller.signal);
+    expect(!got.ok && got.error.kind).toBe("aborted");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("paging", () => {
+  // Serves `pages` in turn by the cursor asked for: page i answers after cursor `c<i-1>`.
+  const paged = (pages: unknown[][], log: unknown[] = []): FetchLike => async (_, init) => {
+    const { variables } = JSON.parse(init.body) as { variables: { after: string | null; first: number } };
+    log.push(variables);
+    const i = variables.after === null ? 0 : Number(variables.after.slice(1)) + 1;
+    return reply(tradeConn(pages[i] ?? [], i < pages.length - 1, pages[i]?.length ? `c${i}` : null));
+  };
+
+  it("bounds the page size and the pages per refresh", async () => {
+    expect(createIndexerClient({ url: URL }).pageSize).toBe(PAGE_SIZE_DEFAULT);
+    expect(createIndexerClient({ url: URL, pageSize: 10_000 }).pageSize).toBe(PAGE_SIZE_MAX);
+    expect(createIndexerClient({ url: URL, pageSize: 0 }).pageSize).toBe(1);
+    expect(createIndexerClient({ url: URL }).maxPages).toBe(MAX_PAGES_DEFAULT);
+    expect(createIndexerClient({ url: URL, maxPages: 1e9 }).maxPages).toBe(100);
+  });
+
+  it("stops at the page budget and says there is more, with the cursor to resume from", async () => {
+    const log: unknown[] = [];
+    const client = createIndexerClient({ url: URL, fetch: paged([[T1], [T2], [T3]], log), pageSize: 1, maxPages: 2 });
+    const got = await client.pages("trades", ALICE, null, null);
+    expect(got).toMatchObject({ hasMore: true, pages: 2, endCursor: "c1", error: null });
+    expect(got.rows.map((r) => r.id)).toEqual(["100:97:100", "101:99:101"]);
+    const rest = await client.pages("trades", ALICE, "c1", { kind: "trades", seq: "101", fill: 1 });
+    expect(rest).toMatchObject({ hasMore: false, pages: 1, endCursor: "c2", error: null });
+    expect(rest.rows.map((r) => r.id)).toEqual(["205:150:205"]);
+    expect(log).toEqual([
+      { account: ALICE, after: null, first: 1 },
+      { account: ALICE, after: "c0", first: 1 },
+      { account: ALICE, after: "c1", first: 1 },
+    ]);
+  });
+
+  it("keeps the good pages before a failure, and the cursor of the last one", async () => {
+    let n = 0;
+    const fetch: FetchLike = () => (n++ === 0 ? reply(tradeConn([T1], true, "c0")) : Promise.reject(new Error("offline")));
+    const got = await createIndexerClient({ url: URL, fetch }).pages("trades", ALICE, null, null);
+    expect(got).toMatchObject({ hasMore: true, pages: 1, endCursor: "c0", error: { kind: "network" } });
+    expect(got.rows.map((r) => r.id)).toEqual(["100:97:100"]);
+  });
+
+  it("refuses trades out of log order, or at or before the stored position", async () => {
+    const backwards = await createIndexerClient({ url: URL, fetch: one(tradeConn([T2, T1], false, "c0")) }).pages("trades", ALICE, null, null);
+    expect(backwards.error?.detail).toBe("venueTrades.nodes[1] is out of order");
+    expect(backwards.rows).toEqual([]);
+    expect(backwards.endCursor).toBeNull();
+    const repeat = await createIndexerClient({ url: URL, fetch: one(tradeConn([T2], false, "c1")) }).pages("trades", ALICE, "c0", { kind: "trades", seq: "101", fill: 1 });
+    expect(repeat.error?.kind).toBe("malformed");
+    expect(repeat.endCursor).toBe("c0");
+    // The twin: the next fill of the same entry follows.
+    const next = await createIndexerClient({ url: URL, fetch: one(tradeConn([{ ...T2, fill: 2, id: "101:98:101", makerOrder: "98" }], false, "c1")) }).pages("trades", ALICE, "c0", { kind: "trades", seq: "101", fill: 1 });
+    expect(next.error).toBeNull();
+  });
+
+  it("refuses a cursor that does not move", async () => {
+    const got = await createIndexerClient({ url: URL, fetch: one(tradeConn([T1], true, "same")) }).pages("trades", ALICE, "same", null);
+    expect(got.error?.detail).toBe("venueTrades.pageInfo.endCursor did not move");
+  });
+
+  it("an empty answer keeps the cursor it was asked from", async () => {
+    const got = await createIndexerClient({ url: URL, fetch: one(tradeConn([], false, null)) }).pages("trades", ALICE, "c9", { kind: "trades", seq: "205", fill: 0 });
+    expect(got).toEqual({ rows: [], endCursor: "c9", hasMore: false, pages: 1, error: null });
+  });
+});
+
+describe("the market query", () => {
+  it("refuses a start that is not a time, without asking", async () => {
+    const fetch = vi.fn(one(tradesPage1));
+    const got = await createIndexerClient({ url: URL, fetch }).marketTrades("native_local:1", Number.NaN, null);
+    expect(!got.ok && got.error.kind).toBe("malformed");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("revoked snapshots", () => {
+  it("reads every revoked snapshot id across pages", async () => {
+    const pagesOf = [
+      { data: { venueSnapshots: { nodes: [{ id: "7" }, { id: "9" }], pageInfo: { hasNextPage: true, endCursor: "s1" } } } },
+      { data: { venueSnapshots: { nodes: [{ id: "12" }], pageInfo: { hasNextPage: false, endCursor: "s2" } } } },
+    ];
+    const asked: unknown[] = [];
+    const client = createIndexerClient({
+      url: URL,
+      fetch: (_u, init) => {
+        asked.push(JSON.parse(init.body).variables);
+        return reply(pagesOf.shift());
+      },
+    });
+    const got = await client.revokedSnapshots();
+    expect(got).toEqual({ ok: true, value: new Set(["7", "9", "12"]) });
+    expect(asked).toEqual([{ after: null, first: PAGE_SIZE_DEFAULT }, { after: "s1", first: PAGE_SIZE_DEFAULT }]);
+  });
+
+  it("refuses an id that is not a snapshot number, and says why a read failed", async () => {
+    const bad = { data: { venueSnapshots: { nodes: [{ id: "x" }], pageInfo: { hasNextPage: false, endCursor: "s" } } } };
+    expect((await createIndexerClient({ url: URL, fetch: one(bad) }).revokedSnapshots()).ok).toBe(false);
+    const down = await createIndexerClient({ url: URL, fetch: () => Promise.reject(new TypeError("Failed to fetch")) }).revokedSnapshots();
+    expect(down).toEqual({ ok: false, error: { kind: "network", detail: "Failed to fetch" } });
+  });
+});

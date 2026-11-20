@@ -105,6 +105,7 @@ type VenueTrade @entity {
   taker: String! @index
   takerOrder: BigInt!
   takerFee: String!          # in the asset the taker received
+  revoked: Boolean!          # the snapshot that reported it was revoked later (proposed, sprint 3)
 }
 
 type VenueOrder @entity {
@@ -117,8 +118,9 @@ type VenueOrder @entity {
   price: String              # raw, limit orders only
   lots: String!
   filledLots: String!
-  outcome: String!           # "resting" | "filled" | "cancelled" | "closed", as the venue names them
-  reason: String             # why it closed, when it did
+  outcome: String!           # "resting" | "filled" | "cancelled" | "closed" | "rejected", as the venue names them
+  reason: String             # why it closed, when it did ("" is read as none)
+  revoked: Boolean!          # as on VenueTrade (proposed, sprint 3)
   tsMs: BigInt! @index       # when the outcome happened (the order log's time)
 }
 
@@ -193,17 +195,37 @@ query MyTrades($account: String!, $after: Cursor, $first: Int!) {
 ```
 
 **My past orders:** `venueOrders` filtered by `account`, ordered by
-`[TS_MS_ASC, ID_ASC]`, with the same cursor paging. An order can appear in more
-than one snapshot's file as it changes; the newest row wins.
+`[SNAPSHOT_ID_ASC, ID_ASC]`, with the same cursor paging. An order can appear in more
+than one snapshot's file as it changes; the newest row wins. Orders page by
+snapshot, not by time: a newly indexed row always belongs to a later snapshot
+than every row already read, so it always comes after the cursor, while a row
+sharing the cursor's time could sort before it and be skipped.
+
+**Revoked snapshots:** every `venueSnapshots` row with `revoked: { equalTo: true }`,
+ordered by `[ID_ASC]`, read in full on each refresh. The handler marks a revoked
+snapshot's trades and orders in place, but the app's cursor has usually passed
+them, so the app applies these ids to the rows it already cached. A mark is
+never taken back. When this read fails, the app shows nothing as proven.
 
 **My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
 ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.
 
 **A market's trades for candles:** `venueTrades` filtered by `market` and
-`tsMs: { greaterThanOrEqualTo: $fromMs }`, ordered by `[SEQ_ASC, FILL_ASC]`.
+`tsMs: { greaterThanOrEqualTo: $fromMs }`, ordered by `[SEQ_ASC, FILL_ASC]`. `$fromMs` is declared `BigFloat!`: SubQuery stores a `BigInt` field as Postgres `numeric`, which PostGraphile exposes as `BigFloat`, so a `BigInt!` variable fails validation.
 
-**Health:** `_metadata { lastProcessedHeight targetHeight }`, which the app uses
-to say "History is up to date" or "History is catching up".
+**Health:** `_metadata { lastProcessedHeight targetHeight genesisHash deployments }`, which
+the app uses to say "History is up to date" or "History is catching up".
+`genesisHash` and `deployments` are SubQuery's own fields (added in sprint 3).
+The app compares `genesisHash` with `VENUE_GENESIS_HASH` and stores and shows
+nothing from an indexer of another chain, or from one that leaves it null,
+because the same hex key is the same account on every chain. `deployments`
+(start height to deployment id) is kept beside each cached list; when it
+changes, the indexer was rebuilt or redeployed and the list is read again from
+the start. A stored cursor the indexer refuses is also read once from the start.
+
+`revoked` on `VenueTrade` and `VenueOrder` is a proposal of this contract
+(sprint 3): when a snapshot is revoked, the handler sets it on that snapshot's
+rows instead of deleting them, so the app can keep showing them as not proven.
 
 The query service is public and has no rate limit of its own; put it behind the
 same proxy limits as the gateway.
@@ -222,3 +244,33 @@ same proxy limits as the gateway.
 
 Until there is a testnet indexer, leave `INDEXER_URL` empty. History then shows
 the gateway's recent window and says so.
+
+---
+
+## 5. What the app's client holds the indexer to (sprint 3)
+
+`src/lib/indexer` reads the queries above and checks every row before it is
+used. These details are fixed by the implementation; an indexer that differs
+is refused, not worked around.
+
+| | |
+|---|---|
+| Transport | One HTTPS `POST` of `{ query, variables }` per page, `Content-Type: application/json`. A non-2xx status, a reply that is not JSON, an `errors` list (even beside partial `data`) or a missing `data` is a failure, classified as http, malformed or graphql |
+| `BigInt` fields | JSON strings of decimal digits (`"4810"`), as PostGraphile writes them. A number, a sign, a leading zero or an exponent is malformed. `tsMs` must be a safe integer of milliseconds |
+| `Int` fields | JSON numbers (`fill`, `index`) |
+| `Date` fields | ISO 8601. SubQuery stores `Date` as Postgres `timestamp` without time zone, written in UTC, so a reply usually has no zone (`2026-11-18T09:54:00.000`): the app reads it as UTC, never in the browser's local zone. A value with a zone (`Z` or an offset) is read with it. Anything else is malformed |
+| Accounts | `maker`, `taker`, `account` and `recipient` are 32-byte hex keys, lowercase or not. An SS58 address there is malformed |
+| Ids | `VenueTrade.id` must equal `<seq>:<makerOrder>:<takerOrder>`, `VenueDeposit.id` `<blockNumber>-<eventIndex>`, `VenueWithdrawal.id` `<snapshotId>-<index>` |
+| Outcomes | `VenueOrder.outcome` is one of `resting`, `filled`, `cancelled`, `closed`, `rejected` (the gateway's names plus this document's `cancelled`, until `formats.md` section 10 says); a limit order has a `price` |
+| Rows | Every row of "my" lists belongs to the account asked for (maker or taker for trades). Rows arrive in the stated order, after the cursor the app resumes from: trades strictly by `(seq, fill)`, orders by `snapshotId`, transfers by `blockNumber` |
+| Paging | `first` is 100 (at most 500); a refresh reads at most 20 pages and resumes from its cursor next time. `hasNextPage: true` needs an `endCursor`; an empty page may give `null` |
+| A bad page | Refused whole, with the field that failed. The list's cursor stays before it, so the app never skips past a row it could not read |
+
+**The fixtures are hand-written from this contract, not recorded from a live
+indexer.** `src/lib/indexer/fixtures/*.json` are one reply per query, written
+from sections 2 and 3, because there is no testnet indexer yet (question Q3).
+`contract.test.ts` checks that each fixture row has exactly the fields of its
+entity in section 2. When a testnet indexer runs, record its replies over them.
+`VenueTrade` and `VenueOrder` stay unconfirmed until the venue's `formats.md`
+section 10 is read (section 2, "Not yet confirmed"); the fixtures change with
+them.

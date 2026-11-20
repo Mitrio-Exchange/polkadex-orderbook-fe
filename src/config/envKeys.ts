@@ -134,6 +134,16 @@ export const APP_ENV_KEYS: EnvKey[] = [
       "in this list: declaring it would inline it into the bundle, which is what " +
       "OFE does. Empty disables the faucet regardless of ENABLE_FAUCET.",
   },
+  {
+    name: "INDEXER_URL",
+    fallback: "",
+    note:
+      "The SubQuery GraphQL endpoint History reads trades, past orders, deposits and " +
+      "withdrawals from (docs/INDEXER.md). Read by src/config/indexer.ts. EMPTY MEANS NO " +
+      "INDEXER, a supported state, not an error: History shows the gateway's recent window " +
+      "and says so. An absolute http(s) URL, or a path on the page's own origin when a proxy " +
+      "forwards it. A static (IPFS) build has no proxy, so it needs an absolute https URL.",
+  },
   // The venue's own gateway and settlement chain, read by src/config/venue.ts for src/venue/. The
   // app has no other backend, so these are the required keys: a build without one stops and names
   // it, and src/venue/config.ts names one that is set but malformed.

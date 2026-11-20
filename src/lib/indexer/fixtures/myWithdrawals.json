@@ -1,0 +1,24 @@
+{
+  "data": {
+    "venueWithdrawals": {
+      "nodes": [
+        {
+          "id": "12-0",
+          "snapshotId": "12",
+          "index": 0,
+          "blockNumber": "4826",
+          "timestamp": "2026-11-18T10:01:24.000",
+          "extrinsicHash": "0x2b8e4f6a1c3d5e7f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f",
+          "account": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "recipient": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "asset": "local:1",
+          "amount": "120000000"
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "WyJibG9ja19udW1iZXJfYXNjIiwiaWRfYXNjIixbIjQ4MjYiLCIxMi0wIl1d"
+      }
+    }
+  }
+}

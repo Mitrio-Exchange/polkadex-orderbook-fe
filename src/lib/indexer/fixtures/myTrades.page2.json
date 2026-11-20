@@ -1,0 +1,32 @@
+{
+  "data": {
+    "venueTrades": {
+      "nodes": [
+        {
+          "id": "205:150:205",
+          "seq": "205",
+          "fill": 0,
+          "snapshotId": "13",
+          "blockNumber": "4840",
+          "tsMs": "1794996270000",
+          "market": "native_local:1",
+          "price": "2490000",
+          "lots": "8",
+          "quoteAmount": "19920000",
+          "makerSide": "buy",
+          "maker": "0x90b5ab205c6974c9ea841be688864633dc9ca8a357843eeacf2314649965fe22",
+          "makerOrder": "150",
+          "makerFee": "8000000000",
+          "taker": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "takerOrder": "205",
+          "takerFee": "19920",
+          "revoked": false
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "WyJzZXFfYXNjIiwiZmlsbF9hc2MiLFsiMjA1IiwwXV0="
+      }
+    }
+  }
+}

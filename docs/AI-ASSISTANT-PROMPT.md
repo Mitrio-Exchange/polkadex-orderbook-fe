@@ -60,7 +60,13 @@ How to work:
     yarn guards
     yarn build
   and report the counts.
+- Work test-driven (docs/HANDOVER.md section 7). For each behaviour or
+  defect: write the test first and run it to see it fail for the right
+  reason (red); write the smallest code that passes (green); then break the
+  code on purpose and confirm the test fails (mutation probe), and restore it.
+  Show me the red output and the probe results, not just the final green run.
 - Test every behaviour you touch, including the failure and unknown states.
+  Every negative assertion gets a positive twin.
   Tests assert against the copy deck's exports, not retyped strings.
 - After finishing, review your own work: which assumption did you make
   fastest, did you do what the learnings warn against, what did you delete or

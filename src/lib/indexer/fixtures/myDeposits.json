@@ -1,0 +1,30 @@
+{
+  "data": {
+    "venueDeposits": {
+      "nodes": [
+        {
+          "id": "4790-3",
+          "blockNumber": "4790",
+          "timestamp": "2026-11-18T09:54:00.000",
+          "extrinsicHash": "0x6d1f9e0b2a4c3e58f7a1b2c3d4e5f60718293a4b5c6d7e8f9012a3b4c5d6e7f8",
+          "account": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "asset": "local:1",
+          "amount": "500000000"
+        },
+        {
+          "id": "4801-7",
+          "blockNumber": "4801",
+          "timestamp": "2026-11-18T09:56:12.000",
+          "extrinsicHash": null,
+          "account": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "asset": "native",
+          "amount": "2000000000000"
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "WyJibG9ja19udW1iZXJfYXNjIiwiaWRfYXNjIixbIjQ4MDEiLCI0ODAxLTciXV0="
+      }
+    }
+  }
+}

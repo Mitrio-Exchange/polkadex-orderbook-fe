@@ -137,6 +137,23 @@ the log position, never the block: one snapshot's fills share a block); a
 refresh asks only for newer rows. A cached list always shows its age ("Updated 2 minutes ago") and is never
 shown as live. The cache is a convenience: clearing it loses nothing.
 
+How sprint 3 built it (`src/lib/indexer`, not yet read by any screen):
+
+| Module | Does |
+|---|---|
+| `src/config/indexer.ts` | `INDEXER_URL` as `none`, `ready` or `invalid`. Empty is `none`, a supported state. A static (IPFS) build needs an absolute https URL (`ipfsBuildProblems`) |
+| `account.ts` | An SS58 address with prefix 42 or 88, or a 32-byte hex key, to lowercase `0x` hex. Any other prefix is refused, not re-read |
+| `client.ts`, `queries.ts`, `rows.ts` | Plain `fetch` POST of the `INDEXER.md` section 3 queries; every row checked at the boundary (`INDEXER.md` section 5); a bad page refused whole; every call resolves to a classified result (network, timeout, aborted, http, graphql, malformed), never a throw. 100 rows a page, at most 20 pages a refresh, 15 seconds a request |
+| `cache.ts` | One list per chain (genesis), account (hex) and kind (trades, orders, deposits, withdrawals): its rows, the GraphQL cursor, the position that cursor stands at (trades: `seq` and `fill`), the last refresh time and whether pages remain. Deduped by id; for orders the newest row per id (time, then snapshot) wins. Rows read before a failure are kept and the cursor moves past them; the refresh time moves only on a refresh without a failure |
+| `idbStore.ts` | The IndexedDB adapter behind the cache's small storage interface. No IndexedDB, an open that throws, errors, is blocked or does not answer in 5 seconds, or any later failure: the lists live in memory for the session, and every returned state says which (`storage: { kind: "memory", reason }`) |
+| `coverage.ts` | `noIndexer`, `misconfigured`, `checking`, `wrongChain`, `upToDate` (as of a time), `catchingUp` (blocks behind, or pages still to read), `unreachable` (cached rows from a time), `unreachableEmpty`. Structured; the words come in sprint 7 |
+| `merge.ts` | Section 3.4: gateway and indexed trades deduped by `tradeId` (`tradeId.ts`, which the gateway mapping now uses too), sorted by the trade's time, then `seq`, then `fill`, each row marked `gateway` or `indexer`; the indexer's row wins a duplicate |
+
+The indexer must also say which chain it serves: the health query reads
+SubQuery's `_metadata.genesisHash`, and `coverage.ts` returns `wrongChain` when
+it is not `VENUE_GENESIS_HASH`, because one hex key is the same account on
+every chain.
+
 ---
 
 ## 5. Code map
@@ -146,7 +163,7 @@ shown as live. The cache is a convenience: clearing it loses nothing.
 | `src/venue/` | The venue API layer: REST, streams, codec, signing, nonces, claims, exit, sponsor | The venue team's. Changes arrive as their PRs. Screens never import it directly. |
 | `src/core/utils/orderbookService/venue/` | The service the hooks call; turns wire types into app types | The only caller of `src/venue/` |
 | `src/core/` | Providers and hooks | No `process.env` (guard) |
-| `src/lib/indexer/` | Indexer client and cache | Import-free logic, tested without a DOM |
+| `src/lib/indexer/` | Indexer client, browser cache, coverage and the trade merge (section 4) | Import-free logic, tested without a DOM; never imports `src/venue` |
 | `src/lib/trade/` | Pure trading maths: spend to quantity, price guard, previews | No React, no I/O |
 | `src/copy/` | Every user-facing sentence and the plain-language terms | Reading-level and banned-phrase checks run on it |
 | `src/config/brand.ts` | Product name, chain name, token symbol | The only place they are typed (guard) |
