@@ -50,7 +50,7 @@ export type ClaimState =
    * Withdrawals exist but none are READY yet. NOT the same as "none": the user
    * has money in flight and needs to know it is coming rather than gone.
    */
-  | { kind: "settling"; pending: number };
+  | { kind: "settling"; pending: number; held: number };
 
 /**
  * A withdrawal is claimable only at `READY`.
@@ -81,6 +81,14 @@ const SETTLING = ["PENDING", "INQUEUE", "CONFIRMED", "WAITING", "DISPUTED"];
 export const isSettling = (status: unknown): boolean => SETTLING.includes(stateOf(status) ?? "");
 
 /**
+ * Held by a dispute: settling, never claimable. Venue ruling 82 holds the slow
+ * lane while a dispute on an earlier snapshot could revoke this one, and the
+ * venue service then writes "DISPUTED: ..." (venue/funds.ts laneStatus). The
+ * collect panel says so in words (COLLECT.held) rather than only "not ready".
+ */
+export const isHeld = (status: unknown): boolean => stateOf(status) === "DISPUTED";
+
+/**
  * What the wallet should say about withdrawals right now.
  *
  * Takes the raw withdrawal list rather than core's pre-grouped output so the
@@ -96,9 +104,10 @@ export const claimState = (
 
   const ready = withdrawals.filter((w) => isClaimable(w?.status));
   const settling = withdrawals.filter((w) => isSettling(w?.status)).length;
+  const held = withdrawals.filter((w) => isHeld(w?.status)).length;
 
   if (ready.length === 0) {
-    return settling > 0 ? { kind: "settling", pending: settling } : { kind: "none" };
+    return settling > 0 ? { kind: "settling", pending: settling, held } : { kind: "none" };
   }
 
   // Group by snapshot, preserving first-seen order so the list does not

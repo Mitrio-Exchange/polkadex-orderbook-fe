@@ -32,6 +32,27 @@ const allowlist = Object.assign(vi.fn(), {
   ]),
 });
 const tx = (name: string) => vi.fn((...args: unknown[]) => ({ call: name, args }));
+// Venue ruling 82: the chain at its finalised head, as exitRecord reads it (src/venue/README.md, "For
+// an adapter, or a mock of this layer": halted, haltedSince, openDisputes and the constant exitDelay).
+const exit = {
+  halted: true as boolean,
+  haltedSince: 50 as number | null,
+  base: { kind: "Operator", status: "Accepted", slowLaneOpensAt: 80, claimsClosed: false } as Record<string, unknown> | null,
+  openDisputes: 0,
+};
+const finalised = {
+  query: {
+    system: { number: vi.fn(() => answer(text(58))) },
+    venueSettlement: {
+      highestLive: vi.fn(() => answer(text(7))),
+      halted: vi.fn(() => json(exit.halted)),
+      haltedSince: vi.fn(() => json(exit.haltedSince)),
+      snapshots: vi.fn((_id: number) => json(exit.base)),
+      openDisputes: vi.fn(() => answer(text(exit.openDisputes))),
+    },
+  },
+  consts: { venueSettlement: { exitDelay: text(5) } },
+};
 const api = {
   // As polkadot.js does, readiness resolves to the api itself.
   get isReady(): Promise<unknown> {
@@ -78,6 +99,8 @@ const api = {
     },
   },
   consts: { venueSettlement: { maxRevokeSpan: text(16) } },
+  rpc: { chain: { getFinalizedHead: vi.fn(() => answer("0xf1")) } },
+  at: vi.fn((_hash: string) => answer(finalised)),
   tx: {
     venueSettlement: {
       register: tx("register"),
@@ -122,6 +145,12 @@ beforeEach(() => {
     nonce: 2,
     claimed: false,
     hang: false,
+  });
+  Object.assign(exit, {
+    halted: true,
+    haltedSince: 50,
+    base: { kind: "Operator", status: "Accepted", slowLaneOpensAt: 80, claimsClosed: false },
+    openDisputes: 0,
   });
 });
 afterEach(() => vi.useRealTimers());
@@ -295,4 +324,52 @@ it("keeps every smallest unit when reading a large chain balance", async () => {
   const { reader: r } = reader();
   chain.held.set("7", 9007199254740993000001n);
   expect((await r.holdings(ALICE, [VQ])).get("local:7")).toBe("9007199254740993.000001");
+});
+
+describe("the forced exit's record (venue ruling 82, sprint 10)", () => {
+  it("reads it at the finalised head through the venue layer's exitRecord", async () => {
+    const { reader: r } = reader();
+    expect(await r.exitRecord()).toEqual({
+      halted: true,
+      haltedSince: 50n,
+      exitDelay: 5n,
+      base: { snapshotId: 7, governance: false, status: "accepted", slowLaneOpensAt: 80n },
+      openDisputes: 0,
+      now: 58n,
+    });
+    expect(api.at).toHaveBeenCalledWith("0xf1");
+    expect(finalised.query.venueSettlement.snapshots).toHaveBeenCalledWith(7);
+    // Not the best block's storage: the exit is decided at the finalised head.
+    expect(api.query.venueSettlement.snapshots).not.toHaveBeenCalled();
+  });
+
+  it("reads a running venue and an open dispute as they stand", async () => {
+    Object.assign(exit, { halted: false, haltedSince: null, openDisputes: 2 });
+    expect(await reader().reader.exitRecord()).toMatchObject({ halted: false, haltedSince: null, openDisputes: 2 });
+  });
+
+  // Review of sprint 10: the pallet is there but from before ruling 82, with no ExitDelay and no
+  // HaltedSince. The read fails with a config error, which the service says as unavailable.
+  it("fails as config on a runtime from before ruling 82, with the pallet but no exit storage", async () => {
+    const { exitDelay } = finalised.consts.venueSettlement;
+    const { haltedSince } = finalised.query.venueSettlement;
+    delete (finalised.consts.venueSettlement as Partial<typeof finalised.consts.venueSettlement>).exitDelay;
+    try {
+      await expect(reader().reader.exitRecord()).rejects.toMatchObject({ kind: "config", message: expect.stringContaining("exitDelay") });
+      delete (finalised.query.venueSettlement as Partial<typeof finalised.query.venueSettlement>).haltedSince;
+      await expect(reader().reader.exitRecord()).rejects.toMatchObject({ kind: "config", message: expect.stringContaining("haltedSince") });
+    } finally {
+      finalised.consts.venueSettlement.exitDelay = exitDelay;
+      finalised.query.venueSettlement.haltedSince = haltedSince;
+    }
+    // Twin: with both back, the same reader reads the record.
+    expect(await reader().reader.exitRecord()).toMatchObject({ exitDelay: 5n, haltedSince: 50n });
+  });
+
+  it("names the setting when the chain has no such pallet", async () => {
+    await expect(reader("OtherPallet").reader.exitRecord()).rejects.toMatchObject({
+      kind: "config",
+      message: expect.stringContaining("VENUE_PALLET"),
+    });
+  });
 });

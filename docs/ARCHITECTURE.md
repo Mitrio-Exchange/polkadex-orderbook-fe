@@ -68,27 +68,35 @@ matching engine over it, and an indexer should not have to run the engine.
 
 ### 3.2 The decision: each snapshot publishes its trades, signed like the balances
 
-Decided by the CEO on 2026-10-29, built by the venue team in their next PR:
+Decided by the CEO on 2026-10-29, built by the venue team as ruling 79, and in
+this repository since venue PR #33 (`venue/api-d36488f`) merged on 2026-11-19:
 
-- Each snapshot publishes a file of its **fills and order outcomes** (what
-  became of each order in that snapshot, including orders the engine refused,
-  which sit in the log looking placed), next to the `ledger.scale` it already
-  publishes, in the public archive mirrored on IPFS.
-- The snapshot summary the validators sign carries a **root** over that file,
-  as it does the balance root. A verifier that computes a different root does
-  not sign, so an accepted snapshot proves the file.
-- The indexer reads the file, checks it against the root on chain, and records
-  the rows. No replay, no engine, and it gets order history too.
+- Each snapshot publishes `snapshots/<id>/outcomes.scale`, its **fills and
+  order outcomes** (what became of each order in that snapshot, including
+  orders the engine refused, which sit in the log looking placed), next to the
+  `ledger.scale` it already publishes, in the public archive mirrored on IPFS.
+  The file is `SCALE(Vec<OutcomeRecord>)`, defined in the venue repository's
+  `formats.md` section 10.
+- The snapshot summary the validators sign carries **`outcomes_root`**, the
+  root over that file, as it carries `balance_root`. The summary is now 198
+  bytes, `outcomes_root` last (`src/venue/codec.ts` `encodeSummary`,
+  `decodeSummary`). A verifier that computes a different root does not sign,
+  so an accepted snapshot proves the file.
+- The indexer reads the file and indexes it only when the root of its tree
+  equals `Snapshots(id).summary.outcomes_root`, then records the rows. No
+  replay, no engine, and it gets order history too.
 
-The venue team confirmed this on 2026-10-29 (Slack, #polkadex-team) and builds
-it in their next PR. The log's segment format is already fixed in the venue
-repository's `formats.md`, sections 4 to 6 and 9.
+The venue team confirmed this on 2026-10-29 (Slack, #polkadex-team). The log's
+segment format is already fixed in the venue repository's `formats.md`,
+sections 4 to 6 and 9. A test window for the file is in the venue repository's
+`docs/outcomes-vectors.json`, not yet copied here (question Q8).
 
 So every trade is provably one the validators agreed, the chain holds the
 proof, the data is public and mirrored, and the indexer is a cache anyone can
 rebuild. No database of ours holds a record that exists nowhere else
-(objective O1). The file's name, its format and the fingerprint field's name
-come with the venue PR; `INDEXER.md` is updated then.
+(objective O1). `INDEXER.md` section 1 carries the file, its root and the
+check; its `VenueTrade` and `VenueOrder` fields stay unconfirmed until
+`formats.md` section 10 is read.
 
 ### 3.3 Why not the trades themselves in blocks
 

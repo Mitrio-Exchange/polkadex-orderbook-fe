@@ -2,8 +2,10 @@
 
 For Vivek, and for anyone else who picks up this repository. Written 2026-11-18
 from `main` at `3af42c4`, after a full independent review
-(`reviews/2026-11-18-full-review.md`). Read this first, then `SPRINTS.md`,
-which always says where development stands and what comes next.
+(`reviews/2026-11-18-full-review.md`). Sections 2, 4, 5 and 7 updated
+2026-11-19 in sprint 10, after venue PR #33 merged (`main` at `31f96ac`). Read
+this first, then `SPRINTS.md`, which always says where development stands and
+what comes next.
 
 If you use an AI coding assistant, give it `AI-ASSISTANT-PROMPT.md`.
 
@@ -31,7 +33,7 @@ If you use an AI coding assistant, give it `AI-ASSISTANT-PROMPT.md`.
 
 | | Objective | Where it is specified | Where it stands |
 |---|---|---|---|
-| O1 | No central database of trade history. Trades are proven on chain; the indexer is a rebuildable cache; the browser keeps its own copy | `ARCHITECTURE.md` 3 and 4, `INDEXER.md` | Design agreed (decision D1). Venue side: `outcomes_root` in the snapshot summary arrives with venue PR #33. Front-end code: not started |
+| O1 | No central database of trade history. Trades are proven on chain; the indexer is a rebuildable cache; the browser keeps its own copy | `ARCHITECTURE.md` 3 and 4, `INDEXER.md` | Design agreed (decision D1). Venue side: `snapshots/<id>/outcomes.scale` and `outcomes_root` in the 198-byte snapshot summary, in venue PR #33 (merged 2026-11-19; `INDEXER.md` section 1). Still missing: its test vector in this repository (Q8). Front-end code: not started |
 | O2 | As easy as Binance, in words a fifth grader can read | `PRODUCT.md` 3 and 5, `UX.md` | The Simple buy/sell screen is at parity. The journey around it (connect, set up, add funds, history, send to wallet) takes about 31 to 35 actions and 5 to 6 wallet prompts against a target of about 12 and 2 to 3 |
 | O3 | An Advanced view for seasoned traders | `UX.md` 2.3, `FEATURE-COMPLETION.md` FC-12 | Basic terminal: limit and market, click-to-fill, cancel, cancel all. Most speed features missing |
 | - | Everything rebrandable with little effort | `REBRANDING.md` | Name, colours and logo are one place each. Chain name, token symbol and about half the sentences are not yet |
@@ -69,7 +71,7 @@ succeeds, the IPFS build verifies.
 | Funds (`/wallet`, `/wallet/transfer`, `/wallet/withdraw`) | Still the two-account model (Funding and Trading panels, Deposit, Withdraw, Transfer). No "Send to wallet" flow exists |
 | History (`/wallet/activity`) | The gateway's recent window only, no dates, no coverage label |
 | Advanced (`ProTerminal` in `src/pages/Trade.tsx`) | Basic terminal; the market selector has one option |
-| Exit when the venue is down (FC-16) | Primitives in `src/venue/exit.ts`; no screen |
+| Exit when the venue is down (FC-16) | Primitives in `src/venue/exit.ts` and, since PR #33, `exitGate.ts` (when the exit opens and why it is refused). The venue service reads it as `exitStatus()` in plain words (sprint 10); no screen |
 | Indexer and browser cache | Not started |
 
 The review lists every defect with file and line. The ones to know about before
@@ -100,10 +102,11 @@ sprint, with a status line for each. In short:
    Defects and guards, one vocabulary, the indexer client against a fixture,
    one-screen setup, Get a wallet, add funds in place, History v2, Send to
    wallet, one-balance Funds.
-2. **Sprint 10 adopts venue PR #33** whenever it merges; it jumps the queue.
+2. **Sprint 10 adopted venue PR #33** (merged 2026-11-19), ahead of sprint 3:
+   the order is now 0, 1, 2, 10, 3, 4 and on, merged in that order.
 3. **Sprints 11 and 16 finish O1** (transfers, then trades and past orders
-   from the signed files) once the testnet indexer exists (question Q3) and
-   PR #33 is in.
+   from the signed files) once the testnet indexer exists (question Q3). PR
+   #33 is in; sprint 16 also needs its test vector (Q8).
 4. **Sprints 12 to 20:** demo mode, legacy removal and security headers, the
    Advanced terminal at parity, Home and Markets, the exit screen, Help, USD
    estimates and longer charts.
@@ -122,7 +125,7 @@ line with details behind it.
 
 - One branch per sprint, named in `SPRINTS.md`. A new sprint branch starts from
   the latest branch named in `SPRINTS.md` "Current state". Merge them in order.
-  When `main` moves for another reason (venue PRs, PR #33), rebase the open
+  When `main` moves for another reason (a venue PR), rebase the open
   sprint branches on it before merging.
 - Ajeesh reviews and merges into `main`. Venue API changes stay in your PRs to
   this repository under `src/venue/` (ask V2).
@@ -157,13 +160,12 @@ yarn build:ipfs && yarn verify:ipfs
 | K1 | Ajeesh | Device key protection: keep D7's limits as the only protection (and say so truthfully), or add a passphrase or a non-extractable browser key | Keep D7, make the copy true, stop showing the seed phrase |
 | W1 | Ajeesh | Which wallets the "Get a wallet" sheet recommends | Talisman and SubWallet on a computer, Nova and SubWallet on a phone |
 | Q7 | Venue team | Longest `ProxyScope.markets` list the pallet accepts | List every market with the same quote coin; refuse to send an empty list |
-| Q8 | Venue team | Fills and outcomes file name, encoding, root computation, with a test vector (ask V1) | Sprint 16 waits |
+| Q8 | Venue team | Partly answered by PR #33: the file is `snapshots/<id>/outcomes.scale`, `SCALE(Vec<OutcomeRecord>)` per the venue's `formats.md` section 10, checked against `outcomes_root`. Still needed: `formats.md` section 10 itself and the venue repository's `docs/outcomes-vectors.json` copied into `src/venue/fixtures` | Sprint 16 waits |
 | V8 | Venue team | Recoverable mapping from a signed withdrawal request to its `withdrawal_id` | Send to wallet ships without lost-reply resolution; FC-06 stays open |
 | V3 | Venue team | Sponsored setup deployed on the reset testnet (decision D8: the treasury pays first-time setup) | The user pays for setup in one wallet confirmation |
-| V9 | Venue team | Post-reset genesis, pallet name and the block the pallet starts at, for the indexer | Taken from PR #33's `.env.example` |
-| V10 | Venue team | `exitGate` refusals and disputed-claim holds as a table of user-visible states | Sprint 19 drafts it and asks |
-| V11 | Venue team | Who wires `src/venue/chain.ts`, `claims.ts` and `exit.ts` into the service layer | The front end does, in sprints 8 and 19 |
-| PR #33 | Ajeesh | Merge `venue/api-d36488f` (approved, CI green) | Sprint 10 waits |
+| V9 | Venue team | The block the venue pallet starts at on the reset testnet, for the indexer. Genesis and pallet name are answered by PR #33's `.env.example`: `0xf6e25502c425ac7995b8910fbc038813faa8d68277567cde98c61cc94ce02bf7` (17 November, venue d36488f), `VenueSettlement` | Start the testnet indexer at the first block whose metadata has the pallet |
+| V10 | Venue team | Confirm the plain words for `exitGate`'s refusals (`src/copy/exitStatus.ts`) and the disputed hold (`COLLECT.held`), drafted in sprint 10 from PR #33's `EXIT_REFUSALS` and ruling 82. And: what does a revoked send (`REVOKED: governance's recovery snapshot holds it`) mean for the user: is the same amount paid from the recovery snapshot, credited back, or decided case by case, and how does the app learn which? | Sprint 19 uses the draft; a revoked send says only that a safety check stopped it for now (`TRANSFER_STATUS.revoked`), no outcome |
+| V11 | Venue team | Who wires `src/venue/chain.ts`, `claims.ts` and `exit.ts` into the service layer. PR #33 wired the dispute hold itself (the service's `chain.ts` and `funds.ts`); sprint 10 wired `exitRecord` (`exitStatus()`) | The front end does the rest, in sprints 8 and 19 |
 
 ## 8. Rules that will fail a PR here
 

@@ -39,20 +39,26 @@ handler author works from the current pallet's event list, not this table:
 | snapshot accepted, governance snapshot accepted, snapshot revoked | `VenueSnapshot` |
 | dispute opened, resolved | `VenueDispute` |
 | halted, resumed | `VenueStatus` |
-| each accepted snapshot's trades and order outcomes file, from the archive, checked against the fingerprint the validators signed (`ARCHITECTURE.md` 3.2) | `VenueTrade`, `VenueOrder` |
+| each accepted snapshot's `outcomes.scale`, from the archive, checked against the summary's `outcomes_root` (`ARCHITECTURE.md` 3.2) | `VenueTrade`, `VenueOrder` |
 
 A snapshot event does not carry the summary's fields: the handler reads
 `Snapshots(id)` (or the call's arguments) for `last_block`, `order_log_hash`
-and the fills root.
+and `outcomes_root`.
 
-**The fills file.** For each accepted snapshot the handler fetches its fills
-and order outcomes file from the archive, next to that snapshot's
-`ledger.scale` (`VenueEndpoints.archive_url`, or an IPFS mirror), computes its
-root, and refuses it unless the root equals the one in the snapshot summary the
-validators signed. A file that does not match is never indexed; the snapshot is
-retried from another mirror. A revoked snapshot's rows are marked, not
-deleted. The file's name, format and the fingerprint field come with the venue
-team's next PR; this section and the entities below follow them.
+**The outcomes file** (venue ruling 79, in this repository since venue PR #33,
+merged 2026-11-19; `src/venue/README.md`, "The venue at d36488f"):
+
+| | |
+|---|---|
+| File | `snapshots/<id>/outcomes.scale` in the archive, next to that snapshot's `ledger.scale` (`VenueEndpoints.archive_url`, or an IPFS mirror) |
+| Format | `SCALE(Vec<OutcomeRecord>)`, defined in the venue repository's `formats.md` section 10 |
+| Root | `outcomes_root`, the last field of the snapshot summary: 198 bytes (four `u64`, three `H256`, a `u32`, a `u16`, `state_root`, `outcomes_root`), 247 bytes of signing preimage. `src/venue/codec.ts` `encodeSummary` and `decodeSummary` are its codec, replayed against `src/venue/fixtures/signing-vectors.json`. On chain it is `Snapshots(id).summary.outcomesRoot` as polkadot.js names it |
+| Rule | Index a snapshot's file only when the root of its tree equals `Snapshots(id).summary.outcomes_root`. A file that does not match is never indexed; the snapshot is retried from another mirror. A revoked snapshot's rows are marked, not deleted |
+| Test window | One window in the venue repository's `docs/outcomes-vectors.json`, for a handler's tests. Not in this repository yet: ask the venue team to copy it into `src/venue/fixtures` (question Q8), so the app's fixture and the indexer handler share one vector |
+
+How the tree over the records is built (leaf encoding, hashing, order) is in
+`formats.md` section 10, which this repository has not seen; take it from
+there, not from `ledger.scale`'s tree.
 
 Only finalised blocks: `unfinalizedBlocks: false` in the project, so a reorg
 never shows a deposit that did not happen.
@@ -70,6 +76,15 @@ The existing transfer, asset and staking handlers can stay.
 Amounts are strings of the chain's integer units. Prices are the venue's raw
 price (quote smallest units per lot) and quantities are lots; the app applies
 the market's terms. Ids are stable so a re-index produces the same rows.
+
+**Not yet confirmed.** `VenueTrade` and `VenueOrder` below were written before
+the file existed, from what the app needs. Every field that comes from the
+outcomes file is unconfirmed until `formats.md` section 10 (`OutcomeRecord`) is
+read: whether a record carries each fill as well as each order's outcome, the
+names and units of price, lots and fees, the outcome and reason names, and
+whether the order log's time (`tsMs`) is in it. Fields from the chain
+(`snapshotId`, `blockNumber`) and the app's ids (`seq:makerOrder:takerOrder`)
+stand. Do not add fields until the format is read; change these to match it.
 
 ```graphql
 type VenueTrade @entity {
@@ -143,6 +158,7 @@ type VenueSnapshot @entity {
   timestamp: Date! @index
   lastBlock: BigInt!
   orderLogHash: String!
+  outcomesRoot: String!      # the summary's outcomes_root (ruling 79); the outcomes file is checked against it
   withdrawalCount: Int!
   revoked: Boolean!
 }

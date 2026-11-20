@@ -8,9 +8,11 @@ import type { SubmittableExtrinsic } from "@polkadot/api/types";
 import type { Codec } from "@polkadot/types/types";
 import { base58Decode, checkAddressChecksum, decodeAddress, encodeAddress } from "@polkadot/util-crypto";
 
+import { exitRecord as venueExitRecord } from "@/venue/chain";
 import { disputeThrough } from "@/venue/claims";
 import { ASSET, MARKET, type ScopeInput } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
+import type { ExitRecord } from "@/venue/exitGate";
 
 import type { Asset } from "../types";
 import { unitsText } from "./units";
@@ -45,6 +47,9 @@ export type ChainReader = {
   holdings: (main: string, assets: Asset[]) => Promise<Map<string, string>>;
   depositLog: (main: string, assets: string[]) => Promise<LoggedDeposit[]>;
   claimRecord: (leaf: { snapshotId: number; index: number; asset: string }) => Promise<ClaimRecord>;
+  // Venue ruling 82: what decides whether the forced exit is open, at the finalised head
+  // (src/venue/chain.ts exitRecord, which times each read itself).
+  exitRecord: () => Promise<ExitRecord>;
 };
 // The calls the funding wallet signs; the hooks sign and send them.
 export type ChainCalls = {
@@ -259,6 +264,7 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
         }),
         `for snapshot ${snapshotId}`
       ),
+    exitRecord: () => venueExitRecord(chainConnection(rpcUrl), pallet)(),
   };
 
   const calls: ChainCalls = {

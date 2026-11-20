@@ -22,6 +22,14 @@ export const COLLECT = {
   notReadyOne: `Your coins are not ready to ${collect} yet.`,
   notReadyMany: (count: string) => `Coins from ${count} sends are not ready to ${collect} yet.`,
   wait: `When they are ready, you can ${collect} them here. Then they go to your wallet.`,
+  /*
+    A dispute holds the coins (venue ruling 82, or a dispute on their own
+    record). No time and no outcome is said: the dispute ends when governance
+    decides, and it can end with the record revoked (review of sprint 10).
+  */
+  held: `A safety check is under way. You cannot ${collect} these coins for now. This page will say what happens next.`,
+  /* Some sends are held and some only not ready yet: the held line would be untrue of the rest. */
+  someHeld: "Some of them are in a safety check.",
   readyOne: `Your coins are ready to ${collect}.`,
   /* Counted in sends, so a count is never read as an amount of coins. */
   readyMany: (count: string) => `Coins from ${count} sends are ready to ${collect}.`,

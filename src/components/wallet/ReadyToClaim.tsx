@@ -64,7 +64,14 @@ export function ReadyToClaim({
           <p className="font-semibold">
             {state.pending === 1 ? T.notReadyOne : T.notReadyMany(String(state.pending))}
           </p>
-          <p className="text-muted text-xs mt-1">{T.wait}</p>
+          {/*
+            A dispute hold (venue ruling 82) says why in words, with no time or outcome. The held
+            line only when every send is held; with some only not ready yet, both lines.
+          */}
+          <p className="text-muted text-xs mt-1">{state.held === state.pending ? T.held : T.wait}</p>
+          {state.held > 0 && state.held < state.pending && (
+            <p className="text-muted text-xs mt-1">{T.someHeld}</p>
+          )}
         </div>
       </Card>
     );

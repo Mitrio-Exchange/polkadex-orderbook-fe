@@ -7,22 +7,27 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Current state
 
-- Latest sprint branch: `sprint-02-one-vocabulary` (done, reviewed, awaiting merge)
-- Based on: `sprint-01-journey-defects`
-- Next: sprint 3, `sprint-03-indexer-client`
-- Waiting on others: PR #33 merge (Ajeesh), Q3 testnet indexer (Ajeesh), Q4
-  datafeed (Ajeesh), K1 and W1 decisions (Ajeesh), Q7, Q8, V3 and V8 (venue
-  team). IDs are those in `HANDOVER.md` section 7 and `ROADMAP.md`
+- Latest sprint branch: `sprint-10-adopt-venue-pr33` (done, reviewed, awaiting merge)
+- Based on: `sprint-02-one-vocabulary`, rebased on `main` at `31f96ac`, which
+  includes venue PR #33 (merged 2026-11-19)
+- Next: sprint 3, `sprint-03-indexer-client`, from `sprint-10-adopt-venue-pr33`
+- Order: sprint 10 jumped the queue, so the branches run 0, 1, 2, 10, 3, 4 and
+  on. Merge them into `main` in that order
+- Waiting on others: Q3 testnet indexer (Ajeesh), Q4 datafeed (Ajeesh), K1 and
+  W1 decisions (Ajeesh), Q7, Q8 (the outcomes test vector and `formats.md`
+  section 10), V3, V8, V9 (the pallet's start block), V10 (the exit words and
+  what a revoked send means for the user) (venue team). IDs
+  are those in `HANDOVER.md` section 7 and `ROADMAP.md`
 
 ## How sprints work
 
 1. One branch per sprint, `sprint-NN-<name>`. A new sprint starts from the
    latest branch named in "Current state", so merging them in order is clean.
    Once sprint N is merged into `main`, sprint N+1's pull request shows only its
-   own changes. When `main` moves for another reason (a venue PR, PR #33),
-   rebase the open sprint branches on it. A sprint that jumps the queue (10)
-   starts from `main` and the others rebase on it. Until PR #33 merges, avoid
-   changing how the app imports `src/venue/` so that rebase stays mechanical.
+   own changes. When `main` moves for another reason (a venue PR), rebase the
+   open sprint branches on it. A sprint that jumps the queue (10 did, after
+   PR #33 merged) starts from the latest branch rebased on `main`, and the
+   sprints after it start from it.
    The review's branch names (`fix/...`, `feat/...`) are superseded by these.
 2. A sprint is done when `tsc` is clean, every test passes with `.env.example`
    sourced, `yarn guards` and `yarn build` pass, an independent review has been
@@ -47,22 +52,22 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 | 8 | `sprint-08-send-to-wallet` | A6 without lost-reply resolution | 06 | 3 d | V8 to close FC-06 | todo |
 | 9 | `sprint-09-funds-one-balance` | A7 without USD | 08 | 2 d | none | todo |
 | M1 | | **Milestone: the beginner journey is usable end to end, about 14 actions. First internal walkthrough on the reset testnet** | | | | |
-| 10 | `sprint-10-adopt-venue-pr33` | R1 (jumps the queue when PR #33 merges) | 09, 16 | 1 to 2 d | PR #33 | blocked |
+| 10 | `sprint-10-adopt-venue-pr33` | R1 (jumped the queue: runs after 2, before 3) | 09, 16 | 1 to 2 d | PR #33 (merged 2026-11-19) | done, reviewed, awaiting merge |
 | 11 | `sprint-11-indexer-transfers` | B2 | 09 | 2 d | Q3, venue handlers in the testnet indexer | todo |
 | 12 | `sprint-12-demo-mode` | A9 demo half | 14 | 3 d | none | todo |
 | 13 | `sprint-13-remove-legacy` | D3, D2 | 03, 15 | 2 d | none | todo |
 | 14 | `sprint-14-advanced-form` | C1 | 12 | 2 d | none | todo |
 | 15 | `sprint-15-advanced-controls` | C2 | 12 | 3 d | none | todo |
-| 16 | `sprint-16-indexer-trades` | B4 | 09 | 3 d | PR #33, Q8 vector, Q3 | blocked |
+| 16 | `sprint-16-indexer-trades` | B4 | 09 | 3 d | Q8 (vector and `formats.md` section 10), Q3; PR #33 done | blocked |
 | 17 | `sprint-17-home-markets` | A8, markets sort and movers | 11 | 3 d | 24-hour figures need B4 or Q4 | todo |
 | 18 | `sprint-18-advanced-speed` | C3 | 12 | 3 d | none | todo |
-| 19 | `sprint-19-exit-screen` | D4 | 16 | 3 d | PR #33, halted testnet drill | blocked |
+| 19 | `sprint-19-exit-screen` | D4 | 16 | 3 d | halted testnet drill; PR #33 done | blocked |
 | 20 | `sprint-20-help-usd-charts` | A9 help half, A7 USD, B5 | 14, 08, 10 | 3 d | Q4; B4 for ranges | todo |
 | Q | qualification | D5, live-wallet evidence per FC row, accessibility, `UX.md` section 8 test, performance budget | 15, section 4 | 4 to 6 sprints | Ajeesh's infra, testers | todo |
 
 Critical path for O1: sprint 3, then Q3 (a testnet indexer with the venue
-handlers), then sprint 11, then PR #33 and an indexer that checks
-`outcomes_root`, then sprint 16.
+handlers), then sprint 11, then Q8 (the outcomes test vector) and an indexer
+that checks `outcomes_root`, then sprint 16. PR #33 is merged.
 
 ---
 
@@ -83,7 +88,8 @@ Done:
   Ajeesh's maintained copy.
 
 Not done: nothing in code. The review did not see PR #33's diff; sprint 10
-checks every statement about it.
+checked every statement about it against the merged diff (see sprint 10 and
+the note at the top of the review).
 
 ---
 
@@ -367,3 +373,149 @@ Self-review:
    menu (Funds is in the bar). The inline-copy guard misses strings inside
    ternaries and prose lines with quotes, so 51 is a floor, not a count.
 
+
+---
+
+## Sprint 10: adopt venue PR #33
+
+Branch `sprint-10-adopt-venue-pr33`, from `sprint-02-one-vocabulary` rebased on
+`main` at `31f96ac`, which merged venue PR #33 (`venue/api-d36488f`, commits
+`6359ad2` to `083fd83`) on 2026-11-19. Story R1. It jumped the queue: the order
+is now 0, 1, 2, 10, 3, 4 and on, and the branches merge in that order.
+`src/venue/` and `.env` untouched.
+
+Done:
+
+- Disputed holds in plain words. Since ruling 82 the venue service writes
+  "DISPUTED: the slow lane waits for a dispute on an earlier snapshot" for a
+  held slow-lane claim, and History printed every status as it came ("READY:
+  fast lane, paid at once", "WAITING: slow lane opens at block 1300 (now
+  1100)", "CONFIRMED"). `lib/wallet/transferStatus.ts` (import-free) reads the
+  word before the reason into a kind per direction; `copy/transferStatus.ts`
+  words each kind; History's deposits and withdrawals, on screen and in the
+  CSV, show only those words. A dispute hold reads `COLLECT.held` (reworded
+  in review, below). No time is said. An
+  unknown or missing status reads "We do not know where this stands yet.",
+  never the value (it was the raw text, or "-").
+- The collect panel (`ReadyToClaim`) says `COLLECT.held` in place of its usual
+  line when a not-ready send is held (`claimState` settling now counts `held`;
+  `isHeld` in `lib/wallet/claims.ts`). Tests pin that a held send is settling
+  and never claimable, gets no Collect button beside a ready one, and that the
+  withdraws provider claims only the ready leaf of a snapshot with a held one.
+- Places searched for a status shown to the user: History (both lists and the
+  CSV), the collect panel, Transfer progress (`TRANSFER_PROGRESS` shows no
+  withdrawal status), notifications (none carries a status), the withdraws
+  provider's toasts (from `COLLECT`). Only History printed one.
+- The exit gate in the service layer, for sprint 19: the service's
+  `ChainReader.exitRecord` calls the venue layer's `exitRecord` on the shared
+  connection; `venueService().exitStatus()` returns `{ state: "open",
+  snapshotId }` or `{ state: "closed", reason, refusal, refusals, detail,
+  opensAt, now }` (`venue/exitStatus.ts`). `reason` is the plain sentence from
+  `copy/exitStatus.ts` (one per `EXIT_REFUSALS` name, an unknown name said as
+  not known); `detail` is the venue's own sentence (`exitRefusalText`) for
+  Advanced. Tested against a mocked chain per the venue README's mock notes
+  (halted, haltedSince, openDisputes, exitDelay at the finalised head), each
+  refusal, the open twin and a failed read. No `src/venue` change was needed.
+- Docs: `INDEXER.md` section 1 has the file (`snapshots/<id>/outcomes.scale`),
+  format reference (`formats.md` section 10, `OutcomeRecord`), the root
+  (`outcomes_root`, last in the 198-byte summary), the rule, and the test
+  window's place (venue repository `docs/outcomes-vectors.json`; ask to copy
+  it into `src/venue/fixtures`); `VenueSnapshot` gained `outcomesRoot`;
+  `VenueTrade` and `VenueOrder` are marked unconfirmed until section 10 is
+  read. `ARCHITECTURE.md` 3.2, `ROADMAP.md` (V1 done, Q8 partly answered, PR
+  #33 rows), `HANDOVER.md` sections 2, 4, 5 and 7 (PR #33 row removed; V9
+  genesis answered), `RELEASE-BACKLOG.md` (R1, B4, D4), the matching-engine
+  whitepaper (ruling 84's fee split) and a dated note at the top of the
+  2026-11-18 review listing its corrections.
+- Searched outside `src/venue` for what PR #33 changes: no switch over the
+  venue's `ClaimState` (only `disputeThrough` is imported); `Snapshots` is read
+  only through the runtime's metadata, by name, so the longer summary changed
+  no reader; no read of the fee account or treasury share (the venue's
+  `removedReads.test.ts` scans all of `src`); nothing refused an account that
+  is another's trading key (ruling 83); the old genesis `0xd05df810...` is in
+  no tracked file. It is still in the local, read-only, git-ignored `.env`.
+
+Verified against the diff (what the docs said about PR #33): `outcomes_root`,
+the 198-byte summary, `exitGate`, the disputed hold and the 17 November genesis
+are all in it. Corrections: it names the outcomes format but does not carry
+`formats.md` section 10 or the test window (B4 and the review said "file
+format"); `.env.example:327` was the 28 October genesis, as the review feared;
+it does not give the pallet's start block (V9); it wired the dispute hold into
+the venue service itself (V11). It also removed the fee account (ruling 84) and
+changed registration (ruling 83), which no doc foresaw and nothing here used.
+
+Results before review: `tsc` clean; 212 test files, 3622 tests pass with
+`.env.example` sourced; `yarn guards` passes all ten (inline-copy warns 62,
+unchanged); `vite build` succeeds.
+
+Review fixes (independent review of sprint 10, "ship after fixes"):
+
+1. `ExitNotOpen` is a missing, disputed or revoked base as well as a recovery
+   record. `exitStatusOf(gate, record)` now takes the `ExitRecord`; only a
+   governance (recovery) base says to collect in History
+   (`EXIT_STATUS.recovered`); otherwise "You cannot take your coins out this
+   way right now."
+2. Only the first refusal was worded, so `[ExitTooSoon, DisputePending]` read
+   "after a set wait" with `opensAt` null. While the venue is halted and
+   `opensAt` is null, the bar no wait clears (`ExitNotOpen`, `DisputePending`)
+   is worded; `worded` names it, and `refusal` stays the chain's first for
+   details. Tests for `[ExitTooSoon, DisputePending]`, `[ExitTooSoon,
+   ExitNotOpen]` and `[DisputeWindowOpen, DisputePending]`, with twins.
+3. History's held test counts the sentence (row and panel: two) and asserts
+   the waiting and mixed lines are absent, so the shared sentence no longer
+   lets a wrong panel pass.
+4. A revoked send: "A safety check stopped this send. You cannot collect it
+   for now. This page will say what happens next." No outcome promised; V10
+   asks the venue team what a revoked send means for the user.
+5. `exitStatus()` no longer rejects with the chain's sentence: a failed read,
+   or a runtime from before ruling 82 (config error naming `VENUE_PALLET`), is
+   `{ state: "unavailable", reason: EXIT_STATUS.unreadable, kind }`. Tests:
+   network, config, unknown; and the reader with the pallet present but no
+   `ExitDelay` or `HaltedSince`.
+6. The collect panel uses the held line only when every not-ready send is
+   held; with some held and some only waiting it shows the usual line and
+   `COLLECT.someHeld` ("Some of them are in a safety check."). The withdrawal
+   table is typed `Record<StatusWord, ...>` from the service's
+   `TransactionStatus`, so a new status word fails the build (checked with a
+   probe file), and a test drives every `laneStatus` branch to a known kind.
+7. Answered question 4: "wait until it ends" read as a promise. Held: "A
+   safety check is under way. You cannot collect these coins for now. This
+   page will say what happens next." Exit (`DisputePending`): "A safety check
+   is under way. You cannot take your coins out until it ends." Tests assert
+   no outcome words.
+
+Results after the review fixes: `tsc` clean; 212 test files, 3647 tests pass with
+`.env.example` sourced; `yarn guards` passes all ten (inline-copy warns 62);
+`vite build` succeeds.
+
+Not done, with reasons:
+
+- No screen reads `exitStatus()`; that is sprint 19. Its words are a draft
+  for the venue team to confirm (V10). Turning `opensAt` (a block) into a time
+  is the screen's job.
+- The outcomes test window and `formats.md` section 10 are not in this
+  repository (Q8), so `VenueTrade` and `VenueOrder` stay unconfirmed.
+- The pallet's start block on the reset testnet (V9) is not in PR #33.
+- The local `.env` still carries the old genesis; it is read-only and
+  git-ignored. Copy `VENUE_GENESIS_HASH` from `.env.example` before running
+  against the reset testnet.
+- History's tab labels, column heads and empty texts stay typed (sprint 7).
+- The maintained UX learnings file is not on this machine, so the local copy
+  was not diffed. Ask Ajeesh for the current file.
+
+Self-review:
+
+1. Which assumption did I make fastest? That every "DISPUTED" is a hold. Two
+   are disputes on the send's own snapshot (a signer's, and a public one with
+   no fast-lane room), which can end in a revocation, not only a wait. The
+   first wording ("Your coins wait until it ends") hid that; the review's
+   wording promises no outcome. Second: that `ExitNotOpen` always meant a
+   recovery record; the review caught that it does not (fix 1). The
+   recovered sentence still assumes the gateway lists the recovery
+   snapshot's sends; V10 should confirm.
+2. Did I do what the learnings warn against? The CSV now carries the plain
+   sentence, not the raw status, so a support reader loses the lane and block.
+   Chosen deliberately (never show a raw status); the venue's reason is not
+   kept anywhere the user can reach.
+3. What did I delete or skip? Nothing deleted. `ReadyToClaim` has no test of
+   its own; it is covered through `History.test.tsx`.

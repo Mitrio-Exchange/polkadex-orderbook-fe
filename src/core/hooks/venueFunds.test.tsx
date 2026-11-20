@@ -375,6 +375,28 @@ describe("claims", () => {
     expect(sent).toEqual(["claim-0", "claim-3"]);
     expect(toast.onHandleError).not.toHaveBeenCalled();
   });
+
+  it("never claims a send a dispute holds (venue ruling 82, sprint 10)", async () => {
+    account.withdrawals.mockResolvedValue([
+      { snapshot_id: 6, index: 0, status: "DISPUTED: the slow lane waits for a dispute on an earlier snapshot" },
+      { snapshot_id: 6, index: 1, status: "READY: slow lane" },
+    ]);
+    let claim: (a: { selectedWallet: unknown; sid: number }) => Promise<void> = async () => undefined;
+    const Probe = () => {
+      claim = useWithdrawsProvider().onFetchClaimWithdraw as never;
+      return null;
+    };
+    render(
+      <QueryClientProvider client={client}>
+        <WithdrawsProvider>
+          <Probe />
+        </WithdrawsProvider>
+      </QueryClientProvider>
+    );
+    await act(() => claim({ selectedWallet: funding, sid: 6 }));
+    // Only the ready leaf: the held one is left for the verifiers once the dispute ends.
+    expect(account.claim.mock.calls.map(([leaf]) => leaf)).toEqual([{ snapshotId: 6, index: 1 }]);
+  });
 });
 
 it("does not announce a deposit as ready when the finalized event is missing", async () => {

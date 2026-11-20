@@ -1,5 +1,30 @@
 # Polkadex Orderbook front end: independent review
 
+> **Note, 2026-11-19 (sprint 10).** Venue PR #33 merged into `main` (`31f96ac`)
+> and its diff was checked against what this review says about it (section 0
+> item 9, section 7). The review is left as written; these are the corrections:
+>
+> 1. `outcomes_root`, the 198-byte summary, `exitGate` and the 17 November
+>    genesis are all in PR #33 as described.
+> 2. Section 2.1: the genesis at `.env.example:327` was indeed the old one
+>    (28 October, venue 738a2c5); PR #33 replaced it with
+>    `0xf6e25502c425ac7995b8910fbc038813faa8d68277567cde98c61cc94ce02bf7`.
+> 3. B4 and section 2.1 say PR #33 brings the file format. It brings the name
+>    (`snapshots/<id>/outcomes.scale`), the root (`outcomes_root`) and a pointer
+>    to the format (`SCALE(Vec<OutcomeRecord>)`, the venue's `formats.md`
+>    section 10). The format's definition and the test window
+>    (`docs/outcomes-vectors.json`) stay in the venue repository: Q8 is still
+>    half open.
+> 4. R1's "198-byte summary decoding wherever the app reads `Snapshots`" needed
+>    no change: outside `src/venue` the app reads `Snapshots` only through the
+>    runtime's metadata, by field name.
+> 5. Ask 4 (section 5): PR #33 answers the genesis and keeps the pallet name;
+>    the pallet's start block is not in it. Ask 6: PR #33 wired the dispute
+>    hold into the venue service itself.
+> 6. Not foreseen here: PR #33 also removed the fee account and treasury share
+>    (ruling 84) and lets an account that is another's trading key register
+>    (ruling 83). Nothing in the app read the first or refused the second.
+
 Reviewed: `/home/claude/pob`, `main` at `3af42c4`, on 2026-11-18. Nothing in the repo was edited (a `vite build` rewrote the git-ignored `dist/` only).
 
 ## 0. Verdict in ten lines
