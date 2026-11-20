@@ -1,3 +1,4 @@
+import { TOUR } from "@/copy/tour";
 import {
   NO_PREFERENCES,
   TOUR_COPY,
@@ -120,6 +121,25 @@ describe("progress counts what is DONE, not where you are", () => {
 });
 
 describe("copy", () => {
+  it("passes the plain-language checks and says only true things (review C12)", async () => {
+    const { copyProblems } = await import("@/copy/check");
+    const { TOUR } = await import("@/copy/tour");
+    const texts = [
+      ...TOUR_STEPS.flatMap((step) => Object.values(TOUR_COPY[step])),
+      tourCopy("connect", true).body,
+      tourCopy("connect", false).body,
+    ];
+    for (const text of texts) {
+      expect(copyProblems(text)).toEqual([]);
+      expect(text.toLowerCase()).not.toContain("trading account");
+      // Funds still shows what is in your wallet apart from what is ready to trade.
+      expect(text.toLowerCase()).not.toContain("no second account");
+    }
+    // The sentences come from the copy deck, not from this module.
+    expect(TOUR_COPY.fund.body).toBe(TOUR.fundBody);
+    expect(TOUR_COPY.trade.body).toBe(TOUR.tradeBody);
+  });
+
   it("covers every step", () => {
     for (const step of TOUR_STEPS) {
       expect(TOUR_COPY[step].title).toBeTruthy();
@@ -148,12 +168,12 @@ describe("copy", () => {
     // True after the proxy exists - so it belongs on the trade step, and must
     // not appear on connect, which is the one step that DOES ask for a
     // signature.
-    expect(TOUR_COPY.trade.body).toContain("no wallet pop-up");
+    expect(TOUR_COPY.trade.body).toContain(TOUR.noPopUp);
     // The settlement pallet registers an account and adds its trading key in two calls: one
     // transaction where the runtime batches calls, two the first time where it does not.
-    expect(tourCopy("connect", false).body).toContain("twice the first time");
+    expect(tourCopy("connect", false).body).toContain(TOUR.twice);
     expect(tourCopy("connect", false).body).not.toMatch(/one transaction/i);
-    expect(tourCopy("connect", true).body).toContain("once, in one transaction that registers you and adds the account");
+    expect(tourCopy("connect", true).body).toContain(TOUR.once);
     expect(tourCopy("connect", true).body).not.toMatch(/twice/i);
     // The default is the runtime without a batch call, and the other steps do not depend on it.
     expect(TOUR_COPY.connect).toEqual(tourCopy("connect", false));
