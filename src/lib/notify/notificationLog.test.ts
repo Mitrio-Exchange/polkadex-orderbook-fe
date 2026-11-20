@@ -104,6 +104,14 @@ describe("normaliseLog", () => {
     expect(normaliseLog([raw({ href: "" })])[0].href).toBeUndefined();
     expect(normaliseLog([raw({ href: "/markets" })])[0].href).toBe("/markets");
   });
+
+  it("makes a link stored by an older version current, or drops it", () => {
+    // Review of sprint 1: the panel links the stored href, and browsers keep
+    // the dead ones the producers used to write.
+    expect(normaliseLog([raw({ href: "/transfer/PDEX" })])[0].href).toBe("/wallet/transfer");
+    expect(normaliseLog([raw({ href: "/history?tab=openOrders" })])[0].href).toBe("/wallet/activity?tab=open");
+    expect(normaliseLog([raw({ href: "/rewards" })])[0].href).toBeUndefined();
+  });
 });
 
 describe("dedupeLog collapses the two-channel duplicate", () => {

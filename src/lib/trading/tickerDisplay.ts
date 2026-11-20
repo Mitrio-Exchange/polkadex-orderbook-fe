@@ -17,10 +17,9 @@
  * panel, and the same rule as rule 3 for lists: NEVER RENDER AN UNKNOWN AS A
  * VALUE. Zero is a measurement. Absent is not.
  *
- * WHAT IS DELIBERATELY NOT DONE HERE
- * `num()` is left alone. It has call sites where a missing figure genuinely is
- * zero, and quietly changing all of them from a global helper is how one fix
- * becomes six regressions. The tickers opt in.
+ * `num()` in lib/format.ts now uses the same rule (review 2026-11-18, 3.4 U1):
+ * it was left alone here at first, and kept rendering missing figures as "0" in
+ * History, the Pro book and open orders until that review.
  *
  * Import-free, so the distinction is testable without a chart or a provider.
  */
@@ -102,4 +101,17 @@ export const hasTickerData = (market: {
     !isAbsent(market.volume) ||
     !isAbsent(market.price_change_percent_num)
   );
+};
+
+/**
+ * The colour class for one recent trade, from its `price_change`.
+ *
+ * The Pro panel used `(t.price_change ?? 0) < 0 ? down : up`, so a trade with
+ * no `price_change` was painted green, a rise nobody measured (review
+ * 2026-11-18, 3.4 U3). The same bug the ticker had, fixed the same way: an
+ * unknown or flat change takes the neutral text colour.
+ */
+export const tradeToneClass = (priceChange: number | string | null | undefined): string => {
+  const { tone } = tickerChange(priceChange);
+  return tone === "up" ? "text-up" : tone === "down" ? "text-down" : "text-text";
 };

@@ -57,7 +57,6 @@ export const NAV_ITEMS: NavItem[] = [
   { to: `/trading/${defaultConfig.landingPageMarket}`, label: "Trade" },
   { to: WALLET.root, label: "Wallet" },
   { to: WALLET.activity, label: "Activity" },
-  { to: "/rewards", label: "Rewards", mobileOnly: true },
   { to: "/swap", label: BUY_COINS.title, mobileOnly: true },
   /*
     DELIBERATELY NOT mobileOnly, and I had it wrong first.

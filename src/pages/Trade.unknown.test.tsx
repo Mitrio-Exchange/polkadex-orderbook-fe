@@ -8,6 +8,7 @@ vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: (
 }) }));
 vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => null }));
 import { marketUnavailableMessage } from "@/lib/trading/marketState";
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
 
 /*
  * A link to a market that does not exist. Before 2026-10-02 the lookup fell
@@ -70,8 +71,12 @@ describe("Trade on a market that does not exist", () => {
     expect(screen.getByRole("alert").textContent).toBe(marketUnavailableMessage("ETHUSDT"));
     expect(screen.getByRole("link", { name: /browse markets/i })).toHaveAttribute("href", "/markets");
     expect(screen.queryByRole("button", { name: /^buy/i })).toBeNull();
-    // And it is not quietly showing the first market instead.
-    expect(screen.queryByText("PDEX/USDT")).toBeNull();
+    // And it is not quietly showing the first market instead. The switcher
+    // lists PDEX/USDT as a market to move to (review 3.1 C4), but the one
+    // selected is the id that was asked for, and nothing else names PDEX.
+    expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("ETHUSDT");
+    expect(screen.getByRole("option", { name: "PDEX/USDT" })).not.toHaveProperty("selected", true);
+    expect(screen.queryByText("PDEX/USDT", { ignore: "script, style, option" })).toBeNull();
   });
 
   it("does not claim 'not found' while the list is still loading", () => {

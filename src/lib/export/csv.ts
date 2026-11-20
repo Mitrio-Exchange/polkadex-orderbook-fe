@@ -31,6 +31,8 @@
  * Import-free.
  */
 
+import { BRAND } from "@/config/brand";
+
 /** Characters a spreadsheet treats as the start of a formula. */
 const FORMULA_LEAD = ["=", "+", "-", "@", "\t", "\r"];
 
@@ -76,15 +78,28 @@ export const toCsv = (
  * ISO date first so a folder of these orders itself, and no colons, because
  * Windows refuses them in filenames and the failure is a silent non-download.
  */
+/** Lower case, runs of anything else as one hyphen, no hyphen at either end. */
+export const fileSlug = (text: string): string =>
+  text.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/**
+ * The product part of every export's name, from the brand config.
+ *
+ * It was a retired brand name typed as a literal, which the brand guard missed
+ * because it matched case-sensitively (review 2026-11-18, story A1). From
+ * `BRAND.wordmark`, so the next rename renames the files too.
+ */
+export const CSV_PREFIX = fileSlug(BRAND.wordmark) || fileSlug(BRAND.shortName) || "export";
+
 export const csvFilename = (what: string, now: Date = new Date()): string => {
-  const safe = what.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const safe = fileSlug(what);
   // Colons out, because Windows refuses them in filenames and the failure is a
   // silent non-download. Replaced with hyphens rather than removed, so the time
   // stays readable and matches the hyphens already in the date - my first
   // version stripped only the colons and produced "2026-09-15T164531", which is
   // two formats in one string.
   const stamp = now.toISOString().slice(0, 19).replace(/:/g, "-");
-  return `mitrio-${safe || "export"}-${stamp}Z.csv`;
+  return `${CSV_PREFIX}-${safe || "export"}-${stamp}Z.csv`;
 };
 
 /**

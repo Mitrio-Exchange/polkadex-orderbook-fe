@@ -8,10 +8,12 @@ import { getAddressFromMnemonic } from "@orderbook/core/helpers";
 import { estimateDeviceSetup, refreshDeviceSetupFacts, useDeviceSetup } from "@orderbook/core/hooks/useDeviceSetup";
 import type { DeviceApproval, DeviceSetupFacts } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { CONNECT_WALLET as C } from "@/copy/connectWallet";
+import { afterConnectPath } from "@/lib/connect/afterConnect";
 import { DeviceSetup } from "./DeviceSetup";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { defaultConfig } from "@orderbook/core/config";
 import {
   RiWallet3Line,
@@ -78,6 +80,7 @@ function SetupStep({ main, proxy, onBack, onConfirm }: {
 
 function ConnectFlow({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [step, setStep] = useState<Step>("extensions");
   const [mnemonic, setMnemonic] = useState("");
   const [seedInput, setSeedInput] = useState("");
@@ -128,11 +131,12 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
   const finish = () => {
     onClose();
-    // The CONFIGURED landing pair, like the nav and the "/" redirect. A
-    // hard-coded pair that the network does not list used to be hidden by the
-    // market lookup's first-market fallback; since that fallback was removed
-    // (2026-10-02), it would end onboarding on a "not found" screen.
-    navigate(`/trading/${defaultConfig.landingPageMarket}`);
+    // Someone who connected from a page stays on it, with the amount they
+    // typed (review 2026-11-18, 3.1 C5). Only from a bare redirect path, the
+    // CONFIGURED landing pair, like the nav and the "/" redirect - never a
+    // hard-coded one. See lib/connect/afterConnect.ts.
+    const next = afterConnectPath(location.pathname, defaultConfig.landingPageMarket);
+    if (next) navigate(next);
   };
 
   // Creating the candidate is local. Only the review's confirm button can ask the wallet.
@@ -361,7 +365,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             Deposit later
           </Button>
           <Button full onClick={finish}>
-            Start trading
+            {C.startTrading}
           </Button>
         </div>
       </div>
@@ -384,9 +388,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
       <Button full onClick={importSeed} disabled={busy}>
         {busy ? "Importing…" : "Import account"}
       </Button>
-      <p className="text-xs text-muted text-center">
-        File and Google Drive import are also supported via the account menu after connecting.
-      </p>
+      <p className="text-xs text-muted text-center">{C.backupFile}</p>
     </div>
   );
 }

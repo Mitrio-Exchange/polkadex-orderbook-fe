@@ -1,7 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
+import { ORDER_STATUS } from "@/copy/orderStatus";
+import { TRADE } from "@/lib/routes/wallet";
 
 import { Trade } from "./Trade";
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
@@ -38,11 +41,27 @@ const ORDER = {
   status: "OPEN",
 };
 
+const OTHER = { ...MARKET, id: "local:1-local:7", name: "Other/VQ", baseAsset: { id: "local:1", ticker: "Other" } };
+const data = vi.hoisted(() => ({
+  markets: [] as unknown[],
+  marketsError: false,
+  trades: [] as unknown[],
+  orders: [] as unknown[],
+}));
+const reset = () => {
+  data.markets = [MARKET, OTHER];
+  data.marketsError = false;
+  data.trades = [];
+  data.orders = [ORDER];
+};
+reset();
+beforeEach(reset);
+
 vi.mock("@orderbook/core/hooks", () => ({
-  useMarkets: () => ({ list: [MARKET], loading: false }),
+  useMarkets: () => ({ list: data.markets, loading: false, isError: data.marketsError }),
   useOrderbook: () => ({ asks: ASKS, bids: [[0.4, 0.003]] }),
-  useRecentTrades: () => ({ list: [] }),
-  useOpenOrders: () => ({ openOrders: [ORDER], isLoading: false, isError: false }),
+  useRecentTrades: () => ({ list: data.trades }),
+  useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: false }),
   useCreateOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useBookLevels: () => null,
@@ -64,11 +83,14 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({
   useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }),
 }));
 
+function Where() {
+  return <output data-testid="where">{useLocation().pathname}</output>;
+}
 const renderPro = async () => {
   render(
     <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
       <Routes>
-        <Route path="/trading/:id" element={<Trade />} />
+        <Route path="/trading/:id" element={<><Trade /><Where /></>} />
       </Routes>
     </MemoryRouter>
   );
@@ -90,5 +112,51 @@ describe("the Pro terminal", () => {
     const row = screen.getByText("0.002").closest("div")!;
     expect(within(row).getByText("0.5")).toBeInTheDocument();
     expect(within(row).getByText("Buy")).toBeInTheDocument();
+  });
+
+  it("shows a missing order status as not known, never OPEN", async () => {
+    data.orders = [{ ...ORDER, status: undefined }];
+    await renderPro();
+    const row = screen.getByText("0.002").closest("div")!;
+    expect(within(row).getByText(ORDER_STATUS.unknown)).toBeInTheDocument();
+    expect(within(row).queryByText("OPEN")).toBeNull();
+  });
+
+  it("shows the status the gateway sent", async () => {
+    // Positive twin of the test above: the same query finds OPEN when it was sent.
+    await renderPro();
+    const row = screen.getByText("0.002").closest("div")!;
+    expect(within(row).getByText("OPEN")).toBeInTheDocument();
+  });
+
+  it("paints a recent trade with no price change neutral, and a rise green", async () => {
+    data.trades = [{ price: 7.25, qty: 1 }, { price: 8.5, qty: 1, price_change: 0.1 }];
+    await renderPro();
+    expect(screen.getByText("7.25")).toHaveClass("text-text");
+    expect(screen.getByText("7.25")).not.toHaveClass("text-up");
+    expect(screen.getByText("8.5")).toHaveClass("text-up");
+  });
+});
+
+describe("the market switcher", () => {
+  it("lists the venue's markets and opens the chosen one", async () => {
+    await renderPro();
+    const select = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([MARKET.name, OTHER.name]);
+    await userEvent.selectOptions(select, OTHER.id);
+    expect(screen.getByTestId("where")).toHaveTextContent(TRADE.trading(OTHER.id));
+  });
+
+  it("keeps the current market and says so when the list fails", async () => {
+    data.markets = [];
+    data.marketsError = true;
+    render(
+      <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+        <Routes><Route path="/trading/:id" element={<Trade />} /></Routes>
+      </MemoryRouter>
+    );
+    const select = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
+    expect(within(select).getAllByRole("option")).toHaveLength(1);
+    expect(screen.getByText(MARKET_SWITCH.failed)).toBeInTheDocument();
   });
 });

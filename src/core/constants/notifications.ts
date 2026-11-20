@@ -6,12 +6,24 @@ import {
 } from "@orderbook/core/utils/orderbookService";
 import { NotificationPayload } from "@orderbook/core/providers/public/settings";
 import { describeFill, fillTitle } from "@orderbook/core/helpers/fillReport";
+import { transferLink } from "@/lib/routes/wallet";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 
 /*
  * Fill notices report `filledQuantity`, never `quantity` (the size the order was
  * PLACED at). Both used `quantity`, so a partial fill with a cancelled remainder
  * was announced as a complete one. Ported from OFE 2026-10-02; see
  * helpers/fillReport.ts.
+ *
+ * Every href comes from the route modules (lib/routes). Literal paths here had
+ * gone dead: `/transfer/PDEX` matched no route and `?tab=openOrders` named no
+ * History tab (review 2026-11-18, 3.1 C2 and C3). notifications.test.ts checks
+ * each href with `isAppPath` (lib/routes/appPaths.ts), the route list App.tsx's
+ * route modules define, and that every History link names a tab.
+ *
+ * claimTransfer, customTransfer, removeTradingAccount and claimReward were
+ * deleted in sprint 1: nothing emitted them. Links already stored by older
+ * versions are mapped on read (lib/routes/notificationHref.ts).
  */
 export const NOTIFICATIONS = {
   placeOrder: (
@@ -29,7 +41,7 @@ export const NOTIFICATIONS = {
       message: `${type} ${side} Order Placed 🎉`,
       description: `Placed exchange ${type.toLowerCase()} ${side.toLowerCase()} order for ${quantity} ${baseTicker} by using ${quoteTicker}.`,
       type: "Success",
-      href: "/history?tab=openOrders",
+      href: historyLink(HISTORY_TAB.open),
     };
   },
   cancelOrder: (order: Order): NotificationPayload => {
@@ -41,7 +53,7 @@ export const NOTIFICATIONS = {
       message: `${type} ${side} Order Cancelled`,
       description: `Cancelled exchange ${type.toLowerCase()} ${side.toLowerCase()} order for ${order.quantity} ${order.market.baseAsset.ticker}.`,
       type: "Information",
-      href: "/history?tab=orderHistory",
+      href: historyLink(HISTORY_TAB.orders),
     };
   },
   partialFilledOrder: (order: Order): NotificationPayload => {
@@ -58,7 +70,7 @@ export const NOTIFICATIONS = {
         closed: false,
       }),
       type: "Information",
-      href: "/history?tab=openOrders",
+      href: historyLink(HISTORY_TAB.open),
     };
   },
   filledOrder: (order: Order): NotificationPayload => {
@@ -76,7 +88,7 @@ export const NOTIFICATIONS = {
         closed: true,
       }),
       type: "Information",
-      href: "/history?tab=orderHistory",
+      href: historyLink(HISTORY_TAB.orders),
     };
   },
   transferToTradingAccount: (tx: Transaction): NotificationPayload => {
@@ -85,16 +97,7 @@ export const NOTIFICATIONS = {
       message: `${tx.amount} ${tx.asset.ticker} Transfer 🎉`,
       description: `Your transfer of ${tx.amount} ${tx.asset.ticker} from your funding account to your trading account has been successfully processed.`,
       type: "Success",
-      href: "/history",
-    };
-  },
-  claimTransfer: (tx: Transaction): NotificationPayload => {
-    return {
-      category: "General",
-      message: `Transfer ready to claim 🎉`,
-      description: `Your transfer of ${tx.amount} ${tx.asset.ticker} from your trading account to your funding account is ready to claim.`,
-      type: "Success",
-      href: "/wallet/transfer",
+      href: historyLink(HISTORY_TAB.deposits),
     };
   },
   transferToFundingAccount: (tx: Transaction): NotificationPayload => {
@@ -103,19 +106,7 @@ export const NOTIFICATIONS = {
       message: `${tx.amount} ${tx.asset.ticker} Transfer 🎉`,
       description: `Your transfer of ${tx.amount} ${tx.asset.ticker} from your trading account to your funding account has been successfully processed.`,
       type: "Success",
-      href: "/history",
-    };
-  },
-  customTransfer: (tx: {
-    amount: string;
-    asset: string;
-  }): NotificationPayload => {
-    return {
-      category: "General",
-      message: `${tx.amount} ${tx.asset} Transfer 🎉`,
-      description: `Your transfer of ${tx.amount} ${tx.asset} from your funding account to another funding account has been successfully processed.`,
-      type: "Success",
-      href: "/history",
+      href: historyLink(HISTORY_TAB.withdrawals),
     };
   },
   newTradingAccount: (): NotificationPayload => {
@@ -124,25 +115,7 @@ export const NOTIFICATIONS = {
       message: `New Trading Account Created 🎉`,
       description: `Your new trading account have been successfully created. Transfer funds from your funding account to your trading account to start trading.`,
       type: "Success",
-      href: "/transfer/PDEX",
-    };
-  },
-  removeTradingAccount: (): NotificationPayload => {
-    return {
-      category: "General",
-      message: `Trading account removed`,
-      description: `Your trading account have been successfully removed from the blockchain. Don't worry your funds are safe. You can create another trading account to start trading with them.`,
-      type: "Success",
-      href: "/transfer/PDEX",
-    };
-  },
-  claimReward: ({ reward }: { reward: string }): NotificationPayload => {
-    return {
-      category: "General",
-      message: `Reward Claimed 🎉`,
-      description: `You have just claimed your reward of ${reward}. You can check your balance now.`,
-      type: "Success",
-      href: `/balances`,
+      href: transferLink("to-trading"),
     };
   },
 };

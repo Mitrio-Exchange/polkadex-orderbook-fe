@@ -30,7 +30,6 @@ const Swap = lazy(() => import("@/pages/Swap").then((m) => ({ default: m.Swap })
 import { Wallet } from "@/pages/Wallet";
 import { TradingAccounts } from "@/pages/TradingAccounts";
 import { History } from "@/pages/History";
-import { Rewards } from "@/pages/Rewards";
 import { Faucet } from "@/pages/Faucet";
 import { Maintenance } from "@/components/layout/Maintenance";
 import { maintenanceState, reachableDuringMaintenance } from "@/lib/maintenance";
@@ -138,7 +137,11 @@ export function App() {
         {Object.entries(LEGACY_ROUTES).map(([from, to]) => (
           <Route key={from} path={from} element={<LegacyRedirect to={to} />} />
         ))}
-        <Route path="/rewards" element={<Rewards />} />
+        {/*
+          No /rewards. It was a stub from the OFE days with no rewards behind it
+          (review 2026-11-18, story A1); the catch-all below sends an old link
+          to /markets.
+        */}
         {/*
           Registered unconditionally, even on a build with no faucet. The link
           gets shared in testing chats, and a 404 on a URL someone was told to

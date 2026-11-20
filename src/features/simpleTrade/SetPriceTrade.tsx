@@ -14,7 +14,8 @@ import type { AdvancedDraft, SimpleDraft } from "@/lib/trade/draft";
 import type { PriceDraft } from "@/lib/trade/priceDraft";
 import { priceMarketKey, pricedFundsProblem } from "@/lib/trade/pricedOrder";
 import { amountText } from "@/lib/trade/display";
-import { WALLET, depositLink } from "@/lib/routes/wallet";
+import { depositLink } from "@/lib/routes/wallet";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { PRICED_ORDER as T } from "@/copy/pricedOrder";
 import { PRICE_DRAFT as P } from "@/copy/priceDraft";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
@@ -147,7 +148,7 @@ function PricedResult({ stage, side, onDone, onEdit }: {
     </div>
     <DeviceTradeHelp issue={deviceProblem} fromNode showMessage={false} />
     {!("error" in result) && !uncertain && result.balanceTarget && <ResultBalances target={result.balanceTarget} />}
-    <Link className="text-accent-2 underline" to={`${WALLET.activity}?tab=orders${uncertain ? "&check=trade" : ""}`}>{T.orders}</Link>
+    <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders, { check: uncertain })}>{T.orders}</Link>
     <Button full onClick={onDone}>{S.done}</Button>
     {view.tone === "bad" && (!deviceProblem || canEditDeviceFailure(deviceProblem)) && <Button full variant="secondary" onClick={onEdit}>{T.edit}</Button>}
   </>;

@@ -48,7 +48,6 @@ Hard rules (a change that breaks one is wrong even if tests pass):
   src/core/utils/orderbookService/venue/.
 - Put logic in modules under src/lib/ with no React or I/O (new ones
   import-free) and test them there.
-- CI runs only some guards until sprint 1 lands; always run yarn guards.
 - No new recovery features until milestone M1 in SPRINTS.md; fix bugs only.
 - Do not edit .env; never paste its contents anywhere.
 

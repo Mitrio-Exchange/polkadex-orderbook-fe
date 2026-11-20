@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { NAV_ITEMS, desktopNav, mobileNav, visible, type NavItem } from "./nav";
-import { LEGACY_ROUTES } from "./wallet";
+import { LEGACY_ROUTES, TRADE } from "./wallet";
 import { BUY_COINS } from "@/copy/buyCoins";
 
 describe("navigation", () => {
@@ -37,6 +37,15 @@ describe("navigation", () => {
     for (const item of NAV_ITEMS) {
       expect(Object.keys(LEGACY_ROUTES)).not.toContain(item.to);
     }
+  });
+
+  it("offers no Rewards stub", () => {
+    // Review 2026-11-18, story A1: /rewards was an OFE stub with nothing behind
+    // it. The positive twin proves the probe reads destinations at all.
+    const to = NAV_ITEMS.map((i) => i.to);
+    expect(to).toContain(TRADE.markets);
+    expect(to).not.toContain("/rewards");
+    expect(NAV_ITEMS.map((i) => i.label)).not.toContain("Rewards");
   });
 
   it("has no duplicate destinations", () => {

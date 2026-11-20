@@ -6,6 +6,7 @@ import {
   isAbsent,
   tickerChange,
   tickerNumber,
+  tradeToneClass,
 } from "./tickerDisplay";
 
 describe("tickerNumber", () => {
@@ -98,5 +99,20 @@ describe("isAbsent", () => {
     expect(isAbsent(undefined)).toBe(true);
     expect(isAbsent(0)).toBe(false);
     expect(isAbsent("0")).toBe(false);
+  });
+});
+
+describe("tradeToneClass", () => {
+  it("paints a trade with no price change neutral, not green", () => {
+    expect(tradeToneClass(undefined)).toBe("text-text");
+    expect(tradeToneClass(null)).toBe("text-text");
+    expect(tradeToneClass("")).toBe("text-text");
+  });
+  it("still paints a measured rise and fall", () => {
+    expect(tradeToneClass(0.5)).toBe("text-up");
+    expect(tradeToneClass("-0.1")).toBe("text-down");
+  });
+  it("paints an unchanged price neutral, like the ticker", () => {
+    expect(tradeToneClass(0)).toBe("text-text");
   });
 });

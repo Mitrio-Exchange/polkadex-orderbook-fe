@@ -1,6 +1,9 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
+import { afterConnectPath } from "@/lib/connect/afterConnect";
+import { defaultConfig } from "@orderbook/core/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Trade } from "./Trade";
 import { Swap } from "./Swap";
@@ -346,5 +349,49 @@ describe("trade drafts across views", () => {
     await act(async () => finish());
     await toSimple(); await toPro(); expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue(success ? "" : "12.3");
     expect(state.place).toHaveBeenCalledTimes(1);
+  });
+});
+
+/*
+ * Review of sprint 1, item 9. The market switcher leaves the market, which
+ * resets drafts and held actions, so it is disabled while a trade step is open.
+ */
+describe("the market switcher during a trade step", () => {
+  it("is disabled while an Advanced order waits for unlock, and usable again after", async () => {
+    state.deferUnlock = true; open(); await toPro(); await enterPro();
+    const switcher = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
+    expect(switcher).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(switcher).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel unlock" }));
+    expect(switcher).toBeEnabled();
+  });
+});
+
+/*
+ * Review 2026-11-18, 3.1 C5, end to end on the Trade screen. ConnectWallet's
+ * finish() is `afterConnectPath` then navigate-if-not-null (its own tests drive
+ * that through the real done screen). Mounting ConnectWallet here as well would
+ * need its provider mocks, which disagree with this file's `@orderbook/core/hooks`
+ * mock, so the connect is the same two steps this file already uses for a first
+ * wallet and key, followed by the same decision ConnectWallet makes.
+ */
+function FinishConnect() {
+  const go = useNavigate(); const { pathname } = useLocation();
+  return <button onClick={() => { const next = afterConnectPath(pathname, defaultConfig.landingPageMarket); if (next) go(next); }}>Finish connect</button>;
+}
+function Where() { const { pathname, search } = useLocation(); return <output data-testid="where">{pathname + search}</output>; }
+
+describe("connecting from a market", () => {
+  it("keeps the typed amount and the market through a first connect", async () => {
+    state.main = ""; state.key = "";
+    const ui = () => <MemoryRouter initialEntries={[`/trading/${market.id}`]}>
+      <Routes><Route path="/trading/:id" element={<><Trade /><FinishConnect /><Where /></>} /></Routes></MemoryRouter>;
+    const view = render(ui());
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    state.main = "wallet-a"; state.key = "key-a"; view.rerender(ui());
+    await userEvent.click(screen.getByRole("button", { name: "Finish connect" }));
+    expect(screen.getByTestId("where")).toHaveTextContent(`/trading/${market.id}`);
+    expect(screen.getByRole("textbox")).toHaveValue("30");
   });
 });

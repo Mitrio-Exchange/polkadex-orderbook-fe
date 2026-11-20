@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { describeFill, fillAmounts, fillTitle, formatQty } from "./fillReport";
+import { FILL_REPORT } from "@/copy/fillReport";
 
 /*
  * Ground truth, from the 1 September report with a balance reconciliation
@@ -42,17 +43,26 @@ describe("fillAmounts", () => {
     expect(a.complete).toBe(true);
   });
 
-  it("survives missing, null and unparseable values", () => {
+  it("survives missing, null and unparseable values, and calls them unknown, not 0", () => {
+    // This asserted `filled` was 0, which is how "Filled 0 PDEX" reached a
+    // notice (review of sprint 1). Unknown is null.
     for (const o of [
       null,
       undefined,
       {},
       { quantity: null, filledQuantity: null },
       { quantity: "abc", filledQuantity: "xyz" },
+      { quantity: "3", filledQuantity: "12abc" },
     ]) {
       expect(() => fillAmounts(o)).not.toThrow();
-      expect(fillAmounts(o).filled).toBe(0);
+      expect(fillAmounts(o).filled).toBeNull();
+      expect(fillAmounts(o).complete).toBeNull();
     }
+  });
+
+  it("keeps a real zero fill as zero", () => {
+    // Positive twin of the null above.
+    expect(fillAmounts({ quantity: "3", filledQuantity: "0" })).toEqual({ filled: 0, ordered: 3, remainder: 3, complete: false });
   });
 });
 
@@ -107,6 +117,23 @@ describe("describeFill - the sentence that was wrong", () => {
     });
     expect(text).toBe("Filled 2.5 PDEX by using USDT.");
     expect(text).not.toMatch(/of|remaining/);
+  });
+});
+
+describe("a fill with an amount nobody sent", () => {
+  it("says it is not known, never 'Filled 0'", () => {
+    const text = describeFill({ order: { quantity: "3" }, baseTicker: "PDEX", quoteTicker: "USDT", closed: true });
+    expect(text).toBe(FILL_REPORT.amountUnknown("PDEX"));
+    expect(text).not.toMatch(/Filled 0/);
+  });
+
+  it("states what traded when only the placed size is missing, claiming no remainder", () => {
+    const text = describeFill({ order: { filledQuantity: "2.5" }, baseTicker: "PDEX", quoteTicker: "USDT", closed: true });
+    expect(text).toBe("Filled 2.5 PDEX by using USDT.");
+  });
+
+  it("titles it neither Filled nor Partially Filled", () => {
+    expect(fillTitle({ order: {}, typeLabel: "Limit", sideLabel: "Sell", closed: true })).toBe(FILL_REPORT.tradedTitle("Limit", "Sell"));
   });
 });
 

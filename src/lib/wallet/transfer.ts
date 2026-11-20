@@ -111,10 +111,7 @@ export const transferReadiness = ({
   // A move to trading needs somewhere to move it to. Naming this before the
   // amount is typed saves someone filling in a form that cannot submit.
   if (!hasTradingAccount) {
-    return {
-      ok: false,
-      reason: "You need a trading account first. One is created the first time you trade.",
-    };
+    return { ok: false, reason: ADD_FUNDS.needsDevice };
   }
 
   if (!isAmountLike(raw)) {

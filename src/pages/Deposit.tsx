@@ -109,18 +109,29 @@ function DepositChoices() {
           One address, named for what it is. The trading account address is
           never a deposit destination and is deliberately not shown here.
         */}
-        <div className="flex items-center gap-2 bg-surface-2 border border-border rounded-xl p-3">
-          <span className="mono text-xs flex-1 break-all">{address || "-"}</span>
-          <button
-            onClick={async () =>
-              (await copyText(address)) && toast.success(T.copied)
-            }
-            className="text-muted hover:text-text shrink-0"
-            aria-label={T.copyAddress}
-          >
-            <RiFileCopyLine className="w-4 h-4" />
-          </button>
-        </div>
+        {/*
+          An unknown address is said in words, with nothing to copy. It showed
+          "-" beside a live Copy button that copied an empty string (review
+          2026-11-18, 3.4 U6), which a user then pastes as a destination.
+        */}
+        {address.trim() ? (
+          <div className="flex items-center gap-2 bg-surface-2 border border-border rounded-xl p-3">
+            <span className="mono text-xs flex-1 break-all">{address}</span>
+            <button
+              onClick={async () =>
+                (await copyText(address)) && toast.success(T.copied)
+              }
+              className="text-muted hover:text-text shrink-0"
+              aria-label={T.copyAddress}
+            >
+              <RiFileCopyLine className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <p role="status" className="text-xs text-muted bg-surface-2 border border-border rounded-xl p-3">
+            {T.addressUnknown}
+          </p>
+        )}
         <p className="text-xs text-muted">
           {T.afterArrival}{" "}
           <Link to={toTrading} state={state} className="text-accent-2 font-semibold">

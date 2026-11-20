@@ -16,8 +16,11 @@ import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
-import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
-import { WALLET } from "@/lib/routes/wallet";
+import { isAbsent, tickerChange, tickerNumber, tradeToneClass } from "@/lib/trading/tickerDisplay";
+import { TRADE, WALLET } from "@/lib/routes/wallet";
+import { marketOptions, type MarketOptions } from "@/lib/trading/marketOptions";
+import { orderStatusText } from "@/lib/trading/orderStatus";
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
 import { amountText } from "@/lib/trade/display";
@@ -41,7 +44,7 @@ import type { SimpleDraft, AdvancedDraft } from "@/lib/trade/draft";
 export function Trade() {
   const { id = defaultConfig.landingPageMarket } = useParams();
   const { search } = useLocation();
-  const { list, loading: marketsLoading } = useMarkets();
+  const { list, loading: marketsLoading, isError: marketsFailed } = useMarkets();
   const market = useMemo(() => getCurrentMarket(list, id), [list, id]);
   const { selectedAddresses: { mainAddress, tradeAddress } } = useProfile();
   // A buy entry starts a blank Simple form. This is only a mount-time hint:
@@ -67,11 +70,12 @@ export function Trade() {
   // Only the preferred view survives, so a storage failure cannot reset it mid-visit.
   return <TradeWorkspace key={current.version}
     market={market} id={id} marketsLoading={marketsLoading} mode={preference.view}
+    switcher={marketOptions({ list, current: market, id, loading: marketsLoading, failed: !!marketsFailed })}
     setMode={setMode} preferenceFailed={preference.failed} />;
 }
 
-function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceFailed }: {
-  market: ReturnType<typeof getCurrentMarket>; id: string; marketsLoading: boolean;
+function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceFailed, switcher }: {
+  market: ReturnType<typeof getCurrentMarket>; id: string; marketsLoading: boolean; switcher: MarketOptions;
   mode: TradeView; setMode: (view: TradeView) => void; preferenceFailed: boolean;
 }) {
   const [simple, setSimple] = useState<SimpleDraft>({ side: "buy", typed: "" });
@@ -91,7 +95,7 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
 
   return (
     <div className="flex-1 flex flex-col">
-      <MarketBar market={market} id={id} mode={mode} setMode={switchView} busy={busy} />
+      <MarketBar market={market} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
       <div className="px-4 py-2 text-xs text-muted">
         <p>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
         {preferenceFailed && <p role="status">{TRADE_VIEW.failed}</p>}
@@ -242,13 +246,13 @@ function ProTerminal({ market, id, draft, setDraft, onBusyChange, focusAmount }:
 
 function MarketBar({
   market,
-  id,
+  switcher,
   mode,
   setMode,
   busy,
 }: {
   market: any;
-  id: string;
+  switcher: MarketOptions;
   mode: "simple" | "pro";
   setMode: (m: "simple" | "pro") => void;
   busy: boolean;
@@ -257,13 +261,25 @@ function MarketBar({
   const change = tickerChange(market?.price_change_percent_num);
   return (
     <div className="flex items-center gap-6 px-4 h-16 border-b border-border overflow-x-auto no-scrollbar">
-      <select
-        value={id}
-        onChange={(e) => navigate(`/trading/${e.target.value}`)}
-        className="bg-transparent text-lg font-bold outline-none cursor-pointer"
-      >
-        <option value={id}>{market?.name || id}</option>
-      </select>
+      {/*
+        Every market the venue lists, from the same hook as the Markets page
+        (review 2026-11-18, 3.1 C4). It had one option and could not switch.
+        When the list is not there, the current market stays and the note says
+        why. Disabled while a trade step is open, like the view toggle, because
+        leaving the market resets its drafts.
+      */}
+      <div className="flex flex-col shrink-0">
+        <select
+          aria-label={MARKET_SWITCH.label}
+          value={switcher.value}
+          disabled={busy}
+          onChange={(e) => navigate(TRADE.trading(e.target.value))}
+          className="bg-transparent text-lg font-bold outline-none cursor-pointer disabled:opacity-50"
+        >
+          {switcher.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        {switcher.note && <span role="status" className="text-[11px] text-muted">{switcher.note}</span>}
+      </div>
       <Stat label="Last" value={tickerNumber(market?.last)} />
       <Stat
         label="24h"
@@ -350,7 +366,8 @@ function OrderbookPanel({
       <div className="max-h-40 overflow-y-auto no-scrollbar">
         {(trades || []).slice(0, 20).map((t: any, i: number) => (
           <div key={i} className="grid grid-cols-2 px-3 py-1 text-xs">
-            <span className={cn("mono", (t.price_change ?? 0) < 0 ? "text-down" : "text-up")}>
+            {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
+            <span className={cn("mono", tradeToneClass(t.price_change))}>
               {num(t.price ?? t[0])}
             </span>
             <span className="text-right mono text-muted">{num(t.qty ?? t.amount ?? t[1])}</span>
@@ -601,7 +618,7 @@ function OrdersPanel({ market }: { market: any }) {
                   <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
                   <span className="text-right mono">{num(o.price)}</span>
                   <span className="text-right mono">{num(o.quantity)}</span>
-                  <span className="text-right text-muted">{o.status ?? "OPEN"}</span>
+                  <span className="text-right text-muted">{orderStatusText(o.status)}</span>
                   <span className="text-right">
                     <CancelOrderButton
                       order={{

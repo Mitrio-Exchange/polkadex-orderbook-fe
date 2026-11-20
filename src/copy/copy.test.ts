@@ -25,8 +25,16 @@ import { WAITING_TRADES } from "./waitingTrades";
 import { BUY_COINS } from "./buyCoins";
 import { STOP_TRADE } from "./stopTrade";
 import { CANCEL_RECOVERY } from "./cancelRecovery";
+import { MARKET_SWITCH } from "./marketSwitch";
+import { ORDER_STATUS } from "./orderStatus";
+import { CONNECT_WALLET } from "./connectWallet";
+import { FILL_REPORT } from "./fillReport";
 
 describe("the Simple view's words pass the copy checks (PRODUCT.md P9, P10)", () => {
+  // Sprint 1 (review 2026-11-18, story A1).
+  it.each(allStrings({ MARKET_SWITCH, ORDER_STATUS, CONNECT_WALLET, FILL_REPORT }).map((s) => [s]))("journey fixes: %s", (text) => {
+    expect(copyProblems(text)).toEqual([]);
+  });
   it.each(allStrings(CANCEL_RECOVERY).map(s => [s]))("saved stop: %s", text => {
     expect(copyProblems(text)).toEqual([]);
   });

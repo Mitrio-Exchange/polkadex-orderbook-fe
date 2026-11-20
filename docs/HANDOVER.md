@@ -186,8 +186,7 @@ that bite most often:
    (About 27 files outside it still do; do not add more.)
 9. EVM libraries load only under the Bridge route.
 10. Tests use `.env.example`: `set -a && . ./.env.example && set +a` first.
-11. CI runs only four of the nine guards until sprint 1; run `yarn guards`
-    yourself.
+11. Run `yarn guards` before pushing; CI runs it too (from sprint 1).
 
 ## 9. Where to read more
 
