@@ -1,3 +1,4 @@
+import { UNLOCK } from "@/copy/unlock";
 import {
   attemptUnlock,
   canSign,
@@ -29,7 +30,11 @@ describe("signingReadiness", () => {
     expect(none.state).toBe("no-account");
     expect(locked.state).toBe("locked");
     expect(none.message).not.toBe(locked.message);
-    expect(none.message.toLowerCase()).toContain("connect");
+    expect(none.message).toBe(UNLOCK.noDevice);
+    expect(locked.message).toBe(UNLOCK.locked);
+    // A connected user with no key sees this too, so it must not say connect.
+    expect(none.message.toLowerCase()).not.toContain("connect");
+    expect(none.message.toLowerCase()).toContain("set it up");
     expect(locked.message.toLowerCase()).toContain("password");
   });
 
@@ -76,7 +81,7 @@ describe("attemptUnlock", () => {
       throw new Error("Unable to decode using the supplied passphrase");
     });
     const result = attemptUnlock({ isLocked: true, unlock }, "wrong");
-    expect(result).toEqual({ ok: false, message: "That password did not work. Try again." });
+    expect(result).toEqual({ ok: false, message: UNLOCK.wrongPassword });
   });
 
   it("accepts an EMPTY password as a real attempt", () => {
@@ -90,7 +95,7 @@ describe("attemptUnlock", () => {
   it("reports a missing account rather than throwing", () => {
     expect(attemptUnlock(null, "x")).toEqual({
       ok: false,
-      message: "No trading account to unlock.",
+      message: UNLOCK.nothingToUnlock,
     });
   });
 });

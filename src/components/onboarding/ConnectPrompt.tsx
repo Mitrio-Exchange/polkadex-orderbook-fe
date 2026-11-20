@@ -2,6 +2,7 @@ import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 
 import { Button } from "@/ui";
+import { SHELL } from "@/copy/shell";
 
 /**
  * The way in, for someone who is not connected.
@@ -36,11 +37,10 @@ export function ConnectPrompt({ className }: { className?: string }) {
       }
     >
       <p className="text-sm text-muted">
-        Connect a wallet to see your balances and place orders. Prices below are
-        live either way.
+        {SHELL.connectPrompt}
       </p>
       <Button size="sm" onClick={() => onToogleConnectExtension(true)}>
-        Connect wallet
+        {SHELL.connect}
       </Button>
     </div>
   );

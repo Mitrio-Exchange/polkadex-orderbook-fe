@@ -6,6 +6,8 @@ import { MemoryRouter } from "react-router-dom";
 import { History } from "./History";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { ORDER_STATUS } from "@/copy/orderStatus";
+import { COLLECT } from "@/copy/collect";
+import { TERMS } from "@/copy/terms";
 import { HISTORY_TAB, HISTORY_TABS, historyLink } from "@/lib/routes/history";
 import { NOTIFICATIONS } from "@orderbook/core/constants/notifications";
 vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div data-testid="trade-recovery" /> }));
@@ -121,7 +123,11 @@ describe("each Activity tab shows its rows once the list is ready", () => {
   it("withdrawals, with the card that claims the ready ones", async () => {
     await open("Withdrawals");
     expect(text()).toContain("READY: fast lane, paid at once");
-    expect(text()).toContain("1 withdrawal is ready to claim");
+    expect(screen.getByRole("heading", { name: TERMS.history })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Activity" })).toBeNull();
+    expect(text()).toContain(COLLECT.readyOne);
+    expect(screen.getByRole("button", { name: COLLECT.collect })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
     expect(text()).not.toContain("No withdrawals");
   });
 });

@@ -1,8 +1,10 @@
+import { TERMS } from "./terms";
+
 export const RESULT_BALANCES = {
   title: "Your trading funds",
   detail: "At the last check. This does not include coins in your wallet.",
-  free: "Ready to trade",
-  reserved: "In waiting trades",
+  free: TERMS.readyToTrade,
+  reserved: TERMS.inWaitingTrades,
   loading: "Checking your trading funds...",
   failed: "We could not read your funds. Your trade result has not changed.",
   behind: "Your funds are still updating. Check again in a moment.",

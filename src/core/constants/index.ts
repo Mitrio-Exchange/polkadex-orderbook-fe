@@ -1,3 +1,5 @@
+import { CHAIN } from "@/config/brand";
+
 export * from "./queryKeys";
 export * from "./notifications";
 export const DEFAULT_TRADING_VIEW_INTERVAL = "5";
@@ -34,7 +36,7 @@ export const ErrorMessages = (existential = "0", minAmount = "0") => ({
   CHECK_VALID_AMOUNT: "Use a valid amount instead",
   CHECK_BALANCE: "The amount you entered exceeds your balance",
   REMAINING_BALANCE:
-    "You need atleast 1 PDEX in your funding account to keep it alive",
+    `You need atleast 1 ${CHAIN.nativeSymbol} in your funding account to keep it alive`,
   REMAINING_BALANCE_IF_NOT_PDEX: `You need atleast units of ${existential} an asset in your funding account to keep it alive.`,
   MAX_DIGIT_AFTER_DECIMAL: "Maximum 8 digits are allowed after decimal",
   WHITESPACE_NOT_ALLOWED: "Whitespace not allowed",
@@ -48,7 +50,7 @@ export const ErrorMessages = (existential = "0", minAmount = "0") => ({
 export const CrossChainError = {
   SOURCE_FEE: "Insufficient balance to pay the transaction fee at source chain",
   NOT_ENOUGH_LIQUIDITY:
-    "Not enough PDEX in the destination account. Please transfer 1+ PDEX first.",
+    `Not enough ${CHAIN.nativeSymbol} in the destination account. Please transfer 1+ ${CHAIN.nativeSymbol} first.`,
   AUTO_SWAP: (swapAmount: string, ticker: string) =>
     `Please transfer more than ${swapAmount} ${ticker} since Autoswap is required`,
 };

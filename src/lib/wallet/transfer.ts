@@ -2,6 +2,7 @@ import { TRANSFER_PROGRESS } from "@/copy/transferProgress";
 import { balanceText } from "./exactCapacity";
 import { fundingShortfall } from "./fundingDraft";
 import { ADD_FUNDS } from "@/copy/addFunds";
+import { MOVE_FUNDS } from "@/copy/moveFunds";
 import { amountText } from "@/lib/trade/display";
 import { amountValue, canonicalAmountText, isAmountLike } from "@/lib/amount/amountFormat";
 
@@ -22,7 +23,8 @@ import { amountValue, canonicalAmountText, isAmountLike } from "@/lib/amount/amo
  * sideways" is the failure that makes someone think their money left and did
  * not arrive.
  *
- * The only real way in or out of Polkadex is the bridge.
+ * The user sees neither name: to-trading is Add funds and to-funding is Send to
+ * wallet (TERMS, docs/UX.md 6.1). The words come from `copy/moveFunds.ts`.
  *
  * Pure decision logic.
  */
@@ -46,10 +48,15 @@ export const parseDirection = (raw: string | null | undefined): Direction =>
   raw === "to-funding" ? "to-funding" : "to-trading";
 
 export type DirectionCopy = {
-  /** Button and heading. */
+  /**
+   * The submit button. The same for both directions, because both open the
+   * wallet; the direction switch and the page title say which way it goes.
+   */
   action: string;
   from: string;
   to: string;
+  /** "You have N ..." for the balance this move spends. */
+  have: (amount: string) => string;
   /** What the user should understand has happened afterwards. */
   result: string;
 };
@@ -57,15 +64,17 @@ export type DirectionCopy = {
 export const directionCopy = (d: Direction): DirectionCopy =>
   d === "to-trading"
     ? {
-        action: "Move to trading",
-        from: "Funding",
-        to: "Trading",
+        action: MOVE_FUNDS.confirm,
+        from: MOVE_FUNDS.inWallet,
+        to: MOVE_FUNDS.ready,
+        have: MOVE_FUNDS.haveInWallet,
         result: TRANSFER_PROGRESS.finalized,
       }
     : {
-        action: "Move to funding",
-        from: "Trading",
-        to: "Funding",
+        action: MOVE_FUNDS.confirm,
+        from: MOVE_FUNDS.ready,
+        to: MOVE_FUNDS.inWallet,
+        have: MOVE_FUNDS.haveReady,
         // Receiving the request does not establish arrival in the wallet.
         result: TRANSFER_PROGRESS.requested,
       };
@@ -106,7 +115,7 @@ export const transferReadiness = ({
   assetSelected: boolean;
   hasTradingAccount: boolean;
 }): TransferReadiness => {
-  if (!assetSelected) return { ok: false, reason: "Choose an asset to move." };
+  if (!assetSelected) return { ok: false, reason: MOVE_FUNDS.chooseCoin };
 
   // A move to trading needs somewhere to move it to. Naming this before the
   // amount is typed saves someone filling in a form that cannot submit.
@@ -130,10 +139,9 @@ export const transferReadiness = ({
   // this is too much, and blocking on a failed read would strand a user whose
   // funds are fine.
   if (fundingShortfall(raw, available) !== null) {
-    const { from } = directionCopy(direction);
     return {
       ok: false,
-      reason: ADD_FUNDS.have(amountText(available, 38, "down"), from),
+      reason: directionCopy(direction).have(amountText(available, 38, "down")),
     };
   }
 

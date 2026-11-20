@@ -28,7 +28,8 @@
  * Because the bug WAS a ternary. The property that matters is that every state
  * maps to exactly one status and that no state falls through to a default, and
  * that is a property worth asserting in a test rather than re-deriving at each
- * call site. Import-free so it is testable without a renderer.
+ * call site. Import-free apart from the chain's name (`CHAIN`, brand.ts, itself
+ * import-free), so it is testable without a renderer.
  *
  * PORTED TO MM 2026-08-14 from OFE, per UX learnings 4.5.
  *
@@ -44,6 +45,7 @@
  * it. What it changes is that the minute is no longer silent, and that the state
  * after it is stated honestly.
  */
+import { CHAIN } from "@/config/brand";
 
 export type ApiConnectionStatus = "connected" | "connecting" | "unavailable";
 
@@ -129,4 +131,4 @@ export const shouldWarnAboutConnection = (
  * on the exchange, not in this browser tab.
  */
 export const connectionWarning = (): string =>
-  "No connection to the Polkadex network. Prices may be stale and orders cannot be placed. Existing orders are unaffected and we are still retrying.";
+  `No connection to the ${CHAIN.name} network. Prices may be stale and orders cannot be placed. Existing orders are unaffected and we are still retrying.`;

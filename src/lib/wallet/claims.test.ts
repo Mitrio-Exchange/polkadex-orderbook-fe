@@ -1,3 +1,5 @@
+import { COLLECT } from "@/copy/collect";
+import { TERMS } from "@/copy/terms";
 import { describe, it, expect } from "vitest";
 
 import {
@@ -5,7 +7,6 @@ import {
   isClaimable,
   isSettling,
   claimHint,
-  withdrawAcceptedMessage,
 } from "./claims";
 
 /*
@@ -136,24 +137,34 @@ describe("claimState", () => {
 });
 
 describe("the copy", () => {
-  it("no longer promises the funds arrive on their own", () => {
-    const msg = withdrawAcceptedMessage();
-    expect(msg.toLowerCase()).not.toContain("credited in a few minutes");
-    // It has to name the action the user still has to take.
-    expect(msg.toLowerCase()).toContain("claim");
+  it("never promises arrival before the collect step (review of sprint 2)", () => {
+    // Positive twin: the not-ready sentence names the step that remains.
+    expect(COLLECT.notReadyOne.toLowerCase()).toContain(TERMS.collect.toLowerCase());
+    for (const text of [COLLECT.notReadyOne, COLLECT.notReadyMany("2"), COLLECT.wait]) {
+      expect(text.toLowerCase()).not.toContain("on their way");
+      expect(text.toLowerCase()).not.toContain("credited");
+    }
   });
 
   it("warns that claiming costs a fee, in the displayed symbol", () => {
     // Someone who just emptied their trading balance may not hold the native
     // token this needs. Saying so beside the button beats a failed signature.
-    expect(claimHint(1, "PDEX")).toContain("PDEX");
+    expect(claimHint(1, "PDEX")).toBe(COLLECT.feeOne("PDEX"));
     expect(claimHint(1, "PDEX").toLowerCase()).toContain("fee");
+  });
+
+  it("never prints an empty fee coin", () => {
+    // Unknown is said in words; the known case above is the positive twin.
+    expect(claimHint(1, "")).toBe(COLLECT.feeOneCoinUnknown);
+    expect(claimHint(3, " ")).toBe(COLLECT.feeManyCoinUnknown("3"));
+    expect(claimHint(1, "")).not.toContain("small  ");
   });
 
   it("says a snapshot of several withdrawals is as many transactions, each with its fee", () => {
     // venue api.md §7: each withdrawal is paid by its own claim, and this chain has no batch call.
     const many = claimHint(3, "PDEX");
-    expect(many).toContain("3 transactions");
+    expect(many).toBe(COLLECT.feeMany("3", "PDEX"));
+    expect(many).toContain("3 times");
     expect(many.toLowerCase()).toContain("each costs");
     expect(many.toLowerCase()).not.toContain("one small");
   });

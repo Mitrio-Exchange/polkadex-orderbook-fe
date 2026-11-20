@@ -24,6 +24,7 @@
  *   - usable while unfunded, because "Explore trading" is a legitimate first
  *     choice and a tour that needs money to make sense is one nobody finishes.
  */
+import { TERMS } from "@/copy/terms";
 
 /** The three phases the product is actually built around. */
 export type TourStep = "connect" | "fund" | "trade";
@@ -155,13 +156,13 @@ export const TOUR_COPY: Record<TourStep, TourCopy> = {
     title: "Connect a wallet to begin",
     // Without a batch call, as on the venue's testnet; `tourCopy` gives the runtime's own.
     body: connectBody(false),
-    action: "Connect wallet",
+    action: TERMS.connectWallet,
     secondary: "Look around first",
   },
   fund: {
-    title: "Add money to trade with",
+    title: `${TERMS.addFunds} to trade with`,
     body: "Bring funds from any supported chain. They arrive as one spendable balance - there is no second account to move them into.",
-    action: "Add money",
+    action: TERMS.addFunds,
     secondary: "Look around first",
   },
   trade: {

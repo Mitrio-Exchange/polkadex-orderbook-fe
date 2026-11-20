@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { UnlockModal } from "./UnlockModal";
+import { UNLOCK as T } from "@/copy/unlock";
 
 /*
  * Ground truth: MM had no unlock UI at all. Four data-layer hooks throw
@@ -50,7 +51,7 @@ describe("UnlockModal", () => {
         onUnlocked={vi.fn()}
       />
     );
-    expect(screen.getByPlaceholderText("Trading account password")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(T.placeholder)).toBeInTheDocument();
   });
 
   it("SAYS WHAT THE UNLOCK IS FOR", () => {
@@ -69,8 +70,24 @@ describe("UnlockModal", () => {
         onUnlocked={vi.fn()}
       />
     );
-    expect(screen.getByText(/cancel this order/)).toBeInTheDocument();
-    expect(screen.getByText(/encrypted on this device/)).toBeInTheDocument();
+    expect(screen.getByText(T.prompt("cancel this order"))).toBeInTheDocument();
+  });
+
+  it("says only what is true about the key (review 2026-11-18, 3.2 S2)", () => {
+    // The default key is stored with an empty password, so "encrypted" was a
+    // promise this state does not keep. It says where the key is and what D7's
+    // limits allow; the positive half proves the probe reads the dialog.
+    const unlock = vi.fn(() => {
+      throw new Error("wrong");
+    });
+    render(
+      <UnlockModal open account={lockedAccount(unlock)} purpose="cancel this order" onClose={vi.fn()} onUnlocked={vi.fn()} />
+    );
+    const dialog = document.body.textContent ?? "";
+    expect(dialog).toContain(T.stored);
+    expect(dialog).toContain(T.limits);
+    expect(dialog.toLowerCase()).not.toContain("encrypt");
+    expect(dialog.toLowerCase()).not.toContain("trading account");
   });
 
   it("unlocks with a typed password and closes", async () => {
@@ -92,8 +109,8 @@ describe("UnlockModal", () => {
       />
     );
 
-    await userEvent.type(screen.getByPlaceholderText("Trading account password"), "hunter2");
-    await userEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    await userEvent.type(screen.getByPlaceholderText(T.placeholder), "hunter2");
+    await userEvent.click(screen.getByRole("button", { name: T.unlock }));
 
     expect(attempts).toEqual(["", "hunter2"]);
     expect(onUnlocked).toHaveBeenCalled();
@@ -115,11 +132,11 @@ describe("UnlockModal", () => {
       />
     );
 
-    await userEvent.type(screen.getByPlaceholderText("Trading account password"), "nope");
-    await userEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    await userEvent.type(screen.getByPlaceholderText(T.placeholder), "nope");
+    await userEvent.click(screen.getByRole("button", { name: T.unlock }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("That password did not work");
+    expect(alert).toHaveTextContent(T.wrongPassword);
     // The keyring's own wording is accurate and useless here.
     expect(alert).not.toHaveTextContent(/passphrase/i);
   });
@@ -139,8 +156,8 @@ describe("UnlockModal", () => {
       />
     );
 
-    await userEvent.type(screen.getByPlaceholderText("Trading account password"), "nope");
-    await userEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    await userEvent.type(screen.getByPlaceholderText(T.placeholder), "nope");
+    await userEvent.click(screen.getByRole("button", { name: T.unlock }));
     expect(onUnlocked).not.toHaveBeenCalled();
   });
 
@@ -158,7 +175,7 @@ describe("UnlockModal", () => {
       />
     );
 
-    await userEvent.type(screen.getByPlaceholderText("Trading account password"), "secret");
+    await userEvent.type(screen.getByPlaceholderText(T.placeholder), "secret");
 
     rerender(
       <UnlockModal
@@ -179,7 +196,7 @@ describe("UnlockModal", () => {
       />
     );
 
-    expect(screen.getByPlaceholderText("Trading account password")).toHaveValue("");
+    expect(screen.getByPlaceholderText(T.placeholder)).toHaveValue("");
   });
 });
 

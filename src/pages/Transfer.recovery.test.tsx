@@ -1,3 +1,4 @@
+import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -54,12 +55,12 @@ function open(ipfs = false) {
 it("restores an uncertain sent deposit after remount, with no resend action or wallet prompt", async () => {
   const first = open(); await waitFor(() => expect(screen.getByPlaceholderText("0.00")).toBeInTheDocument());
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "2.500001" } });
-  await userEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   await screen.findByRole("heading", { name: T.title }); first.unmount(); open();
   await screen.findByRole("heading", { name: T.title });
   expect(screen.getByText("2.500001 VQ")).toBeInTheDocument();
   expect(screen.getByText(T.origin)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Move to trading" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: M.confirm })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: T.done })).not.toBeInTheDocument();
   expect(mock.deposit).toHaveBeenCalledOnce(); expect(mock.check).not.toHaveBeenCalled();
 });
@@ -75,7 +76,7 @@ it("keeps send-to-wallet reachable while a deposit is unresolved", async () => {
   await screen.findByRole("heading", { name: T.title });
   await userEvent.click(await screen.findByRole("link", { name: T.withdraw }));
   fireEvent.change(await screen.findByPlaceholderText("0.00"), { target: { value: "1" } });
-  await userEvent.click(screen.getByRole("button", { name: "Move to funding" }));
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(mock.withdraw).toHaveBeenCalledOnce(); expect(mock.deposit).not.toHaveBeenCalled();
 });
 it("requires acknowledgement of a restored known result before another deposit", async () => {
@@ -89,7 +90,7 @@ it("requires acknowledgement of a restored known result before another deposit",
 it("does not show an unreadable saved record as an empty form", async () => {
   mock.read.mockImplementation(() => { throw Error("bad json"); }); open();
   expect(await screen.findByText(T.readFailed)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Move to trading" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: M.confirm })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: T.withdraw })).toBeInTheDocument();
 });
 it("checks node progress for a restored receipt when the wallet display format changed", async () => {
@@ -105,7 +106,7 @@ it("uses portable hash links when served from IPFS", async () => {
   const view = open(true);
   try {
     const link = await screen.findByRole("link", { name: T.withdraw }); expect(link.getAttribute("href")).toContain("#/wallet/transfer?");
-    await userEvent.click(link); expect(await screen.findByRole("button", { name: "Move to funding" })).toBeInTheDocument();
+    await userEvent.click(link); expect(await screen.findByRole("button", { name: M.confirm })).toBeInTheDocument();
   } finally { view.unmount(); window.history.replaceState(null, "", "/"); }
 });
 it("previews a browser file, guards new sends, and imports without a wallet prompt or automatic check", async () => {
@@ -121,14 +122,14 @@ it("previews a browser file, guards new sends, and imports without a wallet prom
   });
   open(); await screen.findByPlaceholderText("0.00");
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled();
   await userEvent.click(screen.getByText(T.fileTitle));
   const file = new File([text], "transfer.json", { type: "application/json" });
   await userEvent.upload(screen.getByLabelText(T.fileChoose), file);
   await screen.findByRole("button", { name: T.fileUse });
   expect(mock.previewFile).toHaveBeenCalledWith(text);
   expect(screen.getByText(T.fileDisplay)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   expect(screen.getByText(T.filePause)).toBeVisible();
   expect(mock.restore).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: T.fileUse }));
@@ -145,7 +146,7 @@ it("contains a rendering fault in the transfer panel and leaves the page usable"
     await userEvent.click(screen.getByText(T.fileTitle));
     await userEvent.upload(screen.getByLabelText(T.fileChoose), new File(["file"], "transfer.json"));
     expect(await screen.findByRole("alert")).toHaveTextContent(`${P.title} could not load.`);
-    expect(screen.getByRole("heading", { name: "Transfer" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: M.addTitle })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByPlaceholderText("0.00"); expect(mock.restore).not.toHaveBeenCalled(); expect(mock.deposit).not.toHaveBeenCalled();
   } finally { log.mockRestore(); }

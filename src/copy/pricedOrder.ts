@@ -1,3 +1,5 @@
+import { TERMS, inSentence } from "./terms";
+
 export const PRICED_ORDER = {
   intro: "Choose your amount and price. You can place this trade here after a review.",
   review: "Review trade",
@@ -13,12 +15,12 @@ export const PRICED_ORDER = {
   noSend: "Review trade does not place it. You choose Place trade on the next screen.",
   advanced: "Use draft in Advanced only opens a draft. Changes there can change your trade.",
   replace: "Use draft in Advanced will replace your old draft for this market.",
-  connect: "Connect wallet",
+  connect: TERMS.connectWallet,
   funds: "We could not check your funds. Check them before you place this trade.",
   checkFunds: "Check funds",
   checkPurpose: "check your funds",
-  short: (amount: string, coin: string) => `You can use up to ${amount} ${coin}. Edit your amount or add funds.`,
-  addFunds: "Add funds",
+  short: (amount: string, coin: string) => `You can use up to ${amount} ${coin}. Edit your amount or ${inSentence(TERMS.addFunds)}.`,
+  addFunds: TERMS.addFunds,
   changed: "The market's rules changed. Edit this trade and check it once more.",
   purpose: "place this trade",
   placed: "Your trade was placed.",

@@ -1,8 +1,10 @@
-import { WALLET } from "./wallet";
+import { TRADE, WALLET } from "./wallet";
 import { defaultConfig } from "@orderbook/core/config";
 
 import { faucetEnabled } from "@/lib/faucet/api";
 import { BUY_COINS } from "@/copy/buyCoins";
+import { TERMS } from "@/copy/terms";
+import { SHELL } from "@/copy/shell";
 
 /**
  * The navigation, once, for every viewport.
@@ -52,11 +54,17 @@ export type NavItem = {
   available?: () => boolean;
 };
 
+/*
+  docs/UX.md section 1: Markets, Trade, Funds (review 2026-11-18, 2.2 stuck
+  point 11, story A2). History lives inside Funds: the Funds page links to it
+  and the Funds entry stays highlighted there, because `/wallet/activity` sits
+  under `/wallet`. There is no Home entry until a Home page exists (sprint 17);
+  "/" still redirects to Markets, so a Home link would be a dead one.
+*/
 export const NAV_ITEMS: NavItem[] = [
-  { to: "/markets", label: "Markets" },
-  { to: `/trading/${defaultConfig.landingPageMarket}`, label: "Trade" },
-  { to: WALLET.root, label: "Wallet" },
-  { to: WALLET.activity, label: "Activity" },
+  { to: TRADE.markets, label: TERMS.markets },
+  { to: TRADE.trading(defaultConfig.landingPageMarket), label: TERMS.trade },
+  { to: WALLET.root, label: TERMS.funds },
   { to: "/swap", label: BUY_COINS.title, mobileOnly: true },
   /*
     DELIBERATELY NOT mobileOnly, and I had it wrong first.
@@ -72,7 +80,7 @@ export const NAV_ITEMS: NavItem[] = [
     ENABLE_FAUCET is on, so it is absent from mainnet entirely rather than
     being one more permanent link competing with the trading screen.
   */
-  { to: "/faucet", label: "Test tokens", available: faucetEnabled },
+  { to: "/faucet", label: SHELL.testTokens, available: faucetEnabled },
 ];
 
 /**

@@ -1,3 +1,5 @@
+import { SEND_TO_WALLET } from "@/copy/sendToWallet";
+import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { render as rtlRender, screen } from "@testing-library/react";
 vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
 vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: () => ({ limit: null, loading: false, failed: false }) }));
@@ -102,7 +104,7 @@ describe("transfer", () => {
     // Rule 13. Router, settings provider and a connected address all have to be
     // right before any of the tests below mean anything.
     render("/wallet/transfer?direction=to-trading");
-    expect(screen.getByRole("button", { name: /move to trading/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: M.confirm })).toBeInTheDocument();
   });
 
   it("never asks for a password moving funding to trading", async () => {
@@ -112,7 +114,7 @@ describe("transfer", () => {
     */
     render("/wallet/transfer?direction=to-trading");
     await typeAmount("1");
-    await userEvent.click(screen.getByRole("button", { name: /move to trading/i }));
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
 
     expect(screen.queryByLabelText(/password/i)).toBeNull();
     expect(depositMutate).toHaveBeenCalledOnce();
@@ -122,7 +124,7 @@ describe("transfer", () => {
     // `pair` is locked on purpose; the withdrawal goes ahead without it.
     render("/wallet/transfer?direction=to-funding");
     await typeAmount("1");
-    await userEvent.click(screen.getByRole("button", { name: /move to funding/i }));
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
 
     expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ asset: "native", amount: "1" }));
     expect(screen.queryByLabelText(/password/i)).toBeNull();
@@ -153,7 +155,34 @@ describe("transfer", () => {
 
   it("opens in the direction the link asked for", async () => {
     render("/wallet/transfer?direction=to-funding");
-    expect(screen.getByRole("button", { name: /move to funding/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: M.toWallet })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: M.sendTitle })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: M.confirm })).toBeInTheDocument();
+  });
+
+  it("says before the wallet opens that a send must be collected later, for a fee", () => {
+    // Review of sprint 2: the send form showed "Confirm in wallet" and nothing
+    // about the collect step that follows.
+    render("/wallet/transfer?direction=to-funding");
+    const note = screen.getByText(SEND_TO_WALLET.collect);
+    expect(note.compareDocumentPosition(screen.getByRole("button", { name: M.confirm })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("does not show the collect step when adding funds", () => {
+    // Twin of the above: the probe finds the sentence only where it belongs.
+    render("/wallet/transfer?direction=to-trading");
+    expect(screen.getByRole("button", { name: M.confirm })).toBeInTheDocument();
+    expect(screen.queryByText(SEND_TO_WALLET.collect)).toBeNull();
+  });
+
+  it("names the page for the way the coins move, never funding or trading account", async () => {
+    // Review 2026-11-18, 2.2 stuck point 8: Add funds landed on "Transfer".
+    render("/wallet/transfer?direction=to-trading");
+    expect(screen.getByRole("heading", { name: M.addTitle })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: M.toTrading })).toHaveAttribute("aria-pressed", "true");
+    expect(document.body.textContent).toContain(M.inWallet);
+    expect(document.body.textContent?.toLowerCase()).not.toContain("funding");
+    expect(document.body.textContent?.toLowerCase()).not.toContain("trading account");
   });
 
   /*

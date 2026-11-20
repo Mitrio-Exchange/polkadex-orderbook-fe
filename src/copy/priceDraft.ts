@@ -1,5 +1,7 @@
+import { TERMS } from "./terms";
+
 export const PRICE_DRAFT = {
-  title: "Set my price",
+  title: TERMS.setMyPrice,
   intro: "Choose your amount and price. Check this draft before opening Advanced.",
   buyAmount: (coin: string) => `Spend up to (${coin})`,
   sellAmount: (coin: string) => `Sell (${coin})`,

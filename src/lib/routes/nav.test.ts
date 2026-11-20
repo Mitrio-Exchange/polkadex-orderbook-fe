@@ -3,8 +3,31 @@ import { describe, expect, it } from "vitest";
 import { NAV_ITEMS, desktopNav, mobileNav, visible, type NavItem } from "./nav";
 import { LEGACY_ROUTES, TRADE } from "./wallet";
 import { BUY_COINS } from "@/copy/buyCoins";
+import { TERMS } from "@/copy/terms";
+import { WALLET } from "./wallet";
 
 describe("navigation", () => {
+  it("names the destinations as docs/UX.md section 1 does", () => {
+    // Review 2026-11-18, 2.2 stuck point 11: the bar said Wallet and Activity.
+    expect(desktopNav().slice(0, 3).map((i) => i.label)).toEqual([TERMS.markets, TERMS.trade, TERMS.funds]);
+    expect(desktopNav().find((i) => i.label === TERMS.funds)?.to).toBe(WALLET.root);
+  });
+
+  it("keeps History inside Funds, not in the bar", () => {
+    // Positive twin: the bar does list Funds, the page History lives in.
+    const to = NAV_ITEMS.map((i) => i.to);
+    expect(to).toContain(WALLET.root);
+    expect(to).not.toContain(WALLET.activity);
+    expect(NAV_ITEMS.map((i) => i.label)).not.toContain(TERMS.history);
+  });
+
+  it("offers no Home link while there is no Home page", () => {
+    // "/" redirects to Markets until sprint 17, so a Home entry would be dead.
+    const to = NAV_ITEMS.map((i) => i.to);
+    expect(to).toContain(TRADE.markets);
+    expect(to).not.toContain("/");
+  });
+
   it("names the old swap entry for the real buy flow", () => {
     expect(mobileNav().find(item => item.to === "/swap")?.label).toBe(BUY_COINS.title);
   });

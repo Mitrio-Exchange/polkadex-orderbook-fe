@@ -10,6 +10,9 @@ import { WALLET, transferLink } from "@/lib/routes/wallet";
 import { CHAIN } from "@/config/brand";
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
 import { ADD_FUNDS as T } from "@/copy/addFunds";
+import { SEND_TO_WALLET as S } from "@/copy/sendToWallet";
+import { TERMS } from "@/copy/terms";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { exactFundingAmount, fundingContext, fundingState, readFundingDraft } from "@/lib/wallet/fundingDraft";
 import { venueConfig } from "@/config/venue";
 import { amountText } from "@/lib/trade/display";
@@ -30,7 +33,10 @@ import { amountText } from "@/lib/trade/display";
  * user to classify the operation. Classifying it requires understanding the
  * distinction we are trying to spare them.
  *
- * The only way in or out of Polkadex is the bridge.
+ * Send to wallet (the withdraw route) said the only way out was the bridge,
+ * which is wrong for someone who wants coins back in the same wallet (review
+ * 2026-11-18, 2.2 stuck point 9). It now offers the wallet first and another
+ * network second. The one-screen flow is story A6, sprint 8.
  */
 export function Deposit() {
   const { pathname } = useLocation();
@@ -38,15 +44,8 @@ export function Deposit() {
 
   return (
     <Page className="max-w-lg">
-      <PageTitle
-        title={leaving ? "Withdraw" : T.title}
-        subtitle={
-          leaving
-            ? `Send funds from ${CHAIN.name} to another chain.`
-            : T.subtitle
-        }
-      />
-      <ConnectGate label={leaving ? "Connect to withdraw" : T.connect}>
+      <PageTitle title={leaving ? S.title : T.title} subtitle={leaving ? S.subtitle : T.subtitle} />
+      <ConnectGate label={leaving ? S.connect : T.connect}>
         {leaving ? <WithdrawChoices /> : <DepositChoices />}
       </ConnectGate>
     </Page>
@@ -148,25 +147,20 @@ function DepositChoices() {
 function WithdrawChoices() {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
-        {/* Stated in order, because doing them out of order fails with an
-            error about a balance the user believes they have. */}
-        Withdrawing takes two steps. Funds must be in your funding account
-        before they can leave {CHAIN.name}.
-      </p>
+      {/* Stated in order, because doing them out of order fails with an
+          error about a balance the user believes they have. */}
+      <p className="text-sm text-muted">{S.order}</p>
 
       <Card className="p-4 flex items-center gap-3">
         <span className="w-6 h-6 rounded-full bg-surface-2 grid place-items-center text-xs shrink-0">
           1
         </span>
         <div className="flex-1">
-          <div className="font-semibold text-sm">Move to your funding account</div>
-          <div className="text-xs text-muted">
-            From your trading balance. Stays on {CHAIN.name}.
-          </div>
+          <div className="font-semibold text-sm">{S.toWallet}</div>
+          <div className="text-xs text-muted">{S.toWalletDetail(CHAIN.name)}</div>
         </div>
         <Link to={transferLink("to-funding")}>
-          <Button size="sm" variant="secondary">Move</Button>
+          <Button size="sm" variant="secondary">{S.send}</Button>
         </Link>
       </Card>
 
@@ -175,15 +169,19 @@ function WithdrawChoices() {
           2
         </span>
         <div className="flex-1">
-          <div className="font-semibold text-sm">Bridge to another chain</div>
-          <div className="text-xs text-muted">
-            This is the step that takes funds off {CHAIN.name}.
-          </div>
+          <div className="font-semibold text-sm">{S.otherNetwork}</div>
+          <div className="text-xs text-muted">{S.otherNetworkDetail}</div>
         </div>
         <Link to={WALLET.bridge}>
-          <Button size="sm" variant="secondary">Bridge</Button>
+          <Button size="sm" variant="secondary">{S.choose}</Button>
         </Link>
       </Card>
+      <p className="text-xs text-muted">
+        {S.collect}{" "}
+        <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-accent-2 font-semibold">
+          {TERMS.history}
+        </Link>
+      </p>
     </div>
   );
 }

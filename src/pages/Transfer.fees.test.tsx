@@ -1,3 +1,4 @@
+import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -60,10 +61,10 @@ it("quotes the typed amount with the actual deposit encoding, without signing", 
   open(); await waitFor(() => expect(mock.price).toHaveBeenCalledWith({ Local: "7" }, "10000000", "wallet-a"));
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1.000001" } });
   await waitFor(() => expect(mock.price).toHaveBeenCalledWith({ Local: "7" }, "1000001", "wallet-a"));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled());
   expect(screen.getByText(T.feeEstimate("0.0128", "Unit"))).toBeInTheDocument();
   expect(mock.deposit).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  fireEvent.click(screen.getByRole("button", { name: M.confirm }));
   await waitFor(() => expect(mock.deposit).toHaveBeenCalledWith(expect.objectContaining({ amount: "1.000001" })));
 });
 it("blocks while the changed amount is being priced, then uses its fee", async () => {
@@ -72,16 +73,16 @@ it("blocks while the changed amount is being priced, then uses its fee", async (
   mock.price.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "2" } });
   await waitFor(() => expect(screen.getByText(T.feePending)).toBeInTheDocument());
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   await act(async () => resolve(response("20000000000000")));
   expect(await screen.findByText(T.feeNeeded("20", "Unit"))).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
 });
 it("explains a failed quote and lets the user check it again", async () => {
   mock.price.mockRejectedValue(Error("offline"));
   open(); fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "2" } });
   await waitFor(() => expect(screen.getByText(T.feeUnknown)).toBeInTheDocument());
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled();
   mock.price.mockResolvedValue(response());
   fireEvent.click(screen.getByRole("button", { name: T.retryFee }));
   await waitFor(() => expect(screen.getByText(T.feeEstimate("0.0128", "Unit"))).toBeInTheDocument());
@@ -89,7 +90,7 @@ it("explains a failed quote and lets the user check it again", async () => {
 it("does not price an on-chain deposit for a withdrawal request", async () => {
   open("to-funding");
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "2" } });
-  expect(screen.getByRole("button", { name: "Move to funding" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled();
   expect(mock.price).not.toHaveBeenCalled();
   expect(screen.queryByRole("region", { name: W.title })).not.toBeInTheDocument();
 });
@@ -161,8 +162,8 @@ it("stops projecting once a transfer starts, so a new balance cannot subtract th
   let finish!: () => void;
   mock.deposit.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
   const view = open(); type("2"); await screen.findByText(W.about("8.000001", "VQ"));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Move to trading" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: M.confirm }));
   await waitFor(() => expect(mock.deposit).toHaveBeenCalledOnce());
   expect(screen.queryByRole("region", { name: W.title })).not.toBeInTheDocument();
   mock.local = "8.000001"; view.refresh();
@@ -181,7 +182,7 @@ it("keeps a local coin's minimum, prices its movable amount, and rejects one uni
   expect(mock.price).toHaveBeenCalledWith({ Local: "7" }, "9000001", "wallet-a");
   type("9.000002");
   expect(screen.getByText(L.tooMuch("9.000001", "VQ"))).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   expect(screen.queryByRole("region", { name: W.title })).not.toBeInTheDocument();
 });
 it.each([["Frozen", "Liquid", "assetFrozen"], ["Live", "Frozen", "accountFrozen"], ["Live", "Blocked", "accountFrozen"], ["Destroying", "Liquid", "inactive"]] as const)(
@@ -189,7 +190,7 @@ it.each([["Frozen", "Liquid", "assetFrozen"], ["Live", "Frozen", "accountFrozen"
     Object.assign(mock, { assetStatus, accountStatus }); open(); type("1");
     expect(await screen.findByText(L[reason])).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Max" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
     expect(mock.deposit).not.toHaveBeenCalled();
   });
 it("blocks pending or failed limits, then recovers through a read-only retry", async () => {
@@ -198,21 +199,21 @@ it("blocks pending or failed limits, then recovers through a read-only retry", a
   open(); type("1");
   expect(await screen.findByText(L.checking)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Max" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   await act(async () => reject(Error("offline")));
   expect(await screen.findByText(L.failed)).toBeInTheDocument();
   expect(screen.queryByText(T.noCoins)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: L.retry }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled());
   expect(mock.deposit).not.toHaveBeenCalled();
 });
 it("discards cached limits on a failed refresh and reads again after runtime changes", async () => {
   const view = open(); type("1");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Move to trading" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled());
   mock.read.mockRejectedValueOnce(Error("offline"));
   await act(() => view.client.invalidateQueries({ queryKey: ["localDepositLimit"] }));
   expect(await screen.findByText(L.failed)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Max" })).toBeDisabled();
   mock.runtime = "2"; mock.accountStatus = "Frozen"; view.refresh();
   expect(await screen.findByText(L.accountFrozen)).toBeInTheDocument();
@@ -224,8 +225,8 @@ it("distinguishes zero coins and the coin minimum, and leaves withdrawals availa
   await act(() => view.client.invalidateQueries({ queryKey: ["localDepositLimit"] }));
   expect(await screen.findByText(L.keep("0.000001", "VQ"))).toBeInTheDocument();
   expect(screen.queryByText(T.noCoins)).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Move to trading" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Trading to Funding" })); type("1");
-  expect(screen.getByRole("button", { name: "Move to funding" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: M.toWallet })); type("1");
+  expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled();
   expect(screen.queryByText(L.keep("0.000001", "VQ"))).not.toBeInTheDocument();
 });

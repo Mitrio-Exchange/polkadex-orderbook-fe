@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { TERMS } from "@/copy/terms";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { afterConnectPath } from "@/lib/connect/afterConnect";
 import { defaultConfig } from "@orderbook/core/config";
@@ -78,8 +79,8 @@ function open(search = "") {
     <Routes><Route path="/trading/:id" element={<Trade />} /></Routes></MemoryRouter>;
   const view = render(ui()); return { ...view, redraw: () => view.rerender(ui()) };
 }
-const toPro = () => userEvent.click(screen.getByRole("button", { name: "Pro", exact: true }));
-const toSimple = () => userEvent.click(screen.getByRole("button", { name: "Simple", exact: true }));
+const toPro = () => userEvent.click(screen.getByRole("button", { name: TERMS.advanced, exact: true }));
+const toSimple = () => userEvent.click(screen.getByRole("button", { name: TERMS.simple, exact: true }));
 const enterPro = async () => {
   await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "0.8");
   await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "12.3");
@@ -94,13 +95,21 @@ beforeEach(() => {
 });
 
 describe("trade drafts across views", () => {
+  it("names the views Simple and Advanced, never Pro (docs/UX.md 2)", () => {
+    open();
+    const toggle = screen.getByRole("group", { name: V.title });
+    expect(within(toggle).getByRole("button", { name: TERMS.simple, exact: true })).toBeInTheDocument();
+    expect(within(toggle).getByRole("button", { name: TERMS.advanced, exact: true })).toBeInTheDocument();
+    expect(within(toggle).queryByRole("button", { name: "Pro", exact: true })).toBeNull();
+  });
+
   it("opens a buy entry in Simple without changing a saved Pro preference or sending", async () => {
     localStorage.setItem(TRADE_VIEW_KEY, "pro");
     render(<MemoryRouter initialEntries={["/swap"]}><Routes>
       <Route path="/swap" element={<Swap />} /><Route path="/trading/:id" element={<Trade />} />
     </Routes></MemoryRouter>);
     await userEvent.click(screen.getByRole("link", { name: `${B.buy("PDEX")} ${B.spend("USDT")}` }));
-    expect(screen.getByRole("button", { name: "Simple", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: TERMS.simple, exact: true })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("tab", { name: S.buy })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("textbox")).toHaveValue("");
     expect(localStorage.getItem(TRADE_VIEW_KEY)).toBe("pro");
@@ -130,7 +139,7 @@ describe("trade drafts across views", () => {
     await userEvent.click(screen.getByRole("button", { name: S.buyButton("PDEX") }));
     expect(screen.getByRole("button", { name: "Unlock test key" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Simple URL" }));
-    expect(screen.getByRole("button", { name: "Pro", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: TERMS.advanced, exact: true })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("12.3");
     expect(screen.getByRole("textbox", { name: /Amount/ })).toBeDisabled();
     expect(state.place).not.toHaveBeenCalled();
@@ -139,7 +148,7 @@ describe("trade drafts across views", () => {
   });
   it("ignores unknown entry hints and keeps the saved view", () => {
     localStorage.setItem(TRADE_VIEW_KEY, "pro"); open("?view=buy-now");
-    expect(screen.getByRole("button", { name: "Pro", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: TERMS.advanced, exact: true })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
     expect(state.unlock).not.toHaveBeenCalled(); expect(state.place).not.toHaveBeenCalled();
   });
@@ -149,7 +158,7 @@ describe("trade drafts across views", () => {
     const dialog = await startPrice();
     await userEvent.type(dialog.getByRole("textbox", { name: P.price("PDEX", "USDT") }), "0.8");
     await userEvent.click(dialog.getByRole("button", { name: L.review }));
-    expect(screen.getByRole("button", { name: "Pro", exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: TERMS.advanced, exact: true })).toBeDisabled();
     expect(state.simple).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: L.confirm }));
     await screen.findByRole("dialog", { name: L.resultTitle });
@@ -176,7 +185,7 @@ describe("trade drafts across views", () => {
     expect(dialog.getByText("0.01 USDT")).toBeInTheDocument();
     expect(dialog.getByText(P.timing)).toBeInTheDocument();
     expect(state.unlock).not.toHaveBeenCalled(); expect(state.place).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Pro", exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: TERMS.advanced, exact: true })).toBeDisabled();
     await userEvent.click(dialog.getByRole("button", { name: P.apply }));
     expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("37.5");
     expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveFocus();
@@ -229,7 +238,7 @@ describe("trade drafts across views", () => {
     expect(dialog.getByRole("button", { name: P.apply })).toBeDisabled();
     await userEvent.click(dialog.getByRole("button", { name: P.back }));
     expect(screen.queryByRole("dialog", { name: P.title })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pro", exact: true })).toBeEnabled();
+    expect(screen.getByRole("button", { name: TERMS.advanced, exact: true })).toBeEnabled();
   });
   it("keeps an unsent draft while connecting the first wallet and adding its first key", async () => {
     state.main = ""; state.key = ""; const view = open();
@@ -278,7 +287,7 @@ describe("trade drafts across views", () => {
 
   it("remembers only the chosen view after remount, never amounts or prices", async () => {
     const view = open(); await toPro(); await enterPro(); view.unmount(); open();
-    expect(screen.getByRole("button", { name: "Pro", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: TERMS.advanced, exact: true })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("");
     expect(Object.values(localStorage)).toEqual(["pro"]); expect(sessionStorage.length).toBe(0);
@@ -288,7 +297,7 @@ describe("trade drafts across views", () => {
   it("holds the Advanced draft while unlocking and allows switching after cancel", async () => {
     state.deferUnlock = true; open(); await toPro(); await enterPro();
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
-    expect(screen.getByRole("button", { name: "Simple", exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: TERMS.simple, exact: true })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: /Amount/ })).toBeDisabled();
     expect(state.place).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Cancel unlock" }));
@@ -317,7 +326,7 @@ describe("trade drafts across views", () => {
     await userEvent.click(screen.getByRole("button", { name: "Unlock test key" }));
     expect(state.place).toHaveBeenCalledTimes(1);
     expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ amount: "12.3", price: "0.8", side: "Bid", orderType: "LIMIT" }));
-    expect(screen.getByRole("button", { name: "Simple", exact: true })).toBeEnabled();
+    expect(screen.getByRole("button", { name: TERMS.simple, exact: true })).toBeEnabled();
   });
 
   it.each(["wallet", "key", "market"])("clears both drafts when the %s changes", async (change) => {
@@ -333,7 +342,7 @@ describe("trade drafts across views", () => {
   it("finishes Simple review before switching views and keeps its draft on Back", async () => {
     open(); await userEvent.type(screen.getByRole("textbox"), "30");
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
-    expect(screen.getByRole("button", { name: "Pro", exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: TERMS.advanced, exact: true })).toBeDisabled();
     expect(screen.getByRole("button", { name: P.title })).toBeDisabled();
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.back }));
     await toPro(); await toSimple(); expect(screen.getByRole("textbox")).toHaveValue("30");
@@ -344,7 +353,7 @@ describe("trade drafts across views", () => {
     let finish!: () => void;
     state.place.mockImplementation(() => new Promise((resolve, reject) => { finish = () => success ? resolve(undefined) : reject(new Error("refused")); }));
     open(); await toPro(); await enterPro(); await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
-    expect(screen.getByRole("button", { name: "Simple", exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: TERMS.simple, exact: true })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: /Amount/ })).toBeDisabled();
     await act(async () => finish());
     await toSimple(); await toPro(); expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue(success ? "" : "12.3");

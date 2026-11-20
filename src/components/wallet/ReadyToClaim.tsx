@@ -7,6 +7,7 @@ import { num } from "@/lib/format";
 import { venueNative } from "@/config/venue";
 import { displaySymbol } from "@/lib/chain/displaySymbol";
 import { claimState, claimHint, type ClaimItem } from "@/lib/wallet/claims";
+import { COLLECT as T } from "@/copy/collect";
 
 /**
  * The second half of a withdrawal.
@@ -61,13 +62,9 @@ export function ReadyToClaim({
         <Spinner className="w-4 h-4 shrink-0 mt-0.5" />
         <div className="text-sm">
           <p className="font-semibold">
-            {state.pending === 1 ? "A withdrawal is settling" : `${state.pending} withdrawals are settling`}
+            {state.pending === 1 ? T.notReadyOne : T.notReadyMany(String(state.pending))}
           </p>
-          <p className="text-muted text-xs mt-1">
-            The engine is processing {state.pending === 1 ? "it" : "them"}. Once
-            settled you will be able to claim {state.pending === 1 ? "it" : "them"}
-            {" "}here, which releases the funds to your funding account.
-          </p>
+          <p className="text-muted text-xs mt-1">{T.wait}</p>
         </div>
       </Card>
     );
@@ -91,7 +88,7 @@ export function ReadyToClaim({
     <Card className="p-4 mb-4 flex flex-col gap-4">
       <div>
         <p className="font-semibold text-sm">
-          {state.assetCount === 1 ? "1 withdrawal is ready to claim" : `${state.assetCount} withdrawals are ready to claim`}
+          {state.assetCount === 1 ? T.readyOne : T.readyMany(String(state.assetCount))}
         </p>
         <p className="text-muted text-xs mt-1">
           {/* A claim is a transaction on the venue's chain, paid in its native token. */}
@@ -133,7 +130,7 @@ export function ReadyToClaim({
                 });
               }}
             >
-              {busy ? "Claiming..." : needsWallet ? "Connect to claim" : "Claim"}
+              {busy ? T.collecting : needsWallet ? T.connectToCollect : T.collect}
             </Button>
           </div>
         );
@@ -144,9 +141,7 @@ export function ReadyToClaim({
           second call to action - learnings 5.5 and connectCta.ts: the body gets
           one prompt, not two. */}
       {needsWallet && (
-        <p className="text-xs text-muted">
-          Your funding wallet signs the transaction that releases these funds.
-        </p>
+        <p className="text-xs text-muted">{T.needsWallet}</p>
       )}
     </Card>
   );

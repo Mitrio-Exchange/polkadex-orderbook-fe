@@ -1,3 +1,5 @@
+import { TERMS } from "./terms";
+
 export const BUY_COINS = {
   title: "Buy coins",
   subtitle: "Choose the coin to buy and the coin to spend.",
@@ -5,7 +7,7 @@ export const BUY_COINS = {
   confirm: "No funds move until you confirm a trade.",
   funds: "Buying here uses coins you have added for trading.",
   network: "Need coins from another network? Add them first, then return to buy.",
-  add: "Add funds",
+  add: TERMS.addFunds,
   browse: "Browse markets",
   search: "Search coins",
   placeholder: "Coin to buy or spend",

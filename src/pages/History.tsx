@@ -10,6 +10,7 @@ import {
 import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
+import { TERMS } from "@/copy/terms";
 import { Card, Tabs } from "@/ui";
 import { num } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
@@ -43,7 +44,9 @@ export function History() {
   }, { replace: true });
   return (
     <Page>
-      <PageTitle title="Activity" subtitle="Your orders, trades and transfers - newest first" />
+      {/* Named as the Funds page links it (docs/UX.md 1). The rest of this
+          page's words are History v2, sprint 7. */}
+      <PageTitle title={TERMS.history} subtitle="Your orders, trades and transfers - newest first" />
       <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery /></ErrorBoundary>
       {search.get("check") === "trade" && <p role="status" className="text-sm text-muted mb-3">{T.checkHistory}</p>}
       <ConnectGate label="Connect to view your transactions">

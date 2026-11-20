@@ -38,6 +38,8 @@ import { PRICE_DRAFT } from "@/copy/priceDraft";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { TRADE_VIEW } from "@/copy/tradeView";
+import { TERMS } from "@/copy/terms";
+import { FUNDS } from "@/copy/funds";
 import { loadTradeView, saveTradeView, type TradeView } from "@/lib/trade/viewPreference";
 import type { SimpleDraft, AdvancedDraft } from "@/lib/trade/draft";
 
@@ -180,7 +182,7 @@ function ProGate({
   // the boundary stops the NEXT one from blanking the app, which is the part
   // that made this bug expensive to report.
   return (
-    <ErrorBoundary label="The Pro terminal">
+    <ErrorBoundary label={TERMS.advancedView}>
       <ProTerminal market={market} id={id} {...form} />
     </ErrorBoundary>
   );
@@ -295,8 +297,9 @@ function MarketBar({
           value={mode}
           onChange={(v) => setMode(v as "simple" | "pro")}
           items={[
-            { value: "simple", label: "Simple" },
-            { value: "pro", label: "Pro" },
+            // The code keeps "pro"; the user sees docs/UX.md's word (2.2 stuck point 11).
+            { value: "simple", label: TERMS.simple },
+            { value: "pro", label: TERMS.advanced },
           ]}
         />
       </fieldset>
@@ -496,7 +499,7 @@ function PlaceOrder({
           />
         </>
       ) : (
-        <Button full onClick={() => onToogleConnectExtension(true)}>Connect Wallet</Button>
+        <Button full onClick={() => onToogleConnectExtension(true)}>{TERMS.connectWallet}</Button>
       )}
     </Card>
   );
@@ -641,9 +644,9 @@ function OrdersPanel({ market }: { market: any }) {
             {/* An empty state that offers the action resolving it, per UX
                 learnings 5.3 - the old copy named a page that no longer
                 exists, which is 5.2's broken link in prose form. */}
-            <p className="text-muted">Your funding and trading balances are on one screen.</p>
+            <p className="text-muted">{FUNDS.onePage}</p>
             <Link to={WALLET.root} className="text-accent-2 font-semibold text-xs">
-              Open wallet
+              {FUNDS.open}
             </Link>
           </div>
         )}

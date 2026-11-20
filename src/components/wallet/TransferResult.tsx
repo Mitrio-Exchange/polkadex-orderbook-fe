@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Card, Button } from "@/ui";
 import { WALLET } from "@/lib/routes/wallet";
+import { HISTORY_TAB, historyLink, type HistoryTab } from "@/lib/routes/history";
 import { TRANSFER_PROGRESS as T } from "@/copy/transferProgress";
 import { amountText } from "@/lib/trade/display";
 import type { TransferOutcome } from "@/lib/wallet/transferProgress";
@@ -31,8 +32,10 @@ export function TransferReference({ hash }: { hash: string }) {
   </div>;
 }
 
-export function TransferResult({ result, back, scope, title = T.title, backLabel = T.again, busy = false }: {
+export function TransferResult({ result, back, scope, title = T.title, backLabel = T.again, busy = false, tab }: {
   result: TransferResultValue; back: () => void; scope?: ReactNode; title?: string; backLabel?: string; busy?: boolean;
+  /** The History tab this move appears on. Without it, a received send goes to withdrawals and anything else to deposits. */
+  tab?: HistoryTab;
 }) {
   const { outcome } = result;
   const hash = "hash" in outcome ? outcome.hash : undefined;
@@ -50,7 +53,9 @@ export function TransferResult({ result, back, scope, title = T.title, backLabel
     {hash && <TransferReference hash={hash} />}
     {scope ?? <p className="text-xs text-muted">{T.scope}</p>}
     <Link className="text-accent-2 font-semibold" to={WALLET.root}>{T.funds}</Link>
-    <Link className="text-accent-2 font-semibold" to={WALLET.activity}>{T.activity}</Link>
+    {/* Lands on the list the result is about: a send is collected from the
+        withdrawals tab, an add appears on the deposits tab (review of sprint 2). */}
+    <Link className="text-accent-2 font-semibold" to={historyLink(tab ?? (outcome.state === "requested" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits))}>{T.activity}</Link>
     {outcome.state !== "unknown" && <Button variant="secondary" disabled={busy} onClick={back}>{backLabel}</Button>}
   </Card>;
 }
