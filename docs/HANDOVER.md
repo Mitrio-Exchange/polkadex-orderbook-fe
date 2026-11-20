@@ -22,7 +22,7 @@ If you use an AI coding assistant, give it `AI-ASSISTANT-PROMPT.md`.
    served from our domain or from IPFS; it keeps no server-side state of ours.
 4. Live data (book, trades, orders, balances) comes from the venue gateway.
    History is meant to come from the chain through a SubQuery indexer, cached
-   in the browser. That second part is not built yet.
+   in the browser. The client and cache exist (sprint 3); no screen reads them yet.
 5. The trading key on each device is a limited proxy key. It can trade but can
    never move funds out; withdrawals are signed by the user's wallet. Decision
    D7 sets the target limits (USDT markets, 1,000 USDT a trade, 5,000 USDT a
@@ -33,7 +33,7 @@ If you use an AI coding assistant, give it `AI-ASSISTANT-PROMPT.md`.
 
 | | Objective | Where it is specified | Where it stands |
 |---|---|---|---|
-| O1 | No central database of trade history. Trades are proven on chain; the indexer is a rebuildable cache; the browser keeps its own copy | `ARCHITECTURE.md` 3 and 4, `INDEXER.md` | Design agreed (decision D1). Venue side: `snapshots/<id>/outcomes.scale` and `outcomes_root` in the 198-byte snapshot summary, in venue PR #33 (merged 2026-11-19; `INDEXER.md` section 1). Still missing: its test vector in this repository (Q8). Front-end code: not started |
+| O1 | No central database of trade history. Trades are proven on chain; the indexer is a rebuildable cache; the browser keeps its own copy | `ARCHITECTURE.md` 3 and 4, `INDEXER.md` | Design agreed (decision D1). Venue side: `snapshots/<id>/outcomes.scale` and `outcomes_root` in the 198-byte snapshot summary, in venue PR #33 (merged 2026-11-19; `INDEXER.md` section 1). Still missing: its test vector in this repository (Q8). Front-end code: the indexer client and browser cache are built against hand-written fixtures (sprint 3); no screen reads them yet |
 | O2 | As easy as Binance, in words a fifth grader can read | `PRODUCT.md` 3 and 5, `UX.md` | The Simple buy/sell screen is at parity. The journey around it (connect, set up, add funds, history, send to wallet) takes about 31 to 35 actions and 5 to 6 wallet prompts against a target of about 12 and 2 to 3 |
 | O3 | An Advanced view for seasoned traders | `UX.md` 2.3, `FEATURE-COMPLETION.md` FC-12 | Basic terminal: limit and market, click-to-fill, cancel, cancel all. Most speed features missing |
 | - | Everything rebrandable with little effort | `REBRANDING.md` | Name, colours and logo are one place each. Chain name, token symbol and about half the sentences are not yet |
@@ -49,7 +49,7 @@ browser
   venue service    src/core/utils/orderbookService/venue/   (meant to be the only caller of src/venue)
   venue API layer  src/venue/             (YOUR TEAM's: REST, streams, codec, signing, nonces, exit)
   pure logic       src/lib/**             (no React or I/O; new modules import-free)
-  indexer client   src/lib/indexer        (to be built, sprint 3)
+  indexer client   src/lib/indexer        (built in sprint 3; History reads it from sprint 7)
         |                   |                    |                 |
   venue gateway      Polkadex chain       SubQuery indexer      datafeed
   (live)             (custody, proofs)    (history cache)       (reference prices)
@@ -72,7 +72,7 @@ succeeds, the IPFS build verifies.
 | History (`/wallet/activity`) | The gateway's recent window only, no dates, no coverage label |
 | Advanced (`ProTerminal` in `src/pages/Trade.tsx`) | Basic terminal; the market selector has one option |
 | Exit when the venue is down (FC-16) | Primitives in `src/venue/exit.ts` and, since PR #33, `exitGate.ts` (when the exit opens and why it is refused). The venue service reads it as `exitStatus()` in plain words (sprint 10); no screen |
-| Indexer and browser cache | Not started |
+| Indexer and browser cache | `src/lib/indexer` (sprint 3): client, cache, coverage states and the trade merge, tested against hand-written fixtures. Not wired to History (sprint 7) and not run against a live indexer (Q3) |
 
 The review lists every defect with file and line. The ones to know about before
 you touch anything:

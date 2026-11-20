@@ -26,6 +26,15 @@ describe("static IPFS configuration", () => {
     expect(problems.join(" ")).toContain(key);
     expect(problems.join(" ")).not.toContain("private-service.example");
   });
+  it("accepts no indexer, and an absolute https indexer", () => {
+    expect(ipfsBuildProblems(buildRuntimeConfig({ ...env, INDEXER_URL: "" }))).toEqual([]);
+    expect(ipfsBuildProblems(buildRuntimeConfig({ ...env, INDEXER_URL: "https://indexer.example/graphql" }))).toEqual([]);
+  });
+  it.each(["/indexer", "http://indexer.example", "https://user:secret@indexer.example", "https://indexer.example?key=secret"])("rejects an indexer a static build cannot reach safely: %s", (url) => {
+    const problems = ipfsBuildProblems(buildRuntimeConfig({ ...env, INDEXER_URL: url })).join(" ");
+    expect(problems).toContain("INDEXER_URL");
+    expect(problems).not.toContain("secret");
+  });
   it("validates the effective alias value rather than a shadowed bare setting", () => {
     expect(ipfsBuildProblems(buildRuntimeConfig({ ...env, VITE_VENUE_GATEWAY_URL: "/" })).join(" ")).toContain("VENUE_GATEWAY_URL");
   });

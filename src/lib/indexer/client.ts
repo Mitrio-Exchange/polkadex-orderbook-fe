@@ -1,0 +1,300 @@
+// The indexer's GraphQL client (docs/INDEXER.md section 3): a plain fetch POST, no dependency.
+//
+// Every call resolves to a Result; nothing here throws at a caller, and a failure carries a kind
+// (network, timeout, aborted, http, graphql, malformed) for the screen to word from src/copy, with
+// the technical detail kept apart. Every row is checked by rows.ts before it is returned, and a page
+// with one bad row is refused whole: the list's cursor then stays where it was, so a later fix in
+// the indexer fills the gap instead of the app skipping past it forever.
+import { accountHex } from "./account";
+import { follows, positionOf, type Position } from "./order";
+import { CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY } from "./queries";
+import { RowProblem, readDeposit, readHealth, readOrder, readTrade, readWithdrawal } from "./rows";
+import type { HistoryKind, IndexerFailure, IndexerHealth, IndexedTrade, Result, RowOf } from "./types";
+
+export type FetchLike = (
+  url: string,
+  init: {
+    method: "POST";
+    headers: Record<string, string>;
+    body: string;
+    signal: AbortSignal;
+    credentials: "omit";
+    redirect: "error";
+  }
+) => Promise<{
+  ok: boolean;
+  status: number;
+  text: () => Promise<string>;
+  headers?: { get: (name: string) => string | null } | null;
+  body?: ReadableStream<Uint8Array> | null;
+}>;
+
+// The largest reply read, in bytes. A page of 500 rows is far below it; a larger reply is refused
+// before it is parsed, so a broken or hostile indexer cannot exhaust the tab's memory.
+export const MAX_REPLY_BYTES = 8 * 1024 * 1024;
+
+class TooLarge extends Error {}
+
+// Reads the reply body up to `cap` bytes: by its stream when there is one, stopping as soon as the
+// cap is passed; otherwise by text(), checked after.
+const readCapped = async (
+  response: Awaited<ReturnType<FetchLike>>,
+  cap: number
+): Promise<string> => {
+  const declared = Number(response.headers?.get("content-length") ?? NaN);
+  if (Number.isFinite(declared) && declared > cap) throw new TooLarge();
+  const stream = response.body;
+  if (stream && typeof stream.getReader === "function") {
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let size = 0;
+    let out = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > cap) {
+        await reader.cancel().catch(() => undefined);
+        throw new TooLarge();
+      }
+      out += decoder.decode(value, { stream: true });
+    }
+    return out + decoder.decode();
+  }
+  const text = await response.text();
+  // A JavaScript string's length counts UTF-16 units, at most the byte count of its UTF-8 form.
+  if (text.length > cap) throw new TooLarge();
+  return text;
+};
+
+export const PAGE_SIZE_DEFAULT = 100;
+export const PAGE_SIZE_MAX = 500;
+export const MAX_PAGES_DEFAULT = 20;
+export const MAX_PAGES_LIMIT = 100;
+export const TIMEOUT_MS_DEFAULT = 15_000;
+
+export type ClientOptions = {
+  url: string;
+  fetch?: FetchLike;
+  timeoutMs?: number;
+  pageSize?: number;
+  maxPages?: number;
+  maxReplyBytes?: number;
+};
+
+export type Page<T> = { rows: T[]; hasNextPage: boolean; endCursor: string | null };
+
+// What a run of pages gathered. `rows` are every checked row up to the last good page and
+// `endCursor` is that page's cursor (the one to resume from); `error` says why it stopped early;
+// `hasMore` says the indexer has rows beyond the page budget.
+export type Collected<T> = {
+  rows: T[];
+  endCursor: string | null;
+  hasMore: boolean;
+  pages: number;
+  error: IndexerFailure | null;
+};
+
+const fail = (kind: IndexerFailure["kind"], detail: string, status?: number): { ok: false; error: IndexerFailure } => ({
+  ok: false,
+  error: status === undefined ? { kind, detail } : { kind, detail, status },
+});
+
+const clamp = (value: number | undefined, fallback: number, max: number): number =>
+  value === undefined || !Number.isFinite(value) ? fallback : Math.min(max, Math.max(1, Math.floor(value)));
+
+const short = (text: string): string => (text.length > 300 ? `${text.slice(0, 300)}...` : text);
+
+const READERS: { [K in HistoryKind]: (v: unknown, where: string) => RowOf[K] } = {
+  trades: readTrade,
+  orders: readOrder,
+  deposits: readDeposit,
+  withdrawals: readWithdrawal,
+};
+
+const belongsTo = <K extends HistoryKind>(kind: K, row: RowOf[K], hex: string): boolean =>
+  kind === "trades"
+    ? (row as IndexedTrade).maker === hex || (row as IndexedTrade).taker === hex
+    : (row as RowOf["orders" | "deposits" | "withdrawals"]).account === hex;
+
+// One connection: { nodes, pageInfo { hasNextPage endCursor } }, each node checked.
+const readConnection = <T>(data: Record<string, unknown>, name: string, read: (v: unknown, where: string) => T, first: number): Page<T> => {
+  const conn = data[name];
+  if (typeof conn !== "object" || conn === null || Array.isArray(conn)) throw new RowProblem(name, "is not a connection");
+  const { nodes, pageInfo } = conn as { nodes?: unknown; pageInfo?: unknown };
+  if (!Array.isArray(nodes)) throw new RowProblem(`${name}.nodes`, "is not a list");
+  if (nodes.length > first) throw new RowProblem(`${name}.nodes`, `has more than the ${first} rows asked for`);
+  if (typeof pageInfo !== "object" || pageInfo === null) throw new RowProblem(`${name}.pageInfo`, "is not an object");
+  const { hasNextPage, endCursor } = pageInfo as { hasNextPage?: unknown; endCursor?: unknown };
+  if (typeof hasNextPage !== "boolean") throw new RowProblem(`${name}.pageInfo.hasNextPage`, "is not true or false");
+  if (endCursor !== null && endCursor !== undefined && (typeof endCursor !== "string" || endCursor === ""))
+    throw new RowProblem(`${name}.pageInfo.endCursor`, "is not a cursor");
+  const cursor = (endCursor as string | null | undefined) ?? null;
+  if (hasNextPage && (cursor === null || nodes.length === 0)) throw new RowProblem(`${name}.pageInfo`, "says there is more but gives nowhere to resume");
+  if (nodes.length > 0 && cursor === null) throw new RowProblem(`${name}.pageInfo.endCursor`, "is missing after rows");
+  return { rows: nodes.map((n, i) => read(n, `${name}.nodes[${i}]`)), hasNextPage, endCursor: cursor };
+};
+
+export const createIndexerClient = (options: ClientOptions) => {
+  const doFetch: FetchLike | undefined =
+    options.fetch ?? (typeof fetch === "function" ? (fetch.bind(globalThis) as unknown as FetchLike) : undefined);
+  const timeoutMs = clamp(options.timeoutMs, TIMEOUT_MS_DEFAULT, 120_000);
+  const pageSize = clamp(options.pageSize, PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX);
+  const maxPages = clamp(options.maxPages, MAX_PAGES_DEFAULT, MAX_PAGES_LIMIT);
+  const maxReplyBytes = clamp(options.maxReplyBytes, MAX_REPLY_BYTES, MAX_REPLY_BYTES);
+
+  // One POST. Resolves to the checked `data`, or a classified failure.
+  const request = async <T>(
+    query: string,
+    variables: Record<string, unknown>,
+    read: (data: Record<string, unknown>) => T,
+    signal?: AbortSignal
+  ): Promise<Result<T>> => {
+    if (!doFetch) return fail("network", "this browser has no fetch");
+    if (signal?.aborted) return fail("aborted", "stopped before it started");
+    const controller = new AbortController();
+    let why: "timeout" | "aborted" | null = null;
+    let stop: (reason: unknown) => void = () => undefined;
+    const stopped = new Promise<never>((_, reject) => {
+      stop = reject;
+    });
+    const abort = (reason: "timeout" | "aborted") => {
+      if (why) return;
+      why = reason;
+      controller.abort();
+      stop(new Error(reason));
+    };
+    const timer = setTimeout(() => abort("timeout"), timeoutMs);
+    const onAbort = () => abort("aborted");
+    signal?.addEventListener("abort", onAbort, { once: true });
+    let status: number;
+    let ok: boolean;
+    let body: string;
+    try {
+      // Raced against the stop, so a transport that ignores its signal still ends on time.
+      const response = await Promise.race([
+        doFetch(options.url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ query, variables }),
+          signal: controller.signal,
+          // No cookies or other credentials go to the indexer, and a redirect is refused: the
+          // reply must come from the address the build names.
+          credentials: "omit",
+          redirect: "error",
+        }),
+        stopped,
+      ]);
+      status = response.status;
+      ok = response.ok;
+      body = await Promise.race([readCapped(response, maxReplyBytes), stopped]);
+    } catch (error) {
+      if (error instanceof TooLarge) return fail("malformed", `the reply is larger than ${maxReplyBytes} bytes`);
+      if (why === "timeout") return fail("timeout", `no answer within ${timeoutMs} ms`);
+      if (why === "aborted" || signal?.aborted) return fail("aborted", "stopped");
+      return fail("network", short(error instanceof Error ? error.message : "the request failed"));
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      stopped.catch(() => undefined);
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return ok ? fail("malformed", "the reply is not JSON") : fail("http", `HTTP ${status}`, status);
+    }
+    const reply = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+    const errors = reply?.errors;
+    const messages = Array.isArray(errors)
+      ? errors.map((e) => (typeof e === "object" && e !== null && typeof (e as { message?: unknown }).message === "string" ? (e as { message: string }).message : "an error")).join("; ")
+      : "";
+    if (!ok) return fail("http", short(messages ? `HTTP ${status}: ${messages}` : `HTTP ${status}`), status);
+    if (reply === null) return fail("malformed", "the reply is not an object");
+    // Partial data beside errors is refused: a list with a hole is not shown as the list.
+    if (errors !== undefined && errors !== null) return fail("graphql", short(messages || "the reply carries errors"));
+    const data = reply.data;
+    if (typeof data !== "object" || data === null || Array.isArray(data)) return fail("malformed", "the reply has no data");
+    try {
+      return { ok: true, value: read(data as Record<string, unknown>) };
+    } catch (error) {
+      return fail("malformed", short(error instanceof Error ? error.message : "a row is not as the contract says"));
+    }
+  };
+
+  const health = (signal?: AbortSignal): Promise<Result<IndexerHealth>> =>
+    request(HEALTH, {}, (data) => readHealth(data._metadata, "_metadata"), signal);
+
+  // One page of an account's list, after `after` (null for the first).
+  const page = async <K extends HistoryKind>(
+    kind: K,
+    account: string,
+    after: string | null,
+    signal?: AbortSignal
+  ): Promise<Result<Page<RowOf[K]>>> => {
+    const key = accountHex(account);
+    if (!key.ok) return fail("malformed", `the account is ${key.problem}`);
+    return request(MY_QUERY[kind], { account: key.hex, after, first: pageSize }, (data) => {
+      const got = readConnection(data, CONNECTION[kind], READERS[kind], pageSize);
+      // An indexer that ignored the filter would show someone else's rows as this account's.
+      got.rows.forEach((row, i) => {
+        if (!belongsTo(kind, row, key.hex)) throw new RowProblem(`${CONNECTION[kind]}.nodes[${i}]`, "is another account's");
+      });
+      return got;
+    }, signal);
+  };
+
+  // Pages after `after`, up to the page budget. Rows must arrive in the list's order, after `since`
+  // (the position the cache stands at); an indexer that goes backwards is refused as malformed.
+  const pages = async <K extends HistoryKind>(
+    kind: K,
+    account: string,
+    after: string | null,
+    since: Position | null,
+    signal?: AbortSignal
+  ): Promise<Collected<RowOf[K]>> => {
+    const rows: RowOf[K][] = [];
+    let cursor = after;
+    let last = since;
+    let count = 0;
+    while (count < maxPages) {
+      const result = await page(kind, account, cursor, signal);
+      if (!result.ok) return { rows, endCursor: cursor, hasMore: true, pages: count, error: result.error };
+      const got = result.value;
+      for (let i = 0; i < got.rows.length; i++) {
+        const position = positionOf(kind, got.rows[i]);
+        if (last !== null && !follows(last, position)) {
+          return { rows, endCursor: cursor, hasMore: true, pages: count, error: { kind: "malformed", detail: `${CONNECTION[kind]}.nodes[${i}] is out of order` } };
+        }
+        last = position;
+      }
+      if (got.hasNextPage && got.endCursor === cursor) {
+        return { rows, endCursor: cursor, hasMore: true, pages: count, error: { kind: "malformed", detail: `${CONNECTION[kind]}.pageInfo.endCursor did not move` } };
+      }
+      rows.push(...got.rows);
+      count += 1;
+      // An empty last page keeps the cursor it was asked from.
+      if (got.endCursor !== null) cursor = got.endCursor;
+      if (!got.hasNextPage) return { rows, endCursor: cursor, hasMore: false, pages: count, error: null };
+    }
+    return { rows, endCursor: cursor, hasMore: true, pages: count, error: null };
+  };
+
+  // A market's trades since a time, for candles: one page after `after`.
+  const marketTrades = (market: string, fromMs: number, after: string | null, signal?: AbortSignal): Promise<Result<Page<IndexedTrade>>> => {
+    if (!Number.isSafeInteger(fromMs) || fromMs < 0) return Promise.resolve(fail("malformed", "the start time is not a time"));
+    return request(MARKET_TRADES, { market, fromMs: String(fromMs), after, first: pageSize }, (data) => {
+      const got = readConnection(data, "venueTrades", readTrade, pageSize);
+      got.rows.forEach((row, i) => {
+        if (row.market !== market) throw new RowProblem(`venueTrades.nodes[${i}].market`, "is another market");
+        if (row.tsMs < fromMs) throw new RowProblem(`venueTrades.nodes[${i}].tsMs`, "is before the start time");
+      });
+      return got;
+    }, signal);
+  };
+
+  return { health, page, pages, marketTrades, pageSize, maxPages, timeoutMs };
+};
+
+export type IndexerClient = ReturnType<typeof createIndexerClient>;

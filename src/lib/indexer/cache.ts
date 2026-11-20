@@ -1,0 +1,275 @@
+// The browser's own copy of an account's history (docs/ARCHITECTURE.md section 4): one list per
+// chain (genesis hash), account (hex key) and kind, each with its rows, the cursor it resumes from
+// and when it was last refreshed. A refresh asks only for rows after the cursor; rows are deduped by
+// id, and for orders the newest row per id wins (docs/INDEXER.md section 3).
+//
+// The cache is a convenience: clearing it loses nothing, the indexer rebuilds it. Storage sits
+// behind HistoryStorage so this logic is import-free and tested with the memory store; when
+// IndexedDB is missing or throws (private mode, quota) the lists live in memory for the session and
+// the returned state says so.
+import type { Collected } from "./client";
+import { COMPARE, isPosition, positionOf, type Position } from "./order";
+import type { HistoryKind, IndexedOrder, IndexerFailure, RowOf } from "./types";
+
+export interface HistoryStorage {
+  get(key: string): Promise<unknown>;
+  put(key: string, value: unknown): Promise<void>;
+  // Every key starting with `prefix`; "" is everything.
+  removePrefix(prefix: string): Promise<void>;
+}
+
+export type StorageMode =
+  | { kind: "indexeddb" }
+  | { kind: "memory"; reason: "unavailable" | "failed" };
+
+// 2: orders page by snapshot (their position names it), and each list keeps the indexer deployment
+// it was read from. A version 1 list is dropped and read again.
+export const LIST_VERSION = 2;
+
+export type StoredList<K extends HistoryKind = HistoryKind> = {
+  version: typeof LIST_VERSION;
+  kind: K;
+  rows: RowOf[K][];
+  cursor: string | null; // the indexer's GraphQL cursor to resume after
+  position: Position | null; // where that cursor stands: for trades seq and fill, never the block
+  refreshedAt: number | null; // ms of the last refresh that ended without a failure
+  complete: boolean; // false while rows beyond the page budget, or after a failure, wait
+  deployment: string | null; // the indexer deployment the rows came from; null when it did not say
+};
+
+export type ListState<K extends HistoryKind = HistoryKind> = {
+  kind: K;
+  rows: RowOf[K][];
+  refreshedAt: number | null;
+  ageMs: number | null;
+  complete: boolean;
+  storage: StorageMode;
+  // This read's failure; the rows are then what the browser already had.
+  error: IndexerFailure | null;
+};
+
+const HEX32 = /^0x[0-9a-f]{64}$/;
+
+// A list's key. Both parts are lowercase hex, so two spellings of one account share one list.
+export const listKey = (genesis: string, account: string, kind: HistoryKind): string | null => {
+  const g = genesis.toLowerCase();
+  const a = account.toLowerCase();
+  return HEX32.test(g) && HEX32.test(a) ? `${g}|${a}|${kind}` : null;
+};
+
+export const memoryStorage = (): HistoryStorage => {
+  const map = new Map<string, string>();
+  return {
+    get: async (key) => (map.has(key) ? JSON.parse(map.get(key) as string) : undefined),
+    put: async (key, value) => {
+      map.set(key, JSON.stringify(value));
+    },
+    removePrefix: async (prefix) => {
+      for (const key of [...map.keys()]) if (key.startsWith(prefix)) map.delete(key);
+    },
+  };
+};
+
+// Storage that falls back to memory, for the rest of the session, on the first failure of the
+// browser's store. `mode()` says which one is in use and why.
+export type ResilientStorage = HistoryStorage & { mode: () => StorageMode };
+
+export const resilientStorage = (
+  primary: HistoryStorage | null,
+  whyNot: "unavailable" | "failed" = "unavailable"
+): ResilientStorage => {
+  const memory = memoryStorage();
+  let current: StorageMode = primary ? { kind: "indexeddb" } : { kind: "memory", reason: whyNot };
+  const run = async <T>(op: (s: HistoryStorage) => Promise<T>): Promise<T> => {
+    if (primary && current.kind === "indexeddb") {
+      try {
+        return await op(primary);
+      } catch {
+        current = { kind: "memory", reason: "failed" };
+      }
+    }
+    return op(memory);
+  };
+  return {
+    get: (key) => run((s) => s.get(key)),
+    put: (key, value) => run((s) => s.put(key, value)),
+    // Clearing reaches both stores: after a failover the browser's store may still hold rows from
+    // before it, and a clear must not leave them to reappear next session. Best effort on the
+    // browser's store; the memory copy is always cleared.
+    removePrefix: async (prefix) => {
+      if (primary && current.kind !== "indexeddb") {
+        await primary.removePrefix(prefix).catch(() => undefined);
+      }
+      await run((s) => s.removePrefix(prefix));
+      if (current.kind !== "indexeddb") await memory.removePrefix(prefix);
+    },
+    mode: () => current,
+  };
+};
+
+const empty = <K extends HistoryKind>(kind: K): StoredList<K> => ({
+  version: LIST_VERSION,
+  kind,
+  rows: [],
+  cursor: null,
+  position: null,
+  refreshedAt: null,
+  complete: false,
+  deployment: null,
+});
+
+// The keys a stored row is sorted and deduped by, so a damaged row cannot make a comparison throw.
+const DIG = /^(0|[1-9][0-9]*)$/;
+const digitsAt = (row: Record<string, unknown>, key: string) => typeof row[key] === "string" && DIG.test(row[key] as string);
+const intAt = (row: Record<string, unknown>, key: string) => Number.isSafeInteger(row[key]);
+const SORT_KEYS: Record<HistoryKind, (row: Record<string, unknown>) => boolean> = {
+  trades: (r) => digitsAt(r, "seq") && intAt(r, "fill") && intAt(r, "tsMs"),
+  orders: (r) => digitsAt(r, "id") && digitsAt(r, "snapshotId") && intAt(r, "tsMs"),
+  deposits: (r) => digitsAt(r, "blockNumber") && /^(0|[1-9][0-9]*)-(0|[1-9][0-9]*)$/.test(String(r.id)),
+  withdrawals: (r) => digitsAt(r, "blockNumber") && digitsAt(r, "snapshotId") && intAt(r, "index"),
+};
+const storedRow = (kind: HistoryKind, row: unknown): boolean =>
+  typeof row === "object" && row !== null && typeof (row as { id?: unknown }).id === "string" && SORT_KEYS[kind](row as Record<string, unknown>);
+
+// A stored list from an older version or a damaged store is dropped, not repaired: the indexer
+// rebuilds it.
+export const readStored = <K extends HistoryKind>(kind: K, value: unknown): StoredList<K> => {
+  if (typeof value !== "object" || value === null) return empty(kind);
+  const v = value as Partial<StoredList<K>>;
+  const ok =
+    v.version === LIST_VERSION &&
+    v.kind === kind &&
+    Array.isArray(v.rows) &&
+    v.rows.every((row) => storedRow(kind, row)) &&
+    (v.cursor === null || (typeof v.cursor === "string" && v.cursor !== "")) &&
+    (v.position === null || isPosition(kind, v.position)) &&
+    (v.deployment === null || (typeof v.deployment === "string" && v.deployment !== "")) &&
+    (v.refreshedAt === null || (typeof v.refreshedAt === "number" && Number.isFinite(v.refreshedAt))) &&
+    typeof v.complete === "boolean" &&
+    // A cursor and its position travel together.
+    (v.cursor === null) === (v.position === null);
+  return ok ? (v as StoredList<K>) : empty(kind);
+};
+
+// For orders the newest outcome wins: the later time, then the later snapshot.
+const newer = (a: IndexedOrder, b: IndexedOrder): boolean =>
+  a.tsMs > b.tsMs || (a.tsMs === b.tsMs && BigInt(a.snapshotId) >= BigInt(b.snapshotId));
+
+export const mergeRows = <K extends HistoryKind>(kind: K, existing: RowOf[K][], incoming: RowOf[K][]): RowOf[K][] => {
+  const byId = new Map<string, RowOf[K]>();
+  for (const row of existing) byId.set(row.id, row);
+  for (const row of incoming) {
+    const before = byId.get(row.id);
+    if (kind === "orders" && before && !newer(row as IndexedOrder, before as IndexedOrder)) continue;
+    byId.set(row.id, row);
+  }
+  const compare = COMPARE[kind] as (a: RowOf[K], b: RowOf[K]) => number;
+  return [...byId.values()].sort(compare);
+};
+
+const stateOf = <K extends HistoryKind>(list: StoredList<K>, storage: StorageMode, now: number, error: IndexerFailure | null): ListState<K> => ({
+  kind: list.kind,
+  rows: list.rows,
+  refreshedAt: list.refreshedAt,
+  ageMs: list.refreshedAt === null ? null : Math.max(0, now - list.refreshedAt),
+  complete: list.complete,
+  storage,
+  error,
+});
+
+export type CacheDeps = {
+  storage: ResilientStorage;
+  now: () => number;
+};
+
+export type ListArgs<K extends HistoryKind> = { genesis: string; account: string; kind: K };
+
+const badKey = <K extends HistoryKind>(deps: CacheDeps, kind: K): ListState<K> =>
+  stateOf(empty(kind), deps.storage.mode(), deps.now(), { kind: "malformed", detail: "the chain or the account is not a 32-byte hex key" });
+
+// What the browser has, without asking the indexer: the first paint.
+export const readList = async <K extends HistoryKind>(deps: CacheDeps, args: ListArgs<K>): Promise<ListState<K>> => {
+  const key = listKey(args.genesis, args.account, args.kind);
+  if (key === null) return badKey(deps, args.kind);
+  const stored = readStored(args.kind, await deps.storage.get(key));
+  return stateOf(stored, deps.storage.mode(), deps.now(), null);
+};
+
+// What the indexer said about itself in this refresh (its _metadata), checked before anything it
+// serves is stored: rows go under a chain's key only when the indexer says it serves that chain.
+export type ChainCheck = { genesisHash: string | null; deployment: string | null };
+
+const chainFailure = (args: { genesis: string }, chain: ChainCheck): IndexerFailure | null => {
+  if (chain.genesisHash === null) return { kind: "chainUnverified", detail: "the indexer did not say which chain it serves" };
+  if (chain.genesisHash.toLowerCase() !== args.genesis.toLowerCase()) return { kind: "wrongChain", detail: `the indexer serves ${chain.genesisHash}` };
+  return null;
+};
+
+// Pages after the stored cursor, through `pages` (IndexerClient.pages, or null when no indexer is
+// configured), from an indexer whose chain was checked in the same refresh (`chain`, from its
+// health; null when health could not be read, which stores nothing). Rows a refresh gathered
+// before a failure are kept and the cursor moves past them; the refresh time moves only when the
+// refresh ended without a failure. A list read from another deployment is read again from the
+// start, and so is a list whose stored cursor the indexer refuses (once per refresh).
+export const refreshList = async <K extends HistoryKind>(
+  deps: CacheDeps & {
+    pages: ((kind: K, account: string, after: string | null, since: Position | null) => Promise<Collected<RowOf[K]>>) | null;
+    chain: ChainCheck | null;
+  },
+  args: ListArgs<K>
+): Promise<ListState<K>> => {
+  const key = listKey(args.genesis, args.account, args.kind);
+  if (key === null) return badKey(deps, args.kind);
+  let stored = readStored(args.kind, await deps.storage.get(key));
+  if (deps.pages === null) {
+    return stateOf(stored, deps.storage.mode(), deps.now(), { kind: "notConfigured", detail: "INDEXER_URL is empty" });
+  }
+  if (deps.chain === null) {
+    return stateOf(stored, deps.storage.mode(), deps.now(), { kind: "chainUnverified", detail: "the indexer's health was not read" });
+  }
+  const refused = chainFailure(args, deps.chain);
+  if (refused) return stateOf(stored, deps.storage.mode(), deps.now(), refused);
+  const deployment = deps.chain.deployment;
+  if (stored.deployment !== null && deployment !== null && stored.deployment !== deployment) stored = empty(args.kind);
+
+  const account = args.account.toLowerCase();
+  let got = await deps.pages(args.kind, account, stored.cursor, stored.position);
+  // A stored cursor the indexer no longer accepts (a rebuilt or re-ordered database) would block the
+  // list for good: read it once from the start instead. Rows already stored stay until replaced.
+  if (got.error?.kind === "graphql" && got.rows.length === 0 && stored.cursor !== null) {
+    const again = await deps.pages(args.kind, account, null, null);
+    if (again.error === null || again.rows.length > 0) {
+      stored = { ...empty(args.kind), rows: stored.rows };
+      got = again;
+    }
+  }
+  const last = got.rows.length > 0 ? positionOf(args.kind, got.rows[got.rows.length - 1]) : stored.position;
+  const now = deps.now();
+  const next: StoredList<K> = {
+    version: LIST_VERSION,
+    kind: args.kind,
+    rows: mergeRows(args.kind, stored.rows, got.rows),
+    cursor: got.rows.length > 0 ? got.endCursor : stored.cursor,
+    position: last,
+    refreshedAt: got.error === null ? now : stored.refreshedAt,
+    complete: got.error === null && !got.hasMore,
+    deployment: deployment ?? stored.deployment,
+  };
+  // A cursor never moves without its position, or the reverse.
+  if ((next.cursor === null) !== (next.position === null)) {
+    next.cursor = stored.cursor;
+    next.position = stored.position;
+  }
+  await deps.storage.put(key, next);
+  return stateOf(next, deps.storage.mode(), now, got.error);
+};
+
+// Forget one account on one chain, one chain, or everything. Nothing is lost: the indexer rebuilds it.
+export type ClearScope = Record<string, never> | { genesis: string } | { genesis: string; account: string };
+
+export const clearHistory = async (storage: HistoryStorage, scope: ClearScope = {}): Promise<void> => {
+  const g = "genesis" in scope ? scope.genesis.toLowerCase() : undefined;
+  const a = "account" in scope ? scope.account.toLowerCase() : undefined;
+  const prefix = g === undefined ? "" : a === undefined ? `${g}|` : `${g}|${a}|`;
+  await storage.removePrefix(prefix);
+};

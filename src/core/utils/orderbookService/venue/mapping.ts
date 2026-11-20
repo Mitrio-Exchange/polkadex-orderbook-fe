@@ -11,6 +11,8 @@ import type {
   WriteReply,
 } from "@/venue/wire";
 
+import { tradeId } from "@/lib/indexer/tradeId";
+
 import type { Asset, Balance, Market, Order, OrderSide, OrderStatus, PublicTrade, Ticker, Trade } from "../types";
 import { lotsText, priceText, unitsText, type Scale } from "./units";
 
@@ -83,7 +85,8 @@ export const toUserTrade = (w: WireTrade, t: Terms, market: Market, main: string
   const mine = maker ? w.maker_side : w.maker_side === "buy" ? "sell" : "buy";
   return {
     market,
-    tradeId: `${w.seq}:${w.maker_order_id}:${w.taker_order_id}`,
+    // The indexer builds its VenueTrade id the same way, so History can merge the two.
+    tradeId: tradeId(w.seq, w.maker_order_id, w.taker_order_id),
     price: Number(priceText(w.price, t)),
     qty: Number(lotsText(w.lots, t)),
     isReverted: false,

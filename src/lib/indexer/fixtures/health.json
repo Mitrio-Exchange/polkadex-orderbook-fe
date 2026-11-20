@@ -1,0 +1,10 @@
+{
+  "data": {
+    "_metadata": {
+      "lastProcessedHeight": 4840,
+      "targetHeight": 4842,
+      "genesisHash": "0xf6e25502c425ac7995b8910fbc038813faa8d68277567cde98c61cc94ce02bf7",
+      "deployments": { "1": "QmTestnetIndexerDeployment" }
+    }
+  }
+}

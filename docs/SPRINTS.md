@@ -7,10 +7,11 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Current state
 
-- Latest sprint branch: `sprint-10-adopt-venue-pr33` (done, reviewed, awaiting merge)
-- Based on: `sprint-02-one-vocabulary`, rebased on `main` at `31f96ac`, which
-  includes venue PR #33 (merged 2026-11-19)
-- Next: sprint 3, `sprint-03-indexer-client`, from `sprint-10-adopt-venue-pr33`
+- Latest sprint branch: `sprint-03-indexer-client` (done, reviewed, awaiting merge)
+- Based on: `sprint-10-adopt-venue-pr33` (done, reviewed, awaiting merge),
+  which is `sprint-02-one-vocabulary` rebased on `main` at `31f96ac` with venue
+  PR #33 (merged 2026-11-19)
+- Next: sprint 4, `sprint-04-setup-one-screen`, from `sprint-03-indexer-client`
 - Order: sprint 10 jumped the queue, so the branches run 0, 1, 2, 10, 3, 4 and
   on. Merge them into `main` in that order
 - Waiting on others: Q3 testnet indexer (Ajeesh), Q4 datafeed (Ajeesh), K1 and
@@ -44,7 +45,7 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 | 0 | `sprint-00-handover` | Handover, AI prompt, backlog, this plan, review | - | S | none | done |
 | 1 | `sprint-01-journey-defects` | A1, D6 | 01, 11, 14 | 2 d | none | done, reviewed, awaiting merge |
 | 2 | `sprint-02-one-vocabulary` | A2 part 1: Funds, Add funds, Transfer, header, navigation, shared, `TERMS`; inline-copy guard warns | 08, 14 | 3 d | none | done, reviewed, awaiting merge |
-| 3 | `sprint-03-indexer-client` | B1 | 09 | 3 d | none (fixture); Q3 to go live | todo |
+| 3 | `sprint-03-indexer-client` | B1 | 09 | 3 d | none (fixture); Q3 to go live | done, reviewed, awaiting merge |
 | 4 | `sprint-04-setup-one-screen` | A3, D1 | 03, 04 | 3 d | Q7; K1 (default applies); V3 for the sponsored path | todo |
 | 5 | `sprint-05-get-a-wallet` | A4 | 04 | 2 d | W1 (default applies) | todo |
 | 6 | `sprint-06-add-funds-in-place` | A5 | 05 | 3 d | none for this slice | todo |
@@ -65,7 +66,7 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 | 20 | `sprint-20-help-usd-charts` | A9 help half, A7 USD, B5 | 14, 08, 10 | 3 d | Q4; B4 for ranges | todo |
 | Q | qualification | D5, live-wallet evidence per FC row, accessibility, `UX.md` section 8 test, performance budget | 15, section 4 | 4 to 6 sprints | Ajeesh's infra, testers | todo |
 
-Critical path for O1: sprint 3, then Q3 (a testnet indexer with the venue
+Critical path for O1: sprint 3 (done in code), then Q3 (a testnet indexer with the venue
 handlers), then sprint 11, then Q8 (the outcomes test vector) and an indexer
 that checks `outcomes_root`, then sprint 16. PR #33 is merged.
 
@@ -519,3 +520,143 @@ Self-review:
    kept anywhere the user can reach.
 3. What did I delete or skip? Nothing deleted. `ReadyToClaim` has no test of
    its own; it is covered through `History.test.tsx`.
+
+## Sprint 3: indexer client and browser cache
+
+Branch `sprint-03-indexer-client`, from `sprint-10-adopt-venue-pr33`. Story
+B1, the foundation of objective O1. `src/venue/` and `.env` untouched. Nothing
+user-visible changes: no screen imports `src/lib/indexer` yet, and the build
+tree-shakes it out (below).
+
+Done:
+
+- `INDEXER_URL` declared in `envKeys.ts` (optional, empty by default) and read
+  once by `src/config/indexer.ts` as `none`, `ready` or `invalid`. Empty is
+  `none`, a tested state, never an error. An absolute http(s) URL or a path on
+  the page's origin; credentials, queries and fragments are refused without
+  echoing the value. `ipfsBuildProblems` requires an absolute https URL when a
+  static build sets one. Documented, empty, in `.env.example` and
+  `.env.ipfs.example`; a test asserts both are empty.
+- `src/lib/indexer` (`ARCHITECTURE.md` section 4 has the module table):
+  - `account.ts`: SS58 with prefix 42 or 88, or 32-byte hex, to lowercase
+    `0x` hex; other prefixes, bad checksums and short keys refused. Tested
+    against polkadot.js's own encoder.
+  - `queries.ts`, `client.ts`, `rows.ts`: the five `INDEXER.md` section 3
+    queries plus health, by plain `fetch` POST. Cursor paging (`first` 100,
+    at most 500; at most 20 pages a refresh, resumable), 15 second timeout, an
+    `AbortSignal`, and a transport that ignores its signal still ends on time.
+    Every call resolves to a classified failure (network, timeout, aborted,
+    http, graphql, malformed) with a separate detail, never a throw. Every row
+    is checked: digits stay strings, `tsMs` a safe integer, hex keys, zoned
+    dates, ids consistent with their fields, rows belong to the account asked
+    for and arrive in order after the stored position. A bad page is refused
+    whole and the cursor stays before it.
+  - `cache.ts` and `idbStore.ts`: one list per chain, account and kind with
+    rows, GraphQL cursor, position (trades: `seq`, `fill`), refresh time and
+    completeness. Dedupe by id; orders newest per id. Storage behind a three
+    method interface; IndexedDB when it opens, memory otherwise or after any
+    failure, and every state says which. Clearing by account, chain or all.
+  - `coverage.ts`: the structured coverage states for sprint 7's words.
+  - `merge.ts` and `tradeId.ts`: `ARCHITECTURE.md` 3.4. The gateway mapping
+    (`mapping.ts` `toUserTrade`) now builds its id with the same `tradeId`, so
+    the formats match by construction; a test runs both on one trade.
+- Health asks for SubQuery's `_metadata.genesisHash` as well, and coverage
+  says `wrongChain` when it is not `VENUE_GENESIS_HASH`: one hex key is the
+  same account on every chain, so another chain's indexer would otherwise show
+  someone's history from the wrong network as theirs.
+- Fixtures: one GraphQL reply per query in `src/lib/indexer/fixtures`,
+  hand-written from `INDEXER.md`. `contract.test.ts` parses `INDEXER.md`'s
+  schema and fails if a selection or a fixture row has a field the entity does
+  not, or lacks one it has (proved by planting a missing field and an extra
+  one). `INDEXER.md` section 5 records what the client holds the indexer to,
+  that the fixtures are not recorded from a live indexer (Q3), and that the
+  trade and order fields wait on `formats.md` section 10 (Q8).
+- No copy added: coverage is structured, words come in sprint 7.
+
+Results: `tsc` clean; 221 test files, 3840 tests pass with `.env.example`
+sourced (190 new, 9 new files); `yarn guards` passes all ten (inline-copy warns
+62, unchanged); `vite build` succeeds. Main chunk 2,807,363 bytes before (HEAD
+built the same way) and 2,807,904 after (+541 bytes, gzip +0.24 kB): the shared
+`tradeId` and the new setting. No chunk contains the indexer's queries.
+
+Not done, with reasons:
+
+- No React hook. A thin `useIndexedHistory` would have to choose where the
+  genesis, the account and the refresh cadence come from, which is History's
+  design (sprint 7) and live transfers' (sprint 11); built then, it is a few
+  lines over `refreshList` and `coverageOf`.
+- No live check: there is no testnet indexer (Q3). The fixtures are written
+  from the contract; replace them with recorded replies when one runs.
+- `fake-indexeddb` is not installed (not available offline). The adapter is
+  tested with a hand fake of the calls it makes; the cache logic through the
+  memory store. No test runs a real browser's IndexedDB.
+- `VenueTrade` and `VenueOrder` fields stay unconfirmed (Q8).
+
+Self-review:
+
+1. Which assumption did I make fastest? That the query service writes
+   `BigInt` as digit strings, `Date` with a zone, and has
+   `_metadata.genesisHash`. All three are PostGraphile and SubQuery behaviour
+   as I know it, not seen from our indexer. If any is wrong, every page is
+   refused as malformed: History would say it cannot read the indexer, never
+   show wrong rows, but nothing would load until the reader is changed. The
+   first thing to do with a live indexer is record its replies over the
+   fixtures. Second: that the gateway's `ts_ms` and the indexer's `tsMs` are
+   one clock (the order log's time); the merge sorts by it, and `formats.md`
+   section 10 has to confirm the file carries it. Third: a stored GraphQL
+   cursor is assumed to stay valid; if a re-indexed or upgraded indexer
+   refuses it, that list fails as graphql on every refresh until the cache is
+   cleared. Sprint 7 should offer the reset, or clear a list whose cursor is
+   refused.
+2. Did I do what the learnings warn against? Coverage first reported
+   `blocksBehind: 0` when only pages remained and the real gap was within
+   tolerance: a made-up value. Fixed to the measured gap with a test. A failed
+   refresh with no cache returns `rows: []` beside its `error`; the screen must
+   check the error first (rule 3), and `coverageOf` returns `unreachableEmpty`
+   for it, never an empty "up to date".
+3. What did I delete or skip? Nothing deleted. Skipped: the hook, a real
+   IndexedDB, a bound on cached rows (an active trader's list grows without
+   limit), and two tabs refreshing one list at once (both write, the later
+   wins; dedupe keeps it correct but one may refetch). Also found: in jsdom an
+   SS58 checksum fails (its `TextEncoder`), as `src/venue`'s tests already
+   knew; the tests that decode addresses run in node. A future component test
+   that passes an SS58 address into `accountHex` under jsdom will see "checksum
+   does not match" for that reason, not a bug in the code.
+
+Review fixes (an independent review checked the queries against the SubQuery
+and PostGraphile sources; verdict: ship after fixes):
+
+1. `$fromMs` is now `BigFloat!`: SubQuery stores `BigInt` as Postgres
+   `numeric`, which PostGraphile exposes as `BigFloat`, so the market-trades
+   query would have failed validation on every call.
+2. Dates without a zone are read as UTC: SubQuery stores `Date` as
+   `timestamp` without time zone. The old rule refused every deposit and
+   withdrawal page. The fixtures now carry zone-less times.
+3. A null `_metadata.genesisHash` is its own state, `chainUnverified`, not the
+   right chain.
+4. `refreshList` takes the indexer's own health from the same refresh and
+   stores nothing unless it names this chain (`wrongChain`,
+   `chainUnverified`).
+5. Replies are read with a byte cap (8 MB: declared length, stream, or text),
+   and fetch sends `credentials: "omit"` and `redirect: "error"`.
+6. A rebuilt indexer is detected: `_metadata.deployments` is kept beside each
+   list, and a change reads the list again from the start. A stored cursor the
+   indexer refuses (a GraphQL error) is read once from the start instead of
+   blocking the list. `revoked` is proposed on `VenueTrade` and `VenueOrder`,
+   read by the client, and the merge marks such rows not proven.
+7. An empty `reason` is no reason; an unknown `outcome` is still refused (it is
+   a contract question, never guessed).
+8. Stored positions are validated field by field; the list format is version
+   2 (a version 1 list is dropped and read again).
+9. Orders page by `[SNAPSHOT_ID_ASC, ID_ASC]` with a snapshot position: a new
+   row always belongs to a later snapshot, so text ordering of ids can no
+   longer skip a row that shares the cursor's time.
+10. `INDEXER_URL` as a path is resolved against a fixed base and must stay on
+    it, with no backslash, query or fragment.
+11. Clearing history after a storage failover clears the browser's store too.
+
+Left from the review: the IndexedDB adapter's blocked, version-change and
+quota paths are handled in code (`idbStore.ts`) but tested only through the
+hand-written fake, not a real IndexedDB; and every contract assumption still
+needs replies recorded from a live indexer (Q3), because fixtures written from
+the same document cannot catch a wrong document.

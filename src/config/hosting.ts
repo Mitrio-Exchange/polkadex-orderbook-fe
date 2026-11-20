@@ -29,6 +29,8 @@ export const ipfsBuildProblems = (config: Record<string, string>): string[] => {
   endpoint("VENUE_GATEWAY_URL", "https:");
   endpoint("VENUE_GATEWAY_WS_URL", "wss:", true);
   endpoint("VENUE_RPC_URL", "wss:");
+  // Optional: empty means no indexer. A static build has no proxy, so a set one is absolute https.
+  endpoint("INDEXER_URL", "https:", true);
   for (const key of ["SERVER_BASE_URL", "FAUCET_URL"]) {
     if (config[key]?.trim()) problems.push(`${key} must be empty: this feature needs a server proxy`);
   }

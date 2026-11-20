@@ -1,0 +1,57 @@
+{
+  "data": {
+    "venueOrders": {
+      "nodes": [
+        {
+          "id": "57",
+          "snapshotId": "11",
+          "account": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "market": "native_local:1",
+          "side": "buy",
+          "type": "limit",
+          "price": "2400000",
+          "lots": "20",
+          "filledLots": "0",
+          "outcome": "cancelled",
+          "reason": "cancelled by the owner",
+          "tsMs": "1794994812000",
+          "revoked": false
+        },
+        {
+          "id": "100",
+          "snapshotId": "12",
+          "account": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "market": "native_local:1",
+          "side": "buy",
+          "type": "market",
+          "price": null,
+          "lots": "40",
+          "filledLots": "40",
+          "outcome": "filled",
+          "reason": null,
+          "tsMs": "1794995881123",
+          "revoked": false
+        },
+        {
+          "id": "99",
+          "snapshotId": "12",
+          "account": "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+          "market": "native_local:1",
+          "side": "sell",
+          "type": "limit",
+          "price": "2510000",
+          "lots": "30",
+          "filledLots": "15",
+          "outcome": "resting",
+          "reason": null,
+          "tsMs": "1794995884560",
+          "revoked": false
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "WyJ0c19tc19hc2MiLCJpZF9hc2MiLFsiMTc2MzQ1OTg4NDU2MCIsIjk5Il1d"
+      }
+    }
+  }
+}
