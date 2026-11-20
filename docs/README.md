@@ -1,10 +1,16 @@
 # Docs
 
-Polkadex Orderbook front end. Start with the product, then the part you are
-working on.
+Polkadex Orderbook front end. New here? Read [HANDOVER.md](HANDOVER.md), then
+[SPRINTS.md](SPRINTS.md) for where development stands. Then the product, then
+the part you are working on.
 
 | Document | What it answers |
 |---|---|
+| [HANDOVER.md](HANDOVER.md) | The project summary for a new engineer: what exists, what is next, what we are waiting for |
+| [SPRINTS.md](SPRINTS.md) | Where development stands: the latest sprint branch, what each sprint did and did not do, what comes next |
+| [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md) | Epics and stories with acceptance criteria, sizes, dependencies and status |
+| [AI-ASSISTANT-PROMPT.md](AI-ASSISTANT-PROMPT.md) | The prompt to give an AI coding assistant working here |
+| [reviews/2026-11-18-full-review.md](reviews/2026-11-18-full-review.md) | Independent review of the whole repository against the objectives, with defects by file and line |
 | [PRODUCT.md](PRODUCT.md) | What we are building and for whom: the three objectives, the principles every screen is tested against, the Binance parity matrix, decisions for the CEO |
 | [UX.md](UX.md) | How it looks, moves and talks: navigation, the Simple and Advanced views, every flow and state, motion, components, the plain-language word list |
 | [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) | The next frontend increment after PR2: reviewed device permissions, uncertain results, compatibility, validation and remaining work |
