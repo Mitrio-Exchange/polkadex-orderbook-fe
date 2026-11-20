@@ -1,7 +1,6 @@
 import { UseQueryResult, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ExtensionAccount,
-  useTransactionManager,
   useUserAccounts,
 } from "@aksumite/react-providers";
 import {
@@ -29,7 +28,6 @@ import { sameAccount } from "@/venue/codec";
 
 import { handleTransaction } from "./../helpers/signAndSendExtrinsic";
 import { refreshAccounts } from "./venueQueries";
-const { googleDriveStore } = enabledFeatures;
 
 export type KeyringTypeProxy = {
   mnemonic: string;
@@ -66,7 +64,6 @@ export function useAddProxyAccount({
   const { wallet } = useUserAccounts();
   const { onPushNotification } = useSettingsProvider();
   const { onUserSelectTradingAddress } = useProfile();
-  const { addToTxQueue } = useTransactionManager();
 
   const { mutateAsync, status, error } = useMutation({
     mutationFn: async (addProxyArgs: AddProxyAccountArgs) => {
@@ -80,9 +77,8 @@ export function useAddProxyAccount({
         const signed = await call.signAsync(selectedWallet.address, {
           signer: selectedWallet.signer,
         }).catch(() => { throw new VenueError({ kind: "invalid", reason: "wallet_declined", message: "The wallet did not confirm setup." }); });
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore
-        addToTxQueue(signed);
+        // Sent once, here. The transaction manager submits whatever it is given, so queueing it
+        // there as well sent every setup extrinsic twice.
         await handleTransaction(signed);
       };
 
@@ -137,7 +133,6 @@ export function useAddProxyAccount({
                   step: call.method.method === "register" ? "register" : "add",
                 } });
                 // No network submission until the signed identity is safely saved.
-                addToTxQueue(signed);
                 if (!venueConfig.ok) throw new VenueError({ kind: "config", message: T.errors.config });
                 await sendSetupTransaction(signed, venueConfig.config.pallet);
               },
@@ -162,7 +157,7 @@ export function useAddProxyAccount({
         }
         pair = wallet.addFromMnemonic(mnemonic, name, password).pair;
       }
-      if (importType === "GDrive" && googleDriveStore) {
+      if (importType === "GDrive" && enabledFeatures.googleDriveStore) {
         const jsonAccount = pair.toJson(password);
         await onAddAccountFromJson(jsonAccount);
         await onRefetchGoogleDriveAccounts();

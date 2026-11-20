@@ -1,11 +1,16 @@
 import { Features, defaultConfig } from "../config";
 
-const { disabledFeatures } = defaultConfig;
-
+// Read when asked, never at import: main.tsx sets the runtime config after every module has
+// loaded, so a list taken at import was always the default one, whatever DISABLED_FEATURES said.
+// Despite its name this answers whether the feature is ON, that is, not in DISABLED_FEATURES.
 export const isFeatureDisabled = (v: Features) =>
-  !disabledFeatures?.includes(v);
+  !defaultConfig.disabledFeatures?.includes(v);
 
 export const enabledFeatures = {
-  googleDriveStore: isFeatureDisabled("googleDriveStore"),
-  payWithAnotherFee: isFeatureDisabled("payWithAnotherFee"),
+  get googleDriveStore() {
+    return isFeatureDisabled("googleDriveStore");
+  },
+  get payWithAnotherFee() {
+    return isFeatureDisabled("payWithAnotherFee");
+  },
 };

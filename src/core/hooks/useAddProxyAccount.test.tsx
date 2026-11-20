@@ -12,13 +12,13 @@ import { encodeRegistration, type ScopeInput } from "@/venue/codec";
 
 const h = vi.hoisted(() => ({
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`, hash: `0x${"55".repeat(32)}`,
-  service: {} as any, selected: vi.fn(), notification: vi.fn(), added: vi.fn(),
+  service: {} as any, selected: vi.fn(), notification: vi.fn(), added: vi.fn(), queued: vi.fn(),
 }));
 vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => h.service }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: h.hash, venueId: 1, pallet: "settlement" } } }));
 vi.mock("@aksumite/react-providers", () => ({
   useUserAccounts: () => ({ wallet: { getPair: () => ({ address: h.proxy }), addFromMnemonic: h.added } }),
-  useTransactionManager: () => ({ addToTxQueue: vi.fn() }),
+  useTransactionManager: () => ({ addToTxQueue: h.queued }),
 }));
 vi.mock("@orderbook/core/helpers", () => ({ getAddressFromMnemonic: () => h.proxy, enabledFeatures: {} }));
 vi.mock("../providers/public/settings", () => ({ useSettingsProvider: () => ({ onPushNotification: h.notification }) }));
@@ -117,6 +117,8 @@ describe("direct setup failure recovery", () => {
     await userEvent.click(screen.getByRole("button", { name: T.confirm }));
     await waitFor(() => expect(h.selected).toHaveBeenCalledTimes(1));
     expect(f.send).toHaveBeenCalledTimes(2); expect(store().read()).toBeNull();
+    // Each signed setup extrinsic went to the chain once, from here; none was queued to be sent again.
+    expect(h.queued).not.toHaveBeenCalled();
   });
 
   it("recovers a lost send response only when a finalized receipt proves failure", async () => {

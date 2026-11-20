@@ -16,6 +16,7 @@ import type { ExitRecord } from "@/venue/exitGate";
 
 import type { Asset } from "../types";
 import { unitsText } from "./units";
+import { CHAIN_TYPES } from "./bareExtrinsic";
 
 export type Extrinsic = SubmittableExtrinsic<"promise">;
 
@@ -116,7 +117,7 @@ const connections = new Map<string, ApiPromise>();
 export const chainConnection = (rpcUrl: string): ApiPromise => {
   let api = connections.get(rpcUrl);
   if (!api) {
-    api = new ApiPromise({ provider: new WsProvider(rpcUrl), noInitWarn: true });
+    api = new ApiPromise({ provider: new WsProvider(rpcUrl), noInitWarn: true, types: CHAIN_TYPES });
     // An error event with no listener is thrown by the emitter. The chain provider and `timed`
     // report the failure; the socket reconnects by itself.
     api.on("error", () => undefined);

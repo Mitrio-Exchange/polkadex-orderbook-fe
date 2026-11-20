@@ -46,6 +46,8 @@ export const DEVICE_SETUP = {
   done: "Device access is set up",
   start: "Set up or check this device",
   connectIntro: "Connect your wallet. Then choose the limits for this device.",
+  walletAsking: "Check your wallet. It may ask you to allow this site.",
+  walletRefused: "Your wallet did not answer or said no. Open it, allow this site, then try again.",
   failed: "We could not finish setup. Check its status before you try again.",
   pendingPair: "A past setup still needs a check. Its trading pair is not listed here.",
   checking: "Checking chain records. Older requests may need more than one check.",

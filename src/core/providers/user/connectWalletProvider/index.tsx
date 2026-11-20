@@ -51,7 +51,6 @@ import { venueService } from "../../../utils/orderbookService/venue/service";
 import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DEVICE_REMOVAL } from "@/copy/deviceRemoval";
 import { downloadKeyBackup } from "@/lib/account/downloadBackup";
-const { googleDriveStore } = enabledFeatures;
 
 // Mirrors react-query's status union. v5 renamed the in-flight state from
 // "loading" to "pending" (for both queries and mutations).
@@ -328,7 +327,7 @@ export const ConnectWalletProvider = ({
     GoogleDrive,
     gDriveReady,
     setGDriveReady,
-    enabled: !!hasLocalToken && googleDriveStore,
+    enabled: !!hasLocalToken && enabledFeatures.googleDriveStore,
   });
 
   const { data: googleDriveAccounts, refetch: onRefetchGoogleDriveAccounts } =

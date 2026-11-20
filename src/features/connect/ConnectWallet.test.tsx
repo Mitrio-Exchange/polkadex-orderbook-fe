@@ -8,7 +8,8 @@ import { TRADE } from "@/lib/routes/wallet";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
 import { SetupRetry } from "@/lib/account/setupOutcome";
 
-const { provider, setup, estimate, refresh } = vi.hoisted(() => ({
+const { provider, setup, estimate, refresh, wallet } = vi.hoisted(() => ({
+  wallet: { status: { talisman: "installed" } as Record<string, string>, connect: vi.fn(async (_id: string) => true) },
   provider: {
     selectedWallet: { address: "main", name: "My wallet", source: "talisman" },
     selectedExtension: { id: "talisman" }, onSelectExtension: vi.fn(), onSelectWallet: vi.fn(),
@@ -19,8 +20,8 @@ const { provider, setup, estimate, refresh } = vi.hoisted(() => ({
   refresh: vi.fn(),
 }));
 vi.mock("@aksumite/react-providers", () => ({
-  useExtensions: () => ({ extensionsStatus: { talisman: "installed" } }),
-  useExtensionAccounts: () => ({ extensionAccounts: [provider.selectedWallet] }),
+  useExtensions: () => ({ extensionsStatus: wallet.status }),
+  useExtensionAccounts: () => ({ extensionAccounts: [provider.selectedWallet], connectExtensionAccounts: wallet.connect }),
 }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConnectWalletProvider: () => provider }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ connectExtension: true, onToogleConnectExtension: vi.fn() }) }));
@@ -32,6 +33,8 @@ import { ConnectWallet } from "./ConnectWallet";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  wallet.status = { talisman: "installed" };
+  wallet.connect.mockReset().mockResolvedValue(true);
   provider.onRegisterTradeAccount.mockReset().mockResolvedValue(undefined);
   setup.refetch.mockImplementation(async () => ({ isError: false, data: setup.data }));
   refresh.mockImplementation(async () => (setup.data as { facts: unknown }).facts);
@@ -52,7 +55,7 @@ function Where() {
 const reachSetup = async (from = "/") => {
   render(<MemoryRouter initialEntries={[from]}><ConnectWallet /><Where /></MemoryRouter>);
   await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
-  await userEvent.click(screen.getByRole("button", { name: /My wallet/ }));
+  await userEvent.click(await screen.findByRole("button", { name: /My wallet/ }));
   expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: T.start }));
 };
@@ -156,3 +159,29 @@ describe("connecting through a reviewed device setup", () => {
     expect(document.body.textContent).not.toMatch(/Google Drive|account menu/);
   });
 });
+
+describe("choosing a wallet", () => {
+  it("asks the wallet to allow this site before listing its accounts", async () => {
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    expect(wallet.connect).toHaveBeenCalledWith("talisman");
+    expect(await screen.findByRole("button", { name: /My wallet/ })).toBeInTheDocument();
+  });
+
+  it("stays on the wallet list and says why when the wallet does not answer", async () => {
+    wallet.connect.mockResolvedValueOnce(false);
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.walletRefused);
+    expect(screen.queryByRole("button", { name: /My wallet/ })).not.toBeInTheDocument();
+  });
+
+  it("does not ask a wallet that allowed this site already", async () => {
+    wallet.status = { talisman: "connected" };
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    expect(wallet.connect).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: /My wallet/ })).toBeInTheDocument();
+  });
+});
+
