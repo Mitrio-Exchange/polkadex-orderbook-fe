@@ -85,7 +85,7 @@ you touch anything:
   list must never be sent by mistake (for example before the market list loads).
 - **Device keys are stored with an empty password**, while the unlock prompt
   says the key is encrypted. D7's limits are the real protection; the copy must
-  say so or the key must get real protection. Decision pending (section 7).
+  say so or the key must get real protection. Decision pending (section 8).
 - **No Content-Security-Policy** anywhere. Sprint 13.
 - **Dormant Google Drive key backup** still wired into the connect provider.
   It contradicts the decentralisation rule. Sprint 13 deletes it.
@@ -132,6 +132,8 @@ line with details behind it.
 - Every sprint updates `SPRINTS.md` (status, commit, what is left) and, when it
   closes acceptance, `FEATURE-COMPLETION.md` with evidence. That is how the next
   person picks up the pieces: read the top of `SPRINTS.md`.
+- Work is test-driven (section 7): red first, then green, then a mutation
+  probe, each recorded in the sprint notes.
 - A sprint is done when: `tsc` is clean, the full test suite passes with
   `.env.example` sourced, `yarn guards` passes, `yarn build` succeeds, an
   independent review has been answered, and `SPRINTS.md` says what was done and
@@ -151,7 +153,48 @@ yarn build
 yarn build:ipfs && yarn verify:ipfs
 ```
 
-## 7. Decisions and answers we are waiting for
+## 7. Test-driven development
+
+Every change here is test-driven. It is how increments 3 to 32 were built
+(their write-ups record the red runs, for example `UX-IMPLEMENTATION-23.md`
+and `-25.md`), and it is how your team's PR #33 was checked (five mutation
+probes, all caught). The loop:
+
+1. **Red first.** Write the test for the behaviour, or for the defect, before
+   the code, and run it to see it fail for the right reason: the missing module,
+   the wrong value, the defect reproduced. A test never seen failing is not yet
+   evidence. Record the red run in the sprint notes (command and failure).
+2. **Green.** Write the smallest code that makes it pass, then run the full
+   suite with `.env.example` sourced.
+3. **Prove the test bites (mutation probe).** Break the code on purpose (zero a
+   quantity, flip a comparison, drop a check), confirm the test fails, restore
+   it. Record the probes and their result. A test that still passes against
+   broken code is deleted or rewritten.
+4. **Refactor** with the suite green, then run `tsc`, `yarn guards` and
+   `yarn build`.
+
+What the tests must look like:
+
+- **Logic lives in import-free modules** under `src/lib/` (no React, no I/O),
+  tested without a renderer. Screens get rendered tests for what the user sees
+  and does, including the failure, unknown and empty states.
+- **Every negative assertion has a positive twin** ("the Copy button is absent
+  when the address is unknown" is paired with "present when it is known"), so
+  the test cannot pass because nothing rendered.
+- **Assert against the copy deck's exports**, never retyped sentences, so a
+  wording change cannot silently pass or fail a test.
+- **Wire formats are pinned by vectors.** Your fixtures in `src/venue/fixtures`
+  replay byte for byte; the indexer's fixtures are hand-written from
+  `INDEXER.md` until a live indexer can be recorded (Q3), and say so.
+- **Never test only the happy path.** Lost replies, refusals, a second tab, a
+  wrong chain and an unreadable value each get a case.
+
+Honest note: sprints 1 to 3 wrote their tests alongside the code and closed
+with full green runs and an independent review, but did not record red runs
+or mutation probes in their notes. From sprint 4 every sprint section in
+`SPRINTS.md` records them.
+
+## 8. Decisions and answers we are waiting for
 
 | # | Who | Question | Default if no answer |
 |---|---|---|---|
@@ -167,7 +210,7 @@ yarn build:ipfs && yarn verify:ipfs
 | V10 | Venue team | Confirm the plain words for `exitGate`'s refusals (`src/copy/exitStatus.ts`) and the disputed hold (`COLLECT.held`), drafted in sprint 10 from PR #33's `EXIT_REFUSALS` and ruling 82. And: what does a revoked send (`REVOKED: governance's recovery snapshot holds it`) mean for the user: is the same amount paid from the recovery snapshot, credited back, or decided case by case, and how does the app learn which? | Sprint 19 uses the draft; a revoked send says only that a safety check stopped it for now (`TRANSFER_STATUS.revoked`), no outcome |
 | V11 | Venue team | Who wires `src/venue/chain.ts`, `claims.ts` and `exit.ts` into the service layer. PR #33 wired the dispute hold itself (the service's `chain.ts` and `funds.ts`); sprint 10 wired `exitRecord` (`exitStatus()`) | The front end does the rest, in sprints 8 and 19 |
 
-## 8. Rules that will fail a PR here
+## 9. Rules that will fail a PR here
 
 `ENGINEERING-RULES.md` has the full list with the defect behind each. The ones
 that bite most often:
@@ -190,7 +233,7 @@ that bite most often:
 10. Tests use `.env.example`: `set -a && . ./.env.example && set +a` first.
 11. Run `yarn guards` before pushing; CI runs it too (from sprint 1).
 
-## 9. Where to read more
+## 10. Where to read more
 
 | Question | Document |
 |---|---|

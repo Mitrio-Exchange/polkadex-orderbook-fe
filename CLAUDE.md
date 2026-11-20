@@ -102,6 +102,10 @@ one.
 
 ## Before claiming anything is done
 
+- Test-driven (`docs/HANDOVER.md` section 7): the test was written first and
+  seen failing, then passing, and a mutation probe showed it catches a
+  deliberate break. Record the red run and the probes in the sprint notes.
+
 - `node node_modules/typescript/bin/tsc --noEmit`
 - `set -a && . ./.env.example && set +a && npx vitest run` (the tests read the
   `VENUE_*` settings at import time)

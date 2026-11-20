@@ -18,7 +18,7 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
   W1 decisions (Ajeesh), Q7, Q8 (the outcomes test vector and `formats.md`
   section 10), V3, V8, V9 (the pallet's start block), V10 (the exit words and
   what a revoked send means for the user) (venue team). IDs
-  are those in `HANDOVER.md` section 7 and `ROADMAP.md`
+  are those in `HANDOVER.md` section 8 and `ROADMAP.md`
 
 ## How sprints work
 
@@ -30,12 +30,17 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
    PR #33 merged) starts from the latest branch rebased on `main`, and the
    sprints after it start from it.
    The review's branch names (`fix/...`, `feat/...`) are superseded by these.
-2. A sprint is done when `tsc` is clean, every test passes with `.env.example`
+2. Work is test-driven (`HANDOVER.md` section 7): each behaviour's test is
+   written first and seen failing (red), then passes (green), then a
+   deliberate break of the code shows the test catches it (mutation probe).
+   Each sprint section records its red runs and probes. Sprints 1 to 3 did
+   not record them; from sprint 4 every sprint does.
+3. A sprint is done when `tsc` is clean, every test passes with `.env.example`
    sourced, `yarn guards` and `yarn build` pass, an independent review has been
    answered, and this file records the outcome.
-3. A sprint that hits an outside dependency ships what it can, marks the rest
+4. A sprint that hits an outside dependency ships what it can, marks the rest
    **left**, and names who it waits on. It never fakes the missing part.
-4. Every sprint updates this file: the table row, its own section, and
+5. Every sprint updates this file: the table row, its own section, and
    "Current state" above.
 
 ## Plan
