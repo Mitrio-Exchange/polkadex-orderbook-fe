@@ -262,10 +262,17 @@ function AccountPanel({
         <div className="text-sm font-semibold">{title}</div>
         <div className="text-xs text-muted">{caption}</div>
       </div>
-      <div className="text-2xl font-bold mono">
-        {total.value === null ? UNKNOWN_FIGURE : `${num(total.value, 4)}${total.ticker ? ` ${total.ticker}` : ""}`}
-      </div>
-      {total.mixed && <div className="text-xs text-muted">Holds more than one coin. Each is listed below.</div>}
+      {/*
+        Coins without prices have no sum. That is a known state, so it is said in
+        words in place of the total, never drawn as the unknown mark (review of #42).
+      */}
+      {total.mixed ? (
+        <div className="text-sm text-muted">{T.mixed}</div>
+      ) : (
+        <div className="text-2xl font-bold mono">
+          {total.value === null ? UNKNOWN_FIGURE : `${num(total.value, 4)}${total.ticker ? ` ${displaySymbol(total.ticker)}` : ""}`}
+        </div>
+      )}
       {/*
         A partial total is stated as partial. Silently under-reporting is how a
         balance screen tells someone they have less than they do.
