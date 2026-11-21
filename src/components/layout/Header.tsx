@@ -63,7 +63,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
         {/*
           Above phone width only: with it, the connected header was wider than a
           390px screen and every page scrolled sideways. On a phone the drawer's
-          Wallet leads to the same deposit.
+          Funds leads to the same Add funds.
         */}
         {connected && (
           <span className="hidden sm:inline-flex">
