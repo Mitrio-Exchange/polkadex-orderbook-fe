@@ -214,8 +214,11 @@ Order history, Trade history, Funds.
   tabs. "Available" on each side, price, amount, total (switchable to enter the
   total in the quote coin), a 0 to 100% slider with 25 / 50 / 75 / 100 chips.
   The market's maker and taker fee rates under the form. Under "More": time in
-  force (Good until cancelled, Fill now or cancel the rest, Fill all now or
-  cancel), Maker only, and an expiry time.
+  force (**Good until cancelled**, **Trade now, cancel the rest**, **Trade all
+  now or cancel**), **Post only**, and an expiry time. The names say "trade",
+  not "fill", since the copy checks keep "fill" out of every deck, and Post
+  only is the term (`TERMS.postOnly`) because "maker" is on the never-say list
+  and terms pass the same checks (`src/copy/orderOptions.ts`, review of #44).
 - **Keyboard:** B and S switch side, Enter places, Esc clears, arrow keys move
   through the book. Shortcuts do nothing while a text field has focus.
 - **Exports:** Trade history and Order history download as CSV.
@@ -773,7 +776,7 @@ go, so there is one string system, not two. Two layers:
 | History | History | activity log, ledger |
 | Waiting for the chain | About N seconds | block, finality, snapshot, nonce |
 
-Advanced may use: limit, market, order book, maker only, time in force, depth,
+Advanced may use: limit, market, order book, post only, time in force, depth,
 spread. Each has a one-sentence tooltip in plain words.
 
 ### 6.2 Rules for sentences

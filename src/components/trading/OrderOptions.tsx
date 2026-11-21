@@ -2,8 +2,8 @@ import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
 import { EXPIRIES, TIFS, settleOptions, type OrderOptions as Options } from "@/lib/trade/orderOptions";
 
 /**
- * A limit order's options (venue api.md section 5.1). Post-only and an expiry are offered only with
- * good till cancelled, the one time in force that rests; choosing another clears both.
+ * An Advanced limit order's options (venue api.md section 5.1). Post only and an expiry are offered
+ * only with good until cancelled, the one time in force that rests; choosing another clears both.
  */
 export function OrderOptions({ value, onChange }: { value: Partial<Options>; onChange: (next: Options) => void }) {
   const o = settleOptions(value);

@@ -29,6 +29,7 @@ import { makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderL
 import { makeCancelJournal, cancelObservation, withBrowserCancelLock, type CancelAttempt, type CancelCheck } from "@/venue/cancelJournal";
 import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
+import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { STOP_TRADE } from "@/copy/stopTrade";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
 import { nonceKeepers, withNonce, type NonceKeepers } from "@/venue/nonce";
@@ -142,7 +143,7 @@ export const orderFields = (o: OrderArgs, terms: Terms) => {
   // An expiry already past is the core's AlreadyExpired: refused here, before a nonce is spent.
   const expires_at_ms = o.expiresAtMs ?? null;
   if (expires_at_ms !== null && (!Number.isSafeInteger(expires_at_ms) || expires_at_ms <= Date.now())) {
-    refuse("The order's expiry has passed. Choose a later one.");
+    refuse(ORDER_OPTIONS.check.expiryPassed);
   }
   // Only an order given an expiry gains the field: a default order's fields stay the reviewed ones,
   // and signOrder sends expires_at_ms null for it as before.
@@ -153,7 +154,7 @@ export const orderFields = (o: OrderArgs, terms: Terms) => {
   if (price === null || price % terms.tick !== 0n) {
     return refuse(priceStepMessage(priceText(terms.tick, terms), o.market.quoteAsset.ticker));
   }
-  if (o.postOnly && o.tif && o.tif !== "gtc") refuse("A maker-only order must stay on the book until cancelled.");
+  if (o.postOnly && o.tif && o.tif !== "gtc") refuse(ORDER_OPTIONS.check.postOnlyRests);
   const order_type = { type: "limit" as const, price, qty, tif: o.tif ?? ("gtc" as const), post_only: o.postOnly ?? false };
   return { market: terms.venueId, side, order_type, ...expiry };
 };
@@ -581,10 +582,12 @@ export const createVenueService = (deps: {
         });
       });
     },
-    // The Simple view's order: placed as above, and what it did read from the write's own reply.
+    // An order placed as above, and what it did read from the write's own reply. The terms are read
+    // first: a read that failed after placing would report a placed order as failed (review of #44).
     trade: async (o: OrderArgs): Promise<FillSummary> => {
+      const { terms } = await entryOf(o.market.id);
       const reply = await account(t).place(o);
-      return fillSummary(reply, (await entryOf(o.market.id)).terms, o.side === "Bid" ? "buy" : "sell");
+      return fillSummary(reply, terms, o.side === "Bid" ? "buy" : "sell");
     },
     // api.md §5.2: an order is named by the seq of the entry that created it.
     cancel: async (orderId: string, control?: { beforeSign?: () => void; beforeSend?: () => void; signal?: AbortSignal }): Promise<WriteReply> => {

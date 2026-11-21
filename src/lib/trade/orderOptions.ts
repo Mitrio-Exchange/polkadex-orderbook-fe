@@ -12,7 +12,7 @@ const AFTER_MS: Record<Exclude<Expiry, "never">, number> = {
 export type OrderOptions = { tif: Tif; postOnly: boolean; expiry: Expiry };
 export const DEFAULT_OPTIONS: OrderOptions = { tif: "gtc", postOnly: false, expiry: "never" };
 
-// Only a good-till-cancelled order can rest, so only it may be post-only or carry an expiry.
+// Only a good until cancelled order can rest, so only it may be post only or carry an expiry.
 export const settleOptions = (o: Partial<OrderOptions>): OrderOptions => {
   const tif = o.tif ?? "gtc";
   return tif === "gtc"
@@ -30,5 +30,5 @@ export const requestOptions = (o: Partial<OrderOptions>, now: number) => {
   return { tif, postOnly, expiresAtMs: expiryAt(expiry, now) };
 };
 
-/** What the order did, from the write's own reply, in the Pro form's words. */
+/** What the order did, from the write's own reply, in the Advanced form's words. */
 export const orderResultText = (outcome: keyof typeof O.result): string => O.result[outcome];

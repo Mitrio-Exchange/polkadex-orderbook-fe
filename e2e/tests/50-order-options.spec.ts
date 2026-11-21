@@ -1,4 +1,4 @@
-// The Pro form's order options against the testnet, with the scripted account, whose key this
+// The Advanced form's order options against the testnet, with the scripted account, whose key this
 // browser holds: each request carries what was chosen (api.md section 5.1), the venue answers as
 // it says, and an order with an expiry rests carrying it. The testnet keeps an expired order on
 // the book until the venue's order expiry change is deployed, so the expiry itself is not awaited.
@@ -45,7 +45,7 @@ const send = async (page: Page, o: Order): Promise<Sent> => {
 const restingAt = (page: Page, price: string) => openOrderRows(page).filter({ hasText: price });
 const bestAsk = async () => Number((await venue.book()).asks[0].price) / 1000;
 
-test("a post-only order below the book rests, sent post-only and good till cancelled", async ({}, info) => {
+test("a post only order below the book rests, sent post-only and good until cancelled", async ({}, info) => {
   await pro(app.page, LANDING);
   const sent = await send(app.page, { side: "buy", type: "limit", price: "0.31", amount: "1", options: { postOnly: true } });
   expect(sent.order_type).toMatchObject({ type: "limit", tif: "gtc", post_only: true });
@@ -57,12 +57,13 @@ test("a post-only order below the book rests, sent post-only and good till cance
   await expect(restingAt(app.page, "0.310")).toHaveCount(0, { timeout: 30_000 });
 });
 
-test("a post-only order that would trade at once is refused by name, and nothing rests", async ({}, info) => {
+test("a post only order that would trade at once is refused in words, and nothing rests", async ({}, info) => {
   await pro(app.page, LANDING);
   const price = (await bestAsk() + 0.05).toFixed(3);
   const sent = await send(app.page, { side: "buy", type: "limit", price, amount: "0.01", options: { postOnly: true } });
   expect(sent.order_type).toMatchObject({ tif: "gtc", post_only: true });
-  await expect(toast(app.page, "A post-only order would have traded at once, so it was not placed.").last()).toBeVisible({ timeout: 30_000 });
+  // The deck's words for the core's PostOnlyWouldCross (src/copy/advancedOrder.ts), never the venue's.
+  await expect(toast(app.page, "This would have traded at once, so it was not placed.").last()).toBeVisible({ timeout: 30_000 });
   await said(app.page, info, "post-only-refused");
   await expect(restingAt(app.page, price)).toHaveCount(0);
 });
@@ -84,7 +85,8 @@ test("a fill-or-kill order larger than the book at its price trades nothing", as
   const amount = ((Number(ask.lots) + 50_000) / 1000).toFixed(3);
   const sent = await send(app.page, { side: "buy", type: "limit", price, amount, options: { tif: "fok" } });
   expect(sent.order_type).toMatchObject({ tif: "fok" });
-  await expect(toast(app.page, "A fill-or-kill order could not be filled in full, so nothing traded.").last()).toBeVisible({ timeout: 30_000 });
+  // The deck's words for the core's FillOrKillUnfillable (src/copy/advancedOrder.ts).
+  await expect(toast(app.page, "It could not all trade at once, so nothing traded.").last()).toBeVisible({ timeout: 30_000 });
   await said(app.page, info, "fok-refused");
 });
 

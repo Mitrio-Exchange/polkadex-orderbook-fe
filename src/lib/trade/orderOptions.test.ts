@@ -3,7 +3,7 @@ import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
 import { expiryAt, orderResultText, requestOptions, settleOptions } from "./orderOptions";
 
 describe("a limit order's options", () => {
-  it("are good till cancelled and not post-only unless chosen", () => {
+  it("are good until cancelled and not post only unless chosen", () => {
     expect(settleOptions({})).toEqual({ tif: "gtc", postOnly: false, expiry: "never" });
   });
 
@@ -26,7 +26,8 @@ describe("a limit order's options", () => {
 describe("what an order did, in words", () => {
   it("says an order that traded nothing and rests nowhere was cancelled, not placed", () => {
     expect(orderResultText("none")).toBe(O.result.none);
-    expect(orderResultText("resting")).toBe("Order placed");
-    expect(orderResultText("part")).toMatch(/rest was cancelled/);
+    expect(orderResultText("none")).not.toBe(O.result.resting);
+    expect(orderResultText("resting")).toBe(O.result.resting);
+    expect(orderResultText("part")).toBe(O.result.part);
   });
 });

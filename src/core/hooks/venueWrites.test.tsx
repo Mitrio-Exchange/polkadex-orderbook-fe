@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { ADVANCED_ORDER } from "@/copy/advancedOrder";
+import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { rejection } from "@/venue/errors";
 
 import { QUERY_KEYS } from "../constants";
@@ -79,24 +80,20 @@ describe("useCreateOrder", () => {
       result.current.mutateAsync({ symbol: ["native", "local:7"], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 0.002, market: MARKET })
     );
     expect(trade).toHaveBeenCalledWith({ market: MARKET, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 });
-    expect(toast.onHandleAlert).toHaveBeenCalledWith("Order placed");
+    expect(toast.onHandleAlert).toHaveBeenCalledWith(ORDER_OPTIONS.result.resting);
     expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(false);
     expect(stale(QUERY_KEYS.tickers())).toBe(false);
   });
 
-  it.each([
-    ["all", "Order filled"],
-    ["part", "Order filled in part. The rest was cancelled."],
-    ["none", "Nothing traded, so the order was cancelled."],
-  ] as const)("says what an order that does not rest did: %s", async (outcome, words) => {
+  it.each(["all", "part", "none", "unknown"] as const)("says what an order that does not rest did: %s", async (outcome) => {
     trade.mockResolvedValue({ ...rested, outcome, restingBase: undefined });
     const { result } = renderHook(() => useCreateOrder(), { wrapper });
     await act(() =>
       result.current.mutateAsync({ symbol: [], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 0.002, market: MARKET, tif: "ioc" })
     );
     expect(trade).toHaveBeenCalledWith(expect.objectContaining({ tif: "ioc" }));
-    expect(toast.onHandleAlert).toHaveBeenCalledWith(words);
-    expect(toast.onHandleAlert).not.toHaveBeenCalledWith("Order placed");
+    expect(toast.onHandleAlert).toHaveBeenCalledWith(ORDER_OPTIONS.result[outcome]);
+    expect(toast.onHandleAlert).not.toHaveBeenCalledWith(ORDER_OPTIONS.result.resting);
   });
 
   it("reports a refused order in the deck's words, never the venue's sentence, and never as placed", async () => {
