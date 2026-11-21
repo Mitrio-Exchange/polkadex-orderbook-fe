@@ -6,7 +6,7 @@ import { useSettingsProvider } from "../providers/public/settings";
 import { NOTIFICATIONS } from "../constants";
 
 import { useTrader } from "./venueQueries";
-import { orderFailureText } from "@/features/simpleTrade/messages";
+import { orderFailureText } from "@/lib/trade/orderFailure";
 
 type CreateOrderArgs = {
   symbol: string[];

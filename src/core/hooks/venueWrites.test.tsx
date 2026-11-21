@@ -3,7 +3,8 @@ import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { VenueError } from "@/venue/errors";
+import { ADVANCED_ORDER } from "@/copy/advancedOrder";
+import { rejection } from "@/venue/errors";
 
 import { QUERY_KEYS } from "../constants";
 
@@ -81,15 +82,18 @@ describe("useCreateOrder", () => {
     expect(stale(QUERY_KEYS.tickers())).toBe(false);
   });
 
-  it("reports a refused order in the core's words, and never as placed", async () => {
-    place.mockRejectedValue(new VenueError({ kind: "rejected", message: "Your trading balance does not cover this order." }));
+  it("reports a refused order in the deck's words, never the venue's sentence, and never as placed", async () => {
+    // The real shape: a logged rejection carries the core's reason and the venue's own sentence.
+    const refused = rejection("InsufficientFunds", "POST /v1/orders");
+    place.mockRejectedValue(refused);
     const { result } = renderHook(() => useCreateOrder(), { wrapper });
     await act(async () => {
       await expect(
         result.current.mutateAsync({ symbol: [], side: "Ask", price: "0", orderType: "MARKET", amount: 1, market: MARKET })
-      ).rejects.toThrow("does not cover");
+      ).rejects.toBe(refused);
     });
-    expect(toast.onHandleError).toHaveBeenCalledWith("Your trading balance does not cover this order.");
+    expect(toast.onHandleError).toHaveBeenCalledWith(ADVANCED_ORDER.refused.InsufficientFunds);
+    expect(toast.onHandleError).not.toHaveBeenCalledWith(refused.message);
     expect(toast.onHandleAlert).not.toHaveBeenCalled();
     expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(false);
   });

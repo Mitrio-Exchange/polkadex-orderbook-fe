@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+
+import { ADVANCED_ORDER as A } from "@/copy/advancedOrder";
+import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
+import { ORDER_RECOVERY } from "@/copy/orderRecovery";
+import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { VenueError, refusal, rejection } from "@/venue/errors";
+
+import { orderFailureText } from "./orderFailure";
+
+const refused = (status: number, error: string, reason: string) => orderFailureText(refusal(status, { error, reason }, "POST /v1/orders"));
+
+describe("what the Advanced form says when an order is not placed", () => {
+  it("says a refusal the gateway named in the copy deck's words, never the gateway's sentence", () => {
+    expect(refused(429, "too many requests for this key", "rate_limited")).toBe(T.why.slowDown);
+    expect(refused(503, "order entry is closed: the last snapshot has not been accepted", "order_entry_closed")).toBe(T.why.paused);
+    expect(refused(409, "the nonce must be greater than the last one", "bad_nonce")).toBe(T.why.busy);
+    const capped = refused(403, "the order's notional is over this proxy's single-order cap", "order_notional_exceeded");
+    expect(capped).toBe(D.reason.perTrade);
+    expect(capped).not.toMatch(/notional|proxy/);
+  });
+
+  it("says a verdict the core logged from the deck where the Simple words would not be true", () => {
+    // The Advanced form does not check the balance first, so this is not "still updating".
+    expect(orderFailureText(rejection("InsufficientFunds", "POST /v1/orders"))).toBe(A.refused.InsufficientFunds);
+    expect(orderFailureText(rejection("BelowMinNotional", "POST /v1/orders"))).toBe(T.why.tooSmall);
+  });
+
+  it("never shows the core's name for a verdict it has no words for", () => {
+    const unlisted = rejection("FutureReason", "POST /v1/orders");
+    // Positive twin: the venue's own sentence does carry the name.
+    expect(unlisted.message).toContain("FutureReason");
+    expect(orderFailureText(unlisted)).toBe(T.why.other);
+  });
+
+  it("keeps the form's own checks, which the order service words for traders", () => {
+    const own = new VenueError({ kind: "invalid", message: "The amount must be a whole multiple of 0.001 Unit." });
+    expect(orderFailureText(own)).toBe(own.message);
+  });
+
+  it("never shows the text of an error that is not the venue's, nor says to try again", () => {
+    // It may come after the order went out, so it is said as the Simple view says an unknown result.
+    expect(orderFailureText(new TypeError("boom"))).toBe(T.unknownResult);
+    expect(orderFailureText("boom")).toBe(T.unknownResult);
+  });
+
+  it("says an order whose reply was lost may have gone through, never that it failed", () => {
+    const lost = new VenueError({ kind: "network", reason: "order_pending", message: ORDER_RECOVERY.pending });
+    expect(orderFailureText(lost)).toBe(T.unknownResult);
+    expect(orderFailureText(new VenueError({ kind: "network", message: "socket hang up" }))).toBe(T.unknownResult);
+  });
+});
