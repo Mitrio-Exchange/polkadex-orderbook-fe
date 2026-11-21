@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { OrderbookSide } from "./OrderbookSide";
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 
 /*
  * clickToFill.test.ts proves what a click SHOULD do. This proves the click
@@ -117,7 +118,8 @@ describe("the figures in each row", () => {
 
   it("say a missing price is unknown rather than 0", () => {
     render(<OrderbookSide rows={[[undefined, 2]]} tone="up" onPick={vi.fn()} pricePlaces={3} sizePlaces={3} />);
-    expect(screen.getByText("-")).toBeInTheDocument();
+    expect(screen.getByText("2.000")).toBeInTheDocument();
+    expect(screen.getByText(UNKNOWN_FIGURE)).toBeInTheDocument();
     expect(screen.queryByText("0.000")).not.toBeInTheDocument();
   });
 });

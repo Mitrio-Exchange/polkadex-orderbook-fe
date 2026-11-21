@@ -113,7 +113,7 @@ describe("each Activity tab shows its rows once the list is ready", () => {
     expect(text()).toContain("FILLED");
     expect(text()).toContain("0.003");
     expect(text()).toContain("0.010");
-    expect(text()).toMatch(/Buy\s*-\s*0\.010/);
+    expect(text()).toMatch(new RegExp(`Buy\\s*${UNKNOWN_FIGURE}\\s*0\\.010`));
     expect(text()).not.toContain("No order history");
   });
 
