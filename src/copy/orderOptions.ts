@@ -31,9 +31,10 @@ export const ORDER_OPTIONS = {
     "7d": "In 7 days",
   },
   expiresHelp: "Whatever has not traded leaves the book at that time.",
-  /** What an order did, from the write's own reply (lib/trade/orderOptions.ts). */
+  /** What an order did, from the write's own reply (lib/trade/orderOptions.ts, orderResult). */
   result: {
     resting: "Order placed",
+    restingPart: `${TERMS.partDone}. The rest is ${inSentence(TERMS.waiting)}.`,
     all: `${TERMS.done}. The whole order traded.`,
     part: `${TERMS.partDone}. The rest was cancelled.`,
     none: "Nothing traded, so the order was cancelled.",

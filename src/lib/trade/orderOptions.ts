@@ -30,5 +30,12 @@ export const requestOptions = (o: Partial<OrderOptions>, now: number) => {
   return { tif, postOnly, expiresAtMs: expiryAt(expiry, now) };
 };
 
-/** What the order did, from the write's own reply, in the Advanced form's words. */
-export const orderResultText = (outcome: keyof typeof O.result): string => O.result[outcome];
+export type OrderResult = keyof typeof O.result;
+type Reported = Exclude<OrderResult, "restingPart">;
+
+/** What the order did, from the write's own reply: a resting order that already traded some is part done. */
+export const orderResult = (s: { outcome: Reported; base: string }): OrderResult =>
+  s.outcome === "resting" && /[1-9]/.test(s.base) ? "restingPart" : s.outcome;
+
+/** What the order did, in the Advanced form's words. */
+export const orderResultText = (result: OrderResult): string => O.result[result];

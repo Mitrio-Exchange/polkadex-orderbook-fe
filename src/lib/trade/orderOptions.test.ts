@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
-import { expiryAt, orderResultText, requestOptions, settleOptions } from "./orderOptions";
+import { expiryAt, orderResult, orderResultText, requestOptions, settleOptions } from "./orderOptions";
 
 describe("a limit order's options", () => {
   it("are good until cancelled and not post only unless chosen", () => {
@@ -29,5 +29,13 @@ describe("what an order did, in words", () => {
     expect(orderResultText("none")).not.toBe(O.result.resting);
     expect(orderResultText("resting")).toBe(O.result.resting);
     expect(orderResultText("part")).toBe(O.result.part);
+  });
+
+  it("says a resting order that already traded some is part done, the rest waiting (review of #44)", () => {
+    expect(orderResult({ outcome: "resting", base: "0.25" })).toBe("restingPart");
+    // Positive twin: a resting order that traded nothing is placed.
+    expect(orderResult({ outcome: "resting", base: "0" })).toBe("resting");
+    expect(orderResult({ outcome: "none", base: "0" })).toBe("none");
+    expect(orderResult({ outcome: "part", base: "0.25" })).toBe("part");
   });
 });

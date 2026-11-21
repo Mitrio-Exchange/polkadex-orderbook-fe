@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { OrderSide, OrderType, Market } from "../utils/orderbookService";
 import { venueService, type OrderArgs } from "../utils/orderbookService/venue/service";
 import type { FillSummary } from "../utils/orderbookService/venue/mapping";
-import { orderResultText } from "@/lib/trade/orderOptions";
+import { orderResult, orderResultText } from "@/lib/trade/orderOptions";
 import { useSettingsProvider } from "../providers/public/settings";
 import { NOTIFICATIONS } from "../constants";
 
@@ -38,15 +38,17 @@ export const useCreateOrder = () => {
     onSuccess: (order: CreateOrderArgs & { summary: FillSummary }) => {
       const { side, orderType, amount, market } = order;
       // What the order did, from the write's own reply: an immediate-or-cancel order that traded
-      // nothing was not "placed" anywhere.
-      onHandleAlert(orderResultText(order.summary.outcome));
+      // nothing was not "placed" anywhere, and the notice says what the toast says (review of #44).
+      const result = orderResult(order.summary);
+      onHandleAlert(orderResultText(result));
       onPushNotification(
         NOTIFICATIONS.placeOrder(
           side,
           orderType,
           amount,
           market.baseAsset.ticker,
-          market.quoteAsset.ticker
+          market.quoteAsset.ticker,
+          result
         )
       );
     },

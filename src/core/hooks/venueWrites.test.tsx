@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { ADVANCED_ORDER } from "@/copy/advancedOrder";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { rejection } from "@/venue/errors";
 
 import { QUERY_KEYS } from "../constants";
@@ -81,11 +82,13 @@ describe("useCreateOrder", () => {
     );
     expect(trade).toHaveBeenCalledWith({ market: MARKET, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 });
     expect(toast.onHandleAlert).toHaveBeenCalledWith(ORDER_OPTIONS.result.resting);
+    // The notice links to the open orders it now sits in.
+    expect(toast.onPushNotification).toHaveBeenCalledWith(expect.objectContaining({ href: historyLink(HISTORY_TAB.open) }));
     expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(false);
     expect(stale(QUERY_KEYS.tickers())).toBe(false);
   });
 
-  it.each(["all", "part", "none", "unknown"] as const)("says what an order that does not rest did: %s", async (outcome) => {
+  it.each(["all", "part", "none", "unknown"] as const)("says what an order that does not rest did, in the toast and the notice: %s", async (outcome) => {
     trade.mockResolvedValue({ ...rested, outcome, restingBase: undefined });
     const { result } = renderHook(() => useCreateOrder(), { wrapper });
     await act(() =>
@@ -94,6 +97,22 @@ describe("useCreateOrder", () => {
     expect(trade).toHaveBeenCalledWith(expect.objectContaining({ tif: "ioc" }));
     expect(toast.onHandleAlert).toHaveBeenCalledWith(ORDER_OPTIONS.result[outcome]);
     expect(toast.onHandleAlert).not.toHaveBeenCalledWith(ORDER_OPTIONS.result.resting);
+    // Review of #44: the notice said "Order Placed" with a link to open orders after the toast
+    // said nothing traded. It now says what the toast says and links to order history.
+    const notice = toast.onPushNotification.mock.calls[0][0];
+    expect(notice.message).toContain(ORDER_OPTIONS.result[outcome]);
+    expect(notice.message).not.toMatch(/placed/i);
+    expect(notice.href).toBe(historyLink(HISTORY_TAB.orders));
+  });
+
+  it("says a resting order that already traded some is part done, the rest waiting", async () => {
+    trade.mockResolvedValue({ ...rested, base: "0.001", quote: "0.0015", restingBase: "0.001" });
+    const { result } = renderHook(() => useCreateOrder(), { wrapper });
+    await act(() =>
+      result.current.mutateAsync({ symbol: [], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 0.002, market: MARKET })
+    );
+    expect(toast.onHandleAlert).toHaveBeenCalledWith(ORDER_OPTIONS.result.restingPart);
+    expect(toast.onPushNotification).toHaveBeenCalledWith(expect.objectContaining({ href: historyLink(HISTORY_TAB.open) }));
   });
 
   it("reports a refused order in the deck's words, never the venue's sentence, and never as placed", async () => {
