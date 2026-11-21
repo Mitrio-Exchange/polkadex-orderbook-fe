@@ -176,8 +176,9 @@ function WithdrawChoices() {
           <Button size="sm" variant="secondary">{S.choose}</Button>
         </Link>
       </Card>
+      <p className="text-xs text-muted">{S.collect}</p>
       <p className="text-xs text-muted">
-        {S.collect}{" "}
+        {S.collectFallback}{" "}
         <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-accent-2 font-semibold">
           {TERMS.history}
         </Link>

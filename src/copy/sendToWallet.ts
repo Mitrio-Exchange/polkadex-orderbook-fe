@@ -20,6 +20,7 @@ export const SEND_TO_WALLET = {
   otherNetwork: "Then, if you want, another network",
   otherNetworkDetail: "Move coins from your wallet to a coin on another network.",
   choose: "Choose network",
-  /* The same sentence the send form shows (COLLECT.afterSend). */
+  /* The same sentences the send form shows (COLLECT.afterSend, COLLECT.fallback). */
   collect: COLLECT.afterSend,
+  collectFallback: COLLECT.fallback,
 } as const;

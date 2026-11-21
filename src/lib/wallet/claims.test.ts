@@ -148,6 +148,17 @@ describe("the copy", () => {
     }
   });
 
+  it("says the network sends a ready send, and names collecting by hand and its fee as the fallback", () => {
+    // Ruling 74: the verifiers pay a ready send. Positive twin of the line above: the
+    // not-ready lines still name the step that remains, and the ready ones do not.
+    expect(COLLECT.readyOne.toLowerCase()).not.toContain(TERMS.collect.toLowerCase());
+    expect(COLLECT.readyMany("2").toLowerCase()).not.toContain(TERMS.collect.toLowerCase());
+    expect(COLLECT.fallback.toLowerCase()).toContain(TERMS.collect.toLowerCase());
+    expect(COLLECT.fallback).toContain(TERMS.history);
+    expect(COLLECT.fallback.toLowerCase()).toContain("fee");
+    expect(COLLECT.afterSend.toLowerCase()).not.toContain("fee");
+  });
+
   it("warns that claiming costs a fee, in the displayed symbol", () => {
     // Someone who just emptied their trading balance may not hold the native
     // token this needs. Saying so beside the button beats a failed signature.

@@ -174,12 +174,15 @@ describe("transfer", () => {
     expect(screen.getByRole("button", { name: M.confirm })).toBeInTheDocument();
   });
 
-  it("says before the wallet opens that a send must be collected later, for a fee", () => {
+  it("says before the wallet opens that the network sends the coins, and the fallback's fee", () => {
     // Review of sprint 2: the send form showed "Confirm in wallet" and nothing
-    // about the collect step that follows.
+    // about the collect step that follows. Since ruling 74 the network pays a
+    // ready send, and collecting by hand, with its fee, is the fallback.
     render("/wallet/transfer?direction=to-funding");
-    const note = screen.getByText(SEND_TO_WALLET.collect);
-    expect(note.compareDocumentPosition(screen.getByRole("button", { name: M.confirm })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const confirm = screen.getByRole("button", { name: M.confirm });
+    for (const line of [SEND_TO_WALLET.collect, SEND_TO_WALLET.collectFallback]) {
+      expect(screen.getByText(line).compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it("does not show the collect step when adding funds", () => {
@@ -187,6 +190,7 @@ describe("transfer", () => {
     render("/wallet/transfer?direction=to-trading");
     expect(screen.getByRole("button", { name: M.confirm })).toBeInTheDocument();
     expect(screen.queryByText(SEND_TO_WALLET.collect)).toBeNull();
+    expect(screen.queryByText(SEND_TO_WALLET.collectFallback)).toBeNull();
   });
 
   it("names the page for the way the coins move, never funding or trading account", async () => {

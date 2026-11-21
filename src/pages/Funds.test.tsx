@@ -109,10 +109,12 @@ describe("Send to wallet", () => {
     expect(screen.getByRole("link", { name: SEND_TO_WALLET.choose })).toHaveAttribute("href", WALLET.bridge);
   });
 
-  it("says the coins must be collected later, and links the list to collect them from", () => {
+  it("says the network sends the coins, and where to collect them if they do not arrive", () => {
     page(WALLET.withdraw, <Deposit />);
     expect(SEND_TO_WALLET.collect).toBe(COLLECT.afterSend);
+    expect(SEND_TO_WALLET.collectFallback).toBe(COLLECT.fallback);
     expect(screen.getByText(SEND_TO_WALLET.collect)).toBeInTheDocument();
+    expect(screen.getByText(SEND_TO_WALLET.collectFallback)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: TERMS.history })).toHaveAttribute("href", historyLink(HISTORY_TAB.withdrawals));
   });
 

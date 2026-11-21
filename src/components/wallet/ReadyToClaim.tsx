@@ -120,8 +120,10 @@ export function ReadyToClaim({
                 </span>
               ))}
             </div>
+            {/* Secondary: the network is sending these (ruling 74); collecting by hand is the fallback. */}
             <Button
               size="sm"
+              variant="secondary"
               disabled={busy}
               onClick={() => {
                 if (needsWallet) {
@@ -137,7 +139,7 @@ export function ReadyToClaim({
                 });
               }}
             >
-              {busy ? T.collecting : needsWallet ? T.connectToCollect : T.collect}
+              {busy ? T.collecting : needsWallet ? T.connectToCollect : T.collectYourself}
             </Button>
           </div>
         );

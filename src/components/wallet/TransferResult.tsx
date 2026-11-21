@@ -49,6 +49,7 @@ export function TransferResult({ result, back, scope, title = T.title, backLabel
       ? <TradingUpdate key={hash} target={{ ...result.context, receipt: outcome }} />
       : <p role="status">{T.checkFailed}</p>)}
     {outcome.state === "requested" && <p>{T.claim}</p>}
+    {outcome.state === "requested" && <p>{T.claimFallback}</p>}
     {outcome.state === "unknown" && <p>{T.noRepeat}</p>}
     {hash && <TransferReference hash={hash} />}
     {scope ?? <p className="text-xs text-muted">{T.scope}</p>}

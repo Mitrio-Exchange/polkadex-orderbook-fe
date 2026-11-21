@@ -16,7 +16,8 @@ const collect = inSentence(TERMS.collect);
 
 export const TRANSFER_STATUS: Record<TransferStatusKind, string> = {
   collected: "Your coins are in your wallet.",
-  ready: `Ready to ${collect}.`,
+  /* The network pays a ready send (ruling 74); collecting it by hand stays on the panel above. */
+  ready: "On the way to your wallet. Nothing to do.",
   notReady: `Not ready to ${collect} yet.`,
   requested: `The exchange has your request. Not ready to ${collect} yet.`,
   /* The same sentence the collect panel shows for a held send. */
