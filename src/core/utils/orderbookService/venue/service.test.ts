@@ -952,7 +952,7 @@ describe("writes (api.md §5, §6)", () => {
     expect(called("POST", "/orders")[1].body?.order_type).toMatchObject({ tif: "gtc", post_only: true });
     await expect(
       service().account(trader).place({ market: m, side: "Ask", type: "LIMIT", price: "1.5", amount: 0.002, postOnly: true, tif: "ioc" })
-    ).rejects.toMatchObject({ kind: "invalid", message: ORDER_OPTIONS.check.postOnlyRests });
+    ).rejects.toMatchObject({ kind: "invalid", message: ORDER_OPTIONS.check.makerOnlyRests });
     expect(called("POST", "/orders")).toHaveLength(2);
   });
 

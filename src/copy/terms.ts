@@ -51,8 +51,6 @@ export const TERMS = {
   partDone: "Part done",
   /** The trading key held in this browser. */
   thisDevice: "This device",
-  /** An Advanced limit order that may only wait in the book, never trade at once (UX.md 2.3). */
-  postOnly: "Post only",
   /** The two views of a market, as the toggle names them. */
   simple: SIMPLE,
   advanced: ADVANCED,

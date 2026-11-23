@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { JARGON, allStrings, copyProblems, syllables } from "./check";
+import { ADVANCED_WORDS, JARGON, allStrings, copyProblems, syllables } from "./check";
+import { ADVANCED_TERMS } from "./advancedTerms";
 import { TERMS } from "./terms";
 
 /*
@@ -86,10 +87,24 @@ const DECK_ALLOW: Record<string, { words: string[]; max: number; reason: string 
 /** The only decks allowed any jargon. Adding one is a review decision, not an edit. */
 const FROZEN_DECKS = ["deviceSetup", "deviceAccess", "deviceRemoval", "depositRecovery", "orderRecovery", "cancelRecovery", "recoveryPrivacy"];
 
+/**
+ * The Advanced view's decks (docs/UX.md 6.1: "Advanced may use ..."). They may use the Advanced
+ * word list, ADVANCED_WORDS in check.ts, and nothing more; every other check still applies. A deck
+ * joins this list by review, and no other deck may import ADVANCED_TERMS.
+ */
+const ADVANCED_DECKS = ["advancedTerms", "orderOptions"];
+
+/* The Simple view's own code, to check it never reaches an Advanced deck directly. */
+const SIMPLE_SOURCES = import.meta.glob<string>(["../features/simpleTrade/**/*.{ts,tsx}", "!../features/simpleTrade/**/*.test.{ts,tsx}"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
 describe("every deck passes the copy checks (PRODUCT.md P9, P10)", () => {
   const cases = Object.entries(DECKS).flatMap(([path, deck]) => {
     const name = deckName(path);
-    const allow = DECK_ALLOW[name]?.words ?? [];
+    const allow = ADVANCED_DECKS.includes(name) ? [...ADVANCED_WORDS] : DECK_ALLOW[name]?.words ?? [];
     return allStrings(deck).map((text) => [name, text, allow] as const);
   });
 
@@ -141,6 +156,61 @@ describe("every deck passes the copy checks (PRODUCT.md P9, P10)", () => {
 
   it("every term passes too", () => {
     for (const t of Object.values(TERMS)) expect(copyProblems(t)).toEqual([]);
+  });
+});
+
+describe("the Advanced view's word list (docs/UX.md 6.1)", () => {
+  it("lets an Advanced deck say maker only, order book, depth and spread, and no other deck", () => {
+    for (const text of ["Maker only", "Order book", "Depth", "Spread", "Maker fee 0.1%"]) {
+      expect(copyProblems(text).length, text).toBeGreaterThan(0);
+      expect(copyProblems(text, [...ADVANCED_WORDS]), text).toEqual([]);
+    }
+  });
+
+  it("is a short list of words the checks otherwise ban, without the Simple view's plainer ones", () => {
+    for (const w of ADVANCED_WORDS) expect(JARGON).toContain(w);
+    // The Advanced form still says trade and done, waits and cancels, in plain words.
+    for (const w of ["post-only", "fill", "filled", "resting", "gtc", "ioc", "open order", "slippage", "withdraw", "sign"]) {
+      expect(ADVANCED_WORDS).not.toContain(w);
+    }
+    expect(copyProblems("Your order was filled.", [...ADVANCED_WORDS])).toEqual(['jargon "fill"', 'jargon "filled"']);
+  });
+
+  it("names the Advanced decks, and only they use the Advanced terms", () => {
+    const names = Object.keys(DECKS).map(deckName);
+    for (const d of ADVANCED_DECKS) expect(names).toContain(d);
+    for (const [path, source] of Object.entries(SOURCES)) {
+      const name = deckName(path);
+      if (ADVANCED_DECKS.includes(name)) continue;
+      expect(source, `${name} is a Simple deck and imports the Advanced terms`).not.toMatch(/advancedTerms|ADVANCED_TERMS/);
+    }
+  });
+
+  it("names no Advanced deck that uses none of the words, so the list of decks cannot grow quietly", () => {
+    for (const d of ADVANCED_DECKS) {
+      const used = allStrings(DECKS[`./${d}.ts`]).some((text) => copyProblems(text).some((p) => ADVANCED_WORDS.some((w) => p === `jargon "${w}"`)));
+      expect(used, `${d} is listed as Advanced but uses no Advanced word`).toBe(true);
+    }
+  });
+
+  it("keeps the Simple view's code away from the Advanced decks", () => {
+    expect(Object.keys(SIMPLE_SOURCES).length).toBeGreaterThan(3);
+    for (const [path, source] of Object.entries(SIMPLE_SOURCES)) {
+      expect(source, path).not.toMatch(/copy\/(advancedTerms|orderOptions)["']/);
+    }
+    // The twin: the probe does match an import of one.
+    expect(`import { ORDER_OPTIONS } from "@/copy/orderOptions";`).toMatch(/copy\/(advancedTerms|orderOptions)["']/);
+  });
+
+  it("still bans Post only, spaced or hyphenated", () => {
+    expect(copyProblems("Post only", [...ADVANCED_WORDS]).length).toBeGreaterThan(0);
+    expect(copyProblems("Post-only", [...ADVANCED_WORDS]).length).toBeGreaterThan(0);
+  });
+
+  it("calls the option Maker only, as the plan of record does, and keeps it out of TERMS", () => {
+    expect(ADVANCED_TERMS.makerOnly).toBe("Maker only");
+    expect(Object.values(TERMS)).not.toContain(ADVANCED_TERMS.makerOnly);
+    expect(Object.keys(TERMS)).not.toContain("postOnly");
   });
 });
 
