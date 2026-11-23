@@ -31,6 +31,8 @@ export const FUNDS = {
   empty: `No coins yet. Choose ${TERMS.addFunds} to start.`,
   allZero: `You have zero of each coin. Untick "${HIDE_ZERO}" to see them.`,
   partial: "We could not read some balances, so this total is not complete.",
+  /* In place of a total: coins without prices have no sum, and this is known, not unknown. */
+  mixed: "This holds more than one coin. Each is listed below.",
   /* The Trade screen's balances tab points here. */
   onePage: "Your coins and what is ready to trade are on one page.",
   open: `Open ${TERMS.funds}`,

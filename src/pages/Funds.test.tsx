@@ -9,6 +9,7 @@ import { COLLECT } from "@/copy/collect";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { TERMS } from "@/copy/terms";
 import { TRADE, WALLET, transferLink } from "@/lib/routes/wallet";
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 
 /*
  * Story A2, sprint 2: the words on the Funds page and on Send to wallet.
@@ -84,6 +85,28 @@ describe("the Funds page", () => {
     expect(href(FUNDS.device)).toBe(WALLET.accounts);
   });
 
+  it("says a total of more than one coin in words, never as the unknown mark (review of #42)", () => {
+    state.balances = [...BALANCES, { asset: { id: "2", ticker: "VQ", name: "Test coin" }, onChainBalance: "3", free: "2", inOrders: "0" }];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getAllByText(FUNDS.mixed)).toHaveLength(2);
+    expect(screen.queryByText(UNKNOWN_FIGURE)).toBeNull();
+  });
+
+  it("gives one coin's total as a figure with its ticker", () => {
+    // Positive twin of the sentence: one coin has a total.
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText("10 USDT")).toBeInTheDocument();
+    expect(screen.queryByText(FUNDS.mixed)).toBeNull();
+  });
+
+  it("shows the unknown mark for a total it could not read", () => {
+    // Positive twin of the mark's absence above: the query finds it when it is drawn.
+    state.balances = [{ asset: { id: "1", ticker: "USDT", name: "Tether" } }];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getAllByText(UNKNOWN_FIGURE).length).toBeGreaterThan(0);
+    expect(screen.queryByText(FUNDS.mixed)).toBeNull();
+  });
+
   it("says why the list is empty in the deck's words", () => {
     state.balances = [];
     page(WALLET.root, <Wallet />);
@@ -109,10 +132,12 @@ describe("Send to wallet", () => {
     expect(screen.getByRole("link", { name: SEND_TO_WALLET.choose })).toHaveAttribute("href", WALLET.bridge);
   });
 
-  it("says the coins must be collected later, and links the list to collect them from", () => {
+  it("says the network sends the coins, and where to collect them if they do not arrive", () => {
     page(WALLET.withdraw, <Deposit />);
     expect(SEND_TO_WALLET.collect).toBe(COLLECT.afterSend);
+    expect(SEND_TO_WALLET.collectFallback).toBe(COLLECT.fallback);
     expect(screen.getByText(SEND_TO_WALLET.collect)).toBeInTheDocument();
+    expect(screen.getByText(SEND_TO_WALLET.collectFallback)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: TERMS.history })).toHaveAttribute("href", historyLink(HISTORY_TAB.withdrawals));
   });
 

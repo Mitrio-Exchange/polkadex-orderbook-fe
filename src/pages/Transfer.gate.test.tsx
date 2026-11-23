@@ -24,6 +24,8 @@ const withdrawMutate = vi.fn();
 
 let addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
 let keys: { address: string }[] = [{ address: "5Trade" }];
+// The funding wallet's account, as the extension shares it; absent while the wallet reconnects.
+let fundingWallet: { address: string } | undefined = { address: "5Main" };
 let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
 
 vi.mock("@orderbook/core/hooks", () => ({
@@ -73,7 +75,7 @@ vi.mock("@orderbook/core/providers/user/profile", () => ({
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({
   useConnectWalletProvider: () => ({
     localTradingAccounts: keys,
-    selectedWallet: { address: "5Main" },
+    selectedWallet: fundingWallet,
   }),
 }));
 
@@ -93,6 +95,7 @@ beforeEach(() => {
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
   keys = [{ address: "5Trade" }];
+  fundingWallet = { address: "5Main" };
   pair = { isLocked: true, unlock: vi.fn(() => { throw new Error("locked"); }) };
 });
 
@@ -130,6 +133,17 @@ describe("transfer", () => {
     expect(screen.queryByLabelText(/password/i)).toBeNull();
   });
 
+  it("offers no withdrawal until the funding wallet that signs it is there", async () => {
+    // Just after a load the wallet is still reconnecting; a press then failed with "No signer
+    // found" and "This transfer was not sent". The button now waits for the wallet.
+    fundingWallet = undefined;
+    render("/wallet/transfer?direction=to-funding");
+    await typeAmount("1");
+    expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+    expect(screen.getByText(M.walletFirst)).toBeInTheDocument();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
   it("says both directions stay on the settlement chain", async () => {
     // The sentence that stops someone reading this as an exit - which is what
     // the direction used to be called.
@@ -160,12 +174,15 @@ describe("transfer", () => {
     expect(screen.getByRole("button", { name: M.confirm })).toBeInTheDocument();
   });
 
-  it("says before the wallet opens that a send must be collected later, for a fee", () => {
+  it("says before the wallet opens that the network sends the coins, and the fallback's fee", () => {
     // Review of sprint 2: the send form showed "Confirm in wallet" and nothing
-    // about the collect step that follows.
+    // about the collect step that follows. Since ruling 74 the network pays a
+    // ready send, and collecting by hand, with its fee, is the fallback.
     render("/wallet/transfer?direction=to-funding");
-    const note = screen.getByText(SEND_TO_WALLET.collect);
-    expect(note.compareDocumentPosition(screen.getByRole("button", { name: M.confirm })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const confirm = screen.getByRole("button", { name: M.confirm });
+    for (const line of [SEND_TO_WALLET.collect, SEND_TO_WALLET.collectFallback]) {
+      expect(screen.getByText(line).compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it("does not show the collect step when adding funds", () => {
@@ -173,6 +190,7 @@ describe("transfer", () => {
     render("/wallet/transfer?direction=to-trading");
     expect(screen.getByRole("button", { name: M.confirm })).toBeInTheDocument();
     expect(screen.queryByText(SEND_TO_WALLET.collect)).toBeNull();
+    expect(screen.queryByText(SEND_TO_WALLET.collectFallback)).toBeNull();
   });
 
   it("names the page for the way the coins move, never funding or trading account", async () => {

@@ -169,10 +169,11 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
     hasTradingAccount,
   });
 
-  // The funding wallet signs the to-trading leg. Without it the extrinsic
-  // throws at signing time, which is after the user has committed - the funds
-  // proposal lists exactly this class as "detect before the button".
-  const missingFundingWallet = direction === "to-trading" && !senderAddress.trim();
+  // The funding wallet signs both legs: the deposit extrinsic, and the withdrawal request as the
+  // main account (venue api.md §5.3). Without it the signature fails after the user has
+  // committed, and just after a page load the wallet is still reconnecting - the funds proposal
+  // lists exactly this class as "detect before the button".
+  const missingFundingWallet = !senderAddress.trim();
   const wrongWallet = useMemo(() => {
     if (!senderAddress || senderAddress === mainAddress) return false;
     try { return !sameAccount(senderAddress, mainAddress); }
@@ -380,9 +381,11 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
         <p className="text-xs text-muted">{M.walletFirst}</p>
       )}
 
-      {/* A send is not the end: the coins must be collected later, for a fee
-          (review of sprint 2). Said before the wallet opens, not after. */}
+      {/* What follows a send, said before the wallet opens (review of sprint 2): the
+          network sends the coins (ruling 74), and collecting by hand, with its fee, is
+          the fallback. */}
       {direction === "to-funding" && <p role="note" className="text-xs text-muted">{S.collect}</p>}
+      {direction === "to-funding" && <p role="note" className="text-xs text-muted">{S.collectFallback}</p>}
       {failure && <p role="alert" className="text-xs text-down">{P.notSent}</p>}
       {busy && <p role="status" className="text-sm">{P[phase]}</p>}
       {direction === "to-trading" && fileReview && <p role="status" className="text-sm">{R.filePause}</p>}

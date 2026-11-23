@@ -16,6 +16,7 @@ export const TRANSFER_PROGRESS = {
   requested: "The exchange received your request. This does not mean the coins have reached your wallet.",
   /* Shown after a send to the wallet is received. */
   claim: COLLECT.afterSend,
+  claimFallback: COLLECT.fallback,
   failed: "The network refused this transfer. A network fee may still apply.",
   refused: "The exchange said no to this request.",
   unknown: "We could not confirm what happened. Check your records before sending any more coins.",

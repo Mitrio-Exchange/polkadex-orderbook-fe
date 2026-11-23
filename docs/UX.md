@@ -504,6 +504,20 @@ An uncertain response does not become a failure or a safe retry. The existing
 claim flow remains separate; this increment does not prove payout or promise
 automatic collection. Its progress details last only while this page is open.
 
+Since PR #42 (November 2026) the screens say the network pays a ready send.
+Venue ruling 74 has the verifiers pay a leaf on their own while a lane is open,
+unsigned and with no fee, and the #39 harness saw it on the testnet: its
+`80-withdraw` spec (run 8, 18 November) went from pending to collected in
+about 85 seconds with nothing asked of the user. So the send form, the Send to
+wallet page and the result after a send say **The network sends your coins to
+your wallet. You do not need to do anything.** with **If they do not arrive,
+collect them in History. That costs a small network fee.** beside it. A ready
+send in History says **On the way to your wallet. Nothing to do.**, and its
+panel offers **Collect them yourself** as the fallback. A send that is not
+ready yet, or is held by a dispute, keeps its own words (`COLLECT.wait`,
+`COLLECT.held`): verifiers pay only while a lane is open, and a held send may
+be revoked. No time is promised, since one run is not a measurement.
+
 Target flow after payout tracking and operator behavior are qualified:
 Funds > **Send to wallet**: coin, amount with **Max**, "Goes to: your wallet
 'Alice' (5Grw...k3)", "Arrives in about 6 minutes", **Confirm in wallet** (a

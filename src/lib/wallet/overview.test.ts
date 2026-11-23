@@ -82,9 +82,15 @@ describe("visibleRows", () => {
 });
 
 describe("columnTotal", () => {
-  it("adds up what it has", () => {
+  it("never adds unlike coins together: with no prices that sum means nothing", () => {
     expect(columnTotal([row("A", 1, 10), row("B", 2, 20)], "trading")).toEqual({
-      value: 3, complete: true,
+      value: null, complete: true, mixed: true,
+    });
+  });
+
+  it("gives one coin's total with its ticker", () => {
+    expect(columnTotal([row("A", 1, 10), row("B", 0, 20)], "trading")).toEqual({
+      value: 1, complete: true, ticker: "A",
     });
   });
 
@@ -97,12 +103,12 @@ describe("columnTotal", () => {
 
   it("marks a partial read as incomplete instead of quietly under-reporting", () => {
     const t = columnTotal([row("A", 5, 0), row("B", null, 0)], "trading");
-    expect(t).toEqual({ value: 5, complete: false });
+    expect(t).toEqual({ value: 5, complete: false, ticker: "A" });
   });
 
   it("distinguishes a genuine zero total from an unknown one", () => {
     expect(columnTotal([row("A", 0, 0)], "trading")).toEqual({
-      value: 0, complete: true,
+      value: 0, complete: true, ticker: undefined,
     });
   });
 

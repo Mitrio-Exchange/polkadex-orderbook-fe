@@ -1,17 +1,20 @@
 /**
- * Coins sent out of the exchange that the user must still collect: the claim
- * step (components/wallet/ReadyToClaim.tsx, lib/wallet/claims.ts, the
- * withdraws provider).
+ * Coins sent out of the exchange to the user's wallet, and collecting them by
+ * hand when the network has not (components/wallet/ReadyToClaim.tsx,
+ * lib/wallet/claims.ts, the withdraws provider).
  *
  * docs/UX.md 6.1 says never "claim" or "withdrawal" in Simple; 3.3 calls the
  * step collecting. Counts arrive as text so every variant is checked.
  *
- * "MAY", NOT "ALWAYS". The venue's verifiers pay a leaf on their own while a
- * lane is open, unsigned and with no fee (src/venue/README.md, ruling 74; UX.md
- * 3.3), but this app does not read that state yet (src/venue/claims.ts is
- * wired in sprint 8) and nothing here has seen it happen live. A send the
- * verifiers do not pay shows Collect here, and collecting by hand costs a
- * network fee. So the sentence before sending says the user may need to.
+ * THE NETWORK SENDS A READY SEND. The venue's verifiers pay a leaf on their own
+ * while a lane is open, unsigned and with no fee (src/venue/README.md, ruling
+ * 74; UX.md 3.3), and the #39 harness saw it on the testnet: in its
+ * 80-withdraw spec (run 8, 18 Nov) a send went from pending to collected in
+ * about 85 seconds with nothing asked of the user. So a ready send says the
+ * network is sending it, and collecting by hand stays as the fallback, with its
+ * fee. A send that is not ready says only that (wait), and a held one says why
+ * (held): verifiers pay only while a lane is open, and a held send may be
+ * revoked. No sentence says how long, since no time has been measured enough.
  */
 import { TERMS, inSentence } from "./terms";
 
@@ -30,9 +33,10 @@ export const COLLECT = {
   held: `A safety check is under way. You cannot ${collect} these coins for now. This page will say what happens next.`,
   /* Some sends are held and some only not ready yet: the held line would be untrue of the rest. */
   someHeld: "Some of them are in a safety check.",
-  readyOne: `Your coins are ready to ${collect}.`,
+  /* Only a ready send: the network pays it while its lane is open (ruling 74). */
+  readyOne: "The network is sending your coins to your wallet.",
   /* Counted in sends, so a count is never read as an amount of coins. */
-  readyMany: (count: string) => `Coins from ${count} sends are ready to ${collect}.`,
+  readyMany: (count: string) => `The network is sending coins from ${count} sends to your wallet.`,
   feeOne: (coin: string) => `${TERMS.confirmInWallet} once to ${collect} them. It costs a small ${coin} network fee.`,
   feeMany: (count: string, coin: string) =>
     `You confirm in your wallet ${count} times, once for each send. Each costs a small ${coin} network fee.`,
@@ -40,9 +44,13 @@ export const COLLECT = {
   feeOneCoinUnknown: `${TERMS.confirmInWallet} once to ${collect} them. It costs a small network fee.`,
   feeManyCoinUnknown: (count: string) =>
     `You confirm in your wallet ${count} times, once for each send. Each costs a small network fee.`,
-  /** Said before sending and on the Send to wallet page: the step that follows. */
-  afterSend: `You may need to ${collect} your coins in ${TERMS.history} later. That costs a small network fee.`,
+  /** Said before sending, on the Send to wallet page and after a send is received. */
+  afterSend: "The network sends your coins to your wallet. You do not need to do anything.",
+  /** Said beside afterSend: collecting by hand is the fallback, and it has a fee. */
+  fallback: `If they do not arrive, ${collect} them in ${TERMS.history}. That costs a small network fee.`,
   collect: TERMS.collect,
+  /* The button on a ready send: the network is sending it, so collecting is the user's choice. */
+  collectYourself: `${TERMS.collect} them yourself`,
   collecting: "Collecting...",
   connectToCollect: `Connect to ${collect}`,
   needsWallet: `You confirm in your wallet to ${collect} these coins.`,

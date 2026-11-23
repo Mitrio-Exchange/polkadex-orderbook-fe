@@ -133,7 +133,7 @@ describe("each Activity tab shows its rows once the list is ready", () => {
     expect(text()).not.toContain("No recent deposits");
   });
 
-  it("withdrawals, with the card that claims the ready ones", async () => {
+  it("withdrawals, with the card that says the network is sending the ready ones (ruling 74)", async () => {
     await open("Withdrawals");
     expect(text()).toContain(TRANSFER_STATUS.ready);
     expect(text()).not.toContain("READY");
@@ -141,7 +141,9 @@ describe("each Activity tab shows its rows once the list is ready", () => {
     expect(screen.getByRole("heading", { name: TERMS.history })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Activity" })).toBeNull();
     expect(text()).toContain(COLLECT.readyOne);
-    expect(screen.getByRole("button", { name: COLLECT.collect })).toBeInTheDocument();
+    // Collecting by hand is the fallback, so the button says it is the user's choice.
+    expect(screen.getByRole("button", { name: COLLECT.collectYourself })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: COLLECT.collect })).toBeNull();
     expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
     expect(text()).not.toContain("No withdrawals");
   });
@@ -268,14 +270,17 @@ describe("a withdrawal's status, in words", () => {
     expect(text()).not.toContain(COLLECT.someHeld);
     expect(text()).not.toContain("DISPUTED");
     expect(text()).not.toContain("snapshot");
-    expect(screen.queryByRole("button", { name: COLLECT.collect })).toBeNull();
+    expect(screen.queryByRole("button", { name: COLLECT.collectYourself })).toBeNull();
+    // A held send may be revoked: it is never told the network is sending it.
+    expect(text()).not.toContain(COLLECT.readyOne);
+    expect(text()).not.toContain(TRANSFER_STATUS.ready);
   });
 
   it("offers Collect for the ready send beside a held one", async () => {
     // Positive twin: the same query finds the button for the send a lane pays.
     lists = { ...ROWS, allWithdrawals: [withdrawal(HELD), ROWS.allWithdrawals[0]] };
     await open("Withdrawals");
-    expect(screen.getAllByRole("button", { name: COLLECT.collect })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: COLLECT.collectYourself })).toHaveLength(1);
     expect(text()).toContain(TRANSFER_STATUS.held);
     expect(text()).toContain(TRANSFER_STATUS.ready);
   });
@@ -297,6 +302,9 @@ describe("a withdrawal's status, in words", () => {
     expect(text()).not.toContain(COLLECT.held);
     expect(text()).toContain(TRANSFER_STATUS.notReady);
     expect(text()).not.toContain("block 1300");
+    // Verifiers pay only while a lane is open: a waiting send is not told it is on its way.
+    expect(text()).not.toContain(COLLECT.readyOne);
+    expect(text()).not.toContain(TRANSFER_STATUS.ready);
   });
 
   it("says an unknown or missing status as not known, never as a value", async () => {

@@ -11,6 +11,8 @@ export const SHELL = {
   home: (name: string) => `${name} home`,
   testTokens: "Test tokens",
   addFunds: TERMS.addFunds,
+  /** The account menu button, for screen readers: on a phone it shows no address. */
+  wallet: (address: string) => `Your wallet ${address}`,
   connect: TERMS.connectWallet,
   thisDevice: TERMS.thisDevice,
   settings: "Settings",

@@ -287,6 +287,7 @@ it("a withdrawal request points to collection, not an arrived balance", async ()
   fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
   await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByText(P.requested)).toBeInTheDocument(); expect(screen.getByText(P.claim)).toBeInTheDocument();
+  expect(screen.getByText(P.claimFallback)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: P.again })).toBeEnabled();
   // The collect step is on the withdrawals tab, so that is where the link lands.
   expect(screen.getByRole("link", { name: P.activity })).toHaveAttribute("href", historyLink(HISTORY_TAB.withdrawals));
