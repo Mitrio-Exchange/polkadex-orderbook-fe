@@ -19,10 +19,15 @@ vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div
  * that element renders nothing once the list is ready.
  */
 
-const MARKET = { id: "native-local:7", name: "Unit/VQ" };
+// Rows in the shapes the venue service gives (types.ts Order and Trade): an order's size is
+// `quantity`, a trade's `qty`, and a market order has no price.
+const MARKET = { id: "native-local:7", name: "Unit/VQ", basePrecision: 3, quotePrecision: 3 };
 const ROWS = {
-  openOrders: [{ orderId: "61", market: MARKET, side: "Bid", price: 0.5, qty: 0.002, status: "OPEN" }],
-  orderHistory: [{ orderId: "60", market: MARKET, side: "Ask", price: 0.75, qty: 0.003, status: "FILLED" }],
+  openOrders: [{ orderId: "61", market: MARKET, side: "Bid", price: 0.5, quantity: "0.002", filledQuantity: "0", status: "OPEN" }],
+  orderHistory: [
+    { orderId: "60", market: MARKET, side: "Ask", price: 0.75, quantity: "0.003", filledQuantity: "0.003", status: "FILLED" },
+    { orderId: "59", market: MARKET, side: "Bid", price: Number.NaN, type: "MARKET", quantity: "0.01", filledQuantity: "0.01", status: "CLOSED" },
+  ],
   trades: [{ market: MARKET, side: "Bid", price: 0.8, qty: 0.004 }],
   deposits: [{ asset: { ticker: "VQ" }, amount: 1.5, status: "CONFIRMED" }],
   allWithdrawals: [
@@ -92,18 +97,23 @@ describe("each Activity tab shows its rows once the list is ready", () => {
     expect(screen.getByRole("status")).toHaveTextContent(T.checkHistory);
     expect(screen.queryByRole("button", { name: "Cancel order 61" })).not.toBeInTheDocument();
   });
-  it("open orders, each with its cancel", async () => {
+  it("open orders, each with its cancel and its size", async () => {
     await open("Open Orders");
     expect(screen.getByRole("button", { name: "Cancel order 61" })).toBeInTheDocument();
     expect(text()).toContain("Unit/VQ");
+    expect(text()).toContain("0.500");
+    expect(text()).toContain("0.002");
     expect(text()).not.toContain("No open orders");
   });
 
-  it("order history", async () => {
+  it("order history, each order's size, and a market order's price as unknown", async () => {
     await open("Order History");
     expect(text()).toContain("Unit/VQ");
     expect(text()).toContain("Sell");
     expect(text()).toContain("FILLED");
+    expect(text()).toContain("0.003");
+    expect(text()).toContain("0.010");
+    expect(text()).toMatch(new RegExp(`Buy\\s*${UNKNOWN_FIGURE}\\s*0\\.010`));
     expect(text()).not.toContain("No order history");
   });
 

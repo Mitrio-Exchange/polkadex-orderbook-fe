@@ -10,7 +10,7 @@ import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
-import { num } from "@/lib/format";
+import { stepped } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -355,7 +355,8 @@ function OrderbookPanel({
         <span>Price</span>
         <span className="text-right">Size</span>
       </div>
-      <OrderbookSide rows={asks} tone="down" onPick={onPickPrice} quoteTicker={quoteTicker} />
+      <OrderbookSide rows={asks} tone="down" onPick={onPickPrice} quoteTicker={quoteTicker}
+        pricePlaces={market?.quotePrecision} sizePlaces={market?.basePrecision} />
       {/*
         The mid-price sits between the asks and the bids, so a "0" here reads as
         a real quote rather than a gap. It was showing 0 on a book that had
@@ -364,16 +365,17 @@ function OrderbookPanel({
       <div className="px-3 py-2 text-center font-bold mono border-y border-border">
         {tickerNumber(market?.last)}
       </div>
-      <OrderbookSide rows={bids} tone="up" onPick={onPickPrice} quoteTicker={quoteTicker} />
+      <OrderbookSide rows={bids} tone="up" onPick={onPickPrice} quoteTicker={quoteTicker}
+        pricePlaces={market?.quotePrecision} sizePlaces={market?.basePrecision} />
       <div className="px-3 py-2 text-xs font-semibold text-muted border-t border-border">Recent trades</div>
       <div className="max-h-40 overflow-y-auto no-scrollbar">
         {(trades || []).slice(0, 20).map((t: any, i: number) => (
           <div key={i} className="grid grid-cols-2 px-3 py-1 text-xs">
             {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
             <span className={cn("mono", tradeToneClass(t.price_change))}>
-              {num(t.price ?? t[0])}
+              {stepped(t.price ?? t[0], market?.quotePrecision)}
             </span>
-            <span className="text-right mono text-muted">{num(t.qty ?? t.amount ?? t[1])}</span>
+            <span className="text-right mono text-muted">{stepped(t.qty ?? t.amount ?? t[1], market?.basePrecision)}</span>
           </div>
         ))}
       </div>
@@ -619,8 +621,8 @@ function OrdersPanel({ market }: { market: any }) {
                   */}
                   <span>{marketLabel(o.market, market?.name)}</span>
                   <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
-                  <span className="text-right mono">{num(o.price)}</span>
-                  <span className="text-right mono">{num(o.quantity)}</span>
+                  <span className="text-right mono">{stepped(o.price, market?.quotePrecision)}</span>
+                  <span className="text-right mono">{stepped(o.quantity, market?.basePrecision)}</span>
                   <span className="text-right text-muted">{orderStatusText(o.status)}</span>
                   <span className="text-right">
                     <CancelOrderButton

@@ -12,7 +12,7 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
 import { Card, Tabs } from "@/ui";
-import { num } from "@/lib/format";
+import { num, stepped } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
 import { resolveListState, type ListStateInput } from "@/lib/lists/listState";
 import { useIsConnected } from "@/lib/account/useIsConnected";
@@ -112,8 +112,8 @@ function OpenOrders() {
         <div key={o.orderId ?? o.id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50 items-center`}>
           <span>{marketLabel(o.market, o.symbol)}</span>
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
-          <span className="text-right mono">{num(o.price)}</span>
-          <span className="text-right mono">{num(o.qty ?? o.amount)}</span>
+          <span className="text-right mono">{stepped(o.price, o.market?.quotePrecision)}</span>
+          <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
           <span className="text-right text-muted">{orderStatusText(o.status)}</span>
           <span className="text-right">
             {/*
@@ -160,8 +160,8 @@ function OrderHistory() {
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
-            o.price,
-            o.qty ?? o.filledQuantity ?? o.amount,
+            Number.isFinite(o.price) ? o.price : "",
+            o.quantity,
             o.status,
           ]}
         />
@@ -171,8 +171,8 @@ function OrderHistory() {
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span>{marketLabel(o.market, o.symbol)}</span>
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
-          <span className="text-right mono">{num(o.price)}</span>
-          <span className="text-right mono">{num(o.qty ?? o.filledQuantity ?? o.amount)}</span>
+          <span className="text-right mono">{stepped(o.price, o.market?.quotePrecision)}</span>
+          <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
           <span className="text-right text-muted">{orderStatusText(o.status)}</span>
         </div>
       ))}
@@ -208,7 +208,7 @@ function TradeHistory() {
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
             t.price,
-            t.qty ?? t.amount,
+            t.qty,
           ]}
         />
       </div>
@@ -217,8 +217,8 @@ function TradeHistory() {
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span>{marketLabel(t.market, t.symbol)}</span>
           <span className={t.side === "Bid" ? "text-up" : "text-down"}>{t.side === "Bid" ? "Buy" : "Sell"}</span>
-          <span className="text-right mono">{num(t.price)}</span>
-          <span className="text-right mono">{num(t.qty ?? t.amount)}</span>
+          <span className="text-right mono">{stepped(t.price, t.market?.quotePrecision)}</span>
+          <span className="text-right mono">{stepped(t.qty, t.market?.basePrecision)}</span>
         </div>
       ))}
     </Table>

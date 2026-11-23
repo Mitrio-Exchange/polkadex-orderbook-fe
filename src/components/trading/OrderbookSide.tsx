@@ -1,5 +1,5 @@
 import { cn } from "@/ui";
-import { num } from "@/lib/format";
+import { stepped } from "@/lib/format";
 import { fillLabel, fillablePrice, type BookRow } from "@/lib/trading/clickToFill";
 
 /**
@@ -17,11 +17,16 @@ export function OrderbookSide({
   tone,
   onPick,
   quoteTicker,
+  pricePlaces,
+  sizePlaces,
 }: {
   rows: any[];
   tone: "up" | "down";
   onPick: (row: BookRow) => void;
   quoteTicker?: string | null;
+  /** The market's tick and lot places: every price and size is shown to them. */
+  pricePlaces?: number;
+  sizePlaces?: number;
 }) {
   return (
     <div>
@@ -29,16 +34,16 @@ export function OrderbookSide({
         const price = Array.isArray(r) ? r[0] : r.price;
         const size = Array.isArray(r) ? r[1] : r.amount ?? r.qty;
         /*
-          `num()` is for the eye and groups thousands. The value that reaches
+          `stepped()` is for the eye and groups thousands. The value that reaches
           the price field comes from fillablePrice instead - see clickToFill.ts,
           where getting this wrong sends "1,234.50" to the engine.
         */
         const cells = (
           <>
             <span className={cn("mono", tone === "up" ? "text-up" : "text-down")}>
-              {num(price)}
+              {stepped(price, pricePlaces)}
             </span>
-            <span className="text-right mono text-muted">{num(size)}</span>
+            <span className="text-right mono text-muted">{stepped(size, sizePlaces)}</span>
           </>
         );
         const grid = "grid grid-cols-2 px-3 py-0.5 text-xs w-full";

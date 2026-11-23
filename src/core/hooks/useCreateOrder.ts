@@ -6,6 +6,7 @@ import { useSettingsProvider } from "../providers/public/settings";
 import { NOTIFICATIONS } from "../constants";
 
 import { useTrader } from "./venueQueries";
+import { orderFailureText } from "@/lib/trade/orderFailure";
 
 type CreateOrderArgs = {
   symbol: string[];
@@ -31,7 +32,7 @@ export const useCreateOrder = () => {
         .place({ market, side, type: orderType, price, amount });
       return args;
     },
-    onError: (error: Error) => onHandleError?.(error.message),
+    onError: (error: Error) => onHandleError?.(orderFailureText(error)),
     onSuccess: (order: CreateOrderArgs) => {
       const { side, orderType, amount, market } = order;
       onHandleAlert("Order placed");

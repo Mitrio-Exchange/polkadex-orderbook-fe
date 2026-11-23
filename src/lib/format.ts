@@ -1,3 +1,5 @@
+import BigNumber from "bignumber.js";
+
 import { UNKNOWN_FIGURE, tickerChange } from "@/lib/trading/tickerDisplay";
 
 export const trunc = (addr?: string, head = 6, tail = 4): string =>
@@ -28,6 +30,20 @@ export const figure = (v: number | string | null | undefined): number | null => 
 export const num = (v: number | string | null | undefined, dp = 4): string => {
   const n = figure(v);
   return n === null ? UNKNOWN_FIGURE : n.toLocaleString("en-US", { maximumFractionDigits: dp });
+};
+
+/*
+  A figure to exactly the places of its step (a market's tick for a price, its lot for a size), so
+  a column lines up and no step is cut. Known or not is figure()'s rule, as in num; a known figure
+  is formatted from its decimal text through bignumber.js, never rounded through a float.
+*/
+const GROUPED = { groupSize: 3, groupSeparator: ",", decimalSeparator: "." };
+
+export const stepped = (v: number | string | null | undefined, places: number | undefined): string => {
+  const n = figure(v);
+  if (n === null) return UNKNOWN_FIGURE;
+  if (places === undefined || !Number.isInteger(places) || places < 0 || places > 20) return num(n);
+  return new BigNumber(typeof v === "string" ? v.trim() : n).toFormat(places, BigNumber.ROUND_HALF_UP, GROUPED);
 };
 
 export const usd = (v: number | string | null | undefined): string => {

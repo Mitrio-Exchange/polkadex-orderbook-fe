@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { num, pct, usd } from "./format";
+import { num, pct, stepped, usd } from "./format";
 import { UNKNOWN_FIGURE, tickerChange } from "@/lib/trading/tickerDisplay";
 
 /*
@@ -19,6 +19,10 @@ describe("a missing figure is shown as unknown", () => {
   });
   it.each(MISSING.map((v) => [String(v), v]))("pct(%s)", (_label, v) => {
     expect(pct(v as never)).toBe(UNKNOWN_FIGURE);
+  });
+  // Review of #41: stepped read strings with parseFloat, so "12abc" showed as 12.
+  it.each(MISSING.map((v) => [String(v), v]))("stepped(%s)", (_label, v) => {
+    expect(stepped(v as never, 3)).toBe(UNKNOWN_FIGURE);
   });
 });
 
@@ -54,5 +58,24 @@ describe("a real figure is formatted as before", () => {
     expect(usd(12.5)).toBe("$12.50");
     expect(pct(-1.234)).toBe("-1.23%");
     expect(pct("2")).toBe("+2.00%");
+  });
+});
+
+describe("a figure to its step's places (stepped)", () => {
+  it("shows exactly the tick's or the lot's places, so a column lines up", () => {
+    expect(stepped(1.02, 3)).toBe("1.020");
+    expect(stepped("1.045", 3)).toBe("1.045");
+    expect(stepped(" 1234.5 ", 2)).toBe("1,234.50");
+  });
+  it("keeps a real zero", () => {
+    expect(stepped(0, 2)).toBe("0.00");
+    expect(stepped("0", 3)).toBe("0.000");
+  });
+  it("keeps every digit of a decimal string, never rounding it through a float", () => {
+    expect(stepped("123456789.123456789", 9)).toBe("123,456,789.123456789");
+  });
+  it("falls back to num when the places are not known", () => {
+    expect(stepped("1234.56789", undefined)).toBe(num("1234.56789"));
+    expect(stepped(1.5, -1)).toBe(num(1.5));
   });
 });

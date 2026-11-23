@@ -5,11 +5,8 @@
  * screen only places them. Tested in messages.test.ts without a renderer.
  */
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
-import { DEVICE_TRADE } from "@/copy/deviceTrade";
-import { deviceFailureProblem } from "@/lib/trade/deviceProblem";
-import { ORDER_RECOVERY as R } from "@/copy/orderRecovery";
-import { ORDER_READINESS } from "@/copy/orderReadiness";
 import { definiteOrderFailure } from "@/venue/errors";
+import { plainReason, type TradeFailure } from "@/lib/trade/orderFailure";
 import { amountText } from "@/lib/trade/display";
 import BigNumber from "bignumber.js";
 import type { Quote } from "@/lib/trade/simpleQuote";
@@ -83,65 +80,15 @@ export const reviewLines = (q: Extract<Quote, { kind: "ok" }>, side: "buy" | "se
   };
 };
 
+export { plainReason, type TradeFailure };
+
 export type ResultView = { tone: "good" | "warn" | "bad"; headline: string; detail: string | null };
-export type TradeFailure = { kind: string; message: string; reason?: string | null; status?: number | null };
 export type TradeResult = FillSummary | { error: TradeFailure };
 
 // Only known refusals or local validation establish that the order was not accepted.
 // Unknown kinds and transport/proxy failures must never become a claim that nothing traded.
 export const uncertainResult = (r: TradeResult): boolean =>
   "error" in r ? !definiteOrderFailure(r.error.kind) : r.outcome === "unknown";
-
-const CORE_WORDS: Record<string, keyof typeof T.why> = {
-  InsufficientFunds: "stillUpdating", BelowMinNotional: "tooSmall",
-  VenueHalted: "marketClosed", MarketDisabled: "marketClosed", UnknownMarket: "marketClosed",
-};
-
-/** Why a venue call failed, in the copy deck's words; the venue's own sentence is never shown. */
-export const plainReason = (f: TradeFailure): string => {
-  if (f.kind === "invalid" && f.reason === "order_preflight_unavailable") return ORDER_READINESS.notSent;
-  if (f.kind === "invalid" && f.reason === "order_preflight_paused") return ORDER_READINESS.notSentPaused;
-  if (f.kind === "invalid" && f.reason === "order_preflight_stopped") return ORDER_READINESS.notSentStopped;
-  if (f.reason === "order_coordination") return R.noLocks;
-  if (f.reason === "order_storage") return f.kind === "config" ? R.readFailed : R.storage;
-  const device = deviceFailureProblem(f);
-  if (device) return DEVICE_TRADE.reason[device];
-  const W = T.why;
-  if (f.kind === "rejected" && f.reason) {
-    const key = Object.prototype.hasOwnProperty.call(CORE_WORDS, f.reason) ? CORE_WORDS[f.reason] : "other";
-    return W[key];
-  }
-  switch (f.kind) {
-    case "order_entry_closed":
-    case "entry_budget_reached":
-    case "log_failed":
-    case "unavailable":
-    case "awaiting_recovery":
-      return W.paused;
-    case "venue_stopped":
-      return W.stopped;
-    case "bad_nonce":
-    case "conflict":
-      return W.busy;
-    case "too_many_open_orders":
-      return W.tooMany;
-    case "rate_limited":
-      return W.slowDown;
-    case "network":
-    case "server":
-    case "malformed":
-      return W.noAnswer;
-    case "rejected":
-      // The core's reason arrives as rejectionText's sentence (src/venue/errors.ts REJECTIONS).
-      if (/does not cover/.test(f.message)) return W.stillUpdating;
-      if (/below this market's minimum/.test(f.message)) return W.tooSmall;
-      if (/not trading|halted|does not list/.test(f.message)) return W.marketClosed;
-      // Never guess a device remedy from prose when the refusal name is absent.
-      return W.other;
-    default:
-      return W.other;
-  }
-};
 
 export const resultView = (r: TradeResult, side: "buy" | "sell", c: Coins): ResultView => {
   if (uncertainResult(r)) return { tone: "warn", headline: T.unknownResult, detail: null };

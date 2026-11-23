@@ -5,14 +5,14 @@ import { Market } from "@orderbook/core/utils/orderbookService";
 import { getCurrentMarket, setToStorage } from "@orderbook/core/helpers";
 import { defaultConfig } from "@orderbook/core/config";
 
-import { LOCAL_STORAGE_ID, defaultTicker } from "../constants";
+import { LOCAL_STORAGE_ID } from "../constants";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
 
 import { useTickers } from "./useTickers";
 
 export type InitialMarkets = {
-  last: string | number;
-  volume: string | number;
+  last: string | number | null;
+  volume: string | number | null;
   price_change_percent: string;
   price_change_percent_num: number;
   isFavourite?: boolean;
@@ -109,33 +109,40 @@ export function useMarkets(market?: string) {
     [markets, router]
   );
 
+  /*
+    Every market with what its ticker says, unfiltered: what the screens list
+    and look a market up in. `list` used to be the bare markets, so the markets
+    page, the trade page's bar and the book's middle row showed no price for a
+    market trading all day. An unpriced market's price and volume stay unknown
+    (null, drawn as a hyphen), never 0.
+  */
+  const priced = useMemo(
+    (): InitialMarkets[] =>
+      markets.map((item) => {
+        const ticker = allMarketTickers.find((val) => val.market === item.id);
+        return {
+          ...item,
+          last: ticker?.close ?? null,
+          volume: ticker?.quoteVolume ?? null,
+          // No ticker, or no computable change, is UNKNOWN: NaN here is rendered
+          // as a hyphen by tickerChange.
+          price_change_percent: ticker?.priceChangePercent24Hr?.toString() ?? "",
+          price_change_percent_num:
+            typeof ticker?.priceChangePercent24Hr === "number"
+              ? ticker.priceChangePercent24Hr
+              : Number.NaN,
+          isFavourite: favoriteMarkets.includes(item.id),
+        };
+      }),
+    [allMarketTickers, favoriteMarkets, markets]
+  );
+
   /**
-   * @description Return the tickers based on the current market id
-   *
-   * @returns {InitialMarkets[]} dispatch setCurrentMarket action
+   * @description The priced markets, filtered by the search, tab and favourites
    */
   const marketTokens = useMemo((): InitialMarkets[] => {
     const initialMarkets: InitialMarkets[] = [];
-    const allTickets = markets.map((item) => {
-      const ticker = allMarketTickers.find((val) => val.market === item.id);
-      return {
-        ...item,
-        // Display-only fallback: a market with no recent trades has a
-        // genuinely null price/volume - show 0 here rather than propagate
-        // null into this list's display-only consumers.
-        last: (ticker || defaultTicker).close ?? 0,
-        volume: (ticker || defaultTicker).quoteVolume ?? 0,
-        // No ticker, or no computable change, is UNKNOWN: NaN here is rendered
-        // as a hyphen by tickerChange. It used to fall back to defaultTicker's
-        // 0, a flat "0.00%" for a market nobody had priced.
-        price_change_percent: ticker?.priceChangePercent24Hr?.toString() ?? "",
-        price_change_percent_num:
-          typeof ticker?.priceChangePercent24Hr === "number"
-            ? ticker.priceChangePercent24Hr
-            : Number.NaN,
-        isFavourite: favoriteMarkets.includes(item.id),
-      };
-    });
+    const allTickets = priced;
     const allFavoriteFilters = allTickets.filter((value) =>
       fieldValue.showFavourite
         ? value.isFavourite === fieldValue.showFavourite
@@ -156,12 +163,10 @@ export function useMarkets(market?: string) {
       return pv;
     }, initialMarkets);
   }, [
-    allMarketTickers,
-    favoriteMarkets,
     fieldValue.marketsTabsSelected,
     fieldValue.searchFieldValue,
     fieldValue.showFavourite,
-    markets,
+    priced,
   ]);
 
   /**
@@ -194,7 +199,7 @@ export function useMarkets(market?: string) {
     currentTickerImg: currentMarket?.baseAsset.ticker,
     id: currentMarket?.id,
 
-    list: markets,
+    list: priced,
     // `&& !isError` matters: without it a failed init stays "loading" forever,
     // because isReady never flips. That is the bug this pair of fields exists
     // to end - see the catch in the orderbook service provider.
