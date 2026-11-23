@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { TERMS } from "@/copy/terms";
+import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { afterConnectPath } from "@/lib/connect/afterConnect";
 import { defaultConfig } from "@orderbook/core/config";
@@ -402,5 +403,47 @@ describe("connecting from a market", () => {
     await userEvent.click(screen.getByRole("button", { name: "Finish connect" }));
     expect(screen.getByTestId("where")).toHaveTextContent(`/trading/${market.id}`);
     expect(screen.getByRole("textbox")).toHaveValue("30");
+  });
+});
+
+describe("an Advanced limit order's options", () => {
+  it("sends the time in force and post only chosen, and offers post only only to an order that rests", async () => {
+    open(); await toPro(); await enterPro();
+    const postOnly = screen.getByRole("checkbox", { name: O.postOnly });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: O.tif }), "ioc");
+    expect(postOnly).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(state.place).toHaveBeenLastCalledWith(expect.objectContaining({ orderType: "LIMIT", tif: "ioc", postOnly: false }));
+    // A sent order clears its amount and keeps its price and options.
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "12.3");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: O.tif }), "gtc");
+    await userEvent.click(postOnly);
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(state.place).toHaveBeenLastCalledWith(expect.objectContaining({ orderType: "LIMIT", tif: "gtc", postOnly: true }));
+  });
+
+  it("sends none of them with a market order", async () => {
+    open(); await toPro(); await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+    expect(screen.queryByRole("combobox", { name: O.tif })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "1");
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    const sent = state.place.mock.calls.at(-1)?.[0];
+    expect(sent).toMatchObject({ orderType: "MARKET" });
+    expect(sent).not.toHaveProperty("tif"); expect(sent).not.toHaveProperty("postOnly"); expect(sent).not.toHaveProperty("expiresAtMs");
+  });
+
+  it("sends an expiry counted from the moment of sending, and none for an order that cannot rest", async () => {
+    open(); await toPro(); await enterPro();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: O.expires }), "1h");
+    const sentAt = Date.now();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    const expires = state.place.mock.calls.at(-1)?.[0].expiresAtMs as number;
+    expect(expires - sentAt).toBeGreaterThanOrEqual(3_600_000 - 1000);
+    expect(expires - sentAt).toBeLessThanOrEqual(3_600_000 + 60_000);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: O.tif }), "fok");
+    expect(screen.getByRole("combobox", { name: O.expires })).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "12.3");
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(state.place).toHaveBeenLastCalledWith(expect.objectContaining({ tif: "fok", expiresAtMs: null }));
   });
 });

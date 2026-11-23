@@ -8,6 +8,8 @@ import { NotificationPayload } from "@orderbook/core/providers/public/settings";
 import { describeFill, fillTitle } from "@orderbook/core/helpers/fillReport";
 import { transferLink } from "@/lib/routes/wallet";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
+import { ORDER_OPTIONS } from "@/copy/orderOptions";
+import type { OrderResult } from "@/lib/trade/orderOptions";
 
 /*
  * Fill notices report `filledQuantity`, never `quantity` (the size the order was
@@ -26,22 +28,30 @@ import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
  * versions are mapped on read (lib/routes/notificationHref.ts).
  */
 export const NOTIFICATIONS = {
+  /*
+    What the order did, from the write's own reply (lib/trade/orderOptions.ts orderResult). Only one
+    that rests is "placed" and links to the open orders; one that rests nowhere says what the toast
+    says and links to the order history it is in (review of #44).
+  */
   placeOrder: (
     _side: OrderSide,
     _type: OrderType,
     quantity: number | string,
     baseTicker: string,
-    quoteTicker: string
+    quoteTicker: string,
+    result: OrderResult = "resting"
   ): NotificationPayload => {
     const isSell = _side === "Ask";
     const side = isSell ? "Sell" : "Buy";
     const type = _type.charAt(0) + _type.toLowerCase().slice(1);
+    const rests = result === "resting" || result === "restingPart";
+    const order = `${side.toLowerCase()} order for ${quantity} ${baseTicker} by using ${quoteTicker}.`;
     return {
       category: "General",
-      message: `${type} ${side} Order Placed 🎉`,
-      description: `Placed exchange ${type.toLowerCase()} ${side.toLowerCase()} order for ${quantity} ${baseTicker} by using ${quoteTicker}.`,
-      type: "Success",
-      href: historyLink(HISTORY_TAB.open),
+      message: result === "resting" ? `${type} ${side} Order Placed 🎉` : `${type} ${side}: ${ORDER_OPTIONS.result[result]}`,
+      description: rests ? `Placed exchange ${type.toLowerCase()} ${order}` : `${type} ${order}`,
+      type: rests ? "Success" : "Information",
+      href: historyLink(rests ? HISTORY_TAB.open : HISTORY_TAB.orders),
     };
   },
   cancelOrder: (order: Order): NotificationPayload => {

@@ -26,6 +26,15 @@ describe("what the Advanced form says when an order is not placed", () => {
     expect(orderFailureText(rejection("BelowMinNotional", "POST /v1/orders"))).toBe(T.why.tooSmall);
   });
 
+  it.each(["PostOnlyWouldCross", "FillOrKillUnfillable", "AlreadyExpired"] as const)(
+    "says the options' refusal %s from the deck, never the venue's sentence (review of #44)",
+    (reason) => {
+      const refusedOrder = rejection(reason, "POST /v1/orders");
+      expect(orderFailureText(refusedOrder)).toBe(A.refused[reason]);
+      expect(orderFailureText(refusedOrder)).not.toBe(refusedOrder.message);
+    }
+  );
+
   it("never shows the core's name for a verdict it has no words for", () => {
     const unlisted = rejection("FutureReason", "POST /v1/orders");
     // Positive twin: the venue's own sentence does carry the name.
