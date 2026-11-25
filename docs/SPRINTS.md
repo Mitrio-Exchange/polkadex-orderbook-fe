@@ -7,10 +7,10 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Current state
 
-- `main` at `8f6b7cd` holds sprints 0, 1, 2, 10 and 3, and the venue team's PRs
-  #39 to #44 (merged 2026-11-20 and 2026-11-23 UTC; section "Venue team PRs" below).
-- Latest branch: `advanced-word-list` (the Advanced view's word list, below),
-  from `main`.
+- `main` at `1fa9223` holds sprints 0, 1, 2, 10 and 3, PRs #39 to #44 (merged
+  2026-11-20 and 2026-11-23 UTC, section "PRs #39 to #44" below) and #45, the
+  Advanced view's word list (merged 2026-11-25 UTC).
+- Latest branch: `fix/post-only` (Post only again, below), from `main`.
 - Next: sprint 4, `sprint-04-setup-one-screen`, from the latest branch. Its
   scope is smaller now: PR #40 made a fresh browser connect and setup send once.
 - Waiting on others: Q3 testnet indexer and Q4 datafeed (Ajeesh), K1 and W1
@@ -735,3 +735,26 @@ banned in every deck.
 - Test-driven: the new tests failed first (the deck did not exist), then
   passed. Probes: dropping "maker" from the list fails four tests; a Simple
   deck importing the Advanced terms fails two; both restored.
+
+## Between sprints: Post only again
+
+Branch `fix/post-only`, from `main` at `1fa9223`. The Advanced form's option is
+called "Post only" again, as PR #44 shipped it. #45 had renamed it "Maker only".
+
+- `ADVANCED_TERMS.postOnly` is "Post only", in place of `makerOnly`. The options
+  deck, the form's label and help text, the service's refusal and their tests
+  use it, and the e2e helper finds the checkbox by that name.
+- `ADVANCED_WORDS` allows "post only", so the Advanced decks may say it. It
+  stays in `JARGON`, spaced and hyphenated, so no other deck may. The
+  hyphenated spelling stays off the Advanced list, so the option has one
+  spelling. "Maker only" leaves the Advanced word list in `UX.md` 6.1.
+- `UX.md` 2.3, 2.4 and 6.1, `PRODUCT.md` 5.4, `ROADMAP.md` and
+  `RELEASE-BACKLOG.md` C2 say Post only.
+- Test-driven: against main's code 3 of the 1,068 tests in the copy, service
+  and Advanced form files failed (the Advanced list refused "Post only",
+  `ADVANCED_TERMS.postOnly` did not exist, the service's refusal key was
+  missing), then all passed. Probes, each caught and restored: dropping "post
+  only" from `ADVANCED_WORDS` fails 5 tests, calling the term "Maker only"
+  fails 1, dropping "post only" from `JARGON` fails 4, another word on the
+  form's checkbox fails 1, and another sentence for the service's refusal
+  fails 1. The e2e spec was not run.

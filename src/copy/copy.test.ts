@@ -160,8 +160,8 @@ describe("every deck passes the copy checks (PRODUCT.md P9, P10)", () => {
 });
 
 describe("the Advanced view's word list (docs/UX.md 6.1)", () => {
-  it("lets an Advanced deck say maker only, order book, depth and spread, and no other deck", () => {
-    for (const text of ["Maker only", "Order book", "Depth", "Spread", "Maker fee 0.1%"]) {
+  it("lets an Advanced deck say Post only, order book, depth and spread, and no other deck", () => {
+    for (const text of ["Post only", "Order book", "Depth", "Spread", "Maker fee 0.1%"]) {
       expect(copyProblems(text).length, text).toBeGreaterThan(0);
       expect(copyProblems(text, [...ADVANCED_WORDS]), text).toEqual([]);
     }
@@ -202,14 +202,17 @@ describe("the Advanced view's word list (docs/UX.md 6.1)", () => {
     expect(`import { ORDER_OPTIONS } from "@/copy/orderOptions";`).toMatch(/copy\/(advancedTerms|orderOptions)["']/);
   });
 
-  it("still bans Post only, spaced or hyphenated", () => {
-    expect(copyProblems("Post only", [...ADVANCED_WORDS]).length).toBeGreaterThan(0);
-    expect(copyProblems("Post-only", [...ADVANCED_WORDS]).length).toBeGreaterThan(0);
+  it("still bans Post only, spaced or hyphenated, in every deck that is not Advanced", () => {
+    // Every other deck is checked with no list, or with its own DECK_ALLOW words.
+    for (const allow of [[], ...Object.values(DECK_ALLOW).map((d) => d.words)]) {
+      expect(copyProblems("Post only", allow)).toContain('jargon "post only"');
+      expect(copyProblems("Post-only", allow)).toContain('jargon "post-only"');
+    }
   });
 
-  it("calls the option Maker only, as the plan of record does, and keeps it out of TERMS", () => {
-    expect(ADVANCED_TERMS.makerOnly).toBe("Maker only");
-    expect(Object.values(TERMS)).not.toContain(ADVANCED_TERMS.makerOnly);
+  it("calls the option Post only, as PR #44 shipped it, and keeps it out of TERMS", () => {
+    expect(ADVANCED_TERMS.postOnly).toBe("Post only");
+    expect(Object.values(TERMS)).not.toContain(ADVANCED_TERMS.postOnly);
     expect(Object.keys(TERMS)).not.toContain("postOnly");
   });
 });

@@ -6,5 +6,5 @@
  */
 export const ADVANCED_TERMS = {
   /** A limit order that may only wait in the book, never trade at once. The venue calls it post_only. */
-  makerOnly: "Maker only",
+  postOnly: "Post only",
 } as const;
