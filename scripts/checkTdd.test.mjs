@@ -35,7 +35,9 @@ const commit = (dir, message) => {
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", message);
 };
-const run = (script, dir, env = {}) => spawnSync("bash", [script], { cwd: dir, encoding: "utf8", env: { ...process.env, TDD_BASE: "main", ...env } });
+// Each case starts from a local run: the runner's own CI and TDD_SKIP would otherwise leak in (CI is
+// "true" on GitHub, which turns a missing base from a skip into a failure). A case that tests CI says so.
+const run = (script, dir, env = {}) => spawnSync("bash", [script], { cwd: dir, encoding: "utf8", env: { ...process.env, CI: "", TDD_SKIP: "", TDD_BASE: "main", ...env } });
 
 test("passes when a changed module's own test changes with it", () => {
   const dir = repo();
@@ -147,7 +149,7 @@ test("an exemption must name the file and give a reason, in a commit message tra
   rmSync(bare, { recursive: true, force: true });
 });
 
-test("with nothing to compare against it says so and passes", () => {
+test("outside CI, with nothing to compare against it says so and passes", () => {
   const dir = repo();
   const r = run(CHECK_TDD, dir, { TDD_BASE: "no-such-ref" });
   assert.equal(r.status, 0);

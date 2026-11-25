@@ -820,3 +820,10 @@ on 2026-11-25 for a strict test-driven process and a detailed plan to mainnet.
 - Not done: mutation testing by tool. Stryker was tried and left out
   (`HANDOVER.md` 7.1): its sandbox could not load `.env.example`, and in place
   it left mutated files behind after a crash.
+- First CI run (PR #49): `yarn test:scripts` failed 1 of 20 on GitHub only.
+  The runner sets `CI=true`, the test inherited it, and a missing base then
+  failed as designed instead of skipping. Red: `CI=true node --test
+  scripts/checkTdd.test.mjs` failed that case. The test helper now starts
+  each case from a local run (`CI` and `TDD_SKIP` cleared). Probes: without
+  the `CI` reset, 1 failure under `CI=true`; without the `TDD_SKIP` reset, 10
+  failures under `TDD_SKIP=x`.
