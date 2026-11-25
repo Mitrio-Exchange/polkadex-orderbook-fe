@@ -6,7 +6,8 @@ import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { close, open, said, watch, type App } from "../lib/app";
 import { ACCOUNTS, ENV, type Role } from "../lib/env";
 import { holdTradingKey } from "../lib/wallet";
-import { LANDING, NO_KEY, connect, openOrderRows, pickTradingAccount, placeOrder, pro, toast } from "../lib/ui";
+import { LANDING, NO_KEY, advanced, connect, connectButton, openOrderRows, pickTradingAccount, placeOrder, toast } from "../lib/ui";
+import { ORDER_OPTIONS } from "../lib/words";
 
 const ROLES: Role[] = ["direct", "sponsored", "scripted", "spare"];
 test.describe.configure({ mode: "serial" });
@@ -24,8 +25,8 @@ test("the scripted account connects with the key this browser holds", async ({},
   await connect(app.page, "e2e Fe3");
   await said(app.page, info, "trading-step");
   await pickTradingAccount(app.page);
-  await expect(app.page.getByRole("button", { name: "Connect Wallet", exact: true })).toHaveCount(0, { timeout: 30_000 });
-  await pro(app.page, LANDING);
+  await expect(connectButton(app.page)).toHaveCount(0, { timeout: 30_000 });
+  await advanced(app.page, LANDING);
   await expect(app.page.getByText(NO_KEY)).toHaveCount(0, { timeout: 15_000 });
 });
 
@@ -39,14 +40,14 @@ const cancelAll = async (page: Page) => {
 };
 
 test("an order placed in one tab appears in the other without a reload", async ({}, info) => {
-  await pro(app.page, LANDING);
+  await advanced(app.page, LANDING);
   await app.page.waitForTimeout(5000);
   await cancelAll(app.page);
   tabB = await app.context.newPage();
   watch(tabB, app.diag);
-  await pro(tabB, LANDING);
+  await advanced(tabB, LANDING);
   await placeOrder(app.page, { side: "buy", type: "limit", price: "0.4", amount: "1" });
-  await expect(toast(app.page, "Order placed")).toBeVisible({ timeout: 30_000 });
+  await expect(toast(app.page, ORDER_OPTIONS.result.resting)).toBeVisible({ timeout: 30_000 });
   await expect(openOrderRows(tabB).filter({ hasText: "0.4" }).first()).toBeVisible({ timeout: 30_000 });
   await said(tabB, info, "tab-b-sees-it");
 });
@@ -55,9 +56,9 @@ test("each tab keeps its own nonce, and the stale one retries once and succeeds"
   const conflicts: number[] = [];
   app.page.on("response", (r) => { if (r.url().endsWith("/v1/orders") && r.status() === 409) conflicts.push(Date.now()); });
   await placeOrder(tabB, { side: "buy", type: "limit", price: "0.41", amount: "1" });
-  await expect(toast(tabB, "Order placed")).toBeVisible({ timeout: 30_000 });
+  await expect(toast(tabB, ORDER_OPTIONS.result.resting)).toBeVisible({ timeout: 30_000 });
   await placeOrder(app.page, { side: "buy", type: "limit", price: "0.42", amount: "1" });
-  await expect(toast(app.page, "Order placed").last()).toBeVisible({ timeout: 30_000 });
+  await expect(toast(app.page, ORDER_OPTIONS.result.resting).last()).toBeVisible({ timeout: 30_000 });
   info.annotations.push({ type: "409s", description: String(conflicts.length) });
   await expect(openOrderRows(app.page)).toHaveCount(3, { timeout: 30_000 });
 });
@@ -87,7 +88,7 @@ test("a stream that drops is reopened and the book fills again", async ({}, info
   const page = await app.context.newPage();
   watch(page, app.diag);
   const net = await routed(page);
-  await pro(page, LANDING);
+  await advanced(page, LANDING);
   await expect.poll(() => net.sockets.filter((s) => s.name === "book").length, { timeout: 30_000 }).toBeGreaterThan(0);
   const opened = net.sockets.length;
   for (const s of [...net.sockets]) await s.ws.close({ code: 1011, reason: "e2e drop" });
@@ -102,7 +103,7 @@ test("a stream that goes quiet for 45 s is replaced", async ({}, info) => {
   const page = await app.context.newPage();
   watch(page, app.diag);
   const net = await routed(page);
-  await pro(page, LANDING);
+  await advanced(page, LANDING);
   await expect.poll(() => net.sockets.filter((s) => s.name === "book").length, { timeout: 30_000 }).toBeGreaterThan(0);
   const opened = net.sockets.length;
   net.hush(true);
