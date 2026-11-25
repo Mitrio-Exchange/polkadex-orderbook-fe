@@ -35,7 +35,9 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   const connected = useIsConnected();
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 h-14 border-b border-border bg-bg">
+    // Wraps at large text (WCAG 1.4.10): one 56px row otherwise, and at 200% on a phone the buttons
+    // move under the logo instead of pushing every page sideways.
+    <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 min-h-14 border-b border-border bg-bg">
       <div className="flex items-center gap-6">
         <Link to="/" aria-label={SHELL.home(BRAND.name)}>
           <Logo />
@@ -59,7 +61,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
         </nav>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2">
         {/*
           Above phone width only: with it, the connected header was wider than a
           390px screen and every page scrolled sideways. On a phone the drawer's
