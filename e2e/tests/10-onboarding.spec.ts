@@ -1,11 +1,13 @@
-// Connect a wallet and set up this device: paying from the wallet (two extrinsics) and through the
-// sponsor (one wrapped authorisation), a key registered elsewhere, and a reload that keeps the key.
+// Connect a wallet and set up this device: paying from the wallet (add_proxy, after register for an
+// account the chain does not know yet) and through the sponsor (one wrapped authorisation), a key
+// registered elsewhere, and a reload that keeps the key.
 import { expect, test } from "@playwright/test";
 
 import { close, hasStorage, open, said, saveStorage } from "../lib/app";
 import { chain, pairOf, registered } from "../lib/chain";
 import { ACCOUNTS, ENV, type Role } from "../lib/env";
-import { LANDING, NO_KEY, connect, pro, setUpDevice } from "../lib/ui";
+import { LANDING, NO_KEY, advanced, connect, connectButton, setUpDevice } from "../lib/ui";
+import { CONNECT_WALLET, DEVICE_SETUP } from "../lib/words";
 
 const ROLES: Role[] = ["direct", "sponsored", "scripted", "spare"];
 const proxies = async (uri: string) => {
@@ -13,6 +15,15 @@ const proxies = async (uri: string) => {
   const record = (await (api.query as never as Record<string, Record<string, (a: string) => Promise<{ toJSON(): unknown }>>>)
     .venueSettlement.accounts(pairOf(uri).address)).toJSON() as { proxies: string[] } | null;
   return record?.proxies ?? [];
+};
+
+// What a setup paid from the wallet signs, for the account as the chain holds it before the setup
+// (the app's rule in deviceRegistration.ts): add_proxy alone once the account is registered, else
+// register and add_proxy, as one batched call where the runtime has utility.batchAll.
+const directSignatures = async (uri: string) => {
+  const api = await chain();
+  if (await registered(api, pairOf(uri).address)) return ["payload"];
+  return typeof api.tx.utility?.batchAll === "function" ? ["payload"] : ["payload", "payload"];
 };
 
 test.describe.configure({ mode: "serial" });
@@ -29,24 +40,26 @@ test("the connect flow lists the wallet's accounts and names a key held in anoth
 });
 
 for (const [role, payer, label] of [["direct", "direct", "fe1"], ["sponsored", "sponsored", "fe2"]] as const) {
-  test(`a new account sets up this device, ${payer === "direct" ? "paying from its wallet" : "through the sponsor"}`, async ({ browser }, info) => {
+  test(`an account sets up this device, ${payer === "direct" ? "paying from its wallet" : "through the sponsor"}`, async ({ browser }, info) => {
     test.setTimeout(8 * 60_000);
     const done = hasStorage(label) && (await proxies(ACCOUNTS[role])).length > 0;
     test.skip(done, `${ACCOUNTS[role]} was set up by an earlier run; its stored key is used`);
+    // The sponsor's one authorisation adds the key, registered account or not (pallet ruling 77).
+    const want = payer === "direct" ? await directSignatures(ACCOUNTS[role]) : ["raw"];
     const app = await open(browser, { roles: ROLES });
     try {
       await app.page.goto(LANDING);
       await connect(app.page, `e2e ${ACCOUNTS[role].slice(2)}`);
       await setUpDevice(app.page, payer);
       await said(app.page, info, "after-confirm");
-      await expect(app.page.getByText("Device access is set up")).toBeVisible({ timeout: 5 * 60_000 });
+      await expect(app.page.getByText(DEVICE_SETUP.done)).toBeVisible({ timeout: 5 * 60_000 });
       await said(app.page, info, "done");
       expect(await registered(await chain(), pairOf(ACCOUNTS[role]).address)).toBe(true);
       expect((await proxies(ACCOUNTS[role])).length).toBeGreaterThan(0);
       const kinds = app.wallet.signed.map((s) => s.kind);
-      info.annotations.push({ type: "wallet", description: kinds.join(",") });
-      expect(kinds).toEqual(payer === "direct" ? ["payload", "payload"] : ["raw"]);
-      await app.page.getByRole("button", { name: "Start trading" }).click();
+      info.annotations.push({ type: "wallet", description: `${kinds.join(",")}, expected ${want.join(",")}` });
+      expect(kinds).toEqual(want);
+      await app.page.getByRole("button", { name: CONNECT_WALLET.startTrading }).click();
       await saveStorage(app, label);
     } finally { await close(app, info); }
   });
@@ -58,8 +71,8 @@ test("a reload keeps the account connected with its key, and no wallet prompt", 
   try {
     await app.page.goto(LANDING);
     await app.page.reload();
-    await expect(app.page.getByRole("button", { name: "Connect Wallet", exact: true })).toHaveCount(0, { timeout: 30_000 });
-    await pro(app.page, LANDING);
+    await expect(connectButton(app.page)).toHaveCount(0, { timeout: 30_000 });
+    await advanced(app.page, LANDING);
     await expect(app.page.getByText(NO_KEY)).toHaveCount(0, { timeout: 15_000 });
     await said(app.page, info, "reloaded");
     expect(app.wallet.signed).toEqual([]);
@@ -85,19 +98,19 @@ const countSubmissions = async (app: Awaited<ReturnType<typeof open>>) => {
 test("a device setup sends each signed extrinsic to the node once", async ({ browser }, info) => {
   test.setTimeout(8 * 60_000);
   test.skip((await proxies(ACCOUNTS.fresh)).length > 0, `${ACCOUNTS.fresh} was set up by an earlier run`);
+  const want = await directSignatures(ACCOUNTS.fresh);
   const app = await open(browser, { roles: [...ROLES, "fresh"] });
   try {
     const sent = await countSubmissions(app);
     await app.page.goto(LANDING);
     await connect(app.page, `e2e ${ACCOUNTS.fresh.slice(2)}`);
     await setUpDevice(app.page, "direct");
-    await expect(app.page.getByText("Device access is set up")).toBeVisible({ timeout: 5 * 60_000 });
+    await expect(app.page.getByText(DEVICE_SETUP.done)).toBeVisible({ timeout: 5 * 60_000 });
     await said(app.page, info, "done");
     info.annotations.push({ type: "submissions", description: String(sent.length) });
-    // register and add_proxy: two signatures, two submissions, no copy sent again.
-    expect(app.wallet.signed.map((s) => s.kind)).toEqual(["payload", "payload"]);
-    expect(sent).toHaveLength(2);
-    expect(new Set(sent).size).toBe(2);
+    // One submission for each signature, and no copy sent again.
+    expect(app.wallet.signed.map((s) => s.kind)).toEqual(want);
+    expect(sent).toHaveLength(want.length);
+    expect(new Set(sent).size).toBe(want.length);
   } finally { await close(app, info); }
 });
-
