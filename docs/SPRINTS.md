@@ -7,18 +7,15 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Current state
 
-- Latest sprint branch: `sprint-03-indexer-client` (done, reviewed, awaiting merge)
-- Based on: `sprint-10-adopt-venue-pr33` (done, reviewed, awaiting merge),
-  which is `sprint-02-one-vocabulary` rebased on `main` at `31f96ac` with venue
-  PR #33 (merged 2026-11-19)
-- Next: sprint 4, `sprint-04-setup-one-screen`, from `sprint-03-indexer-client`
-- Order: sprint 10 jumped the queue, so the branches run 0, 1, 2, 10, 3, 4 and
-  on. Merge them into `main` in that order
-- Waiting on others: Q3 testnet indexer (Ajeesh), Q4 datafeed (Ajeesh), K1 and
-  W1 decisions (Ajeesh), Q7, Q8 (the outcomes test vector and `formats.md`
-  section 10), V3, V8, V9 (the pallet's start block), V10 (the exit words and
-  what a revoked send means for the user) (venue team). IDs
-  are those in `HANDOVER.md` section 8 and `ROADMAP.md`
+- `main` at `8f6b7cd` holds sprints 0, 1, 2, 10 and 3, and the venue team's PRs
+  #39 to #44 (merged 2026-11-20 and 2026-11-23 UTC; section "Venue team PRs" below).
+- Latest branch: `advanced-word-list` (the Advanced view's word list, below),
+  from `main`.
+- Next: sprint 4, `sprint-04-setup-one-screen`, from the latest branch. Its
+  scope is smaller now: PR #40 made a fresh browser connect and setup send once.
+- Waiting on others: Q3 testnet indexer and Q4 datafeed (Ajeesh), K1 and W1
+  decisions (Ajeesh), Q7, Q8, V3, V8, V9 and V10 (venue team). IDs are those in
+  `HANDOVER.md` section 8 and `ROADMAP.md`
 
 ## How sprints work
 
@@ -47,23 +44,23 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 | # | Branch | Stories | FC | Size | Outside dependency | Status |
 |---|---|---|---|---|---|---|
-| 0 | `sprint-00-handover` | Handover, AI prompt, backlog, this plan, review | - | S | none | done |
-| 1 | `sprint-01-journey-defects` | A1, D6 | 01, 11, 14 | 2 d | none | done, reviewed, awaiting merge |
-| 2 | `sprint-02-one-vocabulary` | A2 part 1: Funds, Add funds, Transfer, header, navigation, shared, `TERMS`; inline-copy guard warns | 08, 14 | 3 d | none | done, reviewed, awaiting merge |
-| 3 | `sprint-03-indexer-client` | B1 | 09 | 3 d | none (fixture); Q3 to go live | done, reviewed, awaiting merge |
+| 0 | `sprint-00-handover` | Handover, AI prompt, backlog, this plan, review | - | S | none | merged |
+| 1 | `sprint-01-journey-defects` | A1, D6 | 01, 11, 14 | 2 d | none | merged |
+| 2 | `sprint-02-one-vocabulary` | A2 part 1: Funds, Add funds, Transfer, header, navigation, shared, `TERMS`; inline-copy guard warns | 08, 14 | 3 d | none | merged |
+| 3 | `sprint-03-indexer-client` | B1 | 09 | 3 d | none (fixture); Q3 to go live | merged |
 | 4 | `sprint-04-setup-one-screen` | A3, D1 | 03, 04 | 3 d | Q7; K1 (default applies); V3 for the sponsored path | todo |
 | 5 | `sprint-05-get-a-wallet` | A4 | 04 | 2 d | W1 (default applies) | todo |
 | 6 | `sprint-06-add-funds-in-place` | A5 | 05 | 3 d | none for this slice | todo |
 | 7 | `sprint-07-history-v2` | B3, A2 part 2; inline-copy guard fails | 09, 14 | 3 d | none | todo |
-| 8 | `sprint-08-send-to-wallet` | A6 without lost-reply resolution | 06 | 3 d | V8 to close FC-06 | todo |
+| 8 | `sprint-08-send-to-wallet` | A6 without lost-reply resolution (the network pays withdrawals: PR #42) | 06 | 3 d | V8 to close FC-06 | todo |
 | 9 | `sprint-09-funds-one-balance` | A7 without USD | 08 | 2 d | none | todo |
 | M1 | | **Milestone: the beginner journey is usable end to end, about 14 actions. First internal walkthrough on the reset testnet** | | | | |
-| 10 | `sprint-10-adopt-venue-pr33` | R1 (jumped the queue: runs after 2, before 3) | 09, 16 | 1 to 2 d | PR #33 (merged 2026-11-19) | done, reviewed, awaiting merge |
+| 10 | `sprint-10-adopt-venue-pr33` | R1 (jumped the queue: runs after 2, before 3) | 09, 16 | 1 to 2 d | PR #33 (merged 2026-11-19) | merged |
 | 11 | `sprint-11-indexer-transfers` | B2 | 09 | 2 d | Q3, venue handlers in the testnet indexer | todo |
 | 12 | `sprint-12-demo-mode` | A9 demo half | 14 | 3 d | none | todo |
-| 13 | `sprint-13-remove-legacy` | D3, D2 | 03, 15 | 2 d | none | todo |
-| 14 | `sprint-14-advanced-form` | C1 | 12 | 2 d | none | todo |
-| 15 | `sprint-15-advanced-controls` | C2 | 12 | 3 d | none | todo |
+| 13 | `sprint-13-remove-legacy` | D3, D2 (nginx half done in PR #43) | 03, 15 | 2 d | none | todo |
+| 14 | `sprint-14-advanced-form` | C1 (tick and lot display done in PR #41) | 12 | 2 d | none | todo |
+| 15 | `sprint-15-advanced-controls` | C2 remainder: the review preference and market-order estimate (time in force, maker only and expiry done in PR #44) | 12 | 2 d | none | todo |
 | 16 | `sprint-16-indexer-trades` | B4 | 09 | 3 d | Q8 (vector and `formats.md` section 10), Q3; PR #33 done | blocked |
 | 17 | `sprint-17-home-markets` | A8, markets sort and movers | 11 | 3 d | 24-hour figures need B4 or Q4 | todo |
 | 18 | `sprint-18-advanced-speed` | C3 | 12 | 3 d | none | todo |
@@ -291,7 +288,10 @@ History stays under Funds; Send to wallet stays on the Ready to trade panel.
    add (it went to Open Orders). Tab labels stay for sprint 7.
 2. `transferProgress` and `deviceTrade` reworded ("the exchange", "the
    network") and removed from the allow list; `UX.md` 3.2 and 3.3 amended.
-3. "On their way to your wallet" is now "not ready to collect yet".
+3. (Superseded on 2026-11-23 by PR #42: the network pays withdrawals, ruling
+   74, seen in the #39 testnet run, so a ready send says the network is
+   sending it and collecting is a fallback.) "On their way to your wallet" is
+   now "not ready to collect yet".
    `src/venue/README.md` (ruling 74) says verifiers pay a leaf on their own
    while a lane is open, but the app does not read that state until sprint 8
    and it is unproven live, so `COLLECT.afterSend` says "You may need to
@@ -694,3 +694,44 @@ test-driven:
 - `INDEXER.md` now says orders arrive by `snapshotId` (the code pages them so)
   and lists `rejected` among the outcomes; it documents the revoked-snapshots
   query. `contract.test.ts` checks all three against the document.
+
+---
+
+## Venue team PRs #39 to #44
+
+Merged into `main` after review and a full local check of the combined tree
+(tsc, every test, guards, build):
+
+| PR | What | Merged | Our sprints it covers |
+|---|---|---|---|
+| #39 | End to end harness against the testnet (`e2e/`, not in CI) | c387834, 2026-11-20 | qualification (live evidence) |
+| #40 | A fresh browser connects; v5 blocks decode; setup sends once | 13b8e94, 2026-11-20 | part of 4 |
+| #43 | nginx `/v1/` and security headers | b73f6df, 2026-11-20 | the nginx half of D2 (13) |
+| #41 | Last prices, tick and lot places, refusal words, stacked notices | c5dd83c, 2026-11-23 | part of C1 (14) |
+| #44 | Time in force, maker only, expiry, outcome toasts | ac1ed7b, 2026-11-23 | most of C2 (15) |
+| #42 | Withdrawals paid by the network, mixed totals, phone header | 8f6b7cd, 2026-11-23 | part of A6 (8) and A7 (9) |
+
+Follow-ups left on the PRs: a reasonless venue `invalid` error can still show
+its own sentence on the Advanced form (#41); "Nothing traded" shows as a
+success toast (#44); the ready-to-collect panel says both that the network is
+sending and that you confirm to collect (#42).
+
+## Between sprints: the Advanced view's word list
+
+Branch `advanced-word-list`, from `main` at `8f6b7cd`. Ajeesh's decision on
+2026-11-23, after PR #44 had to call the option "Post only" because "maker" is
+banned in every deck.
+
+- `ADVANCED_WORDS` in `src/copy/check.ts`: maker, taker, maker fee, taker fee,
+  limit order, market order, order book, depth, spread. All are still in
+  `JARGON`, so the Simple view never shows them.
+- `copy.test.ts` names the Advanced decks (`advancedTerms`, `orderOptions`);
+  only they may use the list, each must use it, no other deck may import
+  `ADVANCED_TERMS`, and the Simple view's code may not import either deck.
+  "Post only" is now banned spaced as well as hyphenated.
+- `src/copy/advancedTerms.ts` holds the Advanced view's own terms;
+  `ADVANCED_TERMS.makerOnly` is "Maker only", as `UX.md` and `PRODUCT.md`
+  planned. `TERMS.postOnly` is gone.
+- Test-driven: the new tests failed first (the deck did not exist), then
+  passed. Probes: dropping "maker" from the list fails four tests; a Simple
+  deck importing the Advanced terms fails two; both restored.

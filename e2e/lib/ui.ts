@@ -45,7 +45,7 @@ export const placeOrder = async (page: Page, o: Order) => {
   await page.getByRole("button", exact(o.type === "limit" ? "Limit" : "Market")).click();
   if (o.type === "limit") await page.getByLabel(/^Price \(/).fill(o.price ?? "");
   if (o.options?.tif) await page.getByRole("combobox", { name: "Time in force" }).selectOption(o.options.tif);
-  if (o.options?.postOnly !== undefined) await page.getByRole("checkbox", { name: "Post only" }).setChecked(o.options.postOnly);
+  if (o.options?.postOnly !== undefined) await page.getByRole("checkbox", { name: "Maker only" }).setChecked(o.options.postOnly);
   if (o.options?.expiry) await page.getByRole("combobox", { name: "Expires" }).selectOption(o.options.expiry);
   await page.getByLabel(/^Amount \(/).fill(o.amount);
   await page.getByRole("button", { name: new RegExp(`^${o.side === "buy" ? "Buy" : "Sell"} \\S+$`) }).click();

@@ -46,7 +46,7 @@ criteria met in code and tests; live qualification is tracked in
 | ID | Story | FC | Acceptance criteria | Size | Depends on | Now | Status |
 |---|---|---|---|---|---|---|---|
 | C1 | Order form essentials | FC-12 | Available balance, maker and taker rates, fee estimate, 25/50/75/100 chips and slider, exact quantities, a market switcher with search and favourites | M | none | yes | todo |
-| C2 | Order controls | FC-12 | Time in force as the venue supports, maker only, expiry, each refusal worded through `failureOf`. "Place orders without review" setting, off by default, with a review sheet while it is off. Market orders show an estimate from the book or go as a guarded IOC like Simple | M | none | yes | todo |
+| C2 | Order controls | FC-12 | Time in force as the venue supports, maker only, expiry, each refusal worded through `failureOf`. "Place orders without review" setting, off by default, with a review sheet while it is off. Market orders show an estimate from the book or go as a guarded IOC like Simple | M | none | yes | in progress: time in force, maker only and expiry in PR #44; the review preference and the market-order estimate remain (sprint 15) |
 | C3 | Speed | FC-12 | Keyboard (B, S, Esc, Enter, arrows in the book), book grouping by tick, side-by-side forms on wide screens, bottom tabs for waiting trades, order history, trade history and funds, cancel all across markets with a count | L | B3 for the history tabs | yes | todo |
 | C4 | Stop-limit and OCO | FC-12 | As the venue supports them | M | V4 | no | blocked (venue) |
 
@@ -55,7 +55,7 @@ criteria met in code and tests; live qualification is tracked in
 | ID | Story | FC | Acceptance criteria | Size | Depends on | Now | Status |
 |---|---|---|---|---|---|---|---|
 | D1 | Device key handling | FC-03 | Review 3.2 S1, S2, S3, S6. Threat model written in `ARCHITECTURE.md`; the seed phrase is no longer displayed; the unlock prompt says only what is true; an imported key shows its limits before it is stored | M | K1 | yes, with the default | todo |
-| D2 | Security headers and third parties | FC-15 | Content-Security-Policy, nosniff and Referrer-Policy in the nginx example; a CSP meta tag in the IPFS build; fonts self-hosted; `verify:ipfs` checks the tag | S | none | yes | todo |
+| D2 | Security headers and third parties | FC-15 | Content-Security-Policy, nosniff and Referrer-Policy in the nginx example; a CSP meta tag in the IPFS build; fonts self-hosted; `verify:ipfs` checks the tag | S | none | yes | in progress: nginx headers and report-only CSP in PR #43; IPFS meta CSP, self-hosted fonts and the verify:ipfs check remain (sprint 13) |
 | D3 | Remove Google Drive and legacy code | FC-03, 15 | Google Drive key backup removed (hooks, provider wiring, env keys); unreachable files, unused dependencies, the empty i18n setup and stray `console.log` calls removed; bundle size recorded before and after | M | none | yes | todo |
 | D4 | Exit screen | FC-16 | Reachable with the gateway down; builds the exit from archive data checked against the chain; explains `exitGate` refusals and disputed holds in plain words; drilled on a halted testnet | L | PR #33 (done, merged 2026-11-19: `exitGate`, `EXIT_REFUSALS`, the disputed hold; the venue service reads `exitStatus()` since sprint 10); a halted testnet drill | design now | blocked (venue: a halted testnet) |
 | D5 | Independent hosting qualification | FC-15 | Same CID on two independently run origins; the journey run on both; results recorded | M | Ajeesh's infra | no | blocked (Ajeesh) |

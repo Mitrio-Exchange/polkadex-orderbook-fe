@@ -217,6 +217,8 @@ that bite most often:
 
 1. Every user-facing sentence lives in `src/copy/`. Simple-view sentences are
    at most 15 words, short words, and pass `copyProblems` in `src/copy/check.ts`.
+   Advanced-view decks may also use the Advanced word list (`ADVANCED_WORDS`),
+   and only the decks `copy.test.ts` names as Advanced.
 2. No em dashes or en dashes anywhere, code, comments or docs. Plain hyphens.
 3. The product name, chain name and token symbol come from `src/config/brand.ts`;
    colours from tokens in `src/index.css`.

@@ -1,8 +1,9 @@
 /**
  * The Advanced form's order options and what an order did (venue api.md section 5.1, UX.md 2.3).
- * Checked like every deck (copy.test.ts): an order trades or is done, never fills, and Post only
- * is a term (TERMS.postOnly).
+ * An Advanced deck (copy.test.ts): it may use the Advanced word list, and an order still trades
+ * or is done, never fills. Maker only is an Advanced term (ADVANCED_TERMS.makerOnly).
  */
+import { ADVANCED_TERMS } from "./advancedTerms";
 import { SIMPLE_TRADE } from "./simpleTrade";
 import { TERMS, inSentence } from "./terms";
 
@@ -20,8 +21,8 @@ export const ORDER_OPTIONS = {
     ioc: "Trades what it can at once. The rest is cancelled.",
     fok: "Trades in full at once, or not at all.",
   },
-  postOnly: TERMS.postOnly,
-  postOnlyHelp: "Placed only if it waits in the book. Refused if it would trade at once.",
+  makerOnly: ADVANCED_TERMS.makerOnly,
+  makerOnlyHelp: "Placed only if it waits in the book. Refused if it would trade at once.",
   expires: "Expires",
   expiries: {
     never: "Never",
@@ -44,6 +45,6 @@ export const ORDER_OPTIONS = {
   /** The order service's own checks on the options, before anything is signed. */
   check: {
     expiryPassed: "This expiry time has passed. Choose a later one.",
-    postOnlyRests: `${TERMS.postOnly} needs ${GTC}.`,
+    makerOnlyRests: `Pick ${GTC} to use ${ADVANCED_TERMS.makerOnly}.`,
   },
 } as const;

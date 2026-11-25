@@ -23,7 +23,7 @@ export const MAX_AVERAGE_SYLLABLES = 1.5;
 /** Words the Simple view never shows. docs/UX.md 6.1 says what to say instead. */
 export const JARGON = [
   "market order", "limit order", "taker", "maker", "taker fee", "maker fee", "gtc", "ioc",
-  "post-only", "open order", "resting", "unfilled", "fill", "filled", "executed", "execute",
+  "post-only", "post only", "open order", "resting", "unfilled", "fill", "filled", "executed", "execute",
   "settle", "partially", "deposit", "withdraw", "withdrawal", "claim", "payout", "credit",
   "extension", "signer", "sign", "signature", "approve", "extrinsic", "proxy", "account",
   "trading account", "session", "main account", "funding account", "slippage", "tolerance",
@@ -34,6 +34,19 @@ export const JARGON = [
   // one of these says why in copy.test.ts (DECK_ALLOW), never by removing it here.
   "node", "chain", "sponsor",
 ];
+
+/**
+ * Words the Advanced view may use (docs/UX.md 6.1), and only the decks copy.test.ts names as
+ * Advanced. A seasoned trader expects them, and each has a one-sentence tooltip in plain words.
+ * Every one is also in JARGON, so the Simple view still never shows them. The Advanced form keeps
+ * the plain words for everything else: an order trades, is done or part done, waits, is cancelled.
+ *
+ * The whole of the UX.md 6.1 list is here on purpose, before the Advanced form uses all of it
+ * (stories C1 and C3): adding to it is a change to the plan of record, not to this file.
+ */
+export const ADVANCED_WORDS = [
+  "maker", "taker", "maker fee", "taker fee", "limit order", "market order", "order book", "depth", "spread",
+] as const;
 
 /** Endings a jargon word may carry and still be the same word: "signed", "deposits", "claiming". */
 const INFLECTIONS = "(?:s|es|ed|d|ing|er|ers|ment|ments)?";

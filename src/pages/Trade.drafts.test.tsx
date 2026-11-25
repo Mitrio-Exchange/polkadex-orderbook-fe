@@ -409,7 +409,7 @@ describe("connecting from a market", () => {
 describe("an Advanced limit order's options", () => {
   it("sends the time in force and post only chosen, and offers post only only to an order that rests", async () => {
     open(); await toPro(); await enterPro();
-    const postOnly = screen.getByRole("checkbox", { name: O.postOnly });
+    const postOnly = screen.getByRole("checkbox", { name: O.makerOnly });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: O.tif }), "ioc");
     expect(postOnly).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
