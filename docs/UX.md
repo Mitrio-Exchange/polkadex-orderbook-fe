@@ -215,9 +215,9 @@ Order history, Trade history, Funds.
   total in the quote coin), a 0 to 100% slider with 25 / 50 / 75 / 100 chips.
   The market's maker and taker fee rates under the form. Under "More": time in
   force (**Good until cancelled**, **Trade now, cancel the rest**, **Trade all
-  now or cancel**), **Maker only**, and an expiry time. The names say "trade",
-  not "fill", since the copy checks keep "fill" out of every deck. Maker only
-  is an Advanced term (`ADVANCED_TERMS.makerOnly`): the Advanced decks may use
+  now or cancel**), **Post only**, and an expiry time. The names say "trade",
+  not "fill", since the copy checks keep "fill" out of every deck. Post only
+  is an Advanced term (`ADVANCED_TERMS.postOnly`): the Advanced decks may use
   the Advanced word list (6.1), and no other deck may.
 - **Keyboard:** B and S switch side, Enter places, Esc clears, arrow keys move
   through the book. Shortcuts do nothing while a text field has focus.
@@ -279,7 +279,7 @@ trade. Increment 24 adds a deliberate handoff through **Set my price**:
    market details disappear. Focus Advanced Amount after acceptance.
 6. Do not sign, unlock or send during the handoff. Preserve existing readiness,
    permission, recovery and submission checks on the later trade action.
-   Advanced's current limit default is GTC, not maker-only; a match may happen
+   Advanced's current limit default is GTC, not Post only; a match may happen
    immediately. Later edits can change the reviewed spending cap.
 7. Keep the handoff in page memory, within the existing wallet/key/market reset
    boundary. Hold the ordinary view switches while the sheet is open. Preserve
@@ -791,7 +791,7 @@ go, so there is one string system, not two. Two layers:
 | Waiting for the chain | About N seconds | block, finality, snapshot, nonce |
 
 Advanced may use: limit order, market order, order book, maker and taker (and
-their fees, and Maker only), time in force, depth, spread. Each has a
+their fees), Post only, time in force, depth, spread. Each has a
 one-sentence tooltip in plain words. The list is `ADVANCED_WORDS` in
 `src/copy/check.ts`; only the decks `src/copy/copy.test.ts` names as Advanced
 may use it, and every other check still applies to them.

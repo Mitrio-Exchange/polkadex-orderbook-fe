@@ -46,7 +46,7 @@ criteria met in code and tests; live qualification is tracked in
 | ID | Story | FC | Acceptance criteria | Size | Depends on | Now | Status |
 |---|---|---|---|---|---|---|---|
 | C1 | Order form essentials | FC-12 | Available balance, maker and taker rates, fee estimate, 25/50/75/100 chips and slider, exact quantities, a market switcher with search and favourites | M | none | yes | todo |
-| C2 | Order controls | FC-12 | Time in force as the venue supports, maker only, expiry, each refusal worded through `failureOf`. "Place orders without review" setting, off by default, with a review sheet while it is off. Market orders show an estimate from the book or go as a guarded IOC like Simple | M | none | yes | in progress: time in force, maker only and expiry in PR #44; the review preference and the market-order estimate remain (sprint 15) |
+| C2 | Order controls | FC-12 | Time in force as the venue supports, post only, expiry, each refusal worded through `failureOf`. "Place orders without review" setting, off by default, with a review sheet while it is off. Market orders show an estimate from the book or go as a guarded IOC like Simple | M | none | yes | in progress: time in force, post only and expiry in PR #44; the review preference and the market-order estimate remain (sprint 15) |
 | C3 | Speed | FC-12 | Keyboard (B, S, Esc, Enter, arrows in the book), book grouping by tick, side-by-side forms on wide screens, bottom tabs for waiting trades, order history, trade history and funds, cancel all across markets with a count | L | B3 for the history tabs | yes | todo |
 | C4 | Stop-limit and OCO | FC-12 | As the venue supports them | M | V4 | no | blocked (venue) |
 
