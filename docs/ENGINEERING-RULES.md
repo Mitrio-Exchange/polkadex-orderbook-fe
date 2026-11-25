@@ -275,3 +275,26 @@ that can fail are ones about behaviour.
 If a test fails when you improve wording and nothing about behaviour changed,
 the test is coupled to something it does not own. A shorter regex is not a fix
 for that; a single source is.
+
+---
+
+## Rule 15. No production code without a test that failed first
+
+**What happened.** When `scripts/check-tdd.sh` was written (2026-11-25), it was
+run over the pull requests already merged. PR #41 changed the number display
+in `src/pages/Trade.tsx`, and no test that reaches `Trade.tsx` changed with it.
+The code may well be right, but nothing in the repository shows that it is,
+and nothing will fail if a later change breaks it. The same PR moved code out
+of `src/features/simpleTrade/messages.ts` into a module with its own new test,
+which was fine and only needed saying. PR #44 changed `src/lib/trade/draft.ts`
+with no test within two imports of it.
+
+**The rule.** Write the test for a behaviour first, run it, and see it fail for
+the right reason. Then write the code that makes it pass, then break the code
+on purpose and see the test catch it. Record the failing run and the probes in
+the pull request. `check-tdd` fails a branch whose changed module has no
+test line added that reaches it within two imports; a move or rename that needs no
+new test says so in a commit: `TDD-exempt: <file> - <reason>`.
+
+**The tell.** A pull request whose description cannot paste a failing run, or
+whose probe list says "n/a" for code it changed, was not test-driven.

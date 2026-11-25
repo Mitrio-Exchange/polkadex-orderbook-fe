@@ -94,6 +94,9 @@ you touch anything:
 
 ## 5. The plan from here
 
+The whole road to mainnet, with its gates and outside dependencies, is
+`MAINNET-RELEASE-PLAN.md`. The summary below is how it started.
+
 `RELEASE-BACKLOG.md` holds the epics and stories with acceptance criteria and
 their `FEATURE-COMPLETION.md` IDs. `SPRINTS.md` holds the order, one branch per
 sprint, with a status line for each. In short:
@@ -155,7 +158,8 @@ yarn build:ipfs && yarn verify:ipfs
 
 ## 7. Test-driven development
 
-Every change here is test-driven. It is how increments 3 to 32 were built
+Every change here is strictly test-driven: no production code is written
+without a test that failed first. It is how increments 3 to 32 were built
 (their write-ups record the red runs, for example `UX-IMPLEMENTATION-23.md`
 and `-25.md`), and it is how your team's PR #33 was checked (five mutation
 probes, all caught). The loop:
@@ -188,6 +192,28 @@ What the tests must look like:
   `INDEXER.md` until a live indexer can be recorded (Q3), and say so.
 - **Never test only the happy path.** Lost replies, refusals, a second tab, a
   wrong chain and an unreadable value each get a case.
+
+### 7.1 How it is enforced (from 2026-11-25)
+
+A machine checks what it can see; the reviewer checks the rest.
+
+| Check | Where | Fails when |
+|---|---|---|
+| `scripts/check-tdd.sh` (part of `yarn guards`) | locally, including work not yet committed, and in CI on pull requests against the base | a module under `src/` (`.ts`, `.tsx`, `.js`, `.jsx`) changed and the branch added no real test line that reaches it: in its own `x.test.ts`, or in a test that imports it within two imports. A blank line, a renamed test or an `import type` does not count. `src/copy`, `*.d.ts`, fixtures and test setup are covered by other checks. In CI a missing base fails rather than passing; a push to `main` was checked as its pull request |
+| `scripts/check-pr-body.sh` | CI, on pull requests, and again when the description is edited | the description has no "Red run" or "Mutation probes" section outside comments, or leaves one as the template's placeholder or "n/a" (`.github/pull_request_template.md`) |
+| `yarn test:scripts` | CI | the two checks above stop catching what their own tests say they catch |
+| Review | every pull request | the red run is not the right failure, a probe was not really caught, or a test would pass with wrong code |
+
+A change that truly needs no new test, such as a rename or a module moved with
+its test, says so in a commit message of the branch, naming the file and the
+reason: `TDD-exempt: src/lib/math/add.ts - rename only, add.test.ts covers it
+unchanged`. The reviewer judges every exemption. A pull request that changes
+no code writes "No code changed (docs only)." in both sections.
+
+Mutation testing by tool (Stryker) was tried on 2026-11-25 and left out: its
+sandbox could not load the tests' `.env.example`, and in place it left mutated
+source files behind after a crash. Manual probes, recorded in the pull request
+and checked in review, are the rule until a tool runs safely here.
 
 Honest note: sprints 1 to 3 wrote their tests alongside the code and closed
 with full green runs and an independent review, but did not record red runs

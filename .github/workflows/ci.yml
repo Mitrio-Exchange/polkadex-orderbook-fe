@@ -7,13 +7,18 @@ name: CI
 on:
   push:
     branches: [main]
+  # "edited": a change to the description re-runs check-pr-body.
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
+      # Full history, so check-tdd can compare the branch with the base it targets.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -32,12 +37,26 @@ jobs:
       # name four of nine here, so an em dash or an EVM import in the main
       # chunk could merge (review 2026-11-18, 3.1 C14). A guard added to that
       # list is now in CI by construction.
+      # check-tdd (inside the guards) compares a pull request with the branch it targets. A push to
+      # main was checked as its pull request, so there it is skipped and says so.
       - run: yarn guards
+        env:
+          TDD_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          TDD_SKIP: ${{ github.event_name != 'pull_request' && 'a push to main, checked as its pull request' || '' }}
+
+      # Strict TDD (docs/HANDOVER.md section 7): the description records the failing run before the
+      # change and the deliberate breaks the tests caught. The body is passed as an environment
+      # variable, never interpolated into the shell.
+      - if: github.event_name == 'pull_request'
+        run: bash scripts/check-pr-body.sh
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
 
       - run: node node_modules/typescript/bin/tsc --noEmit
       # The app reads its VENUE_* settings at load; the tests use the testnet values in .env.example.
       - run: set -a && . ./.env.example && set +a && yarn test
       - run: yarn test:ipfs
+      - run: yarn test:scripts
       # Package real static assets with unreachable fixture endpoints. No wallet
       # or network transaction is needed to validate the release structure.
       - run: set -a && . ./.env.ipfs.example && set +a && yarn build:ipfs

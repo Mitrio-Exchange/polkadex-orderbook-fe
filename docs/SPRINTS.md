@@ -7,15 +7,12 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Current state
 
-- `main` at `1fa9223` holds sprints 0, 1, 2, 10 and 3, PRs #39 to #44 (merged
-  2026-11-20 and 2026-11-23 UTC, section "PRs #39 to #44" below) and #45, the
-  Advanced view's word list (merged 2026-11-25 UTC).
-- Latest branch: `fix/post-only` (Post only again, below), from `main`.
-- Next: sprint 4, `sprint-04-setup-one-screen`, from the latest branch. Its
-  scope is smaller now: PR #40 made a fresh browser connect and setup send once.
-- Waiting on others: Q3 testnet indexer and Q4 datafeed (Ajeesh), K1 and W1
-  decisions (Ajeesh), Q7, Q8, V3, V8, V9 and V10 (venue team). IDs are those in
-  `HANDOVER.md` section 8 and `ROADMAP.md`
+- `main` at `50521a3` holds sprints 0, 1, 2, 10 and 3, the venue team's PRs
+  #39 to #44 and #46, and #45 (the Advanced view's word list).
+- Latest branch: `strict-tdd-and-mainnet-plan` (below), from `main`.
+- Next: sprint 4, `sprint-04-setup-one-screen`, from the latest branch.
+- Waiting on others: the outside dependencies X1 to X13 in
+  `MAINNET-RELEASE-PLAN.md` section 2.
 
 ## How sprints work
 
@@ -31,7 +28,10 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
    written first and seen failing (red), then passes (green), then a
    deliberate break of the code shows the test catches it (mutation probe).
    Each sprint section records its red runs and probes. Sprints 1 to 3 did
-   not record them; from sprint 4 every sprint does.
+   not record them; from sprint 4 every sprint does. From 2026-11-25 CI
+   enforces it (`HANDOVER.md` 7.1): `check-tdd` fails a branch whose changed
+   module has no changed test reaching it, and `check-pr-body` fails a pull
+   request without a red run and mutation probes.
 3. A sprint is done when `tsc` is clean, every test passes with `.env.example`
    sourced, `yarn guards` and `yarn build` pass, an independent review has been
    answered, and this file records the outcome.
@@ -41,6 +41,10 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
    "Current state" above.
 
 ## Plan
+
+The release to mainnet, its milestones, what each sprint must prove, the
+outside dependencies and the gates are in `MAINNET-RELEASE-PLAN.md`. The table
+below is the status of every sprint in it.
 
 | # | Branch | Stories | FC | Size | Outside dependency | Status |
 |---|---|---|---|---|---|---|
@@ -66,7 +70,20 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 | 18 | `sprint-18-advanced-speed` | C3 | 12 | 3 d | none | todo |
 | 19 | `sprint-19-exit-screen` | D4 | 16 | 3 d | halted testnet drill; PR #33 done | blocked |
 | 20 | `sprint-20-help-usd-charts` | A9 help half, A7 USD, B5 | 14, 08, 10 | 3 d | Q4; B4 for ranges | todo |
-| Q | qualification | D5, live-wallet evidence per FC row, accessibility, `UX.md` section 8 test, performance budget | 15, section 4 | 4 to 6 sprints | Ajeesh's infra, testers | todo |
+| 21 | `sprint-21-network-profiles` | E1 | 15 | 2 d | mainnet values: X1, X2, X4 | todo |
+| 22 | `sprint-22-release-hosting` | E3 | 15 | 3 d | Ajeesh's hosts | todo |
+| 23 | `sprint-23-operations` | E4: observability, status, runbook, RPC fallback | 15 | 3 d | Ajeesh's monitoring | todo |
+| 24 | `sprint-24-security-hardening` | E5 | 03, 15 | 3 d | K1; an independent reviewer | todo |
+| 25 | `sprint-25-legal-content` | E6 | 14 | 2 d | counsel, Ajeesh | todo |
+| Q1 | qualification | testnet journey, `e2e/` on a schedule, live evidence per FC row | section 4.3 | 4 d | testnet | todo |
+| Q2 | qualification | accessibility and performance budgets | section 4.2, 4.4 | 4 d | none | todo |
+| Q3 | qualification | `UX.md` section 8 usability test | section 4.1 | 4 d | testers, demo mode | todo |
+| Q4 | qualification | D5 two independent origins; exit drill | 15, 16 | 3 d | X9, Ajeesh's hosts | todo |
+| 26 | `sprint-26-mainnet-candidate` | E2, E7 (candidate) | all | 2 d | X1 to X4, X13 | blocked |
+| 27 | `sprint-27-add-from-another-network` | FC-07 bridge handoff and qualification | 07 | 3 d | decision L1; Hyperbridge confirmation | todo |
+| 28 | `sprint-28-waiting-trades-to-the-end` | FC-02 remainder | 02 | 2 d | none (indexer outcomes after 16) | todo |
+| B | closed beta | E7 | all | 2 weeks | mainnet venue | todo |
+| L | launch | E7 | all | - | go/no-go signed | todo |
 
 Critical path for O1: sprint 3 (done in code), then Q3 (a testnet indexer with the venue
 handlers), then sprint 11, then Q8 (the outcomes test vector) and an indexer
@@ -758,3 +775,48 @@ called "Post only" again, as PR #44 shipped it. #45 had renamed it "Maker only".
   fails 1, dropping "post only" from `JARGON` fails 4, another word on the
   form's checkbox fails 1, and another sentence for the service's refusal
   fails 1. The e2e spec was not run.
+
+## Between sprints: strict TDD enforced, and the mainnet plan
+
+Branch `strict-tdd-and-mainnet-plan`, from `main` at `50521a3`. Ajeesh asked
+on 2026-11-25 for a strict test-driven process and a detailed plan to mainnet.
+
+- `scripts/check-tdd.sh` (with `check-tdd.mjs`), in `yarn guards`: a changed
+  module under `src/` needs real test lines added that reach it within two
+  imports, or a `TDD-exempt: <file> - <reason>` commit trailer. It checks
+  uncommitted work too. In CI it compares a pull request with its base, fails
+  when it has no base, and skips a push to `main`.
+- `scripts/check-pr-body.sh`, in CI on pull requests, with
+  `.github/pull_request_template.md`: the description must record the red run
+  and the mutation probes.
+- `yarn test:scripts` runs both scripts' tests in CI.
+- `HANDOVER.md` 7.1, `ENGINEERING-RULES.md` rule 15, `CLAUDE.md` and the AI
+  assistant prompt say how it is enforced.
+- `MAINNET-RELEASE-PLAN.md`, Epic E in `RELEASE-BACKLOG.md`, and sprints 21 to
+  26, Q1 to Q4, beta and launch in the plan table above.
+- Test-driven: `scripts/checkTdd.test.mjs` was written first; all 11 cases
+  failed with no script, then passed. Two cases for imports followed through a
+  page were then added: the one for a component reached through its page failed
+  against the first version (which only accepted a direct import), and both
+  pass with `check-tdd.mjs`. Probes, each caught and
+  restored: accepting any changed test as reaching the module (3 failures),
+  dropping the exemption's reason (1), and keeping the template's placeholder
+  comment as content (1).
+- Run over the merged pull requests with its final rules, `check-tdd` passes
+  #39, #40, #42, #43 and #46, and flags #41 (`Trade.tsx` changed with no test
+  reaching it, and a move out of `messages.ts` that would need a `TDD-exempt`
+  line) and #44 (`src/lib/trade/draft.ts`, no test within two imports).
+- Review fixes (Fable, request changes, all fixed test-first): a test counts
+  only with added non-blank lines and not for `import type` or a rename; two
+  hops instead of three (a blank line in one page test reached 46% of `src`);
+  `.js` and `.jsx` checked and `.js` specifiers resolved; the `next/navigation`
+  alias; uncommitted and untracked work checked; exemptions printed; a missing
+  base fails in CI; CI re-runs on an edited description; the description check
+  strips comments over several lines, rejects "n/a", keeps text between two
+  comments, and reads CRLF and long bodies. Seven new tests failed first; seven
+  probes (three hops, no added-line rule, no `.js` mapping, no CI failure,
+  counting `import type`, no comment stripping, allowing "n/a") were each
+  caught. 20 script tests pass.
+- Not done: mutation testing by tool. Stryker was tried and left out
+  (`HANDOVER.md` 7.1): its sandbox could not load `.env.example`, and in place
+  it left mutated files behind after a crash.

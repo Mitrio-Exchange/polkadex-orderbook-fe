@@ -65,6 +65,10 @@ How to work:
   reason (red); write the smallest code that passes (green); then break the
   code on purpose and confirm the test fails (mutation probe), and restore it.
   Show me the red output and the probe results, not just the final green run.
+  Never write production code before its failing test. CI enforces it:
+  scripts/check-tdd.sh fails a branch whose changed module has no changed
+  test reaching it, and the pull request template's "Red run" and "Mutation
+  probes" sections must be filled in (scripts/check-pr-body.sh).
 - Test every behaviour you touch, including the failure and unknown states.
   Every negative assertion gets a positive twin.
   Tests assert against the copy deck's exports, not retyped strings.
