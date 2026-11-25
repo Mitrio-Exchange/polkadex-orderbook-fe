@@ -43,6 +43,7 @@
 # rebuild (connect, device page, History, Faucet, Bridge). Lower BASELINE in
 # the same change that moves sentences into src/copy; never raise it.
 # Fail: `--fail` or INLINE_COPY_MODE=fail exits 1 when anything is found.
+# Sprint 4 moved eight from the connect flow into src/copy/setupReview.ts: 54.
 # Any other INLINE_COPY_MODE value exits 2 rather than quietly warning.
 # Sprint 7 (story A2 part 2) flips "guards" to fail mode.
 # `--list` prints every finding with its line.
@@ -51,7 +52,7 @@
 # arrays. The scanning is POSIX awk, which macOS ships.
 set -uo pipefail
 
-BASELINE=62
+BASELINE=54
 
 cd "$(dirname "$0")/.."
 

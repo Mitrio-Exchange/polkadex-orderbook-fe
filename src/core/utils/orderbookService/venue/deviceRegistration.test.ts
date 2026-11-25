@@ -149,6 +149,17 @@ describe("setup reads", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("sends register and add as one batch where the runtime has batchAll, so the wallet asks once", async () => {
+    // Took over from the unscoped hook tests deleted in the review of sprint 4.
+    const { setup, calls, mainKey, proxyOwner } = flow();
+    calls.batch.mockImplementationOnce(async () => ({ name: "batch" }) as never);
+    proxyOwner.mockResolvedValueOnce({ isSome: false } as never);
+    const send = vi.fn();
+    await setup.register(request, { main: mainKey, mode: "direct", send });
+    expect(calls.addProxy).toHaveBeenCalledWith(proxy, scope);
+    expect(send.mock.calls.map(([call]) => call.name)).toEqual(["batch"]);
+  });
+
   it("does not classify a failed read after sponsor acceptance as a fresh refusal", async () => {
     const { setup, fetch, mainKey, proxyOwner } = flow();
     proxyOwner.mockResolvedValueOnce({ isSome: false } as never)
