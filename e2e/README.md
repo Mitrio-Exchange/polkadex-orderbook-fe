@@ -37,4 +37,5 @@ Development paths only, funded from `E2E_FUNDER` on first use: `//Fe1` sets up i
 | `50-order-options` | post-only resting and refused, immediate-or-cancel, fill-or-kill, an expiry carried by the request and the resting order |
 | `60-streams` | two tabs of one account, a dropped stream, a stream silent for 45 seconds |
 | `70-readiness` | every route signed out and in, at desktop and phone width |
+| `75-layout` | signed out: the view toggle's two words apart, the toggle and the connect button on screen at 390 px with text at 100%, 150% and 200%, no route scrolling sideways, and the top bar and the trade header on one row at desktop width, and it runs alone with `--no-deps` |
 | `80-withdraw` | trading to funding, paid with no claim by the user, every status shown on the way |

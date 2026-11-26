@@ -236,7 +236,7 @@ export function Segmented({
           onClick={() => onChange(it.value)}
           aria-pressed={value === it.value}
           className={cn(
-            // Side padding: a toggle only as wide as its words read "SimpleAdvanced".
+            // Side padding, so the words of two segments never touch when the control is only as wide as its words.
             "flex-1 px-3 py-2.5 text-[13px] font-semibold transition",
             value === it.value ? "bg-accent text-on-accent" : "text-muted hover:text-text"
           )}
