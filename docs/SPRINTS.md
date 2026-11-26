@@ -817,6 +817,20 @@ on 2026-11-25 for a strict test-driven process and a detailed plan to mainnet.
   probes (three hops, no added-line rule, no `.js` mapping, no CI failure,
   counting `import type`, no comment stripping, allowing "n/a") were each
   caught. 20 script tests pass.
+- Every agent's instruction file (branch `agent-instructions`): the rule
+  "No production code without a test that failed first." now opens
+  `CLAUDE.md` (it was on line 105) and is in `AGENTS.md` (Codex, Cursor's
+  agent, Jules and most others), `.github/copilot-instructions.md` and
+  `.cursor/rules/tdd.mdc` (always applied). `scripts/check-agent-docs.sh`, in
+  `yarn guards`, fails when any of the four lacks the sentence or the "Red run"
+  and "Mutation probes" sections, when `CLAUDE.md` has it below line 40, or
+  when the Cursor rule is not always applied. Its 17 tests all failed first
+  (no script, no `AGENTS.md`). Probes, each caught: no line-40 check (1), no
+  `alwaysApply` check (1), "Mutation probes" not required (4), `AGENTS.md` not
+  checked (3), failures exiting 0 (14). GitHub will not block a merge on a red
+  check until the organisation is on GitHub Team (rulesets are not enforced
+  on a private repository before then): until then, do not merge a red pull
+  request.
 - Not done: mutation testing by tool. Stryker was tried and left out
   (`HANDOVER.md` 7.1): its sandbox could not load `.env.example`, and in place
   it left mutated files behind after a crash.
