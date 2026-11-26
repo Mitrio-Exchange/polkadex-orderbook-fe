@@ -46,12 +46,16 @@ const OTHER = { ...MARKET, id: "local:1-local:7", name: "Other/VQ", baseAsset: {
 const data = vi.hoisted(() => ({
   markets: [] as unknown[],
   marketsError: false,
+  tickerLoading: false,
+  tickersRead: 2,
   trades: [] as unknown[],
   orders: [] as unknown[],
 }));
 const reset = () => {
   data.markets = [MARKET, OTHER];
   data.marketsError = false;
+  data.tickerLoading = false;
+  data.tickersRead = 2;
   data.trades = [];
   data.orders = [ORDER];
 };
@@ -59,7 +63,7 @@ reset();
 beforeEach(reset);
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useMarkets: () => ({ list: data.markets, loading: false, isError: data.marketsError }),
+  useMarkets: () => ({ list: data.markets, loading: false, isError: data.marketsError, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }),
   useOrderbook: () => ({ asks: ASKS, bids: [[0.4, 0.003]] }),
   useRecentTrades: () => ({ list: data.trades }),
   useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: false }),
@@ -191,5 +195,23 @@ describe("the market bar's 24-hour figures (issue #52)", () => {
     // The Simple view under the bar shows the same change next to its price.
     expect(screen.getAllByText("+1.50%").length).toBeGreaterThan(0);
     expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+  });
+
+  it("says nothing about 24-hour figures while the first tickers load, so the sentence does not flash", () => {
+    data.markets = [{ ...MARKET, volume: null, price_change_percent_num: Number.NaN }, OTHER];
+    data.tickerLoading = true;
+    data.tickersRead = 0;
+    renderBar();
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+    expect(screen.queryByText("24h Volume")).toBeNull();
+    expect(screen.getByText("Last")).toBeInTheDocument();
+  });
+
+  it("does not say there are none when no ticker could be read", () => {
+    data.markets = [{ ...MARKET, volume: null, price_change_percent_num: Number.NaN }, OTHER];
+    data.tickersRead = 0;
+    renderBar();
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+    expect(screen.queryByText("24h Volume")).toBeNull();
   });
 });

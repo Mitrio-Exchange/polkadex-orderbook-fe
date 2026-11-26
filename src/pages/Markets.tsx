@@ -6,7 +6,7 @@ import { RiSearchLine, RiStarFill, RiStarLine } from "@remixicon/react";
 import { Page, PageTitle } from "./_shared";
 import { Card, Input } from "@/ui";
 import { ListState } from "@/components/common/ListState";
-import { dayFiguresShown, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
+import { dayFiguresState, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
 import { DAY_FIGURES } from "@/copy/dayFigures";
 import {BRAND, CHAIN} from "@/config/brand";
 import { TourCard } from "@/components/onboarding/TourCard";
@@ -20,7 +20,7 @@ import { favouriteLabel } from "@/lib/markets/favourites";
 
 export function Markets() {
   const navigate = useNavigate();
-  const { list, loading, isError } = useMarkets();
+  const { list, loading, isError, tickersRead } = useMarkets();
   // The toggle and its localStorage persistence already existed in core;
   // nothing had ever called them. Despite the "Push" name it toggles.
   const { onUserFavoriteMarketPush } = useProfile();
@@ -58,7 +58,8 @@ export function Markets() {
   */
   // Decided on every market, not the filtered rows: whether the venue sends
   // 24-hour figures is a fact about the venue (#52).
-  const dayKnown = dayFiguresShown(all);
+  const day = dayFiguresState({ markets: all, tickersRead: tickersRead ?? 0 });
+  const dayKnown = day === "shown";
   const columns = dayKnown ? "grid-cols-[2fr_1fr_1fr_1fr]" : "grid-cols-[2fr_1fr]";
 
   const searching = q.trim().length > 0;
@@ -108,7 +109,7 @@ export function Markets() {
           {dayKnown && <span className="text-right">24h</span>}
           {dayKnown && <span className="text-right">Volume</span>}
         </div>
-        {!dayKnown && all.length > 0 && (
+        {day === "none" && all.length > 0 && (
           <p className="px-4 py-2 text-xs text-muted border-b border-border/60">{DAY_FIGURES.notYet}</p>
         )}
         {/*

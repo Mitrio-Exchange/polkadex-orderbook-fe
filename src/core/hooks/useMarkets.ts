@@ -206,5 +206,8 @@ export function useMarkets(market?: string) {
     loading: !isReady && !isError,
     isError,
     tickerLoading,
+    // How many markets' tickers were read: none after a failed read, which a
+    // screen must not take for a venue without 24-hour figures (#52).
+    tickersRead: allMarketTickers.length,
   };
 }

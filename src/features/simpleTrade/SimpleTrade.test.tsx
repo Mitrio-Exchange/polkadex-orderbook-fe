@@ -86,7 +86,7 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvide
 
 const usdt = (free: number) => [{ asset: { id: "local:7" }, free, reserved: 0 }, { asset: { id: "native" }, free: 50, reserved: 0 }];
 
-function Subject({ market = MARKET }: { market?: never }) {
+function Subject({ market = MARKET }: { market?: typeof MARKET }) {
   const [draft, setDraft] = useState<SimpleDraft>({ side: "buy", typed: "" });
   return <SimpleTrade market={market} onAdvanced={vi.fn()} draft={draft} setDraft={setDraft} onBusyChange={state.busy} />;
 }

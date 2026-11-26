@@ -13,12 +13,12 @@ import { Markets } from "./Markets";
  * a table of blanks that reads as broken. When no market has either figure, the
  * list drops both columns and says once why.
  */
-const data = vi.hoisted(() => ({ list: [] as unknown[] }));
+const data = vi.hoisted(() => ({ list: [] as unknown[], tickerLoading: false, tickersRead: 2 }));
 const market = (id: string, name: string, extra: object) => ({
   id, name, baseAsset: { id, ticker: name.split("/")[0] }, quoteAsset: { id: "q", ticker: "VQ" }, last: 0.5, ...extra,
 });
 
-vi.mock("@orderbook/core/hooks", () => ({ useMarkets: () => ({ list: data.list, loading: false, isError: false }) }));
+vi.mock("@orderbook/core/hooks", () => ({ useMarkets: () => ({ list: data.list, loading: false, isError: false, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ onUserFavoriteMarketPush: vi.fn() }) }));
 vi.mock("@/lib/onboarding/useTourFacts", () => ({
   useTourFacts: () => ({ isConnected: true, hasTradingAccount: true, hasBalance: true, hasTraded: true }),
@@ -31,6 +31,8 @@ const open = () => render(<MemoryRouter><Markets /></MemoryRouter>);
 
 beforeEach(() => {
   data.list = [];
+  data.tickerLoading = false;
+  data.tickersRead = 2;
 });
 
 describe("the markets list's 24-hour columns (issue #52)", () => {
@@ -72,6 +74,36 @@ describe("the markets list's 24-hour columns (issue #52)", () => {
     await userEvent.type(screen.getByRole("textbox"), "Other");
     expect(screen.queryByRole("button", { name: "Unit/VQ" })).toBeNull();
     expect(screen.getByText("24h")).toBeInTheDocument();
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+  });
+
+  const blank = () => [
+    market("a", "Unit/VQ", { volume: null, price_change_percent_num: Number.NaN }),
+    market("b", "Other/VQ", { volume: null, price_change_percent_num: Number.NaN }),
+  ];
+
+  it("says nothing about 24-hour figures while the first tickers load", () => {
+    data.list = blank();
+    data.tickerLoading = true;
+    data.tickersRead = 0;
+    open();
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+    expect(screen.queryByText("24h")).toBeNull();
+    expect(screen.getByRole("button", { name: "Unit/VQ" })).toBeInTheDocument();
+  });
+
+  it("does not say there are none when no ticker could be read", () => {
+    data.list = blank();
+    data.tickersRead = 0;
+    open();
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+    expect(screen.queryByText("24h")).toBeNull();
+  });
+
+  it("says nothing about 24-hour figures when there are no markets to list, even with tickers read", () => {
+    data.list = [];
+    data.tickersRead = 2;
+    open();
     expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
   });
 });

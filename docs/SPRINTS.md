@@ -719,12 +719,15 @@ test-driven:
 Branch `fix-52-day-figures`. The venue's ticker carries the bid, the ask and the
 last fill and no 24-hour figures, so on the testnet the trading bar, the markets
 list and the Simple header showed a hyphen for every change and volume.
-`dayFiguresShown` (`src/lib/trading/tickerDisplay.ts`) is true when any market
-has a change or a volume (zero counts). When none does, the bar and the list
-leave the 24-hour cells out and say once "No price change or volume for the
-last day yet." (`src/copy/dayFigures.ts`); the Simple header shows nothing for
-an unknown change. When the gateway serves the figures they return on their own,
-and only a market without them shows the hyphen.
+`dayFiguresState` (`src/lib/trading/tickerDisplay.ts`) is "shown" when any market
+has a change or a volume (zero counts), "none" when tickers were read and none
+carries one, and "unknown" when no ticker was read (still loading, or every read
+failed: `useMarkets` now returns `tickersRead`). On "none" the bar and the list
+leave the 24-hour cells out and say once "We cannot show the last day's price
+change or volume yet." (`src/copy/dayFigures.ts`); on "unknown" they show
+neither. The Simple header shows nothing for an unknown change. When the
+gateway serves the figures they return on their own, and only a market without
+them shows the hyphen.
 
 - Red: `tickerDisplay.test.ts` 5 failed (`dayFiguresShown is not a function`);
   `Trade.pro.test.tsx` and `Markets.test.tsx` failed to load with no deck, then,
@@ -735,7 +738,16 @@ and only a market without them shows the hyphen.
   cells (1 each), list always showing the columns (1), Simple showing the hyphen
   (1). Deciding the list's columns on the filtered rows SURVIVED; a search test
   was added and catches it (1).
-- Green: tsc clean; 230 files, 4,005 tests; guards; build.
+- Review (Fable, ship after fixes): the sentence showed before any ticker was
+  read and after a failed read, so it would flash on every load of a venue that
+  serves figures, and the words could read as "flat and no trades". Red: 9 new
+  tests failed (`dayFiguresState is not a function`, `tickersRead` undefined,
+  the sentence shown while loading and after a failed read). Probes, each
+  caught: nothing read taken as "none" (5), the list's note without its
+  non-empty guard (1), the bar or the list ignoring `tickersRead` (2 each),
+  `tickersRead` always 0 (1). A separate loading state was dropped: with
+  nothing read it never changed the outcome, and its probe survived.
+- Green: tsc clean; 230 files, 4,014 tests; guards; build.
 - The data half (what the gateway should serve) is answered on the issue.
 
 ## Venue team PRs #39 to #44

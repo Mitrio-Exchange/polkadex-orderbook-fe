@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   dayFiguresShown,
+  dayFiguresState,
   UNKNOWN_FIGURE,
   hasTickerData,
   isAbsent,
@@ -144,5 +145,23 @@ describe("dayFiguresShown (issue #52)", () => {
 
   it("ignores a last price, which is not a 24-hour figure", () => {
     expect(dayFiguresShown([{ last: "0.8", volume: null, price_change_percent_num: Number.NaN }])).toBe(false);
+  });
+});
+
+describe("dayFiguresState (issue #52): a read that found nothing is not 'none'", () => {
+  const none = [{ volume: null, price_change_percent_num: Number.NaN }];
+  const some = [{ volume: "12", price_change_percent_num: Number.NaN }];
+
+  it("is 'shown' when a market has a figure", () => {
+    expect(dayFiguresState({ markets: some, tickersRead: 1 })).toBe("shown");
+  });
+
+  it("is 'none' only when tickers were read and none carries a figure", () => {
+    expect(dayFiguresState({ markets: none, tickersRead: 1 })).toBe("none");
+  });
+
+  it("is 'unknown' while no ticker has been read: still loading, or every read failed", () => {
+    expect(dayFiguresState({ markets: none, tickersRead: 0 })).toBe("unknown");
+    expect(dayFiguresState({ markets: [], tickersRead: 0 })).toBe("unknown");
   });
 });
