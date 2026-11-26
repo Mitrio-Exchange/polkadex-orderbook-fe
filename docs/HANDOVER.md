@@ -201,13 +201,18 @@ A machine checks what it can see; the reviewer checks the rest.
 |---|---|---|
 | `scripts/check-tdd.sh` (part of `yarn guards`) | locally, including work not yet committed, and in CI on pull requests against the base | a module under `src/` (`.ts`, `.tsx`, `.js`, `.jsx`) changed and the branch added no real test line that reaches it: in its own `x.test.ts`, or in a test that imports it within two imports. A blank line, a renamed test or an `import type` does not count. `src/copy`, `*.d.ts`, fixtures and test setup are covered by other checks. In CI a missing base fails rather than passing; a push to `main` was checked as its pull request |
 | `scripts/check-pr-body.sh` | CI, on pull requests, and again when the description is edited | the description has no "Red run" or "Mutation probes" section outside comments, or leaves one as the template's placeholder or "n/a" (`.github/pull_request_template.md`) |
-| `yarn test:scripts` | CI | the two checks above stop catching what their own tests say they catch |
+| `scripts/check-agent-docs.sh` (part of `yarn guards`) | locally and in CI | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md` or `.cursor/rules/tdd.mdc` lacks the rule, or its rule block differs from `CLAUDE.md`'s, or `CLAUDE.md` has it below line 40, or the Cursor rule is not always applied. Each coding agent reads only some of these files |
+| `yarn test:scripts` | CI | the three checks above stop catching what their own tests say they catch |
 | Review | every pull request | the red run is not the right failure, a probe was not really caught, or a test would pass with wrong code |
 
 A change that truly needs no new test, such as a rename or a module moved with
 its test, says so in a commit message of the branch, naming the file and the
 reason: `TDD-exempt: src/lib/math/add.ts - rename only, add.test.ts covers it
-unchanged`. The reviewer judges every exemption. A pull request that changes
+unchanged`. A layout-only change (CSS classes, no logic), which jsdom cannot
+measure, may be exempt too when an e2e spec measures it: the reason names the
+spec, and its failing run against the old code is the red run (PR #48). One
+line per file, with a reason of ten characters or more. The reviewer judges
+every exemption. A pull request that changes
 no code writes "No code changed (docs only)." in both sections.
 
 Mutation testing by tool (Stryker) was tried on 2026-11-25 and left out: its

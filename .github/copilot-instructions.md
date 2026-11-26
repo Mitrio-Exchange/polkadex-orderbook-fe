@@ -14,15 +14,19 @@ defect:
    means a missing test: write it, red first.
 4. **Record it.** Put the failing output in the pull request's "Red run"
    section and each probe, with the test that caught it, in "Mutation probes"
-   (`.github/pull_request_template.md`).
+   (`.github/pull_request_template.md`), and in the sprint's section of
+   `docs/SPRINTS.md`.
 
 CI enforces part of this. `scripts/check-tdd.sh` (in `yarn guards`) fails a
 branch that changes a module under `src/` with no added test lines reaching it
-within two imports; a pure move or a layout-only change may instead carry a
-`TDD-exempt: <file> - <reason>` commit trailer. `scripts/check-pr-body.sh`
-fails a pull request whose description lacks the two sections. CI cannot see
-whether the test failed first; that is on you and on review. Full rules:
-`docs/HANDOVER.md` section 7.
+within two imports. Two kinds of change may be exempt instead: a rename or a
+module moved with its test, and a layout-only change (CSS classes, no logic)
+that an e2e spec measures, whose failing run is then the red run. Each needs a
+line `TDD-exempt: <file> - <reason>` in a commit message of the branch, one
+per file, with a reason of ten characters or more; the reviewer judges each.
+`scripts/check-pr-body.sh` fails a pull request whose description lacks the
+two sections. CI cannot see whether the test failed first; that is on you and
+on review. Full rules: `docs/HANDOVER.md` section 7.
 
 Before saying anything is done, run and report the counts:
 

@@ -19,8 +19,10 @@ const valid = {
   "CLAUDE.md": `# Title\n\n${block}\n${"filler\n".repeat(60)}`,
   "AGENTS.md": `# Agents\n\n${block}`,
   ".github/copilot-instructions.md": `# Copilot\n\n${block}`,
+  "GEMINI.md": `# Gemini\n\n${block}`,
   ".cursor/rules/tdd.mdc": `---\ndescription: test-first\nalwaysApply: true\n---\n\n${block}`,
 };
+const MDC = ".cursor/rules/tdd.mdc";
 
 // A throwaway tree with every file valid, then the case's changes (null deletes a file).
 const tree = (changes = {}) => {
@@ -61,12 +63,26 @@ for (const path of Object.keys(valid)) {
     assert.match(r.stdout + r.stderr, /failed first/);
   });
 
-  test(`${path} without the pull request sections fails`, () => {
-    const r = check({ [path]: valid[path].replace("Mutation probes", "probes") });
-    assert.equal(r.status, 1);
-    assert.match(r.stdout + r.stderr, /Mutation probes/);
-  });
+  for (const section of ["Red run", "Mutation probes"]) {
+    test(`${path} without the "${section}" section fails`, () => {
+      const r = check({ [path]: valid[path].replace(section, "the section") });
+      assert.equal(r.status, 1);
+      assert.match(r.stdout + r.stderr, new RegExp(section));
+    });
+  }
 }
+
+test("a file whose rule block differs from CLAUDE.md's fails, so the copies cannot drift", () => {
+  const r = check({ "AGENTS.md": valid["AGENTS.md"].replace("Record the Red run", "Record the Red run if you like") });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout + r.stderr, /AGENTS\.md: .*differs from CLAUDE\.md/);
+});
+
+test("the same block with CRLF line ends or a byte order mark passes", () => {
+  const crlf = (t) => t.replace(/\n/g, "\r\n");
+  const r = check({ "AGENTS.md": crlf(valid["AGENTS.md"]), [MDC]: "\uFEFF" + crlf(valid[MDC]) });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
 
 test("CLAUDE.md with the rule only below its first 40 lines fails, because it must be read first", () => {
   const r = check({ "CLAUDE.md": `# Title\n${"filler\n".repeat(45)}${block}` });
@@ -74,10 +90,22 @@ test("CLAUDE.md with the rule only below its first 40 lines fails, because it mu
   assert.match(r.stdout + r.stderr, /first 40 lines/);
 });
 
-test("the Cursor rule must apply to every request", () => {
-  const r = check({ ".cursor/rules/tdd.mdc": valid[".cursor/rules/tdd.mdc"].replace("alwaysApply: true", "alwaysApply: false") });
-  assert.equal(r.status, 1);
-  assert.match(r.stdout + r.stderr, /alwaysApply/);
+for (const [name, body] of [
+  ["says alwaysApply: false", valid[MDC].replace("alwaysApply: true", "alwaysApply: false")],
+  ["says false in its front matter and true later in the body", `---\nalwaysApply: false\n---\n\n${block}\nalwaysApply: true\n---\n`],
+  ["never closes its front matter", `---\nalwaysApply: true\n\n${block}`],
+  ["has a blank line before its front matter", `\n---\nalwaysApply: true\n---\n\n${block}`],
+]) {
+  test(`a Cursor rule that ${name} fails, because Cursor would not apply it to every request`, () => {
+    const r = check({ [MDC]: body });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout + r.stderr, /alwaysApply/);
+  });
+}
+
+test("a Cursor rule with a comment after alwaysApply: true passes", () => {
+  const r = check({ [MDC]: valid[MDC].replace("alwaysApply: true", "alwaysApply: true # every request") });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
 test("AGENTS.md points back to CLAUDE.md for the full rules", () => {
