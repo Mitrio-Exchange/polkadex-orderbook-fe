@@ -204,7 +204,7 @@ the difference is structural say what replaces it.
 | Task | Binance Pro (spot) | Ours (target) | Phase |
 |---|---|---|---|
 | Layout | Chart, book, trades, form, orders tabs | Same | C |
-| Order types | Limit, market, stop-limit, OCO | Limit, market, time in force, maker only, expiry. Stop-limit and OCO need venue support (ask V4) | C |
+| Order types | Limit, market, stop-limit, OCO | Limit, market, time in force, post only, expiry. Stop-limit and OCO need venue support (ask V4) | C |
 | See fees before trading | Fee rate on the form | Maker and taker rates from the market, and the fee in the review | C |
 | Size by percent | Slider 0 to 100% | Slider and 25 / 50 / 75 / 100 chips | C |
 | Book precision | Group by 0.01 / 0.1 / 1 | Same, from the market's tick | C |

@@ -154,7 +154,7 @@ export const orderFields = (o: OrderArgs, terms: Terms) => {
   if (price === null || price % terms.tick !== 0n) {
     return refuse(priceStepMessage(priceText(terms.tick, terms), o.market.quoteAsset.ticker));
   }
-  if (o.postOnly && o.tif && o.tif !== "gtc") refuse(ORDER_OPTIONS.check.makerOnlyRests);
+  if (o.postOnly && o.tif && o.tif !== "gtc") refuse(ORDER_OPTIONS.check.postOnlyRests);
   const order_type = { type: "limit" as const, price, qty, tif: o.tif ?? ("gtc" as const), post_only: o.postOnly ?? false };
   return { market: terms.venueId, side, order_type, ...expiry };
 };

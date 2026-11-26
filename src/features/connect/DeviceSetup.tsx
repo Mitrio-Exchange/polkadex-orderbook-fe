@@ -1,58 +1,94 @@
-import { useRef, useState } from "react";
-import type { Market } from "@orderbook/core/utils/orderbookService/types";
+import { useEffect, useRef, useState } from "react";
+import type { Asset, Market } from "@orderbook/core/utils/orderbookService/types";
 import type { DeviceApproval, DeviceSetupFacts } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
 import { amountText } from "@/lib/trade/display";
-import { buildDeviceScope, deviceAmountText, DEVICE_LIMITS } from "@/lib/account/deviceScope";
+import { buildDeviceScope, deviceAmountText, DEVICE_LIMITS, quoteMarkets, scopePlan } from "@/lib/account/deviceScope";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { Button } from "@/ui";
 import { SetupRetry } from "@/lib/account/setupOutcome";
 import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 
-type Review = { approval: DeviceApproval; market: Market; fee: string | null };
+type Review = { approval: DeviceApproval; quote: Asset; fee: string | null };
 export type DeviceSetupProps = {
   markets: Market[]; facts: DeviceSetupFacts; sponsorEnabled: boolean;
   native: { symbol: string; decimals: number };
+  /** The quote coin of the market the user came from; null when it is not known. */
+  quote: string | null;
   onConfirm: (approval: DeviceApproval) => Promise<void>;
   onEstimate: (approval: DeviceApproval) => Promise<string>;
   onBack: () => void;
   resume?: DeviceApproval;
 };
 
-export function DeviceSetup({ markets, facts, sponsorEnabled, native, onConfirm, onEstimate, onBack, resume }: DeviceSetupProps) {
-  const [marketId, setMarketId] = useState(markets[0]?.id ?? "");
+const quoteOf = (markets: Market[], id: string | null | undefined): Asset | undefined =>
+  markets.find((m) => m.quoteAsset?.id === id)?.quoteAsset;
+const quoteOfMarket = (markets: Market[], market: string | undefined): Asset | undefined =>
+  markets.find((m) => m.id.replace("-", "_") === market)?.quoteAsset;
+
+/**
+ * Setting up this device (stories A3 and D1, sprint 4).
+ *
+ * A first visit opens on ONE review screen: decision D7's limits for every
+ * market priced in the coin of the market the user came from, who pays, and
+ * one button. "Change limits" opens the form that used to come first. Nothing
+ * asks the wallet until the user confirms a review.
+ */
+export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onConfirm, onEstimate, onBack, resume }: DeviceSetupProps) {
+  const [quoteId, setQuoteId] = useState(() =>
+    quoteOfMarket(markets, resume?.scope.markets[0])?.id ?? quoteOf(markets, quote)?.id ?? markets[0]?.quoteAsset?.id ?? "");
   const [perOrder, setPerOrder] = useState<string>(DEVICE_LIMITS.perOrder);
   const [rolling, setRolling] = useState<string>(DEVICE_LIMITS.rolling);
   const [mode, setMode] = useState<DeviceApproval["mode"]>(sponsorEnabled && facts.sponsorEligible ? "sponsored" : "direct");
   const [review, setReview] = useState<Review | null>(() => {
-    const previousMarket = markets.find((m) => m.id.replace("-", "_") === resume?.scope.markets[0]);
-    return resume && previousMarket ? { approval: resume, market: previousMarket, fee: null } : null;
+    const previous = quoteOfMarket(markets, resume?.scope.markets[0]);
+    return resume && previous ? { approval: resume, quote: previous, fee: null } : null;
   });
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(resume ? T.pending : null);
+  const [feeFailed, setFeeFailed] = useState(false);
   const [pending, setPending] = useState(!!resume);
   const [mismatch, setMismatch] = useState(false);
   const [retryReview, setRetryReview] = useState(false);
   const inFlight = useRef(false);
-  const market = markets.find((m) => m.id === marketId);
+  const plan = scopePlan(markets, quote);
+  const chosen = quoteOf(markets, quoteId);
   const money = (raw: bigint | string | null | undefined, decimals: number) => deviceAmountText(raw ?? "0", decimals);
   const windowHours = facts.blockTimeMs ? facts.dailyWindow * facts.blockTimeMs / 3_600_000 : null;
   const inputClass = "w-full rounded-lg border border-border bg-surface-2 p-2 text-sm";
 
-  const prepare = async () => {
-    if (!market || inFlight.current) return;
+  const prepare = async (input: { quote: Asset; markets: string[]; perOrder: string; rolling: string; mode: DeviceApproval["mode"] }) => {
+    if (inFlight.current) return;
     setError(null);
+    setFeeFailed(false);
     let approval: DeviceApproval;
     try {
-      approval = { mode, scope: buildDeviceScope({ market: market.id, quoteDecimals: market.quoteAsset.decimal,
-        perOrder, rolling, block: facts.block, dailyWindow: facts.dailyWindow }) };
+      approval = { mode: input.mode, scope: buildDeviceScope({ markets: input.markets, quoteDecimals: input.quote.decimal,
+        perOrder: input.perOrder, rolling: input.rolling, block: facts.block, dailyWindow: facts.dailyWindow }) };
     } catch { setError(T.invalid); return; }
     inFlight.current = true;
     setBusy(true);
     try {
-      const fee = mode === "direct" ? await onEstimate(approval) : null;
-      setReview({ approval, market, fee });
-    } catch { setError(T.feeFailed); }
+      const fee = input.mode === "direct" ? await onEstimate(approval) : null;
+      setReview({ approval, quote: input.quote, fee });
+      setEditing(false);
+    } catch { setFeeFailed(true); }
     finally { inFlight.current = false; setBusy(false); }
+  };
+  const prepareDefaults = () => {
+    const coin = quoteOf(markets, quote);
+    if (plan.state !== "ready" || !coin) return;
+    void prepare({ quote: coin, markets: plan.markets, perOrder: DEVICE_LIMITS.perOrder, rolling: DEVICE_LIMITS.rolling, mode });
+  };
+  // The one review is the first screen: build it from D7's defaults once, with no wallet request.
+  useEffect(() => { if (!resume) prepareDefaults(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const prepareForm = () => {
+    if (!chosen) return;
+    // A coin with more markets than one scope may list is its own refusal, not a bad amount.
+    if (scopePlan(markets, chosen.id).state === "too_many") { setError(S.tooMany); return; }
+    void prepare({ quote: chosen, markets: quoteMarkets(markets, chosen.id), perOrder, rolling, mode });
   };
 
   const confirm = async () => {
@@ -65,11 +101,12 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, onConfirm,
       if (e instanceof SetupRetry) {
         setPending(false);
         setReview(null);
+        setEditing(true);
         setRetryReview(true);
-        setMarketId(review.market.id);
+        setQuoteId(review.quote.id);
         setMode(review.approval.mode);
-        setPerOrder(unitsText(review.approval.scope.max_order_notional!, review.market.quoteAsset.decimal));
-        setRolling(unitsText(review.approval.scope.daily_notional!, review.market.quoteAsset.decimal));
+        setPerOrder(unitsText(review.approval.scope.max_order_notional!, review.quote.decimal));
+        setRolling(unitsText(review.approval.scope.daily_notional!, review.quote.decimal));
         setError(T.errors[e.reason as keyof typeof T.errors]);
         return;
       }
@@ -88,44 +125,52 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, onConfirm,
     } finally { inFlight.current = false; setBusy(false); }
   };
 
+  const changeLimits = <button type="button" className="text-sm text-accent-2 font-semibold self-start" disabled={busy}
+    onClick={() => { setReview(null); setError(null); setFeeFailed(false); setEditing(true); }}>{S.changeLimits}</button>;
+  const marketNames = (ids: string[]) => ids.map((id) => markets.find((m) => m.id.replace("-", "_") === id)?.name ?? id).join(", ");
+  const planProblem = plan.state === "no_markets" ? S.noMarkets : plan.state === "unknown_quote" ? S.unknownQuote
+    : plan.state === "too_many" ? S.tooMany : null;
+
   return <div className="flex flex-col gap-3">
-    <h2 className="font-semibold">{T.title}</h2>
-    <p className="text-sm text-muted">{T.walletControl}</p>
-    <p className="text-xs text-muted">{T.risk} {T.revoke}</p>
     {error && <p role="alert" className="text-sm text-down">{error}</p>}
     {retryReview && <p className="text-sm text-muted">{T.retryHelp}</p>}
-    {busy && <p role="status" className="text-sm">{pending ? T.checking : review ? T.working : T.loading}</p>}
-    {review ? <section aria-label={T.reviewTitle} className="flex flex-col gap-3">
-      <h3 className="font-semibold">{T.reviewTitle}</h3>
-      <dl className="grid grid-cols-2 gap-2 text-sm">
-        <dt>{T.pair}</dt><dd>{review.market.name}</dd>
-        <dt>{T.perOrder}</dt><dd>{money(review.approval.scope.max_order_notional, review.market.quoteAsset.decimal)} {review.market.quoteAsset.ticker}</dd>
-        <dt>{T.rolling}</dt><dd>{money(review.approval.scope.daily_notional, review.market.quoteAsset.decimal)} {review.market.quoteAsset.ticker}</dd>
-        <dt>{T.howToPay}</dt><dd>{review.approval.mode === "sponsored" ? T.sponsored : T.direct}</dd>
-        {review.fee !== null && <>
-          <dt>{T.fee}</dt><dd>{money(review.fee, native.decimals)} {native.symbol}</dd>
-          <dt>{T.held}</dt><dd>{money(facts.deposit, native.decimals)} {native.symbol}</dd>
-        </>}
-      </dl>
-      <p className="text-xs text-muted">{T.rollingHelp} {T.window}</p>
-      {windowHours !== null && <p className="text-xs text-muted">{T.windowTime(amountText(String(windowHours), 2))}</p>}
-      <p className="text-sm">{windowHours !== null ? T.lifetime(amountText(String(windowHours * DEVICE_LIMITS.windows / 24), 1)) : T.unknownTime}</p>
+    {busy && <p role="status" className="text-sm">{pending ? T.checking : review ? T.working : S.feeChecking}</p>}
+    {review ? <section aria-label={S.title} className="flex flex-col gap-2">
+      <h2 className="font-semibold">{S.title}</h2>
+      <p className="text-sm text-muted">{S.intro}</p>
+      <p className="text-sm">{S.markets(review.quote.ticker)}</p>
+      <p className="text-xs text-muted">{S.laterMarkets}</p>
+      <p className="text-sm">{S.perTrade(money(review.approval.scope.max_order_notional, review.quote.decimal), review.quote.ticker)}</p>
+      <p className="text-sm">{windowHours !== null
+        ? S.rolling(money(review.approval.scope.daily_notional, review.quote.decimal), review.quote.ticker, amountText(String(windowHours), 2))
+        : S.rollingNoClock(money(review.approval.scope.daily_notional, review.quote.decimal), review.quote.ticker)}</p>
+      <p className="text-sm">{windowHours !== null ? S.lifetime(amountText(String(windowHours * DEVICE_LIMITS.windows / 24), 1)) : S.lifetimeNoClock}</p>
+      <p className="text-sm">{S.noSend}</p>
+      <p className="text-sm text-muted">{S.risk}</p>
+      {review.approval.mode === "sponsored" ? <p className="text-sm">{S.wePay}</p> : <>
+        {review.fee !== null && <p className="text-sm">{S.walletPays(money(review.fee, native.decimals), native.symbol)}</p>}
+        <p className="text-sm">{S.held(money(facts.deposit, native.decimals), native.symbol)}</p>
+        <p className="text-xs text-muted">{S.twoAsks}</p>
+      </>}
       <details className="text-xs text-muted">
         <summary>{T.details}</summary>
+        <p>{S.marketList}: {marketNames(review.approval.scope.markets)}</p>
         <p>{T.endHeight}: {amountText(String(review.approval.scope.expires_at), 0)}</p>
         <p>{T.windowSize}: {amountText(String(facts.dailyWindow), 0)}</p>
       </details>
-      <p className="text-xs text-muted">{review.approval.mode === "sponsored" ? T.sponsorHelp : `${T.directHelp} ${T.signatures} ${T.feeHelp}`}</p>
-      <Button full onClick={confirm} disabled={busy || mismatch}>{pending ? T.check : T.confirm}</Button>
-      {!pending && !mismatch && <Button full variant="secondary" disabled={busy} onClick={() => { setReview(null); setError(null); }}>{T.edit}</Button>}
-    </section> : <>
+      <Button full onClick={confirm} disabled={busy || mismatch}>{pending ? T.check : S.confirm}</Button>
+      {!pending && !mismatch && changeLimits}
+    </section> : editing ? <>
+      <h2 className="font-semibold">{T.title}</h2>
+      <p className="text-sm text-muted">{T.walletControl}</p>
+      <p className="text-xs text-muted">{T.risk} {T.revoke}</p>
       <p className="text-sm text-muted">{T.intro}</p>
       {!markets.length && <p role="status">{T.noMarkets}</p>}
-      <label className="text-sm">{T.pair}<select className={inputClass} value={marketId} disabled={busy} onChange={(e) => setMarketId(e.target.value)}>
-        {markets.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+      <label className="text-sm">{S.quoteLabel}<select className={inputClass} value={quoteId} disabled={busy} onChange={(e) => setQuoteId(e.target.value)}>
+        {[...new Map(markets.map((m) => [m.quoteAsset.id, m.quoteAsset])).values()].map((a) => <option key={a.id} value={a.id}>{a.ticker}</option>)}
       </select></label>
-      <label className="text-sm">{T.perOrder} ({market?.quoteAsset.ticker})<input className={inputClass} inputMode="decimal" value={perOrder} disabled={busy} onChange={(e) => setPerOrder(e.target.value)} /></label>
-      <label className="text-sm">{T.rolling} ({market?.quoteAsset.ticker})<input className={inputClass} inputMode="decimal" value={rolling} disabled={busy} onChange={(e) => setRolling(e.target.value)} /></label>
+      <label className="text-sm">{T.perOrder} ({chosen?.ticker})<input className={inputClass} inputMode="decimal" value={perOrder} disabled={busy} onChange={(e) => setPerOrder(e.target.value)} /></label>
+      <label className="text-sm">{T.rolling} ({chosen?.ticker})<input className={inputClass} inputMode="decimal" value={rolling} disabled={busy} onChange={(e) => setRolling(e.target.value)} /></label>
       <p className="text-xs text-muted">{T.rollingHelp}</p>
       <fieldset className="flex flex-col gap-2 text-sm" disabled={busy}>
         <legend>{T.howToPay}</legend>
@@ -133,8 +178,18 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, onConfirm,
           : <p className="text-xs text-muted">{sponsorEnabled ? T.notEligible : T.sponsorOff}</p>}
         <label><input type="radio" name="setup-payer" checked={mode === "direct"} onChange={() => setMode("direct")} /> {T.direct}</label>
       </fieldset>
-      <Button full onClick={prepare} disabled={busy || !market}>{T.review}</Button>
+      {feeFailed && <p role="alert" className="text-sm text-down">{T.feeFailed}</p>}
+      <Button full onClick={prepareForm} disabled={busy || !chosen}>{T.review}</Button>
       <Button full variant="secondary" onClick={onBack} disabled={busy}>{T.back}</Button>
-    </>}
+    </> : <section className="flex flex-col gap-3">
+      <h2 className="font-semibold">{S.title}</h2>
+      {planProblem && <p role="alert" className="text-sm text-down">{planProblem}</p>}
+      {!planProblem && feeFailed && <>
+        <p role="alert" className="text-sm text-down">{S.feeFailed}</p>
+        <Button full onClick={prepareDefaults} disabled={busy}>{S.tryAgain}</Button>
+      </>}
+      {markets.length > 0 && changeLimits}
+      <Button full variant="secondary" onClick={onBack} disabled={busy}>{T.back}</Button>
+    </section>}
   </div>;
 }

@@ -2,6 +2,8 @@
 
 Playwright drives the built app in headless Chromium against a running venue: its gateway, its chain and its market maker. Every signature is real. The page sees a wallet extension (`window.injectedWeb3["polkadot-js"]`) whose keys stay in the test process: extrinsics are signed against the chain's own registry and raw messages are wrapped in `<Bytes></Bytes>`, as an extension does. The app's own trading key is made by the app, in the page, and kept between specs in the browser storage the run saves.
 
+The specs find controls by the words the screens show, read from the app's own copy decks through `lib/words.ts`, so a word the app renames is renamed in the suite too. A word no deck holds is written in the spec, from the page that shows it.
+
 ## Running
 
 On a host that reaches the gateway and the node on loopback (the private testnet's host, or through its tunnel):

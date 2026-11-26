@@ -104,6 +104,43 @@ export const hasTickerData = (market: {
 };
 
 /**
+ * Whether any market has a 24-hour figure to show (issue #52).
+ *
+ * The venue's ticker carries the bid, the ask and the last fill and nothing over
+ * 24 hours, so on the testnet every market's change and volume were a hyphen: a
+ * trading bar and a markets table of blanks. When NO market has either figure,
+ * the screens leave the 24-hour cells out and say once why. When any market has
+ * one, the cells come back and only a market without it shows the hyphen. Zero
+ * counts as a figure: no trades in a day is a measurement. The last price is not
+ * a 24-hour figure and plays no part.
+ */
+export const dayFiguresShown = (
+  markets: ReadonlyArray<{
+    volume?: number | string | null;
+    price_change_percent_num?: number | string | null;
+  }> | null | undefined
+): boolean =>
+  !!markets?.some((m) => !isAbsent(m.volume) || !isAbsent(m.price_change_percent_num));
+
+/**
+ * What the screens may say about 24-hour figures (issue #52).
+ *
+ * "none" is a claim about the venue, so it needs evidence: tickers were read and
+ * none carried a figure. Before the first tickers arrive, or after every read
+ * failed, nothing was read: saying "none" then would flash the sentence on each
+ * page load of a venue that does serve figures, or be "No results" for a failed
+ * read (CLAUDE.md). The screens then show neither the cells nor the sentence.
+ */
+export type DayFiguresState = "shown" | "none" | "unknown";
+export const dayFiguresState = ({ markets, tickersRead }: {
+  markets: Parameters<typeof dayFiguresShown>[0];
+  tickersRead: number;
+}): DayFiguresState => {
+  if (dayFiguresShown(markets)) return "shown";
+  return tickersRead > 0 ? "none" : "unknown";
+};
+
+/**
  * The colour class for one recent trade, from its `price_change`.
  *
  * The Pro panel used `(t.price_change ?? 0) < 0 ? down : up`, so a trade with

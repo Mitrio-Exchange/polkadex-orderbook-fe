@@ -215,9 +215,9 @@ Order history, Trade history, Funds.
   total in the quote coin), a 0 to 100% slider with 25 / 50 / 75 / 100 chips.
   The market's maker and taker fee rates under the form. Under "More": time in
   force (**Good until cancelled**, **Trade now, cancel the rest**, **Trade all
-  now or cancel**), **Maker only**, and an expiry time. The names say "trade",
-  not "fill", since the copy checks keep "fill" out of every deck. Maker only
-  is an Advanced term (`ADVANCED_TERMS.makerOnly`): the Advanced decks may use
+  now or cancel**), **Post only**, and an expiry time. The names say "trade",
+  not "fill", since the copy checks keep "fill" out of every deck. Post only
+  is an Advanced term (`ADVANCED_TERMS.postOnly`): the Advanced decks may use
   the Advanced word list (6.1), and no other deck may.
 - **Keyboard:** B and S switch side, Enter places, Esc clears, arrow keys move
   through the book. Shortcuts do nothing while a text field has focus.
@@ -279,7 +279,7 @@ trade. Increment 24 adds a deliberate handoff through **Set my price**:
    market details disappear. Focus Advanced Amount after acceptance.
 6. Do not sign, unlock or send during the handoff. Preserve existing readiness,
    permission, recovery and submission checks on the later trade action.
-   Advanced's current limit default is GTC, not maker-only; a match may happen
+   Advanced's current limit default is GTC, not Post only; a match may happen
    immediately. Later edits can change the reviewed spending cap.
 7. Keep the handoff in page memory, within the existing wallet/key/market reset
    boundary. Hold the ordinary view switches while the sheet is open. Preserve
@@ -580,14 +580,36 @@ health flags. Do not invent a reason, a repair deadline or a team intervention.
 
 ### 3.6 Device limits (decision D7)
 
-The new-device flow proposes one listed market and editable limits of 1,000
-quote tokens per order and 5,000 quote tokens over the runtime's `DailyWindow`.
-Display the actual quote token, never assume USDT or dollar value. Access ends
-after 90 of those runtime windows. Read the window from finalized metadata;
-show clock time only as an estimate using the runtime's expected block time.
-The review names the selected market, both limits, the expiry and who pays.
-No wallet request happens until the user confirms that review. The key cannot
-send funds out of the exchange, but trades can lose money.
+Amended in sprint 4 (story A3): it said "one listed market", which left a
+user set up on PDEX/USDT refused on BTC/USDT. D7 governs.
+
+A first visit opens on **one review screen**. It proposes every market whose
+quote coin is the quote coin of the market the user came from (the landing
+market when they came from no market), with limits of 1,000 of that coin per
+order and 5,000 over the runtime's `DailyWindow`. Display the actual quote
+token, never assume USDT or dollar value. Access ends after 90 of those
+runtime windows. Read the window from finalized metadata; show clock time only
+as an estimate using the runtime's expected block time. The review says, in
+plain words, which coin's markets (the ones listed at setup; markets added
+later are not part of it), both limits, how long it lasts, that it can
+never send coins out, and who pays (sponsored when configured and the wallet
+qualifies, else the wallet with its fee and held funds shown). One button,
+**Confirm in wallet**; a **Change limits** link opens the limits form. No
+wallet request happens until the user confirms a review. Trades can lose money.
+
+The market list is never empty: an empty `ProxyScope.markets` means every
+market with no quote restriction, so it is refused in code and in tests. When
+the markets are not loaded or the coin is not known, the review says so and
+has no confirm button; nothing is guessed. The longest list one scope may carry
+is unconfirmed by the venue (Q7); the app caps it at 32 markets and refuses a
+longer list rather than cutting it.
+
+The "trading account" step is gone from a first visit. The key chooser stays
+only when a key here can trade, a key was set up in another browser, or the
+wallet's key list could not be read. The done screen never shows the recovery
+phrase; it offers **Save a backup file** (the encrypted export) and says that
+clearing this browser's data means setting up again, while the funds stay the
+wallet's.
 
 The following raise-limit and renewal screens remain planned. A room-left
 value needs authoritative per-key usage and the window captured when its scope
@@ -791,7 +813,7 @@ go, so there is one string system, not two. Two layers:
 | Waiting for the chain | About N seconds | block, finality, snapshot, nonce |
 
 Advanced may use: limit order, market order, order book, maker and taker (and
-their fees, and Maker only), time in force, depth, spread. Each has a
+their fees), Post only, time in force, depth, spread. Each has a
 one-sentence tooltip in plain words. The list is `ADVANCED_WORDS` in
 `src/copy/check.ts`; only the decks `src/copy/copy.test.ts` names as Advanced
 may use it, and every other check still applies to them.

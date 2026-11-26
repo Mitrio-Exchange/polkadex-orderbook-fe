@@ -8,6 +8,7 @@ the part you are working on.
 |---|---|
 | [HANDOVER.md](HANDOVER.md) | The project summary for a new engineer: what exists, what is next, what we are waiting for |
 | [SPRINTS.md](SPRINTS.md) | Where development stands: the latest sprint branch, what each sprint did and did not do, what comes next |
+| [MAINNET-RELEASE-PLAN.md](MAINNET-RELEASE-PLAN.md) | The road to mainnet: milestones, what each remaining sprint must prove, the venue and infrastructure dependencies, and the release gates |
 | [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md) | Epics and stories with acceptance criteria, sizes, dependencies and status |
 | [AI-ASSISTANT-PROMPT.md](AI-ASSISTANT-PROMPT.md) | The prompt to give an AI coding assistant working here |
 | [reviews/2026-11-18-full-review.md](reviews/2026-11-18-full-review.md) | Independent review of the whole repository against the objectives, with defects by file and line |

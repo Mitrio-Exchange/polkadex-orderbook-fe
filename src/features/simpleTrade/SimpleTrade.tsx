@@ -203,9 +203,11 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
               {!isAbsent(market?.last) && <span className="text-base font-semibold text-muted ml-1.5">{coins.quote}</span>}
             </div>
           </div>
-          <span className={cn("text-sm font-semibold mono", change.tone === "up" ? "text-up" : change.tone === "down" ? "text-down" : "text-muted")}>
+          {/* Nothing, not a hyphen, when the 24-hour change is not known (#52):
+              the venue sends none yet, and a lone hyphen by the price reads as a fault. */}
+          {change.tone !== "unknown" && <span className={cn("text-sm font-semibold mono", change.tone === "up" ? "text-up" : change.tone === "down" ? "text-down" : "text-muted")}>
             {change.text}
-          </span>
+          </span>}
         </header>
 
         {market && <ErrorBoundary key={market.id} label={RECENT_PRICES.title}>

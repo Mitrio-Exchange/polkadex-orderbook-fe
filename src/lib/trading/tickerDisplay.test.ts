@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  dayFiguresShown,
+  dayFiguresState,
   UNKNOWN_FIGURE,
   hasTickerData,
   isAbsent,
@@ -114,5 +116,52 @@ describe("tradeToneClass", () => {
   });
   it("paints an unchanged price neutral, like the ticker", () => {
     expect(tradeToneClass(0)).toBe("text-text");
+  });
+});
+
+describe("dayFiguresShown (issue #52)", () => {
+  // The venue's ticker carries no 24-hour figures today, so every market's change
+  // and volume are unknown: one sentence says so instead of a hyphen per figure.
+  it("is false when no market has a 24-hour change or volume", () => {
+    expect(dayFiguresShown([
+      { volume: null, price_change_percent_num: Number.NaN },
+      { volume: "", price_change_percent_num: undefined },
+    ])).toBe(false);
+  });
+
+  it("is false for no markets, or a list not read yet", () => {
+    expect(dayFiguresShown([])).toBe(false);
+    expect(dayFiguresShown(undefined)).toBe(false);
+    expect(dayFiguresShown(null)).toBe(false);
+  });
+
+  it("is true when one market has a volume, even a zero one, because zero is a measurement", () => {
+    expect(dayFiguresShown([{ volume: null, price_change_percent_num: Number.NaN }, { volume: "0" }])).toBe(true);
+  });
+
+  it("is true when one market has a change, even a flat one", () => {
+    expect(dayFiguresShown([{ volume: null, price_change_percent_num: 0 }])).toBe(true);
+  });
+
+  it("ignores a last price, which is not a 24-hour figure", () => {
+    expect(dayFiguresShown([{ last: "0.8", volume: null, price_change_percent_num: Number.NaN }])).toBe(false);
+  });
+});
+
+describe("dayFiguresState (issue #52): a read that found nothing is not 'none'", () => {
+  const none = [{ volume: null, price_change_percent_num: Number.NaN }];
+  const some = [{ volume: "12", price_change_percent_num: Number.NaN }];
+
+  it("is 'shown' when a market has a figure", () => {
+    expect(dayFiguresState({ markets: some, tickersRead: 1 })).toBe("shown");
+  });
+
+  it("is 'none' only when tickers were read and none carries a figure", () => {
+    expect(dayFiguresState({ markets: none, tickersRead: 1 })).toBe("none");
+  });
+
+  it("is 'unknown' while no ticker has been read: still loading, or every read failed", () => {
+    expect(dayFiguresState({ markets: none, tickersRead: 0 })).toBe("unknown");
+    expect(dayFiguresState({ markets: [], tickersRead: 0 })).toBe("unknown");
   });
 });

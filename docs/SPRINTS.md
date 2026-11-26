@@ -7,15 +7,14 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Current state
 
-- `main` at `8f6b7cd` holds sprints 0, 1, 2, 10 and 3, and the venue team's PRs
-  #39 to #44 (merged 2026-11-20 and 2026-11-23 UTC; section "Venue team PRs" below).
-- Latest branch: `advanced-word-list` (the Advanced view's word list, below),
-  from `main`.
-- Next: sprint 4, `sprint-04-setup-one-screen`, from the latest branch. Its
-  scope is smaller now: PR #40 made a fresh browser connect and setup send once.
-- Waiting on others: Q3 testnet indexer and Q4 datafeed (Ajeesh), K1 and W1
-  decisions (Ajeesh), Q7, Q8, V3, V8, V9 and V10 (venue team). IDs are those in
-  `HANDOVER.md` section 8 and `ROADMAP.md`
+- `main` at `50521a3` holds sprints 0, 1, 2, 10 and 3, the venue team's PRs
+  #39 to #44 and #46, and #45 (the Advanced view's word list).
+- Latest branch: `sprint-04-setup-one-screen` (below), based on
+  `strict-tdd-and-mainnet-plan`, which is `main` plus the TDD guards and the
+  mainnet plan.
+- Next: sprint 5, `sprint-05-get-a-wallet`, from the latest branch.
+- Waiting on others: the outside dependencies X1 to X13 in
+  `MAINNET-RELEASE-PLAN.md` section 2.
 
 ## How sprints work
 
@@ -31,7 +30,10 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
    written first and seen failing (red), then passes (green), then a
    deliberate break of the code shows the test catches it (mutation probe).
    Each sprint section records its red runs and probes. Sprints 1 to 3 did
-   not record them; from sprint 4 every sprint does.
+   not record them; from sprint 4 every sprint does. From 2026-11-25 CI
+   enforces it (`HANDOVER.md` 7.1): `check-tdd` fails a branch whose changed
+   module has no changed test reaching it, and `check-pr-body` fails a pull
+   request without a red run and mutation probes.
 3. A sprint is done when `tsc` is clean, every test passes with `.env.example`
    sourced, `yarn guards` and `yarn build` pass, an independent review has been
    answered, and this file records the outcome.
@@ -42,13 +44,17 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Plan
 
+The release to mainnet, its milestones, what each sprint must prove, the
+outside dependencies and the gates are in `MAINNET-RELEASE-PLAN.md`. The table
+below is the status of every sprint in it.
+
 | # | Branch | Stories | FC | Size | Outside dependency | Status |
 |---|---|---|---|---|---|---|
 | 0 | `sprint-00-handover` | Handover, AI prompt, backlog, this plan, review | - | S | none | merged |
 | 1 | `sprint-01-journey-defects` | A1, D6 | 01, 11, 14 | 2 d | none | merged |
 | 2 | `sprint-02-one-vocabulary` | A2 part 1: Funds, Add funds, Transfer, header, navigation, shared, `TERMS`; inline-copy guard warns | 08, 14 | 3 d | none | merged |
 | 3 | `sprint-03-indexer-client` | B1 | 09 | 3 d | none (fixture); Q3 to go live | merged |
-| 4 | `sprint-04-setup-one-screen` | A3, D1 | 03, 04 | 3 d | Q7; K1 (default applies); V3 for the sponsored path | todo |
+| 4 | `sprint-04-setup-one-screen` | A3, D1 | 03, 04 | 3 d | Q7; K1 (default applies); V3 for the sponsored path | done, reviewed, awaiting merge |
 | 5 | `sprint-05-get-a-wallet` | A4 | 04 | 2 d | W1 (default applies) | todo |
 | 6 | `sprint-06-add-funds-in-place` | A5 | 05 | 3 d | none for this slice | todo |
 | 7 | `sprint-07-history-v2` | B3, A2 part 2; inline-copy guard fails | 09, 14 | 3 d | none | todo |
@@ -66,7 +72,20 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 | 18 | `sprint-18-advanced-speed` | C3 | 12 | 3 d | none | todo |
 | 19 | `sprint-19-exit-screen` | D4 | 16 | 3 d | halted testnet drill; PR #33 done | blocked |
 | 20 | `sprint-20-help-usd-charts` | A9 help half, A7 USD, B5 | 14, 08, 10 | 3 d | Q4; B4 for ranges | todo |
-| Q | qualification | D5, live-wallet evidence per FC row, accessibility, `UX.md` section 8 test, performance budget | 15, section 4 | 4 to 6 sprints | Ajeesh's infra, testers | todo |
+| 21 | `sprint-21-network-profiles` | E1 | 15 | 2 d | mainnet values: X1, X2, X4 | todo |
+| 22 | `sprint-22-release-hosting` | E3 | 15 | 3 d | Ajeesh's hosts | todo |
+| 23 | `sprint-23-operations` | E4: observability, status, runbook, RPC fallback | 15 | 3 d | Ajeesh's monitoring | todo |
+| 24 | `sprint-24-security-hardening` | E5 | 03, 15 | 3 d | K1; an independent reviewer | todo |
+| 25 | `sprint-25-legal-content` | E6 | 14 | 2 d | counsel, Ajeesh | todo |
+| Q1 | qualification | testnet journey, `e2e/` on a schedule, live evidence per FC row | section 4.3 | 4 d | testnet | todo |
+| Q2 | qualification | accessibility and performance budgets | section 4.2, 4.4 | 4 d | none | todo |
+| Q3 | qualification | `UX.md` section 8 usability test | section 4.1 | 4 d | testers, demo mode | todo |
+| Q4 | qualification | D5 two independent origins; exit drill | 15, 16 | 3 d | X9, Ajeesh's hosts | todo |
+| 26 | `sprint-26-mainnet-candidate` | E2, E7 (candidate) | all | 2 d | X1 to X4, X13 | blocked |
+| 27 | `sprint-27-add-from-another-network` | FC-07 bridge handoff and qualification | 07 | 3 d | decision L1; Hyperbridge confirmation | todo |
+| 28 | `sprint-28-waiting-trades-to-the-end` | FC-02 remainder | 02 | 2 d | none (indexer outcomes after 16) | todo |
+| B | closed beta | E7 | all | 2 weeks | mainnet venue | todo |
+| L | launch | E7 | all | - | go/no-go signed | todo |
 
 Critical path for O1: sprint 3 (done in code), then Q3 (a testnet indexer with the venue
 handlers), then sprint 11, then Q8 (the outcomes test vector) and an indexer
@@ -697,6 +716,42 @@ test-driven:
 
 ---
 
+## Between sprints: issue #52, 24-hour figures
+
+Branch `fix-52-day-figures`. The venue's ticker carries the bid, the ask and the
+last fill and no 24-hour figures, so on the testnet the trading bar, the markets
+list and the Simple header showed a hyphen for every change and volume.
+`dayFiguresState` (`src/lib/trading/tickerDisplay.ts`) is "shown" when any market
+has a change or a volume (zero counts), "none" when tickers were read and none
+carries one, and "unknown" when no ticker was read (still loading, or every read
+failed: `useMarkets` now returns `tickersRead`). On "none" the bar and the list
+leave the 24-hour cells out and say once "We cannot show the last day's price
+change or volume yet." (`src/copy/dayFigures.ts`); on "unknown" they show
+neither. The Simple header shows nothing for an unknown change. When the
+gateway serves the figures they return on their own, and only a market without
+them shows the hyphen.
+
+- Red: `tickerDisplay.test.ts` 5 failed (`dayFiguresShown is not a function`);
+  `Trade.pro.test.tsx` and `Markets.test.tsx` failed to load with no deck, then,
+  with the deck, failed on the missing sentence (bar 1, list 1);
+  `SimpleTrade.test.tsx` 1 failed (the hyphen was there).
+- Probes, each caught: volume ignored (1), change ignored (1), every instead of
+  some (4), zero volume treated as absent (1), bar always or never showing the
+  cells (1 each), list always showing the columns (1), Simple showing the hyphen
+  (1). Deciding the list's columns on the filtered rows SURVIVED; a search test
+  was added and catches it (1).
+- Review (Fable, ship after fixes): the sentence showed before any ticker was
+  read and after a failed read, so it would flash on every load of a venue that
+  serves figures, and the words could read as "flat and no trades". Red: 9 new
+  tests failed (`dayFiguresState is not a function`, `tickersRead` undefined,
+  the sentence shown while loading and after a failed read). Probes, each
+  caught: nothing read taken as "none" (5), the list's note without its
+  non-empty guard (1), the bar or the list ignoring `tickersRead` (2 each),
+  `tickersRead` always 0 (1). A separate loading state was dropped: with
+  nothing read it never changed the outcome, and its probe survived.
+- Green: tsc clean; 230 files, 4,014 tests; guards; build.
+- The data half (what the gateway should serve) is answered on the issue.
+
 ## Venue team PRs #39 to #44
 
 Merged into `main` after review and a full local check of the combined tree
@@ -735,3 +790,371 @@ banned in every deck.
 - Test-driven: the new tests failed first (the deck did not exist), then
   passed. Probes: dropping "maker" from the list fails four tests; a Simple
   deck importing the Advanced terms fails two; both restored.
+
+## Between sprints: Post only again
+
+Branch `fix/post-only`, from `main` at `1fa9223`. The Advanced form's option is
+called "Post only" again, as PR #44 shipped it. #45 had renamed it "Maker only".
+
+- `ADVANCED_TERMS.postOnly` is "Post only", in place of `makerOnly`. The options
+  deck, the form's label and help text, the service's refusal and their tests
+  use it, and the e2e helper finds the checkbox by that name.
+- `ADVANCED_WORDS` allows "post only", so the Advanced decks may say it. It
+  stays in `JARGON`, spaced and hyphenated, so no other deck may. The
+  hyphenated spelling stays off the Advanced list, so the option has one
+  spelling. "Maker only" leaves the Advanced word list in `UX.md` 6.1.
+- `UX.md` 2.3, 2.4 and 6.1, `PRODUCT.md` 5.4, `ROADMAP.md` and
+  `RELEASE-BACKLOG.md` C2 say Post only.
+- Test-driven: against main's code 3 of the 1,068 tests in the copy, service
+  and Advanced form files failed (the Advanced list refused "Post only",
+  `ADVANCED_TERMS.postOnly` did not exist, the service's refusal key was
+  missing), then all passed. Probes, each caught and restored: dropping "post
+  only" from `ADVANCED_WORDS` fails 5 tests, calling the term "Maker only"
+  fails 1, dropping "post only" from `JARGON` fails 4, another word on the
+  form's checkbox fails 1, and another sentence for the service's refusal
+  fails 1. The e2e spec was not run.
+
+## Between sprints: strict TDD enforced, and the mainnet plan
+
+Branch `strict-tdd-and-mainnet-plan`, from `main` at `50521a3`. Ajeesh asked
+on 2026-11-25 for a strict test-driven process and a detailed plan to mainnet.
+
+- `scripts/check-tdd.sh` (with `check-tdd.mjs`), in `yarn guards`: a changed
+  module under `src/` needs real test lines added that reach it within two
+  imports, or a `TDD-exempt: <file> - <reason>` commit trailer. It checks
+  uncommitted work too. In CI it compares a pull request with its base, fails
+  when it has no base, and skips a push to `main`.
+- `scripts/check-pr-body.sh`, in CI on pull requests, with
+  `.github/pull_request_template.md`: the description must record the red run
+  and the mutation probes.
+- `yarn test:scripts` runs both scripts' tests in CI.
+- `HANDOVER.md` 7.1, `ENGINEERING-RULES.md` rule 15, `CLAUDE.md` and the AI
+  assistant prompt say how it is enforced.
+- `MAINNET-RELEASE-PLAN.md`, Epic E in `RELEASE-BACKLOG.md`, and sprints 21 to
+  26, Q1 to Q4, beta and launch in the plan table above.
+- Test-driven: `scripts/checkTdd.test.mjs` was written first; all 11 cases
+  failed with no script, then passed. Two cases for imports followed through a
+  page were then added: the one for a component reached through its page failed
+  against the first version (which only accepted a direct import), and both
+  pass with `check-tdd.mjs`. Probes, each caught and
+  restored: accepting any changed test as reaching the module (3 failures),
+  dropping the exemption's reason (1), and keeping the template's placeholder
+  comment as content (1).
+- Run over the merged pull requests with its final rules, `check-tdd` passes
+  #39, #40, #42, #43 and #46, and flags #41 (`Trade.tsx` changed with no test
+  reaching it, and a move out of `messages.ts` that would need a `TDD-exempt`
+  line) and #44 (`src/lib/trade/draft.ts`, no test within two imports).
+- Review fixes (Fable, request changes, all fixed test-first): a test counts
+  only with added non-blank lines and not for `import type` or a rename; two
+  hops instead of three (a blank line in one page test reached 46% of `src`);
+  `.js` and `.jsx` checked and `.js` specifiers resolved; the `next/navigation`
+  alias; uncommitted and untracked work checked; exemptions printed; a missing
+  base fails in CI; CI re-runs on an edited description; the description check
+  strips comments over several lines, rejects "n/a", keeps text between two
+  comments, and reads CRLF and long bodies. Seven new tests failed first; seven
+  probes (three hops, no added-line rule, no `.js` mapping, no CI failure,
+  counting `import type`, no comment stripping, allowing "n/a") were each
+  caught. 20 script tests pass.
+- Every agent's instruction file (branch `agent-instructions`): the rule
+  "No production code without a test that failed first." now opens
+  `CLAUDE.md` (it was on line 105) and is in `AGENTS.md` (Codex, Cursor's
+  agent, Jules and most others), `.github/copilot-instructions.md` and
+  `.cursor/rules/tdd.mdc` (always applied), and `GEMINI.md`.
+  `scripts/check-agent-docs.sh`, in `yarn guards`, fails when any of the five
+  lacks the sentence or the "Red run" and "Mutation probes" sections, when a
+  copy of the rule block differs from `CLAUDE.md`'s, when `CLAUDE.md` has it
+  below line 40, or when the Cursor rule is not always applied. Its 17 first
+  tests all failed first (no script, no `AGENTS.md`). Probes, each caught: no
+  line-40 check (1), no `alwaysApply` check (1), "Mutation probes" not
+  required (4), `AGENTS.md` not checked (3), failures exiting 0 (14). Review
+  (Fable, ship after fixes) found Gemini CLI reads `GEMINI.md`, an exemption
+  text wider than the rules, a Cursor check fooled by `alwaysApply: true`
+  outside the front matter, and no test for "Red run": 9 new tests failed
+  first, then passed. Probes, each caught: "Red run" not required (5), no
+  block comparison (1), front matter not anchored to the top (1),
+  `alwaysApply` anywhere in the file (1), no CRLF handling (1), `GEMINI.md`
+  not checked (4). The layout-only exemption is now written into
+  HANDOVER 7.1 and rule 15, as the review of #48 advised. GitHub will not block a merge on a red
+  check until the organisation is on GitHub Team (rulesets are not enforced
+  on a private repository before then): until then, do not merge a red pull
+  request.
+- Not done: mutation testing by tool. Stryker was tried and left out
+  (`HANDOVER.md` 7.1): its sandbox could not load `.env.example`, and in place
+  it left mutated files behind after a crash.
+- First CI run (PR #49): `yarn test:scripts` failed 1 of 20 on GitHub only.
+  The runner sets `CI=true`, the test inherited it, and a missing base then
+  failed as designed instead of skipping. Red: `CI=true node --test
+  scripts/checkTdd.test.mjs` failed that case. The test helper now starts
+  each case from a local run (`CI` and `TDD_SKIP` cleared). Probes: without
+  the `CI` reset, 1 failure under `CI=true`; without the `TDD_SKIP` reset, 10
+  failures under `TDD_SKIP=x`.
+
+## Sprint 4: one-screen setup
+
+Branch `sprint-04-setup-one-screen`, from `strict-tdd-and-mainnet-plan`.
+Stories A3 (one-screen setup) and D1 (device key handling), with decision K1's
+default: D7's limits are the protection, the words say only what is true, and
+the seed phrase is no longer shown. Venue PR #40's behaviour is kept: a fresh
+browser asks the wallet to allow the site once, and setup sends each
+extrinsic once.
+
+### Done
+
+- **One review screen.** After choosing a wallet account with no key to choose,
+  setup opens on one screen (`DeviceSetup`, words in `copy/setupReview.ts`):
+  "This device can trade the USDT markets listed today." (wording from the
+  review fixes), each trade up to 1,000 USDT, all
+  trades together up to 5,000 USDT in about 24 hours, about 90 days, "It can
+  never send coins out. Only your wallet can do that.", and who pays: "We pay
+  for this setup" when sponsored setup is configured and the wallet qualifies,
+  else the wallet's network fee and held funds, estimated before the button
+  shows. One button, **Confirm in wallet**; **Change limits** opens the old
+  form (now choosing the coin, not one pair). The review is built from D7's
+  defaults with no wallet request.
+- **No "trading account" step on a first visit** (`lib/connect/setupEntry.ts`).
+  The key chooser stays when a key here can trade, a key was set up in another
+  browser, or the wallet's key list could not be read (an unread list is not an
+  empty one). Its button opens the same review.
+- **Scope (D7).** `buildDeviceScope` takes a list and `scopePlan` proposes every
+  market whose quote coin is the coin of the market the user came from
+  (`originMarket`, else the landing market). An empty list throws (empty means
+  every market), as do a list over the cap, a repeated market and two quote
+  coins in one scope. Unloaded markets, an unknown coin and too many markets
+  each show their own sentence with no confirm button. `UX.md` 3.6 amended.
+- **Cap and Q7.** `src/venue/codec.ts` encodes `ProxyScope.markets` as an
+  unbounded `Vec`, so the codec gives no bound. `MAX_SCOPE_MARKETS = 32` until
+  the venue answers Q7; a longer list is refused, never cut.
+- **Done screen (review 3.2 S3).** No recovery phrase; the phrase is cleared
+  from the flow's state once the key is stored. **Save a backup file** uses the
+  existing encrypted export (`downloadKeyBackup` via `onExportTradeAccount`)
+  with the file password typed twice. It says "If this browser's data is
+  cleared, you set up this device again." and "Losing this key does not lose
+  your funds. Your wallet still controls them." (no "safe").
+- **Import (review 3.2 S6).** `ImportKey` checks the words first, works out the
+  key's address locally, and shows its limits read from the chain
+  (`Accounts`/`ProxyOwner` through `useDeviceAccess`, `lib/account/importedKey.ts`)
+  before storing it. With no wallet chosen, a failed read, or a key not linked
+  to the chosen wallet, it says the limits are not known and the user must
+  tick "I know its limits are not known. Use it anyway."
+- **Threat model (D1).** `ARCHITECTURE.md` section 8: stored in this browser
+  with no password, usable by any script on the origin within D7's limits,
+  never able to send funds out, CSP in sprint 13 as the backstop. Grep of
+  `src/copy`, components, pages and `src/config`: the unlock copy was already
+  true (sprint 2); the privacy page said "Your encrypted trading key" and now
+  says it is kept with no password and what that allows (`config/legal.ts`; its
+  old test pinned the false wording and was changed with it).
+- **Return to the market.** The setup path ends in `finish()`, which uses
+  `afterConnectPath`; tests cover a trade page with its query, another page,
+  and the landing redirect.
+- **Words.** Every new sentence is in `copy/setupReview.ts`, which is not on
+  the jargon allow list (no chain, node, sponsor, sign, account, deposit), and
+  passes `copyProblems`. Recovery decks untouched. Eight typed sentences left
+  the connect flow, so `check-inline-copy`'s baseline is lowered from 62 to 54.
+- **Count.** From the open connect sheet, a first-time setup is 3 actions
+  (wallet, account, Confirm in wallet) and 1 setup request in the wallet, for
+  both sponsored and direct (`ConnectWallet.test.tsx`, "takes three actions
+  and one setup request"). On a fresh browser the wallet also asks once to
+  allow the site (PR #40). Direct setup sends one `batchAll` where the runtime
+  has it and two transactions where it does not (`deviceRegistration.ts`, the
+  copy says "Your wallet may ask twice"). Counting the Connect button and
+  "Start trading" too, it is 5 clicks; the review's count for this leg was 9 to
+  11 actions and 2 to 3 prompts.
+
+### Not done
+
+- **Live evidence.** No run against the testnet with a real wallet: FC-03 and
+  FC-04 stay Partial. Waits on a session with the reset testnet and a wallet.
+- **Sponsored setup live** waits on V3 (venue team). It is tested against a
+  mock only.
+- **Q7** (venue team): the longest `ProxyScope.markets` list. Until answered,
+  32 is our guess and a longer list is refused.
+- **K1** (Ajeesh): a passphrase or a non-extractable key is not built; the
+  default applies.
+- **Renewal and raising a limit** remain later work (`UX.md` 3.6).
+- **The rest of the connect flow's typed words** (three sentences: no wallet
+  found, no accounts shared, import from another browser) move in sprints 5
+  and 7. The limits form still uses `deviceSetup.ts`, whose jargon count (17)
+  is unchanged.
+- **UX learnings diff.** `~/Projects/Mitrio/UX-LEARNINGS-FROM-TESTNET.md` does
+  not exist on this machine, so the in-repo copy was used; Ajeesh should
+  supply the current file before a release.
+
+### Red runs
+
+Each test was written first and run with `.env.example` sourced; logs kept in
+the session scratchpad.
+
+1. `lib/account/deviceScope.test.ts`, the list scope and `quoteMarkets`:
+   6 failed (`buildDeviceScope` read `input.market` of undefined;
+   `quoteMarkets is not a function`). The invalid-input cases and the empty
+   list passed for the wrong reason (the same TypeError), so a second red run
+   followed with list support but no guards: 3 failed, the empty list with
+   "expected [Function] to throw an error", the cap, and the repeated market or
+   two coins.
+2. `deviceScope.test.ts`, `scopePlan`: 4 failed, `scopePlan is not a function`.
+3. `lib/connect/afterConnect.test.ts`, `originMarket`: 2 failed,
+   `originMarket is not a function`.
+4. `lib/connect/setupEntry.test.ts`: failed to resolve `./setupEntry`.
+5. `lib/account/importedKey.test.ts`: failed to load `./importedKey`; then the
+   stale-snapshot case (a read for another wallet) failed with "expected
+   { state: 'known' } to deeply equal { state: 'checking' }" before the check
+   was added.
+6. `features/connect/DeviceSetup.test.tsx` (rewritten for the one screen):
+   14 of 14 failed, `Unable to find role="region" and name "Set up this
+   device"`.
+7. `features/connect/ConnectWallet.test.tsx`: 26 of 29 failed (a first visit
+   still went to the chooser, no backup offer, no import check); the 3 wallet
+   choice tests passed as before.
+8. `config/legal.test.ts`: failed, the privacy text matched
+   `/encrypted trading key/`.
+
+`core/hooks/useAddProxyAccount.test.tsx` was adapted, not written first: its
+harness now passes `quote` and confirms on the one screen; its 13 integration
+cases (finalized refusals, lost responses, saved receipts, locks) pass
+unchanged otherwise.
+
+### Mutation probes
+
+Each break was applied, the named tests run, and the file restored
+(`probe-*.log`).
+
+- `deviceScope.ts`: dropping the empty-list refusal **survived** at first,
+  because the one-quote check (`size !== 1`) also refused an empty list, and
+  weakening that check survived for the mirror reason. Rewritten so each guard
+  has one job (`size > 1` for mixed coins). Then caught: empty-list refusal
+  removed (1 test), cap off by one (1), mixed coins allowed (1), repeated
+  market allowed (1), quote filter flipped (2), no de-duplication (1),
+  `scopePlan` without its no-markets, unknown-coin and cap states (1 each).
+- `afterConnect.ts`: origin with no landing fallback (1), no URL decoding (1).
+- `setupEntry.ts`: unknown list treated as known (1), "elsewhere" ignored (1),
+  "usable" ignored (1), every key forcing the chooser (1).
+- `importedKey.ts`: failed read ignored (1), no-wallet case removed (1),
+  spelling instead of bytes (1), unlinked key treated as known (2).
+- `DeviceSetup.tsx`: first market only (2), first market's coin instead of the
+  origin's (1), guessing a coin when unknown (3), sponsorship without
+  eligibility (1), no fee estimate (3), held funds hidden (1), the form's
+  review with one market (1).
+- `ConnectWallet.tsx`: phrase kept and shown on the done screen (1), always the
+  chooser (16), never the chooser (3), first market's coin instead of the
+  origin's (2), unknown key list treated as known (1), the funds sentence
+  removed (1).
+- `SaveBackup.tsx`: no password check (1), wrong password passed (1), missing
+  key not stated (1).
+- `ImportKey.tsx`: acceptance ignored (3), unknown limits allowed (3), button
+  shown while checking (1), no length check (1), wallet not passed (1).
+- `legal.ts`: "encrypted" put back (1).
+
+### Green run
+
+- `node node_modules/typescript/bin/tsc --noEmit`: clean.
+- Full suite with `.env.example`: 231 files, 4,094 tests, all pass (226 s).
+- `TDD_BASE=strict-tdd-and-mainnet-plan yarn guards`: all pass; check-tdd
+  "every changed module (9) has added test lines reaching it";
+  check-inline-copy 54 of 54.
+- `yarn test:scripts`: 20 pass.
+- `npx vite build` (with `.env.example` sourced; there is no `.env` here):
+  built.
+
+### Self-review (CLAUDE.md's three questions)
+
+1. **Fastest assumption.** That the wallet account is selected by the time the
+   review opens. `onSelectWallet` updates the provider, but the old
+   `createTradingAccount` read `selectedWallet` from the same render and would
+   have toasted "choose a funding account" on every first visit. It no longer
+   reads it, and the setup step waits for the wallet (a status line) instead.
+   Second: that "We pay for this setup. You do not pay a fee." is true for the
+   sponsored path. It follows D8 and the venue's answer, but no sponsor is
+   deployed (V3), so it is unverified live.
+2. **The learnings.** "Never render an unknown as a value": an unread key list
+   now keeps the chooser rather than claiming no key exists, an unknown coin
+   or unloaded market list blocks the button, and an import with unreadable
+   limits says so. Rule 12: every "not shown" assertion has a twin that shows
+   it. Rule 14: tests import `SETUP_REVIEW`. Account bytes cannot be compared
+   in jsdom, so the component test mocks `importedKeyLimits` and the real
+   comparison is tested in the node environment.
+3. **Deleted or skipped.** The clear-text phrase, its copy button and the
+   "Deposit later" label. The old one-pair "Trading pair" select became a coin
+   select. Skipped: clearing `tempMnemonic` in the provider (done in the review
+   fixes below), and a live run.
+
+### Review fixes
+
+The independent review said ship after fixes. Each was done test-first.
+
+1. **High: the chooser decision used the previous render's key list.** The
+   provider filters `proxiesAccounts` by the selected wallet, and the decision
+   ran straight after `await onSelectWallet(a)`, so on a first visit the list
+   was empty and a wallet with keys was asked to set up a new one. Now the
+   flow waits in a "deciding" step until the provider has selected the chosen
+   account (`setupEntry` returns "wait" until `sameAddress(chosen, selected)`),
+   then decides from that wallet's own list. The test mock's key list now
+   depends on the selected wallet, and the selection lands after
+   `onSelectWallet` returns.
+2. **High: an unscoped key path.** `useAddProxyAccount` called
+   `addProxy(proxy)` with no scope when no approval was given. It now refuses
+   and sends nothing; the branch and its three tests are gone. A
+   `deviceRegistration.test.ts` case now covers the batched direct path that
+   those tests used to cover.
+3. **Medium: import before a wallet, and unlimited keys.** "More ways to add a
+   key" now asks for the wallet first ("Choose your wallet first. Then type the
+   words.") and opens the words once an account is chosen. A key with no scope,
+   or every market with no caps and no end, is a new `unlimited` state with its
+   own sentence and the same required tick.
+4. **Medium: the phrase in provider state.** `onSetTempMnemonic`,
+   `tempMnemonic` and `onResetTempMnemonic` are removed from the hook and the
+   provider (nothing read them). A ConnectWallet test scans every component's
+   state in the rendered tree for the phrase after setup, with a twin that
+   finds it while the review is open. `ARCHITECTURE.md` section 8 updated.
+5. **Low.** `LEGAL_UPDATED` is 2026-11-25, pinned to a SHA-256 of both legal
+   documents so a wording change fails until the date moves. "This device can
+   trade the USDT markets listed today." plus "Markets added later are not part
+   of this setup." The done screen finds the new key with `sameAddress` (new
+   `lib/account/sameAddress.ts`: bytes, identical text, never a missing
+   address). The form says "too many markets" instead of "use an amount above
+   zero" for a coin over the cap.
+
+Red runs:
+
+- `venueFunds.test.tsx`: "refuses to set up a key without reviewed limits"
+  failed with "promise resolved undefined instead of rejecting"; "never hands
+  the recovery phrase to the provider" failed with "expected spy to not be
+  called, but called 1 times".
+- `setupEntry.test.ts`: the wait case failed, "expected 'review' to be
+  'wait'"; `sameAddress.test.ts` failed to load the missing module.
+- `ConnectWallet.test.tsx` with the selection-dependent provider, run against
+  the old decision (the wait line removed): both new cases failed, the wallet
+  with a key elsewhere got the review ("Unable to find ... Pick a key for this
+  device") and the switch to a wallet with none got the chooser.
+- `importedKey.test.ts`: both unlimited cases failed, "expected { state:
+  'known', scope: null } to deeply equal { state: 'unlimited' }";
+  `ConnectWallet.test.tsx`: nine import cases failed (the words opened before
+  any wallet, no `importAfterWallet` text, no unlimited tick); `copy.test.ts`
+  rejected the first wording for using "account".
+- The phrase-in-state test failed at first against correct code: the helper
+  read the container's first root fiber, a stale tree. Fixed to read the
+  FiberRoot's current tree; it then passes, and fails with the reviewer's probe
+  (`setMnemonic("")` removed).
+- `legal.test.ts`: "expected '2026-09-21' to be '2026-11-25'".
+- `DeviceSetup.test.tsx`: the later-markets line not found; the form's alert
+  read "Use an amount above zero" instead of the too-many sentence.
+  `ConnectWallet.test.tsx`: no backup button when the stored key's address was
+  spelled differently.
+
+Probes, each caught and restored: unscoped `addProxy` put back (1 test), the
+`onSetTempMnemonic` call put back (1), batching dropped in
+`deviceRegistration.ts` (1), the wait removed from `setupEntry` (1 in its own
+test, 2 in ConnectWallet), the effect treating the chosen account as selected
+(2; this **survived** while the mock selected synchronously, so the mock now
+selects 20 ms later, as a provider state update can), `sameAddress` without
+the byte comparison (1) or the missing-address rule (1), unlimited treated as
+known (2), one cap ignored (1), no tick for unlimited (1), import opened before
+the wallet (9), import skipped after the account (9), `setMnemonic("")`
+removed (1), the legal words changed without the date (1), the form's
+too-many check removed (1), the later-markets line removed (1), the done screen
+comparing strings (1).
+
+Green run after the fixes: `tsc` clean; full suite 232 files, 4,113 tests, all
+pass (217 s); `yarn guards` pass (check-tdd: 12 changed modules reached;
+check-inline-copy 54 of 54, after a code line that looked like a sentence was
+split); `yarn test:scripts` 20 pass; `npx vite build` built.
+

@@ -22,3 +22,15 @@ const NOWHERE = new Set(["", "/", "/trading", "/trading/"]);
 
 export const afterConnectPath = (pathname: string, landingMarket: string): string | null =>
   NOWHERE.has(pathname) ? TRADE.trading(landingMarket) : null;
+
+/**
+ * The market whose quote coin a new device is set up for (decision D7, story
+ * A3): the one in the trade page's address, else the landing market. Returns
+ * the address's market text as typed; the caller looks it up in the market
+ * list and says "not known" when it is not there.
+ */
+export const originMarket = (pathname: string, landingMarket: string): string => {
+  const match = /^\/trading\/([^/]+)\/?$/.exec(pathname);
+  if (!match) return landingMarket;
+  try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+};

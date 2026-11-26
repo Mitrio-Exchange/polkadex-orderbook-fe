@@ -3,64 +3,156 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DeviceSetup } from "./DeviceSetup";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
+import { MAX_SCOPE_MARKETS } from "@/lib/account/deviceScope";
 
-const markets = [{
-  id: "native-local:7", name: "PDEX/USDT",
-  baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
-  quoteAsset: { id: "local:7", ticker: "USDT", decimal: 6 },
-}] as never;
+const usdt = { id: "local:7", ticker: "USDT", decimal: 6 };
+const usdc = { id: "local:8", ticker: "USDC", decimal: 6 };
+const pdex = { id: "native", ticker: "PDEX", decimal: 12 };
+const dot = { id: "local:2", ticker: "DOT", decimal: 10 };
+const markets = [
+  { id: "native-local:7", name: "PDEX/USDT", baseAsset: pdex, quoteAsset: usdt },
+  { id: "local:2-local:7", name: "DOT/USDT", baseAsset: dot, quoteAsset: usdt },
+  { id: "native-local:8", name: "PDEX/USDC", baseAsset: pdex, quoteAsset: usdc },
+] as never;
 const facts = {
   block: 1000, dailyWindow: 7200, blockTimeMs: 12000,
   registered: false, sponsorEligible: true, deposit: "1500000000000",
 };
+const USDT_SCOPE = {
+  markets: ["native_local:7", "local:2_local:7"], max_order_notional: "1000000000",
+  daily_notional: "5000000000", expires_at: 649000,
+};
 const open = (props = {}) => {
   const confirm = vi.fn().mockResolvedValue(undefined);
   const estimate = vi.fn().mockResolvedValue("1000000000");
-  render(<DeviceSetup markets={markets} facts={facts} sponsorEnabled={true}
+  render(<DeviceSetup markets={markets} facts={facts} sponsorEnabled={true} quote="local:7"
     native={{ symbol: "PDEX", decimals: 12 }} onConfirm={confirm} onEstimate={estimate}
     onBack={vi.fn()} {...props} />);
   return { confirm, estimate };
 };
 
-describe("approved device limits", () => {
-  it("shows the permissions before any wallet request and submits exactly the reviewed scope", async () => {
+/*
+  Story A3: a first visit sees ONE review screen in plain words, with one main
+  button. The limits form is behind "Change limits".
+*/
+describe("the one setup screen", () => {
+  it("states D7's limits in the market's coin and confirms every market priced in it", async () => {
     const { confirm } = open();
-    expect(screen.getByText(T.walletControl)).toBeInTheDocument();
+    const review = await screen.findByRole("region", { name: S.title });
+    expect(within(review).getByText(S.markets("USDT"))).toBeInTheDocument();
+    // Review of sprint 4: the scope is the list of today, so the screen says later markets are not in it.
+    expect(within(review).getByText(S.laterMarkets)).toBeInTheDocument();
+    expect(within(review).getByText(S.perTrade("1,000", "USDT"))).toBeInTheDocument();
+    expect(within(review).getByText(S.rolling("5,000", "USDT", "24"))).toBeInTheDocument();
+    expect(within(review).getByText(S.lifetime("90"))).toBeInTheDocument();
+    expect(within(review).getByText(S.noSend)).toBeInTheDocument();
+    expect(within(review).getByText(S.wePay)).toBeInTheDocument();
+    // One main button; the form is not on this screen.
+    expect(screen.queryByLabelText(/Most per trade/)).not.toBeInTheDocument();
     expect(confirm).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: T.review }));
-    const review = screen.getByRole("region", { name: T.reviewTitle });
-    expect(within(review).getByText("PDEX/USDT")).toBeInTheDocument();
-    expect(within(review).getByText("1,000 USDT")).toBeInTheDocument();
-    expect(within(review).getByText("5,000 USDT")).toBeInTheDocument();
-    expect(confirm).not.toHaveBeenCalled();
-    await userEvent.click(within(review).getByRole("button", { name: T.confirm }));
-    expect(confirm).toHaveBeenCalledWith({
-      mode: "sponsored",
-      scope: { markets: ["native_local:7"], max_order_notional: "1000000000", daily_notional: "5000000000", expires_at: 649000 },
-    });
+    await userEvent.click(within(review).getByRole("button", { name: S.confirm }));
+    expect(confirm).toHaveBeenCalledWith({ mode: "sponsored", scope: USDT_SCOPE });
   });
 
-  it("keeps direct setup available and shows its fee and held funds before approval", async () => {
+  it("uses the coin of the market the user came from, not the first one listed", async () => {
+    const { confirm } = open({ quote: "local:8" });
+    const review = await screen.findByRole("region", { name: S.title });
+    expect(within(review).getByText(S.markets("USDC"))).toBeInTheDocument();
+    expect(within(review).getByText(S.perTrade("1,000", "USDC"))).toBeInTheDocument();
+    await userEvent.click(within(review).getByRole("button", { name: S.confirm }));
+    expect(confirm.mock.calls[0][0].scope.markets).toEqual(["native_local:8"]);
+  });
+
+  it("has the wallet pay when sponsored setup is off, and shows its fee and held funds first", async () => {
     const { confirm, estimate } = open({ sponsorEnabled: false });
-    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    const review = await screen.findByRole("region", { name: S.title });
     expect(estimate).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText("0.001 PDEX")).toBeInTheDocument();
-    expect(screen.getByText("1.5 PDEX")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: T.confirm }));
-    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ mode: "direct", scope: expect.objectContaining({ markets: ["native_local:7"] }) }));
+    expect(within(review).getByText(S.walletPays("0.001", "PDEX"))).toBeInTheDocument();
+    expect(within(review).getByText(S.held("1.5", "PDEX"))).toBeInTheDocument();
+    expect(within(review).queryByText(S.wePay)).not.toBeInTheDocument();
+    await userEvent.click(within(review).getByRole("button", { name: S.confirm }));
+    expect(confirm).toHaveBeenCalledWith({ mode: "direct", scope: USDT_SCOPE });
   });
 
-  it("blocks invalid limits and never creates an unrestricted scope when markets are absent", async () => {
-    const { confirm } = open({ markets: [] });
-    expect(screen.getByRole("button", { name: T.review })).toBeDisabled();
+  it("has the wallet pay when this wallet does not qualify for sponsored setup", async () => {
+    open({ facts: { ...facts, sponsorEligible: false } });
+    const review = await screen.findByRole("region", { name: S.title });
+    expect(within(review).getByText(S.walletPays("0.001", "PDEX"))).toBeInTheDocument();
+  });
+
+  it("offers no confirm until the fee is known, and lets the user check it again", async () => {
+    const estimate = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue("1000000000");
+    const { confirm } = open({ sponsorEnabled: false, onEstimate: estimate });
+    expect(await screen.findByRole("alert")).toHaveTextContent(S.feeFailed);
+    expect(screen.queryByRole("button", { name: S.confirm })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: S.tryAgain }));
+    expect(await screen.findByRole("button", { name: S.confirm })).toBeEnabled();
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["the market's coin is not known", { quote: null }, S.unknownQuote],
+    ["no market uses that coin", { quote: "local:9" }, S.unknownQuote],
+    ["no markets are loaded", { markets: [] }, S.noMarkets],
+  ])("says so and offers no confirm when %s, never an empty or guessed list", async (_case, props, message) => {
+    const { confirm, estimate } = open(props);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByRole("button", { name: S.confirm })).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(estimate).not.toHaveBeenCalled();
+  });
+
+  it("refuses a coin with more markets than one setup can list, rather than cutting the list", async () => {
+    const many = Array.from({ length: MAX_SCOPE_MARKETS + 1 }, (_, i) => ({
+      id: `local:${i + 10}-local:7`, name: `X${i}/USDT`, baseAsset: dot, quoteAsset: usdt,
+    }));
+    const { confirm } = open({ markets: many });
+    expect(await screen.findByRole("alert")).toHaveTextContent(S.tooMany);
+    expect(screen.queryByRole("button", { name: S.confirm })).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("says there are too many markets when the form's coin has more than one setup can list", async () => {
+    // Review of sprint 4 (low): the form said "use an amount above zero" for this.
+    const many = Array.from({ length: MAX_SCOPE_MARKETS + 1 }, (_, i) => ({
+      id: `local:${i + 10}-local:7`, name: `X${i}/USDT`, baseAsset: dot, quoteAsset: usdt,
+    }));
+    const { confirm } = open({ markets: many, quote: null });
+    await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    expect(screen.getByRole("alert")).toHaveTextContent(S.tooMany);
+    expect(screen.queryByText(T.invalid)).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("opens today's limits form from Change limits, and the form's review keeps the coin's markets", async () => {
+    const { confirm } = open();
+    await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+    const input = screen.getByLabelText(/Most per trade/);
+    await userEvent.clear(input); await userEvent.type(input, "250");
+    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    const review = screen.getByRole("region", { name: S.title });
+    expect(within(review).getByText(S.perTrade("250", "USDT"))).toBeInTheDocument();
+    await userEvent.click(within(review).getByRole("button", { name: S.confirm }));
+    expect(confirm).toHaveBeenCalledWith({ mode: "sponsored", scope: { ...USDT_SCOPE, max_order_notional: "250000000" } });
+  });
+
+  it("lets Change limits choose the coin when the market's coin is not known", async () => {
+    const { confirm } = open({ quote: null });
+    await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+    await userEvent.selectOptions(screen.getByLabelText(S.quoteLabel), "local:8");
+    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    await userEvent.click(screen.getByRole("button", { name: S.confirm }));
+    expect(confirm.mock.calls[0][0].scope.markets).toEqual(["native_local:8"]);
+  });
+});
+
+describe("approved device limits", () => {
   it("does not silently switch to a paid request after sponsor refusal", async () => {
     const confirm = vi.fn().mockRejectedValue({ kind: "rate_limited", reason: "rate_limited" });
     open({ onConfirm: confirm });
-    await userEvent.click(screen.getByRole("button", { name: T.review }));
-    await userEvent.click(screen.getByRole("button", { name: T.confirm }));
+    await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
     expect(await screen.findByRole("alert")).toHaveTextContent(T.errors.rate_limited);
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm.mock.calls[0][0].mode).toBe("sponsored");
@@ -69,11 +161,21 @@ describe("approved device limits", () => {
   it("checks an uncertain setup without asking for another registration", async () => {
     const confirm = vi.fn().mockRejectedValueOnce({ kind: "network", reason: "setup_pending" }).mockResolvedValue(undefined);
     open({ onConfirm: confirm });
-    await userEvent.click(screen.getByRole("button", { name: T.review }));
-    await userEvent.click(screen.getByRole("button", { name: T.confirm }));
+    await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
     expect(await screen.findByRole("alert")).toHaveTextContent(T.pending);
-    expect(screen.queryByRole("button", { name: T.confirm })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: S.confirm })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: T.check }));
     expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ checkOnly: true, mode: "sponsored" }));
+  });
+
+  it("shows a saved setup's own limits and only checks it", async () => {
+    const resume = { mode: "direct" as const, scope: { ...USDT_SCOPE, max_order_notional: "100000000" } };
+    const { confirm, estimate } = open({ resume });
+    const review = screen.getByRole("region", { name: S.title });
+    expect(within(review).getByText(S.perTrade("100", "USDT"))).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(T.pending);
+    expect(estimate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(confirm).toHaveBeenCalledWith({ ...resume, checkOnly: true });
   });
 });

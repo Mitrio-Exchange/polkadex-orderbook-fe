@@ -45,7 +45,7 @@ export const JARGON = [
  * (stories C1 and C3): adding to it is a change to the plan of record, not to this file.
  */
 export const ADVANCED_WORDS = [
-  "maker", "taker", "maker fee", "taker fee", "limit order", "market order", "order book", "depth", "spread",
+  "maker", "taker", "maker fee", "taker fee", "limit order", "market order", "post only", "order book", "depth", "spread",
 ] as const;
 
 /** Endings a jargon word may carry and still be the same word: "signed", "deposits", "claiming". */

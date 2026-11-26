@@ -30,4 +30,10 @@ describe("the markets every screen lists", () => {
     expect(result.current.marketTokens).toEqual([]);
     expect(result.current.list).toHaveLength(2);
   });
+
+  it("say how many tickers were read, so a screen can tell a failed read from a venue without 24-hour figures (#52)", () => {
+    const { result } = renderHook(() => useMarkets());
+    expect(result.current.tickersRead).toBe(1);
+    expect(result.current.tickerLoading).toBe(false);
+  });
 });

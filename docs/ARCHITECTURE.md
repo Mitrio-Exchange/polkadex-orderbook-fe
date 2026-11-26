@@ -193,3 +193,50 @@ The app is a static bundle. It can be served from our domain, from any web host,
 or from IPFS (venue ruling 75: the gateway answers any origin). Governance can
 pin a build's IPFS hash on chain (`frontend_cid`) so the exit screen stays
 reachable if our domain is not.
+
+---
+
+## 8. The device key and what protects it (story D1, decision K1)
+
+Each device trades with its own key, a proxy of the user's wallet on the venue
+pallet (`ProxyOwner`, `ProxyScope`). Under decision K1's default, which applies
+until Ajeesh decides otherwise:
+
+- **Where it lives.** The key is generated in this browser and stored in this
+  origin's local keyring (`localStorage`) **with no password**: setup and
+  import both store it with an empty one. It is not encrypted in any way that
+  matters, and no screen, copy deck or legal page may say it is (sprint 4 checked
+  `src/copy`, the components and `src/config/legal.ts`; `UNLOCK` says only that
+  the key is in this browser and what it can do).
+- **Who can use it.** Any script that runs on this origin, and any browser
+  extension with access to the page, can read it and sign with it. Nothing on
+  the device stops that.
+- **What it can do.** Only what its on-chain scope allows (decision D7): trade
+  the markets priced in one coin, up to 1,000 of that coin a trade and 5,000
+  over the rolling window, until it expires after 90 windows. The limits are
+  enforced by the pallet and the engine, not by this app.
+- **What it can never do.** Send funds out. Withdrawals are signed by the
+  wallet itself, never by the device key, so a stolen key can lose money by
+  trading badly within its limits but cannot take the funds.
+- **The backstop.** A Content-Security-Policy (sprint 13, story D2) limits which
+  scripts can run on the origin. Until it is enforced, the D7 limits are the
+  only protection, and the copy says so.
+- **Losing it.** Clearing the browser's data deletes the key. The funds are not
+  lost: they are the wallet's, and the user sets up the device again. The done
+  screen offers an encrypted backup file (a password chosen for the file) and
+  never shows the recovery phrase.
+- **The phrase is not kept.** The recovery phrase exists only while the review
+  is open; once the key is stored, no component or provider state holds it (the
+  provider's `tempMnemonic` was removed in the review of sprint 4, and a test
+  scans the rendered tree's state for it).
+- **Always scoped.** No path registers a key without the reviewed limits:
+  `useAddProxyAccount` refuses a request with no approval (the old unscoped
+  `addProxy` branch was removed in the review of sprint 4).
+- **Importing one.** A key added from its recovery phrase may have older or
+  wider limits, or none. The wallet is chosen first, then the key's limits are
+  read from the chain for that wallet and shown before it is stored. When they
+  cannot be read, or the key has no limits at all, the user must tick that they
+  accept it (`lib/account/importedKey.ts`).
+
+The alternatives K1 lists, a passphrase or a non-extractable WebCrypto key, are
+not built. Either would change this section and the unlock copy together.

@@ -26,7 +26,7 @@ closing a criterion. Implementation and launch qualification are separate.
 | This docs set, reviewed; Mitrio docs archived | done 2026-10-29 |
 | Copy deck (`src/copy`): terms, strings, word and syllable caps, jargon and promise checks | done 2026-10-29 |
 | Pure trading maths (`src/lib/trade`): spend to quantity from the book, price guard, smallest order, fees | done 2026-10-29 |
-| Venue service: limit orders with time in force and maker only; what an order did, from its reply | done 2026-10-29 |
+| Venue service: limit orders with time in force and post only; what an order did, from its reply | done 2026-10-29 |
 | Simple buy and sell v3 (UX 2.1, 2.2): spend first, chips, live estimate, review sheet, result screen, plain reasons for failures | done 2026-10-29, reviewed |
 | Public new-order readiness in Simple and Advanced, review gating, fresh service checks before signing and preserved drafts | implemented in increment 12; deployment qualification remains |
 | Separate Simple and Advanced drafts retained while switching views; preferred view remembered locally; drafts cleared on market or existing wallet/key changes | implemented in increment 13; browser qualification remains |
@@ -75,7 +75,7 @@ existing trade-management route.
 ## Phase C: Advanced and more
 
 Advanced terminal at parity (UX 2.3): book grouping and click-to-fill, slider,
-time in force, maker only and expiry, side-by-side forms, keyboard, review
+time in force, post only and expiry, side-by-side forms, keyboard, review
 switch, cancel all, CSV; price alerts; Convert (any coin to any coin through
 USDT); the exit screen and a drill on a halted testnet.
 

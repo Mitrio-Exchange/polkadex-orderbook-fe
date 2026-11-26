@@ -26,8 +26,9 @@ If you use an AI coding assistant, give it `AI-ASSISTANT-PROMPT.md`.
 5. The trading key on each device is a limited proxy key. It can trade but can
    never move funds out; withdrawals are signed by the user's wallet. Decision
    D7 sets the target limits (USDT markets, 1,000 USDT a trade, 5,000 USDT a
-   rolling window, 90 windows). Today's code grants one market only, and
-   renewal and raising a limit are not built yet.
+   rolling window, 90 windows). Since sprint 4 setup grants every market with
+   the same quote coin (capped at 32 until Q7); renewal and raising a limit are
+   not built yet.
 
 ## 2. The three objectives (from the CEO, 2026-10-29)
 
@@ -77,15 +78,16 @@ succeeds, the IPFS build verifies.
 The review lists every defect with file and line. The ones to know about before
 you touch anything:
 
-- **Device scope covers one market** (`src/lib/account/deviceScope.ts:30`), so
-  a user set up on PDEX/USDT is refused on BTC/USDT. Decision D7 says all USDT
-  markets. Sprint 4 lists every market with the same quote coin; the venue team
-  should confirm the longest list `ProxyScope.markets` accepts (Q7). Careful:
-  an **empty** list means every market with no quote restriction, so an empty
-  list must never be sent by mistake (for example before the market list loads).
-- **Device keys are stored with an empty password**, while the unlock prompt
-  says the key is encrypted. D7's limits are the real protection; the copy must
-  say so or the key must get real protection. Decision pending (section 8).
+- **Device scope** lists every market with the same quote coin since sprint 4
+  (`src/lib/account/deviceScope.ts`); the venue team should confirm the longest
+  list `ProxyScope.markets` accepts (Q7; the app caps it at 32). Careful: an
+  **empty** list means every market with no quote restriction, so
+  `buildDeviceScope` throws on it and the review blocks its button while the
+  market list is not loaded.
+- **Device keys are stored with an empty password.** D7's limits are the real
+  protection, and since sprint 4 `ARCHITECTURE.md` section 8 says so and no
+  copy claims otherwise. A passphrase or a non-extractable key waits on K1
+  (section 8).
 - **No Content-Security-Policy** anywhere. Sprint 13.
 - **Dormant Google Drive key backup** still wired into the connect provider.
   It contradicts the decentralisation rule. Sprint 13 deletes it.
@@ -93,6 +95,9 @@ you touch anything:
   anything that can be missing. Sprint 1 fixes it.
 
 ## 5. The plan from here
+
+The whole road to mainnet, with its gates and outside dependencies, is
+`MAINNET-RELEASE-PLAN.md`. The summary below is how it started.
 
 `RELEASE-BACKLOG.md` holds the epics and stories with acceptance criteria and
 their `FEATURE-COMPLETION.md` IDs. `SPRINTS.md` holds the order, one branch per
@@ -155,7 +160,8 @@ yarn build:ipfs && yarn verify:ipfs
 
 ## 7. Test-driven development
 
-Every change here is test-driven. It is how increments 3 to 32 were built
+Every change here is strictly test-driven: no production code is written
+without a test that failed first. It is how increments 3 to 32 were built
 (their write-ups record the red runs, for example `UX-IMPLEMENTATION-23.md`
 and `-25.md`), and it is how your team's PR #33 was checked (five mutation
 probes, all caught). The loop:
@@ -188,6 +194,33 @@ What the tests must look like:
   `INDEXER.md` until a live indexer can be recorded (Q3), and say so.
 - **Never test only the happy path.** Lost replies, refusals, a second tab, a
   wrong chain and an unreadable value each get a case.
+
+### 7.1 How it is enforced (from 2026-11-25)
+
+A machine checks what it can see; the reviewer checks the rest.
+
+| Check | Where | Fails when |
+|---|---|---|
+| `scripts/check-tdd.sh` (part of `yarn guards`) | locally, including work not yet committed, and in CI on pull requests against the base | a module under `src/` (`.ts`, `.tsx`, `.js`, `.jsx`) changed and the branch added no real test line that reaches it: in its own `x.test.ts`, or in a test that imports it within two imports. A blank line, a renamed test or an `import type` does not count. `src/copy`, `*.d.ts`, fixtures and test setup are covered by other checks. In CI a missing base fails rather than passing; a push to `main` was checked as its pull request |
+| `scripts/check-pr-body.sh` | CI, on pull requests, and again when the description is edited | the description has no "Red run" or "Mutation probes" section outside comments, or leaves one as the template's placeholder or "n/a" (`.github/pull_request_template.md`) |
+| `scripts/check-agent-docs.sh` (part of `yarn guards`) | locally and in CI | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md` or `.cursor/rules/tdd.mdc` lacks the rule, or its rule block differs from `CLAUDE.md`'s, or `CLAUDE.md` has it below line 40, or the Cursor rule is not always applied. Each coding agent reads only some of these files |
+| `yarn test:scripts` | CI | the three checks above stop catching what their own tests say they catch |
+| Review | every pull request | the red run is not the right failure, a probe was not really caught, or a test would pass with wrong code |
+
+A change that truly needs no new test, such as a rename or a module moved with
+its test, says so in a commit message of the branch, naming the file and the
+reason: `TDD-exempt: src/lib/math/add.ts - rename only, add.test.ts covers it
+unchanged`. A layout-only change (CSS classes, no logic), which jsdom cannot
+measure, may be exempt too when an e2e spec measures it: the reason names the
+spec, and its failing run against the old code is the red run (PR #48). One
+line per file, with a reason of ten characters or more. The reviewer judges
+every exemption. A pull request that changes
+no code writes "No code changed (docs only)." in both sections.
+
+Mutation testing by tool (Stryker) was tried on 2026-11-25 and left out: its
+sandbox could not load the tests' `.env.example`, and in place it left mutated
+source files behind after a crash. Manual probes, recorded in the pull request
+and checked in review, are the rule until a tool runs safely here.
 
 Honest note: sprints 1 to 3 wrote their tests alongside the code and closed
 with full green runs and an independent review, but did not record red runs

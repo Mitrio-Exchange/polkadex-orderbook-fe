@@ -14,7 +14,6 @@ import { NOTIFICATIONS } from "../constants";
 import { useSettingsProvider } from "../providers/public/settings";
 import { useProfile } from "../providers/user/profile";
 import { venueService } from "../utils/orderbookService/venue/service";
-import type { Extrinsic } from "../utils/orderbookService/venue/chain";
 import type { DeviceApproval } from "../utils/orderbookService/venue/deviceRegistration";
 import { walletKey } from "@/venue/signer";
 import { VenueError } from "@/venue/errors";
@@ -26,7 +25,6 @@ import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
 import { venueConfig } from "@/config/venue";
 import { sameAccount } from "@/venue/codec";
 
-import { handleTransaction } from "./../helpers/signAndSendExtrinsic";
 import { refreshAccounts } from "./venueQueries";
 
 export type KeyringTypeProxy = {
@@ -44,7 +42,6 @@ export type AddProxyAccountArgs = {
 } & KeyringTypeProxy;
 
 interface UseAddProxyAccount extends MutateHookProps {
-  onSetTempMnemonic: (value: string) => void;
   onRefetchGoogleDriveAccounts: UseQueryResult["refetch"];
   onAddAccountFromJson: (json: KeyringPair$Json) => void;
 }
@@ -54,7 +51,6 @@ interface UseAddProxyAccount extends MutateHookProps {
 // runtime has utility.batchAll and in two where it does not. Reviewed setup keeps the key locally
 // before sending, so a lost response cannot discard access to a key that the chain installed.
 export function useAddProxyAccount({
-  onSetTempMnemonic,
   onSuccess,
   onError,
   onRefetchGoogleDriveAccounts,
@@ -72,22 +68,17 @@ export function useAddProxyAccount({
       const { selectedWallet, mnemonic, name, password, importType, deviceApproval, resumeProxy } = addProxyArgs;
       if (!selectedWallet) throw new Error("Funding account not selected");
 
+      // Every key is added with the limits the user reviewed. The path that called addProxy with
+      // no scope, an unlimited key, is gone (review of sprint 4).
+      if (!deviceApproval) throw new VenueError({ kind: "invalid", message: "Review this device's limits before setup." });
       const venue = venueService();
-      const send = async (call: Extrinsic) => {
-        const signed = await call.signAsync(selectedWallet.address, {
-          signer: selectedWallet.signer,
-        }).catch(() => { throw new VenueError({ kind: "invalid", reason: "wallet_declined", message: "The wallet did not confirm setup." }); });
-        // Sent once, here. The transaction manager submits whatever it is given, so queueing it
-        // there as well sent every setup extrinsic twice.
-        await handleTransaction(signed);
-      };
 
-      if (resumeProxy && !deviceApproval?.checkOnly) throw new Error("A saved setup can only be checked.");
-      const pendingStore = deviceApproval ? deviceSetupStore(selectedWallet.address) : null;
-      const proxy = (deviceApproval?.checkOnly ? pendingStore?.read()?.proxy : undefined) ?? resumeProxy ?? getAddressFromMnemonic(mnemonic);
+      if (resumeProxy && !deviceApproval.checkOnly) throw new Error("A saved setup can only be checked.");
+      const pendingStore = deviceSetupStore(selectedWallet.address);
+      const proxy = (deviceApproval.checkOnly ? pendingStore.read()?.proxy : undefined) ?? resumeProxy ?? getAddressFromMnemonic(mnemonic);
       let pair = pairOrUndefined(wallet, proxy);
-      if (deviceApproval) {
-        const saved = pendingStore!;
+      const saved = pendingStore;
+      {
         if (!pair) {
           if (resumeProxy || deviceApproval.checkOnly) throw new VenueError({ kind: "locked", message: "Restore this device's key before checking setup." });
           pair = wallet.addFromMnemonic(mnemonic, name, password).pair;
@@ -147,15 +138,6 @@ export function useAddProxyAccount({
           }
           saved.clear();
         });
-      } else {
-        const add = await venue.calls.addProxy(proxy);
-        if (await venue.registered(selectedWallet.address)) await send(add);
-        else {
-          const register = await venue.calls.register();
-          const both = await venue.calls.batch([register, add]);
-          for (const call of both ? [both] : [register, add]) await send(call);
-        }
-        pair = wallet.addFromMnemonic(mnemonic, name, password).pair;
       }
       if (importType === "GDrive" && enabledFeatures.googleDriveStore) {
         const jsonAccount = pair.toJson(password);
@@ -163,7 +145,6 @@ export function useAddProxyAccount({
         await onRefetchGoogleDriveAccounts();
       }
 
-      onSetTempMnemonic(mnemonic);
       // The new key trades for the account that added it.
       await onUserSelectTradingAddress({ tradeAddress: pair.address, isNew: true });
     },

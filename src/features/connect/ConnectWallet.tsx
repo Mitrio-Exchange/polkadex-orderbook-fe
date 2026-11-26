@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
@@ -9,8 +9,15 @@ import { estimateDeviceSetup, refreshDeviceSetupFacts, useDeviceSetup } from "@o
 import type { DeviceApproval, DeviceSetupFacts } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
 import { CONNECT_WALLET as C } from "@/copy/connectWallet";
-import { afterConnectPath } from "@/lib/connect/afterConnect";
+import { afterConnectPath, originMarket } from "@/lib/connect/afterConnect";
+import { setupEntry } from "@/lib/connect/setupEntry";
+import { sameAddress } from "@/lib/account/sameAddress";
+import { getCurrentMarket } from "@orderbook/core/helpers/getCurrentMarket";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
+import { TERMS } from "@/copy/terms";
 import { DeviceSetup } from "./DeviceSetup";
+import { SaveBackup } from "./SaveBackup";
+import { ImportKey } from "./ImportKey";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -20,14 +27,13 @@ import {
   RiShieldKeyholeLine,
   RiArrowLeftLine,
   RiCheckLine,
-  RiFileCopyLine,
 } from "@remixicon/react";
 import { toast } from "sonner";
 
 import { Modal, Button, Spinner, cn } from "@/ui";
-import { trunc, copy } from "@/lib/format";
+import { trunc } from "@/lib/format";
 
-type Step = "extensions" | "accounts" | "trading" | "setup" | "done" | "advanced";
+type Step = "extensions" | "accounts" | "deciding" | "trading" | "setup" | "done" | "advanced";
 
 /**
  * Redesigned, one-account onboarding. Wired to the real connectWalletProvider:
@@ -49,8 +55,8 @@ export function ConnectWallet() {
   );
 }
 
-function SetupStep({ main, proxy, onBack, onConfirm }: {
-  main: string; proxy: string; onBack: () => void;
+function SetupStep({ main, proxy, from, onBack, onConfirm }: {
+  main: string; proxy: string; from: string; onBack: () => void;
   onConfirm: (approval: DeviceApproval, resumeProxy?: string) => Promise<void>;
 }) {
   const setup = useDeviceSetup(main);
@@ -65,7 +71,10 @@ function SetupStep({ main, proxy, onBack, onConfirm }: {
   if (pending && !markets.some((m) => m.id.replace("-", "_") === pending.approval.scope.markets[0])) {
     return <div><p role="alert">{T.pendingPair}</p><Button variant="secondary" onClick={onBack}>{T.back}</Button></div>;
   }
-  return <DeviceSetup markets={markets} facts={freshFacts ?? facts} native={venueNative}
+  // Decision D7: the device trades every market priced in the coin of the market the user came
+  // from. A market not in the list leaves the coin unknown, and the review says so.
+  const quote = getCurrentMarket(markets, from)?.quoteAsset?.id ?? null;
+  return <DeviceSetup markets={markets} facts={freshFacts ?? facts} native={venueNative} quote={quote}
     sponsorEnabled={venueConfig.ok && venueConfig.config.sponsoredRegistration === true}
     resume={pending?.approval} onBack={onBack}
     onEstimate={async (approval) => {
@@ -83,7 +92,13 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const location = useLocation();
   const [step, setStep] = useState<Step>("extensions");
   const [mnemonic, setMnemonic] = useState("");
-  const [seedInput, setSeedInput] = useState("");
+  // The new key's address, kept for the backup offer once the phrase is gone (review 3.2 S3).
+  const [newKey, setNewKey] = useState("");
+  const [cameFrom, setCameFrom] = useState<Step>("trading");
+  // The wallet account just chosen; the provider selects it on a later render.
+  const [chosen, setChosen] = useState("");
+  // Adding a key from its words waits for a chosen wallet, so its limits can be read (review of sprint 4).
+  const [importNext, setImportNext] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const { extensionsStatus } = useExtensions() as { extensionsStatus: Record<string, string> };
@@ -101,7 +116,9 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     proxiesAccounts,
     onSelectTradingAccount,
     onImportFromMnemonic,
-  } = useConnectWalletProvider();
+    onExportTradeAccount,
+    proxiesSuccess,
+  } = useConnectWalletProvider() as ReturnType<typeof useConnectWalletProvider> & { proxiesSuccess?: boolean };
 
   /*
     The list is filtered for USABILITY, not just presence.
@@ -160,37 +177,42 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   };
 
   // Creating the candidate is local. Only the review's confirm button can ask the wallet.
-  function createTradingAccount() {
-    if (!selectedWallet) {
-      toast.error("Choose a funding account first");
-      setStep("accounts");
-      return;
-    }
-
+  // Called straight after choosing the account too, before the provider's selectedWallet has
+  // caught up, so it does not read it: the setup step waits for it instead.
+  function createTradingAccount(from: Step) {
     setMnemonic(mnemonicGenerate());
+    setCameFrom(from);
     setStep("setup");
   }
 
-  async function importSeed() {
-    if (seedInput.trim().split(/\s+/).length < 12) {
-      toast.error("Enter a valid 12/24-word recovery phrase");
-      return;
-    }
-    setBusy(true);
-    try {
-      await onImportFromMnemonic?.({
-        mnemonic: seedInput.trim(),
-        name: "Imported account",
-        password: "",
-      });
-      toast.success("Trading account imported");
-      finish();
-    } catch (e: any) {
-      toast.error("Import failed", { description: e?.message });
-    } finally {
-      setBusy(false);
-    }
+  // Stored only after its limits were shown, or their absence accepted (ImportKey, review 3.2 S6).
+  async function importKey(phrase: string) {
+    await onImportFromMnemonic?.({ mnemonic: phrase, name: S.importName, password: "" });
+    toast.success(S.added);
+    finish();
   }
+
+  /*
+    Never straight into creation: creating costs a fee or a sponsor's money, and
+    firing it from a tap on an account in a list gives the user no moment to
+    decline. It used to do exactly that. A first visit goes to the one review
+    screen, which asks nothing until its button; the key chooser is kept for
+    when there is a key to choose (story A3).
+  */
+  useEffect(() => {
+    if (step !== "deciding") return;
+    const entry = setupEntry({
+      chosen,
+      selected: selectedWallet?.address,
+      known: proxiesSuccess === true,
+      registered: proxiesAccounts,
+      localPairs: localTradingAccounts as never,
+    });
+    if (entry === "wait") return;
+    if (importNext) setStep("advanced");
+    else if (entry === "review") createTradingAccount("accounts");
+    else setStep("trading");
+  }, [step, chosen, importNext, selectedWallet?.address, proxiesSuccess, proxiesAccounts, localTradingAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- render ---------- */
   if (step === "extensions")
@@ -230,12 +252,12 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             {ext.usable && <span className="text-muted">›</span>}
           </button>
         ))}
-        <button
+        {importNext ? <p className="text-xs text-muted mt-1">{S.importAfterWallet}</p> : <button
           className="text-xs text-accent-2 font-semibold mt-1"
-          onClick={() => setStep("advanced")}
+          onClick={() => setImportNext(true)}
         >
-          Advanced: import / recovery options
-        </button>
+          {S.advanced}
+        </button>}
       </div>
     );
 
@@ -256,11 +278,11 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
               setBusy(true);
               try {
                 await onSelectWallet?.(a);
-                // Always the trading step, never straight into creation.
-                // Creating is an on-chain extrinsic that costs a fee, and
-                // firing it from a tap on an account in a list gives the user
-                // no moment to decline. It used to do exactly that.
-                setStep("trading");
+                // Decided in an effect once the provider has selected this
+                // account: its key list is filtered by the selected wallet, so
+                // this render's list is the previous wallet's (review of sprint 4).
+                setChosen(a.address);
+                setStep("deciding");
               } finally {
                 setBusy(false);
               }
@@ -277,6 +299,8 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         ))}
       </div>
     );
+
+  if (step === "deciding") return <div role="status"><Spinner />{T.loading}</div>;
 
   if (step === "trading") {
     /*
@@ -301,10 +325,8 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
     return (
       <div className="flex flex-col gap-3">
-        <BackBtn onClick={() => setStep("accounts")} label="Trading account" />
-        <p className="text-sm text-muted -mt-1">
-          Select a trading account or create a new one.
-        </p>
+        <BackBtn onClick={() => setStep("accounts")} label={TERMS.thisDevice} />
+        <p className="text-sm text-muted -mt-1">{S.chooseIntro}</p>
         {entries.map((e) => {
           const pair = byAddress.get(e.address);
           const usable = e.state === "usable";
@@ -340,75 +362,54 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             Import a recovery phrase to use an account from another browser
           </button>
         )}
-        <Button full onClick={createTradingAccount} disabled={busy}>
+        <Button full onClick={() => createTradingAccount("trading")} disabled={busy}>
           {T.start}
         </Button>
       </div>
     );
   }
 
+  if (step === "setup" && !selectedWallet) return <div role="status"><Spinner />{T.loading}</div>;
   if (step === "setup" && selectedWallet)
     return <SetupStep main={selectedWallet.address} proxy={getAddressFromMnemonic(mnemonic)}
-      onBack={() => setStep("trading")} onConfirm={async (approval, resumeProxy) => {
+      from={originMarket(location.pathname, defaultConfig.landingPageMarket)}
+      onBack={() => setStep(cameFrom)} onConfirm={async (approval, resumeProxy) => {
         await onRegisterTradeAccount({ mnemonic: resumeProxy ? "" : mnemonic, name: "Trading account",
           password: "", selectedWallet, deviceApproval: approval, resumeProxy });
-        if (resumeProxy) setMnemonic("");
+        // The phrase is never shown and not kept once the key is stored (review 3.2 S3).
+        setNewKey(resumeProxy ?? getAddressFromMnemonic(mnemonic));
+        setMnemonic("");
         setStep("done");
       }} />;
 
-  if (step === "done")
+  if (step === "done") {
+    const key = (localTradingAccounts || []).find((p: any) => sameAddress(p?.address, newKey));
     return (
       <div className="flex flex-col items-center text-center py-4 gap-3">
         <div className="grid place-items-center w-14 h-14 rounded-full bg-up text-white text-2xl">
           <RiCheckLine />
         </div>
         <div className="font-bold text-lg">{T.done}</div>
-        {mnemonic && (
-          <div className="w-full text-left">
-            <p className="text-xs text-muted mb-1.5">
-              Back up this recovery phrase. It restores your trading account on another
-              device.
-            </p>
-            <div className="flex items-start gap-2 bg-surface-2 border border-border rounded-xl p-3">
-              <span className="mono text-xs flex-1">{mnemonic}</span>
-              <button
-                onClick={async () => (await copy(mnemonic)) && toast.success("Copied")}
-                className="text-muted hover:text-text"
-              >
-                <RiFileCopyLine className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
+        <p className="text-sm text-muted">{S.lost}</p>
+        <p className="text-sm text-muted">{S.fundsStay}</p>
+        <SaveBackup account={key} onExport={onExportTradeAccount as never} />
         <div className="flex gap-2 w-full mt-1">
           <Button full variant="secondary" onClick={onClose}>
-            Deposit later
+            {S.later}
           </Button>
           <Button full onClick={finish}>
-            {C.startTrading}
+            {S.startTrading}
           </Button>
         </div>
       </div>
     );
+  }
 
   /* advanced */
   return (
     <div className="flex flex-col gap-3">
-      <BackBtn onClick={() => setStep("extensions")} label="Advanced" />
-      <p className="text-sm text-muted -mt-1">
-        Restore an existing trading account from its recovery phrase.
-      </p>
-      <textarea
-        value={seedInput}
-        onChange={(e) => setSeedInput(e.target.value)}
-        rows={3}
-        placeholder="Enter 12 or 24-word recovery phrase"
-        className="w-full bg-surface-2 border border-border rounded-xl p-3 text-sm outline-none focus:border-accent mono"
-      />
-      <Button full onClick={importSeed} disabled={busy}>
-        {busy ? "Importing…" : "Import account"}
-      </Button>
-      <p className="text-xs text-muted text-center">{C.backupFile}</p>
+      <BackBtn onClick={() => { setImportNext(false); setStep("accounts"); }} label={S.advanced} />
+      <ImportKey main={selectedWallet?.address ?? ""} onImport={importKey} />
     </div>
   );
 }
