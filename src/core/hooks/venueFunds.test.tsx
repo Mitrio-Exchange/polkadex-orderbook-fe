@@ -295,41 +295,35 @@ describe("trading accounts on the settlement pallet", () => {
     expect(deviceState.clear).toHaveBeenCalledOnce();
   });
 
-  it("registers an unregistered account first, then adds the key, keeps it and selects it", async () => {
+  /*
+    Review of sprint 4 (high): without a reviewed approval the hook still called
+    addProxy(proxy) with NO scope, an unlimited key. No path may register one.
+    The three tests that exercised that path (register then add, batchAll, add
+    only) were deleted with it; deviceRegistration.test.ts covers both shapes for
+    the reviewed path.
+  */
+  it("refuses to set up a key without reviewed limits, and sends or keeps nothing", async () => {
     const { result } = renderHook(() => useAddProxyAccount(hooks()), { wrapper });
-    await act(() => result.current.mutateAsync({ mnemonic: MNEMONIC, name: "Trading account", password: "", selectedWallet: funding as never }));
-    // No batch call on this runtime: two signatures.
-    expect(venue.calls.batch).toHaveBeenCalledOnce();
-    expect(sent).toEqual(["register", "addProxy:5NewKey"]);
-    expect(signedBy).toEqual(["5Main", "5Main"]);
-    expect(wallet.addFromMnemonic).toHaveBeenCalledWith(MNEMONIC, "Trading account", "");
-    expect(profile.onUserSelectTradingAddress).toHaveBeenCalledWith({ tradeAddress: "5NewKey", isNew: true });
-    expect(stale(QUERY_KEYS.proxyAccounts(["5Main"]))).toBe(true);
-  });
-
-  it("registers and adds the key in one signature where the runtime has utility.batchAll", async () => {
-    venue.calls.batch.mockImplementationOnce(async (calls) => extrinsic(`batch:${calls.map((c) => c.name).join("+")}`));
-    const { result } = renderHook(() => useAddProxyAccount(hooks()), { wrapper });
-    await act(() => result.current.mutateAsync({ mnemonic: MNEMONIC, name: "Trading account", password: "", selectedWallet: funding as never }));
-    expect(sent).toEqual(["batch:register+addProxy:5NewKey"]);
-    expect(signedBy).toEqual(["5Main"]);
-    expect(profile.onUserSelectTradingAddress).toHaveBeenCalledWith({ tradeAddress: "5NewKey", isNew: true });
-  });
-
-  it("only adds the key for an account already registered, and keeps no key the chain refused", async () => {
-    registered = true;
-    const { result } = renderHook(() => useAddProxyAccount(hooks()), { wrapper });
-    await act(() => result.current.mutateAsync({ mnemonic: MNEMONIC, name: "n", selectedWallet: funding as never }));
-    expect(sent.map((s) => s.split(":")[0])).toEqual(["addProxy"]);
-
-    venue.calls.addProxy.mockRejectedValueOnce(new Error("venueSettlement.ProxyAlreadyUsed"));
-    wallet.addFromMnemonic.mockClear();
     await act(async () => {
-      await expect(result.current.mutateAsync({ mnemonic: MNEMONIC, name: "n", selectedWallet: funding as never })).rejects.toThrow(
-        /ProxyAlreadyUsed/
-      );
+      await expect(result.current.mutateAsync({ mnemonic: MNEMONIC, name: "n", password: "", selectedWallet: funding as never }))
+        .rejects.toThrow();
     });
+    expect(sent).toEqual([]);
+    expect(venue.calls.addProxy).not.toHaveBeenCalled();
     expect(wallet.addFromMnemonic).not.toHaveBeenCalled();
+    expect(profile.onUserSelectTradingAddress).not.toHaveBeenCalled();
+  });
+
+  it("never hands the recovery phrase to the provider after a reviewed setup", async () => {
+    // Review of sprint 4 (medium): the phrase was put in the provider's tempMnemonic, read by nothing.
+    const scope = { markets: ["native_local:7"], max_order_notional: "100", daily_notional: "500", expires_at: 9000 };
+    const callbacks = hooks();
+    const { result } = renderHook(() => useAddProxyAccount(callbacks), { wrapper });
+    await act(() => result.current.mutateAsync({ mnemonic: MNEMONIC, name: "device", selectedWallet: funding as never,
+      deviceApproval: { mode: "sponsored", scope } }));
+    // Positive twin: setup did finish and selected the key.
+    expect(profile.onUserSelectTradingAddress).toHaveBeenCalledWith({ tradeAddress: "5NewKey", isNew: true });
+    expect(callbacks.onSetTempMnemonic).not.toHaveBeenCalled();
   });
 
   it("uses confirmed removal to end trading without deleting the local key or logging out the wallet", async () => {

@@ -2,7 +2,7 @@
 // lib/words.ts, and the pages for words no deck holds).
 import { expect, type Page } from "@playwright/test";
 
-import { DEVICE_SETUP, TERMS, TRANSFER_PROGRESS, anyOf } from "./words";
+import { DEVICE_SETUP, SETUP_REVIEW, TERMS, TRANSFER_PROGRESS, anyOf } from "./words";
 
 export const LANDING = "/trading/UnitVQ";
 const exact = (name: string) => ({ name, exact: true });
@@ -10,21 +10,29 @@ const exact = (name: string) => ({ name, exact: true });
 // The header's connect button. connect() clicks it, so a check that it is gone looks for a button that exists.
 export const connectButton = (page: Page) => page.getByRole("button", exact(TERMS.connectWallet));
 
-// Connect wallet, the test wallet, then the funding account by its name in the wallet.
+// Connect wallet, the test wallet, then the funding account by its name in the wallet. What opens
+// next depends on the account (sprint 4): the key chooser when a key for it is known here or
+// elsewhere, else the one setup screen.
 export const connect = async (page: Page, account: string) => {
   await connectButton(page).first().click();
   await page.getByRole("button", { name: /Polkadot\.js/ }).click();
   await page.getByRole("button", { name: new RegExp(account) }).click();
-  await expect(page.getByText("Select a trading account or create a new one.")).toBeVisible({ timeout: 30_000 });
+  const chooser = page.getByText(SETUP_REVIEW.chooseIntro);
+  const setup = page.getByRole("heading", exact(SETUP_REVIEW.title));
+  await expect(chooser.or(setup).first()).toBeVisible({ timeout: 30_000 });
 };
 
-// The device setup: limits as offered, who pays, then the wallet's signatures; done when it says so.
+// The device setup: the chooser's start button if the chooser is open, else the one setup screen
+// is already there. Who pays is chosen under Change limits, then the review again and its one
+// button, Confirm in wallet; done when it says so.
 export const setUpDevice = async (page: Page, payer: "direct" | "sponsored") => {
-  await page.getByRole("button", exact(DEVICE_SETUP.start)).click();
-  await expect(page.getByRole("heading", exact(DEVICE_SETUP.title))).toBeVisible({ timeout: 30_000 });
+  const start = page.getByRole("button", exact(DEVICE_SETUP.start));
+  if (await start.isVisible()) await start.click();
+  await expect(page.getByRole("heading", exact(SETUP_REVIEW.title))).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", exact(SETUP_REVIEW.changeLimits)).click({ timeout: 60_000 });
   await page.getByLabel(payer === "direct" ? DEVICE_SETUP.direct : DEVICE_SETUP.sponsored).check();
   await page.getByRole("button", exact(DEVICE_SETUP.review)).click();
-  await page.getByRole("button", exact(DEVICE_SETUP.confirm)).click({ timeout: 60_000 });
+  await page.getByRole("button", exact(SETUP_REVIEW.confirm)).click({ timeout: 60_000 });
 };
 
 // The trading step's one usable key for this funding account: a bordered entry, not the step's

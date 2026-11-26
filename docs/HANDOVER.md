@@ -26,8 +26,9 @@ If you use an AI coding assistant, give it `AI-ASSISTANT-PROMPT.md`.
 5. The trading key on each device is a limited proxy key. It can trade but can
    never move funds out; withdrawals are signed by the user's wallet. Decision
    D7 sets the target limits (USDT markets, 1,000 USDT a trade, 5,000 USDT a
-   rolling window, 90 windows). Today's code grants one market only, and
-   renewal and raising a limit are not built yet.
+   rolling window, 90 windows). Since sprint 4 setup grants every market with
+   the same quote coin (capped at 32 until Q7); renewal and raising a limit are
+   not built yet.
 
 ## 2. The three objectives (from the CEO, 2026-10-29)
 
@@ -77,15 +78,16 @@ succeeds, the IPFS build verifies.
 The review lists every defect with file and line. The ones to know about before
 you touch anything:
 
-- **Device scope covers one market** (`src/lib/account/deviceScope.ts:30`), so
-  a user set up on PDEX/USDT is refused on BTC/USDT. Decision D7 says all USDT
-  markets. Sprint 4 lists every market with the same quote coin; the venue team
-  should confirm the longest list `ProxyScope.markets` accepts (Q7). Careful:
-  an **empty** list means every market with no quote restriction, so an empty
-  list must never be sent by mistake (for example before the market list loads).
-- **Device keys are stored with an empty password**, while the unlock prompt
-  says the key is encrypted. D7's limits are the real protection; the copy must
-  say so or the key must get real protection. Decision pending (section 8).
+- **Device scope** lists every market with the same quote coin since sprint 4
+  (`src/lib/account/deviceScope.ts`); the venue team should confirm the longest
+  list `ProxyScope.markets` accepts (Q7; the app caps it at 32). Careful: an
+  **empty** list means every market with no quote restriction, so
+  `buildDeviceScope` throws on it and the review blocks its button while the
+  market list is not loaded.
+- **Device keys are stored with an empty password.** D7's limits are the real
+  protection, and since sprint 4 `ARCHITECTURE.md` section 8 says so and no
+  copy claims otherwise. A passphrase or a non-extractable key waits on K1
+  (section 8).
 - **No Content-Security-Policy** anywhere. Sprint 13.
 - **Dormant Google Drive key backup** still wired into the connect provider.
   It contradicts the decentralisation rule. Sprint 13 deletes it.

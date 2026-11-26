@@ -107,9 +107,7 @@ type ConnectWalletState = {
   // TODO: all the below must be moved into local state of ConnectWalletInteraction
   onExportTradeAccount: (value: ExportTradeAccountProps) => void;
   onSetTempTrading: (value: KeyringPair) => void;
-  onResetTempMnemonic: () => void;
   onResetTempTrading: () => void;
-  tempMnemonic?: string;
   tempTrading?: KeyringPair;
   proxiesAccounts?: string[];
   proxiesStatus: GenericStatus;
@@ -172,7 +170,6 @@ export const ConnectWalletProvider = ({
   );
 
   const [gDriveReady, setGDriveReady] = useState(false);
-  const [tempMnemonic, setTempMnemonic] = useState<string>("");
   const [tempTrading, setTempTrading] = useState<KeyringPair>();
   const {
     selectedAddresses,
@@ -189,7 +186,6 @@ export const ConnectWalletProvider = ({
   const { extensionAccounts } = useExtensionAccounts();
   // TODO: rename to useBrowserAccounts
   const { wallet, isReady, localAddresses } = useUserAccounts();
-  const onSetTempMnemonic = (value: string) => setTempMnemonic(value);
 
   const {
     onChainBalances,
@@ -282,10 +278,6 @@ export const ConnectWalletProvider = ({
     onUserResetMainAddress();
   };
 
-  const onResetTempMnemonic = () => {
-    setTempMnemonic("");
-  };
-
   const onResetTempTrading = () => {
     setTempTrading(undefined);
   };
@@ -359,7 +351,6 @@ export const ConnectWalletProvider = ({
   } = useAddProxyAccount({
     onError: (e: Error) => onHandleError(e.message),
     onSuccess: (msg) => msg && onHandleAlert(msg),
-    onSetTempMnemonic,
     onRefetchGoogleDriveAccounts,
     onAddAccountFromJson,
   });
@@ -475,7 +466,6 @@ export const ConnectWalletProvider = ({
         onSetTempTrading,
         onResetExtension,
         onResetWallet,
-        onResetTempMnemonic,
         onResetTempTrading,
         onLogout,
 
@@ -487,7 +477,6 @@ export const ConnectWalletProvider = ({
         removingError,
         removingStatus,
 
-        tempMnemonic,
         tempTrading,
 
         // Legacy wallet summary remains numeric; transfers use the exact chain text.
@@ -558,7 +547,6 @@ export const Context = createContext<ConnectWalletState>({
   onRemoveTradingAccountFromChain: async () => { throw new Error(DEVICE_REMOVAL.wrongWallet); },
   onExportTradeAccount: () => {},
   onSetTempTrading: () => {},
-  onResetTempMnemonic: () => {},
   onResetTempTrading: () => {},
   proxiesAccounts: [],
   proxiesStatus: "idle",

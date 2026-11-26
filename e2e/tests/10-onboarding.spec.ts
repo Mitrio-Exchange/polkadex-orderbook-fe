@@ -7,7 +7,7 @@ import { close, hasStorage, open, said, saveStorage } from "../lib/app";
 import { chain, pairOf, registered } from "../lib/chain";
 import { ACCOUNTS, ENV, type Role } from "../lib/env";
 import { LANDING, NO_KEY, advanced, connect, connectButton, setUpDevice } from "../lib/ui";
-import { CONNECT_WALLET, DEVICE_SETUP } from "../lib/words";
+import { DEVICE_SETUP, SETUP_REVIEW } from "../lib/words";
 
 const ROLES: Role[] = ["direct", "sponsored", "scripted", "spare"];
 const proxies = async (uri: string) => {
@@ -59,7 +59,7 @@ for (const [role, payer, label] of [["direct", "direct", "fe1"], ["sponsored", "
       const kinds = app.wallet.signed.map((s) => s.kind);
       info.annotations.push({ type: "wallet", description: `${kinds.join(",")}, expected ${want.join(",")}` });
       expect(kinds).toEqual(want);
-      await app.page.getByRole("button", { name: CONNECT_WALLET.startTrading }).click();
+      await app.page.getByRole("button", { name: SETUP_REVIEW.startTrading }).click();
       await saveStorage(app, label);
     } finally { await close(app, info); }
   });

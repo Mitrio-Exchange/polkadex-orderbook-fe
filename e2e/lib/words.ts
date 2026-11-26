@@ -7,6 +7,7 @@ export { DEVICE_SETUP } from "../../src/copy/deviceSetup";
 export { DEVICE_TRADE } from "../../src/copy/deviceTrade";
 export { MOVE_FUNDS } from "../../src/copy/moveFunds";
 export { ORDER_OPTIONS } from "../../src/copy/orderOptions";
+export { SETUP_REVIEW } from "../../src/copy/setupReview";
 export { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
 export { TERMS } from "../../src/copy/terms";
 export { TRANSFER_PROGRESS } from "../../src/copy/transferProgress";

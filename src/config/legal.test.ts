@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { createHash } from "node:crypto";
 
 import { BRAND, CHAIN } from "@/config/brand";
 import { ALWAYS_REACHABLE } from "@/lib/maintenance";
@@ -31,6 +32,20 @@ describe("the interim status is stated, not implied", () => {
     expect(INTERIM_NOTICE).toMatch(/interim/i);
     // It must say what it is NOT, since that is the whole point.
     expect(INTERIM_NOTICE).toMatch(/not a final legal agreement/i);
+  });
+
+  /*
+    Review of sprint 4: the privacy text changed and its date did not. The date
+    is pinned to a fingerprint of both documents, so a wording change fails here
+    until LEGAL_UPDATED and this pair are updated together.
+  */
+  it("changes its date whenever its words change", () => {
+    const WORDS_AS_OF = {
+      updated: "2026-11-25",
+      sha256: "665fa43e2d123f05d59a8aa9a3b9cbd8309d2485965cbbde268b3776c4ad9ded",
+    };
+    expect(createHash("sha256").update(JSON.stringify(LEGAL_DOCS)).digest("hex")).toBe(WORDS_AS_OF.sha256);
+    expect(LEGAL_UPDATED).toBe(WORDS_AS_OF.updated);
   });
 
   it("carries a date, so a reader can tell which version they have", () => {
@@ -124,6 +139,17 @@ describe("the terms say the things that are specific to this product", () => {
 describe("the privacy claims match what the code actually does", () => {
   const text = JSON.stringify(PRIVACY).toLowerCase();
 
+  it("does not call the trading key encrypted: it is kept with no password (decision K1's default)", () => {
+    /*
+      Sprint 4 (story D1). Setup and import store the device key with an empty
+      password (review 2026-11-18, 3.2 S1), so "your encrypted trading key" was
+      a promise the code does not keep. docs/ARCHITECTURE.md section 7.
+    */
+    expect(text).not.toMatch(/encrypted trading key/);
+    // Positive twin: the page still says where the key is and that it has no password.
+    expect(text).toMatch(/your trading key, kept with no password/);
+  });
+
   it("says replays are fully masked, and they are", () => {
     /*
       THE TEST THAT MATTERS MOST HERE. This page tells users that session
@@ -152,7 +178,9 @@ describe("the privacy claims match what the code actually does", () => {
 
   it("says browser storage holds the key and that it is not transmitted", () => {
     expect(text).toMatch(/browser/);
-    expect(text).toMatch(/encrypted trading key/);
+    // It pinned "encrypted trading key", a claim the empty-password key did not keep. Sprint 4
+    // pins the true wording in the test above instead.
+    expect(text).toMatch(/your trading key/);
     // Negation then the verb, tolerant of "none of it is", "not" and "never",
     // because the sentence should be rewritable without failing this - but not
     // rewritable into dropping the claim.

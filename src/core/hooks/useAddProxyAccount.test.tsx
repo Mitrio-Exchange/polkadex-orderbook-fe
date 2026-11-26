@@ -6,6 +6,7 @@ import { TypeRegistry } from "@polkadot/types/create";
 import { hexToU8a, u8aToHex } from "@polkadot/util";
 import { DeviceSetup } from "@/features/connect/DeviceSetup";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { createDeviceRegistration } from "../utils/orderbookService/venue/deviceRegistration";
 import { pendingDeviceStore, type PendingDevice } from "@/lib/account/pendingDevice";
 import { encodeRegistration, type ScopeInput } from "@/venue/codec";
@@ -28,21 +29,21 @@ import { useAddProxyAccount } from "./useAddProxyAccount";
 
 const registry = new TypeRegistry();
 const txHash = `0x${"ab".repeat(32)}`;
-const markets = [{ id: "native-local:7", name: "PDEX/USDT", baseAsset: { decimal: 12, ticker: "PDEX" }, quoteAsset: { decimal: 6, ticker: "USDT" } }];
+const markets = [{ id: "native-local:7", name: "PDEX/USDT", baseAsset: { decimal: 12, ticker: "PDEX" }, quoteAsset: { id: "local:7", decimal: 6, ticker: "USDT" } }];
 const facts = { block: 1000, dailyWindow: 7200, blockTimeMs: 12000, registered: true, sponsorEligible: false, deposit: "5" };
 const store = () => pendingDeviceStore(h.hash, 1, h.main);
 function Harness({ resume }: { resume?: PendingDevice | null }) {
-  const hook = useAddProxyAccount({ onSetTempMnemonic: vi.fn(), onRefetchGoogleDriveAccounts: vi.fn() as never, onAddAccountFromJson: vi.fn() });
-  return <DeviceSetup markets={markets as never} facts={facts} sponsorEnabled={false}
+  const hook = useAddProxyAccount({ onRefetchGoogleDriveAccounts: vi.fn() as never, onAddAccountFromJson: vi.fn() });
+  return <DeviceSetup markets={markets as never} facts={facts} sponsorEnabled={false} quote="local:7"
     native={{ symbol: "PDEX", decimals: 12 }} onBack={vi.fn()} resume={resume?.approval}
     onEstimate={async () => "1000"} onConfirm={approval => hook.mutateAsync({ mnemonic: "test", name: "device",
       selectedWallet: { address: h.main, signer: {} } as never, deviceApproval: approval,
       resumeProxy: approval.checkOnly ? resume?.proxy : undefined })} />;
 }
 const open = (resume?: PendingDevice | null) => render(<QueryClientProvider client={new QueryClient()}><Harness resume={resume} /></QueryClientProvider>);
+// Sprint 4: setup opens on the one review screen, built from D7's defaults.
 const reviewAndConfirm = async () => {
-  await userEvent.click(screen.getByRole("button", { name: T.review }));
-  await userEvent.click(screen.getByRole("button", { name: T.confirm }));
+  await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
 };
 beforeEach(() => {
   localStorage.clear(); vi.clearAllMocks();
@@ -96,7 +97,7 @@ describe("direct setup failure recovery", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(message);
       expect(f.send).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("button", { name: T.review })).toBeEnabled();
-      expect(screen.queryByRole("button", { name: T.confirm })).toBeNull();
+      expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
       expect(screen.getByLabelText(/Most per trade/)).toHaveValue("1000");
       expect(store().read()?.transaction?.hash).toBe(txHash);
       expect(h.selected).not.toHaveBeenCalled(); expect(h.notification).not.toHaveBeenCalled();
@@ -114,7 +115,7 @@ describe("direct setup failure recovery", () => {
     // The same hook checks the old failed receipt again before allowing a new submission.
     await userEvent.click(screen.getByRole("button", { name: T.review }));
     f.setSuccess();
-    await userEvent.click(screen.getByRole("button", { name: T.confirm }));
+    await userEvent.click(screen.getByRole("button", { name: S.confirm }));
     await waitFor(() => expect(h.selected).toHaveBeenCalledTimes(1));
     expect(f.send).toHaveBeenCalledTimes(2); expect(store().read()).toBeNull();
     // Each signed setup extrinsic went to the chain once, from here; none was queued to be sent again.
@@ -124,7 +125,7 @@ describe("direct setup failure recovery", () => {
   it("recovers a lost send response only when a finalized receipt proves failure", async () => {
     const f = fixture(); f.loseResponse(); open(); await reviewAndConfirm();
     expect(await screen.findByRole("alert")).toHaveTextContent(T.pending);
-    expect(screen.queryByRole("button", { name: T.edit })).toBeNull();
+    expect(screen.queryByRole("button", { name: S.changeLimits })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: T.check }));
     expect(await screen.findByRole("button", { name: T.review })).toBeEnabled();
     expect(screen.getByRole("alert")).toHaveTextContent(T.errors.too_many_keys);
