@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
+import { DAY_FIGURES } from "@/copy/dayFigures";
 import { ORDER_STATUS } from "@/copy/orderStatus";
 import { TRADE } from "@/lib/routes/wallet";
 
@@ -158,5 +159,37 @@ describe("the market switcher", () => {
     const select = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
     expect(within(select).getAllByRole("option")).toHaveLength(1);
     expect(screen.getByText(MARKET_SWITCH.failed)).toBeInTheDocument();
+  });
+});
+
+describe("the market bar's 24-hour figures (issue #52)", () => {
+  const renderBar = () =>
+    render(
+      <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+        <Routes>
+          <Route path="/trading/:id" element={<Trade />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  it("says once that there are none yet, instead of a hyphen for each, when no market has any", () => {
+    data.markets = [{ ...MARKET, last: 0.5, volume: null, price_change_percent_num: Number.NaN }, OTHER];
+    renderBar();
+    expect(screen.getByText(DAY_FIGURES.notYet)).toBeInTheDocument();
+    expect(screen.queryByText("24h Volume")).toBeNull();
+    expect(screen.queryByText("24h")).toBeNull();
+    // The last price is still a real figure and still shown.
+    expect(screen.getByText("Last").nextSibling).toHaveTextContent("0.5");
+  });
+
+  it("shows the change and the volume when the venue sends them", () => {
+    data.markets = [{ ...MARKET, last: 0.5, volume: 1234, price_change_percent_num: 1.5 }, OTHER];
+    renderBar();
+    expect(screen.getByText("24h Volume")).toBeInTheDocument();
+    expect(screen.getByText("1,234")).toBeInTheDocument();
+    expect(screen.getByText("24h")).toBeInTheDocument();
+    // The Simple view under the bar shows the same change next to its price.
+    expect(screen.getAllByText("+1.50%").length).toBeGreaterThan(0);
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
   });
 });

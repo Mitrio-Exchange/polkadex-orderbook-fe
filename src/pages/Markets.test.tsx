@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { DAY_FIGURES } from "@/copy/dayFigures";
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
+
+import { Markets } from "./Markets";
+
+/*
+ * The markets list's 24-hour columns (issue #52). The venue's ticker carries no
+ * 24-hour figures yet, so the 24h and Volume columns held a hyphen on every row:
+ * a table of blanks that reads as broken. When no market has either figure, the
+ * list drops both columns and says once why.
+ */
+const data = vi.hoisted(() => ({ list: [] as unknown[] }));
+const market = (id: string, name: string, extra: object) => ({
+  id, name, baseAsset: { id, ticker: name.split("/")[0] }, quoteAsset: { id: "q", ticker: "VQ" }, last: 0.5, ...extra,
+});
+
+vi.mock("@orderbook/core/hooks", () => ({ useMarkets: () => ({ list: data.list, loading: false, isError: false }) }));
+vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ onUserFavoriteMarketPush: vi.fn() }) }));
+vi.mock("@/lib/onboarding/useTourFacts", () => ({
+  useTourFacts: () => ({ isConnected: true, hasTradingAccount: true, hasBalance: true, hasTraded: true }),
+}));
+vi.mock("@/lib/onboarding/connectCta", () => ({ bodyConnectCta: () => "none" }));
+vi.mock("@/components/onboarding/TourCard", () => ({ TourCard: () => null }));
+vi.mock("@/components/onboarding/ConnectPrompt", () => ({ ConnectPrompt: () => null }));
+
+const open = () => render(<MemoryRouter><Markets /></MemoryRouter>);
+
+beforeEach(() => {
+  data.list = [];
+});
+
+describe("the markets list's 24-hour columns (issue #52)", () => {
+  it("drops the 24h and Volume columns and says once why, when no market has either figure", () => {
+    data.list = [
+      market("a", "Unit/VQ", { volume: null, price_change_percent_num: Number.NaN }),
+      market("b", "Other/VQ", { volume: null, price_change_percent_num: Number.NaN }),
+    ];
+    open();
+    expect(screen.getByText(DAY_FIGURES.notYet)).toBeInTheDocument();
+    expect(screen.queryByText("24h")).toBeNull();
+    expect(screen.queryByText("Volume")).toBeNull();
+    expect(screen.queryAllByText(UNKNOWN_FIGURE)).toHaveLength(0);
+    // The rows and their last prices are still there.
+    expect(screen.getByRole("button", { name: "Unit/VQ" })).toBeInTheDocument();
+    expect(screen.getAllByText("0.5")).toHaveLength(2);
+  });
+
+  it("keeps both columns when the venue sends the figures, and a hyphen only for the market without them", () => {
+    data.list = [
+      market("a", "Unit/VQ", { volume: 1234, price_change_percent_num: 1.5 }),
+      market("b", "Other/VQ", { volume: null, price_change_percent_num: Number.NaN }),
+    ];
+    open();
+    expect(screen.getByText("24h")).toBeInTheDocument();
+    expect(screen.getByText("Volume")).toBeInTheDocument();
+    expect(screen.getByText("+1.50%")).toBeInTheDocument();
+    expect(screen.getByText("1,234")).toBeInTheDocument();
+    expect(screen.getAllByText(UNKNOWN_FIGURE)).toHaveLength(2);
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+  });
+
+  it("keeps the columns while a search shows only a market without the figures, because the venue still sends them", async () => {
+    data.list = [
+      market("a", "Unit/VQ", { volume: 1234, price_change_percent_num: 1.5 }),
+      market("b", "Other/VQ", { volume: null, price_change_percent_num: Number.NaN }),
+    ];
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "Other");
+    expect(screen.queryByRole("button", { name: "Unit/VQ" })).toBeNull();
+    expect(screen.getByText("24h")).toBeInTheDocument();
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+  });
+});

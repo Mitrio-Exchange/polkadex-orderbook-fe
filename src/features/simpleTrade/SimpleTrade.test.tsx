@@ -13,6 +13,7 @@ import type { LocalDeviceProblem } from "@/lib/trade/deviceProblem";
 import { WALLET } from "@/lib/routes/wallet";
 
 import { SimpleTrade } from "./SimpleTrade";
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { useState } from "react";
 import type { SimpleDraft } from "@/lib/trade/draft";
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: "wallet-a", tradeAddress: "key-a" } }) }));
@@ -85,9 +86,9 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvide
 
 const usdt = (free: number) => [{ asset: { id: "local:7" }, free, reserved: 0 }, { asset: { id: "native" }, free: 50, reserved: 0 }];
 
-function Subject() {
+function Subject({ market = MARKET }: { market?: never }) {
   const [draft, setDraft] = useState<SimpleDraft>({ side: "buy", typed: "" });
-  return <SimpleTrade market={MARKET} onAdvanced={vi.fn()} draft={draft} setDraft={setDraft} onBusyChange={state.busy} />;
+  return <SimpleTrade market={market} onAdvanced={vi.fn()} draft={draft} setDraft={setDraft} onBusyChange={state.busy} />;
 }
 const open = () =>
   render(
@@ -347,5 +348,20 @@ describe("buying with the Simple view", () => {
     // 10 x 0.79 = 7.9 USDT, less 0.2% = 7.8842, shown like money and never overstated.
     expect(screen.getByText("about 7.88 USDT")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sell PDEX" })).toBeEnabled();
+  });
+});
+
+describe("the Simple view's 24-hour change (issue #52)", () => {
+  it("shows the change next to the price when it is known", () => {
+    open();
+    expect(screen.getByText("+2.40%")).toBeInTheDocument();
+  });
+
+  it("shows nothing, not a hyphen, next to the price when the change is not known", () => {
+    const unknown = { ...(MARKET as object), price_change_percent_num: Number.NaN } as never;
+    render(<MemoryRouter><Subject market={unknown} /></MemoryRouter>);
+    expect(screen.getByText("0.8")).toBeInTheDocument();
+    expect(screen.queryByText(UNKNOWN_FIGURE)).toBeNull();
+    expect(screen.queryByText(/^[+-]?\d+\.\d\d%$/)).toBeNull();
   });
 });

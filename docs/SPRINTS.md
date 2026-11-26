@@ -714,6 +714,30 @@ test-driven:
 
 ---
 
+## Between sprints: issue #52, 24-hour figures
+
+Branch `fix-52-day-figures`. The venue's ticker carries the bid, the ask and the
+last fill and no 24-hour figures, so on the testnet the trading bar, the markets
+list and the Simple header showed a hyphen for every change and volume.
+`dayFiguresShown` (`src/lib/trading/tickerDisplay.ts`) is true when any market
+has a change or a volume (zero counts). When none does, the bar and the list
+leave the 24-hour cells out and say once "No price change or volume for the
+last day yet." (`src/copy/dayFigures.ts`); the Simple header shows nothing for
+an unknown change. When the gateway serves the figures they return on their own,
+and only a market without them shows the hyphen.
+
+- Red: `tickerDisplay.test.ts` 5 failed (`dayFiguresShown is not a function`);
+  `Trade.pro.test.tsx` and `Markets.test.tsx` failed to load with no deck, then,
+  with the deck, failed on the missing sentence (bar 1, list 1);
+  `SimpleTrade.test.tsx` 1 failed (the hyphen was there).
+- Probes, each caught: volume ignored (1), change ignored (1), every instead of
+  some (4), zero volume treated as absent (1), bar always or never showing the
+  cells (1 each), list always showing the columns (1), Simple showing the hyphen
+  (1). Deciding the list's columns on the filtered rows SURVIVED; a search test
+  was added and catches it (1).
+- Green: tsc clean; 230 files, 4,005 tests; guards; build.
+- The data half (what the gateway should serve) is answered on the issue.
+
 ## Venue team PRs #39 to #44
 
 Merged into `main` after review and a full local check of the combined tree

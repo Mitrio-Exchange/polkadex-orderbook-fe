@@ -16,7 +16,8 @@ import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
-import { isAbsent, tickerChange, tickerNumber, tradeToneClass } from "@/lib/trading/tickerDisplay";
+import { dayFiguresShown, isAbsent, tickerChange, tickerNumber, tradeToneClass } from "@/lib/trading/tickerDisplay";
+import { DAY_FIGURES } from "@/copy/dayFigures";
 import { TRADE, WALLET } from "@/lib/routes/wallet";
 import { marketOptions, type MarketOptions } from "@/lib/trading/marketOptions";
 import { orderStatusText } from "@/lib/trading/orderStatus";
@@ -75,11 +76,11 @@ export function Trade() {
   return <TradeWorkspace key={current.version}
     market={market} id={id} marketsLoading={marketsLoading} mode={preference.view}
     switcher={marketOptions({ list, current: market, id, loading: marketsLoading, failed: !!marketsFailed })}
-    setMode={setMode} preferenceFailed={preference.failed} />;
+    setMode={setMode} preferenceFailed={preference.failed} dayKnown={dayFiguresShown(list)} />;
 }
 
-function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceFailed, switcher }: {
-  market: ReturnType<typeof getCurrentMarket>; id: string; marketsLoading: boolean; switcher: MarketOptions;
+function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceFailed, switcher, dayKnown }: {
+  market: ReturnType<typeof getCurrentMarket>; id: string; marketsLoading: boolean; switcher: MarketOptions; dayKnown: boolean;
   mode: TradeView; setMode: (view: TradeView) => void; preferenceFailed: boolean;
 }) {
   const [simple, setSimple] = useState<SimpleDraft>({ side: "buy", typed: "" });
@@ -99,7 +100,7 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
 
   return (
     <div className="flex-1 flex flex-col">
-      <MarketBar market={market} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
+      <MarketBar market={market} dayKnown={dayKnown} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
       <div className="px-4 py-2 text-xs text-muted">
         <p>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
         {preferenceFailed && <p role="status">{TRADE_VIEW.failed}</p>}
@@ -250,12 +251,15 @@ function ProTerminal({ market, id, draft, setDraft, onBusyChange, focusAmount }:
 
 function MarketBar({
   market,
+  dayKnown,
   switcher,
   mode,
   setMode,
   busy,
 }: {
   market: any;
+  /** Whether any market has a 24-hour figure; when none does, one sentence replaces the cells (#52). */
+  dayKnown: boolean;
   switcher: MarketOptions;
   mode: "simple" | "pro";
   setMode: (m: "simple" | "pro") => void;
@@ -285,15 +289,17 @@ function MarketBar({
         {switcher.note && <span role="status" className="text-[11px] text-muted">{switcher.note}</span>}
       </div>
       <Stat label="Last" value={tickerNumber(market?.last)} />
-      <Stat
-        label="24h"
-        value={change.text}
-        // "unknown" and "flat" both fall through to the neutral tone. The old
-        // expression was `>= 0 ? "up" : "down"`, and `undefined >= 0` is false,
-        // so a market with no ticker data was painted as a loss.
-        tone={change.tone === "up" ? "up" : change.tone === "down" ? "down" : undefined}
-      />
-      <Stat label="24h Volume" value={tickerNumber(market?.volume, 0)} />
+      {dayKnown ? <>
+        <Stat
+          label="24h"
+          value={change.text}
+          // "unknown" and "flat" both fall through to the neutral tone. The old
+          // expression was `>= 0 ? "up" : "down"`, and `undefined >= 0` is false,
+          // so a market with no ticker data was painted as a loss.
+          tone={change.tone === "up" ? "up" : change.tone === "down" ? "down" : undefined}
+        />
+        <Stat label="24h Volume" value={tickerNumber(market?.volume, 0)} />
+      </> : <span className="text-[11px] text-muted max-w-48">{DAY_FIGURES.notYet}</span>}
       <fieldset disabled={busy} aria-label={TRADE_VIEW.title} className="ml-auto shrink-0 disabled:opacity-50">
         <Segmented
           value={mode}
