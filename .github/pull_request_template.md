@@ -1,0 +1,31 @@
+<!--
+Strict test-driven development (docs/HANDOVER.md section 7). CI fails this pull request when
+"Red run" or "Mutation probes" is missing or still this placeholder (scripts/check-pr-body.sh), and
+when a changed module has no changed test (scripts/check-tdd.sh). A pull request that changes no
+code writes "No code changed (docs only)." in both sections.
+-->
+
+## Stories
+
+<!-- Backlog IDs and FEATURE-COMPLETION IDs this advances, e.g. A3, FC-03. -->
+
+## What changed
+
+<!-- What the user can now do or see, then the main code changes. -->
+
+## Red run
+
+<!-- The tests you wrote first, and how they failed before the change: the command and the failure. -->
+
+## Green run
+
+<!-- tsc, the full suite with .env.example sourced (files and tests passed), yarn guards, yarn build. -->
+
+## Mutation probes
+
+<!-- Each deliberate break of the new code, and the tests that failed because of it. Restore each one. -->
+
+## Not done
+
+<!-- What this leaves, on whom it waits, and the self-review: the fastest assumption, the learnings
+     it could break, what it deleted or skipped. -->

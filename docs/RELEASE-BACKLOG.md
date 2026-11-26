@@ -61,6 +61,21 @@ criteria met in code and tests; live qualification is tracked in
 | D5 | Independent hosting qualification | FC-15 | Same CID on two independently run origins; the journey run on both; results recorded | M | Ajeesh's infra | no | blocked (Ajeesh) |
 | D6 | Every guard in CI | all | CI runs `yarn guards`, including the new inline-copy and chain-literal guards | S | none | yes | in progress (sprint 1): CI runs `yarn guards`; sprint 2 added the inline-copy guard in warn mode (fails from sprint 7); the chain-literal guard does not exist yet |
 
+## Epic E: mainnet readiness
+
+The sprints that take these stories, and the outside dependencies (X1 to X13)
+they wait on, are in `MAINNET-RELEASE-PLAN.md`.
+
+| ID | Story | FC | Acceptance criteria | Size | Depends on | Now | Status |
+|---|---|---|---|---|---|---|---|
+| E1 | Network profiles | FC-15 | A build is made for one network (testnet or mainnet), which sets chain, venue, genesis, token and indexer settings together. A guard fails a mainnet build that carries the testnet genesis, a loopback endpoint, the faucet, dev accounts or "Test tokens" navigation. Chain name and token from the profile | S | none to build; mainnet values need X1, X2, X4 | yes | todo |
+| E2 | Mainnet indexer wired | FC-09 | The app reads the mainnet indexer on `indexer1`; replies recorded from it pass the contract test; coverage states shown correctly on mainnet | S | X1, X4 | no | blocked (venue, Ajeesh) |
+| E3 | Release engineering and hosting | FC-15 | Versions and a changelog; a tagged release builds reproducibly; the CID pinned on two independent nodes with DNSLink; the EC2 host serves the same build; a rehearsed one-step rollback; all documented in `deploy/` | M | Ajeesh's hosts | yes | todo |
+| E4 | Operations: observability, status and runbook | FC-15 | Error reporting on for mainnet within the existing privacy rules, with a retention period; uptime checks for site, gateway, RPC and indexer with an owner for each alert; the status strip reads a status source; the maintenance switch rehearsed; a fallback RPC endpoint; rate limits and the sponsor float watched; an incident runbook before the beta | M | Ajeesh's monitoring | yes | todo |
+| E5 | Security hardening | FC-03, FC-15 | An independent security review of the front end (key storage and K1, CSP, wallet flows, origin isolation, supply chain and licences) with every finding fixed or accepted in writing; a dependency audit in CI; no secret in the bundle | M | K1 | yes | todo |
+| E6 | Legal and launch content | FC-14 | Terms, privacy and risk text for mainnet, reviewed by counsel; any region restrictions decided by Ajeesh implemented and tested; help and FAQ complete for launch | S | counsel, Ajeesh | partly | todo |
+| E7 | Mainnet candidate, closed beta and launch | all | The mainnet build passes the journey with small real amounts; a two-week closed beta under D7's limits with a support channel and runbook; the go/no-go gates in `MAINNET-RELEASE-PLAN.md` section 5 signed | M | X1 to X4 | no | blocked (venue) |
+
 ## Rebase item
 
 | ID | Story | Acceptance criteria | Depends on | Status |
