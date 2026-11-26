@@ -294,7 +294,9 @@ the right reason. Then write the code that makes it pass, then break the code
 on purpose and see the test catch it. Record the failing run and the probes in
 the pull request. `check-tdd` fails a branch whose changed module has no
 test line added that reaches it within two imports; a move or rename that needs no
-new test says so in a commit: `TDD-exempt: <file> - <reason>`.
+new test says so in a commit: `TDD-exempt: <file> - <reason>`. So does a
+layout-only change that an e2e spec measures, naming the spec (HANDOVER 7.1).
+A display change like #41's is not layout: it changes what a number says.
 
 **The tell.** A pull request whose description cannot paste a failing run, or
 whose probe list says "n/a" for code it changed, was not test-driven.

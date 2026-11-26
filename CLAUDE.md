@@ -1,6 +1,37 @@
 # Working on Polkadex Orderbook (codename MM, formerly Mitra Markets and Mitrio)
 
-## Read this first, every time
+## Test-driven, strictly (every change, before anything else)
+
+No production code without a test that failed first. For every behaviour or
+defect:
+
+1. **Red.** Write the test first. Run it and see it fail for the right reason
+   (a missing function or a wrong value, not a typo in the test).
+2. **Green.** Write the smallest code that makes it pass.
+3. **Mutation probe.** Break the code on purpose (drop a guard, flip a
+   condition), confirm a test fails, then restore it. A break no test catches
+   means a missing test: write it, red first.
+4. **Record it.** Put the failing output in the pull request's "Red run"
+   section and each probe, with the test that caught it, in "Mutation probes"
+   (`.github/pull_request_template.md`), and in the sprint's section of
+   `docs/SPRINTS.md`.
+
+CI enforces part of this. `scripts/check-tdd.sh` (in `yarn guards`) fails a
+branch that changes a module under `src/` with no added test lines reaching it
+within two imports. Two kinds of change may be exempt instead: a rename or a
+module moved with its test, and a layout-only change (CSS classes, no logic)
+that an e2e spec measures, whose failing run is then the red run. Each needs a
+line `TDD-exempt: <file> - <reason>` in a commit message of the branch, one
+per file, with a reason of ten characters or more; the reviewer judges each.
+`scripts/check-pr-body.sh` fails a pull request whose description lacks the
+two sections. CI cannot see whether the test failed first; that is on you and
+on review. Full rules: `docs/HANDOVER.md` section 7.
+
+The same block is in `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md`
+and `.cursor/rules/tdd.mdc` for other agents. `scripts/check-agent-docs.sh`
+fails when any copy differs from this one, so change it here and copy it.
+
+## Then read this, every time
 
 **Read the UX learnings before EVERY task, looking for new entries.** Standing
 instruction from Ajeesh, 2026-08-14, restated the same day: it is not a one-time
@@ -102,11 +133,8 @@ one.
 
 ## Before claiming anything is done
 
-- Strictly test-driven (`docs/HANDOVER.md` section 7): no production code
-  without a test written first and seen failing, then passing, and a mutation
-  probe showing it catches a deliberate break. Record the red run and the
-  probes in the sprint notes and the pull request (its template has the
-  sections; CI checks them and runs `check-tdd`).
+- Test-driven, as in the first section of this file: the red run and the
+  probes are recorded in the sprint notes and the pull request.
 
 - `node node_modules/typescript/bin/tsc --noEmit`
 - `set -a && . ./.env.example && set +a && npx vitest run` (the tests read the

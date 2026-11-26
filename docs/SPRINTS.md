@@ -817,6 +817,29 @@ on 2026-11-25 for a strict test-driven process and a detailed plan to mainnet.
   probes (three hops, no added-line rule, no `.js` mapping, no CI failure,
   counting `import type`, no comment stripping, allowing "n/a") were each
   caught. 20 script tests pass.
+- Every agent's instruction file (branch `agent-instructions`): the rule
+  "No production code without a test that failed first." now opens
+  `CLAUDE.md` (it was on line 105) and is in `AGENTS.md` (Codex, Cursor's
+  agent, Jules and most others), `.github/copilot-instructions.md` and
+  `.cursor/rules/tdd.mdc` (always applied), and `GEMINI.md`.
+  `scripts/check-agent-docs.sh`, in `yarn guards`, fails when any of the five
+  lacks the sentence or the "Red run" and "Mutation probes" sections, when a
+  copy of the rule block differs from `CLAUDE.md`'s, when `CLAUDE.md` has it
+  below line 40, or when the Cursor rule is not always applied. Its 17 first
+  tests all failed first (no script, no `AGENTS.md`). Probes, each caught: no
+  line-40 check (1), no `alwaysApply` check (1), "Mutation probes" not
+  required (4), `AGENTS.md` not checked (3), failures exiting 0 (14). Review
+  (Fable, ship after fixes) found Gemini CLI reads `GEMINI.md`, an exemption
+  text wider than the rules, a Cursor check fooled by `alwaysApply: true`
+  outside the front matter, and no test for "Red run": 9 new tests failed
+  first, then passed. Probes, each caught: "Red run" not required (5), no
+  block comparison (1), front matter not anchored to the top (1),
+  `alwaysApply` anywhere in the file (1), no CRLF handling (1), `GEMINI.md`
+  not checked (4). The layout-only exemption is now written into
+  HANDOVER 7.1 and rule 15, as the review of #48 advised. GitHub will not block a merge on a red
+  check until the organisation is on GitHub Team (rulesets are not enforced
+  on a private repository before then): until then, do not merge a red pull
+  request.
 - Not done: mutation testing by tool. Stryker was tried and left out
   (`HANDOVER.md` 7.1): its sandbox could not load `.env.example`, and in place
   it left mutated files behind after a crash.
