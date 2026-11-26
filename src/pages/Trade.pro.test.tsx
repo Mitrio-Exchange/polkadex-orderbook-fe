@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
+import { DAY_FIGURES } from "@/copy/dayFigures";
 import { ORDER_STATUS } from "@/copy/orderStatus";
 import { TRADE } from "@/lib/routes/wallet";
 
@@ -45,12 +46,16 @@ const OTHER = { ...MARKET, id: "local:1-local:7", name: "Other/VQ", baseAsset: {
 const data = vi.hoisted(() => ({
   markets: [] as unknown[],
   marketsError: false,
+  tickerLoading: false,
+  tickersRead: 2,
   trades: [] as unknown[],
   orders: [] as unknown[],
 }));
 const reset = () => {
   data.markets = [MARKET, OTHER];
   data.marketsError = false;
+  data.tickerLoading = false;
+  data.tickersRead = 2;
   data.trades = [];
   data.orders = [ORDER];
 };
@@ -58,7 +63,7 @@ reset();
 beforeEach(reset);
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useMarkets: () => ({ list: data.markets, loading: false, isError: data.marketsError }),
+  useMarkets: () => ({ list: data.markets, loading: false, isError: data.marketsError, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }),
   useOrderbook: () => ({ asks: ASKS, bids: [[0.4, 0.003]] }),
   useRecentTrades: () => ({ list: data.trades }),
   useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: false }),
@@ -158,5 +163,55 @@ describe("the market switcher", () => {
     const select = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
     expect(within(select).getAllByRole("option")).toHaveLength(1);
     expect(screen.getByText(MARKET_SWITCH.failed)).toBeInTheDocument();
+  });
+});
+
+describe("the market bar's 24-hour figures (issue #52)", () => {
+  const renderBar = () =>
+    render(
+      <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+        <Routes>
+          <Route path="/trading/:id" element={<Trade />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  it("says once that there are none yet, instead of a hyphen for each, when no market has any", () => {
+    data.markets = [{ ...MARKET, last: 0.5, volume: null, price_change_percent_num: Number.NaN }, OTHER];
+    renderBar();
+    expect(screen.getByText(DAY_FIGURES.notYet)).toBeInTheDocument();
+    expect(screen.queryByText("24h Volume")).toBeNull();
+    expect(screen.queryByText("24h")).toBeNull();
+    // The last price is still a real figure and still shown.
+    expect(screen.getByText("Last").nextSibling).toHaveTextContent("0.5");
+  });
+
+  it("shows the change and the volume when the venue sends them", () => {
+    data.markets = [{ ...MARKET, last: 0.5, volume: 1234, price_change_percent_num: 1.5 }, OTHER];
+    renderBar();
+    expect(screen.getByText("24h Volume")).toBeInTheDocument();
+    expect(screen.getByText("1,234")).toBeInTheDocument();
+    expect(screen.getByText("24h")).toBeInTheDocument();
+    // The Simple view under the bar shows the same change next to its price.
+    expect(screen.getAllByText("+1.50%").length).toBeGreaterThan(0);
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+  });
+
+  it("says nothing about 24-hour figures while the first tickers load, so the sentence does not flash", () => {
+    data.markets = [{ ...MARKET, volume: null, price_change_percent_num: Number.NaN }, OTHER];
+    data.tickerLoading = true;
+    data.tickersRead = 0;
+    renderBar();
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+    expect(screen.queryByText("24h Volume")).toBeNull();
+    expect(screen.getByText("Last")).toBeInTheDocument();
+  });
+
+  it("does not say there are none when no ticker could be read", () => {
+    data.markets = [{ ...MARKET, volume: null, price_change_percent_num: Number.NaN }, OTHER];
+    data.tickersRead = 0;
+    renderBar();
+    expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
+    expect(screen.queryByText("24h Volume")).toBeNull();
   });
 });

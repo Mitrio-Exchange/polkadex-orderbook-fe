@@ -6,7 +6,8 @@ import { RiSearchLine, RiStarFill, RiStarLine } from "@remixicon/react";
 import { Page, PageTitle } from "./_shared";
 import { Card, Input } from "@/ui";
 import { ListState } from "@/components/common/ListState";
-import { tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
+import { dayFiguresState, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
+import { DAY_FIGURES } from "@/copy/dayFigures";
 import {BRAND, CHAIN} from "@/config/brand";
 import { TourCard } from "@/components/onboarding/TourCard";
 import { ConnectPrompt } from "@/components/onboarding/ConnectPrompt";
@@ -19,7 +20,7 @@ import { favouriteLabel } from "@/lib/markets/favourites";
 
 export function Markets() {
   const navigate = useNavigate();
-  const { list, loading, isError } = useMarkets();
+  const { list, loading, isError, tickersRead } = useMarkets();
   // The toggle and its localStorage persistence already existed in core;
   // nothing had ever called them. Despite the "Push" name it toggles.
   const { onUserFavoriteMarketPush } = useProfile();
@@ -55,6 +56,12 @@ export function Markets() {
     "No markets found." for both - and, because there was no failure branch at
     all, it said it for a dead backend too.
   */
+  // Decided on every market, not the filtered rows: whether the venue sends
+  // 24-hour figures is a fact about the venue (#52).
+  const day = dayFiguresState({ markets: all, tickersRead: tickersRead ?? 0 });
+  const dayKnown = day === "shown";
+  const columns = dayKnown ? "grid-cols-[2fr_1fr_1fr_1fr]" : "grid-cols-[2fr_1fr]";
+
   const searching = q.trim().length > 0;
   const emptyText = searching
     ? `No pair matches "${q}".`
@@ -96,12 +103,15 @@ export function Markets() {
         }
       />
       <Card className="overflow-hidden">
-        <div className="grid grid-cols-[2fr_1fr_1fr_1fr] gap-2 px-4 py-3 text-xs font-semibold text-muted border-b border-border">
+        <div className={`grid ${columns} gap-2 px-4 py-3 text-xs font-semibold text-muted border-b border-border`}>
           <span>Pair</span>
           <span className="text-right">Last</span>
-          <span className="text-right">24h</span>
-          <span className="text-right">Volume</span>
+          {dayKnown && <span className="text-right">24h</span>}
+          {dayKnown && <span className="text-right">Volume</span>}
         </div>
+        {day === "none" && all.length > 0 && (
+          <p className="px-4 py-2 text-xs text-muted border-b border-border/60">{DAY_FIGURES.notYet}</p>
+        )}
         {/*
           The rule lives in @/lib/lists/listState and is tested there: FAILURE IS
           CHECKED BEFORE EMPTINESS. This screen used to inline its own version,
@@ -135,7 +145,7 @@ export function Markets() {
             */
             <div
               key={m.id}
-              className="grid grid-cols-[2fr_1fr_1fr_1fr] gap-2 px-4 py-3.5 w-full items-center hover:bg-surface-2 transition border-b border-border/60 text-sm"
+              className={`grid ${columns} gap-2 px-4 py-3.5 w-full items-center hover:bg-surface-2 transition border-b border-border/60 text-sm`}
             >
               <span className="flex items-center gap-2 font-semibold">
                 <button
@@ -168,7 +178,7 @@ export function Markets() {
                 `undefined >= 0` is false - so a pair with no ticker yet was
                 painted red, asserting a fall nobody had measured.
               */}
-              <span
+              {dayKnown && <span
                 className={`text-right font-semibold ${
                   change.tone === "up"
                     ? "text-up"
@@ -178,8 +188,8 @@ export function Markets() {
                 }`}
               >
                 {change.text}
-              </span>
-              <span className="text-right text-muted mono">{tickerNumber(m.volume, 0)}</span>
+              </span>}
+              {dayKnown && <span className="text-right text-muted mono">{tickerNumber(m.volume, 0)}</span>}
             </div>
           );
         })}
