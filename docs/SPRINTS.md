@@ -7,13 +7,19 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Current state
 
-- `main` at `50521a3` holds sprints 0, 1, 2, 10 and 3, the venue team's PRs
-  #39 to #44 and #46, and #45 (the Advanced view's word list).
-- Latest branch: `sprint-04-setup-one-screen` (below), based on
-  `strict-tdd-and-mainnet-plan`, which is `main` plus the TDD guards and the
-  mainnet plan.
-- Next: sprint 5, `sprint-05-get-a-wallet`, from the latest branch.
-- Waiting on others: the outside dependencies X1 to X13 in
+- `main` at `e3e0c19` (2026-11-26) holds sprints 0 to 4 and 10, the venue
+  team's PRs #39 to #44, #46 and #47, #45 (the Advanced view's word list),
+  #49 (TDD enforced in CI, and the mainnet plan), #51 (the TDD rule in every
+  coding agent's file) and #53 (issue #52, front-end half).
+- Latest branch: `main`. Sprint 4 is merged, so the next sprint starts from it.
+- Next: sprint 5, `sprint-05-get-a-wallet`.
+- Open pull requests: #48 (the venue team's layout fix), changes requested
+  on 2026-11-25 (the TDD sections and `TDD-exempt` lines), waiting on Vivek.
+- Open GitHub issues, triaged into the plan:
+  - #52, 24h figures show "-": front end done in #53. The data half is X14
+    (the gateway's rolling 24-hour block, fields proposed on the issue),
+    waiting on the venue team; then story B6 in sprint 17.
+- Waiting on others: the outside dependencies X1 to X14 in
   `MAINNET-RELEASE-PLAN.md` section 2.
 
 ## How sprints work
@@ -41,6 +47,12 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
    **left**, and names who it waits on. It never fakes the missing part.
 5. Every sprint updates this file: the table row, its own section, and
    "Current state" above.
+6. New GitHub issues are read at the start of each working day and triaged:
+   a defect that blocks the journey is fixed between sprints (as #52 was);
+   anything else becomes a story in `RELEASE-BACKLOG.md` with the issue
+   number, goes into a sprint row below, and is listed under "Current state"
+   until it is closed. Work that waits on another team becomes an X row in
+   `MAINNET-RELEASE-PLAN.md` section 2.
 
 ## Plan
 
@@ -54,7 +66,7 @@ below is the status of every sprint in it.
 | 1 | `sprint-01-journey-defects` | A1, D6 | 01, 11, 14 | 2 d | none | merged |
 | 2 | `sprint-02-one-vocabulary` | A2 part 1: Funds, Add funds, Transfer, header, navigation, shared, `TERMS`; inline-copy guard warns | 08, 14 | 3 d | none | merged |
 | 3 | `sprint-03-indexer-client` | B1 | 09 | 3 d | none (fixture); Q3 to go live | merged |
-| 4 | `sprint-04-setup-one-screen` | A3, D1 | 03, 04 | 3 d | Q7; K1 (default applies); V3 for the sponsored path | done, reviewed, awaiting merge |
+| 4 | `sprint-04-setup-one-screen` | A3, D1 | 03, 04 | 3 d | Q7; K1 (default applies); V3 for the sponsored path | merged (#50) |
 | 5 | `sprint-05-get-a-wallet` | A4 | 04 | 2 d | W1 (default applies) | todo |
 | 6 | `sprint-06-add-funds-in-place` | A5 | 05 | 3 d | none for this slice | todo |
 | 7 | `sprint-07-history-v2` | B3, A2 part 2; inline-copy guard fails | 09, 14 | 3 d | none | todo |
@@ -68,7 +80,7 @@ below is the status of every sprint in it.
 | 14 | `sprint-14-advanced-form` | C1 (tick and lot display done in PR #41) | 12 | 2 d | none | todo |
 | 15 | `sprint-15-advanced-controls` | C2 remainder: the review preference and market-order estimate (time in force, maker only and expiry done in PR #44) | 12 | 2 d | none | todo |
 | 16 | `sprint-16-indexer-trades` | B4 | 09 | 3 d | Q8 (vector and `formats.md` section 10), Q3; PR #33 done | blocked |
-| 17 | `sprint-17-home-markets` | A8, markets sort and movers | 11 | 3 d | 24-hour figures need B4 or Q4 | todo |
+| 17 | `sprint-17-home-markets` | A8, B6 (issue #52), markets sort and movers | 11, 10, 12 | 3 d | X14 for 24-hour figures (venue team, #52); sparklines need 16 or Q4 | todo |
 | 18 | `sprint-18-advanced-speed` | C3 | 12 | 3 d | none | todo |
 | 19 | `sprint-19-exit-screen` | D4 | 16 | 3 d | halted testnet drill; PR #33 done | blocked |
 | 20 | `sprint-20-help-usd-charts` | A9 help half, A7 USD, B5 | 14, 08, 10 | 3 d | Q4; B4 for ranges | todo |

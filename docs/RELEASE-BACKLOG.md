@@ -39,7 +39,8 @@ criteria met in code and tests; live qualification is tracked in
 | B2 | Transfers from the chain | FC-09, 05, 06 | Deposits and collected withdrawals read from the indexer, merged with the gateway's in-flight items without duplicates; each row dated, with amount, status and a link to the network record | M | Q3 and the venue handlers in the testnet indexer | code yes | todo |
 | B3 | History v2 | FC-09 | Plain tabs (Trades, Transfers, Waiting). Every row dated. A coverage line always visible (recent window, or "Up to date as of 2 minutes ago", or "History is catching up"). CSV exports the requested range with dates, fees and totals. A failed read is never shown as "none" | M | B1 | yes | todo |
 | B4 | Trades and past orders from the signed files | FC-09 | Indexer `VenueTrade` and `VenueOrder` rows merged with the gateway's recent trades by `seq:makerOrder:takerOrder`, sorted by trade time; each row says whether a signed snapshot proves it yet; rows of a revoked snapshot marked. `INDEXER.md` updated with the real file name, format and `outcomes_root` (done in sprint 10; the entity fields wait for `formats.md` section 10) | L | PR #33 (done, merged 2026-11-19: file name, root, summary); Q8 (`formats.md` section 10 and the test vector copied into `src/venue/fixtures`), Q3, indexer handler that checks the root | no | blocked (venue, Ajeesh) |
-| B5 | Charts and daily figures from covered data | FC-10 | Longer ranges and candles only where coverage is complete; gaps visible; 24-hour change only with 24 hours of data | M | B4, or Q4 for reference candles in Advanced | no | blocked (B4 or Q4) |
+| B5 | Charts and daily figures from covered data | FC-10 | Longer ranges and candles only where coverage is complete; gaps visible; 24-hour change only with 24 hours of data (the live 24-hour figures are B6) | M | B4, or Q4 for reference candles in Advanced | no | blocked (B4 or Q4) |
+| B6 | 24-hour figures from the gateway (issue #52) | FC-10, 11, 12 | The ticker's `day` block (X14) mapped in `toTicker`: change from `open_price` and the last price through `dayChange`, quote volume from `quote_amount`, high and low. The trading bar shows change, volume, high and low; the markets list shows change and volume and sorts by them. When `complete` is false the figures say they cover less than a day; a `null` stays unknown, `"0"` is shown as zero. A contract test against a recorded venue reply. The front-end half (one sentence while the venue sends no figures) is done in #53 | S | X14 | no | blocked (venue team) |
 
 ## Epic C: Advanced for seasoned traders (O3)
 
@@ -63,7 +64,7 @@ criteria met in code and tests; live qualification is tracked in
 
 ## Epic E: mainnet readiness
 
-The sprints that take these stories, and the outside dependencies (X1 to X13)
+The sprints that take these stories, and the outside dependencies (X1 to X14)
 they wait on, are in `MAINNET-RELEASE-PLAN.md`.
 
 | ID | Story | FC | Acceptance criteria | Size | Depends on | Now | Status |
