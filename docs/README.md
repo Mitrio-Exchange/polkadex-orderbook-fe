@@ -1,15 +1,17 @@
 # Docs
 
-Polkadex Orderbook front end. New here? Read [HANDOVER.md](HANDOVER.md), then
-[SPRINTS.md](SPRINTS.md) for where development stands. Then the product, then
-the part you are working on.
+Polkadex Orderbook front end. New here? Read [HANDOVER.md](HANDOVER.md). What to
+work on is in the GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1, which
+holds the backlog and the iterations from 2026-11-28. Then the product, then the
+part you are working on.
 
 | Document | What it answers |
 |---|---|
 | [HANDOVER.md](HANDOVER.md) | The project summary for a new engineer: what exists, what is next, what we are waiting for |
-| [SPRINTS.md](SPRINTS.md) | Where development stands: the latest sprint branch, what each sprint did and did not do, what comes next |
-| [MAINNET-RELEASE-PLAN.md](MAINNET-RELEASE-PLAN.md) | The road to mainnet: milestones, what each remaining sprint must prove, the venue and infrastructure dependencies, and the release gates |
-| [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md) | Epics and stories with acceptance criteria, sizes, dependencies and status |
+| [GitHub Project](https://github.com/orgs/Mitrio-Exchange/projects/1) | The backlog and the iterations: what is next, and the status of every item |
+| [SPRINTS.md](SPRINTS.md) | The engineering record of finished work: what each piece did and did not do, its red runs, probes and review findings. Its plan table is frozen as of 2026-11-28 |
+| [MAINNET-RELEASE-PLAN.md](MAINNET-RELEASE-PLAN.md) | The road to mainnet: the release definition, the venue and infrastructure dependencies (X1 to X14), the release gates, and the milestones and sprints as planned on 2026-11-25 |
+| [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md) | Frozen 2026-11-28: the epics and stories as they stood that day, with acceptance criteria. Status lives in the project |
 | [AI-ASSISTANT-PROMPT.md](AI-ASSISTANT-PROMPT.md) | The prompt to give an AI coding assistant working here |
 | [reviews/2026-11-18-full-review.md](reviews/2026-11-18-full-review.md) | Independent review of the whole repository against the objectives, with defects by file and line |
 | [PRODUCT.md](PRODUCT.md) | What we are building and for whom: the three objectives, the principles every screen is tested against, the Binance parity matrix, decisions for the CEO |

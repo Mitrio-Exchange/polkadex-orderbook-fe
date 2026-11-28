@@ -1,8 +1,15 @@
 # Release backlog
 
+> **Frozen on 2026-11-28.** The backlog and the iterations are now managed in
+> the GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1.
+> This file is the backlog as it stood on 2026-11-28. Do not update it. If a
+> project item does not state its acceptance criteria, look for the matching
+> story here. Four statuses below (A3, D1, B1, R1) predate their merges: all
+> four are merged (#50 for A3 and D1, #38, #37).
+
 Epics and stories from the 2026-11-18 review (`reviews/2026-11-18-full-review.md`,
 sections 3 and 4), mapped to the stable acceptance IDs in
-`FEATURE-COMPLETION.md`. `SPRINTS.md` orders them into branches.
+`FEATURE-COMPLETION.md`. `SPRINTS.md` ordered them into branches.
 
 Story IDs here (A1, C1, D1) are backlog stories. The review's defect IDs are
 written with their section ("review 3.1 C2"), and decisions keep `PRODUCT.md`'s
@@ -10,7 +17,7 @@ names ("decision D7"). Questions use `ROADMAP.md`'s IDs (Q3, Q7, V8).
 
 Sizes: S up to a day, M one to three days, L three to five days.
 "Now" means no one outside this repository is needed to build it.
-Status values: **todo**, **in progress** (sprint named), **done** (sprint and
+Status values (as of 2026-11-28): **todo**, **in progress** (sprint named), **done** (sprint and
 commit named), **blocked** (on whom). A story marked done has its acceptance
 criteria met in code and tests; live qualification is tracked in
 `FEATURE-COMPLETION.md`, not here.

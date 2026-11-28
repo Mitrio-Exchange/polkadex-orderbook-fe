@@ -1,64 +1,57 @@
 # Sprints
 
-**Start here when you pick up this repository.** The table says which sprint
-branch is the latest, what it holds, and what comes next. Each sprint section
-below says what was done, what was not, and why. Stories and acceptance
-criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`.
+**From 2026-11-28 the backlog and the iterations are managed in the GitHub
+Project, https://github.com/orgs/Mitrio-Exchange/projects/1.** Start there to see what is
+next. This file is the engineering record of finished work: what each piece of
+work did and did not do, its red runs, mutation probes and review findings.
+Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
+are frozen as of 2026-11-28.
 
-## Current state
+## State on 2026-11-28
 
-- `main` at `e3e0c19` (2026-11-26) holds sprints 0 to 4 and 10, the venue
-  team's PRs #39 to #44, #46 and #47, #45 (the Advanced view's word list),
-  #49 (TDD enforced in CI, and the mainnet plan), #51 (the TDD rule in every
-  coding agent's file) and #53 (issue #52, front-end half).
-- Latest branch: `main`. Sprint 4 is merged, so the next sprint starts from it.
-- Next: sprint 5, `sprint-05-get-a-wallet`.
-- Open pull requests: #48 (the venue team's layout fix), changes requested
-  on 2026-11-25 (the TDD sections and `TDD-exempt` lines), waiting on Vivek.
-- Open GitHub issues, triaged into the plan:
-  - #52, 24h figures show "-": front end done in #53. The data half is X14
-    (the gateway's rolling 24-hour block, fields proposed on the issue),
-    waiting on the venue team; then story B6 in sprint 17.
-- Waiting on others: the outside dependencies X1 to X14 in
-  `MAINNET-RELEASE-PLAN.md` section 2.
+When planning moved to the project:
 
-## How sprints work
+- `main` holds sprints 0 to 4 and 10, the venue team's PRs #39 to #44, #46 and
+  #47, #45, #49 (TDD in CI and the mainnet plan), #51 (the TDD rule in every
+  coding agent's file), #53 (issue #52, front-end half), #54 and #48 (the
+  venue team's layout fix; `main` at `92b8ae1`).
+- The next piece of work was sprint 5 (Get a wallet). What comes next is now
+  the project's current iteration.
+- Open then: issue #52, until the venue team serves the 24-hour block (X14).
+  Follow-ups from #48's review: Ajeesh's answers to its points 3 and 4 (one
+  row at tablet width, a compact top bar on phones), and our fix for the #53
+  sentence that will not shrink at 390 px.
+- Outside dependencies: X1 to X14 in `MAINNET-RELEASE-PLAN.md` section 2.
 
-1. One branch per sprint, `sprint-NN-<name>`. A new sprint starts from the
-   latest branch named in "Current state", so merging them in order is clean.
-   Once sprint N is merged into `main`, sprint N+1's pull request shows only its
-   own changes. When `main` moves for another reason (a venue PR), rebase the
-   open sprint branches on it. A sprint that jumps the queue (10 did, after
-   PR #33 merged) starts from the latest branch rebased on `main`, and the
-   sprints after it start from it.
-   The review's branch names (`fix/...`, `feat/...`) are superseded by these.
+## How work flows
+
+1. Work comes from the GitHub Project (https://github.com/orgs/Mitrio-Exchange/projects/1).
+   One branch per item, from the latest `main`. Link the pull request to its item and move the item as the
+   work moves. When `main` moves, merge it into the open branches.
 2. Work is test-driven (`HANDOVER.md` section 7): each behaviour's test is
    written first and seen failing (red), then passes (green), then a
    deliberate break of the code shows the test catches it (mutation probe).
-   Each sprint section records its red runs and probes. Sprints 1 to 3 did
-   not record them; from sprint 4 every sprint does. From 2026-11-25 CI
+   Each section below records its red runs and probes. Sprints 1 to 3 did
+   not record them; from sprint 4 every piece of work does. From 2026-11-25 CI
    enforces it (`HANDOVER.md` 7.1): `check-tdd` fails a branch whose changed
    module has no changed test reaching it, and `check-pr-body` fails a pull
    request without a red run and mutation probes.
-3. A sprint is done when `tsc` is clean, every test passes with `.env.example`
+3. Work is done when `tsc` is clean, every test passes with `.env.example`
    sourced, `yarn guards` and `yarn build` pass, an independent review has been
-   answered, and this file records the outcome.
-4. A sprint that hits an outside dependency ships what it can, marks the rest
-   **left**, and names who it waits on. It never fakes the missing part.
-5. Every sprint updates this file: the table row, its own section, and
-   "Current state" above.
-6. New GitHub issues are read at the start of each working day and triaged:
-   a defect that blocks the journey is fixed between sprints (as #52 was);
-   anything else becomes a story in `RELEASE-BACKLOG.md` with the issue
-   number, goes into a sprint row below, and is listed under "Current state"
-   until it is closed. Work that waits on another team becomes an X row in
+   answered, the project item is moved, and this file records the outcome.
+4. Work that hits an outside dependency ships what it can, marks the rest in
+   its project item, and names who it waits on. It never fakes the missing
+   part.
+5. New GitHub issues are read at the start of each working day and raised for
+   the project (Ajeesh manages it), unless one blocks the journey and is fixed
+   at once (as #52 was). Work that waits on another team is an X row in
    `MAINNET-RELEASE-PLAN.md` section 2.
 
-## Plan
+## Plan (frozen 2026-11-28)
 
-The release to mainnet, its milestones, what each sprint must prove, the
-outside dependencies and the gates are in `MAINNET-RELEASE-PLAN.md`. The table
-below is the status of every sprint in it.
+The sprint list as planned on 2026-11-25 in `MAINNET-RELEASE-PLAN.md`, with each
+status as of 2026-11-28. It is no longer updated: the project's iterations
+replace it.
 
 | # | Branch | Stories | FC | Size | Outside dependency | Status |
 |---|---|---|---|---|---|---|
