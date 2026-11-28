@@ -1163,3 +1163,81 @@ pass (217 s); `yarn guards` pass (check-tdd: 12 changed modules reached;
 check-inline-copy 54 of 54, after a code line that looked like a sentence was
 split); `yarn test:scripts` 20 pass; `npx vite build` built.
 
+
+
+## Sprint 5: Get a wallet (in progress)
+
+Branch `sprint-05-get-a-wallet`, from `main` at `92b8ae1`. A4, FC-04,
+GitHub issue #57. The merged backlog is issue #55.
+
+Implemented:
+
+- A three-step Get a wallet section replaces the install-and-reload dead end.
+  W1 defaults: Talisman and SubWallet on desktop; Nova and SubWallet on phones.
+  Official download links open separately, preserving the current page.
+- "I have one now" reads injected wallets again, registers newly found supported
+  wallets with the existing provider and updates the chooser without reload.
+  An absent injection object is never replaced. No wallet prompt on discovery.
+- A thrown wallet connection error now uses the same plain refusal state as a
+  denied request. The wallet can be chosen again without exposing raw errors.
+- Mobile guidance explains opening this site inside the wallet browser. It
+  does not promise that browser-local drafts or keys transfer to a new origin.
+
+Strict TDD evidence:
+
+- Red: ConnectWallet.test.tsx, 4 new cases failed and 35 existing cases passed;
+  missing install links/recheck/mobile guidance, plus an unhandled rejection.
+- Green: 39 connect tests and 1,019 copy checks passed (1,058 total).
+- Mutation probes: suppressing rediscovery failed the late-wallet test;
+  suppressing the rejection message failed the retry test; replacing Nova's
+  mobile label with Talisman failed the mobile guidance test. All restored.
+
+Qualification still required (do not close A4 or FC-04):
+
+- Actual desktop installation/injection, permission refusal, reconnect and
+  device setup on the recommended wallets.
+- Actual iOS/Android wallet-browser handoff, selected market/side/amount/units
+  retained or explicitly reviewed in the new browser, and return behavior.
+- Verified deep links for the deployed origin. Nova's official app-link guide
+  requires DApp catalog registration. SubWallet's public integration guide does
+  not establish a tested app-opening link for this deployment. No unverified
+  link is advertised. These remain A4 acceptance work, not a scope deletion.
+
+Sources checked for mobile qualification:
+
+- https://docs.novawallet.io/nova-wallet-wiki/misc/developer-documentation/app-links/open-dapp
+- https://docs.novawallet.io/nova-wallet-wiki/dapps/connect-to-dapps
+- https://docs.subwallet.app/main/mobile-app-user-guide/connect-dapps-and-manage-website-access
+
+Self-review: discovery is limited to the four onboarding integrations already
+supported by the provider; installing another wallet cannot make an unsupported
+provider ID selectable. The recheck is read-only and never requests access.
+A phone's new browser cannot inherit this browser's draft, so this limitation
+is stated rather than treated as a successful handoff. Existing connect/setup
+regressions still run. The maintained UX learnings copy is absent on this
+machine; the repository copy was used and could not be diffed.
+
+Validation environment: Homebrew Node 22 cannot start because its simdjson
+library is missing. Local checks use Node 26 with native Web Storage disabled
+for jsdom (`NODE_OPTIONS=--no-experimental-webstorage`); Node 22 CI remains
+required before this sprint can finish.
+
+Final local validation: 234 test files, 4,149 tests passed with `.env.example`
+sourced. Typecheck, guards and production build passed. Yarn is unavailable;
+`npm run guards` and `npm run build` ran the identical package scripts. The
+existing inline-copy warning remains (53 sentences, below the 54 ceiling).
+Download configuration test failed first on the missing module; changing Nova's
+URL to a wrong host was caught, then restored. Build retains its chunk-size warning.
+
+Merge reconciliation, 2026-11-28 (PR #97): merged `main` at `322d05d`.
+Kept the GitHub Project planning guidance and frozen backlog/table from main;
+kept Sprint 5's implementation, tests and engineering evidence. No application
+code or dependencies changed during the merge. Self-review confirmed the
+Sprint 5 record survived intact and the frozen planning snapshot matches main.
+No code changed (docs-only conflict resolution); no new mutation probe applies.
+Validation: 234 files and 4,149 tests passed; typecheck, guards and production
+build passed. Node 26 with native Web Storage disabled was used as above.
+Vitest ran with `--no-cache` because the shared dependency cache is read-only.
+The maintained UX learnings file remains unavailable; the repository copy was
+used and could not be diffed. Existing inline-copy and bundle-size warnings
+remain; Node 22 CI is still required.
