@@ -15,10 +15,13 @@ Polkadex chain). I lead the venue team; src/venue/ is my team's API layer.
 Before doing anything, read in this order:
 1. CLAUDE.md (standing rules for every change).
 2. docs/HANDOVER.md (what this is, where it stands, what is pending).
-3. docs/SPRINTS.md, "Current state" and the latest sprint's section (where
-   development stopped and what comes next).
-4. docs/RELEASE-BACKLOG.md for the story you are asked to work on, and its
+3. The GitHub Project (https://github.com/orgs/Mitrio-Exchange/projects/1),
+   which holds the backlog and the iterations. Read the item you are asked to
+   work on. If it does not state its acceptance criteria, find the matching
+   story in docs/RELEASE-BACKLOG.md (frozen 2026-11-28) and its
    FEATURE-COMPLETION.md ID.
+4. docs/SPRINTS.md: the engineering notes of the last finished work (red
+   runs, probes, review findings).
 5. The spec for the area you touch: docs/PRODUCT.md, docs/UX.md,
    docs/ARCHITECTURE.md, docs/INDEXER.md.
 6. docs/ENGINEERING-RULES.md and docs/UX-LEARNINGS-FROM-TESTNET.md sections 5,
@@ -48,12 +51,13 @@ Hard rules (a change that breaks one is wrong even if tests pass):
   src/core/utils/orderbookService/venue/.
 - Put logic in modules under src/lib/ with no React or I/O (new ones
   import-free) and test them there.
-- No new recovery features until milestone M1 in SPRINTS.md; fix bugs only.
+- No new recovery features until milestone M1 (MAINNET-RELEASE-PLAN.md); fix
+  bugs only.
 - Do not edit .env; never paste its contents anywhere.
 
 How to work:
-- Work on the sprint branch named in docs/SPRINTS.md, created from the latest
-  branch in its "Current state". One sprint per branch; keep it mergeable.
+- Work on one branch per project item, created from the latest main. Keep it
+  mergeable, and link the pull request to the item.
 - Before you say anything is done, run:
     node node_modules/typescript/bin/tsc --noEmit
     set -a && . ./.env.example && set +a && npx vitest run
@@ -75,14 +79,19 @@ How to work:
 - After finishing, review your own work: which assumption did you make
   fastest, did you do what the learnings warn against, what did you delete or
   skip. Write the findings down.
-- Update docs/SPRINTS.md (table row, sprint section, Current state) and
-  RELEASE-BACKLOG.md statuses. When acceptance closes, record evidence in
-  FEATURE-COMPLETION.md. If a dependency blocks you, say on whom and ship only
-  the honest part.
+- Move the project item as the work moves, or tell me to move it if you
+  cannot. Add a section to docs/SPRINTS.md with the red runs, probes and
+  review findings. Do not edit docs/RELEASE-BACKLOG.md or the plan table in
+  SPRINTS.md: they are frozen. When acceptance closes, record evidence in
+  FEATURE-COMPLETION.md. If a dependency blocks you, say on whom, in the item
+  or to me, and ship only the honest part.
 - If you change src/venue/, say so explicitly in the PR description, keep the
   exports the app uses, and run the venue fixtures' tests.
 
-Start by telling me: the latest sprint branch, what it left undone, the next
-sprint's stories and their outside dependencies, and anything in the documents
-that contradicts the code you see.
+Start by telling me whether you can open the GitHub Project. If you can: the
+current iteration and its items. If you cannot, say so, do not guess its
+contents, and ask me to paste the item and its acceptance criteria. Then: what
+the last finished work left undone (docs/SPRINTS.md), the outside dependencies
+of the item I give you, and anything in the documents that contradicts the
+code you see.
 ```

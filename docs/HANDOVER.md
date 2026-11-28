@@ -3,9 +3,13 @@
 For Vivek, and for anyone else who picks up this repository. Written 2026-11-18
 from `main` at `3af42c4`, after a full independent review
 (`reviews/2026-11-18-full-review.md`). Sections 2, 4, 5 and 7 updated
-2026-11-19 in sprint 10, after venue PR #33 merged (`main` at `31f96ac`). Read
-this first, then `SPRINTS.md`, which always says where development stands and
-what comes next.
+2026-11-19 in sprint 10, after venue PR #33 merged (`main` at `31f96ac`). The
+header and sections 5, 6 and 10 updated 2026-11-28, when planning moved to the
+GitHub Project.
+
+Read this first. What to work on next, and the status of every item, is in the
+GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1 (from
+2026-11-28). `SPRINTS.md` keeps the engineering notes of finished work.
 
 If you use an AI coding assistant, give it `AI-ASSISTANT-PROMPT.md`.
 
@@ -99,9 +103,10 @@ you touch anything:
 The whole road to mainnet, with its gates and outside dependencies, is
 `MAINNET-RELEASE-PLAN.md`. The summary below is how it started.
 
-`RELEASE-BACKLOG.md` holds the epics and stories with acceptance criteria and
-their `FEATURE-COMPLETION.md` IDs. `SPRINTS.md` holds the order, one branch per
-sprint, with a status line for each. In short:
+From 2026-11-28 the backlog and the iterations are managed in the GitHub
+Project https://github.com/orgs/Mitrio-Exchange/projects/1. `RELEASE-BACKLOG.md` (the
+epics and stories with acceptance criteria and their `FEATURE-COMPLETION.md`
+IDs) and the plan table in `SPRINTS.md` are frozen as of that day. In short:
 
 1. **Sprints 1 to 9 (milestone M1): the beginner journey works end to end.**
    Defects and guards, one vocabulary, the indexer client against a fixture,
@@ -128,21 +133,22 @@ line with details behind it.
 
 ## 6. How work flows
 
-- One branch per sprint, named in `SPRINTS.md`. A new sprint branch starts from
-  the latest branch named in `SPRINTS.md` "Current state". Merge them in order.
-  When `main` moves for another reason (a venue PR), rebase the open
-  sprint branches on it before merging.
+- Work comes from the GitHub Project (https://github.com/orgs/Mitrio-Exchange/projects/1):
+  one branch per item, from the latest `main`. Link the pull request to its item and move the item as the
+  work moves. When `main` moves, merge it into the open branches before
+  merging them.
 - Ajeesh reviews and merges into `main`. Venue API changes stay in your PRs to
   this repository under `src/venue/` (ask V2).
-- Every sprint updates `SPRINTS.md` (status, commit, what is left) and, when it
-  closes acceptance, `FEATURE-COMPLETION.md` with evidence. That is how the next
-  person picks up the pieces: read the top of `SPRINTS.md`.
+- Finished work adds a section to `SPRINTS.md` (what was done and not done, red
+  runs, probes, review findings) and, when it closes acceptance,
+  `FEATURE-COMPLETION.md` with evidence. The next person picks up the pieces
+  from the project's current iteration and the latest section of `SPRINTS.md`.
 - Work is test-driven (section 7): red first, then green, then a mutation
-  probe, each recorded in the sprint notes.
-- A sprint is done when: `tsc` is clean, the full test suite passes with
+  probe, each recorded in its `SPRINTS.md` section.
+- Work is done when: `tsc` is clean, the full test suite passes with
   `.env.example` sourced, `yarn guards` passes, `yarn build` succeeds, an
-  independent review has been answered, and `SPRINTS.md` says what was done and
-  what was not.
+  independent review has been answered, `SPRINTS.md` says what was done and
+  what was not, and the project item is moved.
 
 Commands:
 
@@ -277,7 +283,8 @@ that bite most often:
 | Where does each figure come from | `ARCHITECTURE.md` |
 | What must the indexer serve | `INDEXER.md` |
 | What counts as done for each feature | `FEATURE-COMPLETION.md` |
-| What is next | `SPRINTS.md`, `RELEASE-BACKLOG.md` |
+| What is next | The GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1 |
+| What did finished work do, test by test | `SPRINTS.md` |
 | What did each past increment do and why | `UX-IMPLEMENTATION-03.md` to `-32.md` |
 | What went wrong on the old testnet | `UX-LEARNINGS-FROM-TESTNET.md` (sections 5, 6 and 7 first) |
 | How does the engine settle and stay verifiable | `MATCHING-ENGINE-WHITEPAPER.md` |

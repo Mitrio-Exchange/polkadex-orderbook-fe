@@ -1,6 +1,7 @@
 # Copilot instructions
 
 Read `AGENTS.md` and `CLAUDE.md` at the repository root before any change.
+What to work on is in the GitHub Project https://github.com/orgs/Mitrio-Exchange/projects/1.
 The rule that matters most:
 
 No production code without a test that failed first. For every behaviour or

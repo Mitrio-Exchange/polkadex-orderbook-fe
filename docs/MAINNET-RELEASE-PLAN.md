@@ -1,11 +1,12 @@
 # Mainnet release plan
 
 From `main` at `50521a3` (2026-11-25) to the Polkadex Orderbook front end live
-on Polkadex mainnet. Stories and their acceptance criteria are in
-`RELEASE-BACKLOG.md`; the finish line for each feature is
-`FEATURE-COMPLETION.md`; where development stands day to day is `SPRINTS.md`.
-This document orders the remaining work into milestones and sprints, says what
-each sprint must prove, and names every gate a release has to pass.
+on Polkadex mainnet. From 2026-11-28 the order of work and the status of
+every item are in the GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1.
+This document keeps the definition of the release, the outside dependencies
+(the live register of them) and the gates. The milestones and sprints below are
+the plan as of 2026-11-25: they say what each piece of work must prove. The
+finish line for each feature is `FEATURE-COMPLETION.md`.
 
 Every sprint below is strictly test-driven (`HANDOVER.md` section 7): its pull
 request records the failing run before the change and the mutation probes, and
@@ -90,11 +91,12 @@ and M2 are done, and repeats on the mainnet candidate.
 
 ## 4. Sprints
 
-Each sprint is one branch and one pull request, mergeable on its own. "Done"
-means: the acceptance criteria below and in `RELEASE-BACKLOG.md` are met; the
+Each sprint was planned as one branch and one pull request, mergeable on its
+own. "Done" means: the acceptance criteria below and any in the project item are met; the
 red run, green run and mutation probes are in the pull request; tsc, every
 test, `yarn guards` and `yarn build` pass; an independent review is answered;
-`SPRINTS.md` and `FEATURE-COMPLETION.md` record the outcome.
+the project item is moved, and `SPRINTS.md` and `FEATURE-COMPLETION.md` record
+the outcome.
 
 ### M1 Beginner journey
 
@@ -343,7 +345,7 @@ test, `yarn guards` and `yarn build` pass; an independent review is answered;
 
 ## 6. Keeping this plan true
 
-Each sprint updates its row in `SPRINTS.md`, its stories in
-`RELEASE-BACKLOG.md`, and its rows in `FEATURE-COMPLETION.md`. When a
+Each piece of work moves its item in the GitHub Project, adds its notes to
+`SPRINTS.md` and updates its rows in `FEATURE-COMPLETION.md`. When a
 dependency in section 2 changes, update the table here and `ROADMAP.md`. A
 change of scope is a product decision, recorded in `PRODUCT.md` and here.

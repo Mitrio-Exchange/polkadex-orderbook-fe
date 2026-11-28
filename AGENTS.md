@@ -49,4 +49,7 @@ Other hard rules (details in `CLAUDE.md` and `docs/ENGINEERING-RULES.md`):
 - Amounts are decimal strings or bigints, never JavaScript numbers.
 - Do not edit `.env` or paste its contents. `src/venue/` belongs to the venue
   team: say so in the pull request if you change it.
-- Where development stands: `docs/SPRINTS.md`, "Current state".
+- What to work on: the GitHub Project https://github.com/orgs/Mitrio-Exchange/projects/1
+  (backlog and iterations). Link the pull request to its item. If you cannot
+  open the project, ask for the item. Do not guess it. Engineering notes for
+  finished work go in `docs/SPRINTS.md`; `docs/RELEASE-BACKLOG.md` is frozen.
