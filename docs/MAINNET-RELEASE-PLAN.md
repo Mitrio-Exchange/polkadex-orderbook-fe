@@ -64,6 +64,7 @@ Each has an owner and a question ID; the plan tracks them at every gate.
 | X11 | The longest market list a device scope accepts (Q7) | Venue team | sprint 4 (default: every market with the same quote coin) |
 | X12 | The exit wording and what a revoked hold means for the user (V10) | Venue team | sprints 8 and 19 |
 | X13 | The mainnet runtime version's extrinsic format and metadata, checked against our `@polkadot/api` and the recommended wallets | Venue team, Ajeesh | sprint 26 |
+| X14 | The gateway's rolling 24-hour block per market in the `ticker` stream: window, `complete`, open, high, low, volume in lots and quote units, trade count (issue #52; fields proposed there on 2026-11-25) | Venue team | sprint 17 (B6) |
 
 ## 3. Milestones
 
@@ -195,11 +196,15 @@ test, `yarn guards` and `yarn build` pass; an independent review is answered;
   sentence (follow-up from PR #41). Time in force, Post only and expiry shipped
   in PR #44.
 
-**Sprint 17 - Home and Markets** (A8; FC-11; 3 days)
+**Sprint 17 - Home and Markets** (A8, B6; FC-11, FC-10, FC-12; 3 days)
 - Must prove: Home with prices, a Buy card and, when connected, holdings and
-  anything in flight; Markets sort and movers from covered data only.
-- Depends on: 24-hour figures and sparklines need sprint 16 (indexer trades) or
-  X8 (the datafeed); without them those columns say "not known".
+  anything in flight; Markets sort and movers from covered data only. The
+  gateway's 24-hour block (X14) mapped: change, volume, high and low on the
+  trading bar, change and volume in the list, partial figures labelled,
+  `null` kept unknown, a contract test against a recorded reply (issue #52).
+- Depends on: X14 for the 24-hour figures; until then the one sentence from
+  #53 stays. Sparklines need sprint 16 (indexer trades) or X8 (the datafeed);
+  without them they are not drawn.
 
 **Sprint 18 - Speed** (C3; FC-12; 3 days)
 - Must prove: keyboard (B, S, Esc, Enter, arrows), book grouping by tick,
