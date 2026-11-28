@@ -4,13 +4,15 @@ The order of work, what is done, what we need from the venue team, and what is
 still open. Updated as work lands. Phases refer to the parity matrix in
 `PRODUCT.md` section 5.
 
-From 2026-11-18 the order of work is [SPRINTS.md](SPRINTS.md), built from the
-review in `reviews/2026-11-18-full-review.md` and the stories in
+From 2026-11-28 the order of work is the GitHub Project,
+https://github.com/orgs/Mitrio-Exchange/projects/1. Before that it was
+[SPRINTS.md](SPRINTS.md), built from the review in
+`reviews/2026-11-18-full-review.md` and the stories in
 [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md). The phases below stay as the product
-scope; the sprints are how they are delivered.
+scope; the project's iterations are how they are delivered.
 
 [FEATURE-COMPLETION.md](FEATURE-COMPLETION.md) fixes the acceptance checklist
-for this scope. Use its stable IDs in future sprints and record evidence when
+for this scope. Use its stable IDs in future work and record evidence when
 closing a criterion. Implementation and launch qualification are separate.
 
 ---

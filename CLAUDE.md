@@ -81,9 +81,19 @@ Related: `docs/ENGINEERING-RULES.md` holds the rules learned in this codebase.
 
 ## Where development stands
 
-`docs/SPRINTS.md` says which sprint branch is the latest and what comes next.
-`docs/HANDOVER.md` is the project summary. Update `SPRINTS.md` at the end of
-every sprint.
+**The backlog and the iterations live in the GitHub Project** (from
+2026-11-28):
+https://github.com/orgs/Mitrio-Exchange/projects/1. It says what is next and
+holds each item's status. Take work from it, link each pull request to its
+item, and move the item as the work moves. If you cannot open the project, ask
+for the item. Do not guess it.
+
+`docs/SPRINTS.md` keeps the engineering record of each piece of work: its red
+runs, mutation probes and review findings, added when the work ends.
+`docs/RELEASE-BACKLOG.md` and the plan table in `SPRINTS.md` are frozen as of
+2026-11-28. If a project item does not state its acceptance criteria, look for
+the matching story in `docs/RELEASE-BACKLOG.md`. If you cannot match it, ask.
+`docs/HANDOVER.md` is the project summary.
 
 ## The plan of record
 

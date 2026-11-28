@@ -7,7 +7,7 @@ code writes "No code changed (docs only)." in both sections.
 
 ## Stories
 
-<!-- Backlog IDs and FEATURE-COMPLETION IDs this advances, e.g. A3, FC-03. -->
+<!-- The project item this closes (link), and the FEATURE-COMPLETION IDs it advances, e.g. FC-03. -->
 
 ## What changed
 

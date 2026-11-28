@@ -92,7 +92,9 @@ implementation later, but is not a prerequisite for the existing Simple flow.
 Superseded on 2026-11-18 by [SPRINTS.md](SPRINTS.md) and
 [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md), which follow the advice below: the
 journey first, FC-09 on the critical path, and new recovery features frozen
-until milestone M1. The earlier text is kept for its reasoning.
+until milestone M1. From 2026-11-28 planning is in the GitHub Project,
+https://github.com/orgs/Mitrio-Exchange/projects/1. The earlier text is kept for its
+reasoning.
 
 The previous planning range was about 20-30 further PR-sized sprints for
 features, followed by 4-6 for launch testing and fixes. It is an estimate, not
