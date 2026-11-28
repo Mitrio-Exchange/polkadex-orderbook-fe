@@ -8,6 +8,7 @@ import { getAddressFromMnemonic } from "@orderbook/core/helpers";
 import { estimateDeviceSetup, refreshDeviceSetupFacts, useDeviceSetup } from "@orderbook/core/hooks/useDeviceSetup";
 import type { DeviceApproval, DeviceSetupFacts } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { WALLET_DOWNLOADS } from "@/config/walletDownloads";
 import { CONNECT_WALLET as C } from "@/copy/connectWallet";
 import { afterConnectPath, originMarket } from "@/lib/connect/afterConnect";
 import { setupEntry } from "@/lib/connect/setupEntry";
@@ -101,7 +102,23 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const [importNext, setImportNext] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const { extensionsStatus } = useExtensions() as { extensionsStatus: Record<string, string> };
+  const { extensionsStatus, setExtensionStatus } = useExtensions();
+  const [found, setFound] = useState<Record<string, string>>({});
+  const [checked, setChecked] = useState(false);
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  function recheckWallets() {
+    const injected = (window as unknown as { injectedWeb3?: Record<string, unknown> }).injectedWeb3;
+    const next: Record<string, string> = {};
+    for (const id of ["talisman", "subwallet-js", "novawallet", "polkadot-js"]) {
+      if (injected?.[id]) {
+        next[id] = extensionsStatus[id] ?? "installed";
+        if (!extensionsStatus[id]) setExtensionStatus?.(id, "installed");
+      }
+    }
+    setFound(next);
+    setChecked(true);
+  }
   const { extensionAccounts, connectExtensionAccounts } = useExtensionAccounts() as {
     extensionAccounts: any[]; connectExtensionAccounts: (id: string) => Promise<boolean>;
   };
@@ -134,11 +151,11 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const extensions = useMemo(
     () =>
       listExtensions(
-        extensionsStatus,
+        { ...found, ...extensionsStatus },
         (window as unknown as { injectedWeb3?: Record<string, unknown> })
           ?.injectedWeb3 ?? null
       ),
-    [extensionsStatus]
+    [extensionsStatus, found]
   );
 
   const fundingAccounts = useMemo(
@@ -161,6 +178,8 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         return;
       }
       setStep("accounts");
+    } catch {
+      setWalletProblem(T.walletRefused);
     } finally {
       setBusy(false);
     }
@@ -221,11 +240,22 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         <p className="text-sm text-muted -mt-1 mb-1">
           {T.connectIntro}
         </p>
-        {extensions.length === 0 && (
-          <div className="text-sm text-muted bg-surface-2 border border-border rounded-xl p-4">
-            No wallet extension detected. Install Talisman, SubWallet, Nova or Polkadot.js,
-            then reload.
-          </div>
+        {!extensions.some((ext) => ext.usable) && (
+          <section className="text-sm bg-surface-2 border border-border rounded-xl p-4 flex flex-col gap-3">
+            <h3 className="font-semibold">{C.getWallet}</h3>
+            <ol className="list-decimal pl-5 space-y-2">
+              <li>{C.installStep}</li>
+              <li>{C.accountStep}</li>
+              <li>{mobile ? C.mobileStep : C.returnStep}</li>
+            </ol>
+            <div className="flex flex-wrap gap-4 text-accent-2 underline">
+              <a href={mobile ? WALLET_DOWNLOADS.nova : WALLET_DOWNLOADS.talisman} target="_blank" rel="noopener noreferrer">{mobile ? "Nova Wallet" : "Talisman"}</a>
+              <a href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">SubWallet</a>
+            </div>
+            {mobile && <p>{C.mobileNote}</p>}
+            <Button onClick={recheckWallets}>{C.recheck}</Button>
+            {checked && <p role="status">{C.notFound}</p>}
+          </section>
         )}
         {busy && <p role="status" className="text-sm text-muted">{T.walletAsking}</p>}
         {walletProblem && <p role="alert" className="text-sm text-down">{walletProblem}</p>}

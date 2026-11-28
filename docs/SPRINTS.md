@@ -7,14 +7,11 @@ criteria are in `RELEASE-BACKLOG.md`; the finish line is `FEATURE-COMPLETION.md`
 
 ## Current state
 
-- `main` at `e3e0c19` (2026-11-26) holds sprints 0 to 4 and 10, the venue
-  team's PRs #39 to #44, #46 and #47, #45 (the Advanced view's word list),
-  #49 (TDD enforced in CI, and the mainnet plan), #51 (the TDD rule in every
-  coding agent's file) and #53 (issue #52, front-end half).
-- Latest branch: `main`. Sprint 4 is merged, so the next sprint starts from it.
-- Next: sprint 5, `sprint-05-get-a-wallet`.
-- Open pull requests: #48 (the venue team's layout fix), changes requested
-  on 2026-11-25 (the TDD sections and `TDD-exempt` lines), waiting on Vivek.
+- `main` at `92b8ae1` includes sprints 0 to 4 and 10, plus PR #48.
+- Active branch: `sprint-05-get-a-wallet`, story A4, issue #57.
+- Sprint 5 is in progress: install guidance, rediscovery and rejection recovery
+  are implemented; live mobile handoff and wallet qualification remain.
+- Next after sprint 5: sprint 6, `sprint-06-add-funds-in-place`.
 - Open GitHub issues, triaged into the plan:
   - #52, 24h figures show "-": front end done in #53. The data half is X14
     (the gateway's rolling 24-hour block, fields proposed on the issue),
@@ -67,7 +64,7 @@ below is the status of every sprint in it.
 | 2 | `sprint-02-one-vocabulary` | A2 part 1: Funds, Add funds, Transfer, header, navigation, shared, `TERMS`; inline-copy guard warns | 08, 14 | 3 d | none | merged |
 | 3 | `sprint-03-indexer-client` | B1 | 09 | 3 d | none (fixture); Q3 to go live | merged |
 | 4 | `sprint-04-setup-one-screen` | A3, D1 | 03, 04 | 3 d | Q7; K1 (default applies); V3 for the sponsored path | merged (#50) |
-| 5 | `sprint-05-get-a-wallet` | A4 | 04 | 2 d | W1 (default applies) | todo |
+| 5 | `sprint-05-get-a-wallet` | A4 | 04 | 2 d | W1 (default applies); mobile handoff qualification | in progress |
 | 6 | `sprint-06-add-funds-in-place` | A5 | 05 | 3 d | none for this slice | todo |
 | 7 | `sprint-07-history-v2` | B3, A2 part 2; inline-copy guard fails | 09, 14 | 3 d | none | todo |
 | 8 | `sprint-08-send-to-wallet` | A6 without lost-reply resolution (the network pays withdrawals: PR #42) | 06 | 3 d | V8 to close FC-06 | todo |
@@ -1170,3 +1167,68 @@ pass (217 s); `yarn guards` pass (check-tdd: 12 changed modules reached;
 check-inline-copy 54 of 54, after a code line that looked like a sentence was
 split); `yarn test:scripts` 20 pass; `npx vite build` built.
 
+
+
+## Sprint 5: Get a wallet (in progress)
+
+Branch `sprint-05-get-a-wallet`, from `main` at `92b8ae1`. A4, FC-04,
+GitHub issue #57. The merged backlog is issue #55.
+
+Implemented:
+
+- A three-step Get a wallet section replaces the install-and-reload dead end.
+  W1 defaults: Talisman and SubWallet on desktop; Nova and SubWallet on phones.
+  Official download links open separately, preserving the current page.
+- "I have one now" reads injected wallets again, registers newly found supported
+  wallets with the existing provider and updates the chooser without reload.
+  An absent injection object is never replaced. No wallet prompt on discovery.
+- A thrown wallet connection error now uses the same plain refusal state as a
+  denied request. The wallet can be chosen again without exposing raw errors.
+- Mobile guidance explains opening this site inside the wallet browser. It
+  does not promise that browser-local drafts or keys transfer to a new origin.
+
+Strict TDD evidence:
+
+- Red: ConnectWallet.test.tsx, 4 new cases failed and 35 existing cases passed;
+  missing install links/recheck/mobile guidance, plus an unhandled rejection.
+- Green: 39 connect tests and 1,019 copy checks passed (1,058 total).
+- Mutation probes: suppressing rediscovery failed the late-wallet test;
+  suppressing the rejection message failed the retry test; replacing Nova's
+  mobile label with Talisman failed the mobile guidance test. All restored.
+
+Qualification still required (do not close A4 or FC-04):
+
+- Actual desktop installation/injection, permission refusal, reconnect and
+  device setup on the recommended wallets.
+- Actual iOS/Android wallet-browser handoff, selected market/side/amount/units
+  retained or explicitly reviewed in the new browser, and return behavior.
+- Verified deep links for the deployed origin. Nova's official app-link guide
+  requires DApp catalog registration. SubWallet's public integration guide does
+  not establish a tested app-opening link for this deployment. No unverified
+  link is advertised. These remain A4 acceptance work, not a scope deletion.
+
+Sources checked for mobile qualification:
+
+- https://docs.novawallet.io/nova-wallet-wiki/misc/developer-documentation/app-links/open-dapp
+- https://docs.novawallet.io/nova-wallet-wiki/dapps/connect-to-dapps
+- https://docs.subwallet.app/main/mobile-app-user-guide/connect-dapps-and-manage-website-access
+
+Self-review: discovery is limited to the four onboarding integrations already
+supported by the provider; installing another wallet cannot make an unsupported
+provider ID selectable. The recheck is read-only and never requests access.
+A phone's new browser cannot inherit this browser's draft, so this limitation
+is stated rather than treated as a successful handoff. Existing connect/setup
+regressions still run. The maintained UX learnings copy is absent on this
+machine; the repository copy was used and could not be diffed.
+
+Validation environment: Homebrew Node 22 cannot start because its simdjson
+library is missing. Local checks use Node 26 with native Web Storage disabled
+for jsdom (`NODE_OPTIONS=--no-experimental-webstorage`); Node 22 CI remains
+required before this sprint can finish.
+
+Final local validation: 234 test files, 4,149 tests passed with `.env.example`
+sourced. Typecheck, guards and production build passed. Yarn is unavailable;
+`npm run guards` and `npm run build` ran the identical package scripts. The
+existing inline-copy warning remains (53 sentences, below the 54 ceiling).
+Download configuration test failed first on the missing module; changing Nova's
+URL to a wrong host was caught, then restored. Build retains its chunk-size warning.

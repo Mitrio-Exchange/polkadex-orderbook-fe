@@ -524,3 +524,47 @@ describe("choosing a wallet", () => {
   });
 });
 
+
+describe("getting a wallet", () => {
+  it("offers two desktop wallets and three steps when none is usable", () => {
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Talisman" })).toHaveAttribute("href", "https://talisman.xyz/");
+    expect(screen.getByRole("link", { name: "SubWallet" })).toHaveAttribute("href", "https://www.subwallet.app/");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(window.injectedWeb3).toBeUndefined();
+  });
+  it("finds a late wallet without reloading or changing the route", async () => {
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    render(<MemoryRouter initialEntries={["/trading/DOTUSDT?view=simple"]}><ConnectWallet /><Where /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: C.recheck }));
+    expect(screen.getByText(C.notFound)).toHaveAttribute("role", "status");
+    Object.defineProperty(window, "injectedWeb3", { value: { talisman: {} }, configurable: true });
+    await userEvent.click(screen.getByRole("button", { name: C.recheck }));
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    expect(wallet.connect).toHaveBeenCalledWith("talisman");
+    expect(await screen.findByRole("button", { name: /My wallet/ })).toBeVisible();
+    expect(screen.getByTestId("where")).toHaveTextContent("/trading/DOTUSDT?view=simple");
+  });
+  it("keeps a rejected wallet connection retryable", async () => {
+    wallet.connect.mockRejectedValueOnce(new Error("private wallet error"));
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.walletRefused);
+    expect(screen.queryByText("private wallet error")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    expect(await screen.findByRole("button", { name: /My wallet/ })).toBeVisible();
+  });
+  it("offers mobile wallets with honest browser instructions", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Nova Wallet" })).toHaveAttribute("href", "https://novawallet.io/");
+    expect(screen.getByText(C.mobileStep)).toBeVisible();
+    expect(screen.getByRole("link", { name: "SubWallet" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Talisman" })).not.toBeInTheDocument();
+  });
+});
