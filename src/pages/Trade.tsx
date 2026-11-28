@@ -269,7 +269,9 @@ function MarketBar({
   const navigate = useNavigate();
   const change = tickerChange(market?.price_change_percent_num);
   return (
-    <div className="flex items-center gap-6 px-4 h-16 border-b border-border overflow-x-auto no-scrollbar">
+    // Wraps on a narrow screen or at large text: a strip that scrolled sideways without a scrollbar
+    // put the view toggle out of reach on a phone. At desktop width it stays one 64px row.
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 min-h-16 border-b border-border">
       {/*
         Every market the venue lists, from the same hook as the Markets page
         (review 2026-11-18, 3.1 C4). It had one option and could not switch.
