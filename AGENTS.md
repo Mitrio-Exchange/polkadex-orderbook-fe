@@ -53,3 +53,10 @@ Other hard rules (details in `CLAUDE.md` and `docs/ENGINEERING-RULES.md`):
   (backlog and iterations). Link the pull request to its item. If you cannot
   open the project, ask for the item. Do not guess it. Engineering notes for
   finished work go in `docs/SPRINTS.md`; `docs/RELEASE-BACKLOG.md` is frozen.
+
+## CTO coordination (read first each working day)
+
+Priorities, standing instructions, decisions and status for this repository live in `docs/cto/`. Read `docs/cto/README.md` once, then each day read `docs/cto/FROM-CTO.md`, `docs/cto/DECISIONS.md`, and new comments on issue #104 ("CTO notes").
+The backlog is the GitHub Project https://github.com/orgs/Mitrio-Exchange/projects/1: file every item there with a priority.
+At the end of each working block update `docs/cto/STATUS.md` in the same pull request as the work.
+Nothing is merged, deployed or posted without the CEO. No credentials anywhere.
