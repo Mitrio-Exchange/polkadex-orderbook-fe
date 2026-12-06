@@ -23,6 +23,23 @@ describe("listExtensions", () => {
     expect(list).toEqual([{ id: "polkadot-js", title: "Polkadot.js", usable: true }]);
   });
 
+  it("labels the Polkadot.js connection as Nova only inside the Nova wallet browser", () => {
+    const status = { "polkadot-js": "installed", "subwallet-js": "installed" };
+    const injected = { "polkadot-js": { enable: vi.fn() }, "subwallet-js": { enable: vi.fn() } };
+    expect(listExtensions(status, injected, true)).toEqual([
+      { id: "polkadot-js", title: "Nova Wallet", usable: true },
+      { id: "subwallet-js", title: "SubWallet", usable: true },
+    ]);
+    expect(listExtensions(status, injected, false)[0].title).toBe("Polkadot.js");
+  });
+
+  it("does not offer a remembered Nova alias as a second connection", () => {
+    const status = { novawallet: "installed", "polkadot-js": "installed" };
+    const injection = { enable: vi.fn() };
+    expect(listExtensions(status, { novawallet: injection, "polkadot-js": injection }, true).map(w => w.id))
+      .toEqual(["polkadot-js"]);
+  });
+
   it.each([null, {}, { enable: true }])("keeps an incomplete wallet unavailable (%j)", (injection) => {
     const [wallet] = listExtensions({ "subwallet-js": "installed" }, { "subwallet-js": injection });
     expect(wallet.usable).toBe(false);

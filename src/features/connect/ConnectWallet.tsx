@@ -112,7 +112,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   function recheckWallets() {
     const injected = injectedWallets();
     const next: Record<string, string> = {};
-    for (const id of ["talisman", "subwallet-js", "novawallet", "polkadot-js"]) {
+    for (const id of ["talisman", "subwallet-js", "polkadot-js"]) {
       if (canEnableWallet(injected?.[id])) {
         next[id] = extensionsStatus[id] ?? "installed";
         if (!extensionsStatus[id]) setExtensionStatus?.(id, "installed");
@@ -139,7 +139,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     proxiesSuccess,
   } = useConnectWalletProvider() as ReturnType<typeof useConnectWalletProvider> & { proxiesSuccess?: boolean };
 
-  const extensions = listExtensions({ ...found, ...extensionsStatus }, injectedWallets())
+  const extensions = listExtensions({ ...found, ...extensionsStatus }, injectedWallets(), window.walletExtension?.isNovaWallet === true)
     .filter((ext) => !mobile || ext.usable);
 
   const fundingAccounts = useMemo(
