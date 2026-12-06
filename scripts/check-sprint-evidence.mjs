@@ -7,6 +7,11 @@ const git = (...args) => execFileSync("git", ["--literal-pathspecs", ...args], {
 });
 const ancestor = (a, b) => spawnSync("git", ["merge-base", "--is-ancestor", a, b]).status === 0;
 const testFile = (path) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
+function addedTestLine(line) {
+  if (!line.startsWith("+") || line.startsWith("+++")) return false;
+  const text = line.slice(1).trim();
+  return text !== "" && !/^(?:\/\/|\/\*|\*|import\s+type\b)/.test(text);
+}
 const docsFile = (path) => /\.md$/i.test(path) || path === ".cursor/rules/tdd.mdc";
 const implementation = (path) =>
   /^(src|scripts)\//.test(path) && /\.(?:[cm]?[jt]sx?|css|sh)$/.test(path) &&
@@ -27,6 +32,8 @@ function check(base, head, docsOnly) {
     if (implementation(path) && !(status === "R100" && implementation(oldPath))) missing.add(path);
   }
 
+  if (missing.size === 0) return;
+
   const lines = git("diff", "--unified=0", fork, tip, "--", "docs/SPRINTS.md").split("\n");
   for (const line of lines.filter((text) => text.startsWith("+- TDD-red: "))) {
     const match = /^\+- TDD-red: ([0-9a-f]{7,40}) \| (.+?) \| (.+)$/.exec(line);
@@ -39,7 +46,7 @@ function check(base, head, docsOnly) {
     }
     const before = parents[0];
     const addedTest = git("diff", "--unified=0", before, red, "--", test).split("\n")
-      .some((text) => /^\+(?!\+\+)/.test(text) && !/^(?:\s*|\s*(?:\/\/|\/\*|\*|import\s+type\b).*)$/.test(text.slice(1)));
+      .some(addedTestLine);
     if (!testFile(test) || !addedTest || !git("ls-tree", "--name-only", tip, "--", test).trim()) {
       throw new Error(`${sha} must add test lines to ${test} and keep the test in the PR`);
     }

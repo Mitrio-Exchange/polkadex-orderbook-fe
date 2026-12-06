@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # check-pr-body: a pull request records its red run and its mutation probes (docs/HANDOVER.md
-# section 7). CI passes the body as PR_BODY (never interpolated into the shell) and re-runs when the
-# description is edited. Each of the two sections must exist outside HTML comments and say
+# section 7), along with the green run. CI passes the body as PR_BODY (never interpolated into the shell) and re-runs when the
+# description is edited. Each required section must exist outside HTML comments and say
 # something real: not the template's placeholder, not "n/a", "none", "tbd" or "-". A pull request
 # that changes no code may write "No code changed" in both.
 # Bash 3.2 and BSD awk compatible (scripts/check-bash32.sh).
@@ -22,7 +22,7 @@ clean=$(printf '%s\n' "${PR_BODY:-}" | tr -d '\r' | awk '
         else { out = out substr(line, 1, s - 1); line = substr(line, s + 4); incomment = 1 }
       }
     }
-    print out
+    sub(/[[:space:]]+$/, "", out); print out
   }')
 
 # The text under a "## <name>" heading, up to the next "## " heading, blank lines dropped.
