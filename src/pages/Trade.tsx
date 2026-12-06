@@ -271,7 +271,7 @@ function MarketBar({
   return (
     // Wraps on a narrow screen or at large text: a strip that scrolled sideways without a scrollbar
     // put the view toggle out of reach on a phone. At desktop width it stays one 64px row.
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 min-h-16 border-b border-border">
+    <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-2 px-4 py-2 min-h-16 border-b border-border">
       {/*
         Every market the venue lists, from the same hook as the Markets page
         (review 2026-11-18, 3.1 C4). It had one option and could not switch.
@@ -303,7 +303,9 @@ function MarketBar({
         />
         <Stat label="24h Volume" value={tickerNumber(market?.volume, 0)} />
       </>}
-      {day === "none" && <span className="text-[11px] text-muted max-w-48 shrink-0">{DAY_FIGURES.notYet}</span>}
+      {day === "none" && (
+        <span className="flex-[1_1_12ch] max-w-48 text-[11px] text-muted">{DAY_FIGURES.notYet}</span>
+      )}
       <fieldset disabled={busy} aria-label={TRADE_VIEW.title} className="ml-auto shrink-0 disabled:opacity-50">
         <Segmented
           value={mode}

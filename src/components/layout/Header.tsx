@@ -37,10 +37,11 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   return (
     // Wraps at large text (WCAG 1.4.10): one 56px row otherwise, and at 200% on a phone the buttons
     // move under the logo instead of pushing every page sideways.
-    <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 min-h-14 border-b border-border bg-bg">
+    <header className="relative md:sticky md:top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 min-h-14 border-b border-border bg-bg">
       <div className="flex items-center gap-6">
         <Link to="/" aria-label={SHELL.home(BRAND.name)}>
-          <Logo />
+          <Logo withWordmark={false} className="md:hidden" />
+          <Logo className="hidden md:inline-flex" />
         </Link>
         <nav className="hidden md:flex items-center gap-1">
           {desktopNav().map((n) => (
@@ -63,12 +64,11 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
 
       <div className="ml-auto flex items-center gap-2">
         {/*
-          Above phone width only: with it, the connected header was wider than a
-          390px screen and every page scrolled sideways. On a phone the drawer's
-          Funds leads to the same Add funds.
+          On smaller screens, Funds in the navigation leads to the same action.
+          Keep this shortcut for desktops so the tablet header fits on one row.
         */}
         {connected && (
-          <span className="hidden sm:inline-flex">
+          <span className="hidden lg:inline-flex">
             <Button variant="secondary" size="sm" onClick={() => navigate(WALLET.deposit)}>
               {SHELL.addFunds}
             </Button>
