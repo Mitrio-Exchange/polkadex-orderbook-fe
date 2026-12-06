@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -69,6 +69,8 @@ vi.mock("@/lib/account/sameAddress", () => ({
 }));
 vi.mock("@/config/venue", () => ({ venueNative: { symbol: "PDEX", decimals: 12 }, venueConfig: { ok: true, config: { sponsoredRegistration: true } } }));
 import { ConnectWallet } from "./ConnectWallet";
+
+afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -552,7 +554,8 @@ describe("getting a wallet", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
     wallet.status = {};
     const injection: { enable?: () => void } = {};
-    Object.defineProperty(window, "injectedWeb3", { value: { novawallet: injection }, configurable: true });
+    vi.stubGlobal("walletExtension", { isNovaWallet: true });
+    Object.defineProperty(window, "injectedWeb3", { value: { "polkadot-js": injection }, configurable: true });
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
 
     await userEvent.click(screen.getByRole("button", { name: C.recheck }));
@@ -563,10 +566,27 @@ describe("getting a wallet", () => {
     const enable = vi.fn();
     injection.enable = enable;
     await userEvent.click(screen.getByRole("button", { name: C.recheck }));
-    expect(wallet.register).toHaveBeenCalledWith("novawallet", "installed");
+    expect(wallet.register).toHaveBeenCalledWith("polkadot-js", "installed");
     expect(screen.getByRole("button", { name: /Nova Wallet/ })).toBeEnabled();
     expect(enable).not.toHaveBeenCalled();
     expect(wallet.connect).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /Nova Wallet/ }));
+    expect(provider.onSelectExtension).toHaveBeenCalledWith({ id: "polkadot-js", title: "Nova Wallet" });
+    expect(wallet.connect).toHaveBeenCalledWith("polkadot-js");
+  });
+
+  it("keeps mobile setup help when only an unsupported Nova alias was injected", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    vi.stubGlobal("walletExtension", { isNovaWallet: true });
+    wallet.status = {};
+    const enable = vi.fn();
+    Object.defineProperty(window, "injectedWeb3", { value: { novawallet: { enable } }, configurable: true });
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: C.recheck }));
+    expect(wallet.register).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Nova Wallet/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nova Wallet" })).toBeVisible();
+    expect(enable).not.toHaveBeenCalled();
   });
 
   it("omits an unavailable connection option on a phone even if the provider remembers it", () => {
