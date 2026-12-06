@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-06 - Sprint TDD enforcement in review
+The standing sprint rule requires a regression test before each behavior change, a passing run and a caught mutation. The proposed CI change verifies red checkpoints in Git and checks the PR evidence. Sprint closeout requires evidence for every delivered behavior. Independent review is pending. Main is unprotected. The merge-control decision remains tracked in #103. No deadline was set for that decision.
+
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
 
 ## 2026-12-04 (Orderbook FE) migrated into the repository; state as of the 2026-11-28 entry

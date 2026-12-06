@@ -339,6 +339,10 @@ test("a docs-only declaration is checked against the PR diff, including deletion
   write(dir, "docs/notes.md", "Sprint notes\n");
   commit(dir, "notes");
   assert.equal(review(dir, docs).status, 0);
+  write(dir, "package.json", '{"scripts":{"test":"node --test"}}\n');
+  commit(dir, "change the test command");
+  assert.equal(review(dir, docs).status, 1, "configuration also makes this a code PR");
+  git(dir, "rm", "-q", "package.json");
   git(dir, "rm", "-q", "src/lib/math/add.ts");
   commit(dir, "remove an operation");
   assert.equal(review(dir, docs).status, 1);

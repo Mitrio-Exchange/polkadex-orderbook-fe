@@ -25,9 +25,13 @@ module moved with its test, and a layout-only change (CSS classes, no logic)
 that an e2e spec measures, whose failing run is then the red run. Each needs a
 line `TDD-exempt: <file> - <reason>` in a commit message of the branch, one
 per file, with a reason of ten characters or more; the reviewer judges each.
-`scripts/check-pr-body.sh` fails a pull request whose description lacks the
-two sections. CI cannot see whether the test failed first; that is on you and
-on review. Full rules: `docs/HANDOVER.md` section 7.
+Keep the failing test in a commit before its implementation. For every changed
+behavior, record the test, observed failure, passing run and caught mutation
+in the sprint notes. Include the red commit, test path and implementation path
+as a TDD-red row. CI checks the commit order and the PR's Red run, Green run
+and Mutation probes sections. At sprint close, reconcile every changed behavior
+against that evidence. Leave any item with missing evidence open.
+Full rules: `docs/HANDOVER.md` section 7.
 
 Before saying anything is done, run and report the counts:
 
