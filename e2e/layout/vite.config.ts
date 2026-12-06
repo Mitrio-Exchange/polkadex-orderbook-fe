@@ -1,0 +1,35 @@
+import { defineConfig, type Alias } from "vite";
+import { fileURLToPath } from "node:url";
+import appConfig from "../../vite.config";
+
+// Layout-only harness: use the shipping components, stylesheet and Vite resolver.
+// Only data providers and the trading body are replaced; no network or signing.
+export default defineConfig((env) => {
+  const config = appConfig(env);
+  const mocks = new Map([
+    ["@orderbook/core/hooks", "providers"],
+    ["@orderbook/core/providers/user/profile", "providers"],
+    ["@orderbook/core/providers/public/settings", "providers"],
+    ["@orderbook/core/providers/user/connectWalletProvider", "providers"],
+    ["@/features/simpleTrade/SimpleTrade", "body"],
+    ["@/features/simpleTrade/SetPriceTrade", "body"],
+    ["@/components/trading/OrderRecovery", "body"],
+  ]);
+  return {
+    ...config,
+    resolve: { ...config.resolve, alias: [
+      ...[...mocks].map(([id, mock]) => ({
+        find: new RegExp(`^${id}$`),
+        replacement: fileURLToPath(new URL(`./${mock}.tsx`, import.meta.url)),
+      })),
+      ...(config.resolve!.alias as Alias[]),
+    ] },
+    publicDir: false,
+    build: {
+      ...config.build,
+      outDir: "e2e/.run/layout-dist",
+      rollupOptions: { input: "e2e/layout/index.html" },
+    },
+    preview: { host: "127.0.0.1", port: 5192, strictPort: true, proxy: {} },
+  };
+});

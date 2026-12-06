@@ -1,0 +1,28 @@
+name: Layout
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: npm ci --prefix e2e
+      - run: node e2e/node_modules/@playwright/test/cli.js install --with-deps chromium
+      - run: set -a && . ./.env.example && set +a && node e2e/node_modules/@playwright/test/cli.js test --config e2e/layout.config.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: layout-failures
+          path: e2e/.run/layout
+          include-hidden-files: true

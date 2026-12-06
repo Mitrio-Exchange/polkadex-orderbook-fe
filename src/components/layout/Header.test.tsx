@@ -59,7 +59,7 @@ describe("Header", () => {
     expect(screen.queryByRole("button", { name: "Wallet" })).toBeNull();
   });
 
-  it("fits a phone when connected: the wallet button is named by its address, and Add funds waits for a wider screen", () => {
+  it("fits a phone when connected: the wallet button is named by its address, and Add funds waits for desktop width", () => {
     // Review of #42: at 390px the connected header was wider than the screen. The address text
     // is hidden on a phone, so the button's name carries it, and the drawer's Funds leads to Add funds.
     state.address = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
@@ -67,7 +67,7 @@ describe("Header", () => {
     const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
     expect(wallet).toHaveAttribute("aria-haspopup", "menu");
     expect(screen.getByText(trunc(state.address))).toHaveClass("hidden", "sm:inline");
-    expect(screen.getByRole("button", { name: TERMS.addFunds }).parentElement).toHaveClass("hidden", "sm:inline-flex");
+    expect(screen.getByRole("button", { name: TERMS.addFunds }).parentElement).toHaveClass("hidden", "lg:inline-flex");
   });
 
   it("keeps Funds active on History, which lives inside it", () => {
