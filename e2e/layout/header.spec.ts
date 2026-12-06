@@ -1,0 +1,63 @@
+import { expect, test } from "@playwright/test";
+import { BRAND } from "../../src/config/brand";
+import { SHELL } from "../../src/copy/shell";
+
+// Shipping header and CSS with presentation-only data; no wallet or venue writes.
+for (const connected of [false, true]) {
+  for (const width of [320, 390, 767, 768, 880, 1023, 1024, 1440]) {
+    test(`header at ${width}px, ${connected ? "connected" : "signed out"}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/e2e/layout/index.html?header&text=100${connected ? "&connected" : ""}`);
+      const header = page.getByRole("banner");
+      const home = header.getByRole("link", { name: SHELL.home(BRAND.name), exact: true });
+      await expect(home).toBeVisible();
+      await expect(header.getByRole("button", {
+        name: connected ? new RegExp("^" + SHELL.wallet("")) : SHELL.connect,
+      })).toBeVisible();
+
+      const addFunds = header.getByRole("button", { name: SHELL.addFunds, exact: true });
+      if (connected && width >= 1024) await expect(addFunds).toBeVisible();
+      else await expect(addFunds).toBeHidden();
+
+      const logo = home.getByRole("img", { name: BRAND.name, exact: true });
+      const box = await logo.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.height).toBeGreaterThan(0);
+      // The phone mark is nearly square; the full lockup is over four times wider.
+      if (width < 768) expect.soft(box!.width / box!.height).toBeLessThan(1.2);
+      else expect(box!.width / box!.height).toBeGreaterThan(4);
+
+      await page.evaluate(() => window.scrollTo(0, 400));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      const scrolled = await header.boundingBox();
+      if (width < 768) expect(scrolled!.y + scrolled!.height).toBeLessThanOrEqual(0);
+      else expect(scrolled!.y).toBe(0);
+      if (width >= 768) {
+        const spread = await header.evaluate(el => {
+          const children = [el.firstElementChild!, el.lastElementChild!].map(c => c.getBoundingClientRect());
+          return Math.abs(children[0].top + children[0].height / 2 - children[1].top - children[1].height / 2);
+        });
+        expect(spread, "header controls stay on one row").toBeLessThanOrEqual(1);
+      }
+      const overflow = await header.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+    });
+  }
+}
+
+for (const width of [320, 390]) {
+  test(`phone controls remain reachable at ${width}px and 200% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/e2e/layout/index.html?header&text=200");
+    const header = page.getByRole("banner");
+    for (const name of [SHELL.connect, SHELL.openMenu]) {
+      const control = header.getByRole("button", { name, exact: true });
+      await expect(control).toBeVisible();
+      const rect = await control.boundingBox();
+      expect(rect).not.toBeNull();
+      expect(rect!.x).toBeGreaterThanOrEqual(0);
+      expect(rect!.x + rect!.width).toBeLessThanOrEqual(width);
+    }
+    expect(await header.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}
