@@ -27,6 +27,13 @@ can wrap beside the other market controls with smaller gaps on phones.
   market and wallet state. It checks both sides of the header breakpoints and
   retains the desktop controls. Live daily ticker data remains tracked by #52.
 
+Five layout behaviors have recorded red, green and mutation results: the phone
+logo, phone scrolling, tablet shortcut breakpoint, 320px summary overflow and
+390px summary wrapping. Independent review of the five remains pending.
+
+- TDD-red: 916a384 | e2e/layout/header.spec.ts | src/components/layout/Header.tsx
+- TDD-red: 916a384 | e2e/layout/market-summary.spec.ts | src/pages/Trade.tsx
+
 ## State on 2026-11-28
 
 When planning moved to the project:
