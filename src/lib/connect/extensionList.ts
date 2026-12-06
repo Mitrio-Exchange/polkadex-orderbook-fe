@@ -30,15 +30,7 @@ export type ListedExtension = {
   reason?: string;
 };
 
-/**
- * Deliberately a local map rather than an import from
- * `@polkadot-cloud/assets/extensions`.
- *
- * That package is a dependency of `@aksumite/react-providers`, not of MM.
- * Importing it here would work only because of hoisting, and would break the
- * day the provider changed its dependency. A handful of display strings is not
- * worth a phantom dependency.
- */
+// Keep the display names independent of the icon bundle and its module-load browser detection.
 const TITLES: Record<string, string> = {
   "polkadot-js": "Polkadot.js",
   talisman: "Talisman",
@@ -64,10 +56,12 @@ export const canEnableWallet = (wallet: unknown): boolean =>
 
 export const listExtensions = (
   status: Record<string, string> | null | undefined,
-  injected: Record<string, unknown> | null | undefined
+  injected: Record<string, unknown> | null | undefined,
+  isNovaWallet = false
 ): ListedExtension[] =>
-  Object.keys(status ?? {}).map((id) => {
-    const title = extensionTitle(id);
+  // "novawallet" is an icon ID. The account provider connects Nova through "polkadot-js".
+  Object.keys(status ?? {}).filter((id) => id !== "novawallet").map((id) => {
+    const title = id === "polkadot-js" && isNovaWallet ? TITLES.novawallet : extensionTitle(id);
 
     if (canEnableWallet(injected?.[id])) return { id, title, usable: true };
 

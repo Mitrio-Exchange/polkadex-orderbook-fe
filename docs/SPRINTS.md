@@ -7,6 +7,36 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 5 kickoff, Nova wallet connection (#57)
+
+After #110 merged, Iteration 5 started early with the open P0 wallet item
+from Iteration 3. The Project calendar dates are January 22 through February
+4, 2027. The release milestone for #57 is still Sprint 05.
+
+The Node 22 checks for [#97](https://github.com/Mitrio-Exchange/polkadex-orderbook-fe/actions/runs/46124319069)
+and [#109](https://github.com/Mitrio-Exchange/polkadex-orderbook-fe/actions/runs/47710639731)
+passed. #109 covered late injection using a simulated Nova ID. In the
+installed provider, `novawallet` names an icon. Account discovery, permission
+and account filtering use `polkadot-js`. Nova documents its runtime marker in
+its [integration guide](https://docs.novawallet.io/nova-wallet-wiki/misc/developer-documentation/integrate-nova-wallet).
+
+| Behavior | Failure before the fix | Mutation caught after the fix |
+|---|---|---|
+| Name the Polkadot.js connection Nova Wallet only when Nova identifies itself | A Nova browser showed Polkadot.js | Ignoring the marker failed the late-wallet case. Always renaming failed the ordinary Polkadot.js case |
+| Keep an icon-only alias out of discovery and the wallet list | Recheck registered an unsupported ID. A remembered alias offered a second choice | Registering the alias failed the mobile setup case. Restoring it to the list failed the duplicate case |
+| Use the provider ID when the user chooses Nova | The built app had no Nova button to select | Passing the display name to the provider failed the selection assertion |
+
+- TDD-red: 5c8f526 | src/lib/connect/extensionList.test.ts | src/lib/connect/extensionList.ts
+- TDD-red: 5c8f526 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 5c8f526 | e2e/tests/12-nova-wallet.spec.ts | src/features/connect/ConnectWallet.tsx
+
+Red: four focused tests and the browser test failed. Green: 56 focused tests
+and the browser test passed. The shipping provider requested access only
+after selection, recovered from a refusal, and listed the test account on the
+original market route. All five probes were caught and restored. The wallet
+bridge was simulated in Chrome. Deployed app links, cross-browser trade
+drafts, real wallet qualification and independent review remain open.
+
 ## 2026-12-06 - Iteration 4 kickoff, Advanced feedback (#102)
 
 The Project schedules Iteration 4 for January 8-21, 2027. It started early

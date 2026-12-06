@@ -2,6 +2,12 @@
 import { expect, test } from "@playwright/test";
 import { CONNECT_WALLET, DEVICE_SETUP, TERMS } from "../lib/words";
 
+declare global {
+  interface Window {
+    recordNovaRequest: () => Promise<void>;
+  }
+}
+
 test.use({ viewport: { width: 390, height: 844 }, userAgent: "Mozilla/5.0 (iPhone)" });
 
 test("a late Nova bridge can refuse and then share an account on the same market", async ({ page }) => {
@@ -18,7 +24,7 @@ test("a late Nova bridge can refuse and then share an account on the same market
     const account = { address: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", name: "Nova test account", type: "sr25519" };
     const bridge = {
       enable: async () => {
-        await (window as Window & { recordNovaRequest: () => Promise<void> }).recordNovaRequest();
+        await window.recordNovaRequest();
         if (!declined) {
           declined = true;
           throw new Error("Permission declined");
