@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-06 - Iteration 6 started
+PR #111 merged. Iteration 6 carries P0 #57 forward. A Simple buy or sell draft can move to a second browser through a market link and a local file. Chrome tests cover both buy and sell amounts beyond JavaScript's safe integer range. Deployed wallet links, real desktop and phone runs, and independent review remain open. Release Sprint 06 still waits on #57.
+
 ## 2026-12-06 - Iteration 5 started
 PR #110 merged and #102 is Done. Iteration 5 carries #57 forward. A browser test now exercises Nova discovery, permission refusal and retry through the shipped account provider with a simulated wallet. Deployed mobile links, cross-browser drafts, real wallet qualification and independent review are still open. Release Sprint 06 waits on #57.
 
@@ -34,6 +37,3 @@ Merged: #49 strict TDD (5100f4d), #50 sprint 4, #51 agent instructions. #53 fix 
 
 ## 2026-11-25 (Orderbook FE, condensed from five entries)
 Built strict TDD in CI (check-tdd, check-pr-body, PR template), docs/MAINNET-RELEASE-PLAN.md (scope, X1-X13, M1-M5, sprints to launch, gates) and sprint 4 one-screen setup (3 actions, 1 wallet request, quote-coin scope, no seed phrase shown or kept). The TDD rule opens every agent instruction file and a guard keeps all five identical. Layout-only changes measured by an e2e spec may be TDD-exempt (HANDOVER 7.1). GitHub does not block merging a red PR until the organisation is on GitHub Team (decision for the CEO, #103). Advanced view option is "Post only" (CEO). Issue #52: the venue team is asked for a rolling 24h `day` block in the gateway ticker stream (open, high, low, lots, quote_amount, trade_count, window, complete).
-
-## 2026-11-23 (Orderbook FE)
-Merged #41, #44, #42 after re-review (main 8f6b7cd). Follow-ups noted on the PRs: a few raw venue sentences can still reach an Advanced order error (#41); "Nothing traded" shows as a success toast (#44); the ready-to-collect panel says both "nothing to do" and "confirm to collect" (#42). The CEO decided the Advanced view gets its own word list.

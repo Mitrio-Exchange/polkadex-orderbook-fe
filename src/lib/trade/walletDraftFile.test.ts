@@ -13,8 +13,9 @@ const saved = () => makeWalletDraftFile(venue, market, buy)!;
 
 describe("an unsigned Simple draft for a wallet browser", () => {
   it("exports only the venue, pair, spending units, side and exact amount", () => {
-    const file = makeWalletDraftFile({ ...venue, mainAddress: "not-for-export" }, market,
-      { ...buy, signature: "not-for-export" });
+    const connectedVenue = { ...venue, mainAddress: "not-for-export" };
+    const signedInput = { ...buy, signature: "not-for-export" };
+    const file = makeWalletDraftFile(connectedVenue, market, signedInput);
     expect(file).toEqual({
       format: "orderbook-simple-draft-v1", ...venue, marketId: market.id,
       baseId: "native", quoteId: "local:7", payId: "local:7", payDecimals: 6, side: "buy", amount,

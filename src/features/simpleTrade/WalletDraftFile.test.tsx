@@ -7,8 +7,8 @@ import { WalletDraftFile } from "./WalletDraftFile";
 
 vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
 const venue = { genesisHash: "0x" + "12".repeat(32), venueId: 3, pallet: "Orderbook" };
-const market = { id: "base-quote", baseAsset: { id: "base", ticker: "BASE", decimal: 12 },
-  quoteAsset: { id: "quote", ticker: "QUOTE", decimal: 6 } };
+const market = { id: "base-quote", baseAsset: { id: "base", name: "Base", ticker: "BASE", decimal: 12 },
+  quoteAsset: { id: "quote", name: "Quote", ticker: "QUOTE", decimal: 6 } };
 const file = { format: "orderbook-simple-draft-v1", ...venue, marketId: "base-quote", baseId: "base",
   quoteId: "quote", payId: "base", payDecimals: 12, side: "sell", amount: "123.000000000007" };
 const open = async (typed = "12") => {

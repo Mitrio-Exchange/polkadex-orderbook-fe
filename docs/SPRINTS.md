@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 6 kickoff, move a Simple draft to a wallet browser (#57)
+
+PR #111 merged at `ba6ce78` with passing [verify](https://github.com/Mitrio-Exchange/polkadex-orderbook-fe/actions/runs/47714213497)
+and [layout](https://github.com/Mitrio-Exchange/polkadex-orderbook-fe/actions/runs/47714213499) jobs.
+P0 #57 (release Sprint 05, FC-04) carries into Project
+Iteration 6, scheduled February 5-18, 2027. Work started early.
+
+A trader can save an unsigned buy or sell amount on the idle Simple form,
+open the public market link in the wallet browser and choose the local file.
+The destination validates the network, venue, pair and spending units, shows
+the side and exact amount, and waits for the trader to apply the draft.
+Only the file contains the amount. Applying it edits the form without
+requesting a wallet connection, signature or order.
+
+- TDD-red: ba1aa1c | src/lib/trade/walletDraftFile.test.ts | src/lib/trade/walletDraftFile.ts
+- TDD-red: ba1aa1c | src/features/simpleTrade/WalletDraftFile.test.tsx | src/features/simpleTrade/WalletDraftFile.tsx
+- TDD-red: ba1aa1c | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+- TDD-red: ba1aa1c | src/pages/Trade.drafts.test.tsx | src/copy/tradeView.ts
+- TDD-red: ba1aa1c | src/features/connect/ConnectWallet.test.tsx | src/copy/connectWallet.ts
+- TDD-red: ba1aa1c | e2e/tests/13-wallet-draft.spec.ts | src/features/simpleTrade/WalletDraftFile.tsx
+
+Red: both Chrome cases filled the amount and stopped at the missing handoff
+control. Two Trade screen assertions and the mobile guidance assertion
+failed. The new format and component suites could not load the missing modules.
+Green: 1,141 focused tests passed. Both real file download/upload cases
+restored 9007199254740993.000001 in a fresh browser context, spending the
+quote coin on Buy and the base coin on Sell.
+
+All 16 mutations failed the intended tests and were restored:
+
+| Behavior | Changes the tests caught |
+|---|---|
+| Private, exact export and valid import | Rounding the amount, including wallet fields, using buy units on sell, ignoring venue identity, misclassifying pair/unit changes, accepting invalid amounts or unknown file versions |
+| File choice and review | Applying on file read, reading an oversized file, letting an older read win, suppressing the invalid-amount feedback |
+| Trade and mobile guidance | Putting the amount in the market link, removing the privacy notice, offering handoff in Advanced or during review, omitting the mobile save instruction |
+
+The browser fixture supplies a public market list. The Trade screen, file
+transfer, routing and amount controls run from the built app. Actual phone
+file access, deployed wallet app links, desktop and mobile wallet runs and
+independent review remain open on #57. The repository UX learnings were
+used because the separately maintained copy was unavailable.
+
 ## 2026-12-06 - Iteration 5 kickoff, Nova wallet connection (#57)
 
 After #110 merged, Iteration 5 started early with the open P0 wallet item
