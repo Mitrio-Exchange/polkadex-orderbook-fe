@@ -1,8 +1,8 @@
 <!--
 Strict test-driven development (docs/HANDOVER.md section 7). CI fails this pull request when
-"Red run" or "Mutation probes" is missing or still this placeholder (scripts/check-pr-body.sh), and
-when a changed module has no changed test (scripts/check-tdd.sh). A pull request that changes no
-code writes "No code changed (docs only)." in both sections.
+"Red run", "Green run" or "Mutation probes" is missing or still this placeholder (scripts/check-pr-body.sh), and
+when a changed module has no changed test (scripts/check-tdd.sh). A pull request that changes only
+documentation writes "No code changed (docs only)." in the red and mutation sections.
 -->
 
 ## Stories
@@ -15,7 +15,7 @@ code writes "No code changed (docs only)." in both sections.
 
 ## Red run
 
-<!-- The tests you wrote first, and how they failed before the change: the command and the failure. -->
+<!-- The tests you wrote first, and how they failed before the change: the command and the observed failure for each behavior. Record the TDD-red rows in docs/SPRINTS.md (HANDOVER section 7.1). -->
 
 ## Green run
 

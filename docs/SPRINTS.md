@@ -62,7 +62,7 @@ When planning moved to the project:
    not record them; from sprint 4 every piece of work does. From 2026-11-25 CI
    enforces it (`HANDOVER.md` 7.1): `check-tdd` fails a branch whose changed
    module has no changed test reaching it, and `check-pr-body` fails a pull
-   request without a red run and mutation probes.
+   request without red, green and mutation evidence for changed behavior.
 3. Work is done when `tsc` is clean, every test passes with `.env.example`
    sourced, `yarn guards` and `yarn build` pass, an independent review has been
    answered, the project item is moved, and this file records the outcome.
@@ -73,6 +73,38 @@ When planning moved to the project:
    the project (Ajeesh manages it), unless one blocks the journey and is fixed
    at once (as #52 was). Work that waits on another team is an X row in
    `MAINNET-RELEASE-PLAN.md` section 2.
+
+6. At sprint close, reconcile the behaviors delivered against the Project
+   acceptance criteria and the final diff. Record how many have a verified
+   failing test, passing result and caught mutation out of the total delivered.
+   An item with a gap stays open. See HANDOVER section 7.1 for the evidence row.
+
+## 2026-12-06 - Verifiable test-first evidence for every sprint
+
+- Green evidence and PR scope: before the change the guard returned success
+  for a missing green run, a misleading heading and a docs-only declaration
+  on a code change. The new tests expected exit 1 and received 0.
+- Commit order and source coverage: the same suite showed that a missing
+  checkpoint or a test committed alongside its implementation also passed.
+  The CI check now compares the actual PR base and head and reads the newly
+  recorded checkpoints. Unit and browser regression files are accepted.
+- Compatibility: the first checker rejected a documentation correction to
+  historical evidence and a Markdown heading with trailing spaces. Both cases
+  were captured before their fixes and now pass.
+- Mutation probes: removing the green check, accepting missing evidence,
+  allowing implementation in the red commit, rechecking historical
+  documentation and dropping whitespace handling each failed its regression.
+  Removing the docs-only diff check exposed a missing configuration case.
+  Adding it caught the mutation, then passed against the restored checker.
+- Test command: `yarn test:scripts`. For review, compare the red commits
+  below with the passing run on the PR. The distinct behaviors are green
+  evidence, docs-only classification, coverage of changed implementation
+  files, commit order, historical notes and Markdown heading compatibility.
+
+- TDD-red: cbd75e4 | scripts/checkTdd.test.mjs | scripts/check-pr-body.sh
+- TDD-red: cbd75e4 | scripts/checkTdd.test.mjs | scripts/check-sprint-evidence.mjs
+- TDD-red: ea89fb3 | scripts/checkTdd.test.mjs | scripts/check-pr-body.sh
+- TDD-red: ea89fb3 | scripts/checkTdd.test.mjs | scripts/check-sprint-evidence.mjs
 
 ## Plan (frozen 2026-11-28)
 

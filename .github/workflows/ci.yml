@@ -48,8 +48,10 @@ jobs:
       # change and the deliberate breaks the tests caught. The body is passed as an environment
       # variable, never interpolated into the shell.
       - if: github.event_name == 'pull_request'
-        run: bash scripts/check-pr-body.sh
+        run: bash scripts/check-pr-body.sh "$PR_BASE" "$PR_HEAD"
         env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
 
       - run: node node_modules/typescript/bin/tsc --noEmit
