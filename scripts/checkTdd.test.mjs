@@ -401,3 +401,22 @@ test("browser tests can prove a layout change, and a byte-identical move needs n
   const result = review(dir);
   assert.equal(result.status, 0, result.stderr + result.stdout);
 });
+
+test("editing historical sprint notes does not require replaying an old checkpoint", (t) => {
+  const dir = repo();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  write(dir, "docs/SPRINTS.md", evidenceLine("abcdef0"));
+  commit(dir, "old notes");
+  git(dir, "branch", "-f", "main", "HEAD");
+  write(dir, "docs/SPRINTS.md", evidenceLine("abcdef0", "src/old.test.ts", "src/old.ts"));
+  commit(dir, "correct an old documentation path");
+  const result = review(dir);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("formatting whitespace is allowed after an exact phase heading", () => {
+  const result = spawnSync("bash", [CHECK_PR], {
+    encoding: "utf8", env: { ...process.env, PR_BODY: BODY_OK.replace("## Red run\n", "## Red run  \n") },
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
