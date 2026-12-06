@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { extensionTitle, listExtensions } from "./extensionList";
 
@@ -17,8 +17,15 @@ describe("extensionTitle", () => {
 
 describe("listExtensions", () => {
   it("marks a wallet usable only when it is actually injected", () => {
-    const list = listExtensions({ "polkadot-js": "installed" }, { "polkadot-js": {} });
+    const enable = vi.fn();
+    const list = listExtensions({ "polkadot-js": "installed" }, { "polkadot-js": { enable } });
+    expect(enable).not.toHaveBeenCalled();
     expect(list).toEqual([{ id: "polkadot-js", title: "Polkadot.js", usable: true }]);
+  });
+
+  it.each([null, {}, { enable: true }])("keeps an incomplete wallet unavailable (%j)", (injection) => {
+    const [wallet] = listExtensions({ "subwallet-js": "installed" }, { "subwallet-js": injection });
+    expect(wallet.usable).toBe(false);
   });
 
   it("catches the MetaMask case and names the missing snap", () => {

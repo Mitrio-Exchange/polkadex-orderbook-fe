@@ -22,7 +22,7 @@ const { provider, setup, estimate, refresh, wallet, access, limits, store, ACCOU
     subscribe(listener: () => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); },
     bump() { this.version += 1; this.listeners.forEach((l) => l()); },
   },
-  wallet: { status: { talisman: "installed" } as Record<string, string>, connect: vi.fn(async (_id: string) => true) },
+  wallet: { status: { talisman: "installed" } as Record<string, string>, connect: vi.fn(async (_id: string) => true), register: vi.fn() },
   provider: {
     selectedWallet: undefined as undefined | { address: string; name: string; source: string },
     selectedExtension: { id: "talisman" }, onSelectExtension: vi.fn(), onSelectWallet: vi.fn(),
@@ -37,7 +37,7 @@ const { provider, setup, estimate, refresh, wallet, access, limits, store, ACCOU
   limits: { value: { state: "checking" } as unknown, calls: [] as unknown[] },
 }));
 vi.mock("@aksumite/react-providers", () => ({
-  useExtensions: () => ({ extensionsStatus: wallet.status }),
+  useExtensions: () => ({ extensionsStatus: wallet.status, setExtensionStatus: wallet.register }),
   useExtensionAccounts: () => ({ extensionAccounts: [ACCOUNT], connectExtensionAccounts: wallet.connect }),
 }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", async () => {
@@ -88,7 +88,7 @@ beforeEach(() => {
   limits.value = { state: "checking" }; limits.calls = [];
   setup.refetch.mockImplementation(async () => ({ isError: false, data: setup.data }));
   refresh.mockImplementation(async () => (setup.data as { facts: unknown }).facts);
-  Object.defineProperty(window, "injectedWeb3", { value: { talisman: {} }, configurable: true });
+  Object.defineProperty(window, "injectedWeb3", { value: { talisman: { enable: vi.fn() } }, configurable: true });
   setup.isError = false;
   setup.data = {
     facts: { block: 1000, dailyWindow: 7200, blockTimeMs: 12000, registered: false, sponsorEligible: true, deposit: "15" },
@@ -541,13 +541,55 @@ describe("getting a wallet", () => {
     render(<MemoryRouter initialEntries={["/trading/DOTUSDT?view=simple"]}><ConnectWallet /><Where /></MemoryRouter>);
     await userEvent.click(screen.getByRole("button", { name: C.recheck }));
     expect(screen.getByText(C.notFound)).toHaveAttribute("role", "status");
-    Object.defineProperty(window, "injectedWeb3", { value: { talisman: {} }, configurable: true });
+    Object.defineProperty(window, "injectedWeb3", { value: { talisman: { enable: vi.fn() } }, configurable: true });
     await userEvent.click(screen.getByRole("button", { name: C.recheck }));
     await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
     expect(wallet.connect).toHaveBeenCalledWith("talisman");
     expect(await screen.findByRole("button", { name: /My wallet/ })).toBeVisible();
     expect(screen.getByTestId("where")).toHaveTextContent("/trading/DOTUSDT?view=simple");
   });
+  it("registers a late mobile wallet only after it exposes a connection method", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    wallet.status = {};
+    const injection: { enable?: () => void } = {};
+    Object.defineProperty(window, "injectedWeb3", { value: { novawallet: injection }, configurable: true });
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+
+    await userEvent.click(screen.getByRole("button", { name: C.recheck }));
+    expect(wallet.register).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Nova Wallet/ })).not.toBeInTheDocument();
+    expect(screen.getByText(C.notFound)).toBeVisible();
+
+    const enable = vi.fn();
+    injection.enable = enable;
+    await userEvent.click(screen.getByRole("button", { name: C.recheck }));
+    expect(wallet.register).toHaveBeenCalledWith("novawallet", "installed");
+    expect(screen.getByRole("button", { name: /Nova Wallet/ })).toBeEnabled();
+    expect(enable).not.toHaveBeenCalled();
+    expect(wallet.connect).not.toHaveBeenCalled();
+  });
+
+  it("omits an unavailable connection option on a phone even if the provider remembers it", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    wallet.status = { "subwallet-js": "installed" };
+    Object.defineProperty(window, "injectedWeb3", { value: {}, configurable: true });
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: /SubWallet/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "SubWallet" })).toBeVisible();
+  });
+
+  it("returns to discovery if the wallet disappears between display and selection", async () => {
+    render(<MemoryRouter initialEntries={["/trading/DOTUSDT?view=simple"]}><ConnectWallet /><Where /></MemoryRouter>);
+    const detected = screen.getByRole("button", { name: /Talisman/ });
+    expect(detected).toBeEnabled();
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    await userEvent.click(detected);
+    expect(wallet.connect).not.toHaveBeenCalled();
+    expect(provider.onSelectExtension).not.toHaveBeenCalled();
+    expect(screen.getByText(C.notFound)).toBeVisible();
+    expect(screen.getByTestId("where")).toHaveTextContent("/trading/DOTUSDT?view=simple");
+  });
+
   it("keeps a rejected wallet connection retryable", async () => {
     wallet.connect.mockRejectedValueOnce(new Error("private wallet error"));
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
