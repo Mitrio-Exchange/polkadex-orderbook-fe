@@ -1,0 +1,21 @@
+// Ship the normal app bundle with a deterministic public market list for the two-browser fixture.
+import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
+import appConfig from "../../vite.config";
+
+export default defineConfig(env => {
+  const app = appConfig(env);
+  const catalog = fileURLToPath(new URL("./markets.ts", import.meta.url));
+  return {
+    ...app,
+    plugins: [...(app.plugins ?? []), {
+      name: "wallet-draft-market-fixture",
+      enforce: "pre" as const,
+      resolveId(id, importer) {
+        if (id === "./useMarkets" && importer?.endsWith("/src/core/hooks/index.ts")) return catalog;
+      },
+    }],
+    build: { ...app.build, outDir: "e2e/.run/wallet-draft-app" },
+    preview: { host: "127.0.0.1", port: 5197, strictPort: true, proxy: {} },
+  };
+});

@@ -626,6 +626,7 @@ describe("getting a wallet", () => {
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
     expect(screen.getByRole("link", { name: "Nova Wallet" })).toHaveAttribute("href", "https://novawallet.io/");
     expect(screen.getByText(C.mobileStep)).toBeVisible();
+    expect(screen.getByText(C.mobileNote)).toHaveTextContent(/save your draft before you switch browsers/i);
     expect(screen.getByRole("link", { name: "SubWallet" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Talisman" })).not.toBeInTheDocument();
   });
