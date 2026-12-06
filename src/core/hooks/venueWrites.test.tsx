@@ -95,8 +95,11 @@ describe("useCreateOrder", () => {
       result.current.mutateAsync({ symbol: [], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 0.002, market: MARKET, tif: "ioc" })
     );
     expect(trade).toHaveBeenCalledWith(expect.objectContaining({ tif: "ioc" }));
-    expect(toast.onHandleAlert).toHaveBeenCalledWith(ORDER_OPTIONS.result[outcome]);
-    expect(toast.onHandleAlert).not.toHaveBeenCalledWith(ORDER_OPTIONS.result.resting);
+    const informational = outcome === "none" || outcome === "unknown";
+    const expectedToast = informational ? toast.onHandleInfo : toast.onHandleAlert;
+    const otherToast = informational ? toast.onHandleAlert : toast.onHandleInfo;
+    expect(expectedToast).toHaveBeenCalledWith(ORDER_OPTIONS.result[outcome]);
+    expect(otherToast).not.toHaveBeenCalled();
     // Review of #44: the notice said "Order Placed" with a link to open orders after the toast
     // said nothing traded. It now says what the toast says and links to order history.
     const notice = toast.onPushNotification.mock.calls[0][0];

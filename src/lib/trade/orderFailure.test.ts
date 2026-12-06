@@ -42,9 +42,16 @@ describe("what the Advanced form says when an order is not placed", () => {
     expect(orderFailureText(unlisted)).toBe(T.why.other);
   });
 
-  it("keeps the form's own checks, which the order service words for traders", () => {
-    const own = new VenueError({ kind: "invalid", message: "The amount must be a whole multiple of 0.001 Unit." });
-    expect(orderFailureText(own)).toBe(own.message);
+  it.each([
+    "native-local:999 is not a market of this venue",
+    "the gateway verifies sr25519 signatures, and this key is ed25519",
+    "client_id is not 16 bytes of 0x hex: bad",
+  ])("hides a reasonless invalid diagnostic: %s", (message) => {
+    expect(orderFailureText(new VenueError({ kind: "invalid", message }))).toBe(T.why.other);
+  });
+
+  it("does not trust a gateway message carrying the local form's reason", () => {
+    expect(refused(400, "internal diagnostic", "order_form_input")).toBe(T.why.other);
   });
 
   it("never shows the text of an error that is not the venue's, nor says to try again", () => {

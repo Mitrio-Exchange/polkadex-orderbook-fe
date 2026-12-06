@@ -159,6 +159,20 @@ describe("the copy", () => {
     expect(COLLECT.afterSend.toLowerCase()).not.toContain("fee");
   });
 
+  it.each([[1, "PDEX"], [3, "PDEX"], [1, ""], [3, ""]] as const)(
+    "describes wallet confirmations and fees only as a fallback (%i sends, fee coin '%s')",
+    (count, coin) => {
+      const hint = claimHint(count, coin);
+      expect(hint).toMatch(/^If they do not arrive, you can collect them yourself\./);
+      expect(hint).toContain(count === 1 ? "once" : "3 times");
+      expect(hint).toContain(coin ? "PDEX network fee" : "small network fee");
+    }
+  );
+
+  it("makes clear a wallet is needed only for manual collection", () => {
+    expect(COLLECT.needsWallet).toMatch(/only .*collect .*yourself/i);
+  });
+
   it("warns that claiming costs a fee, in the displayed symbol", () => {
     // Someone who just emptied their trading balance may not hold the native
     // token this needs. Saying so beside the button beats a failed signature.
