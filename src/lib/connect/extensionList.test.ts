@@ -28,6 +28,13 @@ describe("listExtensions", () => {
     expect(wallet.usable).toBe(false);
   });
 
+  it("keeps an unavailable wallet recoverable without asking for a page reload", () => {
+    const [wallet] = listExtensions({ talisman: "installed" }, {});
+    expect(wallet.usable).toBe(false);
+    expect(wallet.reason).toBeTruthy();
+    expect(wallet.reason).not.toMatch(/reload/i);
+  });
+
   it("catches the MetaMask case and names the missing snap", () => {
     /*
       The reported case. The provider marks metamask-polkadot-snap installed
