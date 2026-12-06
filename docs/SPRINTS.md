@@ -7,6 +7,26 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 2 responsive layout (#100, #101)
+
+The phone header uses the brand mark and scrolls with the page. From 768px it
+stays at the top with the full wordmark. The Add funds shortcut appears from
+1024px. At smaller widths Funds remains in the navigation. The daily summary
+can wrap beside the other market controls with smaller gaps on phones.
+
+- Red run on main at `588fbac`: after scrolling 400px on a 390px phone, the
+  header's bottom edge was still at 56px and its logo was 4.76 times as wide as
+  it was tall. At 768px the connected header still showed Add funds.
+- At 200% root font size the summary ended at 339.97px on a 320px viewport.
+  At 390px it occupied a row by itself.
+- Mutation probes: restoring the old logo, sticky behavior and Add funds
+  breakpoint failed the phone and tablet checks. Restoring the fixed summary
+  and original gap failed both enlarged-text checks. After restoring the fixes,
+  all 24 browser cases passed.
+- The browser fixture renders the shipping bars and styles with deterministic
+  market and wallet state. It checks both sides of the header breakpoints and
+  retains the desktop controls. Live daily ticker data remains tracked by #52.
+
 ## State on 2026-11-28
 
 When planning moved to the project:
