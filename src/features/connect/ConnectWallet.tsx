@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
-import { listExtensions } from "@/lib/connect/extensionList";
+import { canEnableWallet, listExtensions } from "@/lib/connect/extensionList";
 import { venueConfig, venueNative } from "@/config/venue";
 import { getAddressFromMnemonic } from "@orderbook/core/helpers";
 import { estimateDeviceSetup, refreshDeviceSetupFacts, useDeviceSetup } from "@orderbook/core/hooks/useDeviceSetup";
@@ -35,6 +35,8 @@ import { Modal, Button, Spinner, cn } from "@/ui";
 import { trunc } from "@/lib/format";
 
 type Step = "extensions" | "accounts" | "deciding" | "trading" | "setup" | "done" | "advanced";
+
+const injectedWallets = () => (window as Window & { injectedWeb3?: Record<string, unknown> }).injectedWeb3;
 
 /**
  * Redesigned, one-account onboarding. Wired to the real connectWalletProvider:
@@ -108,10 +110,10 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   function recheckWallets() {
-    const injected = (window as unknown as { injectedWeb3?: Record<string, unknown> }).injectedWeb3;
+    const injected = injectedWallets();
     const next: Record<string, string> = {};
     for (const id of ["talisman", "subwallet-js", "novawallet", "polkadot-js"]) {
-      if (injected?.[id]) {
+      if (canEnableWallet(injected?.[id])) {
         next[id] = extensionsStatus[id] ?? "installed";
         if (!extensionsStatus[id]) setExtensionStatus?.(id, "installed");
       }
@@ -137,26 +139,8 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     proxiesSuccess,
   } = useConnectWalletProvider() as ReturnType<typeof useConnectWalletProvider> & { proxiesSuccess?: boolean };
 
-  /*
-    The list is filtered for USABILITY, not just presence.
-
-    The provider marks `metamask-polkadot-snap` installed whenever MetaMask
-    exists, whether or not the Polkadex snap is actually there. Selecting it
-    took the provider's `!exists` branch - no enable call, no accounts, no
-    error - and dropped the user on an empty "Choose account" screen.
-
-    `window.injectedWeb3` is read here rather than inside the rule so the rule
-    stays testable without a browser.
-  */
-  const extensions = useMemo(
-    () =>
-      listExtensions(
-        { ...found, ...extensionsStatus },
-        (window as unknown as { injectedWeb3?: Record<string, unknown> })
-          ?.injectedWeb3 ?? null
-      ),
-    [extensionsStatus, found]
-  );
+  const extensions = listExtensions({ ...found, ...extensionsStatus }, injectedWallets())
+    .filter((ext) => !mobile || ext.usable);
 
   const fundingAccounts = useMemo(
     () =>
@@ -169,8 +153,12 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   // A wallet shares its accounts only once it has allowed this site, so choosing it asks it to,
   // on the user's tap; one it has allowed already is not asked again.
   async function chooseExtension(ext: { id: string; title: string }) {
-    setBusy(true);
     setWalletProblem(null);
+    if (!canEnableWallet(injectedWallets()?.[ext.id])) {
+      recheckWallets();
+      return;
+    }
+    setBusy(true);
     try {
       onSelectExtension?.({ id: ext.id, title: ext.title } as any);
       if (extensionsStatus[ext.id] !== "connected" && !(await connectExtensionAccounts(ext.id))) {

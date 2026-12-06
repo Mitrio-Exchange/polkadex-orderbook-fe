@@ -16,13 +16,11 @@
  *    enable call, no accounts, no error. The user landed on "Choose account"
  *    with an empty list and nothing to explain it.
  *
- * The usability test is the one the provider itself applies a moment later: is
- * this id actually a key of `window.injectedWeb3`? Asking it here means the
- * answer can be shown instead of silently swallowed.
+ * The account provider calls the injected wallet's enable method on selection.
+ * A wallet may publish its entry before that method is ready.
  */
 
-import { CHAIN } from "@/config/brand";
-
+import { CONNECT_WALLET } from "@/copy/connectWallet";
 
 export type ListedExtension = {
   id: string;
@@ -60,6 +58,10 @@ export const extensionTitle = (id: string): string =>
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
 
+/** Discovery checks the capability without requesting wallet access. */
+export const canEnableWallet = (wallet: unknown): boolean =>
+  typeof wallet === "object" && wallet !== null && "enable" in wallet && typeof wallet.enable === "function";
+
 export const listExtensions = (
   status: Record<string, string> | null | undefined,
   injected: Record<string, unknown> | null | undefined
@@ -67,10 +69,7 @@ export const listExtensions = (
   Object.keys(status ?? {}).map((id) => {
     const title = extensionTitle(id);
 
-    // The provider's own precondition for connecting. Without a key in
-    // injectedWeb3 there is no `enable` to call, and proceeding produces an
-    // empty account list with no explanation.
-    if (injected && id in injected) return { id, title, usable: true };
+    if (canEnableWallet(injected?.[id])) return { id, title, usable: true };
 
     if (id === "metamask-polkadot-snap") {
       return {
@@ -95,6 +94,6 @@ export const listExtensions = (
       id,
       title,
       usable: false,
-      reason: "Detected but not responding. Open the extension, then reload.",
+      reason: CONNECT_WALLET.unavailable,
     };
   });
