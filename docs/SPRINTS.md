@@ -7,6 +7,31 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 3 kickoff, wallet discovery (#57)
+
+The Project's Iteration 3 starts December 25 on its calendar. Work began early
+with the P0 wallet onboarding carryover from release Sprint 05. The installed
+account provider reads the injected extension's `enable` method when selected.
+A wallet can publish its entry before that method becomes available.
+
+| Behavior | Red result on the pre-fix branch | Mutation caught after the fix |
+|---|---|---|
+| Offer only wallets with a callable connection method | A null entry, an empty object and a non-callable method all returned usable | Accepting any defined entry failed all three cases |
+| Discover a late mobile wallet without prompting it | Rechecking registered an incomplete Nova entry | Registering on presence alone failed the discovery test |
+| Omit unavailable mobile connection options | A remembered SubWallet entry appeared as a connection button | Removing the mobile filter restored the button |
+| Recover on the current route if the selected wallet disappears | A stale selection still called the provider | Skipping the last availability check called it again |
+| Keep the draft when a desktop wallet is unavailable | The explanation instructed the user to reload | Restoring the reload instruction failed the copy assertion |
+
+- TDD-red: 8c8791f | src/lib/connect/extensionList.test.ts | src/lib/connect/extensionList.ts
+- TDD-red: 8c8791f | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 4e2b74d | src/lib/connect/extensionList.test.ts | src/copy/connectWallet.ts
+- TDD-red: 4e2b74d | src/lib/connect/extensionList.test.ts | src/lib/connect/extensionList.ts
+
+Green: the two focused suites passed all 53 tests. Five of five behaviors in
+this change have red, green and caught-mutation evidence for review. Issue #57
+remains open for verified mobile app links, cross-browser draft handoff,
+real-wallet qualification and independent review.
+
 ## 2026-12-06 - Iteration 2 responsive layout (#100, #101)
 
 The phone header uses the brand mark and scrolls with the page. From 768px it

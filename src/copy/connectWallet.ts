@@ -21,6 +21,7 @@ export const CONNECT_WALLET = {
   mobileStep: "Open this site in your wallet's browser, then connect.",
   mobileNote: "Your wallet opens a new browser. Review your trade there before you confirm.",
   recheck: "I have one now",
+  unavailable: "This wallet is not ready to connect.",
   notFound: "No wallet found yet. Open your wallet, then check again.",
   startTrading: "Start trading",
 } as const;
