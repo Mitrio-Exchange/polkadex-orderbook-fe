@@ -20,6 +20,8 @@ import { TERMS, inSentence } from "./terms";
 
 const collect = inSentence(TERMS.collect);
 
+const manualCollection = `If they do not arrive, you can ${collect} them yourself.`;
+
 export const COLLECT = {
   /* Not "on their way": a collect step, its fee and a possible return remain. */
   notReadyOne: `Your coins are not ready to ${collect} yet.`,
@@ -37,13 +39,13 @@ export const COLLECT = {
   readyOne: "The network is sending your coins to your wallet.",
   /* Counted in sends, so a count is never read as an amount of coins. */
   readyMany: (count: string) => `The network is sending coins from ${count} sends to your wallet.`,
-  feeOne: (coin: string) => `${TERMS.confirmInWallet} once to ${collect} them. It costs a small ${coin} network fee.`,
+  feeOne: (coin: string) => `${manualCollection} ${TERMS.confirmInWallet} once. It costs a small ${coin} network fee.`,
   feeMany: (count: string, coin: string) =>
-    `You confirm in your wallet ${count} times, once for each send. Each costs a small ${coin} network fee.`,
+    `${manualCollection} You confirm in your wallet ${count} times, once for each send. Each costs a small ${coin} network fee.`,
   /* The fee coin is not known: say so in words, never print an empty name. */
-  feeOneCoinUnknown: `${TERMS.confirmInWallet} once to ${collect} them. It costs a small network fee.`,
+  feeOneCoinUnknown: `${manualCollection} ${TERMS.confirmInWallet} once. It costs a small network fee.`,
   feeManyCoinUnknown: (count: string) =>
-    `You confirm in your wallet ${count} times, once for each send. Each costs a small network fee.`,
+    `${manualCollection} You confirm in your wallet ${count} times, once for each send. Each costs a small network fee.`,
   /** Said before sending, on the Send to wallet page and after a send is received. */
   afterSend: "The network sends your coins to your wallet. You do not need to do anything.",
   /** Said beside afterSend: collecting by hand is the fallback, and it has a fee. */
@@ -53,7 +55,7 @@ export const COLLECT = {
   collectYourself: `${TERMS.collect} them yourself`,
   collecting: "Collecting...",
   connectToCollect: `Connect to ${collect}`,
-  needsWallet: `You confirm in your wallet to ${collect} these coins.`,
+  needsWallet: `You only need your wallet if you ${collect} the coins yourself.`,
   /* Toasts from the withdraws provider while collecting. */
   started: `Collecting your coins. ${TERMS.confirmInWallet}, then wait a few minutes.`,
   collected: "Your coins are now in your wallet.",

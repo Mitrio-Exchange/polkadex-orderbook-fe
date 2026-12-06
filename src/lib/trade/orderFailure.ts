@@ -80,7 +80,7 @@ const REFUSED: Record<string, string> = ADVANCED_ORDER.refused;
  */
 export const orderFailureText = (e: unknown): string => {
   if (!(e instanceof VenueError) || !definiteOrderFailure(e.kind)) return T.unknownResult;
-  if (e.kind === "invalid" && !e.reason) return e.message;
+  if (e.kind === "invalid" && e.reason === "order_form_input") return e.message;
   if (e.kind === "rejected" && has(REFUSED, e.reason)) return REFUSED[e.reason];
   return plainReason({ kind: e.kind, message: e.message, reason: e.reason, status: e.status });
 };

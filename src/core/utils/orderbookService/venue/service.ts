@@ -130,31 +130,36 @@ const refuse = (message: string): never => {
   throw new VenueError({ kind: "invalid", message });
 };
 
+// Only form corrections are suitable for display by the Advanced order form.
+const refuseOrderInput = (message: string): never => {
+  throw new VenueError({ kind: "invalid", reason: "order_form_input", message });
+};
+
 // api.md §5.1: a quantity of whole lots in base units, and a price per lot of whole ticks, checked
 // before anything is signed so a nonce is not spent on an order the core would reject.
 export const orderFields = (o: OrderArgs, terms: Terms) => {
   const text = typeof o.amount === "string" ? o.amount.trim() : numberText(o.amount);
   const qty = text === null ? null : textUnits(text, terms.baseDecimals);
-  if (qty === 0n) refuse(rejectionText("ZeroQty"));
+  if (qty === 0n) refuseOrderInput(rejectionText("ZeroQty"));
   if (qty === null || qty % terms.lot !== 0n) {
-    return refuse(amountStepMessage(lotsText(1n, terms), o.market.baseAsset.ticker));
+    return refuseOrderInput(amountStepMessage(lotsText(1n, terms), o.market.baseAsset.ticker));
   }
   const side = o.side === "Bid" ? ("buy" as const) : ("sell" as const);
   // An expiry already past is the core's AlreadyExpired: refused here, before a nonce is spent.
   const expires_at_ms = o.expiresAtMs ?? null;
   if (expires_at_ms !== null && (!Number.isSafeInteger(expires_at_ms) || expires_at_ms <= Date.now())) {
-    refuse(ORDER_OPTIONS.check.expiryPassed);
+    refuseOrderInput(ORDER_OPTIONS.check.expiryPassed);
   }
   // Only an order given an expiry gains the field: a default order's fields stay the reviewed ones,
   // and signOrder sends expires_at_ms null for it as before.
   const expiry = expires_at_ms === null ? {} : { expires_at_ms };
   if (o.type === "MARKET") return { market: terms.venueId, side, order_type: { type: "market" as const, qty }, ...expiry };
   const price = perLotPrice(o.price, terms);
-  if (price === 0n) refuse(rejectionText("ZeroPrice"));
+  if (price === 0n) refuseOrderInput(rejectionText("ZeroPrice"));
   if (price === null || price % terms.tick !== 0n) {
-    return refuse(priceStepMessage(priceText(terms.tick, terms), o.market.quoteAsset.ticker));
+    return refuseOrderInput(priceStepMessage(priceText(terms.tick, terms), o.market.quoteAsset.ticker));
   }
-  if (o.postOnly && o.tif && o.tif !== "gtc") refuse(ORDER_OPTIONS.check.postOnlyRests);
+  if (o.postOnly && o.tif && o.tif !== "gtc") refuseOrderInput(ORDER_OPTIONS.check.postOnlyRests);
   const order_type = { type: "limit" as const, price, qty, tif: o.tif ?? ("gtc" as const), post_only: o.postOnly ?? false };
   return { market: terms.venueId, side, order_type, ...expiry };
 };
