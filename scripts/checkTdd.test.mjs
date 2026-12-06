@@ -312,3 +312,92 @@ test("a docs-only pull request may say so instead", () => {
   const r = spawnSync("bash", [CHECK_PR], { encoding: "utf8", env: { ...process.env, PR_BODY: body } });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+const evidenceLine = (red, testFile = "src/lib/math/add.test.ts", source = "src/lib/math/add.ts") =>
+  `- TDD-red: ${red} | ${testFile} | ${source}\n`;
+
+function review(dir, body = BODY_OK) {
+  return spawnSync("bash", [CHECK_PR, "main", "HEAD"], {
+    cwd: dir, encoding: "utf8", env: { ...process.env, PR_BODY: body },
+  });
+}
+
+test("a behavior PR requires a green run under the exact heading", () => {
+  for (const heading of ["## Notes", "## Green runners"]) {
+    const result = spawnSync("bash", [CHECK_PR], {
+      encoding: "utf8", env: { ...process.env, PR_BODY: BODY_OK.replace("## Green run", heading) },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Green run/);
+  }
+});
+
+test("a docs-only declaration is checked against the PR diff, including deletions", (t) => {
+  const dir = repo();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const docs = "## Red run\nNo code changed (docs only).\n## Mutation probes\nNo code changed (docs only).\n";
+  write(dir, "docs/notes.md", "Sprint notes\n");
+  commit(dir, "notes");
+  assert.equal(review(dir, docs).status, 0);
+  git(dir, "rm", "-q", "src/lib/math/add.ts");
+  commit(dir, "remove an operation");
+  assert.equal(review(dir, docs).status, 1);
+});
+
+test("every changed implementation needs a test checkpoint before its fix", (t) => {
+  const dir = repo();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  write(dir, "src/lib/math/add.test.ts", 'import { add } from "./add";\nit("adds", () => expect(add(1, 2)).toBe(3));\n');
+  commit(dir, "capture a failing assertion");
+  const red = git(dir, "rev-parse", "HEAD").trim();
+  write(dir, "src/lib/math/add.ts", "export const add = (a: number, b: number) => a + b + 0;\n");
+  commit(dir, "implement");
+  const green = git(dir, "rev-parse", "HEAD").trim();
+  for (const [name, record] of [
+    ["missing", "Sprint record\n"],
+    ["reuses the base", evidenceLine(git(dir, "rev-parse", "main").trim())],
+    ["after implementation", evidenceLine(green)],
+    ["unrelated test", evidenceLine(red, "src/lib/math/other.test.ts")],
+    ["non-test", evidenceLine(red, "README.md")],
+    ["uncovered source", evidenceLine(red, "src/lib/math/add.test.ts", "src/other.ts")],
+  ]) {
+    write(dir, "docs/SPRINTS.md", record);
+    commit(dir, name);
+    assert.equal(review(dir).status, 1, name);
+  }
+  write(dir, "docs/SPRINTS.md", evidenceLine(red));
+  commit(dir, "record the red test and its implementation");
+  const passing = review(dir);
+  assert.equal(passing.status, 0, passing.stderr + passing.stdout);
+
+  write(dir, "scripts/format.mjs", "export const format = String;\n");
+  commit(dir, "untested tool");
+  assert.equal(review(dir).status, 1, "tooling behavior also requires evidence");
+});
+
+test("a test and its implementation in one commit cannot be its red checkpoint", (t) => {
+  const dir = repo();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  write(dir, "src/lib/math/add.test.ts", 'it("adds", () => expect(1 + 2).toBe(3));\n');
+  write(dir, "src/lib/math/add.ts", "export const add = (a, b) => a + b;\n");
+  commit(dir, "together");
+  const red = git(dir, "rev-parse", "HEAD").trim();
+  write(dir, "src/lib/math/add.ts", "export const add = (a, b) => (a + b);\n");
+  write(dir, "docs/SPRINTS.md", evidenceLine(red));
+  commit(dir, "later change");
+  assert.equal(review(dir).status, 1);
+});
+
+test("browser tests can prove a layout change, and a byte-identical move needs no new red run", (t) => {
+  const dir = repo();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  write(dir, "e2e/layout/header.spec.ts", 'test("fits", async () => expect(await width()).toBe(320));\n');
+  commit(dir, "capture a browser regression");
+  const red = git(dir, "rev-parse", "HEAD").trim();
+  git(dir, "mv", "src/lib/math/add.ts", "src/lib/math/sum.ts");
+  write(dir, "src/index.css", ".header { flex-wrap: wrap; }\n");
+  write(dir, "docs/SPRINTS.md", evidenceLine(red, "e2e/layout/header.spec.ts", "src/index.css"));
+  commit(dir, "fix and move");
+  const result = review(dir);
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+});
