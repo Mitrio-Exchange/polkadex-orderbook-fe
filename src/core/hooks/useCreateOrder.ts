@@ -23,7 +23,7 @@ type CreateOrderArgs = {
 // account streams carry what it changes (api.md §12), so nothing is read again after it.
 export const useCreateOrder = () => {
   const trader = useTrader();
-  const { onHandleError, onHandleAlert, onPushNotification } =
+  const { onHandleError, onHandleAlert, onHandleInfo, onPushNotification } =
     useSettingsProvider();
 
   return useMutation({
@@ -40,7 +40,8 @@ export const useCreateOrder = () => {
       // What the order did, from the write's own reply: an immediate-or-cancel order that traded
       // nothing was not "placed" anywhere, and the notice says what the toast says (review of #44).
       const result = orderResult(order.summary);
-      onHandleAlert(orderResultText(result));
+      const showToast = result === "none" || result === "unknown" ? onHandleInfo : onHandleAlert;
+      showToast?.(orderResultText(result));
       onPushNotification(
         NOTIFICATIONS.placeOrder(
           side,

@@ -7,6 +7,30 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 4 kickoff, Advanced feedback (#102)
+
+The Project schedules Iteration 4 for January 8-21, 2027. It started early
+with #102 after PR #109 merged. The remaining wallet work stays with #57.
+
+| Behavior | Failure before the fix | Deliberate break caught after the fix |
+|---|---|---|
+| Show the six order form corrections for price, amount and options | All six errors had a null reason | Removing the local form reason failed six service cases |
+| Keep market, signer and encoding diagnostics out of Advanced order errors | All three raw messages reached the form | Accepting every invalid error failed three cases. Trusting the reason alone also displayed a gateway message in a fourth case |
+| Report a zero-fill cancellation or an unknown result as information | Neither result reached the information toast | Using the success toast for every result failed both cases |
+| Keep the History notice when a host omits its optional information toast | The old hook showed a success toast. Calling the missing handler threw before saving the notice | Removing the optional call broke the host-without-info test |
+| Explain wallet confirmations and fees as a fallback if coins do not arrive | All four fee hints began with signing instructions. The disconnected wallet hint also sounded unconditional | Dropping the fallback sentence failed the four count and fee-coin cases. Restoring the old wallet hint failed its own case |
+
+- TDD-red: da042e7 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: da042e7 | src/lib/trade/orderFailure.test.ts | src/lib/trade/orderFailure.ts
+- TDD-red: da042e7 | src/core/hooks/venueWrites.test.tsx | src/core/hooks/useCreateOrder.ts
+- TDD-red: 861aa9f | src/core/hooks/venueWrites.test.tsx | src/core/hooks/useCreateOrder.ts
+- TDD-red: da042e7 | src/lib/wallet/claims.test.ts | src/copy/collect.ts
+
+Red: 16 failed, 120 passed in the first four suites. The missing-handler
+case also failed on the original hook. Green: 1,177 passed across the four
+suites, the rendered History tests and the copy checks. All seven mutation
+probes were caught and restored. Independent review is pending.
+
 ## 2026-12-06 - Iteration 3 kickoff, wallet discovery (#57)
 
 The Project's Iteration 3 starts December 25 on its calendar. Work began early

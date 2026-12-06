@@ -20,11 +20,12 @@ const trade = vi.fn();
 const cancel = vi.fn();
 const cancelAll = vi.fn();
 const toast = { onHandleError: vi.fn(), onHandleAlert: vi.fn(), onHandleInfo: vi.fn(), onPushNotification: vi.fn() };
+let infoAvailable = true;
 const TRADER = { mainAddress: "5Main", tradeAddress: "5Trade", pair: () => undefined };
 
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({}) }));
 vi.mock("../providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: TRADER }) }));
-vi.mock("../providers/public/settings", () => ({ useSettingsProvider: () => toast }));
+vi.mock("../providers/public/settings", () => ({ useSettingsProvider: () => ({ ...toast, onHandleInfo: infoAvailable ? toast.onHandleInfo : undefined }) }));
 vi.mock("./venueQueries", async (actual) => ({
   ...(await actual<typeof import("./venueQueries")>()),
   useTrader: () => TRADER,
@@ -59,6 +60,7 @@ const reply = { seq: 61, logged: true, rejected: null, outcome: [] };
 const rested = { orderId: 61, base: "0", quote: "0", fee: "0", feeIn: "base", outcome: "resting", restingBase: "0.002" };
 
 beforeEach(() => {
+  infoAvailable = true;
   vi.clearAllMocks();
   client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   client.setQueryData(QUERY_KEYS.openOrders("5Trade"), []);
@@ -95,14 +97,30 @@ describe("useCreateOrder", () => {
       result.current.mutateAsync({ symbol: [], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 0.002, market: MARKET, tif: "ioc" })
     );
     expect(trade).toHaveBeenCalledWith(expect.objectContaining({ tif: "ioc" }));
-    expect(toast.onHandleAlert).toHaveBeenCalledWith(ORDER_OPTIONS.result[outcome]);
-    expect(toast.onHandleAlert).not.toHaveBeenCalledWith(ORDER_OPTIONS.result.resting);
+    const informational = outcome === "none" || outcome === "unknown";
+    const expectedToast = informational ? toast.onHandleInfo : toast.onHandleAlert;
+    const otherToast = informational ? toast.onHandleAlert : toast.onHandleInfo;
+    expect(expectedToast).toHaveBeenCalledWith(ORDER_OPTIONS.result[outcome]);
+    expect(otherToast).not.toHaveBeenCalled();
     // Review of #44: the notice said "Order Placed" with a link to open orders after the toast
     // said nothing traded. It now says what the toast says and links to order history.
     const notice = toast.onPushNotification.mock.calls[0][0];
     expect(notice.message).toContain(ORDER_OPTIONS.result[outcome]);
     expect(notice.message).not.toMatch(/placed/i);
     expect(notice.href).toBe(historyLink(HISTORY_TAB.orders));
+  });
+
+  it("keeps the history notice when the host has no information toast", async () => {
+    infoAvailable = false;
+    trade.mockResolvedValue({ ...rested, outcome: "none", restingBase: undefined });
+    const { result } = renderHook(() => useCreateOrder(), { wrapper });
+    await act(() => result.current.mutateAsync({
+      symbol: [], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 0.002, market: MARKET, tif: "ioc",
+    }));
+    expect(toast.onHandleAlert).not.toHaveBeenCalled();
+    expect(toast.onPushNotification).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining(ORDER_OPTIONS.result.none), href: historyLink(HISTORY_TAB.orders),
+    }));
   });
 
   it("says a resting order that already traded some is part done, the rest waiting", async () => {

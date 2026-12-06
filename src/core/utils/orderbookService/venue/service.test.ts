@@ -11,6 +11,7 @@ import { keyElsewhereMessage } from "@/lib/account/backup";
 import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/lib/account/signingGate";
 import { VenueError, rejection, refusal } from "@/venue/errors";
 import { ORDER_READINESS_MAX_AGE_MS } from "@/lib/trade/orderReadiness";
+import { orderFailureText } from "@/lib/trade/orderFailure";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { failureOf } from "./service";
 import { withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
@@ -886,6 +887,23 @@ describe("writes (api.md §5, §6)", () => {
       expect(called("DELETE", "/orders/13")).toHaveLength(1); expect(called("DELETE", "/orders")).toHaveLength(1);
       expect(called("GET", "/healthz")).toHaveLength(0);
     } finally { routes["GET /healthz"] = original; }
+  });
+
+  it.each([
+    [{ amount: 0 }, "Enter an amount above zero."],
+    [{ amount: 0.0015 }, "The amount must be a whole multiple of 0.001 Unit."],
+    [{ price: "0" }, "Enter a price above zero."],
+    [{ price: "1.0005" }, "The price must be a whole multiple of 0.001 VQ."],
+    [{ expiresAtMs: 1 }, ORDER_OPTIONS.check.expiryPassed],
+    [{ tif: "ioc", postOnly: true }, ORDER_OPTIONS.check.postOnlyRests],
+  ] as const)("identifies the local form check and keeps its correction: %s", async (fields, correction) => {
+    const m = await market();
+    const error: unknown = await service().account(trader)
+      .place({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 1, ...fields })
+      .catch((failure: unknown) => failure);
+    expect(error).toMatchObject({ kind: "invalid", reason: "order_form_input" });
+    expect(orderFailureText(error)).toBe(correction);
+    expect(called("POST", "/orders")).toHaveLength(0);
   });
 
   it("refuses an amount off the lot or a price off the tick before signing anything", async () => {
