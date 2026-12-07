@@ -21,11 +21,6 @@ import { Logo } from "./Logo";
 import { NotificationsPanel } from "@/components/common/NotificationsPanel";
 import { SHELL } from "@/copy/shell";
 
-// No "Home" entry. "/" redirects to /markets (AD-15), so a Home link is a
-// no-op that returns you to the page you are already on - it looked broken
-// because functionally it was. The logo is the home affordance, and it still
-// works: it points at "/" and the redirect takes it to the product.
-
 export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: () => void; onOpenMobileNav: () => void }) {
   const navigate = useNavigate();
   const { onToogleConnectExtension } = useSettingsProvider();
@@ -38,7 +33,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
     // Wraps at large text (WCAG 1.4.10): one 56px row otherwise, and at 200% on a phone the buttons
     // move under the logo instead of pushing every page sideways.
     <header className="relative md:sticky md:top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 min-h-14 border-b border-border bg-bg">
-      <div className="flex items-center gap-6">
+      <div className="flex items-center gap-3 lg:gap-6">
         <Link to="/" aria-label={SHELL.home(BRAND.name)}>
           <Logo withWordmark={false} className="md:hidden" />
           <Logo className="hidden md:inline-flex" />
@@ -51,7 +46,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
               end={n.to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "px-3 py-1.5 rounded-lg text-sm font-semibold transition",
+                  "px-2 lg:px-3 py-1.5 rounded-lg text-sm font-semibold transition",
                   isActive ? "text-text bg-surface-2" : "text-muted hover:text-text"
                 )
               }

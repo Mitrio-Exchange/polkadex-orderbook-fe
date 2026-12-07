@@ -62,12 +62,12 @@ export function Home() {
         </>}
       </Panel>
       {selectedAddresses?.mainAddress && <HomeAccount key={selectedAddresses.mainAddress} main={selectedAddresses.mainAddress}
-        hasKey={!!selectedAddresses.tradeAddress} marketState={marketState} />}
+        hasKey={!!selectedAddresses.tradeAddress} />}
     </div>
   </Page>;
 }
 
-function HomeAccount({ main, hasKey, marketState }: { main: string; hasKey: boolean; marketState: ReactNode }) {
+function HomeAccount({ main, hasKey }: { main: string; hasKey: boolean }) {
   const funds = useFunds();
   const moves = useTransactions();
   const savedOrder = useOrderRecovery();
@@ -80,7 +80,8 @@ function HomeAccount({ main, hasKey, marketState }: { main: string; hasKey: bool
       {!hasKey && setup}
       {funds.walletBalanceState === "failed" && <p role="alert">{T.walletFailed}</p>}
       {hasKey && funds.tradingBalanceState === "failed" && <p role="alert">{T.tradingFailed}</p>}
-      {marketState ?? <>
+      {funds.assetsState === "failed" ? <p role="alert">{T.coinsFailed}</p>
+        : funds.assetsState === "loading" ? <p role="status">{T.checkingFunds}</p> : <>
         {(funds.walletBalanceState === "loading" || (hasKey && funds.tradingBalanceState === "loading")) && <p role="status">{T.checkingFunds}</p>}
         {funds.balances.map(row => <div className="space-y-1 border-t border-border pt-2" key={row.asset.id}>
           <h3 className="font-semibold">{row.asset.ticker}</h3>

@@ -11,6 +11,7 @@ export const HOME = {
   holdings: "Your coins",
   activity: "In progress",
   keyNeeded: "Choose a key on this device to see your trades and sends.",
+  coinsFailed: "We could not read your list of coins.",
   checkingFunds: "Checking your coins...",
   walletFailed: "We could not read the coins in your wallet.",
   tradingFailed: "We could not read the coins on the exchange.",
