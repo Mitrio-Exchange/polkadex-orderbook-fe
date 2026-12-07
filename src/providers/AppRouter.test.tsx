@@ -61,3 +61,14 @@ describe("wallet isolation before providers mount", () => {
     expect(screen.queryByText("Wallet tree")).not.toBeInTheDocument();
   });
 });
+
+it.each([
+  ["production", "/demo"], ["ipfs", "/release/#/demo"],
+])("opens practice without mounting the live tree in %s", async (mode, path) => {
+  history.replaceState(null, "", path);
+  render(<AppRouter mode={mode}><p>Live account</p></AppRouter>);
+  expect(await screen.findByRole("heading", { name: "Practice market" })).toBeVisible();
+  expect(screen.queryByText("Live account")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "Leave demo" }));
+  expect(await screen.findByText("Live account")).toBeVisible();
+});

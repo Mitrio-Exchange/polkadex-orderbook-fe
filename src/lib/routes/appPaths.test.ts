@@ -20,3 +20,7 @@ describe("the app's paths", () => {
     expect(isAppPath("/trading/PDEXUSDT")).toBe(true);
   });
 });
+
+it("recognises the standalone demo as an app destination", () => {
+  expect(isAppPath("/demo")).toBe(true);
+});
