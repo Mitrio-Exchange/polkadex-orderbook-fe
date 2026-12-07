@@ -1,23 +1,29 @@
 import { useMutation } from "@tanstack/react-query";
-
+import { TERMINAL } from "@/copy/terminal";
+import { venueMarketId } from "../utils/orderbookService/venue/mapping";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useSettingsProvider } from "../providers/public/settings";
-
 import { useTrader } from "./venueQueries";
 
-// venue api.md §5.2a: every resting order of one market, signed by the trading key in this browser.
-// A bulk cancel sends the orders, balances and book messages its single cancels would (pallet spec
-// §18.14 ruling 67), so the account streams carry the result.
+type Scope = { market: string } | { allMarkets: true };
+
 export const useCancelAllOrders = () => {
   const trader = useTrader();
   const { onHandleError, onHandleAlert, onHandleInfo } = useSettingsProvider();
-
   return useMutation({
-    mutationFn: async ({ market }: { market: string }) => {
-      onHandleInfo?.("Cancelling orders...");
-      await venueService().account(trader).cancelAll(market);
+    mutationFn: async (scope: Scope) => {
+      const global = "allMarkets" in scope && scope.allMarkets === true;
+      const market = "market" in scope ? scope.market : undefined;
+      if (!global && !market?.trim()) throw new Error(TERMINAL.chooseMarket);
+      onHandleInfo?.(TERMINAL.cancelling);
+      const reply = await venueService().account(trader).cancelAll(market);
+      const expected = market ? venueMarketId(market) : null;
+      for (const effect of reply.outcome) {
+        if ("bulk_cancelled" in effect && effect.market === expected) return effect.bulk_cancelled;
+      }
+      return null;
     },
     onError: (error: Error) => onHandleError?.(error.message),
-    onSuccess: () => onHandleAlert(`Orders cancelled`),
+    onSuccess: count => count === null ? onHandleInfo?.(TERMINAL.unchecked) : onHandleAlert(TERMINAL.cancelled(count)),
   });
 };

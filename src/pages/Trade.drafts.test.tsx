@@ -650,6 +650,6 @@ it("routes Advanced shortcuts through the active draft and review, yielding to t
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Back"}));
   (document.activeElement as HTMLElement)?.blur();
   fireEvent.keyDown(document.body, {key:"Escape"});
-  expect(amount).toHaveValue("");
+  expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
   expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("");
 });

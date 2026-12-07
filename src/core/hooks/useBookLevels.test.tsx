@@ -63,6 +63,7 @@ it("requests and refreshes the deep display separately from the executable top o
     expect(client.getQueryData(QUERY_KEYS.orderBook("m"))).toEqual(top);
     const deep = client.getQueryCache().getAll().find(q => q.state.data !== top);
     expect(deep?.options.refetchInterval).toBe(30_000);
+    expect(hook.result.current.isError).toBe(false);
     book.mockRejectedValueOnce(new Error("offline"));
     await act(() => hook.result.current.refetch());
     await waitFor(() => expect(hook.result.current.isError).toBe(true));

@@ -315,12 +315,12 @@ it("moves through adjacent book rows without changing the draft until a row is c
 it("embeds recent orders, trades and account funds under the chart", async () => {
   await renderPro();
   await userEvent.click(screen.getByRole("button", { name: "Order history" }));
-  expect(screen.getByText("No recent orders to show.")).toBeVisible();
+  expect(await screen.findByText("No recent orders to show.")).toBeVisible();
   expect(screen.getByText("Showing recent account activity.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Trade history" }));
-  expect(screen.getByText("No recent trades to show.")).toBeVisible();
+  expect(await screen.findByText("No recent trades to show.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Funds", exact: true }));
-  expect(screen.getByText("In your wallet", { exact: true })).toBeVisible();
+  expect((await screen.findAllByText("In your wallet", { exact: true }))[0]).toBeVisible();
 });
 
 it("names the account-wide scope and count before confirmation and hides unsafe actions on a failed read", async () => {

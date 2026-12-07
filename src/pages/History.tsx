@@ -130,7 +130,7 @@ function OpenOrders() {
   );
 }
 
-function OrderHistory() {
+export function OrderHistory() {
   // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
   const connected = useIsConnected();
@@ -185,7 +185,7 @@ function OrderHistory() {
   );
 }
 
-function TradeHistory() {
+export function TradeHistory() {
   const connected = useIsConnected();
   const { trades, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
   const state = (

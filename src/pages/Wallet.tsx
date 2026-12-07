@@ -71,7 +71,7 @@ export function Wallet() {
   );
 }
 
-function WalletOverview() {
+export function WalletOverview() {
   const { balances, loading, isError } = useFunds() as {
     balances?: unknown[];
     loading?: boolean;
