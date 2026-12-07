@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-07 - Iteration 15 started
+PR #120 merged with both checks passing. P1 #68 adds Advanced order review by default, a local shortcut and checks through signing. Simple still requires review. FC-12 awaits live qualification. CEO decisions #99 and #103 remain open with no stated deadline.
+
 ## 2026-12-07 - Iteration 14 started
 PR #119 merged with both checks passing. P1 #67 adds exact Advanced order sizing, fee estimates and market search with shared favourites. Review and merge remain open. FC-12 still needs live qualification. CEO decisions #99 and #103 have no stated deadline.
 
@@ -12,14 +15,11 @@ PR #117 merged. P0 #62 adds a practice market with its own funds for adding, buy
 ## 2026-12-06 - Iteration 11 started
 PR #116 merged with both checks passing. Iteration 11 continues P0 #56 on local key backups. The restore form stays usable during a chain lookup, checks the local wallet before writing, and gives a next step for each known file or password error. #75 awaits review closeout. Release Sprint 06 still waits on real-wallet and deployed-link evidence for #57. CEO decisions #99 and #103 remain open with no stated deadline.
 
-## 2026-12-06 - Iteration 10 started
-PR #115 merged. Iteration 10 takes P0 #75 and part of #56. CI now rejects a single detected inline sentence, down from 43 findings in 15 screens. Wallet key restore and removal confirmations require the local operation to finish. #56 remains in progress. #57 still needs deployed links and real wallets before release Sprint 06. CEO decisions #99 and #103 remain open.
+2026-12-06, Iteration 10. PR #115 merged. Iteration 10 takes P0 #75 and part of #56. CI now rejects a single detected inline sentence, down from 43 findings in 15 screens. Wallet key restore and removal confirmations require the local operation to finish. #56 remains in progress. #57 still needs deployed links and real wallets before release Sprint 06. CEO decisions #99 and #103 remain open.
 
-## 2026-12-06 - Iteration 9 started
-PR #114 merged at 41a4b99. Iteration 9 continues P0 #56 on the bridge. The preview shows both routes and fees without a wallet. After a live send, the screen reports the source request and tells the trader where to check for arrival. Wallet declines, unknown outcomes and unread fee balances have distinct wording. #57 still needs real-wallet and deployed-link checks. Mainnet bridge qualification is tracked by #91. Decisions #99 and #103 remain with the CEO.
+2026-12-06, Iteration 9. PR #114 merged at 41a4b99. Iteration 9 continues P0 #56 on the bridge. The preview shows both routes and fees without a wallet. After a live send, the screen reports the source request and tells the trader where to check for arrival. Wallet declines, unknown outcomes and unread fee balances have distinct wording. #57 still needs real-wallet and deployed-link checks. Mainnet bridge qualification is tracked by #91. Decisions #99 and #103 remain with the CEO.
 
-## 2026-12-06 - Iteration 8 started
-PR #113 merged. Iteration 8 takes independent P0 work from #56. Trade notices now distinguish the size requested from the exact amount traded and explain whether the rest is waiting or was cancelled. The transfer notice builders use the same status text as History. #57 remains open for deployed wallet links, real wallet runs and independent review. Release Sprint 06 waits on #57. CEO decisions #99 and #103 are pending.
+2026-12-06, Iteration 8. PR #113 merged. Iteration 8 takes independent P0 work from #56. Trade notices now distinguish the size requested from the exact amount traded and explain whether the rest is waiting or was cancelled. The transfer notice builders use the same status text as History. #57 remains open for deployed wallet links, real wallet runs and independent review. Release Sprint 06 waits on #57. CEO decisions #99 and #103 are pending.
 
 2026-12-06, Iteration 7. PR #112 merged. P0 #57 continues in Iteration 7. The wallet chooser can retry an empty wallet on the same market and preserve the draft. A simulated SubWallet bridge covers refusal and retry. Actual desktop and phone checks, deployed app-opening links and independent review remain open. Release Sprint 06 waits on #57. Decisions #99 and #103 remain with the CEO.
 
