@@ -78,3 +78,10 @@ it("keeps the selected balance file visible when returning from review", async (
   fireEvent.click(screen.getByRole("button",{name:"Back"}));
   expect((screen.getByLabelText(/^(Ledger file|Balance file \(optional\))$/) as HTMLInputElement).files?.[0]?.name).toBe(file.name);
 });
+
+it("identifies the exact archive file to obtain when the online archive is down", async () => {
+  api.readExitGate.mockResolvedValueOnce({state:"open",snapshotId:83});
+  mount();
+  expect(await screen.findByText("snapshots/83/ledger.scale")).toBeVisible();
+  expect(api.prepareExit).not.toHaveBeenCalled();
+});
