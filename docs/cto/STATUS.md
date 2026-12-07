@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-06 - Iteration 7 started
+PR #112 merged. P0 #57 continues in Iteration 7. The wallet chooser can retry an empty wallet on the same market and preserve the draft. A simulated SubWallet bridge covers refusal and retry. Actual desktop and phone checks, deployed app-opening links and independent review remain open. Release Sprint 06 waits on #57. Decisions #99 and #103 remain with the CEO.
+
 ## 2026-12-06 - Iteration 6 started
 PR #111 merged. Iteration 6 carries P0 #57 forward. A Simple buy or sell draft can move to a second browser through a market link and a local file. Chrome tests cover both buy and sell amounts beyond JavaScript's safe integer range. Deployed wallet links, real desktop and phone runs, and independent review remain open. Release Sprint 06 still waits on #57.
 
@@ -34,6 +37,3 @@ RPC nodes 2 and 3 on three hosting regions after the Polkapool traffic measureme
 
 ## 2026-11-26 (Orderbook FE)
 Merged: #49 strict TDD (5100f4d), #50 sprint 4, #51 agent instructions. #53 fix for issue #52 (24h figures always "-") approved. #48 would fail check-tdd and check-pr-body on main as it stood; once #49 is on main every PR body needs Red run and Mutation probes, and layout-only src changes need a TDD-exempt trailer naming the e2e spec.
-
-## 2026-11-25 (Orderbook FE, condensed from five entries)
-Built strict TDD in CI (check-tdd, check-pr-body, PR template), docs/MAINNET-RELEASE-PLAN.md (scope, X1-X13, M1-M5, sprints to launch, gates) and sprint 4 one-screen setup (3 actions, 1 wallet request, quote-coin scope, no seed phrase shown or kept). The TDD rule opens every agent instruction file and a guard keeps all five identical. Layout-only changes measured by an e2e spec may be TDD-exempt (HANDOVER 7.1). GitHub does not block merging a red PR until the organisation is on GitHub Team (decision for the CEO, #103). Advanced view option is "Post only" (CEO). Issue #52: the venue team is asked for a rolling 24h `day` block in the gateway ticker stream (open, high, low, lots, quote_amount, trade_count, window, complete).

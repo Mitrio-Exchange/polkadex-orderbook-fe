@@ -23,5 +23,9 @@ export const CONNECT_WALLET = {
   recheck: "I have one now",
   unavailable: "This wallet is not ready to connect.",
   notFound: "No wallet found yet. Open your wallet, then check again.",
+  shareAccount: "Open your wallet and share an address with this site.",
+  checkAccounts: "Check wallet again",
+  noSharedAccounts: "Your wallet has not shared an address yet.",
+  chooseWallet: "Choose a wallet to see its addresses.",
   startTrading: "Start trading",
 } as const;

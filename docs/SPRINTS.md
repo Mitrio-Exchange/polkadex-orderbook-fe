@@ -7,6 +7,51 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 7 kickoff, retry an empty wallet (#57)
+
+PR #112 merged at `e3e4ad3` with both GitHub checks passing. Project
+Iteration 7 (February 19 through March 4, 2027) started early with P0 #57
+(A4, FC-04). The release milestone is still Sprint 05.
+
+After a wallet shared no addresses the account screen told the trader to
+reload, which discards the open draft. The chooser now explains how to share
+an address and offers an explicit check of the chosen wallet. It handles
+a refused, failed or still-empty request and returns to wallet discovery
+when the provider is gone. Leaving this step discards its pending UI result.
+When the selected wallet is cleared the chooser no longer lists other wallets'
+addresses. The trader chooses the address after it appears.
+
+- TDD-red: 7e4a0d3 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 7e4a0d3 | e2e/tests/14-wallet-accounts.spec.ts | src/features/connect/ConnectWallet.tsx
+- TDD-red: cd70c0f | src/features/connect/ConnectWallet.test.tsx | src/copy/connectWallet.ts
+
+Red: six component cases failed on the missing guidance, retry action and
+unscoped address list. Chrome reached the old reload instruction with a sell
+draft of 9007199254740993.000001 and an empty SubWallet response. The new
+browser assertion timed out on the missing retry button. The first wording
+also failed four existing plain-language checks.
+Green: all 49 connect tests and 1,040 copy checks passed. The browser test
+exercised the shipping account provider with a simulated SubWallet bridge.
+It refused the first retry, shared an address on the second and retained
+the exact draft, side, units and market when the chooser closed. The same
+CI job now exercises the previous Nova discovery/refusal test as well.
+
+All 11 mutation probes failed their intended component tests and were
+restored:
+
+| Test case | Deliberate changes caught |
+|---|---|
+| Retry only the chosen wallet on request | Omitting the share instruction, telling the trader to reload, sending the request to another provider, allowing overlapping retries, hiding the pending prompt |
+| Refusal, exception and still-empty response | Reporting success on a refusal, swallowing a provider exception, dropping the still-empty result |
+| Wallet disappears or selection clears | Calling a missing provider, showing unscoped addresses |
+| User goes back while waiting | Moving retry state to the longer-lived connect flow and showing its old refusal on a later visit |
+
+Self-review: receiving wallet permission can still leave the list empty.
+A positive provider reply never selects an address or advances setup.
+The desktop and mobile wallet runs, deployed app links and independent
+review remain with #57. The maintained UX learnings file was unavailable;
+the repository copy was used.
+
 ## 2026-12-06 - Iteration 6 kickoff, move a Simple draft to a wallet browser (#57)
 
 PR #111 merged at `ba6ce78` with passing [verify](https://github.com/Mitrio-Exchange/polkadex-orderbook-fe/actions/runs/47714213497)

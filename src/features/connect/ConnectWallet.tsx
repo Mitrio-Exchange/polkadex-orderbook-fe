@@ -145,7 +145,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const fundingAccounts = useMemo(
     () =>
       (extensionAccounts || []).filter(
-        (a) => !selectedExtension?.id || a.source === selectedExtension.id
+        (a) => selectedExtension?.id && a.source === selectedExtension.id
       ),
     [extensionAccounts, selectedExtension]
   );
@@ -283,11 +283,13 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     return (
       <div className="flex flex-col gap-3">
         <BackBtn onClick={() => setStep("extensions")} label="Choose account" />
-        {fundingAccounts.length === 0 && (
-          <div className="text-sm text-muted bg-surface-2 border border-border rounded-xl p-4">
-            No accounts shared from this wallet. Open the extension and grant access, then
-            reload.
-          </div>
+        {!selectedExtension?.id && <p>{C.chooseWallet}</p>}
+        {selectedExtension?.id && fundingAccounts.length === 0 && (
+          <EmptyWalletAccounts key={selectedExtension.id} id={selectedExtension.id}
+            connect={connectExtensionAccounts} onMissing={() => {
+              recheckWallets();
+              setStep("extensions");
+            }} />
         )}
         {fundingAccounts.map((a) => (
           <button
@@ -428,6 +430,39 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     <div className="flex flex-col gap-3">
       <BackBtn onClick={() => { setImportNext(false); setStep("accounts"); }} label={S.advanced} />
       <ImportKey main={selectedWallet?.address ?? ""} onImport={importKey} />
+    </div>
+  );
+}
+
+// Retry state belongs to this wallet's empty list. Leaving it discards an outstanding reply.
+function EmptyWalletAccounts({ id, connect, onMissing }: {
+  id: string;
+  connect: (id: string) => Promise<boolean>;
+  onMissing: () => void;
+}) {
+  const [status, setStatus] = useState<"idle" | "asking" | "checked" | "refused">("idle");
+
+  async function retry() {
+    if (!canEnableWallet(injectedWallets()?.[id])) {
+      onMissing();
+      return;
+    }
+    setStatus("asking");
+    try {
+      const allowed = await connect(id);
+      setStatus(allowed ? "checked" : "refused");
+    } catch {
+      setStatus("refused");
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 text-sm bg-surface-2 border border-border rounded-xl p-4">
+      <p>{C.shareAccount}</p>
+      <Button variant="secondary" onClick={retry} disabled={status === "asking"}>{C.checkAccounts}</Button>
+      {status === "asking" && <p role="status">{T.walletAsking}</p>}
+      {status === "checked" && <p role="status">{C.noSharedAccounts}</p>}
+      {status === "refused" && <p role="alert">{T.walletRefused}</p>}
     </div>
   );
 }
