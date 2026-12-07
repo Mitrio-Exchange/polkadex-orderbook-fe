@@ -1,12 +1,11 @@
 # The indexer the app reads
 
-The app reads history (trades, deposits, withdrawals) from a SubQuery indexer
-over the Polkadex chain, at `INDEXER_URL`. This document is the contract: the
-entities and queries the app sends, so whoever runs the indexer (mainnet is
-live; the testnet one is to be set up) knows exactly what to serve.
+The frontend indexer client targets SubQuery at `INDEXER_URL`. This document
+describes the proposed GraphQL entities and the queries the client sends.
+History currently displays the gateway's recent trades and orders.
 
-The indexer is a cache of the chain. It must be possible to drop its database and
-rebuild it from the chain alone. Nothing in it may come from anywhere else.
+The indexer rebuilds from finalised chain events and the public archive files
+those events commit to. The signed data must be independently reproducible.
 
 ---
 
@@ -54,11 +53,21 @@ merged 2026-11-19; `src/venue/README.md`, "The venue at d36488f"):
 | Format | `SCALE(Vec<OutcomeRecord>)`, defined in the venue repository's `formats.md` section 10 |
 | Root | `outcomes_root`, the last field of the snapshot summary: 198 bytes (four `u64`, three `H256`, a `u32`, a `u16`, `state_root`, `outcomes_root`), 247 bytes of signing preimage. `src/venue/codec.ts` `encodeSummary` and `decodeSummary` are its codec, replayed against `src/venue/fixtures/signing-vectors.json`. On chain it is `Snapshots(id).summary.outcomesRoot` as polkadot.js names it |
 | Rule | Index a snapshot's file only when the root of its tree equals `Snapshots(id).summary.outcomes_root`. A file that does not match is never indexed; the snapshot is retried from another mirror. A revoked snapshot's rows are marked, not deleted |
-| Test window | One window in the venue repository's `docs/outcomes-vectors.json`, for a handler's tests. Not in this repository yet: ask the venue team to copy it into `src/venue/fixtures` (question Q8), so the app's fixture and the indexer handler share one vector |
+| Test window | `src/venue/fixtures/outcomes-vectors.json` is the byte-for-byte venue vector from `d36488f`. It contains 24 records and two fills. |
 
-How the tree over the records is built (leaf encoding, hashing, order) is in
-`formats.md` section 10, which this repository has not seen; take it from
-there, not from `ledger.scale`'s tree.
+Read the operator summary at a finalised block and retain the block where the
+snapshot was accepted. Hash each complete SCALE record with BLAKE2b-256.
+Hash each ordered pair of hashes, duplicating the last hash at an odd level.
+An empty operator window has the zero root. A governance recovery has no
+outcomes file. The handler retries a mismatched file from a different mirror.
+A matching root establishes inclusion. The chain can subsequently revoke
+the snapshot. [Venue formats, sections 3 and 10](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f821a916600e412c1cffe37564d8cd8aab/docs/engine/formats.md)
+
+The frontend verifier (`src/lib/indexer/outcomes.ts`) consumes the entire
+file and returns the records only after the supplied chain root matches.
+The trade merge requires an exact signed fill match, its snapshot and
+acceptance block, and a fresh revocation check before it reports proof.
+It keeps revoked rows and their mark. A cached row alone carries no proof.
 
 Only finalised blocks: `unfinalizedBlocks: false` in the project, so a reorg
 never shows a deposit that did not happen.
@@ -77,14 +86,22 @@ Amounts are strings of the chain's integer units. Prices are the venue's raw
 price (quote smallest units per lot) and quantities are lots; the app applies
 the market's terms. Ids are stable so a re-index produces the same rows.
 
-**Not yet confirmed.** `VenueTrade` and `VenueOrder` below were written before
-the file existed, from what the app needs. Every field that comes from the
-outcomes file is unconfirmed until `formats.md` section 10 (`OutcomeRecord`) is
-read: whether a record carries each fill as well as each order's outcome, the
-names and units of price, lots and fees, the outcome and reason names, and
-whether the order log's time (`tsMs`) is in it. Fields from the chain
-(`snapshotId`, `blockNumber`) and the app's ids (`seq:makerOrder:takerOrder`)
-stand. Do not add fields until the format is read; change these to match it.
+**Not yet confirmed by the indexer.** The GraphQL projection below still
+needs a real handler response. The signed file format is published. Every record carries
+the producing entry's `seq` and `ts_ms`. The five tags are Accepted, Resting,
+Closed, Filled and Refused. A Filled record carries both accounts and order
+ids, the market, maker side, price, lots, base and quote amounts, and both
+fees. The fill ordinal counts only fills within that entry, starting at zero.
+A duplicate trade id cannot identify a unique fill and is refused.
+
+An accepted order's id is its entry sequence. Resting and Closed instead name
+the affected order id. Aggregate order state needs the accepted terms, fills
+and later effects, potentially across multiple windows. Refused identifies
+the account, request kind and reason. A refused cancel or bulk cancel is
+not an accepted order. The handler must agree how to project these records,
+including partial fills and revocations, before the frontend enables indexed
+past orders. The schema on the public indexer's default branch still lacks
+the venue entities. [Indexer schema at e290c9f](https://github.com/Polkadex-Substrate/orderbook-addons/blob/e290c9f36c6dd9599250c2f032ff8ec53e0f32bb/subquery-indexer/schema.graphql)
 
 ```graphql
 type VenueTrade @entity {
@@ -118,7 +135,7 @@ type VenueOrder @entity {
   price: String              # raw, limit orders only
   lots: String!
   filledLots: String!
-  outcome: String!           # "resting" | "filled" | "cancelled" | "closed" | "rejected", as the venue names them
+  outcome: String!           # "resting" | "filled" | "cancelled" | "closed" | "rejected", proposed aggregate states
   reason: String             # why it closed, when it did ("" is read as none)
   revoked: Boolean!          # as on VenueTrade (proposed, sprint 3)
   tsMs: BigInt! @index       # when the outcome happened (the order log's time)
@@ -261,7 +278,7 @@ is refused, not worked around.
 | `Date` fields | ISO 8601. SubQuery stores `Date` as Postgres `timestamp` without time zone, written in UTC, so a reply usually has no zone (`2026-11-18T09:54:00.000`): the app reads it as UTC, never in the browser's local zone. A value with a zone (`Z` or an offset) is read with it. Anything else is malformed |
 | Accounts | `maker`, `taker`, `account` and `recipient` are 32-byte hex keys, lowercase or not. An SS58 address there is malformed |
 | Ids | `VenueTrade.id` must equal `<seq>:<makerOrder>:<takerOrder>`, `VenueDeposit.id` `<blockNumber>-<eventIndex>`, `VenueWithdrawal.id` `<snapshotId>-<index>` |
-| Outcomes | `VenueOrder.outcome` is one of `resting`, `filled`, `cancelled`, `closed`, `rejected` (the gateway's names plus this document's `cancelled`, until `formats.md` section 10 says); a limit order has a `price` |
+| Outcomes | `VenueOrder.outcome` is one of `resting`, `filled`, `cancelled`, `closed`, `rejected` (the proposed aggregate states); a limit order has a `price` |
 | Rows | Every row of "my" lists belongs to the account asked for (maker or taker for trades). Rows arrive in the stated order, after the cursor the app resumes from: trades strictly by `(seq, fill)`, orders by `snapshotId`, transfers by `blockNumber` |
 | Paging | `first` is 100 (at most 500); a refresh reads at most 20 pages and resumes from its cursor next time. `hasNextPage: true` needs an `endCursor`; an empty page may give `null` |
 | A bad page | Refused whole, with the field that failed. The list's cursor stays before it, so the app never skips past a row it could not read |
@@ -271,6 +288,6 @@ indexer.** `src/lib/indexer/fixtures/*.json` are one reply per query, written
 from sections 2 and 3, because there is no testnet indexer yet (question Q3).
 `contract.test.ts` checks that each fixture row has exactly the fields of its
 entity in section 2. When a testnet indexer runs, record its replies over them.
-`VenueTrade` and `VenueOrder` stay unconfirmed until the venue's `formats.md`
-section 10 is read (section 2, "Not yet confirmed"); the fixtures change with
-them.
+The trade and order GraphQL projections still require the handler's real
+responses. The signed outcomes fixture is separate and comes directly from
+the venue. [Official outcome vector](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f821a916600e412c1cffe37564d8cd8aab/docs/outcomes-vectors.json)
