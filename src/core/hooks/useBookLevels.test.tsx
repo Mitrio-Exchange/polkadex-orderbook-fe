@@ -1,9 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { QUERY_KEYS } from "../constants";
-import { useBookLevels } from "./useBookLevels";
+import { useBookLevels, useDepthBook } from "./useBookLevels";
 
 it("reads the latest successful book at approval time and refuses old or failed cached data", async () => {
   const client = new QueryClient();
@@ -46,4 +46,25 @@ it("updates the visible estimate when a cached book is invalidated or its refres
     queryFn: async () => { throw new Error("offline"); } }).catch(() => undefined); });
   await waitFor(() => expect(hook.result.current).toBeNull());
   hook.unmount(); client.clear();
+});
+
+it("requests and refreshes the deep display separately from the executable top of book", async () => {
+  const service = await import("../utils/orderbookService/venue/service");
+  const book = vi.fn().mockResolvedValue({ bids: [["2","55"]], asks: [] });
+  const spy = vi.spyOn(service, "venueService").mockReturnValue({ book } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const top = { bids: [["2","1"]], asks: [] };
+  client.setQueryData(QUERY_KEYS.orderBook("m"), top);
+  const hook = renderHook(() => useDepthBook("m"), { wrapper: ({ children }: { children: ReactNode }) =>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  try {
+    await waitFor(() => expect(hook.result.current.data?.bids).toEqual([["2","55"]]));
+    expect(book).toHaveBeenCalledWith("m", 200);
+    expect(client.getQueryData(QUERY_KEYS.orderBook("m"))).toEqual(top);
+    const deep = client.getQueryCache().getAll().find(q => q.state.data !== top);
+    expect(deep?.options.refetchInterval).toBe(30_000);
+    book.mockRejectedValueOnce(new Error("offline"));
+    await act(() => hook.result.current.refetch());
+    await waitFor(() => expect(hook.result.current.isError).toBe(true));
+  } finally { hook.unmount(); client.clear(); spy.mockRestore(); }
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
@@ -25,8 +25,9 @@ vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div
 const MARKET = {
   id: "native-local:7",
   name: "Unit/VQ",
-  baseAsset: { id: "native", ticker: "Unit" },
-  quoteAsset: { id: "local:7", ticker: "VQ" },
+  baseAsset: { id: "native", ticker: "Unit", decimal: 0 },
+  quoteAsset: { id: "local:7", ticker: "VQ", decimal: 0 },
+  orderTerms: { lot: "1", tick: "1", minNotional: "1" },
   price_tick_size: 0.001,
   qty_step_size: 0.001,
 };
@@ -45,7 +46,7 @@ const ORDER = {
 const OTHER = { ...MARKET, id: "local:1-local:7", name: "Other/VQ", baseAsset: { id: "local:1", ticker: "Other", name: "Coastal coin" } };
 const data = vi.hoisted(() => ({
   markets: [] as unknown[],
-  marketsError: false, toggle: vi.fn(), place: vi.fn(),
+  deepError: false, deepLoading: false, readFailed: false, bulk: vi.fn(), marketsError: false, toggle: vi.fn(), place: vi.fn(),
   tickerLoading: false,
   tickersRead: 2,
   trades: [] as unknown[],
@@ -53,6 +54,8 @@ const data = vi.hoisted(() => ({
 }));
 const reset = () => {
   data.markets = [MARKET, OTHER];
+  data.deepError = data.deepLoading = data.readFailed = false;
+  data.bulk.mockReset().mockResolvedValue(1);
   data.marketsError = false;
   data.tickerLoading = false;
   data.tickersRead = 2;
@@ -66,13 +69,16 @@ vi.mock("@orderbook/core/hooks", () => ({
   useMarkets: () => ({ list: data.markets, loading: false, isError: data.marketsError, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }),
   useOrderbook: () => ({ asks: ASKS, bids: [[0.4, 0.003]] }),
   useRecentTrades: () => ({ list: data.trades }),
-  useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: false }),
+  useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: data.readFailed }),
   useCreateOrder: () => ({ mutateAsync: data.place, isPending: false }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useBookLevels: () => ({ asks: [...ASKS.map(r => r.map(String)), ["9007199254740993.01", "1"]], bids: [["9007199254740993.01", "1"], ["9007199254740993.02", "2"]] }),
+  useDepthBook: () => ({ data: { asks: [["1","4"],["3","2"]], bids: [["23","1"]] }, isError: data.deepError, isPending: data.deepLoading }),
+  useOrderHistory: () => ({orderHistory: [], isLoading: false, isError: false}),
+  useTradeHistory: () => ({trades: [], isLoading: false, isError: false}),
   useFunds: () => ({ balances: [] }),
   useCancelOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCancelAllOrders: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCancelAllOrders: () => ({ mutateAsync: data.bulk, isPending: false }),
 }));
 vi.mock("@/components/trading/PriceChart", () => ({ PriceChart: () => null }));
 vi.mock("@/features/simpleTrade/RecentPrices", () => ({ RecentPrices: () => null }));
@@ -271,4 +277,65 @@ it("closes market search with Escape and restores focus to the trigger", async (
   await userEvent.keyboard("{Escape}");
   expect(screen.queryByRole("searchbox")).toBeNull();
   expect(trigger).toHaveFocus();
+});
+
+it("groups the deep book only, keeps raw levels at 1x, and shows refresh failures", async () => {
+  await renderPro();
+  const grouping = screen.getByRole("combobox", { name: "Group prices by tick" });
+  await userEvent.selectOptions(grouping, "10");
+  const row = screen.getByRole("button", { name: "Use ask price 10 VQ" });
+  expect(row).toHaveTextContent("6");
+  await userEvent.click(row);
+  expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("10");
+  expect(screen.queryByRole("button", { name: "Use ask price 1 VQ" })).toBeNull();
+  data.deepError = true;
+  await userEvent.selectOptions(grouping, "100");
+  expect(screen.getByText("Could not read the deeper order book.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Use ask/ })).toBeNull();
+  data.deepError = false; data.deepLoading = true;
+  await userEvent.selectOptions(grouping, "10");
+  expect(screen.getByText("Reading the deeper order book.")).toBeVisible();
+  await userEvent.selectOptions(grouping, "1");
+  expect(screen.getByRole("button", { name: "Use ask price 1 VQ" })).toBeVisible();
+});
+
+it("moves through adjacent book rows without changing the draft until a row is chosen", async () => {
+  await renderPro();
+  const ask = screen.getByRole("button", { name: "Use ask price 1 VQ" });
+  ask.focus();
+  await userEvent.keyboard("{ArrowDown}");
+  const bid = screen.getAllByRole("button", { name: /^Use bid/ })[0];
+  expect(bid).toHaveFocus();
+  expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("");
+  await userEvent.keyboard("{ArrowUp}{Enter}");
+  expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("1");
+  expect(data.place).not.toHaveBeenCalled();
+});
+
+it("embeds recent orders, trades and account funds under the chart", async () => {
+  await renderPro();
+  await userEvent.click(screen.getByRole("button", { name: "Order history" }));
+  expect(screen.getByText("No recent orders to show.")).toBeVisible();
+  expect(screen.getByText("Showing recent account activity.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Trade history" }));
+  expect(screen.getByText("No recent trades to show.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Funds", exact: true }));
+  expect(screen.getByText("In your wallet", { exact: true })).toBeVisible();
+});
+
+it("names the account-wide scope and count before confirmation and hides unsafe actions on a failed read", async () => {
+  data.orders = [ORDER, { ...ORDER, orderId: "62", market: OTHER }, { ...ORDER, orderId: "63", status: "CLOSED" }];
+  await renderPro();
+  const button = screen.getByRole("button", { name: "Cancel across all markets (2)" });
+  await userEvent.click(button);
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("2 orders are waiting across all markets.")).toBeVisible();
+  expect(dialog.getByText("This cancels every order still waiting when the venue receives your request.")).toBeVisible();
+  expect(data.bulk).not.toHaveBeenCalled();
+  await userEvent.click(dialog.getByRole("button", { name: "Keep them" }));
+  expect(data.bulk).not.toHaveBeenCalled();
+  data.readFailed = true;
+  await userEvent.click(screen.getByRole("button", {name:"Order history"}));
+  await userEvent.click(screen.getByRole("button", {name:"Open orders"}));
+  expect(screen.queryByRole("button", {name:/Cancel across all/})).toBeNull();
 });

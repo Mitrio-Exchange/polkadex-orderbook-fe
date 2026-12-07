@@ -162,7 +162,7 @@ describe("useCreateOrder", () => {
 describe("useCancelOrder and useCancelAllOrders", () => {
   it("cancel an order by its id, and one market's orders by its id", async () => {
     cancel.mockResolvedValue(reply);
-    cancelAll.mockResolvedValue(reply);
+    cancelAll.mockResolvedValue({ ...reply, outcome: [{ bulk_cancelled: 2, market: "native_local:7" }] });
     const one = renderHook(() => useCancelOrder(), { wrapper });
     await act(() => one.result.current.mutateAsync({ orderId: "61", base: "native", quote: "local:7" }));
     expect(cancel).toHaveBeenCalledWith("61");
@@ -171,7 +171,27 @@ describe("useCancelOrder and useCancelAllOrders", () => {
     const all = renderHook(() => useCancelAllOrders(), { wrapper });
     await act(() => all.result.current.mutateAsync({ market: "native-local:7" }));
     expect(cancelAll).toHaveBeenCalledWith("native-local:7");
-    expect(toast.onHandleAlert).toHaveBeenCalledWith("Orders cancelled");
+    expect(toast.onHandleAlert).toHaveBeenCalledWith("Orders cancelled: 2.");
     expect(stale(QUERY_KEYS.openOrders("5Trade"))).toBe(false);
   });
+});
+
+it("uses the account-wide operation only on explicit request and reports the actual venue count", async () => {
+  const all = renderHook(() => useCancelAllOrders(), { wrapper });
+  for (const count of [1, 0, 3]) {
+    cancelAll.mockResolvedValue({ ...reply, outcome: [{ bulk_cancelled: count, market: null }] });
+    let result;
+    await act(async () => { result = await all.result.current.mutateAsync({ allMarkets: true }); });
+    expect(cancelAll).toHaveBeenLastCalledWith(undefined);
+    expect(result).toBe(count);
+    expect(toast.onHandleAlert).toHaveBeenCalledWith("Orders cancelled: " + count + ".");
+  }
+  for (const outcome of [[], [{ bulk_cancelled: 2, market: "native_local:7" }]]) {
+    cancelAll.mockResolvedValue({ ...reply, outcome });
+    await act(async () => { expect(await all.result.current.mutateAsync({ allMarkets: true })).toBeNull(); });
+    expect(toast.onHandleInfo).toHaveBeenCalledWith("Check your waiting orders. The cancelled count is unknown.");
+  }
+  cancelAll.mockClear();
+  await act(async () => { await expect(all.result.current.mutateAsync({ market: "" })).rejects.toThrow(); });
+  expect(cancelAll).not.toHaveBeenCalled();
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advancedSizing, feeRate } from "./advancedSizing";
+import { advancedSizing, feeRate, groupLevels } from "./advancedSizing";
 import type { AdvancedDraft } from "./draft";
 
 const market = {
@@ -55,4 +55,21 @@ it("refuses a whole per-lot price that lies between two venue ticks", () => {
   const q = (price: string) => advancedSizing(rules, { ...draft, price }, "50", null).quantityFor(100);
   expect(q("2")).toBe("25");
   expect(q("2.04")).toBeNull();
+});
+
+describe("grouped order book", () => {
+  // One venue tick represents 0.04 per whole base coin on this market.
+  it("rounds asks up and bids down, sums exact sizes before sorting, and keeps exact boundaries", () => {
+    const rows = [["1.24","0.25"],["1.2","9007199254740993.25"],["1.28","0.5"]];
+    expect(groupLevels(market, rows, "Ask", 10)).toEqual([["1.2","9007199254740993.25"],["1.6","0.75"]]);
+    expect(groupLevels(market, rows, "Bid", 10)).toEqual([["1.2","9007199254740994"]]);
+    expect(groupLevels(market, rows, "Ask", 100)).toEqual([["4","9007199254740994"]]);
+    expect(groupLevels(market, [["9007199254740993.24","1"]], "Bid", 10)).toEqual([["9007199254740993.2","1"]]);
+  });
+  it("keeps an unreadable group distinct from an empty side", () => {
+    expect(groupLevels(market, [], "Ask", 10)).toEqual([]);
+    expect(groupLevels(market, [["1.21","1"]], "Ask", 10)).toBeNull();
+    expect(groupLevels(market, [["1.2","unknown"]], "Bid", 10)).toBeNull();
+    expect(groupLevels({...market, orderTerms: undefined}, [], "Bid", 100)).toBeNull();
+  });
 });
