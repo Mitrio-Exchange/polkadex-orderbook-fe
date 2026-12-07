@@ -1,3 +1,4 @@
+import { TOUR } from "@/copy/tour";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -108,7 +109,7 @@ export function TourCard({
 
           {saveFailed && (
             <p className="mt-2 text-xs text-muted">
-              This browser is blocking storage, so this may reappear next visit.
+              {TOUR.cannotSave}
             </p>
           )}
 
@@ -141,7 +142,7 @@ export function TourCard({
         <button
           type="button"
           onClick={dismiss}
-          aria-label="Dismiss the getting started guide"
+          aria-label={TOUR.close}
           className="shrink-0 text-muted hover:text-text text-lg leading-none px-1"
         >
           ×

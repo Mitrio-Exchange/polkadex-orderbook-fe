@@ -7,6 +7,80 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 10, enforce the journey copy check (#75, #56)
+
+PR #115 merged at `5f3c334`. Project Iteration 10 (April 2 through 15,
+2027) started early with P0 D6-copy (#75) and part of A2 (#56).
+The default CI guard now fails on the first reported inline sentence. Its
+previous warning allowance covered 43 findings across 15 screens. Their
+wording now lives in the copy decks and goes through the existing automatic
+readability and vocabulary tests.
+
+History explains which transfers it can show. The fee preview names the coin
+for the separate network fee and explains that the displayed amount excludes
+it. Trading Accounts distinguishes the backup password from the key password,
+explains what removing the selected key does, and waits for the local wallet
+operation before announcing a successful restore or removal.
+
+- TDD-red: 2e7fa7a | scripts/checkInlineCopy.test.mjs | scripts/check-inline-copy.sh
+- TDD-red: 2e7fa7a | src/pages/Bridge.test.tsx | src/components/bridge/BridgeFees.tsx
+- TDD-red: 2e7fa7a | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+- TDD-red: 2e7fa7a | src/components/common/ErrorBoundary.test.tsx | src/components/common/ErrorBoundary.tsx
+- TDD-red: 2e7fa7a | src/components/common/ErrorBoundary.test.tsx | src/copy/shell.ts
+- TDD-red: 2e7fa7a | src/components/common/NotificationsPanel.test.tsx | src/components/common/NotificationsPanel.tsx
+- TDD-red: 2e7fa7a | src/components/layout/Maintenance.test.tsx | src/components/layout/Maintenance.tsx
+- TDD-red: 2e7fa7a | src/components/layout/SettingsPanel.test.tsx | src/components/layout/SettingsPanel.tsx
+- TDD-red: 2e7fa7a | src/components/onboarding/TourCard.test.tsx | src/components/onboarding/TourCard.tsx
+- TDD-red: 2e7fa7a | src/components/onboarding/TourCard.test.tsx | src/copy/tour.ts
+- TDD-red: 2e7fa7a | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+- TDD-red: 2e7fa7a | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 2e7fa7a | src/features/connect/ConnectWallet.test.tsx | src/copy/connectWallet.ts
+- TDD-red: 2e7fa7a | src/pages/Faucet.test.tsx | src/pages/Faucet.tsx
+- TDD-red: 2e7fa7a | src/pages/Faucet.test.tsx | src/copy/faucet.ts
+- TDD-red: 2e7fa7a | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 2e7fa7a | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 2e7fa7a | src/pages/Legal.test.tsx | src/pages/Legal.tsx
+- TDD-red: 2e7fa7a | src/pages/Markets.test.tsx | src/pages/Markets.tsx
+- TDD-red: 2e7fa7a | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 2e7fa7a | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+- TDD-red: 2e7fa7a | src/pages/TradingAccounts.test.tsx | src/copy/deviceAccess.ts
+- TDD-red: 2e7fa7a | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 2e7fa7a | src/pages/Trade.pro.test.tsx | src/components/trading/CancelAllOrdersButton.tsx
+- TDD-red: 2e7fa7a | src/pages/Trade.pro.test.tsx | src/copy/tradeView.ts
+- TDD-red: 2e7fa7a | src/lib/account/removal.test.ts | src/lib/account/removal.ts
+- TDD-red: 4dfe748 | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+- TDD-red: 4dfe748 | src/pages/TradingAccounts.test.tsx | src/copy/deviceAccess.ts
+- TDD-red: 4dfe748 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: fc5f3a4 | src/core/providers/user/connectWalletProvider/defaults.test.tsx | src/core/providers/user/connectWalletProvider/index.tsx
+- TDD-red: fc5f3a4 | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+
+The first red run had six failed guard tests, 22 failed screen tests and one
+failed removal-model test. A fixture with a single inline sentence passed
+the old guard, and the shipping tree reported 43 findings. Seven follow-up
+History and backup assertions failed on connectivity, scope and recovery
+wording. The final four failures showed that both default wallet callbacks
+resolved with no provider mounted and both bridge previews omitted the fee
+exclusion. After the fixes, 1,311 focused tests across 17 files and all eight
+guard fixtures passed.
+
+Forty deliberate regressions were run separately and restored.
+
+| Tests that failed | Changes they caught |
+| --- | --- |
+| Inline-copy guard, one shipping screen restored per run (15 probes) | BridgeFees 1, ErrorBoundary 2, NotificationsPanel 2, Maintenance 1, SettingsPanel 1, TourCard 2, CancelAllOrdersButton 3, PriceChart 1, ConnectWallet 1, Faucet 8, History 6, Legal 1, Markets 1, Trade 1, TradingAccounts 12. Each run caught every original finding in that file. |
+| Guard fixtures (1 probe) | Restoring the old scanner made the three one-sentence fixtures, warning compatibility and empty-scan tests fail. |
+| Bridge preview (2 probes) | Replacing a wallet-quoted fee with zero and removing the explanation that the amount excludes the fee. |
+| Error boundary, notification action, maintenance and settings (4 probes) | Removing reporting guidance, detaching the tooltip from its accessible action, substituting an operator note for the closure heading and mislabelling price colors. |
+| Tour, Trade, PriceChart and ConnectWallet (5 probes) | Removing the accessible dismiss action, dropping the cancel consequence, describing waiting orders as past orders, ignoring the selected candle interval and offering a file in place of secret words. |
+| Faucet, History, Markets and Legal (6 probes) | Removing the test-coin disclosure, naming the wrong bridge network, hiding History's limited transfer coverage, dropping its wallet prompt, swapping exchange and network names and mislabelling the legal return link. |
+| Trading Accounts and removal model (5 probes) | Asking for the key password for a backup, announcing success with either required tool missing, announcing an unfinished restore and hiding backup-based recovery after removal. |
+| Wallet provider defaults (2 probes) | Restoring either resolved no-op made its pre-mount availability test fail. |
+
+The scanner still operates on lines in pages, features and components. Short
+labels, strings inside expressions and some multiline wording need manual
+review under #56. Review and merge are pending for #75. #57 still requires
+deployed links and real wallets before release Sprint 06.
+
 ## 2026-12-06 - Iteration 9 kickoff, bridge outcomes (#56)
 
 PR #114 merged at `41a4b99`. Project Iteration 9 (March 19 through April 1,

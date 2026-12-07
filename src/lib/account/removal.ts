@@ -48,9 +48,9 @@ export const describeRemoval = (
 ): RemovalDescription => {
   if (kind === "device") {
     return {
-      label: "Remove from this browser",
+      label: T.removeHere,
       consequence: hasBackup
-        ? "The key is deleted here. The account keeps working in other browsers, and you can restore it here from your backup file."
+        ? T.localWithBackup
         : T.removeLocal,
       // Honest rather than reassuring: without a backup this is not recoverable
       // from here, and saying otherwise is the expensive kind of wrong.
@@ -60,7 +60,7 @@ export const describeRemoval = (
   }
 
   return {
-    label: "Remove from the exchange",
+    label: T.removeExchange,
     consequence: T.removeChain,
     recoverable: false,
     onChain: true,

@@ -1,3 +1,4 @@
+import { SHELL } from "@/copy/shell";
 import { Modal, Segmented } from "@/ui";
 import { useTheme, useUpDown } from "@/lib/theme";
 import { LegalLinks } from "@/components/common/LegalLinks";
@@ -28,7 +29,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             ]}
           />
         </Row>
-        <Row label="Up / Down colors">
+        <Row label={SHELL.priceColors}>
           <Segmented
             className="w-44"
             value={updown}

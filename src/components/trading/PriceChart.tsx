@@ -1,3 +1,4 @@
+import { TRADE_VIEW } from "@/copy/tradeView";
 import { useEffect, useRef, useState } from "react";
 import {
   createChart,
@@ -246,7 +247,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
         <div
           ref={containerRef}
           role="img"
-          aria-label={`Price chart for ${marketName ?? "this market"}, ${label} candles`}
+          aria-label={TRADE_VIEW.chart(marketName ?? TRADE_VIEW.thisMarket, label)}
           className={cn("absolute inset-0", view.state !== "ready" && "invisible")}
         />
         {view.state !== "ready" && (

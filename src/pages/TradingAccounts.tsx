@@ -63,7 +63,7 @@ export function TradingAccounts() {
         title="Trading accounts"
         subtitle={T.intro}
       />
-      <ConnectGate label="Connect to manage your trading accounts">
+      <ConnectGate label={T.connectKeys}>
         <AccountList />
       </ConnectGate>
     </Page>
@@ -246,7 +246,7 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
                     )
                   }
                 >
-                  <RiDeleteBinLine className="w-3.5 h-3.5" /> Remove from this browser
+                  <RiDeleteBinLine className="w-3.5 h-3.5" /> {T.removeHere}
                 </Button>
               )}
               {installed && <Button
@@ -262,7 +262,7 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
                   )
                 }
               >
-                Remove from the exchange
+                {T.removeExchange}
               </Button>}
             </div>
 
@@ -279,8 +279,9 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
                   setSending(true);
                   try {
                     if (removing.kind === "device") {
-                      await onRemoveTradingAccountFromDevice?.(e.address);
-                      toast.success("Removed from this browser");
+                      if (!onRemoveTradingAccountFromDevice) throw new Error(R.removeUnavailable);
+                      await onRemoveTradingAccountFromDevice(e.address);
+                      toast.success(R.removedHere);
                     } else {
                       if (!onRemoveTradingAccountFromChain) throw new Error(R.wrongWallet);
                       if (!review) throw new Error(R.feeExpired);
@@ -380,7 +381,7 @@ function ImportBackup({
   const submit = async () => {
     setError(null);
     if (!text) {
-      setError("Choose a backup file first.");
+      setError(R.chooseBackup);
       return;
     }
 
@@ -393,14 +394,18 @@ function ImportBackup({
     // Checked before attempting: re-importing is not an error and must not be
     // reported as one.
     if (alreadyImported(parsed.file.address, localAddresses)) {
-      setError("This account is already in this browser. Nothing to restore.");
+      setError(R.alreadyHere);
       return;
     }
 
+    if (!onImport) {
+      setError(R.restoreUnavailable);
+      return;
+    }
     setBusy(true);
     try {
-      await onImport?.({ file: parsed.file, password });
-      toast.success("Trading account restored");
+      await onImport({ file: parsed.file, password });
+      toast.success(R.restoredHere);
       reset();
     } catch (e) {
       setError(describeImportError(e));
@@ -412,17 +417,16 @@ function ImportBackup({
   if (!open) {
     return (
       <Button variant="ghost" size="sm" onClick={() => setOpen(true)} className="self-start">
-        <RiUpload2Line className="w-3.5 h-3.5" /> Restore from a backup file
+        <RiUpload2Line className="w-3.5 h-3.5" /> {R.restore}
       </Button>
     );
   }
 
   return (
     <Card className="p-4 flex flex-col gap-3">
-      <div className="text-sm font-semibold">Restore from a backup file</div>
+      <div className="text-sm font-semibold">{R.restore}</div>
       <p className="text-xs text-muted">
-        The .json file you exported from the browser that created this trading
-        account, and the password that was set on it.
+        {R.restoreHelp}
       </p>
 
       <label className="text-xs flex flex-col gap-1.5">
@@ -445,7 +449,7 @@ function ImportBackup({
               // Reading can fail on a moved or permission-denied file, and
               // silence here would look like the picker did nothing.
               setText(null);
-              setError("That file could not be read. Try choosing it again.");
+              setError(R.cannotReadBackup);
             }
           }}
           className="text-xs"
@@ -458,7 +462,7 @@ function ImportBackup({
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Leave blank if the account had none"
+          placeholder={R.filePasswordHint}
         />
       </Field>
 
@@ -473,7 +477,7 @@ function ImportBackup({
           Not now
         </Button>
         <Button size="sm" onClick={submit} disabled={busy || !text}>
-          {busy ? "Restoring..." : "Restore account"}
+          {busy ? "Restoring..." : R.restoreKey}
         </Button>
       </div>
     </Card>
@@ -543,12 +547,11 @@ function RemovalConfirm({
         <p className="text-xs text-muted">
           {/* Otherwise they remove an account, get logged out, and assume
               something broke. */}
-          This is the account you are currently trading with, so you will be
-          disconnected.
+          {T.endLocal}
         </p>
       )}
       {needsWord && (
-        <Field label="Type REMOVE to confirm">
+        <Field label={R.confirmRemove}>
           <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="REMOVE" />
         </Field>
       )}

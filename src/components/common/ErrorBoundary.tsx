@@ -1,3 +1,4 @@
+import { SHELL } from "@/copy/shell";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 /**
@@ -44,11 +45,10 @@ export class ErrorBoundary extends Component<
     return (
       <div role="alert" className="p-6 text-sm">
         <p className="font-semibold text-down">
-          {this.props.label ? `${this.props.label} could not load.` : "This could not load."}
+          {this.props.label ? SHELL.panelFailed(this.props.label) : SHELL.loadFailed}
         </p>
         <p className="mt-2 text-muted max-w-prose">
-          The rest of the app is still working. If this keeps happening, the
-          message below is the useful part to report.
+          {SHELL.reportPanel}
         </p>
         <pre className="mt-3 text-xs text-muted whitespace-pre-wrap break-words">
           {error.message || String(error)}

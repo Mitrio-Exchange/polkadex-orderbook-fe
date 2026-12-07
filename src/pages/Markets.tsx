@@ -1,3 +1,4 @@
+import { SHELL } from "@/copy/shell";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMarkets } from "@orderbook/core/hooks";
@@ -89,7 +90,7 @@ export function Markets() {
 
       <PageTitle
         title="Markets"
-        subtitle={`Every pair on ${BRAND.name}. Self-custodial, on ${CHAIN.name}.`}
+        subtitle={SHELL.marketsIntro(BRAND.name, CHAIN.name)}
         right={
           <div className="relative">
             <RiSearchLine className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />

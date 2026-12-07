@@ -1,3 +1,4 @@
+import { SHELL } from "@/copy/shell";
 import { RiToolsLine } from "@remixicon/react";
 
 import { Logo } from "./Logo";
@@ -21,7 +22,7 @@ export function Maintenance({ message }: { message: string }) {
     <main className="min-h-dvh flex flex-col items-center justify-center gap-5 px-6 text-center">
       <Logo />
       <RiToolsLine className="w-8 h-8 text-muted" aria-hidden="true" />
-      <h1 className="text-lg font-bold">Down for maintenance</h1>
+      <h1 className="text-lg font-bold">{SHELL.unavailable}</h1>
       {/*
         role="status" rather than "alert". This is not an error and it is not
         urgent - it is the state of the page, and "alert" interrupts whatever a

@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-06 - Iteration 10 started
+PR #115 merged. Iteration 10 takes P0 #75 and part of #56. CI now rejects a single detected inline sentence, down from 43 findings in 15 screens. Wallet key restore and removal confirmations require the local operation to finish. #56 remains in progress. #57 still needs deployed links and real wallets before release Sprint 06. CEO decisions #99 and #103 remain open.
+
 ## 2026-12-06 - Iteration 9 started
 PR #114 merged at 41a4b99. Iteration 9 continues P0 #56 on the bridge. The preview shows both routes and fees without a wallet. After a live send, the screen reports the source request and tells the trader where to check for arrival. Wallet declines, unknown outcomes and unread fee balances have distinct wording. #57 still needs real-wallet and deployed-link checks. Mainnet bridge qualification is tracked by #91. Decisions #99 and #103 remain with the CEO.
 
@@ -34,6 +37,3 @@ The changes await independent review and merge. Issue #52 still needs X14 from t
 
 ## 2026-12-04 (Orderbook FE) migrated into the repository; state as of the 2026-11-28 entry
 Shipped: sprints 0 to 4 and #48, #49, #51, #53, #54 are merged; the docs now point at the GitHub Project (5310cd6, merged). In progress: sprint 5 (Get a wallet); fix for the #53 "none" sentence at 390 px and 320 px (tracked as #101); follow-up PR for the tablet header and phone logo (layout contributor, #100). Blocked on others: X14 gateway 24h block (venue team; #52 stays open until it ships); mainnet critical path outside this repo: X1 venue pallet in a mainnet runtime, X2 mainnet venue, X3 fee pool, X4 indexers. Decisions waiting on the CEO: L1 (bridge in mainnet launch scope, default yes), K1 and W1 on defaults, GitHub Team (#103), L1 K1 W1 as #99. Deadlines in the next 14 days: none stated. The repo still shows A3, D1, B1, R1 as "awaiting review" (fix with sprint 5).
-
-## 2026-11-28 (Orderbook FE)
-The backlog and iterations are now managed centrally in the GitHub Project https://github.com/orgs/Mitrio-Exchange/projects/1 (being populated); it is the source of truth. Repo docs re-pointed (instruction files, HANDOVER, AI prompt, README, plan); RELEASE-BACKLOG.md and the SPRINTS.md plan table frozen; independently reviewed. Branch project-docs (5310cd6, on main 92b8ae1). #48 merged (92b8ae1). #54 merged (issue triage). #48 (layout contributor): re-reviewed and APPROVED with follow-ups; CI green. Ours from it: the #53 "none" sentence (shrink-0) takes its own row at 390 px and scrolls 19 px sideways at 320 px / 200% text; fix pending. Decided by the CEO, posted on #48: tablet header keeps one row ("Add funds" hidden below lg); on phones the logo loses its wordmark and the top bar is sticky only from md. Both go in a follow-up PR by the layout contributor. #52 kept open until the venue ships X14. A one-file product backlog snapshot was shared with the CEO.

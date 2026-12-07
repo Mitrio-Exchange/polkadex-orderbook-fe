@@ -1,3 +1,4 @@
+import { FAUCET } from "@/copy/faucet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useProfile } from "@orderbook/core/providers/user/profile";
@@ -57,7 +58,7 @@ export function Faucet() {
     <Page className="max-w-lg">
       <PageTitle
         title="Test tokens"
-        subtitle="Free tokens for testing. They have no value and exist only on the test networks."
+        subtitle={FAUCET.intro}
       />
       <FaucetForm />
     </Page>
@@ -78,11 +79,11 @@ function FaucetUnavailable() {
     <Page className="max-w-lg">
       <PageTitle title="Test tokens" />
       <EmptyState
-        title="There is no faucet on this network"
-        desc={`Free test tokens exist only on the test networks. On ${CHAIN.name} mainnet, funds arrive by bridging real assets from Ethereum.`}
+        title={FAUCET.unavailable}
+        desc={FAUCET.routes(CHAIN.name)}
         action={
           <Link to={WALLET.bridge}>
-            <Button>Go to Bridge</Button>
+            <Button>{FAUCET.bridgeRoutes}</Button>
           </Link>
         }
       />
@@ -251,7 +252,7 @@ function FaucetForm() {
                 wants rather than pre-selecting a token the user did not pick.
                 A financial form that chooses for you is how someone requests
                 the wrong asset and does not notice. */}
-            <option value="">Choose a token</option>
+            <option value="">{FAUCET.chooseCoin}</option>
             {tokens.map((t) => (
               <option key={t.wire} value={t.wire}>
                 {tokenLabel(t)} - {t.name}
@@ -272,7 +273,7 @@ function FaucetForm() {
           label={`${network.name} wallet address`}
           hint={
             connectedAddress && !addressEdited
-              ? "Filled in from your connected wallet. You can paste a different one."
+              ? FAUCET.walletHint
               : undefined
           }
         >
@@ -326,7 +327,7 @@ function FaucetForm() {
               rel="noreferrer noopener"
               className="text-xs text-accent-2 inline-flex items-center gap-1 self-start hover:underline"
             >
-              View the transaction
+              {FAUCET.details}
               <RiExternalLinkLine className="w-3.5 h-3.5" />
             </a>
           )}
@@ -336,12 +337,12 @@ function FaucetForm() {
               explain. */}
           {network.id === "polkadex" && (
             <Link to={WALLET.transfer} className="text-xs text-accent-2 self-start hover:underline">
-              Move it to your trading balance
+              {FAUCET.addToTrade}
             </Link>
           )}
           {network.id === "sepolia" && (
             <Link to={WALLET.bridge} className="text-xs text-accent-2 self-start hover:underline">
-              Bridge it to {CHAIN.name}
+              {FAUCET.bridgeTo(CHAIN.name)}
             </Link>
           )}
         </Card>

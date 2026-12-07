@@ -1,6 +1,8 @@
 import { TERMS } from "./terms";
 
 export const BRIDGE = {
+  walletFee: "Your wallet shows this fee.",
+  extraFee: (coin: string) => `Your wallet also pays a network fee in ${coin}. The amount above leaves it out.`,
   subtitle: "Move coins between two networks.",
   preview: "Preview only. You can check the route and fees here. Sending is turned off.",
   connectMain: (network: string) => `Connect your ${network} wallet to send coins.`,
