@@ -7,7 +7,7 @@ vi.mock("../../../hooks", () => ({}));
 vi.mock("../../user/profile", () => ({}));
 vi.mock("../../public/settings", () => ({}));
 
-it.each(["onImportFromFile", "onRemoveTradingAccountFromDevice"] as const)(
+it.each(["onExportTradeAccount", "onImportFromFile", "onRemoveTradingAccountFromDevice"] as const)(
   "keeps %s unavailable before the wallet provider mounts", action => {
     const { result } = renderHook(useConnectWalletProvider);
     expect(result.current[action]).toBeUndefined();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ss58 } from "@/venue/codec";
 
 import {
   alreadyImported,
@@ -57,7 +58,7 @@ describe("parseBackupFile", () => {
     // like, and someone could reasonably expect it to work.
     const r = parseBackupFile(JSON.stringify({ address: "5Grwva", encoded: "" }));
     expect(r.ok).toBe(false);
-    expect(refusal(r)).toContain("cannot sign");
+    expect(refusal(r)).toContain("no key");
   });
 
   it("rejects an empty file as empty rather than as malformed", () => {
@@ -101,8 +102,16 @@ describe("describeImportError", () => {
     expect(msg).not.toContain("passphrase");
   });
 
-  it("keeps an unexpected error's own words", () => {
-    expect(describeImportError(new Error("quota exceeded"))).toContain("quota exceeded");
+  it.each([
+    [new Error("Unable to decode using the supplied passphrase"), "That password did not work. Use the password for this backup file."],
+    ["Password required to decode encrypted data", "Enter the password for this backup file."],
+    [new Error("Unable to decode non-pkcs8 type, [fixture] found"), "This file uses a key format we cannot read. Choose another backup for this key."],
+    [new DOMException("private storage detail", "QuotaExceededError"), "This browser has no room to save the key. Keep the file and try another browser."],
+    [new Error("quota exceeded"), "This browser has no room to save the key. Keep the file and try another browser."],
+    [new Error("unexpected decode diagnostic"), "We could not confirm the restore. Check your keys in this browser before you try again."],
+    [new Error("unexpected wallet detail"), "We could not confirm the restore. Check your keys in this browser before you try again."],
+  ])("gives the specific next step for restore failure %#", (failure, expected) => {
+    expect(describeImportError(failure)).toBe(expected);
   });
 
   it("always says something", () => {
@@ -110,4 +119,20 @@ describe("describeImportError", () => {
       expect(describeImportError(nothing).length).toBeGreaterThan(0);
     }
   });
+});
+
+it.each([
+  ["   ", "That file is empty. Choose the backup for this key."],
+  ["{", "Choose the .json file you downloaded when you backed up this key."],
+  ["[]", "Choose the .json file you downloaded when you backed up this key."],
+  ['{"encoded":"fixture"}', "That file has no key address. Choose the backup for this key."],
+  ['{"address":"fixture"}', "That file has an address but no key. Choose the backup for this key."],
+])("explains which file to choose for %s", (text, message) => {
+  expect(refusal(parseBackupFile(text))).toBe(message);
+});
+
+it("spots an existing key across address formats and skips bad list entries", () => {
+  const key = "0x" + "11".repeat(32);
+  expect(alreadyImported(key, [null, "bad", ss58(key)])).toBe(true);
+  expect(alreadyImported(ss58(key), ["bad", "0x" + "22".repeat(32)])).toBe(false);
 });
