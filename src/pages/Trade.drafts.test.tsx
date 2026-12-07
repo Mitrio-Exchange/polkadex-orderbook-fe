@@ -653,3 +653,15 @@ it("routes Advanced shortcuts through the active draft and review, yielding to t
   expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
   expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("");
 });
+
+it("leaves shortcuts to a focused custom control and its descendants", async () => {
+  open(); await toPro(); await enterPro();
+  const control = document.createElement("div");
+  control.tabIndex = 0; control.setAttribute("role","switch");
+  const child = control.appendChild(document.createElement("span"));
+  document.body.append(control); control.focus();
+  try {
+    fireEvent.keyDown(child, {key:"Escape"});
+    expect(screen.getByRole("textbox",{name:/Amount/})).toHaveValue("12.3");
+  } finally { control.remove(); }
+});

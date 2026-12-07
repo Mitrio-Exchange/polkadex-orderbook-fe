@@ -339,3 +339,16 @@ it("names the account-wide scope and count before confirmation and hides unsafe 
   await userEvent.click(screen.getByRole("button", {name:"Open orders"}));
   expect(screen.queryByRole("button", {name:/Cancel across all/})).toBeNull();
 });
+
+it("counts waiting orders across markets even if a row lacks the market needed for single cancel", async () => {
+  data.orders = [ORDER, { ...ORDER, orderId: "89", market: null }];
+  await renderPro();
+  expect(screen.getByRole("button", {name:"Cancel all on all markets (2)"})).toBeVisible();
+});
+it("uses each waiting order's market precision on an account-wide list", async () => {
+  data.markets = [{...MARKET, quotePrecision: 1}, OTHER];
+  data.orders = [{...ORDER, market: {...OTHER, quotePrecision: 6, basePrecision: 5}, price: 0.000003, quantity:"0.00002"}];
+  await renderPro();
+  expect(screen.getByText("0.000003")).toBeVisible();
+  expect(screen.getByText("0.00002")).toBeVisible();
+});
