@@ -97,3 +97,21 @@ for (const width of [320, 768, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+test("all four mobile tab labels fit inside their tap targets at double text size", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("./#/");
+  const nav = page.getByRole("navigation", { name: "Main pages" });
+  await expect(nav.getByRole("link")).toHaveCount(4);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  for (const link of await nav.getByRole("link").all()) {
+    const fits = await link.evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      const tap = element.getBoundingClientRect();
+      return text.left >= tap.left && text.right <= tap.right && tap.height >= 44;
+    });
+    expect(fits, await link.textContent() ?? "").toBe(true);
+  }
+});
