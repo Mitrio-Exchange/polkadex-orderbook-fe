@@ -14,10 +14,11 @@ let chain: { onChainBalances?: Map<string, string>; isOnChainBalanceError: boole
   isOnChainBalanceError: false,
 };
 const balances = vi.fn();
+const catalogue = { isReady: true, isError: false };
 
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({}) }));
 vi.mock("../providers/public/orderbookServiceProvider/useOrderbookService", () => ({
-  useOrderbookService: () => ({ isReady: true, assets: [UNIT, VQ] }),
+  useOrderbookService: () => ({ ...catalogue, assets: [UNIT, VQ] }),
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: addresses }),
@@ -45,6 +46,7 @@ const figures = (rows: { asset: { id: string }; free: number; reserved: number; 
 
 beforeEach(() => {
   balances.mockReset();
+  Object.assign(catalogue, { isReady: true, isError: false });
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
   chain = { onChainBalances: undefined, isOnChainBalanceError: false };
 });
@@ -140,4 +142,15 @@ it("distinguishes a confirmed absent asset from a reported balance lacking exact
   expect(result.current.balances[0]).toMatchObject({ freeText: "0", reservedText: "0" });
   expect(result.current.balances[1].freeText).toBeUndefined();
   expect(result.current.balances[1].reservedText).toBeUndefined();
+});
+
+it("distinguishes a failed asset catalogue from a pending read and a ready one", () => {
+  addresses = { mainAddress: "", tradeAddress: "" };
+  catalogue.isReady = false;
+  const { result, rerender } = renderHook(() => useFunds(), { wrapper });
+  expect(result.current.assetsState).toBe("loading");
+  catalogue.isError = true; rerender();
+  expect(result.current.assetsState).toBe("failed");
+  Object.assign(catalogue, { isReady: true, isError: false }); rerender();
+  expect(result.current.assetsState).toBe("ready");
 });

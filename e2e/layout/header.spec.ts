@@ -33,6 +33,7 @@ for (const connected of [false, true]) {
       if (width < 768) expect(scrolled!.y + scrolled!.height).toBeLessThanOrEqual(0);
       else expect(scrolled!.y).toBe(0);
       if (width >= 768) {
+        await expect(header.getByRole("link", { name: "Home", exact: true })).toBeVisible();
         const spread = await header.evaluate(el => {
           const children = [el.firstElementChild!, el.lastElementChild!].map(c => c.getBoundingClientRect());
           return Math.abs(children[0].top + children[0].height / 2 - children[1].top - children[1].height / 2);

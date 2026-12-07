@@ -10,7 +10,7 @@ const pair = (id: string, name: string, last: string | null) => ({
 });
 const markets = { list: [pair("native-local:7", "Unit/VQ", "9007199254740993.0000001"), pair("native-local:9", "Unit/NEW", null)], loading: false, isError: false, tickerLoading: false };
 const wallet = { mainAddress: "", tradeAddress: "" };
-const balances = { walletBalanceState: "ready", tradingBalanceState: "ready",
+const balances = { assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
   balances: [{ asset: { id: "native", ticker: "UNIT" }, onChainBalance: "9007199254740993.1", freeText: "0", reservedText: "0.0000000000000000001" }] };
 const orders = { openOrders: [{ orderId: "9", side: "Bid", quantity: "3.01", market: { name: "UNIT/VQ" } }], isLoading: false, isError: false };
 const move = (status: string, ticker: string) => ({ status, asset: { ticker }, amountText: "91.000000000000000001" });
@@ -107,4 +107,17 @@ it("offers device setup for unavailable private reads and shows only confirmed e
   Object.assign(saved, { deposit: true, order: true }); view.rerender(ui());
   expect(section("In progress").getByRole("link", { name: "Check your last trade" })).toHaveAttribute("href", "/wallet/activity?tab=orders&check=trade");
   expect(section("In progress").getByRole("link", { name: "Check your last add" })).toHaveAttribute("href", "/wallet/transfer?direction=to-trading");
+});
+
+it("shows known holdings even when no trading pairs are listed", () => {
+  connect(); markets.list = [];
+  const view = render(ui());
+  expect(section("Your coins").getByText("9007199254740993.1")).toBeInTheDocument();
+  expect(section("Prices").getByText("No markets to show yet.")).toBeInTheDocument();
+  balances.balances = []; balances.assetsState = "failed"; view.rerender(ui());
+  expect(section("Your coins").getByRole("alert")).toHaveTextContent("We could not read your list of coins.");
+  balances.assetsState = "loading"; view.rerender(ui());
+  expect(section("Your coins").getByRole("status")).toHaveTextContent("Checking your coins...");
+  balances.assetsState = "ready"; view.rerender(ui());
+  expect(section("Your coins").getByText(/No coins yet/)).toBeVisible();
 });
