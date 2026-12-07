@@ -5,7 +5,7 @@ import {
   useExtensionAccounts,
   useUserAccounts,
 } from "@aksumite/react-providers";
-import { KeyringPair$Json, KeyringPair } from "@polkadot/keyring/types";
+import { KeyringPair } from "@polkadot/keyring/types";
 import { ExtensionsArray } from "@polkadot-cloud/assets/extensions";
 import {
   PropsWithChildren,
@@ -15,33 +15,18 @@ import {
   useMemo,
   useState,
 } from "react";
-import { UseMutationResult } from "@tanstack/react-query";
-import {
-  GDriveExternalAccountStore,
-  GOOGLE_LOCAL_STORAGE_KEY,
-} from "@aksumite/local-wallets";
-import { defaultConfig } from "@orderbook/core/config";
-import { localStorageOrDefault } from "@aksumite/utils";
-import { enabledFeatures } from "@orderbook/core/helpers";
-
 import { POLKADEX_ASSET } from "../../../constants";
 import { useProfile } from "../../user/profile";
 import {
   AddProxyAccountArgs,
   ImportFromFile,
-  ImportFromGoogleAccount,
   ImportFromMnemonic,
   RemoveProxyAccountArgs,
   useAddProxyAccount,
-  useBackupTradingAccount,
-  useConnectGoogle,
-  useGoogleTradingAccounts,
-  useImportGoogleAccount,
   useImportProxyAccount,
   useImportProxyAccountMnemonic,
   useOnChainBalances,
   useProxyAccounts,
-  useRemoveGoogleTradingAccount,
   useRemoveProxyAccount,
   useSingleProxyAccount,
 } from "../../../hooks";
@@ -101,9 +86,6 @@ type ConnectWalletState = {
     value: RemoveProxyAccountArgs
   ) => Promise<RemovalAttempt>;
 
-  onImportFromGoogle: (value: ImportFromGoogleAccount) => Promise<void>;
-  importFromGoogleLoading: UseMutationResult["isPending"];
-  importFromGoogleSuccess: UseMutationResult["isSuccess"];
   // TODO: all the below must be moved into local state of ConnectWalletInteraction
   onExportTradeAccount?: (value: ExportTradeAccountProps) => void;
   onSetTempTrading: (value: KeyringPair) => void;
@@ -136,23 +118,6 @@ type ConnectWalletState = {
   extensionAccountPresent: boolean;
   // TODO: Rename to hasProxyAccounts
   hasAccount: boolean;
-
-  onBackupGoogleDrive: (value: ExportTradeAccountProps) => Promise<void>;
-  backupGoogleDriveLoading: UseMutationResult["isPending"];
-  backupGoogleDriveSuccess: UseMutationResult["isSuccess"];
-
-  onConnectGoogleDrive: () => Promise<void>;
-  connectGoogleDriveLoading: UseMutationResult["isPending"];
-  connectGoogleDriveSuccess: UseMutationResult["isSuccess"];
-
-  onRemoveGoogleDrive: (value: string) => Promise<void>;
-  removeGoogleDriveLoading: UseMutationResult["isPending"];
-  removeGoogleDriveSuccess: UseMutationResult["isSuccess"];
-
-  gDriveReady: boolean;
-  isStoreInGoogleDrive: (e: string) => boolean;
-  attentionAccounts: KeyringPair[];
-  googleDriveAccounts: KeyringPair[];
 };
 
 export const ConnectWalletProvider = ({
@@ -160,16 +125,6 @@ export const ConnectWalletProvider = ({
 }: {
   children: ReactNode;
 }) => {
-  const GoogleDrive = useMemo(
-    () =>
-      new GDriveExternalAccountStore(
-        defaultConfig.googleApiKey,
-        defaultConfig.googleClientId
-      ),
-    []
-  );
-
-  const [gDriveReady, setGDriveReady] = useState(false);
   const [tempTrading, setTempTrading] = useState<KeyringPair>();
   const {
     selectedAddresses,
@@ -210,7 +165,7 @@ export const ConnectWalletProvider = ({
     error: importFromFileError,
     mutateAsync: onImportFromFile,
     status: importFromFileStatus,
-  } = useImportProxyAccount();
+  } = useImportProxyAccount({ linkedAddresses: mainProxiesSuccess ? mainProxiesAccounts : [] });
 
   const {
     error: importFromMnemonicError,
@@ -303,45 +258,6 @@ export const ConnectWalletProvider = ({
     [mainProxiesAccounts?.length]
   );
 
-  const hasLocalToken = useMemo(
-    () => localStorageOrDefault(GOOGLE_LOCAL_STORAGE_KEY, null, true),
-    []
-  );
-
-  const {
-    refetch: onConnectGoogleDrive,
-    isLoading: connectGoogleDriveLoading,
-    isFetching: connectGoogleDriveFetching,
-    isSuccess: connectGoogleDriveSuccess,
-  } = useConnectGoogle({
-    GoogleDrive,
-    gDriveReady,
-    setGDriveReady,
-    enabled: !!hasLocalToken && enabledFeatures.googleDriveStore,
-  });
-
-  const { data: googleDriveAccounts, refetch: onRefetchGoogleDriveAccounts } =
-    useGoogleTradingAccounts({
-      GoogleDrive,
-      gDriveReady,
-    });
-
-  const {
-    mutateAsync: onBackupGoogleDrive,
-    isPending: backupGoogleDriveLoading,
-    isSuccess: backupGoogleDriveSuccess,
-  } = useBackupTradingAccount({
-    GoogleDrive,
-    gDriveReady,
-    setGDriveReady,
-    onRefetchGoogleDriveAccounts,
-  });
-
-  const onAddAccountFromJson = useCallback(
-    (json: KeyringPair$Json) => GoogleDrive.addFromJson(json),
-    [GoogleDrive]
-  );
-
   const {
     error: registerError,
     mutateAsync: onRegisterTradeAccount,
@@ -349,19 +265,6 @@ export const ConnectWalletProvider = ({
   } = useAddProxyAccount({
     onError: (e: Error) => onHandleError(e.message),
     onSuccess: (msg) => msg && onHandleAlert(msg),
-    onRefetchGoogleDriveAccounts,
-    onAddAccountFromJson,
-  });
-
-  const {
-    mutateAsync: onRemoveGoogleDrive,
-    isPending: removeGoogleDriveLoading,
-    isSuccess: removeGoogleDriveSuccess,
-  } = useRemoveGoogleTradingAccount({
-    GoogleDrive,
-    gDriveReady,
-    setGDriveReady,
-    onRefetchGoogleDriveAccounts,
   });
 
   const localTradingAccounts = useMemo(
@@ -414,37 +317,11 @@ export const ConnectWalletProvider = ({
     [onUserSelectTradingAddress]
   );
 
-  const isStoreInGoogleDrive = useCallback(
-    (address: string) =>
-      !!googleDriveAccounts?.find((e) => e.address === address),
-    [googleDriveAccounts]
-  );
-
   const {
     error: removingError,
     mutateAsync: onRemoveTradingAccountFromChain,
     status: removingStatus,
   } = useRemoveProxyAccount();
-
-  const handleConnectGoogleDrive = useCallback(async () => {
-    await onConnectGoogleDrive();
-  }, [onConnectGoogleDrive]);
-
-  const attentionAccounts = useMemo(
-    () =>
-      googleDriveAccounts.filter(
-        (e) => !localTradingAccounts.some((a) => a.address === e.address)
-      ),
-    [googleDriveAccounts, localTradingAccounts]
-  );
-
-  const {
-    mutateAsync: onImportFromGoogle,
-    isLoading: importFromGoogleLoading,
-    isSuccess: importFromGoogleSuccess,
-  } = useImportGoogleAccount({
-    onRefetchGoogleDriveAccounts,
-  });
 
   return (
     <Provider
@@ -501,28 +378,6 @@ export const ConnectWalletProvider = ({
         mainProxiesAccounts: sortedMainProxiesAccounts,
         mainProxiesLoading,
         mainProxiesSuccess,
-
-        onBackupGoogleDrive,
-        backupGoogleDriveLoading,
-        backupGoogleDriveSuccess,
-
-        onConnectGoogleDrive: handleConnectGoogleDrive,
-        connectGoogleDriveLoading:
-          connectGoogleDriveLoading && connectGoogleDriveFetching,
-        connectGoogleDriveSuccess,
-
-        onRemoveGoogleDrive,
-        removeGoogleDriveLoading,
-        removeGoogleDriveSuccess,
-
-        gDriveReady,
-        isStoreInGoogleDrive,
-        attentionAccounts,
-
-        onImportFromGoogle,
-        importFromGoogleLoading,
-        importFromGoogleSuccess,
-        googleDriveAccounts,
       }}
     >
       {children}
@@ -567,22 +422,6 @@ export const Context = createContext<ConnectWalletState>({
   extensionAccountPresent: false,
   browserAccountPresent: false,
   hasAccount: false,
-  onBackupGoogleDrive: async () => {},
-  backupGoogleDriveLoading: true,
-  backupGoogleDriveSuccess: false,
-  onConnectGoogleDrive: async () => {},
-  connectGoogleDriveLoading: true,
-  connectGoogleDriveSuccess: false,
-  onRemoveGoogleDrive: async () => {},
-  removeGoogleDriveLoading: true,
-  removeGoogleDriveSuccess: false,
-  gDriveReady: false,
-  isStoreInGoogleDrive: () => false,
-  attentionAccounts: [],
-  onImportFromGoogle: async () => {},
-  importFromGoogleLoading: true,
-  importFromGoogleSuccess: false,
-  googleDriveAccounts: [],
 });
 
 const Provider = ({

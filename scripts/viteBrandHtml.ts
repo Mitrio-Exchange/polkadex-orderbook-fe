@@ -1,5 +1,6 @@
 import type { Plugin } from "vite";
 
+import { ipfsPolicy } from "./ipfsPolicy.mjs";
 import { BRAND } from "../src/config/brand";
 
 /**
@@ -86,8 +87,11 @@ export function brandHtml({ ipfs = false }: { ipfs?: boolean } = {}): Plugin {
       order: "pre",
       handler(html) {
       // An immutable release cannot know its future CID or gateway URL. Do not
-      // declare the central brand site canonical, or load its fonts/share image.
+      // declare the central brand site canonical or load its share image.
       let out = ipfs ? html.replace(/<(?:link|meta)\b[^>]*\bdata-hosted-only\b[^>]*>/g, "") : html;
+      out = out.replace("<!-- IPFS_CONTENT_POLICY -->", ipfs
+        ? `<meta http-equiv="Content-Security-Policy" content="${ipfsPolicy}" />`
+        : "");
       for (const [token, value] of Object.entries(tokens)) {
         out = out.split(token).join(value);
       }

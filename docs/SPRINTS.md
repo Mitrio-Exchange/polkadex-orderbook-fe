@@ -7,6 +7,124 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-07 - Iteration 13, independent builds and local backups (#71, #72)
+
+PR #118 merged at `12c5fdf` with both checks passing. Started the Project's
+May 14 through May 27, 2027 iteration early with both ready P0 stories.
+
+The nginx example enforces its headers on error responses as well as successes.
+Its connection and frame allowlists name the example deployment's origins.
+Operators configure their own indexer, alternate RPCs and optional reporting.
+The IPFS package verifies its enforcing meta policy before any resource can
+load. Both builds serve seven Latin IBM Plex Sans and Mono faces. The WOFF2
+assets come from Fontsource IBM Plex Sans 5.3.1 and Mono 5.3.2 under the
+bundled SIL Open Font Licenses.
+
+The app no longer resumes Drive sessions or exposes hosted key backup. Its
+bundles use the SDK's original browser wallet from the ES module. The three
+unused Drive constructors in local-wallets 1.0.0 only initialize fields.
+Rollup can drop them, and the production browser test checks the loaded wallet
+scripts for both Drive endpoints and its client. The chain and device setup
+still use the existing wallet and keyring.
+
+Restoring an encrypted file saves it locally even when the chain is offline.
+Only a restored key already listed for this funding wallet starts the normal
+ownership and selection check. Address comparisons use key bytes. The Chrome
+test rejects a wrong password, restores with the file password, reloads and
+confirms that the key is already present. It uses public development accounts.
+
+### Test-first evidence
+
+- TDD-red: f9e2dbc | src/config/deployNginx.test.ts | deploy/security-headers.conf
+- TDD-red: d76e6d9 | src/config/deployNginx.test.ts | deploy/security-headers.conf
+- TDD-red: 46615e8 | src/config/deployNginx.test.ts | deploy/security-headers.conf
+- TDD-red: f9e2dbc | src/config/ipfsHtml.test.ts | index.html
+- TDD-red: f9e2dbc | src/config/ipfsHtml.test.ts | scripts/viteBrandHtml.ts
+- TDD-red: f9e2dbc | src/config/ipfsHtml.test.ts | scripts/ipfsPolicy.mjs
+- TDD-red: f9e2dbc | scripts/ipfsArtifact.test.mjs | scripts/ipfsArtifact.mjs
+- TDD-red: f9e2dbc | e2e/ipfs/independent.spec.ts | src/index.css
+- TDD-red: f9e2dbc | e2e/ipfs/independent.spec.ts | .github/workflows/layout.yml
+- TDD-red: 0351a1e | e2e/ipfs/independent.spec.ts | vite.config.ts
+- TDD-red: f9e2dbc | src/config/envKeys.test.ts | src/config/envKeys.ts
+- TDD-red: f9e2dbc | src/core/helpers/isFeatureDisabled.test.ts | src/core/config/index.ts
+- TDD-red: f9e2dbc | src/core/helpers/isFeatureDisabled.test.ts | src/core/config/types.ts
+- TDD-red: f9e2dbc | src/core/helpers/isFeatureDisabled.test.ts | src/core/helpers/isFeatureDisabled.ts
+- TDD-red: f9e2dbc | src/core/providers/user/connectWalletProvider/defaults.test.tsx | src/core/providers/user/connectWalletProvider/index.tsx
+- TDD-red: f9e2dbc | src/core/hooks/useAddProxyAccount.test.tsx | src/core/hooks/useAddProxyAccount.ts
+- TDD-red: d76e6d9 | src/core/hooks/useImportProxyAccount.test.tsx | src/core/hooks/useImportProxyAccount.ts
+- TDD-red: d7b58dc | src/core/hooks/useImportProxyAccount.test.tsx | src/core/hooks/useImportProxyAccount.ts
+- TDD-red: d76e6d9 | e2e/ipfs/local-backup.spec.ts | src/core/providers/user/connectWalletProvider/index.tsx
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/i18n.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/index.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/validations/index.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/helpers/noop.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/lib/hyperbridge/useEvmTokenBalance.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useBackupTradingAccount.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useConnectGoogle.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useGoogleTradingAccounts.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useImportGoogleAccount.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useRemoveGoogleTradingAccount.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useLimitOrder.tsx
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useMarketOrder.tsx
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useOrderbookTable.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useExtensionAccountFromBrowserAccount.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/validations/marketConfig.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/helpers/tryUnlockTradeAccount.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/format/balances.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/constants/queryKeys.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/helpers/index.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/index.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/format/index.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/main.tsx
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/hooks/useImportProxyMnemonic.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/core/providers/user/sessionProvider/provider.tsx
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/lib/hyperbridge/ethereumToSubstrate.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | src/lib/hyperbridge/substrateToEthereum.ts
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | package.json
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | yarn.lock
+- TDD-red: 0351a1e | src/config/legacyDependencies.test.ts | .env.example
+
+### Red, green and mutation results
+
+| Delivered behavior | Observed red before the change | Deliberate breaks caught and restored |
+| --- | --- | --- |
+| Hosted policy | The nginx test found only Report-Only. The first enforcing example still allowed any HTTPS and secure socket origin and omitted the bridge wallet frame host. | Reverted the header to Report-Only, reintroduced unrestricted connections and removed the wallet frame origin. The nginx tests failed. |
+| IPFS release policy | The shell had no policy. Six malformed packages with recomputed digests passed verification. | Removed the verifier's policy check. Missing, report-only, permissive script/font, late and body-only policies all failed their regressions. Dropping the early template marker or widening the font directive failed the HTML test. |
+| Local fonts | Hosted Chrome requested Google Fonts. In the static package, the browser found zero of seven requested faces. | Restored the external stylesheet in the hosted shell. Removed the 600-weight Mono face from a static build. The HTML and Chrome tests caught each break. |
+| Drive retirement | Chrome observed a Drive-specific storage read in addition to the keyring's enumeration. Hooks, browser config, query keys, provider actions and the compiled Drive client were present. | Reintroduced the env getter, build key, feature switch, query key, hook export, setup option and provider action. Rebundling the SDK's unused singleton returned its endpoints to the served JavaScript and failed Chrome. |
+| Legacy files and dependencies | Seventeen retired source paths were present, empty i18n ran at startup and twelve unused runtime packages were direct dependencies. | Restored the seventeen files, the direct dependencies, legacy Vite preloads, startup import and example Drive settings in an isolated checkout. The file, manifest and configuration tests caught them. |
+| Debug output | The setup refusal printed the underlying error. Five kept modules logged account or bridge details. | Restoring console.log calls in setup, mnemonic import, session and the two bridge directions failed the source tests. The setup test still checks the trader's visible failure. |
+| Local backup and selection | Offline Chrome stayed on Restoring after the key was saved. The hook selected an unconfirmed key. A text-only identity comparison missed a confirmed key with a different SS58 prefix. | Forcing selection, suppressing selection and comparing address text each failed the hook tests. Forcing selection also stalled the browser restore again. |
+
+Reconciled all seven delivered behavior groups with red, green and caught
+mutation evidence. The focused suite passed 165 tests in 12 files. The full
+suite passed 4,536 tests in 248 files plus TypeScript. All 66 script tests,
+12 IPFS tests, guards and the hosted build passed. Chrome passed 24 layout,
+eight wallet/draft and four static-release cases. The static tests use a
+nested directory on a dedicated local origin with external services blocked.
+
+| Hosted build bytes | Before | After |
+| --- | ---: | ---: |
+| All JavaScript | 7,484,171 | 6,945,723 |
+| All JavaScript, gzip | 2,239,107 | 2,056,197 |
+| Complete package | 7,626,384 | 7,237,206 |
+| Complete package, gzip | 2,316,297 | 2,276,374 |
+
+Measured with the same Node 22 hosted build inputs. Gzip totals compress each
+file separately at level 9. The 138,996 font bytes and their licenses count in
+the complete package. The retired OFE-only market-config validator had its
+own historical fixture suite. The current market formatters, navigation shim
+and venue exit/recovery code still have callers or separate acceptance work.
+
+Self-review corrected two test assumptions. jsdom's Node filesystem is
+shimmed, so the retirement test uses Vite's source inventory and was replayed
+against merged main. The Polkadot keyring enumerates local storage entries,
+so the browser compares access to a control key. Its backup fixture uses the
+shipping app's keyring version. The standalone e2e harness uses a newer
+scrypt format. The repository UX learnings copy was available, the separately
+maintained copy was unavailable for comparison. Live deployment, two-gateway
+qualification (#74) and independent review remain open.
+
 ## 2026-12-06 - Iteration 12, practise with separate funds (#62)
 
 PR #117 merged at `793b234` with both checks passing. Project Iteration 12

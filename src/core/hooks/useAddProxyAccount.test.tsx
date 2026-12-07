@@ -33,7 +33,7 @@ const markets = [{ id: "native-local:7", name: "PDEX/USDT", baseAsset: { decimal
 const facts = { block: 1000, dailyWindow: 7200, blockTimeMs: 12000, registered: true, sponsorEligible: false, deposit: "5" };
 const store = () => pendingDeviceStore(h.hash, 1, h.main);
 function Harness({ resume }: { resume?: PendingDevice | null }) {
-  const hook = useAddProxyAccount({ onSuccess: h.success, onRefetchGoogleDriveAccounts: vi.fn() as never, onAddAccountFromJson: vi.fn() });
+  const hook = useAddProxyAccount({ onSuccess: h.success });
   return <DeviceSetup markets={markets as never} facts={facts} sponsorEnabled={false} quote="local:7"
     native={{ symbol: "PDEX", decimals: 12 }} onBack={vi.fn()} resume={resume?.approval}
     onEstimate={async () => "1000"} onConfirm={approval => hook.mutateAsync({ mnemonic: "test", name: "device",
@@ -204,4 +204,13 @@ describe("direct setup failure recovery", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(T.otherTab);
     expect(f.signed.signAsync).not.toHaveBeenCalled();
   });
+});
+
+it("surfaces a lost setup reply without logging the underlying wallet error", async () => {
+  const f = fixture();
+  f.loseResponse();
+  open();
+  await reviewAndConfirm();
+  expect(await screen.findByRole("alert")).toHaveTextContent(T.pending);
+  expect(console.log).not.toHaveBeenCalled();
 });

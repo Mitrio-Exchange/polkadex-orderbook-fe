@@ -13,3 +13,9 @@ it.each(["onExportTradeAccount", "onImportFromFile", "onRemoveTradingAccountFrom
     expect(result.current[action]).toBeUndefined();
   },
 );
+
+it("offers local account setup and has no hosted account actions", () => {
+  const { result } = renderHook(useConnectWalletProvider);
+  expect(typeof result.current.onRegisterTradeAccount).toBe("function");
+  expect(Object.keys(result.current).filter(k => /google|gdrive|attentionAccounts/i.test(k))).toEqual([]);
+});

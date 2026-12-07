@@ -2,6 +2,7 @@
 <html lang="en" data-theme="dark" data-updown="greenup">
   <head>
     <meta charset="UTF-8" />
+    <!-- IPFS_CONTENT_POLICY -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <!--
@@ -43,18 +44,6 @@
     <meta name="twitter:description" content="%BRAND_TAGLINE%" />
     <meta data-hosted-only name="twitter:image" content="%BRAND_OG_IMAGE%" />
 
-    <!--
-      IBM Plex only. This file used to preconnect and load Inter, which nothing
-      renders - index.css and tailwind.config.ts both set IBM Plex. That was a
-      render-blocking request for a font the app never used, on every page load.
-    -->
-    <link data-hosted-only rel="preconnect" href="https://fonts.googleapis.com" />
-    <link data-hosted-only rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      data-hosted-only
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
-    />
   </head>
   <body>
     <div id="root"></div>

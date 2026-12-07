@@ -109,8 +109,6 @@ export const QUERY_KEYS = {
     address,
     assets,
   ],
-  googleSession: () => [PREFIX, "googleSession"],
-  googleAccounts: () => [PREFIX, "googleAccounts"],
   getTheConfig: (
     sourceAddress: string,
     destinationAddress: string,

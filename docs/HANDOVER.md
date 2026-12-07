@@ -92,9 +92,8 @@ you touch anything:
   protection, and since sprint 4 `ARCHITECTURE.md` section 8 says so and no
   copy claims otherwise. A passphrase or a non-extractable key waits on K1
   (section 8).
-- **No Content-Security-Policy** anywhere. Sprint 13.
-- **Dormant Google Drive key backup** still wired into the connect provider.
-  It contradicts the decentralisation rule. Sprint 13 deletes it.
+- Iteration 13 adds an enforcing nginx response header, a checked IPFS meta
+  policy and local fonts. The wallet provider uses local encrypted backups.
 - **`num()` in `src/lib/format.ts` turns unknowns into "0"**. Do not use it for
   anything that can be missing. Sprint 1 fixes it.
 

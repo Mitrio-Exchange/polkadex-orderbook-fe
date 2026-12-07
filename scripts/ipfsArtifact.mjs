@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, lstatSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ipfsPolicy } from "./ipfsPolicy.mjs";
 import { JSDOM } from "jsdom";
 
 const STAMP = "ipfs-release.json";
@@ -34,6 +35,14 @@ const checkDocument = (dir, files) => {
   const dom = new JSDOM(html);
   try {
     const doc = dom.window.document;
+    const policies = doc.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]');
+    const policy = policies[0];
+    const resource = doc.querySelector("base, script, link, style, iframe, img, object");
+    if (policies.length !== 1 || policy.parentElement !== doc.head ||
+        policy.getAttribute("content") !== ipfsPolicy ||
+        (resource && !(policy.compareDocumentPosition(resource) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING))) {
+      throw new Error("IPFS document needs its enforcing content policy before resources");
+    }
     if (!doc.querySelector('script[type="module"][src]')) throw new Error("IPFS entry module missing");
     for (const element of doc.querySelectorAll("script[src], link[href]")) localAsset(element.getAttribute("src") ?? element.getAttribute("href"));
     const manifest = JSON.parse(readFileSync(join(dir, "site.webmanifest"), "utf8"));

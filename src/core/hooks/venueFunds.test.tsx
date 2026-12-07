@@ -261,8 +261,6 @@ describe("useTransactions", () => {
 describe("trading accounts on the settlement pallet", () => {
   const hooks = () => ({
     onSetTempMnemonic: vi.fn(),
-    onRefetchGoogleDriveAccounts: vi.fn(),
-    onAddAccountFromJson: vi.fn(),
   });
   const MNEMONIC = "bottom drive obey lake curtain smoke basket hold race lonely fit walk";
 

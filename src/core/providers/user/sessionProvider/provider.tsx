@@ -24,7 +24,6 @@ export const SessionProvider: T.SessionComponent = ({ children }) => {
       const dateTo = endOfDay(now); // adds 2 hours to current time
       dispatch(A.userSessionData({ dateFrom, dateTo }));
     } catch (error) {
-      console.log(error);
       onHandleError((error as Error)?.message ?? error);
       dispatch(A.userSessionError(error as Error));
     }

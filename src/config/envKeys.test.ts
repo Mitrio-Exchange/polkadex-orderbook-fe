@@ -77,7 +77,7 @@ describe("required keys", () => {
 
   it("no longer declares the old backend's keys", () => {
     const names = [...CORE_ENV_KEYS, ...APP_ENV_KEYS].map((k) => k.name);
-    for (const old of ["GRAPHQL_URL", "GRAPHQL_WS_URL", "POLKADEX_CHAIN", "READ_ONLY_TOKEN"]) {
+    for (const old of ["GRAPHQL_URL", "GRAPHQL_WS_URL", "POLKADEX_CHAIN", "READ_ONLY_TOKEN", "GOOGLE_API_KEY", "GOOGLE_CLIENT_ID"]) {
       expect(names).not.toContain(old);
     }
   });

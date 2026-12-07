@@ -61,12 +61,6 @@ export const defaultConfig: DefaultConfig = {
   get blockedAssets() {
     return envList("BLOCKED_ASSETS");
   },
-  get googleApiKey() {
-    return envValue("GOOGLE_API_KEY");
-  },
-  get googleClientId() {
-    return envValue("GOOGLE_CLIENT_ID");
-  },
   get disabledFeatures() {
     return envList("DISABLED_FEATURES", [
       "payWithAnotherFee",

@@ -38,11 +38,11 @@ const require = createRequire(import.meta.url);
 // a real missing dependency and it throws, because silently dropping a pin loses
 // the CJS interop fix and reappears later as a runtime interop bug, which is far
 // more expensive to find than a failed build.
+// Keep react-providers and local-wallets on their ES module entries so only
+// the local wallet implementation is included in production.
 const FORCE_CJS: string[][] = [
   ["@aksumite/utils"],
-  ["@aksumite/local-wallets"],
   ["@aksumite/numericals"],
-  ["@aksumite/react-providers"],
   ["@mitrioapp/react-hooks"],
 ];
 const cjsPins = FORCE_CJS.map((candidates) => {
@@ -141,14 +141,14 @@ export default defineConfig(({ mode }) => {
       // deep transitive deps; dedupe prevents duplicate React / React-Query / provider
       // instances (which would break context + hooks) if any nested copy sneaks in.
       dedupe: [
-        "react", "react-dom", "react-i18next", "i18next",
-        "@tanstack/react-query", "styled-components", "styled-system",
+        "react", "react-dom",
+        "@tanstack/react-query",
         "@aksumite/react-providers",
         "@aksumite/local-wallets", "@aksumite/utils", "@aksumite/numericals",
         "@polkadot/api", "@polkadot/types", "@polkadot/util", "@polkadot/util-crypto",
         "@polkadot/keyring", "@polkadot/extension-dapp", "@polkadot/extension-inject",
         "@polkadot/ui-keyring",
-        "bignumber.js", "lodash", "date-fns", "file-saver", "formik", "yup",
+        "bignumber.js", "date-fns", "file-saver",
       ],
     },
     server: {
@@ -172,12 +172,19 @@ export default defineConfig(({ mode }) => {
         "@aksumite/local-wallets", "@aksumite/utils", "@aksumite/numericals",
         // assets ships no root entry - only pre-bundle the subpath core actually uses.
         "@polkadot-cloud/assets/extensions",
-        "bignumber.js", "lodash", "date-fns", "file-saver", "formik", "yup",
-        "styled-components", "styled-system", "@tanstack/react-query", "react-i18next",
-        "i18next",
+        "bignumber.js", "date-fns", "file-saver",
+        "@tanstack/react-query",
       ],
       esbuildOptions: { target: "es2020" },
     },
-    build: { target: "es2020", sourcemap: false, commonjsOptions: { transformMixedEsModules: true } },
+    build: {
+      target: "es2020",
+      sourcemap: false,
+      commonjsOptions: { transformMixedEsModules: true },
+      // local-wallets 1.0.0 constructs its unused Drive singleton at import.
+      // These three constructors only assign fields. The SDK opens Drive in
+      // separate methods. Allow Rollup to discard the unreferenced instance.
+      rollupOptions: { treeshake: { manualPureFunctions: ["GoogleDriveStorage", "GoogleDriveApi", "GoogleOauth"] } },
+    },
   };
 });

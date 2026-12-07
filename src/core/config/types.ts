@@ -18,10 +18,8 @@ export type DefaultConfig = {
   underMaintenance: string[];
   mainUrl: string;
   blockedAssets: string[];
-  googleApiKey: string;
-  googleClientId: string;
   disabledFeatures: Array<Features>;
 };
 
 export type Features = (typeof features)[number];
-export const features = ["googleDriveStore", "payWithAnotherFee"] as const;
+export const features = ["payWithAnotherFee"] as const;

@@ -207,7 +207,6 @@ export async function transferTokens(params: BridgeTransferParams) {
   })) as boolean;
 
   if (!isWeth) {
-    console.log("Checking WETH allowance...");
     const wethAllowance = await publicClient.readContract({
       address: tokenAddress,
       abi: FEE_TOKEN_MODULE.ABI,
@@ -216,7 +215,6 @@ export async function transferTokens(params: BridgeTransferParams) {
     });
 
     if ((wethAllowance as bigint) < amountWei) {
-      console.log("Approving WETH to WrappedHFT (maxUint256)...");
       const approveTxHash = await walletClient.writeContract({
         address: tokenAddress,
         abi: FEE_TOKEN_MODULE.ABI,
@@ -225,16 +223,9 @@ export async function transferTokens(params: BridgeTransferParams) {
         account: address,
         chain: sepolia,
       });
-      console.log("WETH approval tx:", approveTxHash);
+
       await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
-      console.log("WETH approval confirmed ✅");
-    } else {
-      console.log("WETH allowance sufficient ✅");
     }
-  } else {
-    console.log(
-      "isWeth=true - no ERC20 approval needed, sending native ETH ✅"
-    );
   }
 
   // ── Step 2: Build send params ─────────────────────────────────────────────
@@ -280,14 +271,14 @@ export async function transferTokens(params: BridgeTransferParams) {
 
   let nativeValue = 0n;
   try {
-    console.log("Quoting native cost...");
+
     nativeValue = (await publicClient.readContract({
       address: hftAddress,
       abi: QUOTE_ABI,
       functionName: "quote",
       args: [sendParams],
     })) as bigint;
-    console.log("Native cost (wei):", nativeValue.toString());
+
   } catch (e) {
     console.warn(
       "quote() reverted - destination may not be configured yet. Proceeding with 0 native fee.",
@@ -300,20 +291,17 @@ export async function transferTokens(params: BridgeTransferParams) {
   const txValue = isWeth ? amountWei + nativeValue : nativeValue;
 
   // ── Step 3: Send ──────────────────────────────────────────────────────────
-  console.log("Submitting WrappedHFT.send()...");
+
   const hash = await wrappedHft.write.send([sendParams], {
     value: txValue,
     account: address,
     chain: sepolia,
   });
 
-  console.log("Bridge tx submitted ✅ hash:", hash);
-
-  const postRequest = await getCommitment(
+  await getCommitment(
     { publicClient, walletClient, wrappedHft, address },
     hash
   );
-  console.log("✅ Post Request Commitment:", postRequest.commitment);
 
   return hash;
 }
