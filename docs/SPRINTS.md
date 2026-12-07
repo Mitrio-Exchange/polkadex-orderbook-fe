@@ -11,7 +11,7 @@ are frozen as of 2026-11-28.
 
 PR #120 merged at `7d2939f` with verify and layout passing. The Project
 assigns ready P1 story C2 to Iteration 15, June 11 through June 24, 2027.
-The CEO requested an early start. No external service or live order was used.
+The CEO requested an early start. Trading tests used local fixtures.
 
 Advanced buy and sell now open a review sheet by default. It shows side,
 coin, size, order type, limit price or estimated value, applicable fee
@@ -58,7 +58,7 @@ informational treatment of no trade and unknown outcome stays covered.
 | Frozen signed terms | The snapshot module was absent. Deferred confirmation could recalculate expiry. | Round through Number, share mutable asset definitions, ignore Post only, rebase expiry on confirm, or label a limit order as market. |
 | Changed approval | The form still sent after the shortcut was revoked during unlock. First selecting a device key left a prior approval usable. | Ignore stale or backwards time, a new fee rate, the wallet/key change, or revocation. A fractional fee test now changes the rate while both displayed amounts round to the same unit. |
 | Market estimates | An order with no current full-size quote could proceed. Failed reads left the former total visible. Invalidation without another component render left the former price displayed. | Accept partial depth, fix an estimate at one price, reuse old, invalidated or failed data, leave stale sizing controls visible, or observe changes to level data alone. The status-only probe was masked by the cache invalidation flag. Accepting a retained failed entry failed the test. |
-| One write and checks at signing | The write hook dropped the approval check. The signing service still returned a reply after approval was refused. | Drop the callback in the hook or skip either check in the service. The warmed-session test counts order signatures as well as posts. Two concurrent unlock callbacks catch removal of the one-write guard; the disabled button alone had masked the missing guard. |
+| One write and checks at signing | The write hook dropped the approval check. The signing service still returned a reply after approval was refused. | Drop the callback in the hook or skip either check in the service. The warmed-session test counts order signatures as well as posts. Two concurrent unlock callbacks catch removal of the one-write guard. The disabled button alone had masked the missing guard. |
 | Visible outcome | A local approval refusal produced a generic message. | Show a diagnostic for changed approval, trust a reasonless invalid message, or send no-trade and unknown replies through the success toast. |
 
 The final run passed 4,604 tests in 251 files and TypeScript. All 30 mutation
@@ -68,7 +68,7 @@ passed 25 layout, eight wallet/draft and four static-release tests.
 
 Independent review and merge remain open for #68. FC-12 still needs live
 qualification and the later terminal controls. The maintained UX reference
-was unavailable locally; the repository copy was used. Obtain the current
+was unavailable locally. The team used the repository copy. Obtain the current
 copy from Ajeesh before release.
 
 ## 2026-12-07 - Iteration 14, Advanced order form (#67)
