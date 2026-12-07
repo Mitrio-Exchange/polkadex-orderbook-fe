@@ -7,6 +7,67 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 11, local key backup and restore (#56)
+
+PR #116 merged at `f0efe9d` with both checks passing. The Project schedules
+Iteration 11 for April 16 through 29, 2027. Work started early on the P0
+backup recovery portion of A2. #75 has its merged implementation. GitHub
+shows no submitted review on #116. The broader #56 stays in progress.
+
+A trader can choose and check a local backup while the network connects.
+The selected file and its password stay together when reads finish out of
+order. The browser can retry a failed read of the same file. Restore waits
+for the local wallet address list, checks equivalent address formats and
+locks the form for the duration of the write. The page owns the success
+message. File, password and storage refusals have distinct next steps.
+An unrecognised error directs the trader to check the local keys before
+retrying. A missing export provider cannot report that a download started.
+
+- TDD-red: f2eb3fe | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: f2eb3fe | src/lib/account/importBackup.test.ts | src/lib/account/importBackup.ts
+- TDD-red: f2eb3fe | src/lib/account/importBackup.test.ts | src/copy/deviceRemoval.ts
+- TDD-red: f2eb3fe | src/core/hooks/useImportProxyAccount.test.tsx | src/core/hooks/useImportProxyAccount.ts
+- TDD-red: f2eb3fe | src/core/providers/user/connectWalletProvider/defaults.test.tsx | src/core/providers/user/connectWalletProvider/index.tsx
+- TDD-red: 14e395f | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 14e395f | src/lib/account/importBackup.test.ts | src/copy/deviceRemoval.ts
+- TDD-red: 5d64a9a | e2e/wallet-draft/backup-restore.spec.ts | src/pages/TradingAccounts.tsx
+- TDD-red: 5d64a9a | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+- TDD-red: 9d4911f | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 9d4911f | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+
+Red runs and results:
+
+- The first 25 failures across four suites reproduced a stale file being
+  passed to the wallet, an old read error replacing a newer file, an
+  unavailable retry, editable controls during a write, a duplicate import
+  for the same address, raw diagnostics, a second success message and a
+  no-op writer. The parser and keyring tests pinned the next action for
+  each refusal. The generic decode match had blamed the file password.
+- Follow-up tests caught the missing read status and pinned a shorter
+  password prompt. The existing copy suite rejected two draft messages.
+- Chrome opened the real Accounts route with a remembered public address
+  and a pending chain connection. It showed the loading status but never
+  showed the restore button. A component test reproduced the same condition.
+- The readiness test found an enabled restore action while the browser
+  wallet was still loading its list of local addresses.
+
+Green runs covered 1,203 focused tests in five files. Chrome opened the form
+with the network still connecting, rejected an empty file, and displayed
+the replacement filename with Restore enabled. It used a synthetic file.
+All 32 mutation probes failed as expected and were restored.
+
+| Tests | Deliberate regressions caught and restored |
+| --- | --- |
+| Choosing/replacing files | Kept the old file or password, accepted obsolete reads and errors, kept a read alive after closing the form, hid the read status, cleared the successful native selection or blocked retry of the same failed file. |
+| Local restore form | Unlocked the file picker, password or close action during a write, bypassed the duplicate check, exposed raw errors or hid the empty-file remedy. Removed the local form, enabled restore before wallet readiness or ignored stored addresses. |
+| Parser, refusals and duplicate detection | Replaced each of the nine file, password, format, storage and unknown-result messages. Compared printed addresses, classified all decode errors as wrong passwords or ignored the browser storage error name. |
+| Wallet defaults and import hook | Restored the no-op export handler, emitted a duplicate success message or logged the raw wallet exception. |
+| Chrome Accounts route | Reintroduced the dependency on the pending chain read. The restore button disappeared and the browser test failed. |
+
+#57 still needs deployed links and real-wallet verification. The app can
+prepare a backup locally while chain access is pending. The existing
+trading-key selection after import can still wait for the network.
+
 ## 2026-12-06 - Iteration 10, enforce the journey copy check (#75, #56)
 
 PR #115 merged at `5f3c334`. Project Iteration 10 (April 2 through 15,

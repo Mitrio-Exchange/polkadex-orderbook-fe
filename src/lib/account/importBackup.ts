@@ -1,33 +1,8 @@
-/**
- * Read a trading-account backup file, and refuse it clearly when it is wrong.
- *
- * WHY THE PARSING IS SEPARATE FROM THE IMPORT
- * `useImportProxyAccount` does `wallet.import(file, password)` and, on failure,
- * `onError: (e) => console.log("Error", e)`. So every distinct way an import can
- * fail - not JSON, JSON of the wrong shape, right file and wrong password, a key
- * this browser already holds - arrives at the user as the same nothing.
- *
- * These are four different problems with four different next actions:
- *
- *   not JSON            you picked the wrong file
- *   wrong shape         this is a file, but not a trading-account backup
- *   wrong password      the file is right, the password is not
- *   already imported    nothing to do, and nothing is wrong
- *
- * Collapsing them into a silent failure makes the last one look like the third,
- * which sends someone hunting for a password that was never the problem.
- *
- * Import-free: no keyring, no FileReader, no React. The caller does the I/O and
- * hands the text here.
- */
+import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
+import { sameAddress } from "./sameAddress";
+import type { DecodedFile } from "@orderbook/core/hooks/useImportProxyAccount";
 
-/** The shape `wallet.import` needs. Deliberately minimal. */
-export type DecodedBackup = {
-  address: string;
-  encoded: string;
-  encoding: { content: string[]; type: string[]; version: string };
-  meta: { name: string; whenCreated: number };
-};
+export type DecodedBackup = DecodedFile;
 
 export type ParseResult =
   | { ok: true; file: DecodedBackup }
@@ -47,7 +22,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
  */
 export const parseBackupFile = (text: string): ParseResult => {
   if (!text || !text.trim()) {
-    return { ok: false, message: "That file is empty." };
+    return { ok: false, message: R.emptyBackup };
   }
 
   let parsed: unknown;
@@ -58,14 +33,14 @@ export const parseBackupFile = (text: string): ParseResult => {
     // picked a PDF does not need to hear about position 0.
     return {
       ok: false,
-      message: "That file is not a backup file. Choose the .json file you downloaded.",
+      message: R.invalidBackup,
     };
   }
 
   if (!isRecord(parsed)) {
     return {
       ok: false,
-      message: "That file is not a backup file. Choose the .json file you downloaded.",
+      message: R.invalidBackup,
     };
   }
 
@@ -75,7 +50,7 @@ export const parseBackupFile = (text: string): ParseResult => {
   if (typeof address !== "string" || !address.trim()) {
     return {
       ok: false,
-      message: "That file has no account address in it, so it is not a trading-account backup.",
+      message: R.missingAddress,
     };
   }
 
@@ -85,7 +60,7 @@ export const parseBackupFile = (text: string): ParseResult => {
       // Specifically worth naming: a file with an address and no key is what an
       // address book export looks like, and someone could reasonably expect it
       // to work.
-      message: "That file has an address but no key in it, so it cannot sign anything.",
+      message: R.missingKey,
     };
   }
 
@@ -103,22 +78,17 @@ export const parseBackupFile = (text: string): ParseResult => {
 export const alreadyImported = (
   address: string,
   localAddresses: (string | null | undefined)[]
-): boolean => localAddresses.some((a) => a === address);
+): boolean => localAddresses.some((local) => sameAddress(local, address));
 
-/**
- * What went wrong when the keyring rejected the import.
- *
- * By the time this is called the file has already parsed and had the right
- * shape, so the overwhelmingly likely cause is the password. Saying so directly
- * beats a decode error the user has no vocabulary for.
- */
+// Match known keyring refusals. Unrecognised diagnostics can describe an
+// interrupted write and can contain wallet data, so keep them out of the UI.
 export const describeImportError = (error: unknown): string => {
-  const raw =
-    error instanceof Error ? error.message : typeof error === "string" ? error : "";
-
-  if (/decode|passphrase|password|decrypt/i.test(raw)) {
-    return "That password did not work. It is the password that was set on the account when the backup was made.";
+  const message = typeof error === "string" ? error : error instanceof Error ? error.message : "";
+  if (message === "Password required to decode encrypted data") return R.needsFilePassword;
+  if (message === "Unable to decode using the supplied passphrase") return R.wrongFilePassword;
+  if (message.startsWith("Unable to decode non-pkcs8 type")) return R.unsupportedBackup;
+  if ((isRecord(error) && error.name === "QuotaExceededError") || /^quota exceeded$/i.test(message)) {
+    return R.storageFull;
   }
-
-  return raw ? `Could not import: ${raw}` : "Could not import that file.";
+  return R.restoreUnknown;
 };

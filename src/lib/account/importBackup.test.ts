@@ -27,13 +27,7 @@ describe("parseBackupFile", () => {
     expect(r.ok && r.file.address).toContain("5Grwva");
   });
 
-  it("tells the four failures apart, because they need four different actions", () => {
-    /*
-      The provider reports all of these as `console.log("Error", e)`, so they
-      reach the user as the same nothing - and "already imported" then looks
-      exactly like "wrong password", sending someone hunting for a password that
-      was never the problem.
-    */
+  it("distinguishes an unreadable file, a missing address and a missing key", () => {
     const notJson = parseBackupFile("this is not json");
     const noAddress = parseBackupFile(JSON.stringify({ encoded: "abc" }));
     const noKey = parseBackupFile(JSON.stringify({ address: "5Grwva", meta: {} }));

@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-06 - Iteration 11 started
+PR #116 merged with both checks passing. Iteration 11 continues P0 #56 on local key backups. The restore form stays usable during a chain lookup, checks the local wallet before writing, and gives a next step for each known file or password error. #75 awaits review closeout. Release Sprint 06 still waits on real-wallet and deployed-link evidence for #57. CEO decisions #99 and #103 remain open with no stated deadline.
+
 ## 2026-12-06 - Iteration 10 started
 PR #115 merged. Iteration 10 takes P0 #75 and part of #56. CI now rejects a single detected inline sentence, down from 43 findings in 15 screens. Wallet key restore and removal confirmations require the local operation to finish. #56 remains in progress. #57 still needs deployed links and real wallets before release Sprint 06. CEO decisions #99 and #103 remain open.
 
@@ -34,6 +37,3 @@ Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe
 ## 2026-12-06 (Orderbook FE) - Iteration 2 layout in review
 Prepared #100 and #101 for review. The header fits on one tablet row, and the market summary fits at 320px and 390px with enlarged text. The browser suite covers signed-in and signed-out header layouts and the absent daily figures. The sprint record has the failing measurements and mutation results.
 The changes await independent review and merge. Issue #52 still needs X14 from the venue team. Decisions #99 and #103 remain with the CEO. The Project schedules this iteration for December 11-24.
-
-## 2026-12-04 (Orderbook FE) migrated into the repository; state as of the 2026-11-28 entry
-Shipped: sprints 0 to 4 and #48, #49, #51, #53, #54 are merged; the docs now point at the GitHub Project (5310cd6, merged). In progress: sprint 5 (Get a wallet); fix for the #53 "none" sentence at 390 px and 320 px (tracked as #101); follow-up PR for the tablet header and phone logo (layout contributor, #100). Blocked on others: X14 gateway 24h block (venue team; #52 stays open until it ships); mainnet critical path outside this repo: X1 venue pallet in a mainnet runtime, X2 mainnet venue, X3 fee pool, X4 indexers. Decisions waiting on the CEO: L1 (bridge in mainnet launch scope, default yes), K1 and W1 on defaults, GitHub Team (#103), L1 K1 W1 as #99. Deadlines in the next 14 days: none stated. The repo still shows A3, D1, B1, R1 as "awaiting review" (fix with sprint 5).

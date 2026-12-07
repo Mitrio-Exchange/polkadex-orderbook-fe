@@ -27,7 +27,7 @@ export type ImportFromFile = {
   file: DecodedFile;
   password: string;
 };
-export const useImportProxyAccount = (props: MutateHookProps) => {
+export const useImportProxyAccount = (props?: MutateHookProps) => {
   const { wallet } = useUserAccounts();
   const { onUserSelectTradingAddress } = useProfile();
 
@@ -38,9 +38,8 @@ export const useImportProxyAccount = (props: MutateHookProps) => {
         tradeAddress: pair.address,
         isNew: true,
       });
-      props?.onSuccess?.("Trading account imported successfully");
+      props?.onSuccess?.();
     },
-    onError: (e) => console.log("Error", e),
   });
 
   return {
