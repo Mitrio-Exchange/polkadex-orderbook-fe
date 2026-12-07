@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 
 import { getSubstrateApi } from "./substrateApiSingleton";
 
@@ -31,66 +31,51 @@ export function useSubstrateNativeBalance(
   const wsUrl = options?.wsUrl ?? defaultSubstrateChain.wsUrl;
   const decimals =
     options?.decimals ?? defaultSubstrateChain.nativeCurrency.decimals;
-  const divisor = Math.pow(10, decimals);
-
-  const [balance, setBalance] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
-  const unsubRef = useRef<(() => void) | null>(null);
+  const [read, setRead] = useState<{
+    address: string;
+    wsUrl: string;
+    decimals: number;
+    balance: number | null;
+  } | null>(null);
 
   useEffect(() => {
-    if (unsubRef.current) {
-      unsubRef.current();
-      unsubRef.current = null;
-    }
-
-    if (!address) {
-      setBalance(0);
-      return;
-    }
-
-    let cancelled = false;
-    setIsLoading(true);
-
-    getSubstrateApi(wsUrl)
-      .then(async (api) => {
-        if (cancelled) return;
-
-        try {
-          const unsub = await api.query.system.account(
-            address,
-            (result: any) => {
-              if (cancelled) return;
-              const data = result.toJSON();
-              const raw = BigInt(data?.data?.free ?? 0);
-              setBalance(Number(raw) / divisor);
-              setIsLoading(false);
-            }
-          );
-          unsubRef.current = unsub as unknown as () => void;
-        } catch (err) {
-          console.error("Failed to fetch native balance:", err);
-          if (!cancelled) {
-            setBalance(0);
-            setIsLoading(false);
-          }
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to connect to Substrate node:", err);
-        if (!cancelled) {
-          setBalance(0);
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      if (unsubRef.current) {
-        unsubRef.current();
-        unsubRef.current = null;
-      }
+    setRead(null);
+    if (!address) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    const record = (balance: number | null) => {
+      if (active) setRead({ address, wsUrl, decimals, balance });
     };
-  }, [address, wsUrl, divisor]);
 
-  return { balance, isLoading };
+    async function subscribe(owner: string) {
+      try {
+        const api = await getSubstrateApi(wsUrl);
+        if (!active) return;
+        const stop = await api.query.system.account(owner, (result: { toJSON(): unknown }) => {
+          const data = result.toJSON() as { data?: { free?: unknown } } | null;
+          const free = data?.data?.free;
+          // The codec emits JSON numbers or decimal/hex strings. Missing or
+          // malformed data cannot tell us whether this wallet can pay a fee.
+          const valid = typeof free === "number"
+            ? Number.isSafeInteger(free) && free >= 0
+            : typeof free === "string" && /^(?:[0-9]+|0x[0-9a-f]+)$/i.test(free);
+          const balance = valid ? Number(free) / 10 ** decimals : NaN;
+          record(Number.isFinite(balance) ? balance : null);
+        }) as unknown as () => void;
+        if (active) unsubscribe = stop;
+        else stop();
+      } catch {
+        record(null);
+      }
+    }
+
+    void subscribe(address);
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [address, wsUrl, decimals]);
+
+  const current = read && read.address === address && read.wsUrl === wsUrl && read.decimals === decimals;
+  return { balance: current ? read.balance : null, isLoading: !!address && !current };
 }

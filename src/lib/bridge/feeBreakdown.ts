@@ -31,6 +31,7 @@
  * size of number that hits that.
  */
 
+import { BRIDGE } from "@/copy/bridge";
 import { CHAIN } from "@/config/brand";
 
 
@@ -62,15 +63,16 @@ export type BridgeCostInput = {
   /** PDEX the destination extrinsic needs. */
   minPdexForGas: number;
   /** What the user holds on Polkadex right now. */
-  pdexBalance: number;
+  pdexBalance: number | null;
   /** Whether MM will auto-convert a slice of the deposit into gas. */
   autoGasEnabled: boolean;
 };
 
 export type GasReadiness =
+  | { state: "unknown" }
   | { state: "has-gas" }
   | { state: "will-auto-convert"; needed: number }
-  | { state: "needs-gas"; needed: number; shortfall: number };
+  | { state: "needs-gas"; needed: number; shortfall: number; hasSome: boolean };
 
 export type BridgeCosts = {
   lines: FeeLine[];
@@ -87,25 +89,27 @@ const clampNonNegative = (n: number): number =>
 /**
  * Can this person pay the destination gas?
  *
- * Three answers, not two, because "we will handle it for you" and "you already
- * have some" are different reassurances and only one of them is a promise.
+ * An unread balance cannot establish whether this wallet can pay. A known
+ * shortfall only leads to conversion advice when that feature is enabled.
  */
 export const gasReadiness = (
-  pdexBalance: number,
+  pdexBalance: number | null,
   minPdexForGas: number,
   autoGasEnabled: boolean
 ): GasReadiness => {
   const needed = clampNonNegative(minPdexForGas);
+  if (needed === 0) return { state: "has-gas" };
+  if (pdexBalance === null) return { state: "unknown" };
   const held = clampNonNegative(pdexBalance);
 
-  if (needed === 0 || held >= needed) return { state: "has-gas" };
+  if (held >= needed) return { state: "has-gas" };
 
   // Auto-conversion is only claimed when it is actually switched on. The design
   // prototype promised "no extra tap" unconditionally; promising a mechanism
   // that is not running is how a UI starts lying.
   if (autoGasEnabled) return { state: "will-auto-convert", needed };
 
-  return { state: "needs-gas", needed, shortfall: needed - held };
+  return { state: "needs-gas", needed, shortfall: needed - held, hasSome: held > 0 };
 };
 
 export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
@@ -143,7 +147,7 @@ export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
   // The PDEX line only appears when it is a cost the user has to think about.
   // Someone who already holds gas does not need a line item explaining a
   // problem they do not have.
-  if (gas.state !== "has-gas") {
+  if (gas.state === "needs-gas" || gas.state === "will-auto-convert") {
     lines.push({
       label: `${CHAIN.name} network fee`,
       token: CHAIN.nativeSymbol,
@@ -153,7 +157,9 @@ export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
       note:
         gas.state === "will-auto-convert"
           ? `Taken from this deposit automatically - you do not need ${CHAIN.nativeSymbol} first.`
-          : `${CHAIN.name} charges this in ${CHAIN.nativeSymbol}, and you do not hold any yet.`,
+          : gas.hasSome
+            ? BRIDGE.partialFee(CHAIN.nativeSymbol)
+            : `${CHAIN.name} charges this in ${CHAIN.nativeSymbol}, and you do not hold any yet.`,
     });
   }
 
@@ -174,6 +180,8 @@ export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
  */
 export const gasExplanation = (gas: GasReadiness, assetTicker: string): string | null => {
   switch (gas.state) {
+    case "unknown":
+      return BRIDGE.gasUnknown;
     case "has-gas":
       return null;
 
@@ -181,6 +189,7 @@ export const gasExplanation = (gas: GasReadiness, assetTicker: string): string |
       return `${CHAIN.name} charges network fees in ${CHAIN.nativeSymbol}. You do not hold any yet, so a small slice of this deposit (about ${gas.needed} ${CHAIN.nativeSymbol} worth) is converted for you on arrival. Nothing to do.`;
 
     case "needs-gas":
+      if (gas.hasSome) return BRIDGE.topUp(CHAIN.nativeSymbol, CHAIN.name);
       // NO FAUCET ON MAINNET. MM launches straight to mainnet with real tokens
       // only, so the remedy this used to name will not exist. Pointing a user
       // at a facility that is not there is worse than admitting the problem.

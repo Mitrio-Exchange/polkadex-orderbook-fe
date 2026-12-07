@@ -1,0 +1,194 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { PropsWithChildren } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { mainnet, sepolia } from "viem/chains";
+import { CHAIN } from "@/config/brand";
+import { BRIDGE_CHAINS } from "@/config/bridge";
+import { Bridge } from "./Bridge";
+
+const wallet = vi.hoisted(() => ({
+  live: true,
+  chainId: 0,
+  main: "trader",
+  evm: "0x1234567890123456789012345678901234567890",
+  client: {} as object | undefined,
+  open: vi.fn(),
+  inbound: vi.fn(),
+  outbound: vi.fn(),
+  info: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+}));
+vi.mock("@/config/wagmi", () => ({ get bridgeExecutionEnabled() { return wallet.live; } }));
+vi.mock("@/components/bridge/Web3ModalProvider", () => ({ BridgeWalletProvider: ({ children }: PropsWithChildren) => children }));
+vi.mock("@/components/bridge/BridgeProvider", () => ({
+  BridgeProvider: ({ children }: PropsWithChildren) => children,
+  useBridgeProvider: () => ({
+    isEvmSource: true, onSwitchChain: vi.fn(), onSelectAsset: vi.fn(),
+    setTransferAmount: vi.fn(), selectedAssetBalance: 5,
+  }),
+}));
+vi.mock("@orderbook/core/providers/user/profile", () => ({
+  useProfile: () => ({ selectedAddresses: { mainAddress: wallet.main } }),
+}));
+vi.mock("@orderbook/core/providers/public/settings", () => ({
+  useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }),
+}));
+vi.mock("wagmi", () => ({
+  useAccount: () => ({ address: wallet.evm || undefined, isConnected: true, chainId: wallet.chainId }),
+  useWalletClient: () => ({ data: wallet.client }),
+}));
+vi.mock("@web3modal/wagmi/react", () => ({ useWeb3Modal: () => ({ open: wallet.open }) }));
+vi.mock("@/lib/hyperbridge/useSubstrateNativeBalance", () => ({
+  useSubstrateNativeBalance: () => ({ balance: 2 }),
+}));
+vi.mock("@/lib/hyperbridge/ethereumToSubstrate", () => ({ transferTokens: wallet.inbound }));
+vi.mock("@/lib/hyperbridge/substrateToEthereum", () => ({ transferSubstrateToEvm: wallet.outbound }));
+vi.mock("sonner", () => ({ toast: { info: wallet.info, error: wallet.error, success: wallet.success } }));
+
+const home = BRIDGE_CHAINS.polkadex.name;
+const away = BRIDGE_CHAINS.sepolia.name;
+const intoWallet = `Check your ${home} wallet for the coins. Once they arrive, use Add funds to trade.`;
+const toOtherWallet = `Check your ${away} wallet for the coins.`;
+const enterAmount = () => fireEvent.change(screen.getByRole("textbox"), { target: { value: "1" } });
+const swap = () => fireEvent.click(screen.getByRole("button", { name: /swap direction/i }));
+const send = () => fireEvent.click(screen.getByRole("button", { name: /^(Bridge|Withdraw|Send) ETH$/ }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  wallet.live = true;
+  wallet.chainId = sepolia.id;
+  wallet.main = "trader";
+  wallet.evm = "0x1234567890123456789012345678901234567890";
+  wallet.client = {};
+});
+
+it.each(["", "trader"])("shows a read-only route and fee preview with main wallet '%s'", main => {
+  wallet.live = false;
+  wallet.main = main;
+  render(<Bridge />);
+  expect(screen.getByRole("status")).toHaveTextContent("Preview only. You can check the route and fees here. Sending is turned off.");
+  enterAmount();
+  for (let i = 0; i < 2; i++) {
+    expect(screen.getByText("You receive")).toBeVisible();
+    expect(screen.queryByText(/you hold none|you do not hold any/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /connect|send ETH|bridge ETH|withdraw ETH/i })).toBeNull();
+    expect(screen.queryByText(/connected .*wallet/i)).toBeNull();
+    swap();
+  }
+  expect(wallet.open).not.toHaveBeenCalled();
+  expect(wallet.inbound).not.toHaveBeenCalled();
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it("names both directions and explains the unavailable maximum", () => {
+  render(<Bridge />);
+  expect(screen.getByText("Move coins between two networks.")).toBeVisible();
+  expect(screen.getByRole("button", { name: `To ${home}` })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: `To ${away}` })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByText(`Keep some ETH for fees on ${away}. We cannot tell how much, so Max is off.`)).toBeVisible();
+  expect(screen.getByText(intoWallet)).toBeVisible();
+  swap();
+  expect(screen.getByText(toOtherWallet)).toBeVisible();
+  expect(screen.queryByText(/2-3 mins/)).toBeNull();
+});
+
+it.each([
+  ["in", away, intoWallet],
+  ["out", home, toOtherWallet],
+] as const)("explains the destination and reports only source submission for %s", async (dir, from, nextStep) => {
+  const write = dir === "in" ? wallet.inbound : wallet.outbound;
+  let finish!: (id: string) => void;
+  write.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+  render(<Bridge />);
+  if (dir === "out") swap();
+  enterAmount();
+  send();
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write).toHaveBeenCalledWith(expect.objectContaining({
+    amount: 1, recipient: dir === "in" ? wallet.main : wallet.evm,
+  }));
+  expect(screen.getByRole("button", { name: "Waiting for your wallet and the network..." })).toBeDisabled();
+  expect(wallet.info).not.toHaveBeenCalled();
+  await act(async () => finish("source-reference"));
+  expect(wallet.info).toHaveBeenCalledWith(`Request sent on ${from}.`, { description: nextStep });
+  expect(wallet.success).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["in", { code: 4001 }],
+  ["out", { cause: { cause: { code: 4001 } } }],
+] as const)("gives a remedy for an explicit wallet refusal on %s", async (dir, error) => {
+  (dir === "in" ? wallet.inbound : wallet.outbound).mockRejectedValueOnce(error);
+  render(<Bridge />);
+  if (dir === "out") swap();
+  enterAmount();
+  send();
+  await waitFor(() => expect(wallet.error).toHaveBeenCalledWith(
+    "Your wallet turned down this request.", { description: "Check recent sends in your wallet before you try again." },
+  ));
+  expect(wallet.success).not.toHaveBeenCalled();
+});
+
+it.each(["in", "out"] as const)("keeps an unconfirmed %s result unknown and hides raw error text", async dir => {
+  const error = { message: "RPC rejected receipt lookup", code: -32000, cause: {} };
+  error.cause = error;
+  (dir === "in" ? wallet.inbound : wallet.outbound).mockRejectedValueOnce(error);
+  render(<Bridge />);
+  if (dir === "out") swap();
+  enterAmount();
+  send();
+  await waitFor(() => expect(wallet.error).toHaveBeenCalledWith(
+    "We could not check if the coins were sent.",
+    { description: "Check recent sends in your wallet before you send again." },
+  ));
+  expect(wallet.success).not.toHaveBeenCalled();
+});
+
+it("asks for the EVM wallet when its sending client is missing but can still receive there", async () => {
+  wallet.client = undefined;
+  render(<Bridge />);
+  enterAmount();
+  fireEvent.click(screen.getByRole("button", { name: `Connect wallet on ${away}` }));
+  expect(wallet.open).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: /^(Bridge|Send) ETH$/ })).toBeDisabled();
+  swap();
+  send();
+  expect(wallet.outbound).toHaveBeenCalledWith(expect.objectContaining({ recipient: wallet.evm }));
+});
+
+it("requires the receiving address even if the wallet reports a connection", () => {
+  wallet.evm = "";
+  render(<Bridge />);
+  swap();
+  enterAmount();
+  expect(screen.getByRole("button", { name: `Connect wallet on ${away}` })).toBeVisible();
+  expect(screen.getByRole("button", { name: /^(Withdraw|Send) ETH$/ })).toBeDisabled();
+});
+
+it("names the required wallet when opening the live route signed out", () => {
+  wallet.main = "";
+  render(<Bridge />);
+  expect(screen.getByText(`Connect your ${CHAIN.name} wallet to send coins.`)).toBeVisible();
+});
+
+it("asks to switch networks before sending but accepts the same address for receiving", () => {
+  wallet.chainId = mainnet.id;
+  const page = render(<Bridge />);
+  enterAmount();
+  const switchNetwork = screen.getByRole("button", { name: `Switch to ${away}` });
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+  fireEvent.click(switchNetwork);
+  expect(wallet.open).toHaveBeenCalledWith({ view: "Networks" });
+  expect(wallet.inbound).not.toHaveBeenCalled();
+
+  swap();
+  expect(screen.getByText("Linked wallet")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeEnabled();
+  swap();
+  wallet.chainId = sepolia.id;
+  page.rerender(<Bridge />);
+  expect(screen.queryByRole("button", { name: `Switch to ${away}` })).toBeNull();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeEnabled();
+});
