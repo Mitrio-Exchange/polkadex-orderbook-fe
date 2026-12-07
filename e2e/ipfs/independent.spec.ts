@@ -44,16 +44,35 @@ test("opens Markets without resuming a legacy Drive session", async ({ page }) =
     const reads: string[] = [];
     Object.assign(window, { driveReads: reads });
     Storage.prototype.getItem = function (key) {
-      if (key.toLowerCase().includes("gdrive")) reads.push(key);
+      if (key === "gDrive" || key === "unrelatedMarker") reads.push(key);
       return read.call(this, key);
     };
     localStorage.setItem("gDrive", "null");
+    localStorage.setItem("unrelatedMarker", "null");
   });
   await page.route("https://**/*", route => route.abort());
   await page.routeWebSocket("wss://**/*", socket => socket.close());
   await page.goto("./#/markets");
   await expect(page.getByRole("link", { name: "Try demo" })).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { driveReads: string[] }).driveReads)).toEqual([]);
+  // The Polkadot keyring enumerates every storage entry. Only a Drive-specific
+  // read exceeds the control key during startup.
+  const reads = await page.evaluate(() => (window as unknown as { driveReads: string[] }).driveReads);
+  expect(reads.filter(key => key === "gDrive")).toHaveLength(reads.filter(key => key === "unrelatedMarker").length);
   await page.getByRole("link", { name: "Try demo" }).click();
   await expect(page.getByRole("heading", { name: "Practice market" })).toBeVisible();
+});
+
+test("ships the wallet and Markets without the Drive upload client in the loaded scripts", async ({ page }) => {
+  const scripts: Promise<string>[] = [];
+  page.on("response", response => {
+    if (response.request().resourceType() === "script") scripts.push(response.text());
+  });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.goto("./#/markets");
+  await expect(page.getByRole("link", { name: "Try demo" })).toBeVisible();
+  const code = (await Promise.all(scripts)).join("\n");
+  expect(code.length).toBeGreaterThan(0);
+  const driveMarkers = ["GDriveExternalAccountStore", "/auth/drive.appdata", "/discovery/v1/apis/drive/v3/rest"];
+  expect(driveMarkers.filter(marker => code.includes(marker))).toEqual([]);
 });

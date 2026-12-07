@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import example from "../../.env.example?raw";
 import packages from "../../package.json";
 import vite from "../../vite.config.ts?raw";
 import entry from "../main.tsx?raw";
@@ -13,6 +12,8 @@ import helpers from "../core/helpers/index.ts?raw";
 import { formatDisplay } from "../format";
 import incoming from "../lib/hyperbridge/ethereumToSubstrate.ts?raw";
 import outgoing from "../lib/hyperbridge/substrateToEthereum.ts?raw";
+
+const sources = import.meta.glob("/src/**/*.{ts,tsx}", { query: "?raw", import: "default" });
 
 it("keeps supported account hooks and removes the Drive setup and query paths", () => {
   expect(hooks).toContain("useImportProxyAccount");
@@ -29,7 +30,7 @@ it("keeps supported account hooks and removes the Drive setup and query paths", 
 it("drops empty translation startup and Drive build settings", () => {
   expect(entry).toContain("./App");
   expect(entry).not.toContain("./i18n");
-  expect(readFileSync(".env.example", "utf8")).not.toMatch(/^GOOGLE_(API_KEY|CLIENT_ID)=/m);
+  expect(example).not.toMatch(/^GOOGLE_(API_KEY|CLIENT_ID)=/m);
 });
 
 it.each([
@@ -51,8 +52,8 @@ it.each([
   "core/hooks/useOrderbookTable.ts",
   "core/hooks/useExtensionAccountFromBrowserAccount.ts",
 ])("retires the unused module %s", path => {
-  expect(existsSync(join("src", "main.tsx"))).toBe(true);
-  expect(existsSync(join("src", path))).toBe(false);
+  expect("/src/main.tsx" in sources).toBe(true);
+  expect(`/src/${path}` in sources).toBe(false);
 });
 
 it.each([
