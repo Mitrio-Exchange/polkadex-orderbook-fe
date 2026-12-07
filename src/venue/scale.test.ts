@@ -104,3 +104,12 @@ describe("the reader (formats.md §6)", () => {
     }
   });
 });
+
+it("tracks record boundaries relative to the supplied file view", () => {
+  const r = reader(Uint8Array.of(0, 4, 33).subarray(1));
+  expect(r.position()).toBe(0);
+  r.compact();
+  expect(r.position()).toBe(1);
+  r.take(1);
+  expect(r.position()).toBe(2);
+});

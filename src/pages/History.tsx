@@ -157,20 +157,24 @@ function OrderHistory() {
         <ExportCsvButton
           rows={orderHistory}
           filenameLabel="order history"
-          headers={["Pair", "Side", "Price", "Amount", "Status"]}
+          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
             Number.isFinite(o.price) ? o.price : "",
             o.quantity,
             o.status,
+            HISTORY.snapshotUnchecked,
           ]}
         />
       </div>
       <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount", "~Status"]} />
       {orderHistory.map((o: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
-          <span>{marketLabel(o.market, o.symbol)}</span>
+          <span className="min-w-0">
+            <span>{marketLabel(o.market, o.symbol)}</span>
+            <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
+          </span>
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
           <span className="text-right mono">{stepped(o.price, o.market?.quotePrecision)}</span>
           <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
@@ -204,19 +208,23 @@ function TradeHistory() {
         <ExportCsvButton
           rows={trades}
           filenameLabel="trade history"
-          headers={["Pair", "Side", "Price", "Amount"]}
+          headers={["Pair", "Side", "Price", "Amount", HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
             t.price,
             t.qty,
+            HISTORY.snapshotUnchecked,
           ]}
         />
       </div>
       <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount"]} />
       {trades.map((t: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
-          <span>{marketLabel(t.market, t.symbol)}</span>
+          <span className="min-w-0">
+            <span>{marketLabel(t.market, t.symbol)}</span>
+            <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
+          </span>
           <span className={t.side === "Bid" ? "text-up" : "text-down"}>{t.side === "Bid" ? "Buy" : "Sell"}</span>
           <span className="text-right mono">{stepped(t.price, t.market?.quotePrecision)}</span>
           <span className="text-right mono">{stepped(t.qty, t.market?.basePrecision)}</span>

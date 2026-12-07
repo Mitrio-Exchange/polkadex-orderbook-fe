@@ -7,6 +7,58 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-07 - Iteration 16, signed trade records (#65)
+
+PR #121 merged at `78cc8f7` with verify and layout passing. Started the
+June 25 to July 8, 2027 Project iteration early at the CEO's request.
+P0 B4 remains in progress. The venue format and its vector are available
+at the same revision as the frontend codec. The testnet handler is still a
+dependency. The tracked configurations have no venue indexer URL.
+
+History now identifies recent orders and trades whose network record the app
+has not checked. Each exported row carries the same status. An empty recent
+window says what was searched.
+
+The verifier consumes the official file, checks its root against a supplied
+finalised operator summary, and decodes all five record types. Trade merge
+checks each indexed field, snapshot and acceptance block against the signed
+fill before marking the row proven. A fresh revocation read is also required.
+A revoked fill remains visible in the merged list. Matching the root establishes
+inclusion in that snapshot. It cannot establish irrevocable settlement.
+
+### Test-first evidence
+
+- TDD-red: 297dc25 | src/lib/indexer/outcomes.test.ts | src/lib/indexer/outcomes.ts
+- TDD-red: 297dc25 | src/lib/indexer/merge.test.ts | src/lib/indexer/merge.ts
+- TDD-red: 297dc25 | src/venue/scale.test.ts | src/venue/scale.ts
+- TDD-red: 297dc25 | src/venue/codec.test.ts | src/venue/codec.ts
+- TDD-red: 297dc25 | src/venue/exit.test.ts | src/venue/exit.ts
+- TDD-red: 297dc25 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 297dc25 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: ae8ee16 | src/lib/indexer/outcomes.test.ts | src/lib/indexer/outcomes.ts
+- TDD-red: ea6080e | src/pages/History.test.tsx | src/copy/history.ts
+
+| Behavior | Observed red | Restored mutation and detecting test |
+|---|---|---|
+| Whole file and exact values | The outcomes module and reader position were missing. | Allow governance recovery, change the empty root, skip root comparison or the end check, hash from byte zero, reverse records, accept unknown tags, round through Number or flip Post only. The official replay, empty, malformed, tag and large-integer tests caught these changes. |
+| Shared venue primitives | The record offset, shared asset reader and shared tree were unavailable. | A fixed zero offset failed the slice test. Converting a local asset id to Number failed the codec test. Pairing the odd leaf with the first failed the three-leaf fill test. |
+| Fill position and identity | The missing verifier prevented reconciliation. A repeated signed fill silently replaced its earlier ordinal. | Reset on every fill, carry the ordinal into the next sequence, or accept a duplicate id. The second-maker, next-entry and duplicate-id tests caught them. Removing the per-entry reset initially survived. The new next-entry test failed on that mutation and passed against the restored source. |
+| Joined trade evidence | A revocation read by itself returned `proven: true` in both merge and cache tests. | Ignore a changed price, accept a known snapshot id without comparing the fill, accept an unverified file, ignore revocation or ignore a missing revocation read. The field-by-field and merged-vector tests and the no-file test caught each change. |
+| Recent screen and CSV | History used unbounded empty messages, had no row evidence and exported a different final column. The first labels failed the plain-language checks. | Revert either empty label, replace the per-row label, export the wrong value or rename the evidence column. The empty-state and per-tab screen and CSV tests caught each change. |
+
+The full suite passed 4,633 tests in 252 files and TypeScript passed. All 25
+deliberate mutations were caught and restored. The 66 script tests, 12 IPFS
+package tests, guards, hosted build, static build and package verification
+passed. Chrome passed 25 layout, eight wallet/draft and four static-release
+tests.
+
+The official vector contains 24 records and two fills. No live operator file
+was fetched for a user's account. Q3 remains open for the venue handler and
+testnet endpoint. The handler's actual responses, cross-window past-order
+projection, History integration and independent rebuild still need qualification.
+The maintained UX file was unavailable locally. The repository copy was used.
+Obtain the current reference from Ajeesh before release.
+
 ## 2026-12-07 - Iteration 15, Advanced order controls (#68)
 
 PR #120 merged at `7d2939f` with verify and layout passing. The Project

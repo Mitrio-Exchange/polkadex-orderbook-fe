@@ -157,3 +157,10 @@ describe("exitProofs, from the chain and the archive it names", () => {
     await expect(run(chain(), offline)).rejects.toMatchObject({ kind: "network", message: expect.stringMatching(/Failed to fetch/) });
   });
 });
+
+it("rebuilds the published outcomes root using the same tree as an exit proof", async () => {
+  const { merkleLevels } = await import("./exit");
+  const { default: vector } = await import("./fixtures/outcomes-vectors.json");
+  const levels = merkleLevels(vector.records.map(({ leaf_hash }) => hexToU8a(leaf_hash)));
+  expect(u8aToHex(levels[levels.length - 1][0])).toBe(vector.outcomes_root);
+});

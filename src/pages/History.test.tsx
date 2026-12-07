@@ -155,8 +155,8 @@ describe("each Activity tab says why it is empty", () => {
     lists = EMPTY;
     const said: Record<string, string> = {
       "Open Orders": "No orders are waiting.",
-      "Order History": "No past orders to show.",
-      "Trade History": "No trades yet",
+      "Order History": "No recent orders to show.",
+      "Trade History": "No recent trades to show.",
       Withdrawals: "No withdrawals",
     };
     for (const [tab, empty] of Object.entries(said)) {
@@ -325,4 +325,43 @@ it("names History in the signed-out prompt", () => {
   } finally {
     wallet.main = "5Main";
   }
+});
+
+describe("snapshot evidence for recent gateway history", () => {
+  const label = "Network record not checked";
+  it.each(["Order History", "Trade History"])("labels every %s row", async (tab) => {
+    await open(tab);
+    const markets = screen.getAllByText("Unit/VQ");
+    expect(markets).toHaveLength(tab === "Trade History" ? ROWS.trades.length : ROWS.orderHistory.length);
+    for (const market of markets) {
+      expect(within(market.closest("div.grid") as HTMLElement).getByText(label)).toBeVisible();
+    }
+  });
+
+  it.each(["Order History", "Trade History"])("exports snapshot evidence for each %s row", async (tab) => {
+    const rows = tab === "Trade History" ? ROWS.trades : ROWS.orderHistory;
+    const capture = vi.fn();
+    const original = URL.createObjectURL;
+    const revoke = URL.revokeObjectURL;
+    URL.createObjectURL = (blob: Blob) => { capture(blob); return "blob:history"; };
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      await open(tab);
+      await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+      const csv = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(capture.mock.calls[0][0]);
+      });
+      const [header, ...lines] = csv.split("\r\n");
+      expect(header.split(",").pop()).toBe("Network record");
+      expect(lines.map((line) => line.split(",").pop())).toEqual(rows.map(() => label));
+    } finally {
+      URL.createObjectURL = original;
+      URL.revokeObjectURL = revoke;
+      click.mockRestore();
+    }
+  });
 });

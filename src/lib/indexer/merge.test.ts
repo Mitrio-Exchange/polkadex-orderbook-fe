@@ -112,11 +112,11 @@ describe("mergeTrades", () => {
 });
 
 describe("proof", () => {
-  it("an indexed trade is proven unless its snapshot was revoked", () => {
+  it("an indexer row without a verified outcomes file is unproven even after a revocation read", () => {
     const revoked = { ...I2, revoked: true };
     const { rows } = mergeTrades<ReturnType<typeof wire>>([], [I1, revoked], fromWireTrade, { revocationsChecked: true });
     const byId = new Map(rows.map((r) => [r.id, r]));
-    expect(byId.get(I1.id)).toMatchObject({ source: "indexer", proven: true });
+    expect(byId.get(I1.id)).toMatchObject({ source: "indexer", proven: false });
     expect(byId.get(I2.id)).toMatchObject({ source: "indexer", proven: false });
   });
 });
