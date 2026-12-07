@@ -33,7 +33,8 @@ test("recovers from a saved ledger with trading offline and waits for the finali
   expect(prompts).toBe(0);
   await page.getByLabel("Wallet to use").selectOption("fixture");
   await page.getByRole("button", {name:"Confirm in my wallet"}).click();
-  await expect.poll(() => prompts).toBe(1);
+  await page.waitForFunction(() => document.documentElement.dataset.fixtureIncluded === "true");
+  expect(prompts).toBe(1);
   await expect(page.getByText(/Coins paid/)).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("fixture-finalized")));
   await expect(page.getByText(/Coins paid 935070/)).toBeVisible();
