@@ -288,3 +288,10 @@ it("pins exit eligibility and proof reads to the caller's verified finalized anc
   expect(api.rpc.chain.getFinalizedHead).not.toHaveBeenCalled();
   expect(at.mock.calls.map(([hash])=>String(hash))).toEqual([anchor,anchor]);
 });
+
+it("fails closed if the dispute count or kind of exit base cannot be read",async()=>{
+  const unknownDisputes = { ...pallet({halted:true}), openDisputes: storage(() => ({toString:()=>"?"})) };
+  await expect(exitRecord(node(pallet(),unknownDisputes).api,"VenueSettlement")()).rejects.toThrow();
+  const unknownBase = { ...pallet({halted:true}), snapshots:storage(()=>({toJSON:()=>({kind:"other",status:"Accepted",slowLaneOpensAt:4})})) };
+  await expect(exitRecord(node(pallet(),unknownBase).api,"VenueSettlement")()).rejects.toThrow();
+});
