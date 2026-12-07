@@ -201,3 +201,12 @@ describe("groupByPayer", () => {
     ]);
   });
 });
+
+it("keeps an unread wallet balance unknown while still quoting the route", () => {
+  const costs = bridgeCosts(input({ pdexBalance: null }));
+  expect(costs.gas).toEqual({ state: "unknown" });
+  expect(gasExplanation(costs.gas, "ETH")).toBe("Check your wallet balance for network fees.");
+  expect(costs.lines.some(line => line.payer === "polkadex-account")).toBe(false);
+  expect(costs.lines.some(line => line.payer === "from-the-amount")).toBe(true);
+  expect(gasReadiness(null, 0, false)).toEqual({ state: "has-gas" });
+});
