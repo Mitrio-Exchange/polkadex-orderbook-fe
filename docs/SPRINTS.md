@@ -7,6 +7,70 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-07 - Iteration 15, Advanced order controls (#68)
+
+PR #120 merged at `7d2939f` with verify and layout passing. The Project
+assigns ready P1 story C2 to Iteration 15, June 11 through June 24, 2027.
+The CEO requested an early start. Trading tests used local fixtures.
+
+Advanced buy and sell now open a review sheet by default. It shows side,
+coin, size, order type, limit price or estimated value, applicable fee
+estimates, time in force, Post only and the absolute expiry when selected.
+Back keeps the draft. Settings offers a browser-local shortcut for Advanced.
+Missing, unreadable or unrecognized preferences keep review on. A failed save
+reports the problem. Simple always requires its own review.
+
+Limit orders keep the reviewed price, quantity, options and expiry through
+unlock. Market orders retain venue market semantics. Their displayed cost or
+proceeds must be estimable for the whole size from the current book. The
+sheet explains that the execution price has no cap. A failed, invalidated,
+old or future-dated book cannot qualify a market order. The signed request
+and fee estimates are compared against current terms and wallet context.
+
+Review and book freshness are each bounded to one minute. This follows the
+existing one-minute review convention for removal estimates. A changed or
+expired approval requires another explicit review. The signing service checks
+the approval after the nonce lookup and again after signing, before journaling
+or posting. Refusals use failureOf and the existing copy mapping. The
+informational treatment of no trade and unknown outcome stays covered.
+
+### Test-first evidence
+
+- TDD-red: 06bdc1b | src/components/layout/SettingsPanel.test.tsx | src/components/layout/SettingsPanel.tsx
+- TDD-red: 06bdc1b | src/components/layout/SettingsPanel.test.tsx | src/lib/trade/orderReviewPreference.ts
+- TDD-red: 06bdc1b | src/pages/Trade.drafts.test.tsx | src/components/trading/AdvancedOrderReview.tsx
+- TDD-red: 06bdc1b | src/pages/Trade.drafts.test.tsx | src/copy/orderOptions.ts
+- TDD-red: 06bdc1b | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+- TDD-red: 06bdc1b | src/lib/trade/advancedReview.test.ts | src/lib/trade/advancedReview.ts
+- TDD-red: 06bdc1b | src/core/hooks/useBookLevels.test.tsx | src/core/hooks/useBookLevels.ts
+- TDD-red: 06bdc1b | src/core/hooks/venueWrites.test.tsx | src/core/hooks/useCreateOrder.ts
+- TDD-red: 06bdc1b | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 06bdc1b | src/lib/trade/orderFailure.test.ts | src/lib/trade/orderFailure.ts
+- TDD-red: 34c3a7d | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+- TDD-red: 3049709 | src/pages/Trade.drafts.test.tsx | src/components/trading/AdvancedOrderReview.tsx
+- TDD-red: 3049709 | src/pages/Trade.drafts.test.tsx | src/copy/orderOptions.ts
+- TDD-red: 3049709 | src/core/hooks/useBookLevels.test.tsx | src/core/hooks/useBookLevels.ts
+- TDD-red: 621ead6 | src/core/hooks/useBookLevels.test.tsx | src/core/hooks/useBookLevels.ts
+
+| Behavior | Observed red | Caught mutations |
+|---|---|---|
+| Default, persistence and scope | The checkbox and sheet were missing. Buy invoked the signing gate immediately. | Enable skipping by default, drop the saved choice, invert failed-save feedback, always send, send on Back, or consult the Advanced shortcut in Simple. |
+| Frozen signed terms | The snapshot module was absent. Deferred confirmation could recalculate expiry. | Round through Number, share mutable asset definitions, ignore Post only, rebase expiry on confirm, or label a limit order as market. |
+| Changed approval | The form still sent after the shortcut was revoked during unlock. First selecting a device key left a prior approval usable. | Ignore stale or backwards time, a new fee rate, the wallet/key change, or revocation. A fractional fee test now changes the rate while both displayed amounts round to the same unit. |
+| Market estimates | An order with no current full-size quote could proceed. Failed reads left the former total visible. Invalidation without another component render left the former price displayed. | Accept partial depth, fix an estimate at one price, reuse old, invalidated or failed data, leave stale sizing controls visible, or observe changes to level data alone. The status-only probe was masked by the cache invalidation flag. Accepting a retained failed entry failed the test. |
+| One write and checks at signing | The write hook dropped the approval check. The signing service still returned a reply after approval was refused. | Drop the callback in the hook or skip either check in the service. The warmed-session test counts order signatures as well as posts. Two concurrent unlock callbacks catch removal of the one-write guard. The disabled button alone had masked the missing guard. |
+| Visible outcome | A local approval refusal produced a generic message. | Show a diagnostic for changed approval, trust a reasonless invalid message, or send no-trade and unknown replies through the success toast. |
+
+The final run passed 4,604 tests in 251 files and TypeScript. All 30 mutation
+probes were caught and restored. The 66 script tests, 12 IPFS package tests,
+guards, hosted build, static build and package verification passed. Chrome
+passed 25 layout, eight wallet/draft and four static-release tests.
+
+Independent review and merge remain open for #68. FC-12 still needs live
+qualification and the later terminal controls. The maintained UX reference
+was unavailable locally. The team used the repository copy. Obtain the current
+copy from Ajeesh before release.
+
 ## 2026-12-07 - Iteration 14, Advanced order form (#67)
 
 PR #119 merged at `11ea50f` with verify and layout passing. Started the

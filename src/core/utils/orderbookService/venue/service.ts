@@ -109,6 +109,8 @@ export type OrderArgs = {
   postOnly?: boolean;
   /** When the order leaves the book, Unix milliseconds (api.md section 5.1 expires_at_ms); never when absent. */
   expiresAtMs?: number | null;
+  /** Advanced approval rechecked after nonce lookup and after signing, before durable send. */
+  approvalValid?: (market: Market) => boolean;
 };
 export type Book = { bids: string[][]; asks: string[][] };
 // The account's resting orders and its newest orders of every outcome, newest first (api.md §9).
@@ -559,7 +561,12 @@ export const createVenueService = (deps: {
       const journal = orderJournal(t);
       return orderLock(journal.key, async () => {
         journal.assertClear();
-        const { terms } = await entryOf(o.market.id);
+        const { terms, market } = await entryOf(o.market.id);
+        const checkApproval = () => {
+          if (o.approvalValid && !o.approvalValid(market)) {
+            throw new VenueError({ kind: "invalid", reason: "order_review_changed", message: ORDER_OPTIONS.checkAgain });
+          }
+        };
         const fields = orderFields(o, terms);
         const readiness = await readOrderReadiness(rest);
         assertOrderEntry(readiness);
@@ -568,7 +575,9 @@ export const createVenueService = (deps: {
           // A slow session/nonce read must not carry an old approval to signing.
           if (!orderReadinessFresh(readiness)) assertOrderEntry(await readOrderReadiness(rest));
           const client_id = u8aToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
+          checkApproval();
           const body = await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce, client_id });
+          checkApproval();
           journal.begin(body, Date.now());
           let reply: WriteReply;
           try { reply = await rest.placeOrder(body); }

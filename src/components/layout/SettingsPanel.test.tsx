@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { SettingsPanel } from "./SettingsPanel";
@@ -23,4 +23,28 @@ describe("settings", () => {
     render(<Select aria-label="probe"><option>a</option></Select>);
     expect(screen.getByRole("combobox")).toBeInTheDocument();
   });
+});
+
+it("keeps Advanced review on by default and persists only an explicit opt-out", async () => {
+  const show = () => render(<MemoryRouter><SettingsPanel open onClose={() => undefined} /></MemoryRouter>);
+  const option = () => screen.getByRole("checkbox", { name: /^Place orders without review/ });
+  const first = show();
+  expect(option()).not.toBeChecked();
+  fireEvent.click(option());
+  expect(option()).toBeChecked();
+  first.unmount(); show();
+  expect(option()).toBeChecked();
+  fireEvent.click(option());
+  expect(option()).not.toBeChecked();
+});
+
+it("reports an unsaved opt-out and keeps review enabled", () => {
+  render(<MemoryRouter><SettingsPanel open onClose={() => undefined} /></MemoryRouter>);
+  const save = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  try {
+    const option = screen.getByRole("checkbox", { name: /^Place orders without review/ });
+    fireEvent.click(option);
+    expect(option).not.toBeChecked();
+    expect(screen.getByRole("alert")).toHaveTextContent("We could not save this setting");
+  } finally { save.mockRestore(); }
 });

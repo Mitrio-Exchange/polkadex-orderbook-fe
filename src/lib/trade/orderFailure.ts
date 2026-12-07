@@ -9,7 +9,9 @@ import { DEVICE_TRADE } from "@/copy/deviceTrade";
 import { ORDER_READINESS } from "@/copy/orderReadiness";
 import { ORDER_RECOVERY as R } from "@/copy/orderRecovery";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
-import { VenueError, definiteOrderFailure } from "@/venue/errors";
+import { failureOf } from "@orderbook/core/utils/orderbookService/venue/service";
+import { ORDER_OPTIONS } from "@/copy/orderOptions";
+import { definiteOrderFailure } from "@/venue/errors";
 
 import { deviceFailureProblem } from "./deviceProblem";
 
@@ -79,8 +81,10 @@ const REFUSED: Record<string, string> = ADVANCED_ORDER.refused;
  * the Simple words would not be true here, and every other refusal as the Simple view says it.
  */
 export const orderFailureText = (e: unknown): string => {
-  if (!(e instanceof VenueError) || !definiteOrderFailure(e.kind)) return T.unknownResult;
-  if (e.kind === "invalid" && e.reason === "order_form_input") return e.message;
-  if (e.kind === "rejected" && has(REFUSED, e.reason)) return REFUSED[e.reason];
-  return plainReason({ kind: e.kind, message: e.message, reason: e.reason, status: e.status });
+  const failure = failureOf(e);
+  if (!definiteOrderFailure(failure.kind)) return T.unknownResult;
+  if (failure.kind === "invalid" && failure.reason === "order_review_changed") return ORDER_OPTIONS.checkAgain;
+  if (failure.kind === "invalid" && failure.reason === "order_form_input") return failure.message;
+  if (failure.kind === "rejected" && has(REFUSED, failure.reason)) return REFUSED[failure.reason];
+  return plainReason(failure);
 };

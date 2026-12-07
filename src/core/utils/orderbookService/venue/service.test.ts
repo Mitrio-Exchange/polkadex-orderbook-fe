@@ -834,6 +834,23 @@ describe("writes (api.md §5, §6)", () => {
     expect(called("GET", "/orders")).toHaveLength(1);
   });
 
+  it.each(["before sign", "before send"])("stops an invalidated Advanced approval %s without journaling or posting", async phase => {
+    const venue = service(), m = (await venue.markets()).markets[0];
+    // Warm the private read session so the only remaining signature is the order's.
+    await venue.account(trader).balances();
+    const sign = vi.spyOn(proxy, "sign");
+    sign.mockClear();
+    const approvalValid = vi.fn(() => phase === "before send" && sign.mock.calls.length === 0);
+    try {
+      await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: "0.002",
+        approvalValid })).rejects.toMatchObject({ kind: "invalid", reason: "order_review_changed" });
+      expect(approvalValid).toHaveBeenCalledWith(m);
+      expect(sign).toHaveBeenCalledTimes(phase === "before send" ? 1 : 0);
+      expect(called("POST", "/orders")).toHaveLength(0);
+      expect(venue.account(trader).orderAttempt()).toBeNull();
+    } finally { sign.mockRestore(); }
+  });
+
   it("sends a market order by its quantity alone", async () => {
     const venue = service();
     const m = (await venue.markets()).markets[0];

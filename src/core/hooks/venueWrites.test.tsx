@@ -30,7 +30,8 @@ vi.mock("./venueQueries", async (actual) => ({
   ...(await actual<typeof import("./venueQueries")>()),
   useTrader: () => TRADER,
 }));
-vi.mock("../utils/orderbookService/venue/service", () => ({
+vi.mock("../utils/orderbookService/venue/service", async actual => ({
+  ...await actual<typeof import("../utils/orderbookService/venue/service")>(),
   venueService: () => ({ account: () => ({ trade, cancel, cancelAll }) }),
 }));
 
@@ -68,6 +69,14 @@ beforeEach(() => {
 });
 
 describe("useCreateOrder", () => {
+  it("passes the live approval check through to the signing service", async () => {
+    trade.mockResolvedValue(rested);
+    const approvalValid = () => false;
+    const { result } = renderHook(() => useCreateOrder(), { wrapper });
+    await act(() => result.current.mutateAsync({ symbol: ["native", "local:7"], side: "Bid", price: "1.5",
+      orderType: "LIMIT", amount: "2", market: MARKET, approvalValid }));
+    expect(trade).toHaveBeenCalledWith(expect.objectContaining({ approvalValid }));
+  });
   it("keeps an exact Advanced quantity through the service and notification", async () => {
     trade.mockResolvedValue(rested);
     const { result } = renderHook(() => useCreateOrder(), { wrapper });
