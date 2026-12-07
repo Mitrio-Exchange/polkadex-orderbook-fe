@@ -42,7 +42,7 @@ const hash = (bytes: Uint8Array): Uint8Array => blake2AsU8a(bytes, 256);
 
 // formats.md §3: every level, the leaves first; a node is blake2_256(left ++ right), and an odd level
 // pairs its last node with itself.
-const levels = (leaves: Uint8Array[]): Uint8Array[][] => {
+export const merkleLevels = (leaves: Uint8Array[]): Uint8Array[][] => {
   const tree = [leaves];
   while (tree[tree.length - 1].length > 1) {
     const level = tree[tree.length - 1];
@@ -77,7 +77,7 @@ export const exitArguments = (
   logs: DepositLogs
 ): ExitArguments[] => {
   const encoded = ledger.map(encodeLedgerLeaf);
-  const tree = levels(encoded.map(hash));
+  const tree = merkleLevels(encoded.map(hash));
   const root = u8aToHex(tree[tree.length - 1][0] ?? new Uint8Array(32));
   if (root !== base.balance_root.toLowerCase()) {
     const message =

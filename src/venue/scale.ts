@@ -80,6 +80,7 @@ export const reader = (bytes: Uint8Array) => {
     take,
     uint,
     compact,
+    position: (): number => at,
     end: (): void => {
       if (at !== bytes.length) throw new RangeError(`${bytes.length - at} bytes left over`);
     },

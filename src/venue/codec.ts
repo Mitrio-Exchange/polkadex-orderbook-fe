@@ -225,7 +225,7 @@ const exact = (n: bigint, field: string): number =>
   n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : invalid(`${field} is beyond an exact number: ${n}`);
 
 // formats.md §1, AssetId read back: 00 is native, 01 then a u128 is local:<id>.
-const readAsset = (r: Reader): string => {
+export const readAsset = (r: Reader): string => {
   const tag = Number(r.uint(1));
   return tag === 0 ? "native" : tag === 1 ? `local:${r.uint(16)}` : invalid(`asset tag ${tag} is not an AssetId`);
 };

@@ -2,12 +2,13 @@
 // merged with the indexer's, which arrive when their snapshot is accepted. Deduped by the app's trade
 // id `seq:makerOrder:takerOrder` (mapping.ts toUserTrade builds it the same way, from the same three
 // numbers), sorted by the trade's own time, then by log position, and each row says where it came
-// from. A trade both sources have is the indexer's row: a signed snapshot proves it (B4).
+// from. A trade both sources have is the indexer's row: its evidence is checked separately (B4).
 //
 // The gateway's trade (api.md section 8) has no fill index, so a gateway-only row is placed after
 // the indexer's rows at the same time and seq, then by id; the indexer's fill orders the rest.
 // Import-free apart from the types.
 import { tradeId } from "./tradeId";
+import type { VerifiedOutcomeWindow } from "./outcomes";
 import type { IndexedTrade } from "./types";
 
 // What the merge needs of a gateway trade. The gateway's wire trade (src/venue/wire.ts `Trade`) fits
@@ -51,7 +52,7 @@ export const mergeTrades = <G>(
   gateway: G[],
   indexed: IndexedTrade[],
   keyOf: (g: G) => GatewayTradeKey | null,
-  proof: { revocationsChecked: boolean }
+  proof: { revocationsChecked: boolean; verifiedWindows?: ReadonlyMap<string, VerifiedOutcomeWindow> }
 ): { rows: MergedTrade<G>[]; rejected: number } => {
   const byId = new Map<string, MergedTrade<G> & { sort: Sortable }>();
   let rejected = 0;
@@ -66,7 +67,8 @@ export const mergeTrades = <G>(
   for (const t of indexed) {
     // A revoked snapshot's row is still the indexer's row (the gateway's copy is no better), but it
     // is never marked proven.
-    byId.set(t.id, { source: "indexer", id: t.id, tsMs: t.tsMs, trade: t, proven: proof.revocationsChecked && !t.revoked, sort: { id: t.id, tsMs: t.tsMs, seq: BigInt(t.seq), fill: t.fill } });
+    const proven = proof.revocationsChecked && !t.revoked && proof.verifiedWindows?.get(t.snapshotId)?.matchesTrade(t) === true;
+    byId.set(t.id, { source: "indexer", id: t.id, tsMs: t.tsMs, trade: t, proven, sort: { id: t.id, tsMs: t.tsMs, seq: BigInt(t.seq), fill: t.fill } });
   }
   const rows = [...byId.values()]
     .sort((a, b) => compare(a.sort, b.sort))
