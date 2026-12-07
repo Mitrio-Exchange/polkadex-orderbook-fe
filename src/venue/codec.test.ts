@@ -327,3 +327,11 @@ describe("text forms (api.md §2)", () => {
     expect(refused(() => encodeCancel({ main: BOB, proxy: BOB_PROXY, order_id: 1.5, nonce: 1 }))).toBe(true);
   });
 });
+
+it("decodes both asset keys in a signed fill, preserving a u128 local id", async () => {
+  const { readAsset } = await import("./codec");
+  const pair = reader(marketBytes("native_local:340282366920938463463374607431768211455"));
+  expect(readAsset(pair)).toBe("native");
+  expect(readAsset(pair)).toBe("local:340282366920938463463374607431768211455");
+  pair.end();
+});

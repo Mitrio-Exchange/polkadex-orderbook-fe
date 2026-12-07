@@ -1,0 +1,114 @@
+// @vitest-environment node
+import { hexToU8a, u8aToHex } from "@polkadot/util";
+import { blake2AsHex, decodeAddress } from "@polkadot/util-crypto";
+import { describe, expect, it } from "vitest";
+
+import vector from "@/venue/fixtures/outcomes-vectors.json";
+import { compact, concat, u64, u128 } from "@/venue/scale";
+import { fromWireTrade, mergeTrades } from "./merge";
+import { verifyOutcomes } from "./outcomes";
+import type { IndexedTrade } from "./types";
+
+const anchor = { snapshotId: "47", blockNumber: "300", outcomesRoot: vector.outcomes_root, governance: false };
+const file = hexToU8a(vector.outcomes_scale);
+const key = (ss58: string) => u8aToHex(decodeAddress(ss58));
+const single = (record: Uint8Array) => verifyOutcomes(concat(compact(1), record), { ...anchor, outcomesRoot: blake2AsHex(record) });
+const bytesOf = (index: number) => hexToU8a(vector.records[index].scale);
+const zero = "0x" + "00".repeat(32);
+
+describe("the venue's signed outcomes file", () => {
+  it("replays every record of the pinned vector in order, in exact units and account keys", () => {
+    const expected = vector.records.map(({ record }) => Object.fromEntries(Object.entries(record).map(([k, v]) => {
+      if (["main", "maker", "taker"].includes(k)) return [k, key(String(v))];
+      return [k, typeof v === "number" ? String(v) : v];
+    })));
+    // The archive response may be a view into a larger buffer.
+    const view = concat(Uint8Array.of(7), file).subarray(1);
+    expect(verifyOutcomes(view, anchor).records).toEqual(expected);
+  });
+
+  it("accepts an empty operator window only at the zero root and refuses governance recovery", () => {
+    const empty = Uint8Array.of(0);
+    expect(verifyOutcomes(empty, { ...anchor, outcomesRoot: zero }).records).toEqual([]);
+    expect(() => verifyOutcomes(empty, anchor)).toThrow(/root/i);
+    expect(() => verifyOutcomes(empty, { ...anchor, governance: true, outcomesRoot: zero })).toThrow(/governance/i);
+  });
+
+  it("refuses substituted bytes, reordered records, short files, extra bytes and noncanonical counts", () => {
+    const records = vector.records.map(({ scale }) => hexToU8a(scale));
+    [records[1], records[0]] = [records[0], records[1]];
+    const changed = file.slice();
+    changed[1] ^= 1;
+    for (const other of [changed, concat(compact(records.length), ...records)]) {
+      expect(() => verifyOutcomes(other, anchor)).toThrow(/root/i);
+    }
+    expect(() => verifyOutcomes(file.subarray(0, -1), anchor)).toThrow(RangeError);
+    expect(() => verifyOutcomes(concat(file, Uint8Array.of(0)), anchor)).toThrow(/left over/);
+    expect(() => verifyOutcomes(concat(Uint8Array.of(97, 0), file.subarray(1)), anchor)).toThrow(/shortest/);
+  });
+
+  it.each([
+    [0, 16], [0, 49], [0, 67], [0, 68], [0, 69], [0, 70], [0, 71], [0, 104],
+    [4, 25], [18, 49], [18, 50],
+  ])("rejects unknown SCALE tags even at the matching root (record %i, byte %i)", (index, offset) => {
+    const record = bytesOf(index);
+    record[offset] = 255;
+    expect(() => single(record)).toThrow();
+  });
+
+  it("preserves high u64 and u128 values and decodes all limit flags", () => {
+    const record = bytesOf(0);
+    record.set(u64(2n ** 64n - 1n), 0);
+    record[69] = 2;
+    record[70] = 1;
+    record.set(u128(2n ** 128n - 1n), 72);
+    expect(single(record).records[0]).toMatchObject({
+      seq: "18446744073709551615", price: "340282366920938463463374607431768211455", order_type: "limit_fok_post_only",
+    });
+  });
+});
+
+const trade: IndexedTrade = {
+  id: "21:20:21", seq: "21", fill: 0, snapshotId: "47", blockNumber: "300", tsMs: 1700000021000,
+  market: "native_local:1", price: "250", lots: "4", quoteAmount: "1000", makerOrder: "20", takerOrder: "21",
+  makerSide: "sell", makerFee: "1", takerFee: "1",
+  maker: key(vector.records[3].record.maker!), taker: key(vector.records[3].record.taker!), revoked: false,
+};
+
+describe("snapshot evidence in merged history", () => {
+  const gateway = { seq: 21, maker_order_id: 20, taker_order_id: 21, ts_ms: trade.tsMs };
+  it("deduplicates the live trade and proves the exact indexed row only while revocations are known", () => {
+    const windows = new Map([["47", verifyOutcomes(file, anchor)]]);
+    const merge = (row: IndexedTrade, revocationsChecked: boolean) =>
+      mergeTrades([gateway], [row], fromWireTrade, { revocationsChecked, verifiedWindows: windows }).rows;
+    expect(merge(trade, true)).toMatchObject([{ id: trade.id, source: "indexer", proven: true }]);
+    expect(merge(trade, false)).toMatchObject([{ id: trade.id, proven: false }]);
+    expect(merge({ ...trade, revoked: true }, true)).toMatchObject([{ id: trade.id, proven: false, trade: { revoked: true } }]);
+    expect(merge({ ...trade, snapshotId: "48" }, true)).toMatchObject([{ proven: false }]);
+  });
+
+  it("requires every indexed field to match the signed fill and its chain location", () => {
+    const window = verifyOutcomes(file, anchor);
+    expect(window.matchesTrade(trade)).toBe(true);
+    for (const [field, value] of Object.entries(trade)) {
+      if (field === "revoked") continue; // Checked at merge time.
+      const different = typeof value === "number" ? value + 1 : String(value) + "1";
+      expect(window.matchesTrade({ ...trade, [field]: different }), field).toBe(false);
+    }
+  });
+});
+
+it("counts fills within the same entry, including a second maker and an odd tree level", () => {
+  const first = bytesOf(3);
+  const second = first.slice();
+  // The maker order id follows the 17-byte header, 18-byte market and four u128s.
+  second.set(u64(19), 99);
+  const records = [bytesOf(2), first, second];
+  const [a, b, c] = records.map(record => hexToU8a(blake2AsHex(record)));
+  const pair = (left: Uint8Array, right: Uint8Array) => hexToU8a(blake2AsHex(concat(left, right)));
+  const root = u8aToHex(pair(pair(a, b), pair(c, c)));
+  const window = verifyOutcomes(concat(compact(records.length), ...records), { ...anchor, outcomesRoot: root });
+  expect(window.matchesTrade(trade)).toBe(true);
+  expect(window.matchesTrade({ ...trade, id: "21:19:21", makerOrder: "19", fill: 1 })).toBe(true);
+  expect(window.matchesTrade({ ...trade, id: "21:19:21", makerOrder: "19", fill: 0 })).toBe(false);
+});

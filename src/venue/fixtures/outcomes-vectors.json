@@ -1,0 +1,323 @@
+{
+  "description": "Order outcome vectors for an indexer, pallet spec section 18.14 ruling 79. `records` is one snapshot's window in log order with every kind of record: each `record` as `venue-verifier outcomes` prints it, `scale` its SCALE bytes (OutcomeRecord, docs/engine/formats.md section 10) and `leaf_hash` their blake2_256. `outcomes_scale` is SCALE(Vec<OutcomeRecord>), exactly as an archive publishes snapshots/<snapshot_id>/outcomes.scale, and `outcomes_root` is the section 3 tree over the leaf hashes in order, which the chain holds as Snapshots(snapshot_id).summary.outcomes_root. Accounts are SS58 with prefix 42, amounts decimal strings, hashes and bytes 0x hex.",
+  "outcomes_root": "0x1f014a308f55068ea2ef5d4b8bbd96d08ca8a7067de398f39a7e42e2ae2ba79d",
+  "outcomes_scale": "0x60140000000000000020b6e5cf8b01000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d0001010000000000000000000000000000000100000001fa0000000000000000000000000000000a00000000000000000000000000000000140000000000000020b6e5cf8b0100000114000000000000000a000000000000000000000000000000150000000000000008bae5cf8b01000000bcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b4030001010000000000000000000000000000000000010001fa0000000000000000000000000000000400000000000000000000000000000000150000000000000008bae5cf8b01000003000101000000000000000000000000000000fa0000000000000000000000000000000400000000000000000000000000000090010000000000000000000000000000e803000000000000000000000000000014000000000000001500000000000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23dbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403010100000000000000000000000000000001000000000000000000000000000000150000000000000008bae5cf8b010000021500000000000000001600000000000000f0bde5cf8b01000000f2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a00010100000000000000000000000000000000010008000000000000000000000000000000001600000000000000f0bde5cf8b010000021400000000000000001600000000000000f0bde5cf8b01000003000101000000000000000000000000000000fa0000000000000000000000000000000600000000000000000000000000000058020000000000000000000000000000dc05000000000000000000000000000014000000000000001600000000000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23df2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a0101000000000000000000000000000000010000000000000000000000000000001600000000000000f0bde5cf8b010000021600000000000000021700000000000000d8c1e5cf8b01000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d00010100000000000000000000000000000001000000012c0100000000000000000000000000000400000000000000000000000000000001ccc3e5cf8b0100001700000000000000d8c1e5cf8b010000011700000000000000040000000000000000000000000000001800000000000000a8c9e5cf8b01000002170000000000000004190000000000000090cde5cf8b01000000bcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b4030001010000000000000000000000000000000100000001040100000000000000000000000000000400000000000000000000000000000000190000000000000090cde5cf8b010000011900000000000000040000000000000000000000000000001a0000000000000078d1e5cf8b01000000bcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b40300010100000000000000000000000000000000000000010401000000000000000000000000000004000000000000000000000000000000001a0000000000000078d1e5cf8b010000021900000000000000031a0000000000000078d1e5cf8b010000011a00000000000000040000000000000000000000000000001b0000000000000060d5e5cf8b010000021a00000000000000011c0000000000000048d9e5cf8b01000004f2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a000d1d0000000000000030dde5cf8b01000004f2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a01121e0000000000000018e1e5cf8b01000004f2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a02031f0000000000000000e5e5cf8b01000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d00010100000000000000000000000000000001000000011801000000000000000000000000000004000000000000000000000000000000001f0000000000000000e5e5cf8b010000011f00000000000000040000000000000000000000000000002000000000000000e8e8e5cf8b010000021f0000000000000001",
+  "records": [
+    {
+      "leaf_hash": "0xae5183e00fc1eec3d5ef9a84507b726701587a68577b1d9a832d7257bc2d5dbc",
+      "record": {
+        "lots": "10",
+        "main": "5DtFTBWdHzopuTsJYydCKNU4CW78ATKXoJ3qBrgGZUYGUvcT",
+        "market": "native_local:1",
+        "order_type": "limit_gtc",
+        "outcome": "accepted",
+        "price": "250",
+        "seq": 20,
+        "side": "sell",
+        "ts_ms": 1700000020000
+      },
+      "scale": "0x140000000000000020b6e5cf8b01000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d0001010000000000000000000000000000000100000001fa0000000000000000000000000000000a00000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0xa2099ffaebc30ae2c02bd2d949873542b39fb6382f10b6b0462696576ec20ed3",
+      "record": {
+        "order_id": 20,
+        "outcome": "resting",
+        "remaining_lots": "10",
+        "seq": 20,
+        "ts_ms": 1700000020000
+      },
+      "scale": "0x140000000000000020b6e5cf8b0100000114000000000000000a000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0x15a6dfc4c01154b6ba0c8af8f9d3033fbcea641cc745c718e814b837432a3c95",
+      "record": {
+        "lots": "4",
+        "main": "5GL6Bk8gi9J82jXwgV7zzvwFUn5724PiwUWGarCToSZTHZD4",
+        "market": "native_local:1",
+        "order_type": "limit_ioc",
+        "outcome": "accepted",
+        "price": "250",
+        "seq": 21,
+        "side": "buy",
+        "ts_ms": 1700000021000
+      },
+      "scale": "0x150000000000000008bae5cf8b01000000bcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b4030001010000000000000000000000000000000000010001fa0000000000000000000000000000000400000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0x1f5fc0eedc88962399564e0096ec9c7d9b46b8943b53ee644b53b54b6f47285d",
+      "record": {
+        "base_amount": "400",
+        "lots": "4",
+        "maker": "5DtFTBWdHzopuTsJYydCKNU4CW78ATKXoJ3qBrgGZUYGUvcT",
+        "maker_fee": "1",
+        "maker_order_id": 20,
+        "maker_side": "sell",
+        "market": "native_local:1",
+        "outcome": "filled",
+        "price": "250",
+        "quote_amount": "1000",
+        "seq": 21,
+        "taker": "5GL6Bk8gi9J82jXwgV7zzvwFUn5724PiwUWGarCToSZTHZD4",
+        "taker_fee": "1",
+        "taker_order_id": 21,
+        "ts_ms": 1700000021000
+      },
+      "scale": "0x150000000000000008bae5cf8b01000003000101000000000000000000000000000000fa0000000000000000000000000000000400000000000000000000000000000090010000000000000000000000000000e803000000000000000000000000000014000000000000001500000000000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23dbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403010100000000000000000000000000000001000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0x776a4531b39ebddfb3c8cb2184c73ea06dcec96f64f1b8a946ace7ea56c5dca8",
+      "record": {
+        "order_id": 21,
+        "outcome": "closed",
+        "reason": "Filled",
+        "seq": 21,
+        "ts_ms": 1700000021000
+      },
+      "scale": "0x150000000000000008bae5cf8b01000002150000000000000000"
+    },
+    {
+      "leaf_hash": "0xce63320bfb4aba12774da4f9e9f9b77051989c9da50e562de6fef0e184d1c0e1",
+      "record": {
+        "lots": "8",
+        "main": "5HYBfLmqyQtHZKSfwGhnAjr8HH8Bh9Su1V1v6J3okWDZacJV",
+        "market": "native_local:1",
+        "order_type": "market",
+        "outcome": "accepted",
+        "seq": 22,
+        "side": "buy",
+        "ts_ms": 1700000022000
+      },
+      "scale": "0x1600000000000000f0bde5cf8b01000000f2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a0001010000000000000000000000000000000001000800000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0xccc99e16f2905f1a5c3aba0cbd273f55517a637214af09cd31b65dccbbad5f3e",
+      "record": {
+        "order_id": 20,
+        "outcome": "closed",
+        "reason": "Filled",
+        "seq": 22,
+        "ts_ms": 1700000022000
+      },
+      "scale": "0x1600000000000000f0bde5cf8b01000002140000000000000000"
+    },
+    {
+      "leaf_hash": "0x437782ac98c93395adca3b906d37a27afe070068b4fbd21c2207f8c71c2f665b",
+      "record": {
+        "base_amount": "600",
+        "lots": "6",
+        "maker": "5DtFTBWdHzopuTsJYydCKNU4CW78ATKXoJ3qBrgGZUYGUvcT",
+        "maker_fee": "1",
+        "maker_order_id": 20,
+        "maker_side": "sell",
+        "market": "native_local:1",
+        "outcome": "filled",
+        "price": "250",
+        "quote_amount": "1500",
+        "seq": 22,
+        "taker": "5HYBfLmqyQtHZKSfwGhnAjr8HH8Bh9Su1V1v6J3okWDZacJV",
+        "taker_fee": "1",
+        "taker_order_id": 22,
+        "ts_ms": 1700000022000
+      },
+      "scale": "0x1600000000000000f0bde5cf8b01000003000101000000000000000000000000000000fa0000000000000000000000000000000600000000000000000000000000000058020000000000000000000000000000dc05000000000000000000000000000014000000000000001600000000000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23df2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a010100000000000000000000000000000001000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0x52a65aeea818c37bec1914ec4a453eae0be998a7057c3abc060c0115c47b5300",
+      "record": {
+        "order_id": 22,
+        "outcome": "closed",
+        "reason": "Remainder",
+        "seq": 22,
+        "ts_ms": 1700000022000
+      },
+      "scale": "0x1600000000000000f0bde5cf8b01000002160000000000000002"
+    },
+    {
+      "leaf_hash": "0x2f4cb2ee7c1d81f23e62b6f2d862d9436c0e351e1d0f01c60e1e5eacb8309403",
+      "record": {
+        "expires_at_ms": 1700000023500,
+        "lots": "4",
+        "main": "5DtFTBWdHzopuTsJYydCKNU4CW78ATKXoJ3qBrgGZUYGUvcT",
+        "market": "native_local:1",
+        "order_type": "limit_gtc",
+        "outcome": "accepted",
+        "price": "300",
+        "seq": 23,
+        "side": "sell",
+        "ts_ms": 1700000023000
+      },
+      "scale": "0x1700000000000000d8c1e5cf8b01000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d00010100000000000000000000000000000001000000012c0100000000000000000000000000000400000000000000000000000000000001ccc3e5cf8b010000"
+    },
+    {
+      "leaf_hash": "0xc1b74424437d4119d8c4579a9353f680a4a4926e531a2328d2bd55671d3119cd",
+      "record": {
+        "order_id": 23,
+        "outcome": "resting",
+        "remaining_lots": "4",
+        "seq": 23,
+        "ts_ms": 1700000023000
+      },
+      "scale": "0x1700000000000000d8c1e5cf8b01000001170000000000000004000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0x113104c932f2c0e92e47c8cab1915126abe129363eee06dc38dff9ceef6e7eb3",
+      "record": {
+        "order_id": 23,
+        "outcome": "closed",
+        "reason": "Expired",
+        "seq": 24,
+        "ts_ms": 1700000025000
+      },
+      "scale": "0x1800000000000000a8c9e5cf8b01000002170000000000000004"
+    },
+    {
+      "leaf_hash": "0xcf84c149a47d7da6abef60df129949745f6b52c5a7373088ca3520a8faec9ad4",
+      "record": {
+        "lots": "4",
+        "main": "5GL6Bk8gi9J82jXwgV7zzvwFUn5724PiwUWGarCToSZTHZD4",
+        "market": "native_local:1",
+        "order_type": "limit_gtc",
+        "outcome": "accepted",
+        "price": "260",
+        "seq": 25,
+        "side": "sell",
+        "ts_ms": 1700000026000
+      },
+      "scale": "0x190000000000000090cde5cf8b01000000bcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b4030001010000000000000000000000000000000100000001040100000000000000000000000000000400000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0x8f0939843877c3414b0835a648d8fbf5b555d127db1b4dbf9b74849593690375",
+      "record": {
+        "order_id": 25,
+        "outcome": "resting",
+        "remaining_lots": "4",
+        "seq": 25,
+        "ts_ms": 1700000026000
+      },
+      "scale": "0x190000000000000090cde5cf8b01000001190000000000000004000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0xbd9bf7ec7f0046cb71945e5d35be88709be1aafa344800da8631e2a3cd8d7ede",
+      "record": {
+        "lots": "4",
+        "main": "5GL6Bk8gi9J82jXwgV7zzvwFUn5724PiwUWGarCToSZTHZD4",
+        "market": "native_local:1",
+        "order_type": "limit_gtc",
+        "outcome": "accepted",
+        "price": "260",
+        "seq": 26,
+        "side": "buy",
+        "ts_ms": 1700000027000
+      },
+      "scale": "0x1a0000000000000078d1e5cf8b01000000bcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b4030001010000000000000000000000000000000000000001040100000000000000000000000000000400000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0xacc1c075ba2f5a1ebc874c7dd5bdd941a11c6c036eed0045c64a18022d76a3a5",
+      "record": {
+        "order_id": 25,
+        "outcome": "closed",
+        "reason": "SelfTrade",
+        "seq": 26,
+        "ts_ms": 1700000027000
+      },
+      "scale": "0x1a0000000000000078d1e5cf8b01000002190000000000000003"
+    },
+    {
+      "leaf_hash": "0x6e4e0a6b8d2125dbc00d3e853ffde2944e6bcdeba68605c6354acb615b3a3702",
+      "record": {
+        "order_id": 26,
+        "outcome": "resting",
+        "remaining_lots": "4",
+        "seq": 26,
+        "ts_ms": 1700000027000
+      },
+      "scale": "0x1a0000000000000078d1e5cf8b010000011a0000000000000004000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0x17ba3db406f5ce91c7eb625eee096c92f01cb206e9ff00eb17ab97bc957d3d37",
+      "record": {
+        "order_id": 26,
+        "outcome": "closed",
+        "reason": "Cancelled",
+        "seq": 27,
+        "ts_ms": 1700000028000
+      },
+      "scale": "0x1b0000000000000060d5e5cf8b010000021a0000000000000001"
+    },
+    {
+      "leaf_hash": "0xfc10874a5be25d12291a4ddb6724557c1975d5350f664a8c4de1e38c53a09cc8",
+      "record": {
+        "main": "5HYBfLmqyQtHZKSfwGhnAjr8HH8Bh9Su1V1v6J3okWDZacJV",
+        "outcome": "refused",
+        "reason": "QtyNotOnLot",
+        "request": "order",
+        "seq": 28,
+        "ts_ms": 1700000029000
+      },
+      "scale": "0x1c0000000000000048d9e5cf8b01000004f2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a000d"
+    },
+    {
+      "leaf_hash": "0x1b38532cdd0407116d64189c3c9d7dadd324db402c50c1f994b22f1025dd0489",
+      "record": {
+        "main": "5HYBfLmqyQtHZKSfwGhnAjr8HH8Bh9Su1V1v6J3okWDZacJV",
+        "outcome": "refused",
+        "reason": "OrderNotFound",
+        "request": "cancel",
+        "seq": 29,
+        "ts_ms": 1700000030000
+      },
+      "scale": "0x1d0000000000000030dde5cf8b01000004f2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a0112"
+    },
+    {
+      "leaf_hash": "0xfcf4927ee2a801f5ab13c5c16e86493ce3c80fa4514591ccb20772006beb3d32",
+      "record": {
+        "main": "5HYBfLmqyQtHZKSfwGhnAjr8HH8Bh9Su1V1v6J3okWDZacJV",
+        "outcome": "refused",
+        "reason": "BadSignature",
+        "request": "bulk_cancel",
+        "seq": 30,
+        "ts_ms": 1700000031000
+      },
+      "scale": "0x1e0000000000000018e1e5cf8b01000004f2226465281231b65837548291c6a9900aac8d529962e7adfa79b5f373b98d6a0203"
+    },
+    {
+      "leaf_hash": "0x4f4755fbaa998b1647084c828f7cc900111b8ffdd70a683079105406a6316954",
+      "record": {
+        "lots": "4",
+        "main": "5DtFTBWdHzopuTsJYydCKNU4CW78ATKXoJ3qBrgGZUYGUvcT",
+        "market": "native_local:1",
+        "order_type": "limit_gtc",
+        "outcome": "accepted",
+        "price": "280",
+        "seq": 31,
+        "side": "sell",
+        "ts_ms": 1700000032000
+      },
+      "scale": "0x1f0000000000000000e5e5cf8b01000000507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d0001010000000000000000000000000000000100000001180100000000000000000000000000000400000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0x6257a09a587d226b8056aa42ba6b6c10915fd95bf83cb50eee9a41521351d5d2",
+      "record": {
+        "order_id": 31,
+        "outcome": "resting",
+        "remaining_lots": "4",
+        "seq": 31,
+        "ts_ms": 1700000032000
+      },
+      "scale": "0x1f0000000000000000e5e5cf8b010000011f0000000000000004000000000000000000000000000000"
+    },
+    {
+      "leaf_hash": "0x9779cd8659391b52b2dfd97936614219d08358ff878f90e421b0dddbe9b2ef48",
+      "record": {
+        "order_id": 31,
+        "outcome": "closed",
+        "reason": "Cancelled",
+        "seq": 32,
+        "ts_ms": 1700000033000
+      },
+      "scale": "0x2000000000000000e8e8e5cf8b010000021f0000000000000001"
+    }
+  ],
+  "snapshot_id": 1
+}

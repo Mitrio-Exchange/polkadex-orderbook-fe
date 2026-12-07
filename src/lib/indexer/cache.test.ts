@@ -389,7 +389,7 @@ describe("a revoke that lands after the cursor passed the row (PR #38 review)", 
     expect(unread.rows[0].revoked).toBe(true);
     const merged = mergeTrades([], [{ ...T2, revoked: false }], fromWireTrade, { revocationsChecked: false });
     expect(merged.rows[0]).toMatchObject({ proven: false });
-    // The twin: checked and not revoked is proven.
-    expect(mergeTrades([], [{ ...T2, revoked: false }], fromWireTrade, { revocationsChecked: true }).rows[0]).toMatchObject({ proven: true });
+    // A refreshed revocation list alone cannot prove the file or its fill.
+    expect(mergeTrades([], [{ ...T2, revoked: false }], fromWireTrade, { revocationsChecked: true }).rows[0]).toMatchObject({ proven: false });
   });
 });
