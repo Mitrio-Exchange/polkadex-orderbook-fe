@@ -2,12 +2,14 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { mainnet, sepolia } from "viem/chains";
 import { CHAIN } from "@/config/brand";
 import { BRIDGE_CHAINS } from "@/config/bridge";
 import { Bridge } from "./Bridge";
 
 const wallet = vi.hoisted(() => ({
   live: true,
+  chainId: 0,
   main: "trader",
   evm: "0x1234567890123456789012345678901234567890",
   client: {} as object | undefined,
@@ -34,7 +36,7 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({
   useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }),
 }));
 vi.mock("wagmi", () => ({
-  useAccount: () => ({ address: wallet.evm || undefined, isConnected: true }),
+  useAccount: () => ({ address: wallet.evm || undefined, isConnected: true, chainId: wallet.chainId }),
   useWalletClient: () => ({ data: wallet.client }),
 }));
 vi.mock("@web3modal/wagmi/react", () => ({ useWeb3Modal: () => ({ open: wallet.open }) }));
@@ -56,6 +58,7 @@ const send = () => fireEvent.click(screen.getByRole("button", { name: /^(Bridge|
 beforeEach(() => {
   vi.resetAllMocks();
   wallet.live = true;
+  wallet.chainId = sepolia.id;
   wallet.main = "trader";
   wallet.evm = "0x1234567890123456789012345678901234567890";
   wallet.client = {};
@@ -168,4 +171,24 @@ it("names the required wallet when opening the live route signed out", () => {
   wallet.main = "";
   render(<Bridge />);
   expect(screen.getByText(`Connect your ${CHAIN.name} wallet to send coins.`)).toBeVisible();
+});
+
+it("asks to switch networks before sending but accepts the same address for receiving", () => {
+  wallet.chainId = mainnet.id;
+  const page = render(<Bridge />);
+  enterAmount();
+  const switchNetwork = screen.getByRole("button", { name: `Switch to ${away}` });
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+  fireEvent.click(switchNetwork);
+  expect(wallet.open).toHaveBeenCalledWith({ view: "Networks" });
+  expect(wallet.inbound).not.toHaveBeenCalled();
+
+  swap();
+  expect(screen.getByText("Linked wallet")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeEnabled();
+  swap();
+  wallet.chainId = sepolia.id;
+  page.rerender(<Bridge />);
+  expect(screen.queryByRole("button", { name: `Switch to ${away}` })).toBeNull();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeEnabled();
 });
