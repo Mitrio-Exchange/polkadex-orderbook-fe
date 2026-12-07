@@ -21,6 +21,7 @@ export function AdvancedOrderReview({ review, stale, busy, blocked, readiness, o
       <h2 className="text-lg font-semibold">{O.reviewTitle}</h2>
       <p>{buy ? S.buyButton(base.ticker) : S.sellButton(base.ticker)}</p>
       <dl className="grid grid-cols-[1fr_auto] gap-2 text-sm">
+        <dt>{O.type}</dt><dd>{limit ? O.limit : O.market}</dd>
         <dt>{P.quantity}</dt><dd>{figure(order.amount, base.ticker)}</dd>
         {limit && <><dt>{P.price}</dt><dd>{figure(order.price, quote.ticker)}</dd></>}
         <dt>{limit ? O.limitValue : O.estimatedValue}</dt><dd>{figure(total, quote.ticker)}</dd>

@@ -31,7 +31,7 @@ export function useBookLevels(marketId: string | undefined) {
   const readCurrent = () => {
     const state = client.getQueryState<typeof data>(key);
     const age = Date.now() - (state?.dataUpdatedAt ?? 0);
-    return state?.status === "success" && age >= 0 && age < 60_000 ? state.data ?? null : null;
+    return state?.status === "success" && !state.isInvalidated && age >= 0 && age < 60_000 ? state.data ?? null : null;
   };
   return { ...data, readCurrent };
 }
