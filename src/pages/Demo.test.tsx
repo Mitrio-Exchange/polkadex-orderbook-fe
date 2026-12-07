@@ -23,7 +23,7 @@ it("reviews the source and destination and keeps an abandoned review from moving
   await click("Back");
   expect(sessionStorage.getItem(key)).toBeNull();
   await click("Review");
-  await click("Confirm in demo wallet");
+  await click("Use demo wallet");
   expect(screen.getByRole("status")).toHaveTextContent("20 USDT");
   expect(within(screen.getByRole("row", { name: /^USDT/ })).getAllByRole("cell").map(cell => cell.textContent))
     .toEqual(["20", "0", "80", "100"]);
@@ -61,7 +61,7 @@ it("keeps a practice result usable and warns if the browser cannot save it", asy
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw Error("no space"); });
   open();
   await review("Add funds", "10");
-  await click("Confirm in demo wallet");
+  await click("Use demo wallet");
   expect(screen.getByText("This browser could not save the demo. Keep this page open.")).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent("10 USDT");
 });
@@ -69,7 +69,7 @@ it("keeps a practice result usable and warns if the browser cannot save it", asy
 it("shows partial fills, releases cancelled funds, and uses wallet prompts only for transfers", async () => {
   open();
   await review("Add funds", "40");
-  await click("Confirm in demo wallet");
+  await click("Use demo wallet");
   await click("Buy");
   await userEvent.click(screen.getByText("Practice settings"));
   await userEvent.selectOptions(screen.getByLabelText("Practice result"), "part");
@@ -84,9 +84,34 @@ it("shows partial fills, releases cancelled funds, and uses wallet prompts only 
   expect(within(screen.getByRole("row", { name: /^PDEX/ })).getAllByRole("cell").map(cell => cell.textContent))
     .toEqual(["2", "3", "20", "25"]);
   await click("Cancel waiting trade");
-  expect(screen.queryByRole("button", { name: "Confirm in demo wallet" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Use demo wallet" })).not.toBeInTheDocument();
   await review("Send to wallet", "1");
-  await click("Confirm in demo wallet");
+  await click("Use demo wallet");
   expect(within(screen.getByRole("row", { name: /^PDEX/ })).getAllByRole("cell").map(cell => cell.textContent))
     .toEqual(["4", "0", "21", "25"]);
+});
+
+it.each([
+  ["Add funds", "Your demo wallet said no. Check the amount and try again.", "Use demo wallet"],
+  ["Buy", "The practice trade was turned down. Check the amount and try again.", "Place practice trade"],
+])("can retry a simulated %s refusal without showing an old success", async (action, message, confirm) => {
+  const confirmPractice = () => userEvent.click(screen.getByRole("button", {
+    name: confirm === "Use demo wallet" ? /demo wallet$/ : confirm,
+  }));
+  open();
+  await review("Add funds", "30");
+  await userEvent.click(screen.getByRole("button", { name: /demo wallet$/ }));
+  await click(action);
+  await userEvent.click(screen.getByText("Practice settings"));
+  await userEvent.selectOptions(screen.getByLabelText("Practice result"), "refuse");
+  await review(action, "2");
+  const saved = sessionStorage.getItem(key);
+  await confirmPractice();
+  expect(screen.getByRole("alert")).toHaveTextContent(message);
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(sessionStorage.getItem(key)).toBe(saved);
+  await click("Review");
+  await confirmPractice();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(JSON.parse(sessionStorage.getItem(key)!)).toHaveLength(2);
 });

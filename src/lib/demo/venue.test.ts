@@ -77,3 +77,13 @@ describe("the practice venue", () => {
       expect(readDemo(text)).toBeNull();
     });
 });
+
+it("rejects unsupported action, coin and outcome combinations at the venue entry point", () => {
+  const state = funded();
+  for (const command of [
+    { ...add, outcome: "wait" }, { ...buy, coin: "PDEX" }, { ...add, outcome: "part" },
+    { action: "sell", coin: "USDT", amount: "1", outcome: "fill" },
+  ] as DemoCommand[]) {
+    expect(runDemo(state, command).ok).toBe(false);
+  }
+});
