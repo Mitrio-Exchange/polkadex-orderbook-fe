@@ -43,8 +43,10 @@ it("lists hosted service origins without granting every HTTPS or WebSocket origi
     "https://ethereum-sepolia-rpc.publicnode.com", "https://rpc.sepolia.org",
     "https://hyperbridge-paseo-rpc.blockops.network", "wss://relay.walletconnect.org",
   ]));
-  expect(connect).not.toEqual(expect.arrayContaining(["https:"]));
+  expect(connect).not.toContain("https:");
   expect(connect).not.toContain("wss:");
-  expect(directive("frame-src")).toContain("https://verify.walletconnect.com");
+  expect(directive("frame-src")).toEqual(expect.arrayContaining([
+    "https://verify.walletconnect.com", "https://secure.walletconnect.org",
+  ]));
   expect(directive("frame-src")).not.toContain("https:");
 });
