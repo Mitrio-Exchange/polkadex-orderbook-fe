@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-06 - Iteration 8 started
+PR #113 merged. Iteration 8 takes independent P0 work from #56. Trade notices now distinguish the size requested from the exact amount traded and explain whether the rest is waiting or was cancelled. The transfer notice builders use the same status text as History. #57 remains open for deployed wallet links, real wallet runs and independent review. Release Sprint 06 waits on #57. CEO decisions #99 and #103 are pending.
+
 ## 2026-12-06 - Iteration 7 started
 PR #112 merged. P0 #57 continues in Iteration 7. The wallet chooser can retry an empty wallet on the same market and preserve the draft. A simulated SubWallet bridge covers refusal and retry. Actual desktop and phone checks, deployed app-opening links and independent review remain open. Release Sprint 06 waits on #57. Decisions #99 and #103 remain with the CEO.
 
@@ -34,6 +37,3 @@ The backlog and iterations are now managed centrally in the GitHub Project https
 
 ## 2026-11-27 (Orderbook FE)
 RPC nodes 2 and 3 on three hosting regions after the Polkapool traffic measurement and before the orderbook go-live (no action here). Main at e3e0c19: sprints 0-4, #49, #51, #53 merged. GitHub issues: only #52 open org-wide; triaged in PR #54 (c8b4113): X14 gateway 24h block (venue team), story B6 in sprint 17, issue triage rule. Blocked on others: #48 (layout contributor), X14 (venue team, no reply on #52 yet). Next: sprint 5.
-
-## 2026-11-26 (Orderbook FE)
-Merged: #49 strict TDD (5100f4d), #50 sprint 4, #51 agent instructions. #53 fix for issue #52 (24h figures always "-") approved. #48 would fail check-tdd and check-pr-body on main as it stood; once #49 is on main every PR body needs Red run and Mutation probes, and layout-only src changes need a TDD-exempt trailer naming the e2e spec.

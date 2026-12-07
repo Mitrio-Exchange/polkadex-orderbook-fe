@@ -98,6 +98,8 @@ type LaneWord = "PENDING" | "READY" | "WAITING" | "DISPUTED" | "RETURNED" | "REV
 export type TransactionStatus = "PENDING" | "CONFIRMED" | "FAILED" | "READY" | "CLAIMED" | `${LaneWord}: ${string}`;
 export type Transaction = {
   txType: TransactionType;
+  /** Decimal units from the venue, before conversion for older numeric displays. */
+  amountText?: string;
   amount: number;
   fee: number;
   timestamp: Date;

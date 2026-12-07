@@ -154,7 +154,7 @@ export function useAddProxyAccount({
       console.log(error);
     },
     onSuccess: () => {
-      onSuccess?.("Trading account created");
+      onSuccess?.(T.done);
       onPushNotification(NOTIFICATIONS.newTradingAccount());
     },
   });

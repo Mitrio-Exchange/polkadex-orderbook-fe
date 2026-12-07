@@ -30,10 +30,15 @@ export const laneStatus = (amount: bigint, r: ClaimRecord): TransactionStatus =>
     : `WAITING: slow lane opens at block ${r.slowLaneOpensAt} (now ${r.now})`;
 };
 
+function transferAmount(units: string | bigint, asset: Asset): Pick<Transaction, "amountText" | "amount"> {
+  const amountText = unitsText(units, asset.decimal);
+  return { amountText, amount: Number(amountText) };
+}
+
 // An accepted leaf: claimable, waiting or done, as `laneStatus` says.
 export const toWithdrawal = (leaf: WithdrawalLeafView, asset: Asset, record: ClaimRecord): Transaction => ({
   txType: "WITHDRAW",
-  amount: Number(unitsText(leaf.amount, asset.decimal)),
+  ...transferAmount(leaf.amount, asset),
   fee: UNKNOWN,
   timestamp: UNKNOWN_TIME,
   status: laneStatus(BigInt(leaf.amount), record),
@@ -47,7 +52,7 @@ export const toWithdrawal = (leaf: WithdrawalLeafView, asset: Asset, record: Cla
 // A request the core holds until a snapshot with it is accepted (api.md §7 item 2).
 export const toPendingWithdrawal = (amount: string, asset: Asset): Transaction => ({
   txType: "WITHDRAW",
-  amount: Number(unitsText(amount, asset.decimal)),
+  ...transferAmount(amount, asset),
   fee: UNKNOWN,
   timestamp: UNKNOWN_TIME,
   status: "PENDING: waiting for the next snapshot",
@@ -59,7 +64,7 @@ export const toPendingWithdrawal = (amount: string, asset: Asset): Transaction =
 // api.md §11: the venue credits a deposit once its ingress entry is applied.
 export const toDeposit = (d: LoggedDeposit, asset: Asset, appliedIngress: bigint): Transaction => ({
   txType: "DEPOSIT",
-  amount: Number(unitsText(d.amount, asset.decimal)),
+  ...transferAmount(d.amount, asset),
   fee: UNKNOWN,
   timestamp: UNKNOWN_TIME,
   status: d.ingressNonce <= appliedIngress ? "CONFIRMED" : "PENDING: the venue has not applied it yet",

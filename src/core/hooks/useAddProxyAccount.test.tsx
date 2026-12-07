@@ -13,7 +13,7 @@ import { encodeRegistration, type ScopeInput } from "@/venue/codec";
 
 const h = vi.hoisted(() => ({
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`, hash: `0x${"55".repeat(32)}`,
-  service: {} as any, selected: vi.fn(), notification: vi.fn(), added: vi.fn(), queued: vi.fn(),
+  service: {} as any, selected: vi.fn(), notification: vi.fn(), success: vi.fn(), added: vi.fn(), queued: vi.fn(),
 }));
 vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => h.service }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: h.hash, venueId: 1, pallet: "settlement" } } }));
@@ -33,7 +33,7 @@ const markets = [{ id: "native-local:7", name: "PDEX/USDT", baseAsset: { decimal
 const facts = { block: 1000, dailyWindow: 7200, blockTimeMs: 12000, registered: true, sponsorEligible: false, deposit: "5" };
 const store = () => pendingDeviceStore(h.hash, 1, h.main);
 function Harness({ resume }: { resume?: PendingDevice | null }) {
-  const hook = useAddProxyAccount({ onRefetchGoogleDriveAccounts: vi.fn() as never, onAddAccountFromJson: vi.fn() });
+  const hook = useAddProxyAccount({ onSuccess: h.success, onRefetchGoogleDriveAccounts: vi.fn() as never, onAddAccountFromJson: vi.fn() });
   return <DeviceSetup markets={markets as never} facts={facts} sponsorEnabled={false} quote="local:7"
     native={{ symbol: "PDEX", decimals: 12 }} onBack={vi.fn()} resume={resume?.approval}
     onEstimate={async () => "1000"} onConfirm={approval => hook.mutateAsync({ mnemonic: "test", name: "device",
@@ -118,6 +118,8 @@ describe("direct setup failure recovery", () => {
     await userEvent.click(screen.getByRole("button", { name: S.confirm }));
     await waitFor(() => expect(h.selected).toHaveBeenCalledTimes(1));
     expect(f.send).toHaveBeenCalledTimes(2); expect(store().read()).toBeNull();
+    await waitFor(() => expect(h.success).toHaveBeenCalledWith(T.done));
+    expect(h.notification).toHaveBeenCalledWith(expect.objectContaining({ message: T.done }));
     // Each signed setup extrinsic went to the chain once, from here; none was queued to be sent again.
     expect(h.queued).not.toHaveBeenCalled();
   });
