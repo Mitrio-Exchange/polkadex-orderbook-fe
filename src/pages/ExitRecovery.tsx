@@ -1,0 +1,160 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { exitNetwork } from "@/config/exit";
+import { EXIT_RECOVERY as T } from "@/copy/exitRecovery";
+import { EXIT_STATUS } from "@/copy/exitStatus";
+import { prepareExit, quoteExit, readExitGate, submitExit, type ExitPlan, type ExitQuote } from "@/core/utils/orderbookService/venue/exitRecovery";
+import type { ExitResult } from "@/core/utils/orderbookService/venue/exitReceipt";
+import { exitWallets } from "@/core/utils/orderbookService/venue/exitSigner";
+import { exitUnavailable, type ExitStatus } from "@/core/utils/orderbookService/venue/exitStatus";
+import { Button, Card } from "@/ui";
+
+export function ExitRecovery() {
+  const [gate, setGate] = useState<ExitStatus>();
+  const [account, setAccount] = useState("");
+  const [file, setFile] = useState<File>();
+  const [plans, setPlans] = useState<ExitPlan[]>();
+  const [quote, setQuote] = useState<ExitQuote>();
+  const [wallets, setWallets] = useState<string[]>([]);
+  const [wallet, setWallet] = useState("");
+  const [result, setResult] = useState<ExitResult>();
+  const [issue, setIssue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const active = useRef<AbortController>();
+
+  function clear() {
+    active.current?.abort();
+    active.current = undefined;
+    setBusy(false);
+    setPlans(undefined);
+    setQuote(undefined);
+    setWallet("");
+    setResult(undefined);
+    setIssue("");
+  }
+
+  async function run<V>(work: (signal: AbortSignal) => Promise<V>, done: (value: V) => void, failed: () => void) {
+    if (active.current) return;
+    const task = new AbortController();
+    active.current = task;
+    setBusy(true);
+    setIssue("");
+    try {
+      const value = await work(task.signal);
+      if (!task.signal.aborted) done(value);
+    } catch {
+      if (!task.signal.aborted) failed();
+    } finally {
+      if (active.current === task) {
+        active.current = undefined;
+        setBusy(false);
+      }
+    }
+  }
+
+  function refresh() {
+    clear();
+    setGate(undefined);
+    void run(signal => readExitGate(exitNetwork, signal), setGate, () => setGate(exitUnavailable(null)));
+  }
+  useEffect(() => {
+    refresh();
+    return () => active.current?.abort();
+  }, []);
+
+  function findCoins() {
+    setPlans(undefined);
+    void run(signal => prepareExit(exitNetwork, account, file && (async () => new Uint8Array(await file.arrayBuffer())), signal),
+      setPlans, () => setIssue(T.invalid));
+  }
+
+  function review(plan: ExitPlan) {
+    void run(signal => quoteExit(exitNetwork, plan, signal), checked => {
+      setQuote(checked);
+      setWallets(exitWallets());
+      setWallet("");
+    }, () => { setPlans(undefined); setIssue(T.noQuote); });
+  }
+
+  function sign() {
+    if (!quote || !wallet) return;
+    void run(signal => submitExit(exitNetwork, quote, wallet, signal), receipt => {
+      setResult(receipt);
+      setQuote(undefined);
+      setPlans(undefined);
+    }, () => {
+      setQuote(undefined);
+      setPlans(undefined);
+      setIssue(T.changed);
+    });
+  }
+  const field = "block w-full mt-1 rounded-lg border border-border bg-bg p-3 text-text";
+  return <main className="min-h-dvh bg-bg text-text px-4 py-10">
+    <div className="mx-auto max-w-xl space-y-6">
+      <header className="space-y-2">
+        <h1 className="text-2xl font-bold">{T.title}</h1>
+        <p className="text-muted">{T.intro}</p>
+      </header>
+      <Card className="space-y-4 p-5">
+        {!gate && <p role="status">{T.checking}</p>}
+        {gate && gate.state !== "open" && <>
+          <p role="status">{gate.reason}</p>
+          {gate.state === "closed" && gate.opensAt != null && <p>{T.wait(String(gate.opensAt))}</p>}
+          <Button onClick={refresh}>{T.again}</Button>
+        </>}
+        {gate?.state === "open" && !quote && !result && <>
+          <p>{EXIT_STATUS.open}</p>
+          <form className="space-y-4" onSubmit={e => {e.preventDefault(); findCoins();}}>
+            <label className="block">{T.address}
+              <input className={field} value={account} spellCheck={false} autoComplete="off"
+                onChange={e => {clear(); setAccount(e.target.value);}} />
+            </label>
+            <label className="block">{T.ledger}
+              <input type="file" className={field} aria-describedby="ledger-hint"
+                onChange={e => {clear(); setFile(e.target.files?.[0]);}} />
+            </label>
+            <p id="ledger-hint" className="text-sm text-muted">{T.fileHint}</p>
+            <Button type="submit" disabled={!account.trim() || busy}>{T.find}</Button>
+          </form>
+          {busy && <p role="status">{T.checking}</p>}
+          {plans && (plans.length === 0 ? <p role="status">{T.empty}</p> : <section className="space-y-3">
+            <h2 className="font-semibold">{T.checked}</h2>
+            {plans.map(plan => <Button className="mr-2" key={plan.args.asset} variant="secondary" disabled={busy}
+              onClick={() => review(plan)}>{T.review(plan.args.asset)}</Button>)}
+          </section>)}
+        </>}
+        {quote && <>
+          <h2 className="text-lg font-semibold">{T.reviewTitle}</h2>
+          <dl className="space-y-1 break-words">
+            <dt className="text-muted">{T.recipient}</dt><dd>{quote.plan.args.account}</dd>
+            <dt className="text-muted">{T.coin}</dt><dd>{quote.plan.args.asset}</dd>
+            <dt className="text-muted">{T.amount}</dt><dd>{quote.plan.units}</dd>
+            <dt className="text-muted">{T.fee}</dt><dd>{quote.fee}</dd>
+          </dl>
+          <label className="block">{T.wallet}
+            <select className={field} value={wallet} disabled={busy} onChange={e => setWallet(e.target.value)}>
+              <option value="">{T.choose}</option>
+              {wallets.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          {!wallets.length && <><p>{T.noWallet}</p><Button variant="secondary" onClick={() => setWallets(exitWallets())}>{T.refreshWallets}</Button></>}
+          <div className="flex flex-wrap gap-3">
+            <Button disabled={busy || !wallet} onClick={sign}>{T.sign}</Button>
+            <Button disabled={busy} variant="secondary" onClick={() => setQuote(undefined)}>{T.back}</Button>
+          </div>
+          {busy && <p role="status">{T.pending}</p>}
+        </>}
+        {issue && <p role="alert">{issue}</p>}
+        {result && <>
+          <p role="status">{result.state === "paid" ? T.paid(result.units) : result.state === "unknown" ? T.unknown : T.failed}</p>
+          <dl className="break-all">
+            <dt className="text-muted">{T.request}</dt><dd>{result.hash}</dd>
+            {result.state === "paid" && <><dt className="text-muted">{T.block}</dt><dd>{result.block}</dd></>}
+          </dl>
+          <Button variant="secondary" onClick={refresh}>{T.again}</Button>
+        </>}
+      </Card>
+      <Link to="/" className="text-sm text-accent-2 underline">{T.home}</Link>
+    </div>
+  </main>;
+}

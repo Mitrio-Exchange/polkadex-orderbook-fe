@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect,it,vi } from "vitest";
 import { observeExit } from "./exitReceipt";
 import v from "@/venue/fixtures/exit-proof-vectors.json";

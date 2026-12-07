@@ -1,14 +1,18 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, HashRouter, Route, Routes } from "react-router-dom";
 import { isIpfsMode, isSharedGatewayPath } from "@/config/hosting";
-import { DEMO_PATH } from "@/lib/routes/appPaths";
+import { EXIT_RECOVERY } from "@/copy/exitRecovery";
+import { DEMO_PATH, EXIT_PATH } from "@/lib/routes/appPaths";
 import { Demo } from "@/pages/Demo";
 import { HOSTING as T } from "@/copy/hosting";
+
+const ExitRecovery = lazy(() => import("@/pages/ExitRecovery").then(m => ({ default: m.ExitRecovery })));
 
 export function AppRouter({ children, mode = import.meta.env.MODE }: { children: ReactNode; mode?: string }) {
   const Router = isIpfsMode(mode) ? HashRouter : BrowserRouter;
   return <Router><Routes>
     <Route path={DEMO_PATH} element={<Demo />} />
+    <Route path={EXIT_PATH} element={<Suspense fallback={<p role="status">{EXIT_RECOVERY.checking}</p>}><ExitRecovery /></Suspense>} />
     <Route path="*" element={children} />
   </Routes></Router>;
 }

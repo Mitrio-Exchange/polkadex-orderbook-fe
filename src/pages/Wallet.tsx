@@ -1,3 +1,5 @@
+import { EXIT_PATH } from "@/lib/routes/appPaths";
+import { EXIT_RECOVERY } from "@/copy/exitRecovery";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFunds } from "@orderbook/core/hooks";
@@ -64,6 +66,7 @@ export function Wallet() {
           </Link>
         }
       />
+      <Link to={EXIT_PATH} className="self-start text-sm text-accent-2 underline">{EXIT_RECOVERY.title}</Link>
       <ConnectGate label={T.connect}>
         <WalletOverview />
       </ConnectGate>

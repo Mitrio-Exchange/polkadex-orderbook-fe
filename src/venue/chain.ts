@@ -109,22 +109,36 @@ const text = (value: unknown): string =>
   typeof value === "string" ? (isHex(value) ? hexToString(value) : value) : "";
 
 // The chain's state at its finalised head, and a timed read of the pallet's storage there.
-const finalised = async (api: ApiPromise, pallet: string) => {
+const finalised = async (api: ApiPromise, pallet: string, anchor?: string) => {
   await timed(api.isReady, "at all");
-  const head = await timed(api.rpc.chain.getFinalizedHead(), "for its finalised head");
+  const head = anchor ?? await timed(api.rpc.chain.getFinalizedHead(), "for its finalised head");
   const at = await timed(api.at(head), "for its finalised state");
   const read = (name: string, ...keys: unknown[]) => timed(item(at.query, pallet, name)(...keys), `for ${name}`);
   return { at, read };
+};
+
+// The public proof format uses JS numbers for identifiers. Refuse values it cannot preserve exactly.
+const exitInteger = (value: unknown): number => {
+  const n = big(value);
+  if (n === null || n < 0n || n > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new VenueError({ kind: "malformed", message: "Invalid exit record integer" });
+  return Number(n);
+};
+
+const governanceBase = (kind: unknown): boolean => {
+  if (String(kind).toLowerCase() === "operator") return false;
+  if (String(kind).toLowerCase() === "governance") return true;
+  throw new VenueError({ kind: "malformed", message: "Unknown exit base kind" });
 };
 
 // Ruling 76: the exit base and the account's deposits, read at the finalised head as `venue-verifier
 // exit-proof` reads them: HighestLive, its Snapshots record, VenueEndpoints, and DepositLog of every
 // asset in the Allowlist.
 export const exitChain =
-  (api: ApiPromise, pallet: string): ExitChain =>
+  (api: ApiPromise, pallet: string, anchor?: string): ExitChain =>
   async (account) => {
-    const { at, read } = await finalised(api, pallet);
-    const highest = Number((await read("highestLive")).toString());
+    const { at, read } = await finalised(api, pallet, anchor);
+    const highest = exitInteger((await read("highestLive")).toString());
     const [snapshot, endpoints, listed] = await Promise.all([
       read("snapshots", highest),
       read("venueEndpoints"),
@@ -134,7 +148,7 @@ export const exitChain =
       listed.map(async ([key]) => {
         const asset = assetText(key.args[0]);
         const rows = (await read("depositLog", [account, assetArg(asset)])) as unknown as [Codec, Codec][];
-        return { asset, entries: rows.map(([nonce, amount]): [number, string] => [Number(nonce.toString()), amount.toString()]) };
+        return { asset, entries: rows.map(([nonce, amount]): [number, string] => [exitInteger(nonce.toString()), amount.toString()]) };
       })
     );
     const record = snapshot.toJSON() as { kind?: unknown; summary?: Record<string, unknown> } | null;
@@ -142,11 +156,11 @@ export const exitChain =
     const archiveUrl = text((endpoints.toJSON() as { archiveUrl?: unknown } | null)?.archiveUrl);
     if (!record || !summary) return { record: null, archiveUrl, logs };
     const base = {
-      snapshot_id: Number(big(summary.snapshotId)),
+      snapshot_id: exitInteger(summary.snapshotId),
       balance_root: String(summary.balanceRoot),
-      last_ingress_nonce: Number(big(summary.lastIngressNonce)),
+      last_ingress_nonce: exitInteger(summary.lastIngressNonce),
     };
-    const governance = String(record.kind).toLowerCase() === "governance";
+    const governance = governanceBase(record.kind);
     return { record: { governance, summary: base }, archiveUrl, logs };
   };
 
@@ -154,9 +168,9 @@ export const exitChain =
 // exit_base reads it: Halted, HaltedSince, the ExitDelay constant, HighestLive's record and
 // OpenDisputes, with the block's number. exitGate turns it into the block the exit opens at and why
 // it is refused until then.
-export const exitRecord = (api: ApiPromise, pallet: string) => async (): Promise<ExitRecord> => {
-  const { at, read } = await finalised(api, pallet);
-  const highest = Number((await read("highestLive")).toString());
+export const exitRecord = (api: ApiPromise, pallet: string, anchor?: string) => async (): Promise<ExitRecord> => {
+  const { at, read } = await finalised(api, pallet, anchor);
+  const highest = exitInteger((await read("highestLive")).toString());
   const [halted, since, snapshot, disputes, number] = await Promise.all([
     read("halted"),
     read("haltedSince"),
@@ -174,11 +188,11 @@ export const exitRecord = (api: ApiPromise, pallet: string) => async (): Promise
     exitDelay: constant(at, pallet, "exitDelay"),
     base: record && {
       snapshotId: highest,
-      governance: String(record.kind).toLowerCase() === "governance",
+      governance: governanceBase(record.kind),
       status: statusOf(record),
       slowLaneOpensAt: big(record.slowLaneOpensAt) ?? missing(),
     },
-    openDisputes: Number(disputes.toString()),
+    openDisputes: exitInteger(disputes.toString()),
     now: BigInt(number.toString()),
   };
 };

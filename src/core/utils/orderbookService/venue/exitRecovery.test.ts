@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
 import { hexToU8a } from "@polkadot/util";
 import { prepareExit, quoteExit, submitExit, readExitGate } from "./exitRecovery";
@@ -12,7 +13,7 @@ const cfg = { rpcUrl: "wss://node.example", genesisHash: hash, venueId: 4, palle
 const bytes = hexToU8a(vector.ledger_scale);
 const source = () => Promise.resolve(bytes);
 const fixture = vi.hoisted(() => ({ connect: vi.fn(), signer: vi.fn() }));
-vi.mock("./recoveryNodeConnection", () => ({ connectRecoveryNode: fixture.connect }));
+vi.mock("./recoveryNodeConnection", () => ({ connectRecoveryNode: fixture.connect, RECOVERY_NODE_TIMEOUT: 15_000 }));
 vi.mock("./exitSigner", () => ({ exitSigner: fixture.signer }));
 const json = (x: unknown) => ({toJSON: () => x, toString: () => String(x)});
 let paid: unknown, root: string, disputes: number, fee: string;
