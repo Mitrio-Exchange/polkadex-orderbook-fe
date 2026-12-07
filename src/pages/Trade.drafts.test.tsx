@@ -22,11 +22,11 @@ vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () 
 }) }));
 
 const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, deferUnlock: false,
-  simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
+  balanceState: "ready", freeQuote: "120", simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => ({ mainAddress: state.main, tradeAddress: state.key, pair: () => undefined }) }));
 const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
   quoteAsset: { id: "local:7", ticker: "USDT", decimal: 6 }, price_tick_size: 0.0001, qty_step_size: 0.1,
-  minVolume: 5, minNotionalText: "5", takerFeeBps: 20, last: "0.8",
+  minVolume: 5, minNotionalText: "5", makerFeeBps: 10, takerFeeBps: 20, last: "0.8",
   orderTerms: { lot: "100000000000", tick: "10", minNotional: "5000000" } };
 const other = { ...market, id: "native-local:8", name: "PDEX/UNIT", quoteAsset: { id: "local:8", ticker: "UNIT", decimal: 6 } };
 // These draft fixtures have no captured result target; balance behavior is
@@ -40,8 +40,8 @@ vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: (
 }) }));
 vi.mock("@orderbook/core/hooks", () => ({
   useMarkets: () => ({ list: state.loading ? [] : [market, other], loading: state.loading }),
-  useFunds: () => ({ balances: [{ asset: market.quoteAsset, free: 120, freeText: "120" }, { asset: market.baseAsset, free: 50, freeText: "50" }],
-    tradingBalanceState: "ready", refreshTradingBalance: vi.fn() }),
+  useFunds: () => ({ balances: [{ asset: market.quoteAsset, free: 120, freeText: state.freeQuote }, { asset: market.baseAsset, free: 50, freeText: "50" }],
+    tradingBalanceState: state.balanceState, refreshTradingBalance: vi.fn() }),
   useBookLevels: () => ({ asks: [["0.8", "1000"]], bids: [["0.79", "1000"]] }),
   useOrderbook: () => ({ asks: [[0.8, 1000]], bids: [[0.79, 1000]] }),
   useRecentTrades: () => ({ list: [] }), useOpenOrders: () => ({ openOrders: [], isLoading: false, isError: false }),
@@ -91,7 +91,7 @@ const startPrice = async () => {
   return within(screen.getByRole("dialog", { name: P.title }));
 };
 beforeEach(() => {
-  vi.resetAllMocks(); state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
+  vi.resetAllMocks(); state.balanceState = "ready"; state.freeQuote = "120"; state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
   state.simple.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all" });
 });
 
@@ -470,5 +470,51 @@ describe("taking a Simple draft into a wallet browser", () => {
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(screen.queryByText("Move a draft to your wallet browser")).toBeNull();
     expect(state.simple).not.toHaveBeenCalled();
+  });
+});
+
+describe("Advanced order form essentials", () => {
+  it("sizes a draft with each chip and slider and sends exact text only on explicit submit", async () => {
+    state.freeQuote = "18014398509481987.400001";
+    open(); await toPro();
+    expect(screen.getByText("18,014,398,509,481,987.400001 USDT")).toBeVisible();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    for (const [share, qty] of [[25, "2251799813685248.4"], [50, "4503599627370496.8"], [75, "6755399441055745.2"], [100, "9007199254740993.7"]] as const) {
+      await userEvent.click(screen.getByRole("button", { name: share + "%" }));
+      expect(amount).toHaveValue(qty);
+    }
+    const slider = screen.getByRole("slider", { name: "Share of available funds" });
+    fireEvent.change(slider, { target: { value: "10" } });
+    expect(amount).toHaveValue("900719925474099.3");
+    expect(slider).toHaveValue("10");
+    expect(state.place).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ amount: "900719925474099.3", price: "2" }));
+  });
+  it("shows both rates and the applicable fee estimates, switching the paying and received coins", async () => {
+    open(); await toPro(); await enterPro();
+    const line = (name: string) => screen.getByText(name, { exact: true }).parentElement!;
+    expect(line("Maker rate")).toHaveTextContent("0.1%");
+    expect(line("Taker rate")).toHaveTextContent("0.2%");
+    expect(line("Est. maker fee")).toHaveTextContent("0.0123 PDEX");
+    expect(line("Est. taker fee")).toHaveTextContent("0.0246 PDEX");
+    await userEvent.click(screen.getByRole("checkbox", { name: O.postOnly }));
+    expect(screen.queryByText("Est. taker fee")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Sell", exact: true }));
+    expect(line("Available")).toHaveTextContent("50 PDEX");
+    await userEvent.click(screen.getByRole("tab", { name: "Market", exact: true }));
+    expect(screen.queryByText("Est. maker fee")).toBeNull();
+    expect(line("Est. taker fee")).toHaveTextContent("0.019434 USDT");
+    expect(line("Total")).toHaveTextContent("9.717 USDT");
+    expect(state.place).not.toHaveBeenCalled();
+  });
+  it("withholds stale funds and disables sizing after a failed refresh", async () => {
+    state.balanceState = "failed";
+    open(); await toPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    expect(screen.getByText("Available").parentElement).toHaveTextContent("Unknown");
+    expect(screen.getByRole("button", { name: "100%" })).toBeDisabled();
+    expect(screen.getByRole("slider")).toBeDisabled();
   });
 });
