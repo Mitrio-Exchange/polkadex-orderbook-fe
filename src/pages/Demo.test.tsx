@@ -115,3 +115,17 @@ it.each([
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(JSON.parse(sessionStorage.getItem(key)!)).toHaveLength(2);
 });
+
+it("requires a fresh amount when a transfer changes coin", async () => {
+  open();
+  await userEvent.type(screen.getByRole("textbox", { name: "Amount in USDT" }), "8");
+  await userEvent.selectOptions(screen.getByLabelText("Coin"), "PDEX");
+  const input = screen.getByRole("textbox", { name: "Amount in PDEX" });
+  expect(input).toHaveValue("");
+  await userEvent.type(input, "2");
+  await click("Review");
+  expect(screen.getByText("Move 2 PDEX from your demo wallet to the exchange.")).toBeVisible();
+  await click("Use demo wallet");
+  expect(within(screen.getByRole("row", { name: /^PDEX/ })).getAllByRole("cell").map(cell => cell.textContent))
+    .toEqual(["2", "0", "18", "20"]);
+});

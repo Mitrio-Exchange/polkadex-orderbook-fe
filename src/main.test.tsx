@@ -1,7 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
 const live = vi.hoisted(() => vi.fn());
+const reporting = vi.hoisted(() => vi.fn());
+vi.mock("./lib/sentry", () => ({ initSentry: reporting }));
 vi.mock("react-dom/client", async importOriginal => {
   const actual = await importOriginal<typeof import("react-dom/client")>();
   // Only intercept the root requested by the entry module.
@@ -25,7 +27,11 @@ it("boots a demo deep link without even importing the live wallet and exchange m
   try {
     await import("./main");
     expect(live).not.toHaveBeenCalled();
+    expect(reporting).not.toHaveBeenCalled();
     expect(await screen.findByRole("heading", { name: "Practice market" })).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "Leave demo" }));
+    expect(await screen.findByText("Live exchange")).toBeVisible();
+    expect(reporting).toHaveBeenCalledTimes(1);
   } finally {
     root.remove();
     history.replaceState(null, "", "/");
