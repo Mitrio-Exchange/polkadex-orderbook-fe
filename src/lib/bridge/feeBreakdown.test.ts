@@ -60,6 +60,7 @@ describe("gasReadiness - three answers, not two", () => {
       state: "needs-gas",
       needed: 1.5,
       shortfall: 1.5,
+      hasSome: false,
     });
   });
 
@@ -70,6 +71,7 @@ describe("gasReadiness - three answers, not two", () => {
       state: "needs-gas",
       needed: 1.5,
       shortfall: 1,
+      hasSome: true,
     });
   });
 });
@@ -142,7 +144,7 @@ describe("gasExplanation - the sentence that decides whether someone gives up", 
 
   it("does not offer false comfort when it genuinely blocks", () => {
     const msg = gasExplanation(
-      { state: "needs-gas", needed: 1.5, shortfall: 1.5 },
+      { state: "needs-gas", needed: 1.5, shortfall: 1.5, hasSome: false },
       "USDC"
     )!;
     // Names the problem, then the way out. No "don't worry".
@@ -154,7 +156,7 @@ describe("gasExplanation - the sentence that decides whether someone gives up", 
     // Pointing someone at a facility that does not exist is worse than
     // admitting the problem. This assertion is the guard on that.
     const msg = gasExplanation(
-      { state: "needs-gas", needed: 1.5, shortfall: 1.5 },
+      { state: "needs-gas", needed: 1.5, shortfall: 1.5, hasSome: false },
       "USDC"
     )!;
     expect(msg.toLowerCase()).not.toContain("faucet");
@@ -165,14 +167,14 @@ describe("gasExplanation - the sentence that decides whether someone gives up", 
     // The closed loop, stated. Without the auto-swap a first-time mainnet user
     // has no way in at all, and the sentence should not pretend otherwise.
     const msg = gasExplanation(
-      { state: "needs-gas", needed: 1.5, shortfall: 1.5 },
+      { state: "needs-gas", needed: 1.5, shortfall: 1.5, hasSome: false },
       "USDC"
     )!;
     expect(msg).toContain("will not produce it");
   });
 
   it("names the asset being bridged, so the sentence is about THIS transfer", () => {
-    const msg = gasExplanation({ state: "needs-gas", needed: 1.5, shortfall: 1.5 }, "WETH")!;
+    const msg = gasExplanation({ state: "needs-gas", needed: 1.5, shortfall: 1.5, hasSome: false }, "WETH")!;
     expect(msg).toContain("WETH");
   });
 });
@@ -211,8 +213,8 @@ it("keeps an unread wallet balance unknown while still quoting the route", () =>
   expect(gasReadiness(null, 0, false)).toEqual({ state: "has-gas" });
 });
 
-it("explains that a wallet with part of the fee reserve needs a top-up", () => {
-  const costs = bridgeCosts(input({ pdexBalance: 0.5 }));
+it.each([0.5, 1e-18])("explains that a wallet with part of the fee reserve (%s) needs a top-up", balance => {
+  const costs = bridgeCosts(input({ pdexBalance: balance }));
   const fee = costs.lines.find(line => line.payer === "polkadex-account");
   expect(fee?.note).toBe(`You have some ${CHAIN.nativeSymbol}. This wallet needs more for fees.`);
   expect(gasExplanation(costs.gas, "ETH")).toBe(
