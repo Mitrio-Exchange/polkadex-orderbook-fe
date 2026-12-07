@@ -155,8 +155,8 @@ describe("each Activity tab says why it is empty", () => {
     lists = EMPTY;
     const said: Record<string, string> = {
       "Open Orders": "No orders are waiting.",
-      "Order History": "No past orders in the recent history.",
-      "Trade History": "No trades in the recent history.",
+      "Order History": "No recent orders to show.",
+      "Trade History": "No recent trades to show.",
       Withdrawals: "No withdrawals",
     };
     for (const [tab, empty] of Object.entries(said)) {
@@ -328,7 +328,7 @@ it("names History in the signed-out prompt", () => {
 });
 
 describe("snapshot evidence for recent gateway history", () => {
-  const label = "Signed snapshot unchecked";
+  const label = "Network record not checked";
   it.each(["Order History", "Trade History"])("labels every %s row", async (tab) => {
     await open(tab);
     const markets = screen.getAllByText("Unit/VQ");
@@ -356,7 +356,7 @@ describe("snapshot evidence for recent gateway history", () => {
         reader.readAsText(capture.mock.calls[0][0]);
       });
       const [header, ...lines] = csv.split("\r\n");
-      expect(header.split(",").pop()).toBe("Snapshot evidence");
+      expect(header.split(",").pop()).toBe("Network record");
       expect(lines.map((line) => line.split(",").pop())).toEqual(rows.map(() => label));
     } finally {
       URL.createObjectURL = original;

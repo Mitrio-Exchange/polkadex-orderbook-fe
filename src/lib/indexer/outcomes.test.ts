@@ -120,3 +120,15 @@ it("refuses conflicting positions for the same trade id in a verified file", () 
   const root = blake2AsHex(concat(leaf, leaf));
   expect(() => verifyOutcomes(concat(compact(2), fill, fill), { ...anchor, outcomesRoot: root })).toThrow(/duplicate trade/i);
 });
+
+
+it("starts the fill index at zero again in the next log entry", () => {
+  const window = verifyOutcomes(file, anchor);
+  const next = vector.records[7].record;
+  const row = {
+    ...trade, id: "22:20:22", seq: "22", takerOrder: "22", tsMs: 1700000022000,
+    lots: "6", quoteAmount: "1500", taker: key(next.taker!), fill: 0,
+  };
+  expect(window.matchesTrade(row)).toBe(true);
+  expect(window.matchesTrade({ ...row, fill: 1 })).toBe(false);
+});
