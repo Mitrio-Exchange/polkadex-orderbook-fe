@@ -4,6 +4,10 @@ import { NOTIFICATIONS } from "./notifications";
 import { WALLET, resolveLegacyRoute } from "@/lib/routes/wallet";
 import { isAppPath } from "@/lib/routes/appPaths";
 import { HISTORY_TAB, historyTab } from "@/lib/routes/history";
+import { TRANSFER_STATUS } from "@/copy/transferStatus";
+import { TERMS } from "@/copy/terms";
+import { DEVICE_SETUP } from "@/copy/deviceSetup";
+import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { copyProblems } from "@/copy/check";
 
 /*
@@ -26,20 +30,20 @@ describe("fill notices report what traded", () => {
     const n = NOTIFICATIONS.filledOrder(order());
     expect(n.description).toContain("2.5 of 3 PDEX");
     expect(n.description).toMatch(/remaining 0\.5 PDEX was cancelled/);
-    expect(n.message).toMatch(/Partially Filled/);
+    expect(n.message).toBe("Sell at your price: Part done");
     expect(n.description).not.toMatch(/for 3 PDEX/);
   });
 
   it("a partial fill still resting says the rest is open", () => {
     const n = NOTIFICATIONS.partialFilledOrder(order());
     expect(n.description).toContain("2.5 of 3 PDEX");
-    expect(n.description).toMatch(/still open/);
+    expect(n.description).toMatch(/still waiting/);
   });
 
   it("a complete fill reads as one", () => {
     const n = NOTIFICATIONS.filledOrder(order({ filledQuantity: "3" }));
-    expect(n.description).toContain("Filled 3 PDEX");
-    expect(n.message).toMatch(/Order Filled/);
+    expect(n.description).toContain("3 PDEX traded");
+    expect(n.message).toBe("Sell at your price: Done");
   });
 });
 
@@ -105,5 +109,56 @@ describe("every notification links somewhere real", () => {
     }
     // Positive twin: the same check does catch the sentence that was removed.
     expect(copyProblems("Don't worry your funds are safe.")).toContain('promise "safe"');
+  });
+});
+
+describe("notices use the journey's words and state only the observed result", () => {
+  it.each([
+    ["Bid", "LIMIT", "Buy at your price"], ["Ask", "LIMIT", "Sell at your price"],
+    ["Bid", "MARKET", "Buy now"], ["Ask", "MARKET", "Sell now"],
+  ] as const)("reports the request separately from what traded (%s, %s)", (side, mode, label) => {
+    for (const result of ["resting", "restingPart", "all", "part", "none", "unknown"] as const) {
+      const n = NOTIFICATIONS.placeOrder(side, mode, "1234.000000000001", "BASE", "USD", result);
+      expect(n.message).toBe(`${label}: ${ORDER_OPTIONS.result[result]}`);
+      expect(n.description).toBe(`You asked to ${side === "Bid" ? "buy" : "sell"} 1234.000000000001 BASE for USD.`);
+      expect(copyProblems(n.message!)).toEqual([]);
+      expect(copyProblems(n.description!)).toEqual([]);
+    }
+  });
+  it("describes a cancelled request without calling its original size the amount cancelled", () => {
+    const n = NOTIFICATIONS.cancelOrder(order({ side: "Bid", type: "LIMIT" }));
+    expect(n.message).toBe("Buy at your price: Cancelled");
+    expect(n.description).toBe("2.5 of 3 PDEX traded in PDEX/USDT. The remaining 0.5 PDEX was cancelled.");
+    expect(NOTIFICATIONS.cancelOrder(order({ filledQuantity: "0" })).description)
+      .toBe("You asked to sell 3 PDEX for USDT.");
+  });
+  it.each([
+    ["transferToTradingAccount", "PENDING", "adding", "Information"],
+    ["transferToTradingAccount", "CONFIRMED", "added", "Success"],
+    ["transferToFundingAccount", "CONFIRMED", "notReady", "Information"],
+    ["transferToFundingAccount", "READY: fast lane", "ready", "Information"],
+    ["transferToFundingAccount", "CLAIMED", "collected", "Success"],
+    ["transferToFundingAccount", "DISPUTED: private detail", "held", "Information"],
+    ["transferToFundingAccount", "RETURNED: private detail", "returned", "Information"],
+    ["transferToTradingAccount", "FAILED", "failed", "Error"],
+    ["transferToFundingAccount", "FUTURE: private detail", "unknown", "Information"],
+  ] as const)("matches History for %s with status %s", (factory, status, kind, tone) => {
+    const tx = { amount: "1.000000000001", asset: { ticker: "PDEX" }, status } as never;
+    const n = NOTIFICATIONS[factory](tx);
+    const action = factory === "transferToTradingAccount" ? TERMS.addFunds : TERMS.sendToWallet;
+    expect(n.message).toBe(`${action}: 1.000000000001 PDEX`);
+    expect(n.description).toBe(TRANSFER_STATUS[kind]);
+    expect(n.type).toBe(tone);
+  });
+  it("omits a missing amount and keeps the known coin", () => {
+    const n = NOTIFICATIONS.transferToFundingAccount({ amount: NaN, asset: { ticker: "USD" } } as never);
+    expect(n.message).toBe(`${TERMS.sendToWallet}: USD`);
+    expect(n.description).toBe(TRANSFER_STATUS.unknown);
+  });
+  it("names device setup and offers adding funds as an optional next step", () => {
+    const n = NOTIFICATIONS.newTradingAccount();
+    expect(n.message).toBe(DEVICE_SETUP.done);
+    expect(n.description).toBe("If you need coins to trade, choose Add funds.");
+    expect(copyProblems(n.description!)).toEqual([]);
   });
 });

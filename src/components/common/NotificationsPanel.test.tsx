@@ -31,6 +31,8 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({
   }),
 }));
 
+import { NOTIFICATIONS } from "@orderbook/core/constants/notifications";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { NotificationsPanel } from "./NotificationsPanel";
 
 const T = Date.now();
@@ -229,4 +231,18 @@ describe("it survives a corrupt store", () => {
     expect(screen.getByText("Order filled")).toBeTruthy();
     expect(screen.queryByText("just now")).toBeNull();
   });
+});
+
+it("shows an exact closed partial trade beside a stored older notice", async () => {
+  const old = entry({ id: "old", message: "An older notice", date: T - 60000 });
+  const closed = NOTIFICATIONS.filledOrder({
+    type: "LIMIT", side: "Ask", quantity: "9007199254740993.02", filledQuantity: "9007199254740993.01",
+    market: { baseAsset: { ticker: "PDEX" }, quoteAsset: { ticker: "USDT" } },
+  } as never);
+  notifications = [old, entry({ ...closed, id: "new" })];
+  await open();
+  expect(screen.getByText("An older notice")).toBeVisible();
+  expect(screen.getByText("Sell at your price: Part done")).toBeVisible();
+  expect(screen.getByText(/9007199254740993\.01 of 9007199254740993\.02 PDEX/)).toHaveTextContent("0.01 PDEX was cancelled");
+  expect(screen.getByRole("link", { name: "View" })).toHaveAttribute("href", historyLink(HISTORY_TAB.orders));
 });

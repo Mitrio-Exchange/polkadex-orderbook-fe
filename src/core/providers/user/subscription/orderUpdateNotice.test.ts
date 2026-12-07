@@ -116,3 +116,17 @@ describe("orderUpdateNotice - junk in, silence out", () => {
     expect(orderUpdateNotice(now, before).kind).toBe("partial");
   });
 });
+
+describe("partial trade notices at the venue's decimal precision", () => {
+  it("announces a one-unit increase above the safe integer range only once", () => {
+    const row = (filledQuantity: string) => order({ status: "OPEN", filledQuantity });
+    const before = row("9007199254740993.000000000001");
+    const after = row("9007199254740993.000000000002");
+    expect(orderUpdateNotice(after, before).kind).toBe("partial");
+    expect(orderUpdateNotice(before, after).kind).toBe("none");
+    expect(orderUpdateNotice(row("9007199254740993.0000000000020"), after).kind).toBe("none");
+  });
+  it("ignores an invalid quantity instead of announcing a trade", () => {
+    expect(orderUpdateNotice(order({ filledQuantity: "0x10" })).kind).toBe("none");
+  });
+});

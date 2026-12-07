@@ -21,9 +21,9 @@ const REPORTED = { quantity: "3", filledQuantity: "2.5" };
 describe("fillAmounts", () => {
   it("reports the reported case: 2.5 of 3, remainder 0.5", () => {
     expect(fillAmounts(REPORTED)).toEqual({
-      filled: 2.5,
-      ordered: 3,
-      remainder: 0.5,
+      filled: "2.5",
+      ordered: "3",
+      remainder: "0.5",
       complete: false,
     });
   });
@@ -31,7 +31,7 @@ describe("fillAmounts", () => {
   it("calls a full fill complete", () => {
     const a = fillAmounts({ quantity: "2.5", filledQuantity: "2.5" });
     expect(a.complete).toBe(true);
-    expect(a.remainder).toBe(0);
+    expect(a.remainder).toBe("0");
   });
 
   it("never invents a negative remainder", () => {
@@ -39,7 +39,7 @@ describe("fillAmounts", () => {
     // fill. Overstating a cancellation is the same class of lie as overstating
     // a fill, so this resolves to "complete" rather than a nonsense number.
     const a = fillAmounts({ quantity: "1", filledQuantity: "5" });
-    expect(a.remainder).toBe(0);
+    expect(a.remainder).toBe("0");
     expect(a.complete).toBe(true);
   });
 
@@ -62,7 +62,7 @@ describe("fillAmounts", () => {
 
   it("keeps a real zero fill as zero", () => {
     // Positive twin of the null above.
-    expect(fillAmounts({ quantity: "3", filledQuantity: "0" })).toEqual({ filled: 0, ordered: 3, remainder: 3, complete: false });
+    expect(fillAmounts({ quantity: "3", filledQuantity: "0" })).toEqual({ filled: "0", ordered: "3", remainder: "3", complete: false });
   });
 });
 
@@ -104,7 +104,7 @@ describe("describeFill - the sentence that was wrong", () => {
       quoteTicker: "USDT",
       closed: false,
     });
-    expect(text).toMatch(/still open/i);
+    expect(text).toMatch(/still waiting/i);
     expect(text).not.toMatch(/cancelled/i);
   });
 
@@ -115,7 +115,7 @@ describe("describeFill - the sentence that was wrong", () => {
       quoteTicker: "USDT",
       closed: true,
     });
-    expect(text).toBe("Filled 2.5 PDEX by using USDT.");
+    expect(text).toBe("2.5 PDEX traded in PDEX/USDT.");
     expect(text).not.toMatch(/of|remaining/);
   });
 });
@@ -129,11 +129,11 @@ describe("a fill with an amount nobody sent", () => {
 
   it("states what traded when only the placed size is missing, claiming no remainder", () => {
     const text = describeFill({ order: { filledQuantity: "2.5" }, baseTicker: "PDEX", quoteTicker: "USDT", closed: true });
-    expect(text).toBe("Filled 2.5 PDEX by using USDT.");
+    expect(text).toBe("2.5 PDEX traded in PDEX/USDT.");
   });
 
   it("titles it neither Filled nor Partially Filled", () => {
-    expect(fillTitle({ order: {}, typeLabel: "Limit", sideLabel: "Sell", closed: true })).toBe(FILL_REPORT.tradedTitle("Limit", "Sell"));
+    expect(fillTitle({ order: {}, tradeLabel: "Sell at your price", closed: true })).toBe("Sell at your price: trade update");
   });
 });
 
@@ -143,22 +143,20 @@ describe("fillTitle", () => {
     expect(
       fillTitle({
         order: REPORTED,
-        typeLabel: "Limit",
-        sideLabel: "Sell",
+        tradeLabel: "Sell at your price",
         closed: true,
       })
-    ).not.toMatch(/Order Filled/);
+    ).toBe("Sell at your price: Part done");
   });
 
   it("says Filled for a complete fill", () => {
     expect(
       fillTitle({
         order: { quantity: "3", filledQuantity: "3" },
-        typeLabel: "Limit",
-        sideLabel: "Sell",
+        tradeLabel: "Sell at your price",
         closed: true,
       })
-    ).toMatch(/Order Filled/);
+    ).toBe("Sell at your price: Done");
   });
 });
 
@@ -174,7 +172,26 @@ describe("formatQty", () => {
   });
 
   it("survives NaN and Infinity", () => {
-    expect(formatQty(NaN)).toBe("0");
-    expect(formatQty(Infinity)).toBe("0");
+    expect(formatQty(NaN)).toBeNull();
+    expect(formatQty(Infinity)).toBeNull();
+  });
+});
+
+describe("exact amounts in the user's trade notice", () => {
+  const filled = "9007199254740993.000000000001";
+  const ordered = "9007199254740993.000000000003";
+  it.each([[true, "was cancelled"], [false, "is still waiting"]] as const)(
+    "keeps the smallest open or closed remainder (closed=%s)", (closed, ending) => {
+      const order = { quantity: ordered, filledQuantity: filled };
+      expect(fillAmounts(order)).toEqual({ filled, ordered, remainder: "0.000000000002", complete: false });
+      expect(describeFill({ order, baseTicker: "BASE", quoteTicker: "USD", closed }))
+        .toBe(`${filled} of ${ordered} BASE traded in BASE/USD. The remaining 0.000000000002 BASE ${ending}.`);
+      expect(fillTitle({ order, tradeLabel: "Buy now", closed })).toBe("Buy now: Part done");
+    });
+  it("preserves decimal units below the former display cutoff", () => {
+    expect(formatQty(0.000000000001)).toBe("0.000000000001");
+    expect(formatQty("0002.50000")).toBe("2.5");
+    expect(formatQty("0x11")).toBeNull();
+    expect(formatQty("2junk")).toBeNull();
   });
 });
