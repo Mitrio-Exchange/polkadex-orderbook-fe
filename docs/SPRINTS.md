@@ -7,6 +7,66 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-07 - Iteration 18, Advanced trading speed (#69)
+
+PR #123 merged at `9fda426` with both checks passing. Started the July 23 to
+August 5, 2027 Project iteration early at the CEO's request. P1 #69 advances
+FC-12. The history tabs use the available recent orders and trades. Complete
+history coverage still depends on B3 (#64).
+
+On screens at least 1280px wide, Buy and Sell have separate drafts. Focus or
+B/S selects the side that receives the next keyboard command. Enter follows
+that form's existing review and signing path. Esc clears the selected draft.
+Arrow keys move between book prices. Enter on a price selects it. Controls,
+typing and dialogs keep their own key handling.
+
+The 1x book uses the live feed. At 10x and 100x the display requests up to 200
+levels every 30 seconds in a separate cache. It groups in integer venue ticks,
+rounds bids down and asks up, and sums exact sizes before limiting the display.
+Order sizing and review still use the execution book.
+
+The tabs under the chart show waiting trades, recent orders, recent trades and
+funds. Advanced offers a separate confirmed action across all markets. Its
+preview counts waiting orders and explains what the venue will cancel on
+receipt. The result uses the count in the signed operation's reply, including
+zero or a count smaller than the preview. A missing count directs the trader
+back to waiting orders. [Venue API, bulk cancel](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f821a916600e412c1cffe37564d8cd8aab/docs/engine/api.md#L436-L462)
+
+### Test-first evidence
+
+- TDD-red: d5c3007 | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+- TDD-red: d5c3007 | e2e/tests/13-wallet-draft.spec.ts | src/pages/Trade.tsx
+- TDD-red: d5c3007 | src/pages/Trade.pro.test.tsx | src/components/trading/OrderbookSide.tsx
+- TDD-red: d5c3007 | src/pages/Trade.pro.test.tsx | src/pages/History.tsx
+- TDD-red: d5c3007 | src/pages/Trade.pro.test.tsx | src/pages/Wallet.tsx
+- TDD-red: d5c3007 | src/pages/Trade.pro.test.tsx | src/copy/terminal.ts
+- TDD-red: d5c3007 | src/components/trading/AllMarketsCancel.test.tsx | src/components/trading/AllMarketsCancel.tsx
+- TDD-red: d5c3007 | src/core/hooks/useBookLevels.test.tsx | src/core/hooks/useBookLevels.ts
+- TDD-red: d5c3007 | src/core/hooks/venueWrites.test.tsx | src/core/hooks/useCancelAllOrders.ts
+- TDD-red: d5c3007 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: d5c3007 | src/lib/trade/advancedSizing.test.ts | src/lib/trade/advancedSizing.ts
+- TDD-red: 4b541df | src/ui/index.test.tsx | src/ui/index.tsx
+- TDD-red: 4b541df | src/components/trading/AllMarketsCancel.test.tsx | src/components/trading/AllMarketsCancel.tsx
+- TDD-red: 486a373 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 486a373 | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+- TDD-red: 486a373 | e2e/tests/13-wallet-draft.spec.ts | src/copy/terminal.ts
+
+| Behavior | Observed red | Deliberate changes and detecting tests |
+|---|---|---|
+| Book depth and grouping | The venue received depth 20 for a request for 200. The deep hook and grouping function were absent. There was no grouping control. | Change the endpoint depth, share the execution cache, stop polling, or request 20 from the hook. Service and hook tests caught each. Round asks down, replace the sum, ignore 100x or accept off-tick input. Sizing tests caught each. The off-tick probe first survived because the sample was also fractional per lot. A whole-unit price between two venue ticks caught it on replay. |
+| Display and keyboard | The group selector was absent, arrows left focus on the ask, and S never selected Sell. A custom switch later lost its draft on Esc. | Force 1x, hide an error or pending read, clear a picked price, remove the row marker or reverse arrow direction. Trade.pro caught each. Remove typing, custom-control, modifier or repeat protections, break B, S, clearing or submission. Trade.drafts caught each. |
+| Two forms | Chrome could not find separate Buy and Sell groups at 1280px or identify the active keyboard side. | Stack the columns, ignore form focus, move the breakpoint by one pixel or mark the other side active. The wallet/draft browser test caught each. The focus change survived until the test checked the indicator immediately after focusing Buy from Sell. |
+| Tabs and cross-market rows | Order history was absent. A market-specific decimal scale rounded another pair's 0.000003. The all-market count skipped a waiting row missing its market. | Swap history panels, suppress Funds, claim full coverage, include a closed order, exclude an order lacking market metadata, reuse the current market's precision or show stale controls after a failed read. Trade.pro caught each. |
+| Cancellation scope and receipt | The account-wide component was absent and the mutation returned undefined. A recovered read could reopen an earlier confirmation. Existing modal controls had no dialog role. | Send a market instead of the explicit global request, substitute a constant count, accept another scope's receipt, turn a missing count into zero or widen a blank market. The venueWrites tests caught each. Send a scoped action on confirmation, report the preview count, swallow failure or retain an expired confirmation. Component tests caught each. Removing the modal role failed its accessibility test. |
+
+The full suite passed 4,718 tests in 257 files. TypeScript, guards, 66 script
+tests, 12 package tests, hosted and IPFS builds, and IPFS verification passed.
+Chrome passed 25 layout, 10 wallet/draft and eight static-release tests.
+All 43 deliberate mutations were caught and restored. Browser data and wallet
+interactions used fixtures. Independent review and live qualification of order
+entry, fills and bulk cancellation remain open. The maintained UX file was
+unavailable locally. Ask Ajeesh for the current copy before release.
+
 ## 2026-12-07 - Iteration 17, Home (#61)
 
 PR #122 merged at `9ec4703` with verify and layout passing. Started the July 9
