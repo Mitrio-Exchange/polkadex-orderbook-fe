@@ -35,7 +35,7 @@ test("a SubWallet account retry keeps the entered sell draft on the same page", 
   await amount.fill("9007199254740993.000001");
   await page.getByRole("button", { name: TERMS.connectWallet, exact: true }).first().click();
   await page.getByRole("button", { name: /SubWallet/ }).click();
-  const retry = page.getByRole("button", { name: "Check accounts again" });
+  const retry = page.getByRole("button", { name: "Check wallet again" });
   await expect(retry).toBeVisible();
   expect(requests).toBe(1);
   await retry.click();

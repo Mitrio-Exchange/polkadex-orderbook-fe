@@ -530,7 +530,7 @@ describe("choosing a wallet", () => {
 
 
 describe("when the chosen wallet shares no accounts", () => {
-  const retry = () => screen.getByRole("button", { name: "Check accounts again" });
+  const retry = () => screen.getByRole("button", { name: "Check wallet again" });
 
   async function openEmpty() {
     wallet.status = { talisman: "connected" };
@@ -541,7 +541,7 @@ describe("when the chosen wallet shares no accounts", () => {
 
   it("asks the user to share an account, then retries only that wallet on request", async () => {
     await openEmpty();
-    expect(screen.getByText(/share an account with this site/i)).toBeVisible();
+    expect(screen.getByText(/share an address with this site/i)).toBeVisible();
     expect(screen.queryByText(/reload/i)).toBeNull();
     expect(screen.queryByText("Other wallet account")).toBeNull();
     expect(wallet.connect).not.toHaveBeenCalled();
@@ -556,7 +556,7 @@ describe("when the chosen wallet shares no accounts", () => {
     expect(wallet.connect.mock.calls).toEqual([["talisman"]]);
     await act(async () => finish());
     expect(await screen.findByRole("button", { name: /My wallet/ })).toBeVisible();
-    expect(screen.queryByText("Check accounts again")).toBeNull();
+    expect(screen.queryByText("Check wallet again")).toBeNull();
     expect(provider.onSelectWallet).not.toHaveBeenCalled();
     expect(screen.getByTestId("where")).toHaveTextContent("/trading/DOTUSDT?view=simple");
   });
@@ -570,7 +570,7 @@ describe("when the chosen wallet shares no accounts", () => {
     expect(screen.queryByText(/private provider message/)).toBeNull();
     await userEvent.click(retry());
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText(/no shared accounts yet/i)).toHaveAttribute("role", "status");
+    expect(screen.getByText(/has not shared an address yet/i)).toHaveAttribute("role", "status");
     expect(retry()).toBeEnabled();
   });
 
@@ -599,8 +599,8 @@ describe("when the chosen wallet shares no accounts", () => {
     await openEmpty();
     act(() => { Object.assign(provider, { selectedExtension: undefined }); store.bump(); });
     expect(screen.queryByText("Other wallet account")).toBeNull();
-    expect(screen.getByText("Choose a wallet to see its accounts.")).toBeVisible();
-    expect(screen.queryByText("Check accounts again")).toBeNull();
+    expect(screen.getByText("Choose a wallet to see its addresses.")).toBeVisible();
+    expect(screen.queryByText("Check wallet again")).toBeNull();
     expect(screen.getByRole("button", { name: "Choose account" })).toBeEnabled();
   });
 });
