@@ -210,3 +210,12 @@ it("keeps an unread wallet balance unknown while still quoting the route", () =>
   expect(costs.lines.some(line => line.payer === "from-the-amount")).toBe(true);
   expect(gasReadiness(null, 0, false)).toEqual({ state: "has-gas" });
 });
+
+it("explains that a wallet with part of the fee reserve needs a top-up", () => {
+  const costs = bridgeCosts(input({ pdexBalance: 0.5 }));
+  const fee = costs.lines.find(line => line.payer === "polkadex-account");
+  expect(fee?.note).toBe(`You have some ${CHAIN.nativeSymbol}. This wallet needs more for fees.`);
+  expect(gasExplanation(costs.gas, "ETH")).toBe(
+    `Move more ${CHAIN.nativeSymbol} to your ${CHAIN.name} wallet before you send.`,
+  );
+});

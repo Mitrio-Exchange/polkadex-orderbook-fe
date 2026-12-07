@@ -103,6 +103,10 @@ it.each([
   enterAmount();
   send();
   expect(write).toHaveBeenCalledTimes(1);
+  expect(write).toHaveBeenCalledWith(expect.objectContaining({
+    amount: 1, recipient: dir === "in" ? wallet.main : wallet.evm,
+  }));
+  expect(screen.getByRole("button", { name: "Waiting for your wallet and the network..." })).toBeDisabled();
   expect(wallet.info).not.toHaveBeenCalled();
   await act(async () => finish("source-reference"));
   expect(wallet.info).toHaveBeenCalledWith(`Request sent on ${from}.`, { description: nextStep });
@@ -119,7 +123,7 @@ it.each([
   enterAmount();
   send();
   await waitFor(() => expect(wallet.error).toHaveBeenCalledWith(
-    "Your wallet declined a request.", { description: "Check your wallet activity before you try again." },
+    "Your wallet turned down this request.", { description: "Check recent sends in your wallet before you try again." },
   ));
   expect(wallet.success).not.toHaveBeenCalled();
 });
@@ -134,7 +138,7 @@ it.each(["in", "out"] as const)("keeps an unconfirmed %s result unknown and hide
   send();
   await waitFor(() => expect(wallet.error).toHaveBeenCalledWith(
     "We could not check if the coins were sent.",
-    { description: "Check your wallet activity before you send again." },
+    { description: "Check recent sends in your wallet before you send again." },
   ));
   expect(wallet.success).not.toHaveBeenCalled();
 });
