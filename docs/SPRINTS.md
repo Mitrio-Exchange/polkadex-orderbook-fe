@@ -7,6 +7,66 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 9 kickoff, bridge outcomes (#56)
+
+PR #114 merged at `41a4b99`. Project Iteration 9 (March 19 through April 1,
+2027) started early with the independent A2 vocabulary work. #56 is in
+progress. Release Sprint 06 still waits on #57.
+
+The public bridge preview lets a trader inspect both routes and their fees
+without connecting a wallet. A live send reports the source network. Its
+next step names the receiving wallet and, for incoming coins, the separate
+Add funds step. An explicit wallet refusal has a remedy. An unconfirmed
+result asks the trader to check recent sends before sending again. A wallet
+on the wrong EVM network gets a network picker before it can send. Its
+address can still receive coins on the return route.
+
+Fee guidance distinguishes an unread wallet balance, a confirmed zero,
+a partial reserve and a sufficient reserve. A late read from a previous
+wallet cannot replace the current wallet's balance.
+
+- TDD-red: 1d3c877 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 1d3c877 | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+- TDD-red: 1d3c877 | src/lib/hyperbridge/useSubstrateNativeBalance.test.ts | src/lib/hyperbridge/useSubstrateNativeBalance.ts
+- TDD-red: 1d3c877 | src/lib/bridge/feeBreakdown.test.ts | src/lib/bridge/feeBreakdown.ts
+- TDD-red: 8cf50ea | e2e/wallet-draft/bridge-preview.spec.ts | src/pages/Bridge.tsx
+- TDD-red: 8cf50ea | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+- TDD-red: 3343702 | src/lib/bridge/feeBreakdown.test.ts | src/lib/bridge/feeBreakdown.ts
+- TDD-red: d59a526 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: d59a526 | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+
+Red: 17 cases failed across the page, fee model and balance hook. The old
+page gave an arrival time or called the transfer failed. A failed read
+returned zero. Switching from a wallet with 9 units exposed 9 for the new
+wallet. Chrome opened the merged Bridge page signed out and could not find
+the preview status. Six later page cases failed on pending/refusal wording,
+three draft sentences failed the copy checks and the partial-reserve
+tests reproduced a false empty-wallet message down to a tiny positive balance.
+With the EVM wallet on mainnet, the network-switch button was missing.
+
+Green: all 1,115 focused page, copy, fee and balance tests passed.
+Chrome opened the built app at /wallet/bridge signed out, entered an
+amount, switched direction and checked that sending stayed unavailable.
+
+Mutation probes were run individually and restored:
+
+| Test | Deliberate changes caught |
+| --- | --- |
+| Read-only preview, with and without a main wallet | Expose a send action, require a wallet for preview, assume an unread balance is zero |
+| Direction labels, Max and destination guidance | Label both choices with the same network, omit the fee network, remove the step to make coins tradable |
+| Source submission and pending state | Announce success on the incoming leg, name the wrong outgoing destination, promise a timed arrival, hide pending status, submit to the wrong recipient |
+| Refusal and unknown result | Ignore the direct or wrapped refusal code, describe an unconfirmed send as failed, remove the check before resending |
+| Wallet readiness | Require an EVM sending client just to receive, allow sending without the client, accept a missing receiving address |
+| EVM network selection | Allow a send on the wrong network, require a switch just to receive, open the account screen instead of the network picker, label a receiving address as connected to the route network |
+| Fee model | Treat an unread wallet as funded, describe a partial reserve as empty, omit its top-up advice |
+| Native balance subscription | Turn malformed data or a failed read into zero, show a value while switching wallets, leak a late subscription, accept an obsolete callback |
+
+The status checks use simulated transfer adapters. #91 still owns
+end-to-end arrival tracking, resumable recovery and live network
+qualification. #56 remains open for other journey copy and independent
+review. #75 tracks the remaining inline-copy guard work. The maintained UX
+file was unavailable, so this change used section 7.8 of the repository copy.
+
 ## 2026-12-06 - Iteration 8 kickoff, trade and transfer notices (#56)
 
 PR #113 merged at `23adf06` with both GitHub checks passing. Project

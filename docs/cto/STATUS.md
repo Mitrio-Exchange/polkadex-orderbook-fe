@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-06 - Iteration 9 started
+PR #114 merged at 41a4b99. Iteration 9 continues P0 #56 on the bridge. The preview shows both routes and fees without a wallet. After a live send, the screen reports the source request and tells the trader where to check for arrival. Wallet declines, unknown outcomes and unread fee balances have distinct wording. #57 still needs real-wallet and deployed-link checks. Mainnet bridge qualification is tracked by #91. Decisions #99 and #103 remain with the CEO.
+
 ## 2026-12-06 - Iteration 8 started
 PR #113 merged. Iteration 8 takes independent P0 work from #56. Trade notices now distinguish the size requested from the exact amount traded and explain whether the rest is waiting or was cancelled. The transfer notice builders use the same status text as History. #57 remains open for deployed wallet links, real wallet runs and independent review. Release Sprint 06 waits on #57. CEO decisions #99 and #103 are pending.
 
@@ -34,6 +37,3 @@ Shipped: sprints 0 to 4 and #48, #49, #51, #53, #54 are merged; the docs now poi
 
 ## 2026-11-28 (Orderbook FE)
 The backlog and iterations are now managed centrally in the GitHub Project https://github.com/orgs/Mitrio-Exchange/projects/1 (being populated); it is the source of truth. Repo docs re-pointed (instruction files, HANDOVER, AI prompt, README, plan); RELEASE-BACKLOG.md and the SPRINTS.md plan table frozen; independently reviewed. Branch project-docs (5310cd6, on main 92b8ae1). #48 merged (92b8ae1). #54 merged (issue triage). #48 (layout contributor): re-reviewed and APPROVED with follow-ups; CI green. Ours from it: the #53 "none" sentence (shrink-0) takes its own row at 390 px and scrolls 19 px sideways at 320 px / 200% text; fix pending. Decided by the CEO, posted on #48: tablet header keeps one row ("Add funds" hidden below lg); on phones the logo loses its wordmark and the top bar is sticky only from md. Both go in a follow-up PR by the layout contributor. #52 kept open until the venue ships X14. A one-file product backlog snapshot was shared with the CEO.
-
-## 2026-11-27 (Orderbook FE)
-RPC nodes 2 and 3 on three hosting regions after the Polkapool traffic measurement and before the orderbook go-live (no action here). Main at e3e0c19: sprints 0-4, #49, #51, #53 merged. GitHub issues: only #52 open org-wide; triaged in PR #54 (c8b4113): X14 gateway 24h block (venue team), story B6 in sprint 17, issue triage rule. Blocked on others: #48 (layout contributor), X14 (venue team, no reply on #52 yet). Next: sprint 5.

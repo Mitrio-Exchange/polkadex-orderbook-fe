@@ -18,6 +18,7 @@ import {
   getRouteSupportedTokens,
   getRouteConfig,
   type BridgeTokenConfig,
+  type EvmChainConfig,
 } from "@/config/bridge";
 import { bridgeExecutionEnabled } from "@/config/wagmi";
 import { BridgeWalletProvider } from "@/components/bridge/Web3ModalProvider";
@@ -28,13 +29,14 @@ import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "@/lib/
 import { bridgeCapacity } from "@/lib/wallet/capacity";
 import { displaySymbol } from "@/lib/chain/displaySymbol";
 import { CHAIN } from "@/config/brand";
+import { BRIDGE as B } from "@/copy/bridge";
 
 /**
  * Cross-chain bridge powered by Hyperbridge (ISMP) - NOT Thea/XCM.
  *
  * Driven by the REAL vendored config (`src/config/bridge.ts`). One <BridgeForm> backs
- * two screens, gated by VITE_WALLETCONNECT_PROJECT_ID:
- *  • Staged (default): config-only preview; no wallet stack; submit/connect are stubs.
+ * two screens, gated by VITE_PROJECT_ID:
+ *  • Staged (default): config-only preview; no wallet stack; sending and wallet connection are unavailable.
  *  • Live: wagmi + Web3Modal + BridgeProvider. Real EVM connect, live selected-asset
  *    balance, and on-chain submit - deposit via transferTokens(), withdraw via
  *    transferSubstrateToEvm(). The form is controlled and drives the provider's
@@ -56,7 +58,7 @@ const AUTOSWAP_PDEX = 1.5; // min PDEX kept tradable; below this we auto-swap a 
 const display = (ticker: string) =>
   displaySymbol(ticker === "WETH" ? "ETH" : ticker);
 
-const EVM = BRIDGE_CHAINS.sepolia;
+const EVM = BRIDGE_CHAINS.sepolia as EvmChainConfig;
 const SUBSTRATE = BRIDGE_CHAINS.polkadex;
 const TOKENS = getRouteSupportedTokens(EVM.id, SUBSTRATE.id);
 const ROUTE = getRouteConfig(EVM.id, SUBSTRATE.id);
@@ -72,17 +74,21 @@ type FormState = ReturnType<typeof useFormState>;
 
 interface FormProps {
   state: FormState;
-  evmConnected: boolean;
+  evmReady?: boolean;
+  evmActionLabel?: string;
   evmLabel?: string;
   balance?: number;
   /** PDEX held on Polkadex. The whole gas question turns on this. */
-  pdexBalance?: number;
+  pdexBalance?: number | null;
   submitting?: boolean;
-  onConnectEvm: () => void;
-  onSubmit: (amount: number, token: BridgeTokenConfig, isDeposit: boolean) => void;
+  onConnectEvm?: () => void;
+  onSubmit?: (amount: number, token: BridgeTokenConfig, isDeposit: boolean) => void;
 }
 
-function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, submitting, onConnectEvm, onSubmit }: FormProps) {
+function BridgeForm({
+  state, evmReady, evmActionLabel, evmLabel, balance, pdexBalance = null,
+  submitting, onConnectEvm, onSubmit,
+}: FormProps) {
   const { dir, setDir, tokenId, setTokenId, amount, setAmount, token } = state;
   const { selectedAddresses } = useProfile();
   const polkadexAddress = selectedAddresses?.mainAddress;
@@ -142,193 +148,181 @@ function BridgeForm({ state, evmConnected, evmLabel, balance, pdexBalance = 0, s
 
   // An EVM wallet is needed on both sides: the funding source (deposit) or the
   // receiving address (withdraw).
-  const evmRole = isDeposit ? `funding wallet (${EVM.name})` : `EVM wallet to receive (${EVM.name})`;
+  const preview = !onSubmit;
   const canSubmit =
     capacity.movable &&
     canSubmitAmount(amount, {
       balance: typeof balance === "number" ? balance : null,
     }) &&
-    evmConnected &&
+    evmReady &&
     !!polkadexAddress &&
     !submitting;
 
   return (
-    <Page className="max-w-md">
-      <PageTitle title="Bridge" subtitle="Cross-chain bridge powered by Hyperbridge" />
-      <ConnectGate label={`Connect your ${CHAIN.name} account to bridge`}>
-        <Card className="p-5 flex flex-col gap-3">
-          <Segmented
-            value={dir}
-            onChange={(v) => setDir(v as "in" | "out")}
-            items={[
-              { value: "in", label: "Deposit" },
-              { value: "out", label: "Withdraw" },
-            ]}
-            className="mb-1"
-          />
+    <Card className="p-5 flex flex-col gap-3">
+      <Segmented
+        value={dir}
+        onChange={(v) => setDir(v as "in" | "out")}
+        items={[
+          { value: "in", label: B.toNetwork(SUBSTRATE.name) },
+          { value: "out", label: B.toNetwork(EVM.name) },
+        ]}
+        className="mb-1"
+      />
 
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <ChainBox role="From" name={sourceChain.name} />
-            <button
-              onClick={() => setDir(isDeposit ? "out" : "in")}
-              className="grid place-items-center w-8 h-8 rounded-lg bg-surface-2 border border-border text-muted hover:text-text transition"
-              aria-label="Swap direction"
-            >
-              <RiArrowLeftRightLine className="w-4 h-4" />
-            </button>
-            <ChainBox role="To" name={destChain.name} />
-          </div>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <ChainBox role="From" name={sourceChain.name} />
+        <button
+          onClick={() => setDir(isDeposit ? "out" : "in")}
+          className="grid place-items-center w-8 h-8 rounded-lg bg-surface-2 border border-border text-muted hover:text-text transition"
+          aria-label="Swap direction"
+        >
+          <RiArrowLeftRightLine className="w-4 h-4" />
+        </button>
+        <ChainBox role="To" name={destChain.name} />
+      </div>
 
-          {evmConnected ? (
-            <div className="flex items-center gap-2 text-xs text-muted">
-              <RiWallet3Line className="w-4 h-4" /> Connected {evmRole}
-              {evmLabel ? <span className="mono"> · {evmLabel}</span> : null}
-            </div>
-          ) : (
-            <Button variant="secondary" size="sm" onClick={onConnectEvm}>
-              Connect {evmRole}
-            </Button>
-          )}
+      {preview ? (
+        <p role="status" className="text-sm text-muted">{B.preview}</p>
+      ) : evmReady ? (
+        <div className="flex items-center gap-2 text-xs text-muted">
+          <RiWallet3Line className="w-4 h-4" /> {B.linked}
+          {evmLabel ? <span className="mono"> · {evmLabel}</span> : null}
+        </div>
+      ) : (
+        <Button variant="secondary" size="sm" onClick={onConnectEvm}>
+          {evmActionLabel}
+        </Button>
+      )}
 
-          <Field label="Token">
-            <Select value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
-              {TOKENS.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {display(t.ticker)} - {t.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+      <Field label="Token">
+        <Select value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
+          {TOKENS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {display(t.ticker)} - {t.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
 
-          <Field label="Amount">
-            <Input
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.00"
-            />
-          </Field>
-          {!capacity.movable && (
-            <p role="alert" className="text-[11px] text-down mt-1">
-              {capacity.reason}
-            </p>
-          )}
-          {capacity.movable && capacity.max === null && assetIsGasCurrency && (
-            <p className="text-[11px] text-muted mt-1">
-              {/* Says why Max is unavailable. A disabled control with no reason
-                  is the defect 5.8 is about. */}
-              Leave some {display(token.ticker)} for gas on {sourceChain.name} -
-              we cannot estimate it from here, so there is no Max for this asset.
-            </p>
-          )}
-          {amountProblem && (
-            <p role="alert" className="text-[11px] text-down mt-1">
-              {amountProblem}
-            </p>
-          )}
-          {typeof balance === "number" && (
-            <div className="flex justify-between text-xs text-muted -mt-1">
-              <span>
-                Balance: <span className="mono">{balance.toFixed(4)}</span> {display(token.ticker)}
-              </span>
-              {/*
-                Fills the CAPACITY, not the balance. Disabled when no maximum
-                can be computed - for native ETH that is the honest state,
-                because gas leaves this same balance and we cannot quote it.
-              */}
-              <button
-                className="text-accent-2 font-semibold disabled:opacity-40"
-                disabled={!capacity.movable || capacity.max === null}
-                onClick={() =>
-                  capacity.movable &&
-                  capacity.max !== null &&
-                  setAmount(String(capacity.max))
-                }
-              >
-                Max
-              </button>
-            </div>
-          )}
-
+      <Field label="Amount">
+        <Input
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="0.00"
+        />
+      </Field>
+      {!capacity.movable && (
+        <p role="alert" className="text-[11px] text-down mt-1">
+          {capacity.reason}
+        </p>
+      )}
+      {capacity.movable && capacity.max === null && assetIsGasCurrency && (
+        <p className="text-[11px] text-muted mt-1">
+          {/* Says why Max is unavailable. A disabled control with no reason
+              is the defect 5.8 is about. */}
+          {B.maxUnknown(display(token.ticker), sourceChain.name)}
+        </p>
+      )}
+      {amountProblem && (
+        <p role="alert" className="text-[11px] text-down mt-1">
+          {amountProblem}
+        </p>
+      )}
+      {typeof balance === "number" && (
+        <div className="flex justify-between text-xs text-muted -mt-1">
+          <span>
+            Balance: <span className="mono">{balance.toFixed(4)}</span> {display(token.ticker)}
+          </span>
           {/*
-            Was a flat three-row list: a relayer fee in USDC, a source gas
-            "Quoted at signing", and a receipt - three tokens and two wallets
-            stacked in one column, which reads as being charged several times
-            for one thing. BridgeFees groups by WHO PAYS, and pulls the PDEX
-            problem out of the number panel into prose, because
-            "the fee is in a token you do not hold yet" is a comprehension
-            problem and no number of decimal places fixes it.
+            Fills the CAPACITY, not the balance. Disabled when no maximum
+            can be computed - for native ETH that is the honest state,
+            because gas leaves this same balance and we cannot quote it.
           */}
-          <BridgeFees
-            amount={amt}
-            assetTicker={display(token.ticker)}
-            sourceNativeTicker={display(sourceChain.nativeCurrency.symbol)}
-            relayerFeeRate={relayerRate}
-            minPdexForGas={AUTOSWAP_PDEX}
-            pdexBalance={pdexBalance}
-            // FALSE until the conversion exists (E12-S16). Wiring this to
-            // `isDeposit` made the panel promise every first-time depositor
-            // that a slice of their deposit becomes PDEX for gas - and nothing
-            // implements that. The panel now tells them the truth instead: they
-            // hold no PDEX, and here is what to do about it.
-            //
-            // One prop flips back the day the swap ships.
-            autoGasEnabled={false}
-          />
+          <button
+            className="text-accent-2 font-semibold disabled:opacity-40"
+            disabled={!capacity.movable || capacity.max === null}
+            onClick={() =>
+              capacity.movable &&
+              capacity.max !== null &&
+              setAmount(String(capacity.max))
+            }
+          >
+            Max
+          </button>
+        </div>
+      )}
 
-          <Button full size="lg" disabled={!canSubmit} onClick={() => onSubmit(amt, token, isDeposit)}>
-            {submitting
-              ? "Confirm in your wallet…"
-              : amt > 0
-                ? `${isDeposit ? "Bridge" : "Withdraw"} ${display(token.ticker)}`
-                : "Enter an amount"}
-          </Button>
+      {/*
+        Was a flat three-row list: a relayer fee in USDC, a source gas
+        "Quoted at signing", and a receipt - three tokens and two wallets
+        stacked in one column, which reads as being charged several times
+        for one thing. BridgeFees groups by WHO PAYS, and pulls the PDEX
+        problem out of the number panel into prose, because
+        "the fee is in a token you do not hold yet" is a comprehension
+        problem and no number of decimal places fixes it.
+      */}
+      <BridgeFees
+        amount={amt}
+        assetTicker={display(token.ticker)}
+        sourceNativeTicker={display(sourceChain.nativeCurrency.symbol)}
+        relayerFeeRate={relayerRate}
+        minPdexForGas={AUTOSWAP_PDEX}
+        pdexBalance={pdexBalance}
+        // FALSE until the conversion exists (E12-S16). Wiring this to
+        // `isDeposit` made the panel promise every first-time depositor
+        // that a slice of their deposit becomes PDEX for gas - and nothing
+        // implements that. The panel now tells them the truth instead: they
+        // hold no PDEX, and here is what to do about it.
+        //
+        // One prop flips back the day the swap ships.
+        autoGasEnabled={false}
+      />
 
-          <p className="text-xs text-muted flex gap-2">
-            <RiInformationLine className="w-4 h-4 shrink-0" />
-            {/*
-              UX learnings 7.8: when funds cross two hops to become usable, the
-              first hop must NAME the second. "Your Polkadex balance" implied
-              the funds would be tradable. They are not - bridging lands them in
-              the funding account, and moving to trading is a separate step with
-              its own extrinsic. Two testers filed that gap as a bug.
-            */}
-            {isDeposit
-              ? "Arrives in your funding account in 2-3 mins after source-chain finality. To trade with it, move it to your trading balance."
-              : "Arrives in your EVM wallet in 2-3 mins after source-chain finality."}
-          </p>
-        </Card>
-      </ConnectGate>
-    </Page>
+      {onSubmit && (
+        <Button full size="lg" disabled={!canSubmit} onClick={() => onSubmit(amt, token, isDeposit)}>
+          {submitting ? B.pending : amt > 0 ? B.send(display(token.ticker)) : B.amountNeeded}
+        </Button>
+      )}
+
+      <p className="text-xs text-muted flex gap-2">
+        <RiInformationLine className="w-4 h-4 shrink-0" />
+        {/*
+          UX learnings 7.8: when funds cross two hops to become usable, the
+          first hop must NAME the second. "Your Polkadex balance" implied
+          the funds would be tradable. They are not - bridging lands them in
+          the funding account, and moving to trading is a separate step with
+          its own extrinsic. Two testers filed that gap as a bug.
+        */}
+        {isDeposit ? B.inbound(destChain.name) : B.outbound(destChain.name)}
+      </p>
+    </Card>
   );
 }
 
 /** Config-only preview (default). No wallet stack mounted. */
 function BridgeStaged() {
   const state = useFormState();
-  const [evmConnected, setEvmConnected] = useState(false);
-  return (
-    <BridgeForm
-      state={state}
-      evmConnected={evmConnected}
-      onConnectEvm={() => {
-        setEvmConnected(true);
-        toast.info("Set VITE_WALLETCONNECT_PROJECT_ID to enable real EVM wallet connect.");
-      }}
-      onSubmit={(amt, token, isDeposit) =>
-        toast.info(
-          `${isDeposit ? "Bridging" : "Withdrawing"} ${amt} ${display(token.ticker)} via Hyperbridge - enable execution to sign.`,
-        )
-      }
-    />
-  );
+  return <BridgeForm state={state} />;
+}
+
+/** Wallet providers can wrap the explicit request-refused code in several causes. */
+function walletDeclined(error: unknown): boolean {
+  const seen = new Set<object>();
+  while (typeof error === "object" && error !== null && !seen.has(error)) {
+    if ("code" in error && error.code === 4001) return true;
+    seen.add(error);
+    error = "cause" in error ? error.cause : undefined;
+  }
+  return false;
 }
 
 /** Real execution: EVM connect (Web3Modal) + live balance + on-chain submit. */
 function BridgeLiveInner() {
   const state = useFormState();
   const { open } = useWeb3Modal();
-  const { address: evmAddress, isConnected } = useAccount();
+  const { address: evmAddress, isConnected, chainId } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { selectedAddresses } = useProfile();
   const polkadexAddress = selectedAddresses?.mainAddress;
@@ -355,27 +349,15 @@ function BridgeLiveInner() {
     if (bridge.isEvmSource !== wantEvmSource) bridge.onSwitchChain();
   }, [state.dir]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const needsNetworkSwitch = state.dir === "in" && isConnected && !!evmAddress && chainId !== EVM.chainId;
+  const evmReady = isConnected && !!evmAddress && (state.dir === "out" || (!!walletClient && !needsNetworkSwitch));
+
   const onSubmit = async (amt: number, token: BridgeTokenConfig, isDeposit: boolean) => {
-    if (!polkadexAddress) {
-      toast.error(`Connect your ${CHAIN.name} account first`);
-      return;
-    }
-    if (!evmAddress) {
-      toast.error("Connect an EVM wallet");
-      open();
-      return;
-    }
+    if (!polkadexAddress || !evmAddress || !evmReady) return;
     try {
       setSubmitting(true);
       if (isDeposit) {
-        // transferTokens takes the wallet client and signer address explicitly
-        // rather than resolving them internally. That is deliberate upstream:
-        // the caller already knows which chain the user is connected to, and a
-        // function that reaches for ambient wallet state signs with whatever
-        // happens to be connected at the moment it runs.
-        if (!walletClient || !evmAddress) {
-          throw new Error("Connect an EVM wallet before bridging.");
-        }
+        if (!walletClient) return;
         await transferTokens({
           amount: amt,
           recipient: polkadexAddress,
@@ -383,7 +365,7 @@ function BridgeLiveInner() {
           walletClient,
           address: evmAddress,
         });
-        toast.success("Deposit submitted - funds reflect in 2-3 mins");
+        toast.info(B.sent(EVM.name), { description: B.inbound(SUBSTRATE.name) });
       } else {
         await transferSubstrateToEvm({
           amount: amt,
@@ -392,12 +374,14 @@ function BridgeLiveInner() {
           decimals: token.decimals,
           assetId: token.chains.polkadex?.assetId ? Number(token.chains.polkadex.assetId) : undefined,
         });
-        toast.success("Withdrawal submitted - funds reflect in 2-3 mins");
+        toast.info(B.sent(SUBSTRATE.name), { description: B.outbound(EVM.name) });
       }
     } catch (e) {
-      toast.error("Bridge transfer failed", {
-        description: e instanceof Error ? e.message : String(e),
-      });
+      if (walletDeclined(e)) {
+        toast.error(B.declined, { description: B.afterDecline });
+      } else {
+        toast.error(B.unknown, { description: B.afterUnknown });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -406,30 +390,35 @@ function BridgeLiveInner() {
   return (
     <BridgeForm
       state={state}
-      evmConnected={isConnected}
+      evmReady={evmReady}
+      evmActionLabel={needsNetworkSwitch ? B.switchNetwork(EVM.name) : B.connectOther(EVM.name)}
       evmLabel={evmAddress ? `${evmAddress.slice(0, 6)}…${evmAddress.slice(-4)}` : undefined}
       balance={bridge.selectedAssetBalance}
       // The gas question turns entirely on this number: Polkadex charges its
       // fee in PDEX, and a first-time bridger holds none.
       pdexBalance={pdexBalance}
       submitting={submitting}
-      onConnectEvm={() => open()}
+      onConnectEvm={() => needsNetworkSwitch ? open({ view: "Networks" }) : open()}
       onSubmit={onSubmit}
     />
   );
 }
 
 export function Bridge() {
-  if (bridgeExecutionEnabled) {
-    return (
-      <BridgeWalletProvider>
-        <BridgeProvider>
-          <BridgeLiveInner />
-        </BridgeProvider>
-      </BridgeWalletProvider>
-    );
-  }
-  return <BridgeStaged />;
+  return (
+    <Page className="max-w-md">
+      <PageTitle title="Bridge" subtitle={B.subtitle} />
+      {bridgeExecutionEnabled ? (
+        <ConnectGate label={B.connectMain(CHAIN.name)}>
+          <BridgeWalletProvider>
+            <BridgeProvider>
+              <BridgeLiveInner />
+            </BridgeProvider>
+          </BridgeWalletProvider>
+        </ConnectGate>
+      ) : <BridgeStaged />}
+    </Page>
+  );
 }
 
 function ChainBox({ role, name }: { role: string; name: string }) {
