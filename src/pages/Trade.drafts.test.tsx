@@ -22,7 +22,7 @@ vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () 
 }) }));
 
 const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, deferUnlock: false,
-  balanceState: "ready", freeQuote: "120", simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
+  ask: "0.8", balanceState: "ready", freeQuote: "120", simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => ({ mainAddress: state.main, tradeAddress: state.key, pair: () => undefined }) }));
 const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
   quoteAsset: { id: "local:7", ticker: "USDT", decimal: 6 }, price_tick_size: 0.0001, qty_step_size: 0.1,
@@ -42,7 +42,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useMarkets: () => ({ list: state.loading ? [] : [market, other], loading: state.loading }),
   useFunds: () => ({ balances: [{ asset: market.quoteAsset, free: 120, freeText: state.freeQuote }, { asset: market.baseAsset, free: 50, freeText: "50" }],
     tradingBalanceState: state.balanceState, refreshTradingBalance: vi.fn() }),
-  useBookLevels: () => ({ asks: [["0.8", "1000"]], bids: [["0.79", "1000"]] }),
+  useBookLevels: () => ({ asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]] }),
   useOrderbook: () => ({ asks: [[0.8, 1000]], bids: [[0.79, 1000]] }),
   useRecentTrades: () => ({ list: [] }), useOpenOrders: () => ({ openOrders: [], isLoading: false, isError: false }),
   useSimpleOrder: () => ({ mutateAsync: state.simple, isPending: false }),
@@ -91,7 +91,7 @@ const startPrice = async () => {
   return within(screen.getByRole("dialog", { name: P.title }));
 };
 beforeEach(() => {
-  vi.resetAllMocks(); state.balanceState = "ready"; state.freeQuote = "120"; state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
+  vi.resetAllMocks(); state.ask = "0.8"; state.balanceState = "ready"; state.freeQuote = "120"; state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
   state.simple.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all" });
 });
 
@@ -517,4 +517,15 @@ describe("Advanced order form essentials", () => {
     expect(screen.getByRole("button", { name: "100%" })).toBeDisabled();
     expect(screen.getByRole("slider")).toBeDisabled();
   });
+});
+
+it("recalculates the slider share after the book moves without resizing a market draft", async () => {
+  const view = open(); await toPro();
+  await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "50%" }));
+  expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("75");
+  state.ask = "1.6"; view.redraw();
+  expect(screen.getByRole("slider")).toHaveValue("100");
+  expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("75");
+  expect(state.place).not.toHaveBeenCalled();
 });

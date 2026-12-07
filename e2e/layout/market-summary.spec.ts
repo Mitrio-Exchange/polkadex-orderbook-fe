@@ -39,3 +39,18 @@ for (const width of [320, 390, 1440]) {
     });
   }
 }
+
+test("a phone user can search the only listed market and dismiss the finder by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/e2e/layout/index.html?text=200");
+  const opener = page.getByRole("button", { name: "Find a market" });
+  await opener.click();
+  const search = page.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  await search.fill("absent");
+  await expect(page.getByText("No markets match.")).toBeVisible();
+  expect(await search.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(opener).toBeFocused();
+});

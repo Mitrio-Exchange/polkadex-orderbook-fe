@@ -79,3 +79,8 @@ describe("a figure to its step's places (stepped)", () => {
     expect(stepped(1.5, -1)).toBe(num(1.5));
   });
 });
+
+it("shows a book cell at all 38 market places", () => {
+  const price = "0." + "0".repeat(37) + "7";
+  expect(stepped(price, 38)).toBe(price);
+});

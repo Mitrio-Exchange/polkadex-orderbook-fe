@@ -100,3 +100,10 @@ describe("floorUnits", () => {
     for (const bad of [Number.NaN, -1, "abc", "1e-7"]) expect(floorUnits(bad, 6)).toBeNull();
   });
 });
+
+it("round-trips a book price at 38 quote decimals back to the original wire integer", () => {
+  const terms = { baseDecimals: 0, quoteDecimals: 38, lot: 1n, tick: 1n };
+  const display = priceText(7n, terms);
+  expect(display).toBe("0." + "0".repeat(37) + "7");
+  expect(perLotPrice(display, terms)).toBe(7n);
+});

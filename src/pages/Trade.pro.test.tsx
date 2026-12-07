@@ -262,3 +262,13 @@ describe("Advanced market discovery and book edits", () => {
     expect(data.place).not.toHaveBeenCalled();
   });
 });
+
+it("closes market search with Escape and restores focus to the trigger", async () => {
+  await renderPro();
+  const trigger = screen.getByRole("button", { name: "Find a market" });
+  await userEvent.click(trigger);
+  expect(screen.getByRole("searchbox")).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(trigger).toHaveFocus();
+});
