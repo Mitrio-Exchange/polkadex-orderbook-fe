@@ -6,7 +6,7 @@ export const EXIT_RECOVERY = {
   wait: (height: string) => `Check again when the network reaches ${height}.`,
   address: "Wallet address",
   ledger: "Balance file (optional)",
-  fileHint: "Use a saved balance file if the online copy is out of reach.",
+  fileHint: "If the online copy is out of reach, choose a saved copy of this file.",
   find: "Find my coins",
   checked: "Coins due",
   empty: "No coins are due for this wallet.",

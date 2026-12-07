@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { exitLedgerPath } from "@/venue/exit";
 import { exitNetwork } from "@/config/exit";
 import { EXIT_RECOVERY as T } from "@/copy/exitRecovery";
 import { EXIT_STATUS } from "@/copy/exitStatus";
@@ -119,7 +120,7 @@ export function ExitRecovery() {
               <input type="file" className={field} aria-describedby="ledger-hint"
                 onChange={e => {clear(); setFile(e.target.files?.[0]);}} />
             </label>
-            <p id="ledger-hint" className="text-sm text-muted">{T.fileHint}</p>
+            <p id="ledger-hint" className="text-sm text-muted">{T.fileHint} <code className="break-all">{exitLedgerPath(gate.snapshotId)}</code></p>
             <Button type="submit" disabled={!account.trim() || busy}>{T.find}</Button>
           </form>
           {busy && <p role="status">{T.checking}</p>}
