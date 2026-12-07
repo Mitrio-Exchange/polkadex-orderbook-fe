@@ -57,9 +57,9 @@ import { FUNDS } from "@/copy/funds";
 import { loadTradeView, saveTradeView, type TradeView } from "@/lib/trade/viewPreference";
 import type { SimpleDraft, AdvancedDraft } from "@/lib/trade/draft";
 
-const OrderHistory = lazy(() => import("./History").then(m => ({ default: m.OrderHistory })));
-const TradeHistory = lazy(() => import("./History").then(m => ({ default: m.TradeHistory })));
-const WalletOverview = lazy(() => import("./Wallet").then(m => ({ default: m.WalletOverview })));
+const OrderHistory = lazy(() => import("@/pages/History").then(m => ({ default: m.OrderHistory })));
+const TradeHistory = lazy(() => import("@/pages/History").then(m => ({ default: m.TradeHistory })));
+const WalletOverview = lazy(() => import("@/pages/Wallet").then(m => ({ default: m.WalletOverview })));
 
 export function Trade() {
   const { id = defaultConfig.landingPageMarket } = useParams();

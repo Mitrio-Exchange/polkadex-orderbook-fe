@@ -68,6 +68,8 @@ describe("grouped order book", () => {
   });
   it("keeps an unreadable group distinct from an empty side", () => {
     expect(groupLevels(market, [], "Ask", 10)).toEqual([]);
+    const coarse = { ...market, orderTerms: { ...market.orderTerms, tick: "5" } };
+    expect(groupLevels(coarse, [["1.24","1"]], "Ask", 10)).toBeNull();
     expect(groupLevels(market, [["1.21","1"]], "Ask", 10)).toBeNull();
     expect(groupLevels(market, [["1.2","unknown"]], "Bid", 10)).toBeNull();
     expect(groupLevels({...market, orderTerms: undefined}, [], "Bid", 100)).toBeNull();

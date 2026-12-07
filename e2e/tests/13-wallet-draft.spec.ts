@@ -63,6 +63,8 @@ test("Advanced shows independent side-by-side drafts from 1280px and one form be
   const left = (await buy.boundingBox())!, right = (await sell.boundingBox())!;
   expect(right.x).toBeGreaterThanOrEqual(left.x + left.width - 1);
   expect(Math.abs(right.y-left.y)).toBeLessThan(2);
+  await buy.getByRole("textbox",{name:/Amount/}).focus();
+  await expect(buy.getByText("Keys act on this side.")).toBeVisible();
   await buy.getByRole("textbox",{name:/Amount/}).fill("2");
   await sell.getByRole("textbox",{name:/Amount/}).fill("8");
   await expect(buy.getByRole("textbox",{name:/Amount/})).toHaveValue("2");
