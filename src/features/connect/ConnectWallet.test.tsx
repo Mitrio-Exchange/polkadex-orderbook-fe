@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { CONNECT_WALLET as C } from "@/copy/connectWallet";
@@ -22,7 +22,7 @@ const { provider, setup, estimate, refresh, wallet, access, limits, store, ACCOU
     subscribe(listener: () => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); },
     bump() { this.version += 1; this.listeners.forEach((l) => l()); },
   },
-  wallet: { status: { talisman: "installed" } as Record<string, string>, connect: vi.fn(async (_id: string) => true), register: vi.fn() },
+  wallet: { accounts: [] as { address: string; name: string; source: string }[], status: { talisman: "installed" } as Record<string, string>, connect: vi.fn(async (_id: string) => true), register: vi.fn() },
   provider: {
     selectedWallet: undefined as undefined | { address: string; name: string; source: string },
     selectedExtension: { id: "talisman" }, onSelectExtension: vi.fn(), onSelectWallet: vi.fn(),
@@ -38,7 +38,7 @@ const { provider, setup, estimate, refresh, wallet, access, limits, store, ACCOU
 }));
 vi.mock("@aksumite/react-providers", () => ({
   useExtensions: () => ({ extensionsStatus: wallet.status, setExtensionStatus: wallet.register }),
-  useExtensionAccounts: () => ({ extensionAccounts: [ACCOUNT], connectExtensionAccounts: wallet.connect }),
+  useExtensionAccounts: () => ({ extensionAccounts: wallet.accounts, connectExtensionAccounts: wallet.connect }),
 }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", async () => {
   const React = await import("react");
@@ -74,6 +74,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
   vi.clearAllMocks();
+  wallet.accounts = [ACCOUNT];
+  provider.selectedExtension = { id: "talisman" };
   wallet.status = { talisman: "installed" };
   wallet.connect.mockReset().mockResolvedValue(true);
   provider.onRegisterTradeAccount.mockReset().mockImplementation(async () => {
@@ -526,6 +528,82 @@ describe("choosing a wallet", () => {
   });
 });
 
+
+describe("when the chosen wallet shares no accounts", () => {
+  const retry = () => screen.getByRole("button", { name: "Check accounts again" });
+
+  async function openEmpty() {
+    wallet.status = { talisman: "connected" };
+    wallet.accounts = [{ ...ACCOUNT, name: "Other wallet account", source: "subwallet-js" }];
+    render(<MemoryRouter initialEntries={["/trading/DOTUSDT?view=simple"]}><ConnectWallet /><Where /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+  }
+
+  it("asks the user to share an account, then retries only that wallet on request", async () => {
+    await openEmpty();
+    expect(screen.getByText(/share an account with this site/i)).toBeVisible();
+    expect(screen.queryByText(/reload/i)).toBeNull();
+    expect(screen.queryByText("Other wallet account")).toBeNull();
+    expect(wallet.connect).not.toHaveBeenCalled();
+    let finish!: () => void;
+    wallet.connect.mockImplementationOnce(() => new Promise<boolean>(resolve => {
+      finish = () => { wallet.accounts = [ACCOUNT]; store.bump(); resolve(true); };
+    }));
+    await userEvent.click(retry());
+    expect(retry()).toBeDisabled();
+    expect(screen.getByText(T.walletAsking)).toHaveAttribute("role", "status");
+    await userEvent.click(retry());
+    expect(wallet.connect.mock.calls).toEqual([["talisman"]]);
+    await act(async () => finish());
+    expect(await screen.findByRole("button", { name: /My wallet/ })).toBeVisible();
+    expect(screen.queryByText("Check accounts again")).toBeNull();
+    expect(provider.onSelectWallet).not.toHaveBeenCalled();
+    expect(screen.getByTestId("where")).toHaveTextContent("/trading/DOTUSDT?view=simple");
+  });
+
+  it.each(["refused", "failed"])("can retry after a %s request and report a still-empty answer", async failure => {
+    await openEmpty();
+    if (failure === "refused") wallet.connect.mockResolvedValueOnce(false);
+    else wallet.connect.mockRejectedValueOnce(new Error("private provider message"));
+    await userEvent.click(retry());
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.walletRefused);
+    expect(screen.queryByText(/private provider message/)).toBeNull();
+    await userEvent.click(retry());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText(/no shared accounts yet/i)).toHaveAttribute("role", "status");
+    expect(retry()).toBeEnabled();
+  });
+
+  it("goes back to wallet discovery if the chosen wallet is gone", async () => {
+    await openEmpty();
+    Object.defineProperty(window, "injectedWeb3", { configurable: true, value: undefined });
+    await userEvent.click(retry());
+    expect(await screen.findByRole("button", { name: C.recheck })).toBeVisible();
+    expect(wallet.connect).not.toHaveBeenCalled();
+    expect(screen.getByTestId("where")).toHaveTextContent("/trading/DOTUSDT?view=simple");
+  });
+
+  it("keeps a late refusal on the account screen that made the request", async () => {
+    await openEmpty();
+    let finish!: () => void;
+    wallet.connect.mockImplementationOnce(() => new Promise<boolean>(resolve => { finish = () => resolve(false); }));
+    await userEvent.click(retry());
+    await userEvent.click(screen.getByRole("button", { name: "Choose account" }));
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    await act(async () => finish());
+    expect(retry()).toBeEnabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("never lists another wallet's accounts when the selected extension is cleared", async () => {
+    await openEmpty();
+    act(() => { Object.assign(provider, { selectedExtension: undefined }); store.bump(); });
+    expect(screen.queryByText("Other wallet account")).toBeNull();
+    expect(screen.getByText("Choose a wallet to see its accounts.")).toBeVisible();
+    expect(screen.queryByText("Check accounts again")).toBeNull();
+    expect(screen.getByRole("button", { name: "Choose account" })).toBeEnabled();
+  });
+});
 
 describe("getting a wallet", () => {
   it("offers two desktop wallets and three steps when none is usable", () => {
