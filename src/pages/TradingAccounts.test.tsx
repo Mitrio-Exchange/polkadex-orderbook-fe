@@ -21,11 +21,15 @@ const { state } = vi.hoisted(() => ({ state: {
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`,
   removeHere: undefined as undefined | ((address: string) => Promise<void>),
   restoreHere: undefined as undefined | ((input: { file: unknown; password: string }) => Promise<void>),
+  walletReady: true, storedAddresses: undefined as string[] | undefined,
   local: [] as { address: string }[], read: vi.fn(), sign: vi.fn(), remove: vi.fn(), setup: vi.fn(),
   removal: null as RemovalAttempt | null, export: vi.fn(), requestExport: vi.fn(), success: vi.fn(), pair: { isLocked: false }, estimate: vi.fn(),
 } }));
 vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
-vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { sign: state.sign, getPair: () => state.pair } }) }));
+vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({
+  wallet: { sign: state.sign, getPair: () => state.pair }, isReady: state.walletReady,
+  localAddresses: state.storedAddresses ?? state.local.map(account => account.address),
+}) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: vi.fn() } }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: state.main, tradeAddress: state.proxy } }) }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConnectWalletProvider: () => ({
@@ -50,6 +54,8 @@ beforeEach(() => {
   state.main = `0x${"11".repeat(32)}`;
   state.removeHere = undefined;
   state.restoreHere = undefined;
+  state.walletReady = true;
+  state.storedAddresses = undefined;
   state.local = [];
   state.removal = null;
   state.export.mockReset();
@@ -456,6 +462,23 @@ describe("choosing a key backup to restore", () => {
     expect(screen.getByLabelText(/^Backup file/)).toBeDisabled();
     expect(screen.getByPlaceholderText(R.filePasswordHint)).toBeDisabled();
     expect(screen.getByRole("button", { name: "Not now" })).toBeDisabled();
+  });
+
+  it("prepares the file while the local wallet loads and checks its address list before writing", async () => {
+    state.walletReady = false;
+    state.restoreHere = vi.fn();
+    const view = open();
+    await userEvent.click(await screen.findByRole("button", { name: R.restore }));
+    await choose(file("local.json", async () => data(state.proxy)));
+    expect(restore()).toBeDisabled();
+    expect(screen.getByText("Checking the keys in this browser...")).toBeVisible();
+    state.walletReady = true;
+    // The wallet lists the address even when a pair lookup has not returned it.
+    state.storedAddresses = [ss58(state.proxy)];
+    view.redraw();
+    await userEvent.click(restore());
+    expect(screen.getByRole("alert")).toHaveTextContent(R.alreadyHere);
+    expect(state.restoreHere).not.toHaveBeenCalled();
   });
 
   it("uses the existing local key even if the file spells its address differently", async () => {
