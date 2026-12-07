@@ -194,7 +194,7 @@ describe("linked keys page with its real query hook", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(T.failed);
     expect(screen.getByText(T.chainUnknown)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /back up/i })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Restore from a backup file" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Use a backup file to restore a key" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Remove from the exchange" })).not.toBeInTheDocument();
   });
   it("shows loading, then a genuine empty result with a next step", async () => {
@@ -309,7 +309,7 @@ describe("linked keys page with its real query hook", () => {
 
 it("tells the trader which backup file and password restore a key", async () => {
   open();
-  await userEvent.click(await screen.findByRole("button", { name: "Restore from a backup file" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Use a backup file to restore a key" }));
   expect(screen.getByText("Choose the JSON backup from the browser that made this key. Use the password for that file.")).toBeVisible();
   expect(screen.getByPlaceholderText("Leave blank if the file has no password")).toBeVisible();
 });
@@ -319,6 +319,7 @@ it("keeps the local key when the browser removal tool is unavailable", async () 
   open();
   await userEvent.click(await screen.findByRole("button", { name: "Remove from this browser" }));
   const group = within(screen.getByRole("group", { name: "Remove from this browser" }));
+  expect(group.getByText("You use this key to trade. If you remove it, this browser will disconnect.")).toBeVisible();
   await userEvent.type(group.getByRole("textbox"), "REMOVE");
   await userEvent.click(group.getByRole("button", { name: "Remove from this browser" }));
   expect(await screen.findByText("The key could not be removed here. Reload the page and try again.")).toBeVisible();
@@ -327,7 +328,7 @@ it("keeps the local key when the browser removal tool is unavailable", async () 
 
 it("keeps the backup form open when the restore tool is unavailable", async () => {
   open();
-  await userEvent.click(await screen.findByRole("button", { name: "Restore from a backup file" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Use a backup file to restore a key" }));
   await restoreBackup();
   expect(await screen.findByText("The key could not be restored here. Reload the page and try again.")).toBeVisible();
   expect(state.success).not.toHaveBeenCalled();
@@ -344,7 +345,7 @@ it("confirms the key was restored only after the backup tool finishes", async ()
   let finish!: () => void;
   state.restoreHere = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
   open();
-  await userEvent.click(await screen.findByRole("button", { name: "Restore from a backup file" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Use a backup file to restore a key" }));
   await restoreBackup();
   expect(state.restoreHere).toHaveBeenCalledOnce();
   expect(state.success).not.toHaveBeenCalled();
