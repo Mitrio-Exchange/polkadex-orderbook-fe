@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-06 - Iteration 12 started
+PR #117 merged. P0 #62 adds a practice market with its own funds for adding, buying, selling and sending. It supports refusals, partial trades, cancellation and lost replies without a real wallet. Adult usability sessions remain with #90. #56 continues separately. #57 still needs deployed links and real wallets. Decisions #99 and #103 remain with the CEO with no stated deadline.
+
 ## 2026-12-06 - Iteration 11 started
 PR #116 merged with both checks passing. Iteration 11 continues P0 #56 on local key backups. The restore form stays usable during a chain lookup, checks the local wallet before writing, and gives a next step for each known file or password error. #75 awaits review closeout. Release Sprint 06 still waits on real-wallet and deployed-link evidence for #57. CEO decisions #99 and #103 remain open with no stated deadline.
 
@@ -33,7 +36,3 @@ The sprint item remains in progress. Mobile links need deployment qualification 
 The standing sprint rule requires a regression test before each behavior change, a passing run and a caught mutation. The proposed CI change verifies red checkpoints in Git and checks the PR evidence. Sprint closeout requires evidence for every delivered behavior. Independent review is pending. Main is unprotected. The merge-control decision remains tracked in #103. No deadline was set for that decision.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
-
-## 2026-12-06 (Orderbook FE) - Iteration 2 layout in review
-Prepared #100 and #101 for review. The header fits on one tablet row, and the market summary fits at 320px and 390px with enlarged text. The browser suite covers signed-in and signed-out header layouts and the absent daily figures. The sprint record has the failing measurements and mutation results.
-The changes await independent review and merge. Issue #52 still needs X14 from the venue team. Decisions #99 and #103 remain with the CEO. The Project schedules this iteration for December 11-24.

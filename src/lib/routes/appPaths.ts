@@ -13,7 +13,10 @@ import { LEGAL_ROUTES } from "./legal";
  *
  * Import-free apart from the route modules.
  */
+export const DEMO_PATH = "/demo";
+
 export const APP_PATHS: readonly string[] = [
+  DEMO_PATH,
   TRADE.markets,
   ...Object.values(WALLET),
   "/swap",

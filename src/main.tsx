@@ -10,8 +10,13 @@ import { BRAND } from "./config/brand";
 import { initSentry } from "./lib/sentry";
 import "./i18n";
 import "./index.css";
-import { Providers } from "./providers/Providers";
-import { App } from "./App";
+
+// A direct practice visit must not initialise wallets, subscriptions or the venue.
+const LiveExchange = React.lazy(async () => {
+  initSentry();
+  const [{ Providers }, { App }] = await Promise.all([import("./providers/Providers"), import("./App")]);
+  return { default: () => <Providers><App /></Providers> };
+});
 
 // The venue is reached through its gateway and the chain it settles on, both
 // configured from the VENUE_* settings (src/config/venue.ts). There is no
@@ -56,9 +61,6 @@ setRuntimeConfig(__MM_RUNTIME_CONFIG__);
   }
 }
 
-// No-ops without a DSN, and loads the SDK only when there is one.
-initSentry();
-
 // The name is provisional (codename MM), so it is applied at runtime from a
 // single source rather than being frozen into index.html.
 /*
@@ -78,9 +80,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <HostingBoundary>
       <AppRouter>
-        <Providers>
-          <App />
-        </Providers>
+        <React.Suspense fallback={null}><LiveExchange /></React.Suspense>
       </AppRouter>
     </HostingBoundary>
   </React.StrictMode>

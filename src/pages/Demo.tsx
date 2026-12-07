@@ -1,0 +1,157 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { DEMO as T } from "@/copy/demo";
+import { TRADE } from "@/lib/routes/wallet";
+import { Button, Card, Field, Input, Select } from "@/ui";
+import {
+  COINS, PRACTICE_PRICE, display, initialDemo, isTrade, outcomesFor, quantity, quoteDemo, readDemo, runDemo,
+  type Action, type DemoCoin, type DemoCommand, type DemoState, type Outcome, type Request,
+} from "@/lib/demo/venue";
+
+const key = "orderbook.demo.v1";
+
+function start() {
+  try {
+    return { session: readDemo(sessionStorage.getItem(key)), saved: true };
+  } catch {
+    return { session: readDemo(null), saved: false };
+  }
+}
+
+function Balances({ state }: { state: DemoState }) {
+  return <Card className="overflow-x-auto p-4 sm:p-6">
+    <table className="w-full text-right text-sm">
+      <caption className="pb-4 text-left text-lg font-semibold">{T.balances}</caption>
+      <thead className="text-xs text-muted"><tr>
+        {[T.coin, T.ready, T.held, T.wallet, T.total].map((heading, i) =>
+          <th scope="col" key={heading} className={i === 0 ? "text-left" : "pl-2"}>{heading}</th>)}
+      </tr></thead>
+      <tbody>{COINS.map(coin => {
+        const held = state.waiting.reduce((sum, order) => order.coin === coin ? sum + order.held : sum, 0n);
+        const ready = state.ready[coin];
+        const wallet = state.wallet[coin];
+        return <tr key={coin} className="border-b border-border last:border-0">
+          <th scope="row" className="py-3 text-left">{coin}</th>
+          {[ready, held, wallet, ready + held + wallet].map((units, i) =>
+            <td key={i} className="pl-2 font-mono tabular-nums">{display(units)}</td>)}
+        </tr>;
+      })}</tbody>
+    </table>
+  </Card>;
+}
+
+export function Demo() {
+  const [{ session, saved }, setPractice] = useState(start);
+  const [action, setAction] = useState<Action>("add");
+  const [coin, setCoin] = useState<DemoCoin>("USDT");
+  const [amount, setAmount] = useState("");
+  const [outcome, setOutcome] = useState<Outcome>("fill");
+  const [review, setReview] = useState<{ request: Request; summary: string } | null>(null);
+  const [error, setError] = useState("");
+
+  function persist(state: DemoState, events: DemoCommand[]) {
+    let stored = false;
+    try {
+      sessionStorage.setItem(key, JSON.stringify(events));
+      stored = true;
+    } catch { /* In-memory practice can continue in this tab. */ }
+    setPractice({ session: { state, events }, saved: stored });
+  }
+
+  function choose(next: Action) {
+    if (action === next) return;
+    setAction(next);
+    setCoin(next === "sell" || next === "send" ? COINS[0] : "USDT");
+    setOutcome("fill");
+    setAmount("");
+    setError("");
+  }
+
+  function preview() {
+    if (!session) return;
+    const request = { action, amount, coin, outcome };
+    const q = quoteDemo(session.state, request);
+    if (!q.ok) { setError(q.error); return; }
+    const spent = quantity(q.spent, q.from);
+    const summary = action === "add" ? T.addReview(spent) : action === "send" ? T.sendReview(spent)
+      : T.tradeReview(spent, quantity(q.received, q.to));
+    setReview({ request, summary });
+    setError("");
+  }
+
+  function commit(command: DemoCommand) {
+    if (!session) return;
+    const next = runDemo(session.state, command);
+    setReview(null);
+    if (!next.ok) {
+      setOutcome("fill");
+      setError(next.error);
+      return;
+    }
+    persist(next.state, [...session.events, command]);
+    setError("");
+    setAmount("");
+    setOutcome("fill");
+  }
+
+  return <div className="min-h-screen bg-bg text-text">
+    <header className="sticky top-0 z-10 border-b border-border bg-surface">
+      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
+        <span className="rounded-md bg-accent/15 px-3 py-1 font-semibold text-accent-2">{T.label}</span>
+        <Link to={TRADE.markets} className="text-sm font-semibold underline">{T.leave}</Link>
+      </div>
+    </header>
+    <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6">
+      <div><h1 className="text-2xl font-bold">{T.title}</h1><p className="mt-1 text-muted">{T.intro}</p></div>
+      {!saved && <p role="alert">{T.memory}</p>}
+      {!session ? <Card className="space-y-3 p-5"><p role="alert">{T.badSave}</p>
+        <Button onClick={() => persist(initialDemo(), [])}>{T.newDemo}</Button></Card>
+      : <>
+        <Balances state={session.state} />
+        <Card className="space-y-4 p-4 sm:p-6">
+          <p className="text-sm text-muted">{T.price(COINS[0], `${PRACTICE_PRICE} ${COINS[1]}`)}</p>
+          <form hidden={!!review || session.state.pending} onSubmit={e => { e.preventDefault(); preview(); }}>
+            <div role="group" aria-label={T.actionGroup} className="mb-4 flex flex-wrap gap-2">
+              {(["add", "buy", "sell", "send"] as const).map(item =>
+                <Button type="button" size="sm" variant={action === item ? "primary" : "secondary"} key={item}
+                  aria-pressed={action === item} onClick={() => choose(item)}>{T.actions[item]}</Button>)}
+            </div>
+            {!isTrade(action) && <Field label={T.coin}><Select value={coin} onChange={e => {
+              setCoin(e.target.value as DemoCoin);
+              setAmount("");
+              setError("");
+            }}>{COINS.map(c => <option key={c}>{c}</option>)}</Select></Field>}
+            <Field label={T.amount(coin)} hint={action === "buy" ? T.budget : undefined}>
+              <Input inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); setError(""); }} />
+            </Field>
+            <details className="mb-4 text-sm"><summary className="mb-2 cursor-pointer text-muted">{T.settings}</summary>
+              <Field label={T.result}><Select value={outcome} onChange={e => { setOutcome(e.target.value as Outcome); setError(""); }}>
+                {outcomesFor(action).map(value => <option key={value} value={value}>{T.outcomes[value]}</option>)}
+              </Select></Field>
+            </details>
+            <Button type="submit">{T.review}</Button>
+          </form>
+          {review && <div className="space-y-3">
+            <h2 className="font-semibold">{T.reviewTitle}</h2><p>{review.summary}</p>
+            <div className="flex flex-wrap gap-2"><Button onClick={() => commit(review.request)}>
+              {isTrade(review.request.action) ? T.confirmTrade : T.confirmTransfer}
+            </Button><Button variant="secondary" onClick={() => setReview(null)}>{T.back}</Button></div>
+          </div>}
+          {error && <p role="alert" className="text-down">{error}</p>}
+          {!error && !review && (session.state.last || session.state.pending) && <p role="status">
+            {session.state.pending ? T.lost : session.state.last}
+          </p>}
+          {session.state.pending && <Button onClick={() => commit({ action: "check" })}>{T.check}</Button>}
+        </Card>
+        {session.state.waiting.length > 0 && <Card className="space-y-3 p-5">
+          <h2 className="font-semibold">{T.waitingTitle}</h2>
+          {session.state.waiting.map(order => <div key={order.id} className="flex items-center justify-between gap-2">
+            <span>{quantity(order.held, order.coin)}</span>
+            <Button size="sm" variant="secondary" disabled={!!review || session.state.pending}
+              onClick={() => commit({ action: "cancel", id: order.id })}>{T.cancel}</Button>
+          </div>)}
+        </Card>}
+      </>}
+    </main>
+  </div>;
+}
