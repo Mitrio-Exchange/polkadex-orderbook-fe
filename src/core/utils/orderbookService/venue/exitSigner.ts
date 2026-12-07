@@ -12,7 +12,11 @@ export async function exitSigner(source: string, account: string): Promise<Signe
   const wallets = providers();
   if (!Object.prototype.hasOwnProperty.call(wallets, source)) throw Error("Wallet unavailable");
   const extension = await wallets[source].enable(BRAND.name);
-  if (!(await extension.accounts.get()).some(row => sameAccount(row.address, account)) || !extension.signer?.signPayload)
+  const ownsAccount = (await extension.accounts.get()).some(({ address }) => {
+    try { return sameAccount(address, account); }
+    catch { return false; } // One wallet may list several address families.
+  });
+  if (!ownsAccount || typeof extension.signer?.signPayload !== "function")
     throw Error("Wallet cannot sign for the selected address");
   return extension.signer;
 }

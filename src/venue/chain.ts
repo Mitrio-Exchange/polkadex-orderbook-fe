@@ -117,10 +117,20 @@ const finalised = async (api: ApiPromise, pallet: string, anchor?: string) => {
   return { at, read };
 };
 
+function exitUnsigned(value: unknown): bigint {
+  if (!(typeof value === "number" && Number.isSafeInteger(value) && value >= 0) &&
+      !(typeof value === "string" && /^(?:[0-9]+|0x[0-9a-f]+)$/i.test(value))) {
+    throw new VenueError({ kind: "malformed", message: "Invalid unsigned exit value" });
+  }
+  const n = BigInt(value as string | number);
+  if (n >= 1n << 64n) throw new VenueError({ kind: "malformed", message: "Exit value exceeds u64" });
+  return n;
+}
+
 // The public proof format uses JS numbers for identifiers. Refuse values it cannot preserve exactly.
 const exitInteger = (value: unknown): number => {
-  const n = big(value);
-  if (n === null || n < 0n || n > BigInt(Number.MAX_SAFE_INTEGER))
+  const n = exitUnsigned(value);
+  if (n > BigInt(Number.MAX_SAFE_INTEGER))
     throw new VenueError({ kind: "malformed", message: "Invalid exit record integer" });
   return Number(n);
 };
@@ -179,20 +189,20 @@ export const exitRecord = (api: ApiPromise, pallet: string, anchor?: string) => 
     timed((at.query as unknown as { system: { number: () => Promise<Codec> } }).system.number(), "for its block"),
   ]);
   const record = snapshot.toJSON() as { kind?: unknown; status?: unknown; slowLaneOpensAt?: unknown } | null;
-  const missing = (): never => {
-    throw new VenueError({ kind: "malformed", message: `the chain's record of snapshot ${highest} has no slow_lane_opens_at` });
-  };
+  const stopped = halted.toJSON();
+  const start = since.toJSON();
+  if (typeof stopped !== "boolean") throw new VenueError({ kind: "malformed", message: "Invalid halt flag" });
   return {
-    halted: halted.toJSON() === true,
-    haltedSince: big(since.toJSON()),
-    exitDelay: constant(at, pallet, "exitDelay"),
+    halted: stopped,
+    haltedSince: start === null ? null : exitUnsigned(start),
+    exitDelay: exitUnsigned(named<Codec>(at.consts, pallet, "exitDelay").toString()),
     base: record && {
       snapshotId: highest,
       governance: governanceBase(record.kind),
       status: statusOf(record),
-      slowLaneOpensAt: big(record.slowLaneOpensAt) ?? missing(),
+      slowLaneOpensAt: exitUnsigned(record.slowLaneOpensAt),
     },
     openDisputes: exitInteger(disputes.toString()),
-    now: BigInt(number.toString()),
+    now: exitUnsigned(number.toString()),
   };
 };

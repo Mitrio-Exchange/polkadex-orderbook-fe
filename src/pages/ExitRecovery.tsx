@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { exitNetwork } from "@/config/exit";
 import { EXIT_RECOVERY as T } from "@/copy/exitRecovery";
 import { EXIT_STATUS } from "@/copy/exitStatus";
-import { prepareExit, quoteExit, readExitGate, submitExit, type ExitPlan, type ExitQuote } from "@/core/utils/orderbookService/venue/exitRecovery";
+import { ExitGateError, prepareExit, quoteExit, readExitGate, submitExit, type ExitPlan, type ExitQuote } from "@/core/utils/orderbookService/venue/exitRecovery";
 import type { ExitResult } from "@/core/utils/orderbookService/venue/exitReceipt";
 import { exitWallets } from "@/core/utils/orderbookService/venue/exitSigner";
 import { exitUnavailable, type ExitStatus } from "@/core/utils/orderbookService/venue/exitStatus";
@@ -42,8 +42,13 @@ export function ExitRecovery() {
     try {
       const value = await work(task.signal);
       if (!task.signal.aborted) done(value);
-    } catch {
-      if (!task.signal.aborted) failed();
+    } catch (error) {
+      if (task.signal.aborted) return;
+      if (error instanceof ExitGateError) {
+        setGate(error.status);
+        setQuote(undefined);
+        setPlans(undefined);
+      } else failed();
     } finally {
       if (active.current === task) {
         active.current = undefined;
@@ -54,6 +59,7 @@ export function ExitRecovery() {
 
   function refresh() {
     clear();
+    setFile(undefined);
     setGate(undefined);
     void run(signal => readExitGate(exitNetwork, signal), setGate, () => setGate(exitUnavailable(null)));
   }
@@ -102,7 +108,7 @@ export function ExitRecovery() {
           {gate.state === "closed" && gate.opensAt != null && <p>{T.wait(String(gate.opensAt))}</p>}
           <Button onClick={refresh}>{T.again}</Button>
         </>}
-        {gate?.state === "open" && !quote && !result && <>
+        {gate?.state === "open" && <section className="space-y-4" hidden={!!quote || !!result}>
           <p>{EXIT_STATUS.open}</p>
           <form className="space-y-4" onSubmit={e => {e.preventDefault(); findCoins();}}>
             <label className="block">{T.address}
@@ -122,7 +128,7 @@ export function ExitRecovery() {
             {plans.map(plan => <Button className="mr-2" key={plan.args.asset} variant="secondary" disabled={busy}
               onClick={() => review(plan)}>{T.review(plan.args.asset)}</Button>)}
           </section>)}
-        </>}
+        </section>}
         {quote && <>
           <h2 className="text-lg font-semibold">{T.reviewTitle}</h2>
           <dl className="space-y-1 break-words">

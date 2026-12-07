@@ -7,7 +7,7 @@ import { exitArguments, exitProofs, type ExitArguments } from "@/venue/exit";
 import { exitGate } from "@/venue/exitGate";
 import { observeExit } from "./exitReceipt";
 import { exitSigner } from "./exitSigner";
-import { exitStatusOf, exitUnavailable } from "./exitStatus";
+import { exitStatusOf, exitUnavailable, type ExitStatus } from "./exitStatus";
 import { connectRecoveryNode, RECOVERY_NODE_TIMEOUT } from "./recoveryNodeConnection";
 import { transferDeadline } from "./transferDeadline";
 
@@ -16,13 +16,21 @@ export type ExitQuote = { plan: ExitPlan; fee: string };
 type Network = ExitNetwork | null;
 type ChainState = Awaited<ReturnType<typeof accountState>>;
 
+export class ExitGateError extends Error {
+  constructor(readonly status: Exclude<ExitStatus, {state:"open"}>) { super(status.reason); }
+}
+
+function unavailable(error: unknown): never {
+  throw new ExitGateError(exitUnavailable(error) as Extract<ExitStatus, {state:"unavailable"}>);
+}
+
 async function withNode<T>(network: Network, signal: AbortSignal, task: (api: ApiPromise, cfg: ExitNetwork) => Promise<T>) {
   signal.throwIfAborted();
-  if (!network) throw Error("Missing settlement chain settings");
-  const node = connectRecoveryNode(network.rpcUrl);
+  if (!network) return unavailable("Missing settlement chain settings");
+  const node = await Promise.resolve().then(() => connectRecoveryNode(network.rpcUrl)).catch(unavailable);
   try {
-    const api = await transferDeadline(() => node.ready, RECOVERY_NODE_TIMEOUT, signal);
-    if (api.genesisHash.toHex().toLowerCase() !== network.genesisHash.toLowerCase()) throw Error("Wrong network");
+    const api = await transferDeadline(() => node.ready, RECOVERY_NODE_TIMEOUT, signal).catch(unavailable);
+    if (api.genesisHash.toHex().toLowerCase() !== network.genesisHash.toLowerCase()) return unavailable("Wrong network");
     return await task(api, network);
   } finally { void node.disconnect().catch(() => undefined); }
 }
@@ -45,12 +53,12 @@ export async function readExitGate(network: Network, signal: AbortSignal) {
 }
 
 async function accountState(api: ApiPromise, cfg: ExitNetwork, account: string) {
-  const { at, head, pallet, status } = await finalState(api, cfg);
-  if (status.state !== "open") throw Error("Exit closed");
-  const source = await exitChain(api, cfg.pallet, head)(account);
+  const { at, head, pallet, status } = await finalState(api, cfg).catch(unavailable);
+  if (status.state !== "open") throw new ExitGateError(status);
+  const source = await exitChain(api, cfg.pallet, head)(account).catch(unavailable);
   const base = source.record?.summary;
   if (!base || source.record?.governance || base.snapshot_id !== status.snapshotId || !depositHash(base.balance_root))
-    throw Error("Invalid exit base");
+    return unavailable("Invalid exit base");
   return { at, pallet, source, base };
 }
 
@@ -58,12 +66,14 @@ function unpaid(marker: unknown, id: number) {
   if (marker === null) return true;
   if (!(typeof marker === "number" && Number.isSafeInteger(marker) && marker >= 0) &&
       !(typeof marker === "string" && /^(\d+|0x[0-9a-f]+)$/i.test(marker))) throw Error("Invalid paid marker");
-  return BigInt(marker as string | number) < BigInt(id);
+  const against = BigInt(marker as string | number);
+  if (against >= (1n << 64n)) throw Error("Invalid paid marker");
+  return against < BigInt(id);
 }
 
 async function unitsDue(state: ChainState, args: ExitArguments) {
   const key = [args.account, assetArg(args.asset)];
-  const paid = (await state.at.query[state.pallet].exited(key)).toJSON() as {leaf: unknown; deposits: unknown} | null;
+  const paid = (await state.at.query[state.pallet].exited(key).catch(unavailable)).toJSON() as {leaf: unknown; deposits: unknown} | null;
   const leafDue = paid === null || unpaid(paid.leaf, args.snapshot_id);
   const depositsDue = paid === null || unpaid(paid.deposits, args.snapshot_id);
   let total = leafDue && args.leaf ? amount(args.leaf.free, "free") + amount(args.leaf.reserved, "reserved") : 0n;
