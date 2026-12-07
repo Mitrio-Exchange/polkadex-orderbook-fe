@@ -484,7 +484,7 @@ describe("Advanced order form essentials", () => {
       await userEvent.click(screen.getByRole("button", { name: share + "%" }));
       expect(amount).toHaveValue(qty);
     }
-    const slider = screen.getByRole("slider", { name: "Share of available funds" });
+    const slider = screen.getByRole("slider", { name: "Share of funds" });
     fireEvent.change(slider, { target: { value: "10" } });
     expect(amount).toHaveValue("900719925474099.3");
     expect(slider).toHaveValue("10");
@@ -502,8 +502,8 @@ describe("Advanced order form essentials", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: O.postOnly }));
     expect(screen.queryByText("Est. taker fee")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Sell", exact: true }));
-    expect(line("Available")).toHaveTextContent("50 PDEX");
-    await userEvent.click(screen.getByRole("tab", { name: "Market", exact: true }));
+    expect(line(TERMS.readyToTrade)).toHaveTextContent("50 PDEX");
+    await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
     expect(screen.queryByText("Est. maker fee")).toBeNull();
     expect(line("Est. taker fee")).toHaveTextContent("0.019434 USDT");
     expect(line("Total")).toHaveTextContent("9.717 USDT");
@@ -513,7 +513,7 @@ describe("Advanced order form essentials", () => {
     state.balanceState = "failed";
     open(); await toPro();
     await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
-    expect(screen.getByText("Available").parentElement).toHaveTextContent("Unknown");
+    expect(screen.getByText(TERMS.readyToTrade).parentElement).toHaveTextContent("Unknown");
     expect(screen.getByRole("button", { name: "100%" })).toBeDisabled();
     expect(screen.getByRole("slider")).toBeDisabled();
   });

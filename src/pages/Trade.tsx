@@ -1,7 +1,7 @@
 import { HISTORY } from "@/copy/history";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
-import { useMarkets, useOrderbook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
+import { useMarkets, useBookLevels, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness } from "@orderbook/core/hooks/useOrderReadiness";
 import { OrderReadinessStatus } from "@/components/trading/OrderReadinessStatus";
@@ -26,8 +26,9 @@ import { orderStatusText } from "@/lib/trading/orderStatus";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
-import { amountText } from "@/lib/trade/display";
-import { draftTotal } from "@/lib/trade/priceDraft";
+import { OrderSizingControls } from "@/components/trading/OrderSizingControls";
+import { bestLevels } from "@/lib/trade/advancedSizing";
+import { MarketFinder } from "@/components/trading/MarketFinder";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useIsConnected } from "@/lib/account/useIsConnected";
@@ -202,6 +203,7 @@ type AdvancedFormProps = { draft: AdvancedDraft; setDraft: Dispatch<SetStateActi
 
 function ProTerminal({ market, id, draft, setDraft, onBusyChange, focusAmount }: { market: any; id: string } & AdvancedFormProps) {
   const [busy, setBusy] = useState(false);
+  const book = useBookLevels(market.id);
   const reportBusy = (value: boolean) => { setBusy(value); onBusyChange(value); };
   /*
     Announced to assistive technology only.
@@ -238,10 +240,12 @@ function ProTerminal({ market, id, draft, setDraft, onBusyChange, focusAmount }:
       <OrderbookPanel
         market={market}
         id={id}
+        book={book}
         onPickPrice={pickPrice}
         quoteTicker={market?.quoteAsset?.ticker}
       />
       <PlaceOrder
+        book={book}
         market={market}
         id={id}
         draft={draft}
@@ -273,6 +277,7 @@ function MarketBar({
   busy: boolean;
 }) {
   const navigate = useNavigate();
+  const { onUserFavoriteMarketPush } = useProfile();
   const change = tickerChange(market?.price_change_percent_num);
   return (
     // Wraps on a narrow screen or at large text: a strip that scrolled sideways without a scrollbar
@@ -285,7 +290,8 @@ function MarketBar({
         why. Disabled while a trade step is open, like the view toggle, because
         leaving the market resets its drafts.
       */}
-      <div className="flex flex-col shrink-0">
+      <div className="relative flex flex-col min-w-0">
+        <div className="flex items-center gap-1">
         <select
           aria-label={MARKET_SWITCH.label}
           value={switcher.value}
@@ -295,6 +301,8 @@ function MarketBar({
         >
           {switcher.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
+        {!busy && market && <MarketFinder switcher={switcher} choose={id => navigate(TRADE.trading(id))} toggle={onUserFavoriteMarketPush} />}
+        </div>
         {switcher.note && <span role="status" className="text-[11px] text-muted">{switcher.note}</span>}
       </div>
       <Stat label="Last" value={tickerNumber(market?.last)} />
@@ -351,19 +359,18 @@ function OrderbookPanel({
   market,
   id,
   onPickPrice,
+  book,
   quoteTicker,
 }: {
   market: any;
   id: string;
+  book: ReturnType<typeof useBookLevels>;
   onPickPrice: (row: BookRow) => void;
   quoteTicker?: string | null;
 }) {
-  const ob = useOrderbook(market?.id || id) as any;
   const { list: trades } = useRecentTrades(market?.id || id) as any;
-  // useOrderbook lists asks highest first; the 12 best are its last 12, and kept in that order
-  // the best ask sits next to the mid price.
-  const asks: any[] = (ob?.asks || []).slice(-12);
-  const bids: any[] = (ob?.bids || []).slice(0, 12);
+  const asks = bestLevels(book?.asks ?? [], "Ask").slice(0, 12).reverse();
+  const bids = bestLevels(book?.bids ?? [], "Bid").slice(0, 12);
 
   return (
     <Card className="flex flex-col overflow-hidden">
@@ -404,6 +411,7 @@ function OrderbookPanel({
 }
 
 function PlaceOrder({
+  book,
   market,
   id,
   draft,
@@ -411,6 +419,7 @@ function PlaceOrder({
   onBusyChange,
   focusAmount,
 }: {
+  book: ReturnType<typeof useBookLevels>;
   market: any;
   id: string;
 } & AdvancedFormProps) {
@@ -426,7 +435,6 @@ function PlaceOrder({
   const report = useRef(onBusyChange); report.current = onBusyChange;
   useEffect(() => { report.current(busy); return () => report.current(false); }, [busy]);
   const connected = useIsConnected();
-  const total = draftTotal(canonicalAmountText(price), canonicalAmountText(amount));
   const amountProblem = describeAmountProblem(amount, {
     ticker: market?.baseAsset?.ticker,
   });
@@ -488,10 +496,7 @@ function PlaceOrder({
       )}
       {type === "LIMIT" && <OrderOptions value={draft} onChange={patch} />}
       <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
-      <div className="flex justify-between text-xs text-muted">
-        <span>Total</span>
-        <span className="mono break-all">{total === null ? "-" : amountText(total, 38)} {market?.quoteAsset?.ticker}</span>
-      </div>
+      <OrderSizingControls market={market} draft={draft} book={book} connected={connected} onAmount={amount => patch({ amount })} />
       </fieldset>
       <OrderReadinessStatus readiness={readiness} />
       {connected ? (

@@ -10,6 +10,17 @@ import { TERMS, inSentence } from "./terms";
 const GTC = "Good until cancelled";
 
 export const ORDER_OPTIONS = {
+  available: TERMS.readyToTrade,
+  unknown: "Unknown",
+  share: "Share of funds",
+  maker: "Maker rate",
+  taker: "Taker rate",
+  makerHelp: "The rate when your order waits before it trades.",
+  takerHelp: "The rate when your order trades at once.",
+  makerEstimate: "Est. maker fee",
+  takerEstimate: "Est. taker fee",
+  bookEstimate: "Size and cost use current prices. Both may change.",
+  smallShare: "This share is too small for this market.",
   tif: "Time in force",
   tifs: {
     gtc: GTC,

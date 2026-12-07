@@ -7,6 +7,10 @@
  */
 export const MARKET_SWITCH = {
   label: "Choose a market",
+  find: "Find a market",
+  search: "Search by name or symbol",
+  favourites: "Favourites only",
+  noMatch: "No markets match.",
   loading: "Finding more markets...",
   failed: "We could not load other markets. You are still on this one.",
   none: "No other markets are listed.",
