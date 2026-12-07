@@ -425,3 +425,11 @@ it("keeps a wallet refusal distinct from an uncertain sent withdrawal", async ()
   const { result } = renderHook(() => useWithdraw(), { wrapper });
   await act(async () => { await expect(result.current.mutateAsync({ asset: "local:7", amount: "1" })).rejects.toThrow("wallet declined"); });
 });
+
+it("exposes pending reads separately for incoming and outgoing funds", async () => {
+  account.deposits.mockResolvedValue([]);
+  account.withdrawals.mockReturnValue(new Promise(() => {}));
+  const { result } = renderHook(() => useTransactions(), { wrapper });
+  await waitFor(() => expect(result.current.isDepositLoading).toBe(false));
+  expect(result.current.isWithdrawLoading).toBe(true);
+});

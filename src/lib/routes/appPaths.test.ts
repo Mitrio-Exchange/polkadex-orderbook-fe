@@ -24,3 +24,7 @@ describe("the app's paths", () => {
 it("recognises the standalone demo as an app destination", () => {
   expect(isAppPath("/demo")).toBe(true);
 });
+
+it("recognises the Home page as a link destination", () => {
+  expect(isAppPath("/")).toBe(true);
+});

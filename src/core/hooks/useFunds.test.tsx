@@ -132,3 +132,12 @@ it("distinguishes the wallet read from a failed trading read and stale cached wa
   expect(result.current.balances[0].onChainBalance).toBe("10"); // React Query can retain data after a failed refresh.
   expect(result.current.walletBalanceState).toBe("failed");
 });
+
+it("distinguishes a confirmed absent asset from a reported balance lacking exact amounts", async () => {
+  balances.mockResolvedValue([{ asset: VQ, free: 9, reserved: 1.5 }]);
+  const { result } = renderHook(() => useFunds(), { wrapper });
+  await waitFor(() => expect(result.current.tradingBalanceState).toBe("ready"));
+  expect(result.current.balances[0]).toMatchObject({ freeText: "0", reservedText: "0" });
+  expect(result.current.balances[1].freeText).toBeUndefined();
+  expect(result.current.balances[1].reservedText).toBeUndefined();
+});
