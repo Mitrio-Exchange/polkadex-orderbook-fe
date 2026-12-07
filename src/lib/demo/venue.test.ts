@@ -35,7 +35,7 @@ describe("the practice venue", () => {
     expect(state.last).toMatch(/5 USDT/);
     expect(state.last).toMatch(/rest/i);
     const tiny = runDemo(funded(), { ...buy, amount: "0.01" });
-    expect(tiny.ok).toBe(false);
+    expect(tiny).toEqual({ ok: false, error: "This amount is too small to trade. Try a larger amount." });
   });
   it("leaves money and orders intact after a refusal or an overspend", () => {
     const state = funded();
