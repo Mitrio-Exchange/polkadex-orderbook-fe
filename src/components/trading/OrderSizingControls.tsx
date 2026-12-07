@@ -31,7 +31,8 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
   const total = limit ? draftTotal(canonicalAmountText(draft.price), canonicalAmountText(draft.amount)) : sizing.total;
   const [picked, setPicked] = useState<{ percent: number; amount: string; context: string } | null>(null);
   const context = JSON.stringify([draft.side, draft.type, draft.price, available]);
-  const current = picked?.context === context && picked.amount === draft.amount ? picked : null;
+  const current = picked?.context === context && picked.amount === draft.amount &&
+    (sizing.quantityFor(picked.percent) ?? "") === draft.amount ? picked : null;
   const pick = (percent: number) => {
     const amount = sizing.quantityFor(percent) ?? "";
     setPicked({ amount, percent, context });

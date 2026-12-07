@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { RiSearchLine, RiStarFill, RiStarLine } from "@remixicon/react";
 import { MARKET_SWITCH as M } from "@/copy/marketSwitch";
 import { favouriteLabel } from "@/lib/markets/favourites";
@@ -7,14 +7,20 @@ import type { MarketOptions } from "@/lib/trading/marketOptions";
 export function MarketFinder({ switcher, choose, toggle }: {
   switcher: MarketOptions; choose: (id: string) => void; toggle: (id: string) => void;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [favourites, setFavourites] = useState(false);
   const needle = query.trim().toLowerCase();
   const matches = switcher.options.filter(option =>
     (!favourites || option.favourite) && [option.label, ...option.names].some(s => s.toLowerCase().includes(needle)));
-  return <div>
-    <button type="button" aria-label={M.find} title={M.find} aria-expanded={open}
+  return <div onKeyDown={e => {
+    if (e.key === "Escape" && open) {
+      setOpen(false);
+      trigger.current?.focus();
+    }
+  }}>
+    <button ref={trigger} type="button" aria-label={M.find} title={M.find} aria-expanded={open}
       className="p-1 text-muted hover:text-accent-2" onClick={() => setOpen(!open)}>
       <RiSearchLine size={18} />
     </button>
@@ -29,7 +35,7 @@ export function MarketFinder({ switcher, choose, toggle }: {
           <button type="button" className="p-1 text-accent-2" aria-pressed={o.favourite} aria-label={favouriteLabel(o.favourite, o.label)}
             onClick={() => toggle(o.value)}>{o.favourite ? <RiStarFill size={16} /> : <RiStarLine size={16} />}</button>
         </div>)}
-        {matches.length === 0 && <p role="status">{switcher.note ?? M.noMatch}</p>}
+        {matches.length === 0 && <p role="status">{switcher.note === M.none ? M.noMatch : switcher.note ?? M.noMatch}</p>}
       </div>
     </fieldset>}
   </div>;
