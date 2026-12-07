@@ -403,6 +403,18 @@ describe("choosing a key backup to restore", () => {
     expect(restore()).toBeDisabled();
   });
 
+  it("shows the read in progress and keeps the chosen filename in the file picker", async () => {
+    let finish!: (value: string) => void;
+    await show();
+    const selected = file("my-backup.json", () => new Promise(resolve => { finish = resolve; }));
+    await choose(selected);
+    expect(screen.getByRole("status")).toHaveTextContent("Reading the backup file...");
+    await act(async () => finish(data("ready")));
+    expect(screen.queryByText("Reading the backup file...")).not.toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLInputElement>(/^Backup file/).files?.[0]).toBe(selected);
+    expect(restore()).toBeEnabled();
+  });
+
   it("explains an empty file before asking the trader to restore it", async () => {
     await show();
     await choose(file("empty.json", async () => ""));

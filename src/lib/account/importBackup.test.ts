@@ -104,7 +104,7 @@ describe("describeImportError", () => {
 
   it.each([
     [new Error("Unable to decode using the supplied passphrase"), "That password did not work. Use the password for this backup file."],
-    ["Password required to decode encrypted data", "Enter the password for this backup file."],
+    ["Password required to decode encrypted data", "Type the password for this backup file."],
     [new Error("Unable to decode non-pkcs8 type, [fixture] found"), "This file uses a key format we cannot read. Choose another backup for this key."],
     [new DOMException("private storage detail", "QuotaExceededError"), "This browser has no room to save the key. Keep the file and try another browser."],
     [new Error("quota exceeded"), "This browser has no room to save the key. Keep the file and try another browser."],
