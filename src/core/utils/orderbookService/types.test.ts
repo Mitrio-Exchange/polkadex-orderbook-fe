@@ -1,0 +1,15 @@
+import { expect, it } from "vitest";
+import { NOTIFICATIONS } from "../../constants/notifications";
+import type { Transaction } from "./types";
+
+it("uses the venue's exact transfer amount before its legacy numeric display field", () => {
+  const amountText = "9007199254740993.000001";
+  const legacy: Transaction = {
+    txType: "DEPOSIT", amount: Number(amountText), fee: 0, timestamp: new Date(0),
+    status: "PENDING", asset: { id: "local:7", ticker: "VQ", name: "Venue Quote", decimal: 6 },
+    isReverted: false, stid: 1,
+  };
+  const exact: Transaction = { ...legacy, amountText };
+  expect(NOTIFICATIONS.transferToTradingAccount(exact).message).toBe("Add funds: 9007199254740993.000001 VQ");
+  expect(NOTIFICATIONS.transferToTradingAccount(legacy).message).toBe("Add funds: VQ");
+});

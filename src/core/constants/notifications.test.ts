@@ -162,11 +162,3 @@ describe("notices use the journey's words and state only the observed result", (
     expect(copyProblems(n.description!)).toEqual([]);
   });
 });
-
-it("uses the venue's exact transfer amount before its legacy numeric display field", () => {
-  const amountText = "9007199254740993.000001";
-  const common = { amount: Number(amountText), asset: { ticker: "VQ" }, status: "PENDING" };
-  expect(NOTIFICATIONS.transferToTradingAccount({ ...common, amountText } as never).message)
-    .toBe("Add funds: 9007199254740993.000001 VQ");
-  expect(NOTIFICATIONS.transferToTradingAccount(common as never).message).toBe("Add funds: VQ");
-});

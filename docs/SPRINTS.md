@@ -41,7 +41,9 @@ transfer mappers then exposed the missing decimal text in all three paths;
 the first remainder wording also failed the copy checks.
 Green: all 1,168 focused tests passed, including the order-write hook,
 device setup, account-stream comparisons, transfer mappers, copy checks
-and a newly generated notice beside a stored older one.
+and a newly generated notice beside a stored older one. The regression for
+exact and legacy transaction rows now lives beside the public transaction
+type in `src/core/utils/orderbookService/types.test.ts`.
 
 All 23 deliberate regressions were caught and restored:
 
