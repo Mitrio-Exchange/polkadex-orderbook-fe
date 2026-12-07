@@ -42,7 +42,7 @@ const GROUPED = { groupSize: 3, groupSeparator: ",", decimalSeparator: "." };
 export const stepped = (v: number | string | null | undefined, places: number | undefined): string => {
   const n = figure(v);
   if (n === null) return UNKNOWN_FIGURE;
-  if (places === undefined || !Number.isInteger(places) || places < 0 || places > 20) return num(n);
+  if (places === undefined || !Number.isInteger(places) || places < 0 || places > 38) return num(n);
   return new BigNumber(typeof v === "string" ? v.trim() : n).toFormat(places, BigNumber.ROUND_HALF_UP, GROUPED);
 };
 

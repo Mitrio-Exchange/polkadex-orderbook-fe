@@ -18,7 +18,8 @@ export const useProfile = () => ({
 });
 export const useSettingsProvider = () => ({ notifications: [], onToogleConnectExtension() {} });
 export const useConnectWalletProvider = () => ({ localTradingAccounts: [], onLogout() {} });
-export const useOrderbook = () => ({ asks: [], bids: [] });
+export const useBookLevels = () => ({ asks: [], bids: [] });
+export const useFunds = () => ({ balances: [], tradingBalanceState: "loading" });
 export const useRecentTrades = () => ({ list: [] });
 export const useOpenOrders = () => ({ openOrders: [] });
 

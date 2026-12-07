@@ -9,14 +9,14 @@ const B = { id: "local:1-local:7", name: "DOT/USDT" };
 describe("the market switcher", () => {
   it("lists every market the venue lists, with the current one selected", () => {
     const r = marketOptions({ list: [A, B], current: A, id: "PDEXUSDT", loading: false, failed: false });
-    expect(r.options).toEqual([{ value: A.id, label: A.name }, { value: B.id, label: B.name }]);
+    expect(r.options).toMatchObject([{ value: A.id, label: A.name }, { value: B.id, label: B.name }]);
     expect(r.value).toBe(A.id);
     expect(r.note).toBeNull();
   });
 
   it("keeps the current market and says so when the list failed", () => {
     const r = marketOptions({ list: [], current: A, id: "PDEXUSDT", loading: false, failed: true });
-    expect(r.options).toEqual([{ value: A.id, label: A.name }]);
+    expect(r.options).toMatchObject([{ value: A.id, label: A.name }]);
     expect(r.note).toBe(MARKET_SWITCH.failed);
   });
 
@@ -35,7 +35,7 @@ describe("the market switcher", () => {
 
   it("never offers an empty select, even with no market resolved", () => {
     const r = marketOptions({ list: undefined, current: undefined, id: "PDEXUSDT", loading: true, failed: false });
-    expect(r.options).toEqual([{ value: "PDEXUSDT", label: "PDEXUSDT" }]);
+    expect(r.options).toMatchObject([{ value: "PDEXUSDT", label: "PDEXUSDT" }]);
     expect(r.note).toBe(MARKET_SWITCH.loading);
   });
 
@@ -50,4 +50,10 @@ describe("the market switcher", () => {
     expect(r.options).toHaveLength(1);
     expect(r.note).toBe(MARKET_SWITCH.none);
   });
+});
+
+it("keeps each coin name and the shared favourite flag with the market id", () => {
+  const market = { ...B, baseAsset: { name: "Polkadot" }, quoteAsset: { name: "Tether" }, isFavourite: true };
+  const result = marketOptions({ list: [A, market], current: A, id: A.id, loading: false, failed: false });
+  expect(result.options[1]).toMatchObject({ value: B.id, names: ["Polkadot", "Tether"], favourite: true });
 });

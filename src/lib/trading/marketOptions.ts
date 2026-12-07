@@ -13,10 +13,18 @@ import { MARKET_SWITCH } from "@/copy/marketSwitch";
  *
  * Import-free apart from the copy deck.
  */
-export type MarketOption = { value: string; label: string };
+export type MarketOption = { value: string; label: string; names: string[]; favourite: boolean };
 export type MarketOptions = { value: string; options: MarketOption[]; note: string | null };
 
-type MarketLike = { id?: string | null; name?: string | null } | null | undefined;
+type MarketLike = {
+  id?: string | null; name?: string | null; isFavourite?: boolean;
+  baseAsset?: { name?: string }; quoteAsset?: { name?: string };
+} | null | undefined;
+
+const option = (id: string, market: MarketLike): MarketOption => ({
+  value: id, label: market?.name || id, favourite: market?.isFavourite === true,
+  names: [market?.baseAsset?.name, market?.quoteAsset?.name].filter((s): s is string => !!s),
+});
 
 export const marketOptions = ({
   list,
@@ -32,10 +40,8 @@ export const marketOptions = ({
   failed: boolean;
 }): MarketOptions => {
   const value = current?.id || id;
-  const here: MarketOption = { value, label: current?.name || id };
-  const listed: MarketOption[] = (list ?? [])
-    .filter((m): m is { id: string; name?: string | null } => !!m?.id)
-    .map((m) => ({ value: m.id, label: m.name || m.id }));
+  const here = option(value, current);
+  const listed = (list ?? []).flatMap(m => m?.id ? [option(m.id, m)] : []);
 
   // With nothing listed, failure is checked before emptiness: a failed read
   // looks like an empty list (rule 3). A list that is there, even one kept from

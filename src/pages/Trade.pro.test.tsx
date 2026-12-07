@@ -42,10 +42,10 @@ const ORDER = {
   status: "OPEN",
 };
 
-const OTHER = { ...MARKET, id: "local:1-local:7", name: "Other/VQ", baseAsset: { id: "local:1", ticker: "Other" } };
+const OTHER = { ...MARKET, id: "local:1-local:7", name: "Other/VQ", baseAsset: { id: "local:1", ticker: "Other", name: "Coastal coin" } };
 const data = vi.hoisted(() => ({
   markets: [] as unknown[],
-  marketsError: false,
+  marketsError: false, toggle: vi.fn(), place: vi.fn(),
   tickerLoading: false,
   tickersRead: 2,
   trades: [] as unknown[],
@@ -67,9 +67,9 @@ vi.mock("@orderbook/core/hooks", () => ({
   useOrderbook: () => ({ asks: ASKS, bids: [[0.4, 0.003]] }),
   useRecentTrades: () => ({ list: data.trades }),
   useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: false }),
-  useCreateOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateOrder: () => ({ mutateAsync: data.place, isPending: false }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useBookLevels: () => null,
+  useBookLevels: () => ({ asks: [...ASKS.map(r => r.map(String)), ["9007199254740993.01", "1"]], bids: [["9007199254740993.01", "1"], ["9007199254740993.02", "2"]] }),
   useFunds: () => ({ balances: [] }),
   useCancelOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelAllOrders: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -79,7 +79,7 @@ vi.mock("@/features/simpleTrade/RecentPrices", () => ({ RecentPrices: () => null
 vi.mock("@/features/simpleTrade/WaitingTrades", () => ({ WaitingTrades: () => null }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { getPair: () => undefined } }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
-  useProfile: () => ({ selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" } }),
+  useProfile: () => ({ onUserFavoriteMarketPush: data.toggle, selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" } }),
 }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({
   useConnectWalletProvider: () => ({ localTradingAccounts: [], selectedWallet: undefined }),
@@ -227,4 +227,48 @@ it("explains the price and place lost when cancelling all orders", async () => {
   await userEvent.click(screen.getByRole("button", { name: /Cancel all on/ }));
   expect(screen.getByText("Cancel waiting orders?")).toBeVisible();
   expect(screen.getByText("They lose their place in line. The price may change before you place them again.")).toBeVisible();
+});
+
+describe("Advanced market discovery and book edits", () => {
+  it("searches names and symbols, filters shared favourites, stars without navigating, then opens a result", async () => {
+    data.markets = [MARKET, { ...OTHER, isFavourite: true, quoteAsset: { ...OTHER.quoteAsset, name: "Venue dollar" } }];
+    await renderPro();
+    await userEvent.click(screen.getByRole("button", { name: "Find a market" }));
+    const results = within(screen.getByRole("group", { name: "Find a market" }));
+    const search = results.getByRole("searchbox");
+    for (const query of ["coAStaL", "venue dollar", "other"]) {
+      await userEvent.clear(search); await userEvent.type(search, query);
+      expect(results.getByRole("button", { name: OTHER.name, exact: true })).toBeVisible();
+      expect(results.queryByRole("button", { name: MARKET.name, exact: true })).toBeNull();
+    }
+    await userEvent.clear(search); await userEvent.type(search, "missing");
+    expect(results.getByText("No markets match.")).toBeVisible();
+    await userEvent.clear(search);
+    await userEvent.click(results.getByRole("checkbox", { name: "Favourites only" }));
+    expect(results.queryByRole("button", { name: MARKET.name, exact: true })).toBeNull();
+    await userEvent.click(results.getByRole("button", { name: "Remove Other/VQ from favourites" }));
+    expect(data.toggle).toHaveBeenCalledWith(OTHER.id);
+    expect(screen.getByTestId("where")).toHaveTextContent("/trading/UnitVQ");
+    await userEvent.click(results.getByRole("button", { name: OTHER.name, exact: true }));
+    expect(screen.getByTestId("where")).toHaveTextContent(TRADE.trading(OTHER.id));
+  });
+  it("picks the best exact book price without changing size or sending", async () => {
+    await renderPro();
+    const bids = screen.getAllByRole("button", { name: /^Use bid price/ });
+    expect(bids[0]).toHaveAccessibleName("Use bid price 9007199254740993.02 VQ");
+    await userEvent.click(bids[0]);
+    expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("9007199254740993.02");
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
+    expect(data.place).not.toHaveBeenCalled();
+  });
+});
+
+it("closes market search with Escape and restores focus to the trigger", async () => {
+  await renderPro();
+  const trigger = screen.getByRole("button", { name: "Find a market" });
+  await userEvent.click(trigger);
+  expect(screen.getByRole("searchbox")).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(trigger).toHaveFocus();
 });

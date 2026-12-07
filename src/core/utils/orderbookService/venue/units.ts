@@ -57,7 +57,7 @@ export const textUnits = (text: string, decimals: number): bigint | null => {
 
 // A price per lot as a price per whole base token, in quote tokens.
 export const priceText = (perLot: bigint | string, s: Scale): string =>
-  ratioText(BigInt(perLot) * pow10(s.baseDecimals), s.lot * pow10(s.quoteDecimals));
+  ratioText(BigInt(perLot) * pow10(s.baseDecimals), s.lot * pow10(s.quoteDecimals), 38);
 
 // A price per whole base token as a price per lot, or null when no whole number of quote units is it.
 export const perLotPrice = (text: string, s: Scale): bigint | null => {

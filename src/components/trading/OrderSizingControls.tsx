@@ -1,0 +1,59 @@
+import { useState } from "react";
+import { useFunds } from "@orderbook/core/hooks";
+import type { Market } from "@orderbook/core/utils/orderbookService";
+import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
+import { amountText } from "@/lib/trade/display";
+import type { AdvancedDraft } from "@/lib/trade/draft";
+import { advancedSizing, feeRate } from "@/lib/trade/advancedSizing";
+import { draftTotal } from "@/lib/trade/priceDraft";
+import { canonicalAmountText } from "@/lib/amount/amountFormat";
+
+type Props = {
+  market: Market; draft: AdvancedDraft; connected: boolean;
+  book: { asks: string[][]; bids: string[][] } | null;
+  onAmount: (amount: string) => void;
+};
+
+function Figure({ label, value, help }: { label: string; value: string; help?: string }) {
+  return <div className="flex justify-between gap-2 text-xs text-muted">
+    <span title={help}>{label}</span><span className="mono break-all text-right">{value}</span>
+  </div>;
+}
+
+export function OrderSizingControls({ market, draft, book, connected, onAmount }: Props) {
+  const funds = useFunds();
+  const buy = draft.side === "Bid", limit = draft.type === "LIMIT";
+  const pay = buy ? market.quoteAsset : market.baseAsset;
+  const receive = buy ? market.baseAsset : market.quoteAsset;
+  const available = connected && funds.tradingBalanceState === "ready"
+    ? funds.balances.find(b => b.asset.id === pay.id)?.freeText ?? null : null;
+  const sizing = advancedSizing(market, draft, available, book);
+  const total = limit ? draftTotal(canonicalAmountText(draft.price), canonicalAmountText(draft.amount)) : sizing.total;
+  const [picked, setPicked] = useState<{ percent: number; amount: string; context: string } | null>(null);
+  const context = JSON.stringify([draft.side, draft.type, draft.price, available]);
+  const current = picked?.context === context && picked.amount === draft.amount &&
+    (sizing.quantityFor(picked.percent) ?? "") === draft.amount ? picked : null;
+  const pick = (percent: number) => {
+    const amount = sizing.quantityFor(percent) ?? "";
+    setPicked({ amount, percent, context });
+    onAmount(amount);
+  };
+  const fee = (text: string | null) => text === null ? O.unknown : amountText(text, receive.decimal) + " " + receive.ticker;
+  return <>
+    <Figure label={O.available} value={available === null ? O.unknown : amountText(available, pay.decimal) + " " + pay.ticker} />
+    <div className="grid grid-cols-4 gap-1">
+      {[25, 50, 75, 100].map(p => <button type="button" key={p} disabled={sizing.quantityFor(p) === null} onClick={() => pick(p)}
+        className="rounded border border-border py-1 text-xs hover:border-accent disabled:opacity-40">{p}%</button>)}
+    </div>
+    <input type="range" min={0} max={100} step={1} aria-label={O.share} aria-valuetext={(current?.percent ?? sizing.percent) + "%"}
+      value={current?.percent ?? sizing.percent} disabled={sizing.quantityFor(100) === null}
+      onChange={e => pick(e.currentTarget.valueAsNumber)} className="w-full accent-accent" />
+    {current && current.percent > 0 && !current.amount && <p className="text-xs text-muted">{O.smallShare}</p>}
+    <Figure label="Total" value={total === null ? "-" : amountText(total, 38) + " " + market.quoteAsset.ticker} />
+    {!limit && <p className="text-xs text-muted">{O.bookEstimate}</p>}
+    <Figure label={O.maker} value={feeRate(market.makerFeeBps) ?? O.unknown} help={O.makerHelp} />
+    <Figure label={O.taker} value={feeRate(market.takerFeeBps) ?? O.unknown} help={O.takerHelp} />
+    {limit && (!draft.tif || draft.tif === "gtc") && <Figure label={O.makerEstimate} value={fee(sizing.makerFee)} />}
+    {(!limit || !draft.postOnly) && <Figure label={O.takerEstimate} value={fee(sizing.takerFee)} />}
+  </>;
+}

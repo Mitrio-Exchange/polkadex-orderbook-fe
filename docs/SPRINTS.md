@@ -7,6 +7,65 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-07 - Iteration 14, Advanced order form (#67)
+
+PR #119 merged at `11ea50f` with verify and layout passing. Started the
+May 28 through June 10, 2027 Project iteration early at the CEO's request.
+The board assigns C1 to this iteration with P1 priority and no dependencies.
+
+The Advanced form shows the paying coin's ready-to-trade balance, the market's
+maker and taker rates, and estimated fees in the coin received. A standard
+limit order can trade at either rate. Post only shows the maker estimate.
+Immediate orders show the taker estimate. A failed or pending balance read
+leaves sizing disabled. An absent fee rate stays unknown.
+
+The four chips and the 0 to 100 slider edit the base quantity in whole lots.
+A limit buy uses the entered price. Market sizes use the displayed side of
+the book, best price first, up to the available depth. The draft stays fixed
+when prices move and the percentage updates. Fees are estimates at the market
+rates. Actual trades may have different prices, rates and per-trade rounding.
+
+The market finder searches both coin names and pair symbols and uses the same
+stars as Markets. Escape closes the finder and returns focus. Book clicks use
+the venue's decimal text. The exact price and size survive the path to the
+draft, including prices at the 38th decimal place.
+
+### Test-first evidence
+
+- TDD-red: 2a251a2 | src/lib/trade/advancedSizing.test.ts | src/lib/trade/advancedSizing.ts
+- TDD-red: 2a251a2 | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderSizingControls.tsx
+- TDD-red: 2a251a2 | src/pages/Trade.drafts.test.tsx | src/copy/orderOptions.ts
+- TDD-red: 2a251a2 | src/pages/Trade.pro.test.tsx | src/components/trading/MarketFinder.tsx
+- TDD-red: 2a251a2 | src/pages/Trade.pro.test.tsx | src/copy/marketSwitch.ts
+- TDD-red: 2a251a2 | src/lib/trading/marketOptions.test.ts | src/lib/trading/marketOptions.ts
+- TDD-red: 2a251a2 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: ac3048c | src/core/utils/orderbookService/venue/units.test.ts | src/core/utils/orderbookService/venue/units.ts
+- TDD-red: ac3048c | src/lib/format.test.ts | src/lib/format.ts
+- TDD-red: ac3048c | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderSizingControls.tsx
+- TDD-red: ac3048c | e2e/layout/market-summary.spec.ts | src/components/trading/MarketFinder.tsx
+
+| Behavior | Observed red | Deliberate regression caught after green |
+|---|---|---|
+| Funds, chips and slider | The form omitted the balance and share controls. The exact sizing module was absent. | Sizing buys with the base lot, displaying quote funds on sells, disabling the balance-read check, or forcing the chips or slider to 100% each failed its sizing or form test. |
+| Fee rates and estimates | The form had no maker rate or fee lines. | Using quote proceeds for a buyer's fee, scaling the rate by 1,000, defaulting a missing rate to zero, and showing a taker estimate for Post only each failed. |
+| Depth and tick checks | No exact market-buy budget or market-sell estimate existed. | Reversing book priority and valuing a partial book as a complete trade failed the depth tests. The first tick probe survived because the test price was between quote units. Added a representable 51-unit price at a five-unit tick. Disabling the tick check now sizes that invalid order and fails the new test. |
+| Click-to-fill | The first bid button exposed 0.4 rather than the raw 9007199254740993.02. | Parsing the selected price as a Number, overwriting size, or invoking the mocked order write on click each failed the book-pick test. |
+| Search and shared stars | Search was missing and the options lacked full names and star state. | Removing quote names, searching symbols alone, ignoring the favourites filter, navigating on a star, and opening the current market for every result each failed. |
+| Book movement, fine ticks and keyboard | A moved ask still showed 50% instead of 100%. Both price conversion and cell display returned 0 for 7 units at 38 decimals. Escape left the search field open. Chrome failed to find the no-match message on a one-market phone screen. | Keeping the old percent, limiting wire conversion to 18 places, limiting display to 20, ignoring Escape, and restoring the one-market empty message all failed their respective tests. |
+
+The final run passed 4,567 tests in 249 files and TypeScript. All guards, 66
+script tests, 12 static packaging tests, hosted and static builds and static
+verification passed. Chrome passed 25 layout, eight wallet/draft and four
+static-release tests. All 25 deliberate regressions were caught and restored.
+
+Review found a rounded display book was unsuitable for an actionable price.
+Both the form and visible depth now use the same exact levels. Existing
+order signing, venue checks and shared favourite storage remain in place.
+FC-12 remains partial. Review and merge are pending for #67. Live order
+qualification and the review controls in #68 are separate work. The maintained
+UX file was unavailable locally. The repository copy was used for this sprint;
+obtain the current copy from Ajeesh before release.
+
 ## 2026-12-07 - Iteration 13, independent builds and local backups (#71, #72)
 
 PR #118 merged at `12c5fdf` with both checks passing. Started the Project's

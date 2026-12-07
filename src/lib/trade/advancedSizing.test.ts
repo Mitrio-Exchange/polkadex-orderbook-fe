@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { advancedSizing, feeRate } from "./advancedSizing";
+import type { AdvancedDraft } from "./draft";
+
+const market = {
+  baseAsset: { decimal: 2 }, quoteAsset: { decimal: 2 },
+  orderTerms: { lot: "25", tick: "1", minNotional: "100" },
+  makerFeeBps: 10, takerFeeBps: 25,
+};
+const draft: AdvancedDraft = { side: "Bid", type: "LIMIT", price: "2", amount: "25" };
+const book = { asks: [["4", "10"], ["2", "5"]], bids: [["2", "8"], ["4", "2"]] };
+const sizing = (changes: Partial<AdvancedDraft> = {}, balance: string | null = "50.99") =>
+  advancedSizing(market, { ...draft, ...changes }, balance, book);
+
+describe("advanced order sizing", () => {
+  it("cuts buy budgets to exact lots at the limit, above the safe integer boundary", () => {
+    const q = sizing({}, "18014398509481987.49");
+    expect(q.quantityFor(100)).toBe("9007199254740993.5");
+    expect(sizing().quantityFor(25)).toBe("6.25");
+    expect(sizing().percent).toBe(98);
+  });
+  it("sizes sells from base units and estimates fees in the coin received", () => {
+    const q = sizing({ side: "Ask" });
+    expect(q.quantityFor(50)).toBe("25.25");
+    expect(q.makerFee).toBe("0.05");
+    expect(q.takerFee).toBe("0.12");
+    expect(sizing().makerFee).toBe("0.02");
+    expect(sizing().takerFee).toBe("0.06");
+  });
+  it("walks cheapest asks first and caps market buys at visible depth", () => {
+    const q = sizing({ type: "MARKET", amount: "8", price: "150" }, "22.99");
+    expect(q.quantityFor(100)).toBe("8");
+    expect(q.total).toBe("22");
+    expect(q.percent).toBe(95);
+    expect(sizing({ type: "MARKET" }, "1000").quantityFor(100)).toBe("15");
+  });
+  it("values sells at the highest bids and withholds partial-depth totals and fees", () => {
+    expect(sizing({ type: "MARKET", side: "Ask", amount: "5" })).toMatchObject({ total: "14", takerFee: "0.03" });
+    expect(sizing({ type: "MARKET", side: "Ask", amount: "11" })).toMatchObject({ total: null, takerFee: null });
+  });
+  it("distinguishes unknown rates and budgets from zero and refuses invalid steps and small shares", () => {
+    expect([feeRate(0), feeRate(25), feeRate(undefined)]).toEqual(["0%", "0.25%", null]);
+    expect(sizing({}, null).quantityFor(100)).toBeNull();
+    expect(sizing({}, "0.01").quantityFor(100)).toBeNull();
+    expect(sizing({ price: "2.01" }).quantityFor(100)).toBeNull();
+    expect(sizing({ amount: "0.26" }).makerFee).toBeNull();
+    expect(advancedSizing({ ...market, orderTerms: undefined }, draft, "50", book).quantityFor(100)).toBeNull();
+    expect(advancedSizing({ ...market, makerFeeBps: undefined, takerFeeBps: 0 }, draft, "50", book)).toMatchObject({ makerFee: null, takerFee: "0" });
+    expect(advancedSizing(market, { ...draft, type: "MARKET" }, "50", null).quantityFor(100)).toBeNull();
+  });
+});
+
+it("refuses a whole per-lot price that lies between two venue ticks", () => {
+  const rules = { ...market, orderTerms: { ...market.orderTerms, tick: "5" } };
+  const q = (price: string) => advancedSizing(rules, { ...draft, price }, "50", null).quantityFor(100);
+  expect(q("2")).toBe("25");
+  expect(q("2.04")).toBeNull();
+});
