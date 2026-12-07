@@ -14,6 +14,8 @@ export default defineConfig((env) => {
     ["@/features/simpleTrade/SimpleTrade", "body"],
     ["@/features/simpleTrade/SetPriceTrade", "body"],
     ["@/components/trading/OrderRecovery", "body"],
+    ["@/pages/History", "body"],
+    ["@/pages/Wallet", "body"],
   ]);
   return {
     ...config,

@@ -1,7 +1,9 @@
+import { TERMINAL } from "@/copy/terminal";
+import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
 import { HISTORY } from "@/copy/history";
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
-import { useMarkets, useBookLevels, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
+import { useMarkets, useBookLevels, useDepthBook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness } from "@orderbook/core/hooks/useOrderReadiness";
 import { OrderReadinessStatus } from "@/components/trading/OrderReadinessStatus";
@@ -26,7 +28,7 @@ import { orderStatusText } from "@/lib/trading/orderStatus";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
 import { OrderSizingControls } from "@/components/trading/OrderSizingControls";
-import { bestLevels } from "@/lib/trade/advancedSizing";
+import { bestLevels, groupLevels } from "@/lib/trade/advancedSizing";
 import { MarketFinder } from "@/components/trading/MarketFinder";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
@@ -54,6 +56,10 @@ import { TERMS } from "@/copy/terms";
 import { FUNDS } from "@/copy/funds";
 import { loadTradeView, saveTradeView, type TradeView } from "@/lib/trade/viewPreference";
 import type { SimpleDraft, AdvancedDraft } from "@/lib/trade/draft";
+
+const OrderHistory = lazy(() => import("@/pages/History").then(m => ({ default: m.OrderHistory })));
+const TradeHistory = lazy(() => import("@/pages/History").then(m => ({ default: m.TradeHistory })));
+const WalletOverview = lazy(() => import("@/pages/Wallet").then(m => ({ default: m.WalletOverview })));
 
 export function Trade() {
   const { id = defaultConfig.landingPageMarket } = useParams();
@@ -93,7 +99,18 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
   mode: TradeView; setMode: (view: TradeView) => void; preferenceFailed: boolean;
 }) {
   const [simple, setSimple] = useState<SimpleDraft>({ side: "buy", typed: "" });
-  const [advanced, setAdvanced] = useState<AdvancedDraft>({ side: "Bid", amount: "", price: "", type: "LIMIT" });
+  const [side, setSide] = useState<Side>("Bid");
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const editDraft = (side: Side, update: SetStateAction<AdvancedDraft>) => setDrafts(previous => ({
+    ...previous, [side]: typeof update === "function" ? update(previous[side] ?? emptyDraft(side)) : update,
+  }));
+  const chooseSide = (next: Side, carry: boolean) => {
+    if (next === side) return;
+    if (carry) setDrafts(previous => ({ ...previous,
+      [next]: previous[next] ?? { ...(previous[side] ?? emptyDraft(side)), side: next },
+    }));
+    setSide(next);
+  };
   const [formBusy, setBusy] = useState(false);
   const [handoff, setHandoff] = useState<SimpleDraft | null>(null);
   const [focusAmount, setFocusAmount] = useState(false);
@@ -135,15 +152,15 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
                 onSetPrice={() => { if (!busy) setHandoff({ ...simple }); }} />
             </fieldset>
           ) : (
-            <ProGate market={market} id={id} isLoading={marketsLoading} draft={advanced} setDraft={setAdvanced} onBusyChange={setBusy} focusAmount={focusAmount} />
+            <ProGate market={market} id={id} isLoading={marketsLoading} drafts={drafts} side={side} editDraft={editDraft} chooseSide={chooseSide} onBusyChange={setBusy} focusAmount={focusAmount} />
           )}
         </>
       )}
       {handoff && <ErrorBoundary label={PRICE_DRAFT.title} onReset={() => setHandoff(null)}>
-        <SetPriceTrade market={market} source={handoff} replaces={!!(advanced.amount.trim() || advanced.price.trim())}
+        <SetPriceTrade market={market} source={handoff} replaces={Object.values(drafts).some(d => d.amount.trim() || d.price.trim())}
           onDone={() => { setHandoff(null); setSimple(current => ({ ...current, typed: "" })); }}
           onClose={() => setHandoff(null)} onApply={draft => {
-            setAdvanced(draft); setHandoff(null); setFocusAmount(true); setMode("pro");
+            editDraft(draft.side, draft); setSide(draft.side); setHandoff(null); setFocusAmount(true); setMode("pro");
           }} />
       </ErrorBoundary>}
     </div>
@@ -174,7 +191,7 @@ function ProGate({
   market: any;
   id: string;
   isLoading: boolean;
-} & AdvancedFormProps) {
+} & TerminalProps) {
   const readiness = marketReadiness(market, id, isLoading);
 
   if (readiness.state === "loading") {
@@ -203,12 +220,63 @@ function ProGate({
   );
 }
 
-type AdvancedFormProps = { draft: AdvancedDraft; setDraft: Dispatch<SetStateAction<AdvancedDraft>>; onBusyChange: (busy: boolean) => void; focusAmount?: boolean };
+type Side = AdvancedDraft["side"];
+type Drafts = Partial<Record<Side, AdvancedDraft>>;
+const emptyDraft = (side: Side): AdvancedDraft => ({ side, price: "", amount: "", type: "LIMIT" });
+type TerminalProps = { drafts: Drafts; side: Side; editDraft: (side: Side, update: SetStateAction<AdvancedDraft>) => void;
+  chooseSide: (side: Side, carry: boolean) => void; onBusyChange: (busy: boolean) => void; focusAmount?: boolean };
+type AdvancedFormProps = { draft: AdvancedDraft; setDraft: Dispatch<SetStateAction<AdvancedDraft>>;
+  selectSide: (side: Side) => void; wide: boolean; onBusyChange: (busy: boolean) => void; focusAmount?: boolean };
 
-function ProTerminal({ market, id, draft, setDraft, onBusyChange, focusAmount }: { market: any; id: string } & AdvancedFormProps) {
-  const [busy, setBusy] = useState(false);
+function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyChange, focusAmount }: { market: Market; id: string } & TerminalProps) {
+  const [wide, setWide] = useState(() => window.matchMedia?.("(min-width: 1280px)").matches ?? false);
+  useEffect(() => {
+    const media = window.matchMedia?.("(min-width: 1280px)");
+    if (!media) return;
+    const resize = () => setWide(media.matches);
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
+  const [busySide, setBusySide] = useState<Side | null>(null);
+  const busy = busySide !== null;
+  useEffect(() => { onBusyChange(busy); return () => onBusyChange(false); }, [busy, onBusyChange]);
   const book = useBookLevels(market.id);
-  const reportBusy = (value: boolean) => { setBusy(value); onBusyChange(value); };
+  const root = useRef<HTMLDivElement>(null);
+  const draft = drafts[side] ?? emptyDraft(side);
+
+  useEffect(() => {
+    const shortcuts = (event: KeyboardEvent) => {
+      const panel = root.current;
+      if (!panel || busy || event.defaultPrevented || event.repeat || event.isComposing ||
+          event.metaKey || event.altKey || event.ctrlKey || document.querySelector('[role="dialog"],dialog[open]')) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const row = target?.closest<HTMLButtonElement>("button[data-book-price]");
+      if (row && panel.contains(row) && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        const rows = Array.from(panel.querySelectorAll<HTMLButtonElement>("button[data-book-price]"));
+        const next = rows.indexOf(row) + (event.key === "ArrowUp" ? -1 : 1);
+        event.preventDefault();
+        rows[Math.max(0, Math.min(next, rows.length - 1))]?.focus();
+        return;
+      }
+      const control = 'input,textarea,select,button,a[href],summary,[tabindex],[role="switch"],[role="checkbox"],[role="radio"],[contenteditable]:not([contenteditable="false"]),[role="button"],[role="tab"],[role="combobox"],[role="textbox"],[role="slider"],[role="menuitem"]';
+      if (target?.closest(control) || document.activeElement?.closest(control)) return;
+      switch (event.key.toLowerCase()) {
+        case "b": chooseSide("Bid", !wide); break;
+        case "s": chooseSide("Ask", !wide); break;
+        case "escape": editDraft(side, emptyDraft(side)); break;
+        case "enter": panel.querySelector<HTMLButtonElement>(`[data-side="${side}"] button[data-advanced-submit]`)?.click(); break;
+        case "arrowdown": panel.querySelector<HTMLButtonElement>('button[data-book-price="up"]')?.focus(); break;
+        case "arrowup": {
+          const asks = panel.querySelectorAll<HTMLButtonElement>('button[data-book-price="down"]');
+          asks[asks.length - 1]?.focus(); break;
+        }
+        default: return;
+      }
+      event.preventDefault();
+    };
+    document.addEventListener("keydown", shortcuts);
+    return () => document.removeEventListener("keydown", shortcuts);
+  }, [side, wide, busy, chooseSide, editDraft]);
   /*
     Announced to assistive technology only.
 
@@ -227,7 +295,7 @@ function ProTerminal({ market, id, draft, setDraft, onBusyChange, focusAmount }:
     // filling "0" would put a real number in a price field, and filling ""
     // would wipe a price the user had already typed. See clickToFill.ts.
     if (!intent) return;
-    setDraft((current) => ({ ...current, price: intent.price, type: intent.type }));
+    editDraft(side, current => ({ ...current, price: intent.price, type: intent.type }));
     setAnnouncement(
       intent.switchedType
         ? `Price set to ${intent.price}. Order type switched to limit.`
@@ -236,7 +304,7 @@ function ProTerminal({ market, id, draft, setDraft, onBusyChange, focusAmount }:
   };
 
   return (
-    <div className="flex-1 grid gap-2 p-2 lg:grid-cols-[1fr_320px_300px] grid-cols-1">
+    <div ref={root} className="min-w-0 flex-1 grid gap-2 p-2 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px_300px] xl:grid-cols-[minmax(0,1fr)_minmax(200px,0.6fr)_minmax(480px,1.4fr)]">
       <div className="flex flex-col gap-2 min-w-0">
         <Chart market={market} />
         <OrdersPanel market={market} />
@@ -246,17 +314,23 @@ function ProTerminal({ market, id, draft, setDraft, onBusyChange, focusAmount }:
         id={id}
         book={book}
         onPickPrice={pickPrice}
-        quoteTicker={market?.quoteAsset?.ticker}
       />
-      <PlaceOrder
-        book={book}
-        market={market}
-        id={id}
-        draft={draft}
-        setDraft={setDraft}
-        onBusyChange={reportBusy}
-        focusAmount={focusAmount}
-      />
+      <div className="min-w-0">
+        <div className="grid gap-2 xl:grid-cols-2 items-start">
+          {(wide ? ["Bid", "Ask"] as const : [busySide ?? side]).map(formSide => (
+            <fieldset key={formSide} data-side={formSide} aria-label={formSide === "Bid" ? TERMINAL.buyForm : TERMINAL.sellForm}
+              className={cn("min-w-0 rounded-xl", wide && side === formSide && "ring-1 ring-accent-2")} disabled={busy && busySide !== formSide}
+              onFocusCapture={() => { if (wide && !busy) chooseSide(formSide, false); }}>
+              <PlaceOrder book={book} market={market} id={id} draft={drafts[formSide] ?? emptyDraft(formSide)}
+                setDraft={update => editDraft(formSide, update)} selectSide={next => chooseSide(next, true)} wide={wide}
+                onBusyChange={value => setBusySide(current => value ? formSide : current === formSide ? null : current)}
+                focusAmount={focusAmount && side === formSide} />
+              {wide && side === formSide && <p className="px-2 text-xs text-muted">{TERMINAL.active}</p>}
+            </fieldset>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted">{TERMINAL.shortcuts}</p>
+      </div>
       <span aria-live="polite" className="sr-only">
         {announcement}
       </span>
@@ -364,15 +438,14 @@ function OrderbookPanel({
   id,
   onPickPrice,
   book,
-  quoteTicker,
 }: {
   market: any;
   id: string;
   book: ReturnType<typeof useBookLevels>;
   onPickPrice: (row: BookRow) => void;
-  quoteTicker?: string | null;
 }) {
   const { list: trades } = useRecentTrades(market?.id || id) as any;
+  const [multiple, setMultiple] = useState<1 | 10 | 100>(1);
   const asks = bestLevels(book?.asks ?? [], "Ask").slice(0, 12).reverse();
   const bids = bestLevels(book?.bids ?? [], "Bid").slice(0, 12);
 
@@ -380,24 +453,17 @@ function OrderbookPanel({
     <Card className="flex flex-col overflow-hidden">
       <div className="px-3 py-2 text-xs font-semibold text-muted border-b border-border flex justify-between">
         <span>Order book</span>
+        <select aria-label={TERMINAL.grouping} value={multiple} onChange={event => setMultiple(Number(event.target.value) as 1 | 10 | 100)}>
+          {[1, 10, 100].map(n => <option key={n} value={n}>{n}x</option>)}
+        </select>
         <span>{market?.quoteAsset?.ticker}</span>
       </div>
       <div className="grid grid-cols-2 px-3 py-1.5 text-[11px] text-muted">
         <span>Price</span>
         <span className="text-right">Size</span>
       </div>
-      <OrderbookSide rows={asks} tone="down" onPick={onPickPrice} quoteTicker={quoteTicker}
-        pricePlaces={market?.quotePrecision} sizePlaces={market?.basePrecision} />
-      {/*
-        The mid-price sits between the asks and the bids, so a "0" here reads as
-        a real quote rather than a gap. It was showing 0 on a book that had
-        live orders in it.
-      */}
-      <div className="px-3 py-2 text-center font-bold mono border-y border-border">
-        {tickerNumber(market?.last)}
-      </div>
-      <OrderbookSide rows={bids} tone="up" onPick={onPickPrice} quoteTicker={quoteTicker}
-        pricePlaces={market?.quotePrecision} sizePlaces={market?.basePrecision} />
+      {multiple === 1 ? <BookRows market={market} asks={asks} bids={bids} pick={onPickPrice} /> :
+        <GroupedBook market={market} multiple={multiple} pick={onPickPrice} />}
       <div className="px-3 py-2 text-xs font-semibold text-muted border-t border-border">Recent trades</div>
       <div className="max-h-40 overflow-y-auto no-scrollbar">
         {(trades || []).slice(0, 20).map((t: any, i: number) => (
@@ -414,6 +480,25 @@ function OrderbookPanel({
   );
 }
 
+function GroupedBook({ market, multiple, pick }: { market: Market; multiple: 10 | 100; pick: (row: BookRow) => void }) {
+  const deep = useDepthBook(market.id);
+  if (deep.isError) return <p role="alert">{TERMINAL.deepError}</p>;
+  if (deep.isPending) return <p role="status">{TERMINAL.deepLoading}</p>;
+  const asks = deep.data && groupLevels(market, deep.data.asks, "Ask", multiple);
+  const bids = deep.data && groupLevels(market, deep.data.bids, "Bid", multiple);
+  return asks && bids ? <BookRows market={market} asks={asks.slice(0, 12).reverse()} bids={bids.slice(0, 12)} pick={pick} />
+    : <p role="alert">{TERMINAL.deepError}</p>;
+}
+
+function BookRows({ market, asks, bids, pick }: { market: Market & { last?: string | number | null }; asks: string[][]; bids: string[][]; pick: (row: BookRow) => void }) {
+  const props = { onPick: pick, quoteTicker: market.quoteAsset.ticker, pricePlaces: market.quotePrecision, sizePlaces: market.basePrecision };
+  return <>
+    <OrderbookSide rows={asks} tone="down" {...props} />
+    <div className="px-3 py-2 text-center font-bold mono border-y border-border">{tickerNumber(market.last)}</div>
+    <OrderbookSide rows={bids} tone="up" {...props} />
+  </>;
+}
+
 function PlaceOrder({
   book,
   market,
@@ -422,6 +507,8 @@ function PlaceOrder({
   setDraft,
   onBusyChange,
   focusAmount,
+  wide,
+  selectSide,
 }: {
   book: ReturnType<typeof useBookLevels>;
   market: any;
@@ -529,14 +616,14 @@ function PlaceOrder({
   return (
     <Card className="flex flex-col p-3 gap-3 h-fit">
       <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0">
-      <Segmented
+      {wide ? <h2 className="text-sm font-semibold">{side === "Bid" ? TERMINAL.buyForm : TERMINAL.sellForm}</h2> : <Segmented
         value={side}
-        onChange={(v) => patch({ side: v as AdvancedDraft["side"] })}
+        onChange={v => selectSide(v as Side)}
         items={[
           { value: "Bid", label: "Buy" },
           { value: "Ask", label: "Sell" },
         ]}
-      />
+      />}
       <Tabs
         value={type}
         onChange={(v) => patch({ type: v as OrderType })}
@@ -559,6 +646,7 @@ function PlaceOrder({
           <Button
             full
             variant={side === "Bid" ? "success" : "danger"}
+            data-advanced-submit
             onClick={() => begin()}
             disabled={
               create.isPending ||
@@ -633,46 +721,29 @@ function OrdersPanel({ market }: { market: any }) {
   // Open orders belong to an account. Without one there is nothing to wait for,
   // and useOpenOrders reports itself as loading forever in that case.
   const connected = useIsConnected();
-  const { openOrders, isLoading, isError } = useOpenOrders(market?.id);
-  // MM could place an order and not cancel one - the app let a user create an
-  // obligation with no way to retract it. The eligibility rule and the error
-  // wording live in @/lib/orders/cancellable so every table that grows a cancel
-  // button answers the question the same way.
-
+  const { openOrders, isLoading, isError } = useOpenOrders(undefined, true);
+  const rows = connected && !isError && !isLoading ? openOrders ?? [] : [];
+  // Bulk cancel uses the venue's account index. Individual eligibility does not determine its scope.
+  const count = connected && !isLoading && !isError && rows.every(row => !!row.status)
+    ? rows.filter(row => row.status === "OPEN").length : null;
+  const cancellable = rows.map(o => ({ orderId: o.orderId, market: marketId(o.market), status: o.status }));
   return (
     <Card className="flex flex-col min-h-[160px]">
-      <div className="px-3 py-2 border-b border-border flex items-center justify-between gap-3">
+      <div className="px-3 py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
         <Tabs
           value={tab}
           onChange={setTab}
           items={[
-            { value: "open", label: "Open orders" },
-            { value: "balances", label: "Balances" },
+            { value: "open", label: TERMINAL.waitingTrades },
+            { value: "orders", label: TERMINAL.orderHistory },
+            { value: "trades", label: TERMINAL.tradeHistory },
+            { value: "balances", label: TERMS.funds },
           ]}
         />
-        {/*
-          Cancel-all lives here because THIS screen has exactly one market in
-          view, which is the only context in which one call can honestly claim
-          to cancel everything shown. It renders nothing when there is nothing
-          to cancel, so the panel header is unchanged in the common case.
-
-          Activity deliberately does NOT get this control: it lists every
-          market, and `cancelAllScope` returns `ambiguous` there rather than
-          cancelling whichever market happened to be first.
-        */}
-        {tab === "open" && (
-          <CancelAllOrdersButton
-            orders={(openOrders || []).map((o: any) => ({
-              orderId: o.orderId ?? o.id,
-              // The market is an OBJECT here, not a string - passing it straight
-              // through is what left single-cancel permanently disabled once.
-              market: marketId(o.market) ?? market?.id,
-              status: o.status,
-            }))}
-            market={market?.id ?? null}
-            marketLabel={market?.name}
-          />
-        )}
+        {tab === "open" && <>
+          <CancelAllOrdersButton orders={cancellable} market={market.id} marketLabel={market.name} />
+          <AllMarketsCancel count={count} />
+        </>}
       </div>
       <div className="flex-1 overflow-auto">
         {tab === "open" && (
@@ -697,7 +768,7 @@ function OrdersPanel({ market }: { market: any }) {
               emptyText={HISTORY.noWaiting}
               className="text-center text-sm py-8"
             />
-            {(openOrders || []).map((o: any, i: number) => {
+            {rows.map((o: any, i: number) => {
               return (
                 <div key={o.orderId ?? o.id ?? i} className="grid grid-cols-6 gap-2 px-3 py-2 text-xs border-t border-border/50 items-center">
                   {/*
@@ -705,10 +776,10 @@ function OrdersPanel({ market }: { market: any }) {
                     directly is what threw "Objects are not valid as a React
                     child" and blanked the app.
                   */}
-                  <span>{marketLabel(o.market, market?.name)}</span>
+                  <span>{marketLabel(o.market)}</span>
                   <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
-                  <span className="text-right mono">{stepped(o.price, market?.quotePrecision)}</span>
-                  <span className="text-right mono">{stepped(o.quantity, market?.basePrecision)}</span>
+                  <span className="text-right mono">{stepped(o.price, o.market?.quotePrecision)}</span>
+                  <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
                   <span className="text-right text-muted">{orderStatusText(o.status)}</span>
                   <span className="text-right">
                     <CancelOrderButton
@@ -717,7 +788,7 @@ function OrdersPanel({ market }: { market: any }) {
                         // Also the object. Passing it straight through left
                         // cancel permanently disabled: the eligibility check
                         // could not parse a market from it and said so.
-                        market: marketId(o.market) ?? market?.id,
+                        market: marketId(o.market),
                         status: o.status,
                       }}
                     />
@@ -727,17 +798,13 @@ function OrdersPanel({ market }: { market: any }) {
             })}
           </>
         )}
-        {tab === "balances" && (
-          <div className="text-center text-sm py-8">
-            {/* An empty state that offers the action resolving it, per UX
-                learnings 5.3 - the old copy named a page that no longer
-                exists, which is 5.2's broken link in prose form. */}
-            <p className="text-muted">{FUNDS.onePage}</p>
-            <Link to={WALLET.root} className="text-accent-2 font-semibold text-xs">
-              {FUNDS.open}
-            </Link>
-          </div>
-        )}
+        <Suspense fallback={<Spinner />}>
+        {(tab === "orders" || tab === "trades") && <>
+          <p className="px-3 py-2 text-xs text-muted">{TERMINAL.coverage}</p>
+          {tab === "orders" ? <OrderHistory /> : <TradeHistory />}
+        </>}
+        {tab === "balances" && (connected ? <WalletOverview /> : <p>{FUNDS.connect}</p>)}
+        </Suspense>
       </div>
     </Card>
   );

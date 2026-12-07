@@ -626,3 +626,42 @@ it("consumes one approval once even if two unlock callbacks resume together", as
   await userEvent.click(screen.getByRole("button", { name: "Unlock test key" }));
   expect(state.place).toHaveBeenCalledTimes(1);
 });
+
+it("routes Advanced shortcuts through the active draft and review, yielding to typing, controls and dialogs", async () => {
+  open(); await toPro(); await enterPro();
+  const amount = screen.getByRole("textbox", { name: /Amount/ });
+  fireEvent.keyDown(amount, { key: "Escape" });
+  fireEvent.keyDown(amount, { key: "s" });
+  expect(amount).toHaveValue("12.3");
+  const buy = screen.getByRole("button", { name: "Buy PDEX" });
+  buy.focus(); fireEvent.keyDown(buy, {key:"s"});
+  expect(buy).toBeEnabled(); buy.blur();
+  for (const options of [{ctrlKey:true},{altKey:true},{metaKey:true},{repeat:true},{isComposing:true}]) {
+    fireEvent.keyDown(document.body, { key:"s", ...options });
+    expect(screen.getByRole("button", { name:"Buy PDEX" })).toBeEnabled();
+  }
+  fireEvent.keyDown(document.body, {key:"s"});
+  expect(screen.getByRole("button", {name:"Sell PDEX"})).toBeEnabled();
+  fireEvent.keyDown(document.body, {key:"B"});
+  fireEvent.keyDown(document.body, {key:"Enter"});
+  expect(screen.getByRole("dialog")).toHaveTextContent("Buy PDEX");
+  fireEvent.keyDown(document.body, {key:"Enter"});
+  expect(state.place).not.toHaveBeenCalled();
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Back"}));
+  (document.activeElement as HTMLElement)?.blur();
+  fireEvent.keyDown(document.body, {key:"Escape"});
+  expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
+  expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("");
+});
+
+it("leaves shortcuts to a focused custom control and its descendants", async () => {
+  open(); await toPro(); await enterPro();
+  const control = document.createElement("div");
+  control.tabIndex = 0; control.setAttribute("role","switch");
+  const child = control.appendChild(document.createElement("span"));
+  document.body.append(control); control.focus();
+  try {
+    fireEvent.keyDown(child, {key:"Escape"});
+    expect(screen.getByRole("textbox",{name:/Amount/})).toHaveValue("12.3");
+  } finally { control.remove(); }
+});

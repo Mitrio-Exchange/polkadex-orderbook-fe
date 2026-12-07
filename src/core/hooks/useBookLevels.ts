@@ -40,3 +40,12 @@ export function useBookLevels(marketId: string | undefined) {
   };
   return { ...data, readCurrent };
 }
+
+/** The 20-level stream must never overwrite the 200-level display snapshot. */
+export function useDepthBook(marketId: string) {
+  return useQuery({
+    queryKey: [...QUERY_KEYS.orderBook(marketId), "depth-200"],
+    queryFn: () => venueService().book(marketId, 200),
+    refetchInterval: 30_000,
+  });
+}

@@ -6,6 +6,7 @@ import {
   ReactNode,
   SelectHTMLAttributes,
   useEffect,
+  useId,
 } from "react";
 import { RiCloseLine } from "@remixicon/react";
 
@@ -97,6 +98,7 @@ export function Modal({
   title?: ReactNode;
   width?: string;
 }>) {
+  const titleId = useId();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     if (open) window.addEventListener("keydown", onKey);
@@ -113,11 +115,12 @@ export function Modal({
           "w-full bg-surface border border-border rounded-xl shadow-2xl animate-fade mt-10 sm:mt-0",
           width
         )}
+        role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         {title && (
           <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-            <div className="font-bold text-base">{title}</div>
+            <div id={titleId} className="font-bold text-base">{title}</div>
             <IconButton onClick={onClose} aria-label="Close">
               <RiCloseLine className="w-5 h-5" />
             </IconButton>

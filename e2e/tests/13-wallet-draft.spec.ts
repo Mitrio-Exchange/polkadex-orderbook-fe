@@ -47,3 +47,31 @@ test("a keyboard visitor can choose a listed market on Home and enter Simple Buy
   await expect(page).toHaveURL(/\/trading\/native-local(?:%3A|:)7\?view=simple/i);
   await expect(page.getByRole("tab", { name: "Buy", exact: true })).toHaveAttribute("aria-selected", "true");
 });
+
+test("Advanced shows independent side-by-side drafts from 1280px and one form below it", async ({ page }) => {
+  await page.setViewportSize({width:1280,height:900});
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", {name:"Advanced", exact:true}).click();
+  const buy = page.getByRole("group", {name:"Buy order",exact:true});
+  const sell = page.getByRole("group", {name:"Sell order",exact:true});
+  await expect(buy).toBeVisible(); await expect(sell).toBeVisible();
+  await expect(buy.getByText("Keys act on this side.")).toBeVisible();
+  await page.locator("body").click({position:{x:1,y:1}});
+  await page.keyboard.press("s");
+  await expect(sell.getByText("Keys act on this side.")).toBeVisible();
+  await expect(buy.getByText("Keys act on this side.")).toHaveCount(0);
+  const left = (await buy.boundingBox())!, right = (await sell.boundingBox())!;
+  expect(right.x).toBeGreaterThanOrEqual(left.x + left.width - 1);
+  expect(Math.abs(right.y-left.y)).toBeLessThan(2);
+  await buy.getByRole("textbox",{name:/Amount/}).focus();
+  await expect(buy.getByText("Keys act on this side.")).toBeVisible();
+  await buy.getByRole("textbox",{name:/Amount/}).fill("2");
+  await sell.getByRole("textbox",{name:/Amount/}).fill("8");
+  await expect(buy.getByRole("textbox",{name:/Amount/})).toHaveValue("2");
+  await page.setViewportSize({width:1279,height:900});
+  await expect(page.getByRole("textbox",{name:/Amount/})).toHaveCount(1);
+  await expect(page.getByRole("textbox",{name:/Amount/})).toHaveValue("8");
+  await page.setViewportSize({width:1440,height:900});
+  await expect(buy.getByRole("textbox",{name:/Amount/})).toHaveValue("2");
+  await expect(sell.getByRole("textbox",{name:/Amount/})).toHaveValue("8");
+});

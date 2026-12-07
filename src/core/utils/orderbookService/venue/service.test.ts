@@ -528,6 +528,11 @@ describe("market reads (api.md §8)", () => {
     expect(await venue.ticker("native-local:7")).toMatchObject({ market: "native-local:7", close: 1.5, open: null });
   });
 
+  it("requests 200 levels for the grouped display and keeps the stream depth separate", async () => {
+    const venue = service();
+    await venue.book("native-local:7", 200);
+    expect(called("GET", "/markets/native_local:7/book")[0].query.get("depth")).toBe("200");
+  });
   it("refuses a market the venue does not list", async () => {
     await expect(service().book("native-local:99")).rejects.toMatchObject({ kind: "invalid" });
   });

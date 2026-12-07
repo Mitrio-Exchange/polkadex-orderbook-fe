@@ -824,9 +824,9 @@ export const createVenueService = (deps: {
       const { terms } = await entryOf(marketId);
       return toTicker(await rest.ticker(terms.venueId), terms);
     },
-    book: async (marketId: string): Promise<Book> => {
+    book: async (marketId: string, depth: 20 | 200 = BOOK_DEPTH): Promise<Book> => {
       const { terms } = await entryOf(marketId);
-      const book = await rest.book(terms.venueId, BOOK_DEPTH);
+      const book = await rest.book(terms.venueId, depth);
       return { bids: toLevels(book.bids, terms), asks: toLevels(book.asks, terms) };
     },
     // api.md §8: a market's fills arrive oldest first; the app lists the newest first.

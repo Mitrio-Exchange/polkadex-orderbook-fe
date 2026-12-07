@@ -1,0 +1,44 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { AllMarketsCancel } from "./AllMarketsCancel";
+
+const bulk = vi.hoisted(() => vi.fn());
+vi.mock("@orderbook/core/hooks", () => ({ useCancelAllOrders: () => ({mutateAsync: bulk, isPending: false}) }));
+vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({
+  run: (action: () => Promise<void>) => action(), unlockFor: null, blocked: null,
+}) }));
+vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
+
+it("sends one approved account-wide request and retains the actual result as the book changes", async () => {
+  bulk.mockResolvedValue(1);
+  const view = render(<AllMarketsCancel count={3} />);
+  await userEvent.click(screen.getByRole("button", {name:"Cancel all on all markets (3)"}));
+  expect(bulk).not.toHaveBeenCalled();
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name:"Cancel all on all markets (3)"}));
+  expect(bulk).toHaveBeenCalledTimes(1);
+  expect(bulk).toHaveBeenCalledWith({allMarkets:true});
+  view.rerender(<AllMarketsCancel count={0} />);
+  expect(screen.getByText("Orders cancelled: 1.")).toBeVisible();
+  expect(screen.queryByRole("button", { name:/Cancel all on all/ })).toBeNull();
+});
+
+it("discloses an unknown response and a failed request without retrying either", async () => {
+  bulk.mockReset().mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("connection lost"));
+  render(<AllMarketsCancel count={1} />);
+  for (const text of ["Check your waiting orders. The cancelled count is unknown.", "connection lost"]) {
+    const name = "Cancel all on all markets (1)";
+    await userEvent.click(screen.getByRole("button", {name}));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name}));
+    expect(await screen.findByText(text)).toBeVisible();
+  }
+  expect(bulk).toHaveBeenCalledTimes(2);
+});
+
+it("requires a fresh confirmation if the open-order read becomes unavailable", async () => {
+  const view = render(<AllMarketsCancel count={2} />);
+  await userEvent.click(screen.getByRole("button",{name:"Cancel all on all markets (2)"}));
+  view.rerender(<AllMarketsCancel count={null} />);
+  view.rerender(<AllMarketsCancel count={2} />);
+  expect(screen.queryByText("Across all markets, 2 orders still wait.")).toBeNull();
+});

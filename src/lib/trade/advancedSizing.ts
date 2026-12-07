@@ -1,5 +1,5 @@
 import BigNumber from "bignumber.js";
-import { perLotPrice, textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { perLotPrice, priceText, textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import type { PriceDraftMarket } from "./priceDraft";
 import type { AdvancedDraft } from "./draft";
 
@@ -25,6 +25,23 @@ function readTerms(market: Market) {
   const lot = BigInt(orderTerms.lot), tick = BigInt(orderTerms.tick), minimum = BigInt(orderTerms.minNotional);
   return lot && tick && lot <= maxUnits && tick <= maxUnits && minimum <= maxUnits
     ? { lot, tick, minimum, baseDecimals, quoteDecimals } : null;
+}
+
+/** Group a display snapshot in integral venue ticks before limiting the visible rows. */
+export function groupLevels(market: Market, rows: string[][], side: "Bid" | "Ask", multiple: 10 | 100) {
+  const terms = readTerms(market);
+  if (!terms) return null;
+  const step = BigInt(multiple) * terms.tick;
+  const buckets = new Map<bigint, bigint>();
+  for (const [rawPrice, rawSize] of rows) {
+    const price = perLotPrice(rawPrice, terms);
+    const size = textUnits(rawSize, terms.baseDecimals);
+    if (!price || price % terms.tick !== 0n || !size || size % terms.lot !== 0n) return null;
+    const boundary = (side === "Ask" ? price + step - 1n : price) / step * step;
+    buckets.set(boundary, (buckets.get(boundary) ?? 0n) + size);
+  }
+  return bestLevels(Array.from(buckets, ([price, size]) =>
+    [priceText(price, terms), unitsText(size, terms.baseDecimals)]), side);
 }
 
 function fillAtBook(levels: Level[], maxLots: bigint, budget: bigint) {
