@@ -12,10 +12,10 @@ const input: ImportFromFile = {
     meta: { name: "fixture", whenCreated: 0 } },
   password: "",
 };
-function setup(onSuccess: () => void) {
+function setup(onSuccess: () => void, linkedAddresses: string[] = ["restored"]) {
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  return renderHook(() => useImportProxyAccount({ onSuccess }), { wrapper }).result;
+  return renderHook(() => useImportProxyAccount({ onSuccess, linkedAddresses }), { wrapper }).result;
 }
 
 it("signals completion without sending a second restore message to the page", async () => {
@@ -41,4 +41,15 @@ it("returns the wallet error to the form without logging its private details", a
   } finally {
     log.mockRestore();
   }
+});
+
+it.each([{ known: [] }, { known: ["another-key"] }])("completes local restore without selecting an unconfirmed key ($known)", async ({ known }) => {
+  wallet.select.mockClear();
+  const completed = vi.fn();
+  const result = setup(completed, known);
+  wallet.import.mockReturnValueOnce({ address: "restored" });
+  await act(() => result.current.mutateAsync(input));
+  expect(wallet.import).toHaveBeenCalledWith(input.file, input.password);
+  expect(wallet.select).not.toHaveBeenCalled();
+  expect(completed).toHaveBeenCalledOnce();
 });

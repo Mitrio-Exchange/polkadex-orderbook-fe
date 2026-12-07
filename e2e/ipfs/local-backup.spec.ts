@@ -1,0 +1,42 @@
+import { expect, test } from "@playwright/test";
+import { createRequire } from "node:module";
+import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
+import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
+
+// The standalone browser harness has a newer keyring with different backup
+// parameters. Generate the file with the version used by the shipping app.
+const appRequire = createRequire(new URL("../../package.json", import.meta.url));
+const { Keyring } = appRequire("@polkadot/keyring") as typeof import("@polkadot/keyring");
+const { cryptoWaitReady } = appRequire("@polkadot/util-crypto") as typeof import("@polkadot/util-crypto");
+
+test("restores an encrypted development key locally and recognizes it after reload", async ({ page }) => {
+  await cryptoWaitReady();
+  const keyring = new Keyring({ type: "sr25519", ss58Format: 88 });
+  const main = keyring.addFromUri("//Alice").address;
+  const backup = keyring.addFromUri("//Bob").toJson("fixture passphrase");
+  const file = { name: "practice.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) };
+  await page.addInitScript(({ key, address }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ mainAddress: address, tradeAddress: "" }));
+  }, { key: ACTIVE_ACCOUNT_KEY, address: main });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.goto("./#/wallet/accounts");
+
+  const open = page.getByRole("button", { name: copy.restore, exact: true });
+  const picker = page.getByLabel("Backup file", { exact: true });
+  const submit = page.getByRole("button", { name: copy.restoreKey, exact: true });
+  await open.click();
+  await picker.setInputFiles(file);
+  await page.getByPlaceholder(copy.filePasswordHint).fill("incorrect");
+  await submit.click();
+  await expect(page.getByText(copy.wrongFilePassword)).toBeVisible();
+  await page.getByPlaceholder(copy.filePasswordHint).fill("fixture passphrase");
+  await submit.click();
+  await expect(page.getByText(copy.restoredHere)).toBeVisible();
+
+  await page.reload();
+  await open.click();
+  await picker.setInputFiles(file);
+  await submit.click();
+  await expect(page.getByText(copy.alreadyHere)).toBeVisible();
+});

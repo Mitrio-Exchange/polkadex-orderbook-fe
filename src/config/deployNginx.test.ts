@@ -33,3 +33,18 @@ describe("the nginx example a deployment starts from", () => {
     ]));
   });
 });
+
+it("lists hosted service origins without granting every HTTPS or WebSocket origin access", () => {
+  const value = HEADERS.match(/^add_header Content-Security-Policy "([^"]+)" always;/m)?.[1];
+  const directive = (name: string) => value?.split("; ").find(part => part.startsWith(name + " "))?.split(" ").slice(1);
+  const connect = directive("connect-src");
+  expect(connect).toEqual(expect.arrayContaining([
+    "'self'", "wss://rpc.polkadex.ee", "wss://polkadex-testnet.polkadex.ee",
+    "https://ethereum-sepolia-rpc.publicnode.com", "https://rpc.sepolia.org",
+    "https://hyperbridge-paseo-rpc.blockops.network", "wss://relay.walletconnect.org",
+  ]));
+  expect(connect).not.toEqual(expect.arrayContaining(["https:"]));
+  expect(connect).not.toContain("wss:");
+  expect(directive("frame-src")).toContain("https://verify.walletconnect.com");
+  expect(directive("frame-src")).not.toContain("https:");
+});
