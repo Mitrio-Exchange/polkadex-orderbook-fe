@@ -49,3 +49,10 @@ describe("advanced order sizing", () => {
     expect(advancedSizing(market, { ...draft, type: "MARKET" }, "50", null).quantityFor(100)).toBeNull();
   });
 });
+
+it("refuses a whole per-lot price that lies between two venue ticks", () => {
+  const rules = { ...market, orderTerms: { ...market.orderTerms, tick: "5" } };
+  const q = (price: string) => advancedSizing(rules, { ...draft, price }, "50", null).quantityFor(100);
+  expect(q("2")).toBe("25");
+  expect(q("2.04")).toBeNull();
+});
