@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { expect, it } from "vitest";
@@ -27,5 +27,23 @@ it("reads the latest successful book at approval time and refuses old or failed 
   await act(async () => { await client.fetchQuery({ queryKey: key, retry: false,
     queryFn: async () => { throw new Error("offline"); } }).catch(() => undefined); });
   expect(read()).toBeNull();
+  hook.unmount(); client.clear();
+});
+
+it("updates the visible estimate when a cached book is invalidated or its refresh fails", async () => {
+  const client = new QueryClient(), key = QUERY_KEYS.orderBook("shown");
+  const book = { asks: [["2", "1"]], bids: [] };
+  client.setQueryData(key, book);
+  const hook = renderHook(() => useBookLevels("shown")?.readCurrent() ?? null, {
+    wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  expect(hook.result.current).toEqual(book);
+  await act(async () => { await client.invalidateQueries({ queryKey: key, refetchType: "none" }); });
+  await waitFor(() => expect(hook.result.current).toBeNull());
+  act(() => { client.setQueryData(key, book); });
+  await waitFor(() => expect(hook.result.current).toEqual(book));
+  await act(async () => { await client.fetchQuery({ queryKey: key, staleTime: 0, retry: false,
+    queryFn: async () => { throw new Error("offline"); } }).catch(() => undefined); });
+  await waitFor(() => expect(hook.result.current).toBeNull());
   hook.unmount(); client.clear();
 });
