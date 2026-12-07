@@ -34,13 +34,11 @@ describe("fillAmounts", () => {
     expect(a.remainder).toBe("0");
   });
 
-  it("never invents a negative remainder", () => {
-    // A market order's placed quantity can be denominated differently from its
-    // fill. Overstating a cancellation is the same class of lie as overstating
-    // a fill, so this resolves to "complete" rather than a nonsense number.
-    const a = fillAmounts({ quantity: "1", filledQuantity: "5" });
-    expect(a.remainder).toBe("0");
-    expect(a.complete).toBe(true);
+  it.each([["1", "5"], ["0", "0"]])("leaves completion unknown for inconsistent order totals (%s, %s)", (quantity, filledQuantity) => {
+    const a = fillAmounts({ quantity, filledQuantity });
+    expect(a.filled).toBe(filledQuantity);
+    expect(a.remainder).toBeNull();
+    expect(a.complete).toBeNull();
   });
 
   it("survives missing, null and unparseable values, and calls them unknown, not 0", () => {
