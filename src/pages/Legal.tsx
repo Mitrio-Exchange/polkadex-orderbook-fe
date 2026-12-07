@@ -1,3 +1,4 @@
+import { SHELL } from "@/copy/shell";
 import { Link } from "react-router-dom";
 import { RiInformationLine } from "@remixicon/react";
 
@@ -102,7 +103,7 @@ function LegalPage({ doc, other }: { doc: LegalDocument; other: LegalDoc }) {
           {LEGAL_DOCS[other].title}
         </Link>
         <Link to="/markets" className="text-muted hover:text-text hover:underline">
-          Back to the exchange
+          {SHELL.backToMarkets}
         </Link>
       </div>
     </Page>

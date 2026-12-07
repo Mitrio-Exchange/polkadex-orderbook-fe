@@ -1,4 +1,8 @@
 export const TRADE_VIEW = {
+  cancelWaiting: "Cancel waiting orders?",
+  losePlace: "They lose their place in line. The price may change before you place them again.",
+  chart: (market: string, interval: string) => `Price chart for ${market}. Each bar covers ${interval}.`,
+  thisMarket: "this market",
   title: "Trading view",
   drafts: "Each view keeps its own draft. Drafts clear when you leave or change wallets or keys.",
   failed: "Your view choice may reset when you return. You can still switch views here.",

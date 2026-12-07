@@ -5,6 +5,7 @@
 import { TERMS } from "./terms";
 
 export const CONNECT_WALLET = {
+  restoreOtherKey: "Use secret words for a key from another browser",
   /*
     It said file and Google Drive import were in "the account menu", which has
     no such entry (review 2026-11-18, 3.1 C7). Backup files are imported on the

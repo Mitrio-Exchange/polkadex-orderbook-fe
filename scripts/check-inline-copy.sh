@@ -21,8 +21,8 @@
 # It is a heuristic over lines, not a parser. KNOWN BLIND SPOTS:
 #   - one and two word labels ("Max", "Not now"). Measured at sprint 2's
 #     review: counting them raises 62 findings to 212, most of them button
-#     names and table headings, so they are left out until the long sentences
-#     are gone. Sprint 7 decides whether fail mode includes them.
+#     names and table headings, so short labels are outside the scope
+#     of this scanner.
 #   - words built in code, and strings inside expressions
 #     ({ok ? "Done here now" : x}), function arguments (purpose="..." is a
 #     prop it does not list), thrown errors and alert calls
@@ -33,56 +33,42 @@
 #     is skipped, but one inside a '...' string or a multi-line template still
 #     opens a comment and hides what follows until "*/"; "//" after a space
 #     inside a string truncates that line
-# It can also flag a rare line of code that reads like prose. Both are acceptable
-# for a count that has to go down; neither would be for a type check.
+# It can also flag a rare line of code that reads like prose. Use --list to inspect the
+# source location of each finding.
 #
-# MODES
-# Warn (default): prints the count per file and exits 0 while the count is at
-# or below BASELINE, and exits 1 above it, so the count can only go down.
-# Sprint 2 added it with 62 findings left, mostly in screens other sprints
-# rebuild (connect, device page, History, Faucet, Bridge). Lower BASELINE in
-# the same change that moves sentences into src/copy; never raise it.
-# Fail: `--fail` or INLINE_COPY_MODE=fail exits 1 when anything is found.
-# Sprint 4 moved eight from the connect flow into src/copy/setupReview.ts: 54.
-# Any other INLINE_COPY_MODE value exits 2 rather than quietly warning.
-# Sprint 7 (story A2 part 2) flips "guards" to fail mode.
-# `--list` prints every finding with its line.
+# Every finding fails the check. --list adds source lines to the report.
+# Older callers can still pass --fail, --warn or INLINE_COPY_MODE. Neither
+# the old warning flag nor an inherited environment can relax the CI rule.
 #
-# Bash 3.2 compatible (scripts/check-bash32.sh): no mapfile, no associative
-# arrays. The scanning is POSIX awk, which macOS ships.
-set -uo pipefail
-
-BASELINE=54
+# Bash 3.2 compatible. The scanner uses POSIX awk, which macOS ships.
+set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-mode="${INLINE_COPY_MODE:-warn}"
-case "$mode" in
+case "${INLINE_COPY_MODE:-fail}" in
   warn|fail) ;;
-  *) echo "check-inline-copy: INLINE_COPY_MODE must be warn or fail, not '$mode'" >&2; exit 2 ;;
+  *) echo "check-inline-copy: invalid INLINE_COPY_MODE: $INLINE_COPY_MODE" >&2; exit 2 ;;
 esac
 list=0
 for arg in "$@"; do
   case "$arg" in
-    --fail) mode="fail" ;;
-    --warn) mode="warn" ;;
     --list) list=1 ;;
+    --fail|--warn) ;;
     *) echo "check-inline-copy: unknown option $arg" >&2; exit 2 ;;
   esac
 done
 
-files=()
-while IFS= read -r __line; do
-  [ -n "$__line" ] && files+=("$__line")
-done < <(
-  find src/pages src/features src/components -type f \( -name '*.tsx' -o -name '*.ts' \) 2>/dev/null \
-    | grep -v '\.test\.ts' | grep -v '\.test\.tsx' | sort
-)
-
-if [ ${#files[@]} -eq 0 ]; then
-  echo "check-inline-copy: no screens to scan"
-  exit 0
+# Check the scan itself before interpreting an empty report as success.
+paths=$(find src/pages src/features src/components -type f \( -name '*.tsx' -o -name '*.ts' \) \
+  ! -name '*.test.ts' ! -name '*.test.tsx' | sort)
+if [ -z "$paths" ]; then
+  echo "check-inline-copy: FAIL - no screens to scan" >&2
+  exit 1
 fi
+files=()
+while IFS= read -r path; do
+  files+=("$path")
+done <<< "$paths"
 
 findings=$(awk '
 function words(t,   n, i, a, c) {
@@ -196,15 +182,5 @@ else
   printf '%s\n' "$findings" | sed 's/:[0-9]*: .*//' | sort | uniq -c | sort -rn | sed 's/^/  /'
 fi
 
-if [ "$mode" = "fail" ]; then
-  echo "check-inline-copy: FAIL - $count typed sentences in screens. Move them to src/copy (--list shows each)." >&2
-  exit 1
-fi
-
-if [ "$count" -gt "$BASELINE" ]; then
-  echo "check-inline-copy: FAIL - $count typed sentences in screens, more than the $BASELINE allowed. Move the new ones to src/copy (--list shows each)." >&2
-  exit 1
-fi
-
-echo "check-inline-copy: WARN - $count typed sentences in screens, at most $BASELINE allowed (warn mode until sprint 7; --list shows each)"
-exit 0
+echo "check-inline-copy: FAIL - $count typed sentences in screens. Move them to src/copy (--list shows each)." >&2
+exit 1

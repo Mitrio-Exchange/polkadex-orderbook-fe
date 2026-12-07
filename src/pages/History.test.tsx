@@ -58,8 +58,9 @@ vi.mock("@/components/trading/CancelOrderButton", () => ({
 // Its wallet extension assets do not load under jsdom, and no tab here reaches a wallet.
 vi.mock("@aksumite/react-providers", () => ({}));
 
+const wallet = vi.hoisted(() => ({ main: "5Main" }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
-  useProfile: () => ({ selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" } }),
+  useProfile: () => ({ selectedAddresses: { mainAddress: wallet.main, tradeAddress: "5Trade" } }),
 }));
 
 vi.mock("@orderbook/core/providers/public/settings", () => ({
@@ -153,8 +154,8 @@ describe("each Activity tab says why it is empty", () => {
   it("names the empty list, tab by tab", async () => {
     lists = EMPTY;
     const said: Record<string, string> = {
-      "Open Orders": "No open orders",
-      "Order History": "No order history",
+      "Open Orders": "No orders are waiting.",
+      "Order History": "No past orders to show.",
       "Trade History": "No trades yet",
       Withdrawals: "No withdrawals",
     };
@@ -170,7 +171,7 @@ describe("each Activity tab says why it is empty", () => {
   it("says no recent deposits and that older ones are on chain, never no deposits", async () => {
     lists = EMPTY;
     await open("Deposits");
-    expect(screen.getByText("No recent deposits. Older deposits are on chain.")).toBeInTheDocument();
+    expect(screen.getByText("No recent moves from your wallet to the exchange. The network keeps older records.")).toBeInTheDocument();
     expect(text()).not.toMatch(/No deposits/);
   });
 });
@@ -314,4 +315,14 @@ describe("a withdrawal's status, in words", () => {
     expect(text()).not.toContain("SOMETHING_NEW");
     expect(text()).not.toContain("a reason");
   });
+});
+
+it("names History in the signed-out prompt", () => {
+  wallet.main = "";
+  try {
+    render(<MemoryRouter><History /></MemoryRouter>);
+    expect(screen.getByText("Connect your wallet to see your trades in History.")).toBeVisible();
+  } finally {
+    wallet.main = "5Main";
+  }
 });

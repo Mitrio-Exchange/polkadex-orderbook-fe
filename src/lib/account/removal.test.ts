@@ -104,3 +104,8 @@ describe("alsoEndsSession", () => {
     expect(alsoEndsSession("", "")).toBe(false);
   });
 });
+
+it("explains where the key stays usable and which file restores it", () => {
+  const result = describeRemoval("device", { hasBackup: true });
+  expect(result.consequence).toBe("This removes the key here. Other browsers keep their copies. Use your backup file to restore it here.");
+});

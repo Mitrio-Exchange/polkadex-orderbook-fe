@@ -128,12 +128,14 @@ describe("intervals", () => {
     render(<PriceChart marketName="WETH/USDT" />);
     await flush();
 
+    expect(screen.getByRole("img", { name: "Price chart for WETH/USDT. Each bar covers 1h." })).toBeVisible();
     const group = screen.getByRole("group", { name: "Candle interval" });
     const labels = Array.from(group.querySelectorAll("button")).map((b) => b.textContent);
     expect(labels).toEqual(["1m", "5m", "1h", "1D"]);
 
     await userEvent.click(screen.getByRole("button", { name: "1D" }));
     await flush();
+    expect(screen.getByRole("img", { name: "Price chart for WETH/USDT. Each bar covers 1D." })).toBeVisible();
     expect(fetchHistory.mock.calls.at(-1)?.[0].resolution).toBe("1D");
     expect(screen.getByRole("button", { name: "1D" }).getAttribute("aria-pressed")).toBe("true");
   });

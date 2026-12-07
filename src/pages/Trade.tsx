@@ -1,3 +1,4 @@
+import { HISTORY } from "@/copy/history";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useMarkets, useOrderbook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
@@ -630,7 +631,7 @@ function OrdersPanel({ market }: { market: any }) {
               isLoading={isLoading}
               isError={isError}
               count={(openOrders || []).length}
-              emptyText="No open orders"
+              emptyText={HISTORY.noWaiting}
               className="text-center text-sm py-8"
             />
             {(openOrders || []).map((o: any, i: number) => {

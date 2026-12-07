@@ -1,3 +1,4 @@
+import { BRIDGE } from "@/copy/bridge";
 import {
   bridgeCosts,
   gasExplanation,
@@ -42,7 +43,7 @@ export function BridgeFees(props: BridgeCostInput) {
                     {line.amount === null ? (
                       // Never "0". An unquotable cost shown as a number is a
                       // number the user can act on, and it would be wrong.
-                      <span className="text-muted">Shown by your wallet</span>
+                      <span className="text-muted">{BRIDGE.walletFee}</span>
                     ) : (
                       `${num(line.amount, 6)} ${line.token}`
                     )}
@@ -66,8 +67,7 @@ export function BridgeFees(props: BridgeCostInput) {
         {costs.hasUnquotedCost && (
           // Says the total is partial rather than letting it look complete.
           <p className="text-[11px] text-muted/80">
-            Your wallet&apos;s network fee is not included above - it is charged
-            separately, in {props.sourceNativeTicker}.
+            {BRIDGE.extraFee(props.sourceNativeTicker)}
           </p>
         )}
       </div>

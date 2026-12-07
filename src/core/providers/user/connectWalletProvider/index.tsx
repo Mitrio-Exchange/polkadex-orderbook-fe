@@ -93,10 +93,10 @@ type ConnectWalletState = {
   onResetWallet: () => void;
   onResetExtension: () => void;
   onLogout: () => void;
-  onImportFromFile: (value: ImportFromFile) => Promise<void>;
+  onImportFromFile?: (value: ImportFromFile) => Promise<void>;
   onImportFromMnemonic: (value: ImportFromMnemonic) => Promise<void>;
   onRegisterTradeAccount: (props: AddProxyAccountArgs) => Promise<void>;
-  onRemoveTradingAccountFromDevice: (value: string) => Promise<void>;
+  onRemoveTradingAccountFromDevice?: (value: string) => Promise<void>;
   onRemoveTradingAccountFromChain: (
     value: RemoveProxyAccountArgs
   ) => Promise<RemovalAttempt>;
@@ -540,10 +540,8 @@ export const Context = createContext<ConnectWalletState>({
   onResetWallet: () => {},
   onResetExtension: () => {},
   onLogout: () => {},
-  onImportFromFile: async () => {},
   onImportFromMnemonic: async () => {},
   onRegisterTradeAccount: async () => {},
-  onRemoveTradingAccountFromDevice: async () => {},
   onRemoveTradingAccountFromChain: async () => { throw new Error(DEVICE_REMOVAL.wrongWallet); },
   onExportTradeAccount: () => {},
   onSetTempTrading: () => {},

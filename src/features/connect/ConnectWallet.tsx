@@ -379,7 +379,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             className="text-xs text-accent-2 font-semibold"
             onClick={() => setStep("advanced")}
           >
-            Import a recovery phrase to use an account from another browser
+            {C.restoreOtherKey}
           </button>
         )}
         <Button full onClick={() => createTradingAccount("trading")} disabled={busy}>

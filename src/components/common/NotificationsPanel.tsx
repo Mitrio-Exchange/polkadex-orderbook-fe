@@ -1,3 +1,4 @@
+import { SHELL } from "@/copy/shell";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
@@ -104,8 +105,8 @@ export function NotificationsPanel() {
                   <button
                     type="button"
                     onClick={onReadAllNotifications}
-                    aria-label="Mark all as read"
-                    title="Mark all as read"
+                    aria-label={SHELL.markAllRead}
+                    title={SHELL.markAllRead}
                     className="grid place-items-center w-8 h-8 rounded-lg text-muted hover:text-text hover:bg-surface-2"
                   >
                     <RiCheckDoubleLine className="w-4 h-4" />

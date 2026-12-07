@@ -1,3 +1,4 @@
+import { TRADE_VIEW } from "@/copy/tradeView";
 import { useState } from "react";
 import { useCancelAllOrders } from "@orderbook/core/hooks";
 
@@ -93,12 +94,11 @@ export function CancelAllOrdersButton({
       <Modal
         open={confirming}
         onClose={() => setConfirming(false)}
-        title="Cancel open orders"
+        title={TRADE_VIEW.cancelWaiting}
       >
         <p className="text-sm">{confirm}</p>
         <p className="text-xs text-muted mt-2">
-          They lose their place in the book. Replacing them later means taking
-          whatever the price is then.
+          {TRADE_VIEW.losePlace}
         </p>
         <div className="flex gap-2 justify-end mt-4">
           <Button variant="secondary" size="sm" onClick={() => setConfirming(false)}>

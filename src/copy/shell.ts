@@ -7,6 +7,15 @@
 import { TERMS } from "./terms";
 
 export const SHELL = {
+  unavailable: "This app is closed for maintenance",
+  panelFailed: (label: string) => `${label} could not load.`,
+  loadFailed: "This could not load.",
+  reportPanel: "The rest of the app is still working. If this happens again, share the message below.",
+  markAllRead: "Mark all notices as read",
+  priceColors: "Price rise and fall colors",
+  backToMarkets: `Back to ${TERMS.markets}`,
+  marketsIntro: (exchange: string, network: string) =>
+    `Browse pairs on ${exchange}. You hold the keys to your wallet on ${network}.`,
   /** The logo link, for screen readers. The name comes from BRAND. */
   home: (name: string) => `${name} home`,
   testTokens: "Test tokens",

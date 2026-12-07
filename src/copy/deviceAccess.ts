@@ -1,6 +1,11 @@
 import { DEVICE_REMOVAL } from "./deviceRemoval";
 
 export const DEVICE_ACCESS = {
+  connectKeys: "Connect your wallet to manage its trading keys.",
+  removeHere: "Remove from this browser",
+  removeExchange: "Remove from the exchange",
+  localWithBackup: "This removes the key here. Other browsers keep their copies. Use your backup file to restore it here.",
+  endLocal: "You use this key to trade. If you remove it, this browser will disconnect.",
   intro: "See what each key can do. Keep a backup of keys stored here.",
   loading: "Please wait while we read your linked keys from the chain...",
   failed: "We could not check your linked keys. Check the connection and try again.",

@@ -1,3 +1,4 @@
+import { HISTORY } from "@/copy/history";
 import { type ReactElement } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
@@ -48,10 +49,10 @@ export function History() {
     <Page>
       {/* Named as the Funds page links it (docs/UX.md 1). The rest of this
           page's words are History v2, sprint 7. */}
-      <PageTitle title={TERMS.history} subtitle="Your orders, trades and transfers - newest first" />
+      <PageTitle title={TERMS.history} subtitle={HISTORY.subtitle} />
       <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery /></ErrorBoundary>
       {search.get("check") === "trade" && <p role="status" className="text-sm text-muted mb-3">{T.checkHistory}</p>}
-      <ConnectGate label="Connect to view your transactions">
+      <ConnectGate label={HISTORY.connect}>
         <Card className="overflow-hidden">
           <div className="px-3 py-2 border-b border-border">
             <Tabs value={tab} onChange={setTab} items={TABS} />
@@ -100,7 +101,7 @@ function OpenOrders() {
       isLoading={isLoading}
       isError={isError}
       count={openOrders?.length ?? 0}
-      emptyText="No open orders"
+      emptyText={HISTORY.noWaiting}
     />
   );
   if (notReady(state)) return state;
@@ -143,7 +144,7 @@ function OrderHistory() {
       isLoading={isLoading}
       isError={isError}
       count={orderHistory?.length ?? 0}
-      emptyText="No order history"
+      emptyText={HISTORY.noOrders}
     />
   );
   if (notReady(state)) return state;
@@ -192,7 +193,7 @@ function TradeHistory() {
       isLoading={isLoading}
       isError={isError}
       count={trades?.length ?? 0}
-      emptyText="No trades yet"
+      emptyText={HISTORY.noTrades}
     />
   );
   if (notReady(state)) return state;
@@ -239,7 +240,7 @@ function Deposits() {
       count={deposits?.length ?? 0}
       // The pallet logs an account's deposits only until the next snapshot (venue api.md §11), so
       // an empty list is no RECENT deposits, never no deposits.
-      emptyText="No recent deposits. Older deposits are on chain."
+      emptyText={HISTORY.noRecentAdds}
     />
   );
   if (notReady(state)) return state;
