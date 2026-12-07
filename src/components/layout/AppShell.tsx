@@ -7,8 +7,9 @@ import { ConnectionBanner } from "@/components/common/ConnectionBanner";
 import { SettingsPanel } from "./SettingsPanel";
 import { ConnectWallet } from "@/features/connect/ConnectWallet";
 import { cn } from "@/ui";
-import { mobileNav } from "@/lib/routes/nav";
+import { mobileNav, PRIMARY_NAV } from "@/lib/routes/nav";
 import { LegalLinks } from "@/components/common/LegalLinks";
+import { HOME } from "@/copy/home";
 import { SHELL } from "@/copy/shell";
 
 
@@ -23,6 +24,15 @@ export function AppShell() {
       <main className="flex-1 flex flex-col">
         <Outlet />
       </main>
+
+      <nav aria-label={HOME.mainPages} className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
+        {PRIMARY_NAV.map(item => (
+          <NavLink key={item.to} to={item.to} end={item.to === "/"}
+            className={({ isActive }) => cn("flex min-h-12 items-center justify-center px-1 py-2 text-center text-sm font-semibold", isActive ? "bg-surface-2 text-accent-2" : "text-muted")}>
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
 
       {/* global overlays */}
       <ConnectWallet />

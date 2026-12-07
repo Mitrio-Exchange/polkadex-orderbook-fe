@@ -8,7 +8,7 @@ import { LEGAL_ROUTES } from "./legal";
  * LEGAL), so this list and the router agree for those. The two literal routes
  * App.tsx types itself (`/swap`, `/faucet`) are listed here by hand; when a
  * route is added to App.tsx it must be added here too, or links to it are
- * treated as dead. Redirect-only paths (LEGACY_ROUTES, `/`, `/trading`) are
+ * treated as dead. Redirect-only paths (LEGACY_ROUTES and `/trading`) are
  * deliberately absent: a link should name where it lands.
  *
  * Import-free apart from the route modules.
@@ -16,6 +16,7 @@ import { LEGAL_ROUTES } from "./legal";
 export const DEMO_PATH = "/demo";
 
 export const APP_PATHS: readonly string[] = [
+  "/",
   DEMO_PATH,
   TRADE.markets,
   ...Object.values(WALLET),

@@ -99,11 +99,13 @@ export const toUserTrade = (w: WireTrade, t: Terms, market: Market, main: string
 
 // api.md §12: bid, ask and the last fill only; the venue keeps no 24 hour figures, so they are unknown.
 export const toTicker = (w: WireTicker, t: Terms): Ticker => {
-  const last = w.last_price === null ? null : Number(priceText(w.last_price, t));
+  const closeText = w.last_price === null ? null : priceText(w.last_price, t);
+  const last = closeText === null ? null : Number(closeText);
   return {
     market: appMarketId(t.venueId),
     open: null,
     close: last,
+    closeText,
     high: null,
     low: null,
     baseVolume: null,
@@ -199,6 +201,7 @@ export const toBalance = (b: WireBalance, asset: Asset): Balance => ({
   free: Number(unitsText(b.free, asset.decimal)),
   reserved: Number(unitsText(b.reserved, asset.decimal)),
   freeText: unitsText(b.free, asset.decimal),
+  reservedText: unitsText(b.reserved, asset.decimal),
 });
 
 // What an order did at the moment it was placed, from the write's own reply (api.md section 5.1):

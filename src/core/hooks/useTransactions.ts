@@ -89,6 +89,8 @@ export function useTransactions() {
 
   return {
     loading: isDepositLoading || isWithdrawLoading,
+    isDepositLoading,
+    isWithdrawLoading,
     // Failure was not surfaced at all, so a dead backend rendered as
     // "No deposits" - a claim about the user's account made from no
     // information. Reported per list: a withdrawals failure must not blank the

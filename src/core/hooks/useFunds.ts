@@ -62,7 +62,6 @@ export function useFunds() {
       const defaultBalance = {
         asset,
         reserved: unread,
-        freeText: tradingBalances ? "0" : undefined,
         free: unread,
         onChainBalance: "",
       };
@@ -94,6 +93,8 @@ export function useFunds() {
       return {
         ...defaultBalance,
         ...tradingBalance,
+        freeText: tradingBalance ? tradingBalance.freeText : tradingBalances ? "0" : undefined,
+        reservedText: tradingBalance ? tradingBalance.reservedText : tradingBalances ? "0" : undefined,
         onChainBalance,
       };
     });

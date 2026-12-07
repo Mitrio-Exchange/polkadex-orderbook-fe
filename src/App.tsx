@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import { AppShell } from "@/components/layout/AppShell";
 import { Trade } from "@/pages/Trade";
+import { Home } from "@/pages/Home";
 import { Markets } from "@/pages/Markets";
 import { Deposit } from "@/pages/Deposit";
 import { Transfer } from "@/pages/Transfer";
@@ -100,7 +101,7 @@ export function App() {
           add a click between arriving and trading - and that is the click where
           you lose someone who was already sold.
         */}
-        <Route path="/" element={<Navigate to="/markets" replace />} />
+        <Route path="/" element={<Home />} />
         <Route path="/trading/:id" element={<Trade />} />
         {/* The landing market comes from config, not from a literal here.
             It was hardcoded in THREE places with THREE different values -

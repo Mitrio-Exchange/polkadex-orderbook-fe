@@ -122,7 +122,7 @@ export function useMarkets(market?: string) {
         const ticker = allMarketTickers.find((val) => val.market === item.id);
         return {
           ...item,
-          last: ticker?.close ?? null,
+          last: ticker?.closeText ?? ticker?.close ?? null,
           volume: ticker?.quoteVolume ?? null,
           // No ticker, or no computable change, is UNKNOWN: NaN here is rendered
           // as a hyphen by tickerChange.

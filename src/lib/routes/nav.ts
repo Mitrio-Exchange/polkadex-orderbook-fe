@@ -54,19 +54,18 @@ export type NavItem = {
   available?: () => boolean;
 };
 
-/*
-  docs/UX.md section 1: Markets, Trade, Funds (review 2026-11-18, 2.2 stuck
-  point 11, story A2). History lives inside Funds: the Funds page links to it
-  and the Funds entry stays highlighted there, because `/wallet/activity` sits
-  under `/wallet`. There is no Home entry until a Home page exists (sprint 17);
-  "/" still redirects to Markets, so a Home link would be a dead one.
-*/
-export const NAV_ITEMS: NavItem[] = [
+// The desktop bar, mobile tabs and drawer share these four main destinations.
+export const PRIMARY_NAV: NavItem[] = [
+  { to: "/", label: TERMS.home },
   { to: TRADE.markets, label: TERMS.markets },
   // A getter: this array is built when the module loads, before main.tsx has set the runtime
   // config, so a value read here was always the default pair, not the configured LANDING_PAGE.
   { get to() { return TRADE.trading(defaultConfig.landingPageMarket); }, label: TERMS.trade },
   { to: WALLET.root, label: TERMS.funds },
+];
+
+export const NAV_ITEMS: NavItem[] = [
+  ...PRIMARY_NAV,
   { to: "/swap", label: BUY_COINS.title, mobileOnly: true },
   /*
     DELIBERATELY NOT mobileOnly, and I had it wrong first.
