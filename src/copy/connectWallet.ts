@@ -19,7 +19,7 @@ export const CONNECT_WALLET = {
   accountStep: "Follow the steps in your wallet to set it up.",
   returnStep: "Come back here and check for your wallet.",
   mobileStep: "Open this site in your wallet's browser, then connect.",
-  mobileNote: "Your wallet opens a new browser. Review your trade there before you confirm.",
+  mobileNote: "On the Simple trade page, save your draft before you switch browsers. Review it there before you confirm.",
   recheck: "I have one now",
   unavailable: "This wallet is not ready to connect.",
   notFound: "No wallet found yet. Open your wallet, then check again.",

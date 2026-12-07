@@ -447,3 +447,28 @@ describe("an Advanced limit order's options", () => {
     expect(state.place).toHaveBeenLastCalledWith(expect.objectContaining({ tif: "fok", expiresAtMs: null }));
   });
 });
+
+describe("taking a Simple draft into a wallet browser", () => {
+  it("offers the current market link without the amount and explains the file handoff", async () => {
+    open(); await userEvent.type(screen.getByRole("textbox"), "1234.56");
+    await userEvent.click(screen.getByText("Move a draft to your wallet browser"));
+    expect(screen.getByRole("link", { name: /market link/i })).toHaveAttribute("href", "/trading/native-local%3A7?view=simple");
+    expect(screen.getByText(/file contains your trade amount/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save draft file" })).toBeEnabled();
+    expect(screen.getByLabelText("Open draft file")).toBeVisible();
+    expect(state.simple).not.toHaveBeenCalled();
+  });
+
+  it("offers handoff only on the idle Simple form", async () => {
+    open();
+    expect(screen.getByText("Move a draft to your wallet browser")).toBeInTheDocument();
+    await toPro();
+    expect(screen.queryByText("Move a draft to your wallet browser")).toBeNull();
+    await toSimple();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: S.buyButton("PDEX") }));
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(screen.queryByText("Move a draft to your wallet browser")).toBeNull();
+    expect(state.simple).not.toHaveBeenCalled();
+  });
+});

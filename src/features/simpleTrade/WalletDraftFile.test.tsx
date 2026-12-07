@@ -1,0 +1,64 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import FileSaver from "file-saver";
+import { describe, expect, it, vi } from "vitest";
+import { WalletDraftFile } from "./WalletDraftFile";
+
+vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
+const venue = { genesisHash: "0x" + "12".repeat(32), venueId: 3, pallet: "Orderbook" };
+const market = { id: "base-quote", baseAsset: { id: "base", name: "Base", ticker: "BASE", decimal: 12 },
+  quoteAsset: { id: "quote", name: "Quote", ticker: "QUOTE", decimal: 6 } };
+const file = { format: "orderbook-simple-draft-v1", ...venue, marketId: "base-quote", baseId: "base",
+  quoteId: "quote", payId: "base", payDecimals: 12, side: "sell", amount: "123.000000000007" };
+const open = async (typed = "12") => {
+  const apply = vi.fn();
+  render(<MemoryRouter><WalletDraftFile venue={venue} market={market} draft={{ side: "buy", typed }} onApply={apply} /></MemoryRouter>);
+  await userEvent.click(screen.getByText("Move a draft to your wallet browser"));
+  return apply;
+};
+const choose = (text: () => Promise<string>, size = 250) =>
+  fireEvent.change(screen.getByLabelText("Open draft file"), { target: { files: [{ size, text }] } });
+
+describe("restoring an unsigned draft", () => {
+  it("shows the exact amount and unit for review, then applies only on an explicit click", async () => {
+    const apply = await open();
+    choose(async () => JSON.stringify(file));
+    expect(await screen.findByText(/Sell.*123\.000000000007 BASE/)).toBeVisible();
+    expect(apply).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Use this draft" }));
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledWith({ side: "sell", typed: file.amount });
+    expect(screen.queryByRole("button", { name: "Use this draft" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(/review/i);
+  });
+  it("rejects oversized and unreadable files without applying them and accepts a later valid file", async () => {
+    const apply = await open();
+    const read = vi.fn(async () => JSON.stringify(file));
+    choose(read, 4097);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(read).not.toHaveBeenCalled();
+    choose(async () => { throw new Error("private I/O failure"); });
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("private I/O failure");
+    expect(apply).not.toHaveBeenCalled();
+    choose(read);
+    expect(await screen.findByRole("button", { name: "Use this draft" })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("a second file supersedes an earlier read, even when the earlier one finishes last", async () => {
+    const apply = await open();
+    let release!: (value: string) => void;
+    choose(() => new Promise(resolve => { release = resolve; }));
+    choose(async () => JSON.stringify({ ...file, marketId: "another-market" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/market/i);
+    await act(async () => release(JSON.stringify(file)));
+    expect(screen.queryByRole("button", { name: "Use this draft" })).toBeNull();
+    expect(apply).not.toHaveBeenCalled();
+  });
+  it("explains an unsavable amount without starting a download", async () => {
+    await open("wrong");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft file" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/amount/i);
+    expect(FileSaver.saveAs).not.toHaveBeenCalled();
+  });
+});

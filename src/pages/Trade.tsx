@@ -36,6 +36,8 @@ import { OrderbookSide } from "@/components/trading/OrderbookSide";
 import { OrderOptions } from "@/components/trading/OrderOptions";
 import { requestOptions } from "@/lib/trade/orderOptions";
 import { PriceChart } from "@/components/trading/PriceChart";
+import { WalletDraftFile } from "@/features/simpleTrade/WalletDraftFile";
+import { venueConfig } from "@/config/venue";
 import { SimpleTrade } from "@/features/simpleTrade/SimpleTrade";
 import { SetPriceTrade } from "@/features/simpleTrade/SetPriceTrade";
 import { PRICE_DRAFT } from "@/copy/priceDraft";
@@ -105,6 +107,9 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
       <div className="px-4 py-2 text-xs text-muted">
         <p>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
         {preferenceFailed && <p role="status">{TRADE_VIEW.failed}</p>}
+        {mode === "simple" && !busy && market && venueConfig.ok && (
+          <WalletDraftFile venue={venueConfig.config} market={market} draft={simple} onApply={setSimple} />
+        )}
       </div>
       <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery /></ErrorBoundary>
       {unknown ? (
