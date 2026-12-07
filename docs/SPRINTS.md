@@ -7,6 +7,56 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-07 - Iteration 17, Home (#61)
+
+PR #122 merged at `9ec4703` with verify and layout passing. Started the July 9
+to July 22, 2027 Project iteration early at the CEO's request. P1 #61 advances
+FC-11. P1 #52 still depends on X14. The [venue ticker implementation](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f821a916600e412c1cffe37564d8cd8aab/engine/venue-engine/src/gateway/stream.rs#L251-L262)
+and section 12 of the API specify bid, ask, last price and last lots. Daily
+change and volume require a covered 24-hour window from the venue.
+
+Home opens at `/`. Anyone can read last prices and choose a listed pair to buy.
+A connected account also sees wallet, available and held funds by coin, waiting
+orders, unfinished transfers and links to resolve locally saved attempts.
+Each read has its own loading or unavailable state. The four main destinations
+are shared across screen widths. On a narrow phone the tabs wrap at large text.
+
+### Test-first evidence
+
+- TDD-red: d9dd404 | src/App.home.test.tsx | src/App.tsx
+- TDD-red: d9dd404 | src/pages/Home.test.tsx | src/pages/Home.tsx
+- TDD-red: d9dd404 | src/pages/Home.test.tsx | src/copy/home.ts
+- TDD-red: d9dd404 | src/lib/routes/nav.test.ts | src/lib/routes/nav.ts
+- TDD-red: d9dd404 | src/lib/routes/nav.test.ts | src/copy/terms.ts
+- TDD-red: d9dd404 | src/lib/routes/appPaths.test.ts | src/lib/routes/appPaths.ts
+- TDD-red: d9dd404 | src/components/layout/AppShell.test.tsx | src/components/layout/AppShell.tsx
+- TDD-red: d9dd404 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/venue/mapping.ts
+- TDD-red: d9dd404 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/types.ts
+- TDD-red: d9dd404 | src/core/hooks/useMarkets.test.tsx | src/core/hooks/useMarkets.ts
+- TDD-red: d9dd404 | src/core/hooks/useFunds.test.tsx | src/core/hooks/useFunds.ts
+- TDD-red: d9dd404 | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useTransactions.ts
+- TDD-red: 290aec8 | e2e/layout/header.spec.ts | src/components/layout/Header.tsx
+- TDD-red: 290aec8 | src/pages/Home.test.tsx | src/pages/Home.tsx
+- TDD-red: 290aec8 | src/pages/Home.test.tsx | src/copy/home.ts
+- TDD-red: 290aec8 | src/core/hooks/useFunds.test.tsx | src/core/hooks/useFunds.ts
+- TDD-red: 5a3cdf2 | e2e/ipfs/independent.spec.ts | src/components/layout/AppShell.tsx
+
+| Behavior | Failure before the fix | Deliberate changes and tests that caught them |
+|---|---|---|
+| Home route and navigation | The root redirected to Markets, the route check returned false, and the first destination was Markets. | Restore the redirect, remove the root from recognised paths, drop Home from shared navigation or omit the first mobile tab. The App, appPaths, nav and AppShell tests caught each change. |
+| Public prices and Buy | Home failed to import. The exact price was undefined and the market list returned the numeric value. | Mount private data when signed out, preselect the first pair, buy or link to the wrong pair, turn an unknown price into zero, hide price loading or ignore a failed or empty catalogue. Home tests caught all eight. Rounding the mapped price or using only its numeric fallback failed mapping and useMarkets tests. |
+| Holdings | A confirmed absent asset lacked exact zero fields. An empty market list hid known funds, and the asset read state was undefined. | Round reserved funds, copy free funds into the reserved field, lose confirmed zero, invent a zero for a legacy row, ignore a failed coin catalogue, tie account data to the market list or show stale trading balances. Mapping, public balance record, useFunds and Home tests caught each change. |
+| Activity | Home was missing and independent transfer read flags were undefined. | Show stale orders or transfers, share their loading flags, include a completed send, hide an unknown send, link to the wrong transfer or order tab, load orders without a device key, ignore saved trade/add attempts or swap the empty wording. Home and venueFunds tests caught these changes. The device-key probe first survived. An explicit assertion on the hidden order caught it on replay. |
+| Layout and keyboard | At 768px the connected header controls wrapped by 42px. At 320px and 200% text the Markets label extended outside its tap target. | Restoring wider tablet spacing failed the header row test. Restoring fixed four-column tabs failed the large-text tap target test. A browser run also selected a listed pair by keyboard and opened its Simple Buy tab. |
+
+Local checks passed 4,680 unit and component tests in 255 files, TypeScript,
+the repository guards, 66 script tests, 12 package tests and both builds.
+The static package verified all 32 files. Chrome passed 25 layout, nine
+wallet/draft and eight static-release checks. All 34 deliberate changes in the
+table were caught and restored. The browser account and venue data were fixtures.
+Live qualification and independent review remain open. The maintained UX file
+was unavailable locally. Ask Ajeesh for the current copy before release.
+
 ## 2026-12-07 - Iteration 16, signed trade records (#65)
 
 PR #121 merged at `78cc8f7` with verify and layout passing. Started the

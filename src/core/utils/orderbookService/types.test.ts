@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { NOTIFICATIONS } from "../../constants/notifications";
-import type { Transaction } from "./types";
+import { toBalance } from "./venue/mapping";
+import type { Balance, Transaction } from "./types";
 
 it("uses the venue's exact transfer amount before its legacy numeric display field", () => {
   const amountText = "9007199254740993.000001";
@@ -12,4 +13,11 @@ it("uses the venue's exact transfer amount before its legacy numeric display fie
   const exact: Transaction = { ...legacy, amountText };
   expect(NOTIFICATIONS.transferToTradingAccount(exact).message).toBe("Add funds: 9007199254740993.000001 VQ");
   expect(NOTIFICATIONS.transferToTradingAccount(legacy).message).toBe("Add funds: VQ");
+});
+
+it("preserves confirmed zero and the smallest held unit on the public balance record", () => {
+  const asset = { id: "local:7", ticker: "VQ", name: "Venue Quote", decimal: 6 };
+  const balance: Balance = toBalance({ asset: asset.id, free: "0", reserved: "1" }, asset);
+  expect(balance.freeText).toBe("0");
+  expect(balance.reservedText).toBe("0.000001");
 });

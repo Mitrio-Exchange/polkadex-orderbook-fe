@@ -1,14 +1,14 @@
 # Orderbook front-end status (for the Group CTO)
 
-## 2026-12-07 - Iteration 16 started
-PR #121 merged with both checks passing. P0 #65 now has the official venue vector, an exact fill check against its root and visible evidence labels for recent history. The testnet venue indexer, past-order projection and live reconciliation remain open. CEO decisions #99 and #103 remain open.
+2026-12-07, Iteration 17. PR #122 merged with both checks passing. P1 #61 adds Home for public prices, market selection, connected holdings and activity. Review and live qualification remain open. The venue ticker still lacks the daily data for P1 #52 (X14). CEO decisions #99 and #103 remain open.
+
+2026-12-07, Iteration 16. PR #121 merged with both checks passing. P0 #65 now has the official venue vector, an exact fill check against its root and visible evidence labels for recent history. The testnet venue indexer, past-order projection and live reconciliation remain open. CEO decisions #99 and #103 remain open.
 
 2026-12-07, Iteration 15. PR #120 merged with both checks passing. P1 #68 adds Advanced order review by default, a local shortcut and checks through signing. Simple still requires review. FC-12 awaits live qualification. CEO decisions #99 and #103 remain open with no stated deadline.
 
 2026-12-07, Iteration 14. PR #119 merged with both checks passing. P1 #67 adds exact Advanced order sizing, fee estimates and market search with shared favourites. Review and merge remain open. FC-12 still needs live qualification. CEO decisions #99 and #103 have no stated deadline.
 
-## 2026-12-07 - Iteration 13 started
-PR #118 merged. P0 #71 and #72 enforce hosted and static policies, serve local fonts and remove the Drive backup client. Local restore completes with the chain offline. Independent gateways and deployed wallets still need qualification under #74 and #57. #56 remains in progress. CEO decisions #99 and #103 have no stated deadline.
+2026-12-07, Iteration 13. PR #118 merged. P0 #71 and #72 enforce hosted and static policies, serve local fonts and remove the Drive backup client. Local restore completes with the chain offline. Independent gateways and deployed wallets still need qualification under #74 and #57. #56 remains in progress. CEO decisions #99 and #103 have no stated deadline.
 
 2026-12-06, Iteration 12. PR #117 merged. P0 #62 adds a practice market with its own funds for adding, buying, selling and sending. It supports refusals, partial trades, cancellation and lost replies without a real wallet. Adult usability sessions remain with #90. #56 continues separately. #57 still needs deployed links and real wallets. Decisions #99 and #103 remain with the CEO with no stated deadline.
 
