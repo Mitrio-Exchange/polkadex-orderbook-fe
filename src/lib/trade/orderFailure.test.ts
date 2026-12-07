@@ -66,3 +66,8 @@ describe("what the Advanced form says when an order is not placed", () => {
     expect(orderFailureText(new VenueError({ kind: "network", message: "socket hang up" }))).toBe(T.unknownResult);
   });
 });
+
+it("explains a changed approval without exposing a venue diagnostic", () => {
+  expect(orderFailureText(new VenueError({ kind: "invalid", reason: "order_review_changed", message: "diagnostic" })))
+    .toBe("Check this order again before you place it.");
+});

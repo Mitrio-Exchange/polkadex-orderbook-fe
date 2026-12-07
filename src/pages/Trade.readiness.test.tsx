@@ -83,7 +83,7 @@ describe("new-order readiness in the actual Simple and Advanced forms", () => {
     expect(await screen.findByText(T.open)).toBeInTheDocument(); expect(buy).toBeEnabled();
     expect(screen.getByDisplayValue("30")).toBeInTheDocument(); expect(state.place).not.toHaveBeenCalled();
     await userEvent.click(buy);
-    if (mode === "simple") await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Buy PDEX" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: mode === "simple" ? "Buy PDEX" : "Place order" }));
     expect(mode === "pro" ? state.place : state.simple).toHaveBeenCalledTimes(1);
   });
   it("keeps a failed read distinct from a known pause and clears cached open status on refresh", async () => {
@@ -110,8 +110,8 @@ describe("new-order readiness in the actual Simple and Advanced forms", () => {
   it.each(["simple", "pro"])("rechecks the current gate when a delayed %s unlock action resumes", async (mode) => {
     state.deferUnlock = true; await open(mode); await screen.findByText(T.open); await enter(mode);
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
-    const review = mode === "simple" ? within(screen.getByRole("dialog")) : screen;
-    if (mode === "simple") await userEvent.click(review.getByRole("button", { name: "Buy PDEX" }));
+    const review = within(screen.getByRole("dialog"));
+    await userEvent.click(review.getByRole("button", { name: mode === "simple" ? "Buy PDEX" : "Place order" }));
     expect(state.pending).not.toBeNull();
     state.status = "paused"; await userEvent.click(review.getByRole("button", { name: T.retry })); await review.findByText(T.paused);
     await act(async () => { await state.pending!(); });

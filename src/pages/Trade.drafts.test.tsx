@@ -22,7 +22,7 @@ vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () 
 }) }));
 
 const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, deferUnlock: false,
-  ask: "0.8", balanceState: "ready", freeQuote: "120", simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
+  ask: "0.8", bookReady: true, balanceState: "ready", freeQuote: "120", simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => ({ mainAddress: state.main, tradeAddress: state.key, pair: () => undefined }) }));
 const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
   quoteAsset: { id: "local:7", ticker: "USDT", decimal: 6 }, price_tick_size: 0.0001, qty_step_size: 0.1,
@@ -42,7 +42,8 @@ vi.mock("@orderbook/core/hooks", () => ({
   useMarkets: () => ({ list: state.loading ? [] : [market, other], loading: state.loading }),
   useFunds: () => ({ balances: [{ asset: market.quoteAsset, free: 120, freeText: state.freeQuote }, { asset: market.baseAsset, free: 50, freeText: "50" }],
     tradingBalanceState: state.balanceState, refreshTradingBalance: vi.fn() }),
-  useBookLevels: () => ({ asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]] }),
+  useBookLevels: () => ({ asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]],
+    readCurrent: () => state.bookReady ? { asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]] } : null }),
   useOrderbook: () => ({ asks: [[0.8, 1000]], bids: [[0.79, 1000]] }),
   useRecentTrades: () => ({ list: [] }), useOpenOrders: () => ({ openOrders: [], isLoading: false, isError: false }),
   useSimpleOrder: () => ({ mutateAsync: state.simple, isPending: false }),
@@ -75,6 +76,8 @@ function Navigation() { const go = useNavigate(); return <>
   <button onClick={() => go(`/trading/${other.id}`)}>Other market</button>
   <button onClick={() => go("?view=simple")}>Simple URL</button>
 </>; }
+const skipKey = "orderbook.skip-advanced-review.v1";
+function openQuick() { localStorage.setItem(skipKey, "true"); return open(); }
 function open(search = "") {
   const ui = () => <MemoryRouter initialEntries={[`/trading/${market.id}${search}`]}><Navigation />
     <Routes><Route path="/trading/:id" element={<Trade />} /></Routes></MemoryRouter>;
@@ -91,7 +94,7 @@ const startPrice = async () => {
   return within(screen.getByRole("dialog", { name: P.title }));
 };
 beforeEach(() => {
-  vi.resetAllMocks(); state.ask = "0.8"; state.balanceState = "ready"; state.freeQuote = "120"; state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
+  vi.resetAllMocks(); state.bookReady = true; state.ask = "0.8"; state.balanceState = "ready"; state.freeQuote = "120"; state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
   state.simple.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all" });
 });
 
@@ -296,7 +299,7 @@ describe("trade drafts across views", () => {
   });
 
   it("holds the Advanced draft while unlocking and allows switching after cancel", async () => {
-    state.deferUnlock = true; open(); await toPro(); await enterPro();
+    state.deferUnlock = true; openQuick(); await toPro(); await enterPro();
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
     expect(screen.getByRole("button", { name: TERMS.simple, exact: true })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: /Amount/ })).toBeDisabled();
@@ -322,7 +325,7 @@ describe("trade drafts across views", () => {
   });
 
   it("submits the unchanged Advanced draft once after unlock", async () => {
-    state.deferUnlock = true; open(); await toPro(); await enterPro();
+    state.deferUnlock = true; openQuick(); await toPro(); await enterPro();
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
     await userEvent.click(screen.getByRole("button", { name: "Unlock test key" }));
     expect(state.place).toHaveBeenCalledTimes(1);
@@ -353,7 +356,7 @@ describe("trade drafts across views", () => {
   it.each([true, false])("holds the Advanced form through sending and clears only success (%s)", async (success) => {
     let finish!: () => void;
     state.place.mockImplementation(() => new Promise((resolve, reject) => { finish = () => success ? resolve(undefined) : reject(new Error("refused")); }));
-    open(); await toPro(); await enterPro(); await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    openQuick(); await toPro(); await enterPro(); await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
     expect(screen.getByRole("button", { name: TERMS.simple, exact: true })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: /Amount/ })).toBeDisabled();
     await act(async () => finish());
@@ -368,7 +371,7 @@ describe("trade drafts across views", () => {
  */
 describe("the market switcher during a trade step", () => {
   it("is disabled while an Advanced order waits for unlock, and usable again after", async () => {
-    state.deferUnlock = true; open(); await toPro(); await enterPro();
+    state.deferUnlock = true; openQuick(); await toPro(); await enterPro();
     const switcher = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
     expect(switcher).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
@@ -408,7 +411,7 @@ describe("connecting from a market", () => {
 
 describe("an Advanced limit order's options", () => {
   it("sends the time in force and post only chosen, and offers post only only to an order that rests", async () => {
-    open(); await toPro(); await enterPro();
+    openQuick(); await toPro(); await enterPro();
     const postOnly = screen.getByRole("checkbox", { name: O.postOnly });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: O.tif }), "ioc");
     expect(postOnly).toBeDisabled();
@@ -423,7 +426,7 @@ describe("an Advanced limit order's options", () => {
   });
 
   it("sends none of them with a market order", async () => {
-    open(); await toPro(); await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+    openQuick(); await toPro(); await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
     expect(screen.queryByRole("combobox", { name: O.tif })).not.toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "1");
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
@@ -433,7 +436,7 @@ describe("an Advanced limit order's options", () => {
   });
 
   it("sends an expiry counted from the moment of sending, and none for an order that cannot rest", async () => {
-    open(); await toPro(); await enterPro();
+    openQuick(); await toPro(); await enterPro();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: O.expires }), "1h");
     const sentAt = Date.now();
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
@@ -476,7 +479,7 @@ describe("taking a Simple draft into a wallet browser", () => {
 describe("Advanced order form essentials", () => {
   it("sizes a draft with each chip and slider and sends exact text only on explicit submit", async () => {
     state.freeQuote = "18014398509481987.400001";
-    open(); await toPro();
+    openQuick(); await toPro();
     expect(screen.getByText("18,014,398,509,481,987.400001 USDT")).toBeVisible();
     await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
     const amount = screen.getByRole("textbox", { name: /Amount/ });
@@ -528,4 +531,66 @@ it("recalculates the slider share after the book moves without resizing a market
   expect(screen.getByRole("slider")).toHaveValue("100");
   expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("75");
   expect(state.place).not.toHaveBeenCalled();
+});
+
+describe("Advanced order approval", () => {
+  const buy = () => screen.getByRole("button", { name: "Buy PDEX", exact: true });
+  const sheet = () => within(screen.getByRole("dialog", { name: "Check your order" }));
+  const confirm = () => sheet().getByRole("button", { name: "Place order" });
+  it("reviews exact terms, options, fee and expiry before one explicit placement", async () => {
+    open(); await toPro(); await enterPro();
+    await userEvent.click(screen.getByRole("checkbox", { name: O.postOnly }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: O.expires }), "1h");
+    const now = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      await userEvent.click(buy());
+      expect(state.unlock).not.toHaveBeenCalled(); expect(state.place).not.toHaveBeenCalled();
+      for (const text of ["Buy PDEX", "12.3 PDEX", "0.8 USDT", "9.84 USDT", "0.0123 PDEX", O.tifs.gtc, O.postOnly])
+        expect(sheet().getByText(text, { exact: true })).toBeVisible();
+      clock.mockReturnValue(now + 20_000);
+      const button = confirm(); fireEvent.click(button); fireEvent.click(button);
+      await act(async () => {});
+      expect(state.place).toHaveBeenCalledTimes(1);
+      expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ amount: "12.3", price: "0.8", postOnly: true,
+        tif: "gtc", expiresAtMs: now + 3_600_000 }));
+    } finally { clock.mockRestore(); }
+  });
+  it("returns to the same draft on Back and never enables skipping Simple review", async () => {
+    open(); await toPro(); await enterPro(); await userEvent.click(buy());
+    await userEvent.click(sheet().getByRole("button", { name: "Back" }));
+    expect(screen.getByDisplayValue("12.3")).toBeVisible(); expect(state.unlock).not.toHaveBeenCalled();
+    localStorage.setItem(skipKey, "true"); await toSimple();
+    await userEvent.type(screen.getByRole("textbox"), "30"); await userEvent.click(buy());
+    expect(screen.getByRole("dialog")).toBeVisible(); expect(state.simple).not.toHaveBeenCalled();
+  });
+  it.each(["market", "age", "rules", "revoked shortcut"])("requires a new review after %s changes during unlock", async reason => {
+    state.deferUnlock = true;
+    const view = reason === "revoked shortcut" ? openQuick() : open();
+    await toPro(); await enterPro();
+    if (reason === "market") await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+    const now = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const previous = market.takerFeeBps;
+    try {
+      await userEvent.click(buy());
+      if (reason !== "revoked shortcut") await userEvent.click(confirm());
+      if (reason === "market") state.ask = "0.9";
+      if (reason === "age") clock.mockReturnValue(now + 60_000);
+      if (reason === "rules") market.takerFeeBps++;
+      if (reason === "revoked shortcut") localStorage.removeItem(skipKey);
+      view.redraw(); await userEvent.click(screen.getByRole("button", { name: "Unlock test key" }));
+      expect(state.place).not.toHaveBeenCalled();
+      expect(sheet().getByRole("alert")).toBeVisible();
+      await userEvent.click(sheet().getByRole("button", { name: "Review again" }));
+      expect(state.place).not.toHaveBeenCalled();
+      if (reason === "market") expect(sheet().getByText("11.07 USDT")).toBeVisible();
+      state.deferUnlock = false; await userEvent.click(confirm());
+      expect(state.place).toHaveBeenCalledTimes(1);
+    } finally { market.takerFeeBps = previous; clock.mockRestore(); }
+  });
+  it("requires a current full-book estimate even when Advanced review is skipped", async () => {
+    state.bookReady = false; const view = openQuick(); await toPro(); await enterPro();
+    await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+    expect(buy()).toBeDisabled(); expect(screen.getByText("A current price for the whole order is needed.")).toBeVisible();
+    state.bookReady = true; view.redraw(); expect(buy()).toBeEnabled();
+  });
 });
