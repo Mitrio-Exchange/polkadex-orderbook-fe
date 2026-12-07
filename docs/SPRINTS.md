@@ -7,6 +7,76 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-07 - Iteration 19, independent exit recovery (#73)
+
+PR #124 merged at `940d9ab` with both checks passing. The August 6 to 19,
+2027 Project iteration started early at the CEO's request. P0 #73 advances
+FC-16. Funds and the maintenance notice link to the same independent screen
+as a direct hosted visit to `/exit` or a static visit to `#/exit`.
+
+The page uses the configured settlement RPC and checks its genesis and venue
+ID. The gate, snapshot summary, deposit logs and prior exit payments for each
+lookup come from the same finalized head. Users can fetch the ledger from the
+archive named on chain or select the indicated file from another copy. Both
+paths verify its root. The review shows the beneficiary, asset, exact amount
+and estimated native fee in smallest units. Only explicit confirmation enables
+the chosen wallet. Eligibility, amount and fee are checked again before sending.
+A finalized success and matching Exited event supply the paid amount. A lost
+reply leaves the transaction hash available and requires a manual check.
+
+Runtime evidence covers the pallet's exit call, the two paid markers and the
+Exited event on the audited venue branch. The official vector includes separate
+leaf and deposit entitlements and a deposit-only exit.
+[Pallet implementation](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f821a916600e412c1cffe37564d8cd8aab/pallets/venue-settlement/src/lib.rs#L2294-L2379)
+and [published vectors](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f821a916600e412c1cffe37564d8cd8aab/docs/exit-proof-vectors.json).
+
+### Test-first evidence
+
+- TDD-red: 2e00561 | src/providers/AppRouter.test.tsx | src/providers/AppRouter.tsx
+- TDD-red: 2e00561 | e2e/ipfs/independent.spec.ts | src/providers/AppRouter.tsx
+- TDD-red: 2e00561 | src/lib/routes/appPaths.test.ts | src/lib/routes/appPaths.ts
+- TDD-red: 2e00561 | src/components/layout/Maintenance.test.tsx | src/components/layout/Maintenance.tsx
+- TDD-red: 2e00561 | src/pages/Funds.test.tsx | src/pages/Wallet.tsx
+- TDD-red: 2e00561 | src/pages/ExitRecovery.test.tsx | src/pages/ExitRecovery.tsx
+- TDD-red: 2e00561 | src/pages/ExitRecovery.test.tsx | src/copy/exitRecovery.ts
+- TDD-red: 2e00561 | src/core/utils/orderbookService/venue/exitRecovery.test.ts | src/config/exit.ts
+- TDD-red: 2e00561 | src/core/utils/orderbookService/venue/exitRecovery.test.ts | src/core/utils/orderbookService/venue/exitRecovery.ts
+- TDD-red: 2e00561 | src/core/utils/orderbookService/venue/exitSigner.test.ts | src/core/utils/orderbookService/venue/exitSigner.ts
+- TDD-red: 2e00561 | src/core/utils/orderbookService/venue/exitReceipt.test.ts | src/core/utils/orderbookService/venue/exitReceipt.ts
+- TDD-red: 2e00561 | src/venue/chain.test.ts | src/venue/chain.ts
+- TDD-red: b08ad1b | src/venue/chain.test.ts | src/venue/chain.ts
+- TDD-red: b49199d | src/venue/chain.test.ts | src/venue/chain.ts
+- TDD-red: b49199d | src/core/utils/orderbookService/venue/exitRecovery.test.ts | src/config/exit.ts
+- TDD-red: b49199d | src/core/utils/orderbookService/venue/exitRecovery.test.ts | src/core/utils/orderbookService/venue/exitRecovery.ts
+- TDD-red: b49199d | src/core/utils/orderbookService/venue/exitSigner.test.ts | src/core/utils/orderbookService/venue/exitSigner.ts
+- TDD-red: b49199d | src/pages/ExitRecovery.test.tsx | src/pages/ExitRecovery.tsx
+- TDD-red: b49199d | src/pages/ExitRecovery.test.tsx | src/copy/exitRecovery.ts
+- TDD-red: 06eb65b | src/pages/ExitRecovery.test.tsx | src/pages/ExitRecovery.tsx
+- TDD-red: 06eb65b | src/venue/exit.test.ts | src/venue/exit.ts
+
+| Behavior | Observed red | Deliberate changes and detecting tests |
+|---|---|---|
+| Reach the page without trading | Four suites could not import the new modules. Hosted and static visits mounted the fallback, the path check returned false, and both entry links were missing. Packaged Chrome could not find the recovery heading. | Changing the route, path registry, Funds destination or maintenance destination failed the corresponding router, path and component tests. |
+| Identity and eligibility | The pinned reads fetched a new head. Unreadable disputes, an unknown base and malformed halt data returned usable records. The hosted RPC alias returned no network. A hold found during review lost its reason. | Changing the head, defaulting the base or dispute count, accepting malformed halt data, omitting genesis or venue checks, or ignoring a hold failed chain and adapter tests. Dropping the hosted RPC alias or ID bound failed the config cases. Hiding a new hold failed the screen test. |
+| Proof and amount | The adapter and archive-file helper were absent. An oversized prior-payment ID was accepted. The filename disappeared on Back and the screen did not identify the required snapshot file. | Skipping the root check, including archive credentials, dropping reserved funds, reversing the deposit cutoff, conflating paid markers, accepting an oversized marker, attaching a proof to a deposit-only exit, or removing proof siblings failed the vector and adapter cases. Hardcoding the filename or displayed snapshot failed the path and screen tests. Remounting the file input failed the Back case. |
+| Wallet review and send | The signer and review screen were missing. A mixed-address wallet threw before finding the selected beneficiary. The first copy deck failed seven readability checks. | Requesting a wallet during the quote, accepting a different beneficiary, rejecting another address family, ignoring a changed root, amount or fee, skipping the post-signing check, or broadcasting twice failed signer and adapter tests. Showing a late lookup or calling a failed lookup empty failed the screen tests. |
+| Receipt | There was no receipt observer. In the browser drill at `923a656`, an offline RPC left the address input unavailable until the fixture settlement node was connected. | Accepting a different hash, phase, beneficiary, asset, snapshot or duplicate event failed receipt tests. Reporting inclusion as payment failed both the timer test and the Chrome drill. Shortening the observation window or misclassifying a finalized dispatch failure failed receipt tests. Showing a made-up payment amount or rewriting an unknown receipt as paid failed the screen tests. |
+
+Validation used Node 22 and the example configurations. TypeScript passed, all
+4,786 Vitest cases in 261 files passed, and all 46 unit/component mutation
+probes plus the Chrome finality probe were caught. Guards, the hosted build,
+66 script tests and 12 IPFS artifact tests passed. Chrome passed 25 layout,
+11 wallet/draft and 9 packaged IPFS tests. The production build retains its
+existing chunk warnings.
+
+The Chrome drill used the published ledger and simulated wallet and settlement
+node, with all external requests blocked. The packaged IPFS test used the real
+connection code with the node offline. X9 still requires the venue team to
+supply a halted testnet for a real wallet payment with the trading gateway
+offline. Record the transaction, finalized block and paid balance there.
+Keep #73 and FC-16 open for that drill and independent review. The repository
+UX learnings were available. Ajeesh's maintained copy is needed before release.
+
 ## 2026-12-07 - Iteration 18, Advanced trading speed (#69)
 
 PR #123 merged at `9fda426` with both checks passing. Started the July 23 to
