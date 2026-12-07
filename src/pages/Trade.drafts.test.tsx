@@ -594,3 +594,22 @@ describe("Advanced order approval", () => {
     state.bookReady = true; view.redraw(); expect(buy()).toBeEnabled();
   });
 });
+
+it("withdraws the market total, fee and sizing controls together when the book read fails", async () => {
+  const view = open(); await toPro(); await enterPro();
+  await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+  expect(screen.getByText("Total").parentElement).toHaveTextContent("9.84 USDT");
+  state.bookReady = false; view.redraw();
+  expect(screen.getByText("Total").parentElement).not.toHaveTextContent("9.84");
+  expect(screen.getByText("Est. taker fee").parentElement).toHaveTextContent("Unknown");
+  expect(screen.getByRole("slider")).toBeDisabled();
+});
+
+it("requires fresh review when a device key is first selected for an open approval", async () => {
+  state.key = ""; const view = open(); await toPro(); await enterPro();
+  await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+  state.key = "new-key"; view.redraw();
+  const modal = within(screen.getByRole("dialog", { name: "Check your order" }));
+  expect(modal.getByRole("button", { name: "Review again" })).toBeVisible();
+  expect(state.place).not.toHaveBeenCalled();
+});
