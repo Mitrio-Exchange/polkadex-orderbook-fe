@@ -12,10 +12,10 @@ function artifact(ipfs: boolean) {
 }
 
 describe("portable document and install metadata", () => {
-  it("keeps hosted share metadata and fonts", () => {
+  it("keeps hosted share metadata without contacting a font service", () => {
     const { document, manifest } = artifact(false);
     expect(document.querySelector('link[rel="canonical"]')).not.toBeNull();
-    expect(document.querySelector('link[href*="fonts.googleapis.com"]')).not.toBeNull();
+    expect(document.querySelector('link[href*="fonts.googleapis.com"], link[href*="fonts.gstatic.com"]')).toBeNull();
     expect(manifest.start_url).toBe("/markets");
   });
   it("does not send an IPFS installation to the gateway root or a central brand site", () => {
@@ -31,4 +31,17 @@ describe("portable document and install metadata", () => {
       expect(link.getAttribute("href")).toMatch(/^%BASE_URL%/);
     }
   });
+});
+
+it("puts an enforcing policy before fetchable IPFS resources", () => {
+  const { document } = artifact(true);
+  const policy = document.head.querySelector('meta[http-equiv="Content-Security-Policy"]');
+  expect(policy).not.toBeNull();
+  expect(policy!.getAttribute("content")?.split("; ")).toEqual(expect.arrayContaining([
+    "font-src 'self'", "default-src 'self'", "object-src 'none'",
+    "base-uri 'self'", "script-src 'self' 'wasm-unsafe-eval'",
+  ]));
+  expect(policy!.getAttribute("content")).not.toContain("frame-ancestors");
+  expect(policy!.compareDocumentPosition(document.querySelector("link")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(artifact(false).document.querySelector('meta[http-equiv="Content-Security-Policy"]')).toBeNull();
 });

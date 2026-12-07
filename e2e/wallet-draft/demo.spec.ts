@@ -6,10 +6,7 @@ test("practises with separate coins and checks a lost reply without a real walle
   let walletRequests = 0;
   page.on("websocket", socket => sockets.push(socket.url()));
   page.on("request", request => {
-    // The app stylesheet can load fonts. Wallet or venue traffic would be
-    // a data request, a script, a document navigation or a socket.
-    if (["fetch", "xhr", "script", "document"].includes(request.resourceType()) &&
-        /^https?:/.test(request.url()) && new URL(request.url()).hostname !== "127.0.0.1") {
+    if (/^https?:/.test(request.url()) && new URL(request.url()).hostname !== "127.0.0.1") {
       external.push(request.url());
     }
   });

@@ -21,10 +21,15 @@ describe("the nginx example a deployment starts from", () => {
     for (const block of locations.filter((b) => b.includes("add_header"))) expect(block).toContain(INCLUDE);
   });
 
-  it("forbids framing and sniffing, and reports what the policy would block", () => {
+  it("forbids framing and sniffing, and enforces the response policy including on errors", () => {
     for (const header of ["X-Content-Type-Options \"nosniff\"", "X-Frame-Options \"DENY\"", "Referrer-Policy", "Strict-Transport-Security"]) {
       expect(HEADERS).toContain(header);
     }
-    expect(HEADERS).toMatch(/Content-Security-Policy-Report-Only ".*frame-ancestors 'none'.*"/);
+    const policy = HEADERS.match(/^add_header Content-Security-Policy "([^"]+)" always;/m)?.[1];
+    expect(policy).toBeDefined();
+    expect(policy?.split("; ")).toEqual(expect.arrayContaining([
+      "frame-ancestors 'none'", "object-src 'none'", "font-src 'self'",
+      "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
+    ]));
   });
 });
