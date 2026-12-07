@@ -13,3 +13,10 @@ it("asks only the chosen wallet and checks ownership before accepting its signer
     expect(other).not.toHaveBeenCalled();
   }finally{vi.unstubAllGlobals();}
 });
+
+it("finds the selected chain account in a wallet that also lists other address types",async()=>{
+  const signer={signPayload:vi.fn()};
+  const accounts={get:async()=>[{address:"0x"+"22".repeat(20)}, {address:v.exits[0].account}]};
+  vi.stubGlobal("window",{injectedWeb3:{mixed:{enable:async()=>({accounts,signer})}}});
+  try {expect(await exitSigner("mixed",v.exits[0].account)).toBe(signer);}finally{vi.unstubAllGlobals();}
+});

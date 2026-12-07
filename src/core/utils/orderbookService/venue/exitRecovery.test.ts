@@ -66,7 +66,9 @@ it("honors independent leaf and deposit payments, including deposit-only exits",
 it("refuses bad archive bytes, unsafe ingress numbers and malformed paid records", async () => {
   root=hash; await expect(prepare()).rejects.toThrow();
   root=vector.balance_root; await expect(prepare(main,async()=>new Uint8Array([255]))).rejects.toThrow();
-  paid={leaf:"bad",deposits:null};await expect(prepare()).rejects.toThrow();
+  for (const marker of ["bad", "18446744073709551616"]) {
+    paid={leaf:marker,deposits:null};await expect(prepare()).rejects.toThrow();
+  }
   paid=null;const logs=vi.spyOn(query,"depositLog").mockResolvedValue([[Number.MAX_SAFE_INTEGER+1,"1"]] as never);
   try {await expect(prepare()).rejects.toThrow();} finally {logs.mockRestore();}
 });
@@ -112,6 +114,22 @@ it("sends a checked call only once and keeps a lost reply unknown",async()=>{
 it("needs only public chain settings and rejects incomplete or ambiguous identities",()=>{
   const vars={rpcUrl:cfg.rpcUrl,genesisHash:hash,venueId:"0",pallet:"VenueSettlement"};
   expect(exitConfigOf(vars)).toMatchObject({venueId:0,genesisHash:hash});
-  for(const patch of [{venueId:""},{venueId:"4294967296"},{genesisHash:"0x12"},{pallet:""},{rpcUrl:"https://gateway.example"}])
+  for(const patch of [{venueId:""},{venueId:"4294967296"},{genesisHash:"0x12"},{pallet:""},{rpcUrl:"ftp://gateway.example"}])
     expect(exitConfigOf({...vars,...patch})).toBeNull();
+});
+
+it("uses hosted settlement RPC aliases and refuses an ambiguous identity", () => {
+  const vars = {rpcUrl:"/chain",genesisHash:hash,venueId:"4",pallet:"Settlement"};
+  expect(exitConfigOf(vars, "https://site.example")?.rpcUrl).toBe("wss://site.example/chain");
+  expect(exitConfigOf({...vars,rpcUrl:"https://node.example/rpc"})?.rpcUrl).toBe("wss://node.example/rpc");
+  for (const patch of [{venueId:"04"},{rpcUrl:"//other.example"},{rpcUrl:"wss://user@node.example"}])
+    expect(exitConfigOf({...vars,...patch}, "https://site.example")).toBeNull();
+});
+it("propagates finalized refusal and read failures distinctly during lookup and review", async () => {
+  const p=(await prepare())[0];
+  disputes=1;
+  await expect(quoteExit(cfg,p,stop())).rejects.toMatchObject({status:{state:"closed",reason:EXIT_STATUS.reason.DisputePending}});
+  disputes=0;
+  api.rpc.chain.getFinalizedHead.mockRejectedValueOnce(Error("offline"));
+  await expect(prepare()).rejects.toMatchObject({status:{state:"unavailable",reason:EXIT_STATUS.unreadable}});
 });

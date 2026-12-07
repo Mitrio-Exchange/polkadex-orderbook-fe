@@ -28,3 +28,20 @@ it("rejects mismatched hashes, phases, account, asset, snapshot, amount or contr
   expect(await watch({...result([success,payout()]),dispatchError:{}})).toMatchObject({state:"unknown"});
   expect(await watch(result([record("system","ExtrinsicFailed")]))).toEqual({state:"failed",hash});
 });
+
+it("waits through inclusion, times out on silence and releases a late subscription", async () => {
+  vi.useFakeTimers();
+  try {
+    const stop=vi.fn(), done=vi.fn();
+    let subscribed!:(cleanup:()=>void)=>void;
+    const signed={ hash:{toHex:()=>hash}, send:(fn:(r:unknown)=>void)=>{
+      fn(result([success,payout()],false));
+      return new Promise<()=>void>(resolve=>{subscribed=resolve;});
+    }};
+    const receipt=observeExit(signed as never,target).then(done);
+    await vi.advanceTimersByTimeAsync(44_999);expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);await receipt;
+    expect(done).toHaveBeenCalledWith({state:"unknown",hash});
+    subscribed(stop);await Promise.resolve();expect(stop).toHaveBeenCalledOnce();
+  } finally {vi.useRealTimers();}
+});

@@ -295,3 +295,12 @@ it("fails closed if the dispute count or kind of exit base cannot be read",async
   const unknownBase = { ...pallet({halted:true}), snapshots:storage(()=>({toJSON:()=>({kind:"other",status:"Accepted",slowLaneOpensAt:4})})) };
   await expect(exitRecord(node(pallet(),unknownBase).api,"VenueSettlement")()).rejects.toThrow();
 });
+
+it("rejects malformed halt data and unsigned block heights before declaring the exit open", async () => {
+  const good = pallet({halted:true, haltedSince:1, snapshot:record({slowLaneOpensAt:1})});
+  const read = (data: typeof good) => exitRecord(node(pallet(),data).api,"VenueSettlement")();
+  for(const since of [" ", -1, {}, Number.MAX_SAFE_INTEGER+1])
+    await expect(read({...good,haltedSince:storage(()=>({toJSON:()=>since}))})).rejects.toThrow();
+  await expect(read({...good,halted:storage(()=>({toJSON:()=>"unknown"}))})).rejects.toThrow();
+  await expect(read({...good,openDisputes:storage(()=>({toString:()=>" "}))})).rejects.toThrow();
+});
