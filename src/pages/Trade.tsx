@@ -1,6 +1,5 @@
 import { TERMINAL } from "@/copy/terminal";
 import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
-import { cancellableCount } from "@/lib/orders/cancellable";
 import { HISTORY } from "@/copy/history";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
@@ -259,7 +258,7 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
         rows[Math.max(0, Math.min(next, rows.length - 1))]?.focus();
         return;
       }
-      const control = 'input,textarea,select,button,a[href],summary,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="tab"],[role="combobox"],[role="textbox"],[role="slider"],[role="menuitem"]';
+      const control = 'input,textarea,select,button,a[href],summary,[tabindex],[role="switch"],[role="checkbox"],[role="radio"],[contenteditable]:not([contenteditable="false"]),[role="button"],[role="tab"],[role="combobox"],[role="textbox"],[role="slider"],[role="menuitem"]';
       if (target?.closest(control) || document.activeElement?.closest(control)) return;
       switch (event.key.toLowerCase()) {
         case "b": chooseSide("Bid", !wide); break;
@@ -315,18 +314,18 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
         id={id}
         book={book}
         onPickPrice={pickPrice}
-        quoteTicker={market?.quoteAsset?.ticker}
       />
       <div className="min-w-0">
         <div className="grid gap-2 xl:grid-cols-2 items-start">
           {(wide ? ["Bid", "Ask"] as const : [busySide ?? side]).map(formSide => (
             <fieldset key={formSide} data-side={formSide} aria-label={formSide === "Bid" ? TERMINAL.buyForm : TERMINAL.sellForm}
-              className="min-w-0" disabled={busy && busySide !== formSide}
+              className={cn("min-w-0 rounded-xl", wide && side === formSide && "ring-1 ring-accent-2")} disabled={busy && busySide !== formSide}
               onFocusCapture={() => { if (wide && !busy) chooseSide(formSide, false); }}>
               <PlaceOrder book={book} market={market} id={id} draft={drafts[formSide] ?? emptyDraft(formSide)}
                 setDraft={update => editDraft(formSide, update)} selectSide={next => chooseSide(next, true)} wide={wide}
                 onBusyChange={value => setBusySide(current => value ? formSide : current === formSide ? null : current)}
                 focusAmount={focusAmount && side === formSide} />
+              {wide && side === formSide && <p className="px-2 text-xs text-muted">{TERMINAL.active}</p>}
             </fieldset>
           ))}
         </div>
@@ -439,13 +438,11 @@ function OrderbookPanel({
   id,
   onPickPrice,
   book,
-  quoteTicker,
 }: {
   market: any;
   id: string;
   book: ReturnType<typeof useBookLevels>;
   onPickPrice: (row: BookRow) => void;
-  quoteTicker?: string | null;
 }) {
   const { list: trades } = useRecentTrades(market?.id || id) as any;
   const [multiple, setMultiple] = useState<1 | 10 | 100>(1);
@@ -726,6 +723,9 @@ function OrdersPanel({ market }: { market: any }) {
   const connected = useIsConnected();
   const { openOrders, isLoading, isError } = useOpenOrders(undefined, true);
   const rows = connected && !isError && !isLoading ? openOrders ?? [] : [];
+  // Bulk cancel uses the venue's account index. Individual eligibility does not determine its scope.
+  const count = connected && !isLoading && !isError && rows.every(row => !!row.status)
+    ? rows.filter(row => row.status === "OPEN").length : null;
   const cancellable = rows.map(o => ({ orderId: o.orderId, market: marketId(o.market), status: o.status }));
   return (
     <Card className="flex flex-col min-h-[160px]">
@@ -734,7 +734,7 @@ function OrdersPanel({ market }: { market: any }) {
           value={tab}
           onChange={setTab}
           items={[
-            { value: "open", label: TERMINAL.openOrders },
+            { value: "open", label: TERMINAL.waitingTrades },
             { value: "orders", label: TERMINAL.orderHistory },
             { value: "trades", label: TERMINAL.tradeHistory },
             { value: "balances", label: TERMS.funds },
@@ -742,7 +742,7 @@ function OrdersPanel({ market }: { market: any }) {
         />
         {tab === "open" && <>
           <CancelAllOrdersButton orders={cancellable} market={market.id} marketLabel={market.name} />
-          <AllMarketsCancel count={connected && !isLoading && !isError ? cancellableCount(cancellable) : null} />
+          <AllMarketsCancel count={count} />
         </>}
       </div>
       <div className="flex-1 overflow-auto">
@@ -776,10 +776,10 @@ function OrdersPanel({ market }: { market: any }) {
                     directly is what threw "Objects are not valid as a React
                     child" and blanked the app.
                   */}
-                  <span>{marketLabel(o.market, market?.name)}</span>
+                  <span>{marketLabel(o.market)}</span>
                   <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
-                  <span className="text-right mono">{stepped(o.price, market?.quotePrecision)}</span>
-                  <span className="text-right mono">{stepped(o.quantity, market?.basePrecision)}</span>
+                  <span className="text-right mono">{stepped(o.price, o.market?.quotePrecision)}</span>
+                  <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
                   <span className="text-right text-muted">{orderStatusText(o.status)}</span>
                   <span className="text-right">
                     <CancelOrderButton

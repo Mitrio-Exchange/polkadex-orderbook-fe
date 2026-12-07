@@ -19,6 +19,10 @@ export const useProfile = () => ({
 export const useSettingsProvider = () => ({ notifications: [], onToogleConnectExtension() {} });
 export const useConnectWalletProvider = () => ({ localTradingAccounts: [], onLogout() {} });
 export const useBookLevels = () => ({ asks: [], bids: [] });
+export const useDepthBook = () => ({ data: { asks: [], bids: [] }, isPending: false, isError: false });
+export const useOrderHistory = () => ({ orderHistory: [] });
+export const useTradeHistory = () => ({ trades: [] });
+export const useTransactions = () => ({ deposits: [], allWithdrawals: [] });
 export const useFunds = () => ({ balances: [], tradingBalanceState: "loading" });
 export const useRecentTrades = () => ({ list: [] });
 export const useOpenOrders = () => ({ openOrders: [] });

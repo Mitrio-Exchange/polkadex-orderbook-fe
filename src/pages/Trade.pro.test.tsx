@@ -230,7 +230,7 @@ it("names the empty waiting list on the Advanced screen", async () => {
 
 it("explains the price and place lost when cancelling all orders", async () => {
   await renderPro();
-  await userEvent.click(screen.getByRole("button", { name: /Cancel all on/ }));
+  await userEvent.click(screen.getByRole("button", { name: /Cancel all on Unit/ }));
   expect(screen.getByText("Cancel waiting orders?")).toBeVisible();
   expect(screen.getByText("They lose their place in line. The price may change before you place them again.")).toBeVisible();
 });
@@ -290,11 +290,11 @@ it("groups the deep book only, keeps raw levels at 1x, and shows refresh failure
   expect(screen.queryByRole("button", { name: "Use ask price 1 VQ" })).toBeNull();
   data.deepError = true;
   await userEvent.selectOptions(grouping, "100");
-  expect(screen.getByText("Could not read the deeper order book.")).toBeVisible();
+  expect(screen.getByText("Could not read more prices.")).toBeVisible();
   expect(screen.queryByRole("button", { name: /^Use ask/ })).toBeNull();
   data.deepError = false; data.deepLoading = true;
   await userEvent.selectOptions(grouping, "10");
-  expect(screen.getByText("Reading the deeper order book.")).toBeVisible();
+  expect(screen.getByText("Reading more prices now.")).toBeVisible();
   await userEvent.selectOptions(grouping, "1");
   expect(screen.getByRole("button", { name: "Use ask price 1 VQ" })).toBeVisible();
 });
@@ -316,7 +316,7 @@ it("embeds recent orders, trades and account funds under the chart", async () =>
   await renderPro();
   await userEvent.click(screen.getByRole("button", { name: "Order history" }));
   expect(await screen.findByText("No recent orders to show.")).toBeVisible();
-  expect(screen.getByText("Showing recent account activity.")).toBeVisible();
+  expect(screen.getByText("Only the most recent orders and trades are shown.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Trade history" }));
   expect(await screen.findByText("No recent trades to show.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Funds", exact: true }));
@@ -326,24 +326,24 @@ it("embeds recent orders, trades and account funds under the chart", async () =>
 it("names the account-wide scope and count before confirmation and hides unsafe actions on a failed read", async () => {
   data.orders = [ORDER, { ...ORDER, orderId: "62", market: OTHER }, { ...ORDER, orderId: "63", status: "CLOSED" }];
   await renderPro();
-  const button = screen.getByRole("button", { name: "Cancel across all markets (2)" });
+  const button = screen.getByRole("button", { name: "Cancel all on all markets (2)" });
   await userEvent.click(button);
   const dialog = within(screen.getByRole("dialog"));
-  expect(dialog.getByText("2 orders are waiting across all markets.")).toBeVisible();
-  expect(dialog.getByText("This cancels every order still waiting when the venue receives your request.")).toBeVisible();
+  expect(dialog.getByText("Across all markets, 2 orders still wait.")).toBeVisible();
+  expect(dialog.getByText("This stops all orders still waiting when your request gets there.")).toBeVisible();
   expect(data.bulk).not.toHaveBeenCalled();
   await userEvent.click(dialog.getByRole("button", { name: "Keep them" }));
   expect(data.bulk).not.toHaveBeenCalled();
   data.readFailed = true;
   await userEvent.click(screen.getByRole("button", {name:"Order history"}));
-  await userEvent.click(screen.getByRole("button", {name:"Open orders"}));
-  expect(screen.queryByRole("button", {name:/Cancel across all/})).toBeNull();
+  await userEvent.click(screen.getByRole("button", {name:"Waiting trades"}));
+  expect(screen.queryByRole("button", {name:/Cancel all on all markets/})).toBeNull();
 });
 
 it("counts waiting orders across markets even if a row lacks the market needed for single cancel", async () => {
   data.orders = [ORDER, { ...ORDER, orderId: "89", market: null }];
   await renderPro();
-  expect(screen.getByRole("button", {name:"Cancel all on all markets (2)"})).toBeVisible();
+  expect(screen.getByRole("button", {name:/^Cancel .*all markets \(2\)$/})).toBeVisible();
 });
 it("uses each waiting order's market precision on an account-wide list", async () => {
   data.markets = [{...MARKET, quotePrecision: 1}, OTHER];
