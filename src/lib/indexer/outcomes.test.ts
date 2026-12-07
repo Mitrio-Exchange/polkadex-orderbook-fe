@@ -82,6 +82,7 @@ describe("snapshot evidence in merged history", () => {
     const merge = (row: IndexedTrade, revocationsChecked: boolean) =>
       mergeTrades([gateway], [row], fromWireTrade, { revocationsChecked, verifiedWindows: windows }).rows;
     expect(merge(trade, true)).toMatchObject([{ id: trade.id, source: "indexer", proven: true }]);
+    expect(merge({ ...trade, price: "251" }, true)).toMatchObject([{ id: trade.id, proven: false }]);
     expect(merge(trade, false)).toMatchObject([{ id: trade.id, proven: false }]);
     expect(merge({ ...trade, revoked: true }, true)).toMatchObject([{ id: trade.id, proven: false, trade: { revoked: true } }]);
     expect(merge({ ...trade, snapshotId: "48" }, true)).toMatchObject([{ proven: false }]);

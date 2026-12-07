@@ -99,6 +99,7 @@ export function verifyOutcomes(bytes: Uint8Array, snapshot: Snapshot): VerifiedO
     if (record.seq !== lastSeq) fill = 0;
     lastSeq = record.seq;
     const id = tradeId(record.seq, record.maker_order_id, record.taker_order_id);
+    if (fills.has(id)) throw new Error(`Duplicate trade id ${id} in outcomes file`);
     fills.set(id, {
       id, seq: record.seq, fill, snapshotId: snapshot.snapshotId, blockNumber: snapshot.blockNumber,
       tsMs: record.ts_ms, market: record.market, price: record.price, lots: record.lots, quoteAmount: record.quote_amount,
