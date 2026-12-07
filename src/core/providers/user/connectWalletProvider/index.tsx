@@ -105,7 +105,7 @@ type ConnectWalletState = {
   importFromGoogleLoading: UseMutationResult["isPending"];
   importFromGoogleSuccess: UseMutationResult["isSuccess"];
   // TODO: all the below must be moved into local state of ConnectWalletInteraction
-  onExportTradeAccount: (value: ExportTradeAccountProps) => void;
+  onExportTradeAccount?: (value: ExportTradeAccountProps) => void;
   onSetTempTrading: (value: KeyringPair) => void;
   onResetTempTrading: () => void;
   tempTrading?: KeyringPair;
@@ -210,9 +210,7 @@ export const ConnectWalletProvider = ({
     error: importFromFileError,
     mutateAsync: onImportFromFile,
     status: importFromFileStatus,
-  } = useImportProxyAccount({
-    onSuccess: (msg) => msg && onHandleAlert(msg),
-  });
+  } = useImportProxyAccount();
 
   const {
     error: importFromMnemonicError,
@@ -543,7 +541,6 @@ export const Context = createContext<ConnectWalletState>({
   onImportFromMnemonic: async () => {},
   onRegisterTradeAccount: async () => {},
   onRemoveTradingAccountFromChain: async () => { throw new Error(DEVICE_REMOVAL.wrongWallet); },
-  onExportTradeAccount: () => {},
   onSetTempTrading: () => {},
   onResetTempTrading: () => {},
   proxiesAccounts: [],

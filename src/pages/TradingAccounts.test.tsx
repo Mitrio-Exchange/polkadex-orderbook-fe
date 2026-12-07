@@ -21,11 +21,15 @@ const { state } = vi.hoisted(() => ({ state: {
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`,
   removeHere: undefined as undefined | ((address: string) => Promise<void>),
   restoreHere: undefined as undefined | ((input: { file: unknown; password: string }) => Promise<void>),
+  walletReady: true, storedAddresses: undefined as string[] | undefined,
   local: [] as { address: string }[], read: vi.fn(), sign: vi.fn(), remove: vi.fn(), setup: vi.fn(),
   removal: null as RemovalAttempt | null, export: vi.fn(), requestExport: vi.fn(), success: vi.fn(), pair: { isLocked: false }, estimate: vi.fn(),
 } }));
 vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
-vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { sign: state.sign, getPair: () => state.pair } }) }));
+vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({
+  wallet: { sign: state.sign, getPair: () => state.pair }, isReady: state.walletReady,
+  localAddresses: state.storedAddresses ?? state.local.map(account => account.address),
+}) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: vi.fn() } }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: state.main, tradeAddress: state.proxy } }) }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConnectWalletProvider: () => ({
@@ -50,6 +54,8 @@ beforeEach(() => {
   state.main = `0x${"11".repeat(32)}`;
   state.removeHere = undefined;
   state.restoreHere = undefined;
+  state.walletReady = true;
+  state.storedAddresses = undefined;
   state.local = [];
   state.removal = null;
   state.export.mockReset();
@@ -351,4 +357,146 @@ it("confirms the key was restored only after the backup tool finishes", async ()
   expect(state.success).not.toHaveBeenCalled();
   await act(async () => finish());
   expect(state.success).toHaveBeenCalledWith("Key restored in this browser");
+});
+
+describe("choosing a key backup to restore", () => {
+  const data = (address: string) => JSON.stringify({ address, encoded: "fixture" });
+  const file = (name: string, read: () => Promise<string>) => {
+    const backup = new File(["fixture"], name, { type: "application/json" });
+    Object.defineProperty(backup, "text", { value: read });
+    return backup;
+  };
+  const choose = (backup: File) => userEvent.upload(screen.getByLabelText(/^Backup file/), backup);
+  const restore = () => screen.getByRole("button", { name: "Restore key" });
+  async function show() {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: R.restore }));
+  }
+
+  it("keeps the same local restore form while the chain is loading, then checks access", async () => {
+    let finish!: (value: unknown) => void;
+    state.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    open();
+    expect(screen.getByText(T.loading)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: R.restore }));
+    await choose(file("local.json", async () => data("local")));
+    await userEvent.type(screen.getByPlaceholderText(R.filePasswordHint), "file password");
+    expect(screen.queryByRole("button", { name: T.removeExchange })).not.toBeInTheDocument();
+    await act(async () => finish(snapshot()));
+    expect(await screen.findByText(T.noCaps)).toBeVisible();
+    expect(screen.getByPlaceholderText(R.filePasswordHint)).toHaveValue("file password");
+    expect(restore()).toBeEnabled();
+  });
+
+  it("disables the previous backup and clears its password while reading its replacement", async () => {
+    state.restoreHere = vi.fn();
+    await show();
+    await choose(file("first.json", async () => data("first")));
+    await userEvent.type(screen.getByPlaceholderText(R.filePasswordHint), "first file password");
+    await choose(file("second.json", () => new Promise(() => {})));
+    expect(restore()).toBeDisabled();
+    expect(screen.getByPlaceholderText(R.filePasswordHint)).toHaveValue("");
+    await userEvent.click(restore());
+    expect(state.restoreHere).not.toHaveBeenCalled();
+  });
+
+  it.each(["read", "error"] as const)("ignores a late %s from an older selection", async outcome => {
+    state.restoreHere = vi.fn();
+    let finish!: () => void;
+    await show();
+    await choose(file("same-name.json", () => new Promise((resolve, reject) => {
+      finish = () => outcome === "read" ? resolve(data("old")) : reject(new Error("old file"));
+    })));
+    await choose(file("same-name.json", async () => data("new")));
+    await act(async () => finish());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await userEvent.click(restore());
+    expect(state.restoreHere).toHaveBeenCalledWith({ file: JSON.parse(data("new")), password: "" });
+  });
+
+  it("discards a read that finishes after closing and reopening the form", async () => {
+    let finish!: (value: string) => void;
+    await show();
+    await choose(file("old.json", () => new Promise(resolve => { finish = resolve; })));
+    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+    await userEvent.click(screen.getByRole("button", { name: R.restore }));
+    await act(async () => finish(data("old")));
+    expect(restore()).toBeDisabled();
+  });
+
+  it("shows the read in progress and keeps the chosen filename in the file picker", async () => {
+    let finish!: (value: string) => void;
+    await show();
+    const selected = file("my-backup.json", () => new Promise(resolve => { finish = resolve; }));
+    await choose(selected);
+    expect(screen.getByRole("status")).toHaveTextContent("Reading your file...");
+    await act(async () => finish(data("ready")));
+    expect(screen.queryByText("Reading your file...")).not.toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLInputElement>(/^Backup file/).files?.[0]).toBe(selected);
+    expect(restore()).toBeEnabled();
+  });
+
+  it("explains an empty file before asking the trader to restore it", async () => {
+    await show();
+    await choose(file("empty.json", async () => ""));
+    expect(screen.queryByRole("alert")).toHaveTextContent("That file is empty. Choose the backup for this key.");
+    expect(restore()).toBeDisabled();
+  });
+
+  it("retries the same file after a failed read", async () => {
+    const read = vi.fn().mockRejectedValueOnce(new Error("file unavailable")).mockResolvedValue(data("new"));
+    const retry = file("retry.json", read);
+    await show();
+    await choose(retry);
+    expect(screen.getByRole("alert")).toHaveTextContent(R.cannotReadBackup);
+    await choose(retry);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(restore()).toBeEnabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the selected file and password fixed during a restore", async () => {
+    state.restoreHere = vi.fn(() => new Promise<void>(() => {}));
+    await show();
+    await restoreBackup();
+    expect(screen.getByLabelText(/^Backup file/)).toBeDisabled();
+    expect(screen.getByPlaceholderText(R.filePasswordHint)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Not now" })).toBeDisabled();
+  });
+
+  it("prepares the file while the local wallet loads and checks its address list before writing", async () => {
+    state.walletReady = false;
+    state.restoreHere = vi.fn();
+    const view = open();
+    await userEvent.click(await screen.findByRole("button", { name: R.restore }));
+    await choose(file("local.json", async () => data(state.proxy)));
+    expect(restore()).toBeDisabled();
+    expect(screen.getByText("Checking the keys in this browser...")).toBeVisible();
+    state.walletReady = true;
+    // The wallet lists the address even when a pair lookup has not returned it.
+    state.storedAddresses = [ss58(state.proxy)];
+    view.redraw();
+    await userEvent.click(restore());
+    expect(screen.getByRole("alert")).toHaveTextContent(R.alreadyHere);
+    expect(state.restoreHere).not.toHaveBeenCalled();
+  });
+
+  it("uses the existing local key even if the file spells its address differently", async () => {
+    state.local = [{ address: state.proxy }];
+    state.restoreHere = vi.fn();
+    await show();
+    await choose(file("same-key.json", async () => data(ss58(state.proxy))));
+    await userEvent.click(restore());
+    expect(state.restoreHere).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toHaveTextContent(R.alreadyHere);
+  });
+
+  it("keeps unexpected restore errors private and points to a result check", async () => {
+    state.restoreHere = vi.fn().mockRejectedValue(new Error("internal wallet detail"));
+    await show();
+    await restoreBackup();
+    expect(screen.getByRole("alert")).toHaveTextContent("We could not confirm the restore. Check your keys in this browser before you try again.");
+    expect(screen.queryByText(/internal wallet detail/)).not.toBeInTheDocument();
+    expect(state.success).not.toHaveBeenCalled();
+  });
 });

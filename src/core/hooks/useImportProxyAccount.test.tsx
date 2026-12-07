@@ -1,0 +1,44 @@
+import { act, renderHook } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { useImportProxyAccount, type ImportFromFile } from "./useImportProxyAccount";
+
+const wallet = vi.hoisted(() => ({ import: vi.fn(), select: vi.fn() }));
+vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet }) }));
+vi.mock("../providers/user/profile", () => ({ useProfile: () => ({ onUserSelectTradingAddress: wallet.select }) }));
+
+const input: ImportFromFile = {
+  file: { address: "fixture", encoded: "fixture", encoding: { content: [], type: [], version: "3" },
+    meta: { name: "fixture", whenCreated: 0 } },
+  password: "",
+};
+function setup(onSuccess: () => void) {
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return renderHook(() => useImportProxyAccount({ onSuccess }), { wrapper }).result;
+}
+
+it("signals completion without sending a second restore message to the page", async () => {
+  const completed = vi.fn();
+  const result = setup(completed);
+  wallet.import.mockReturnValueOnce({ address: "restored" });
+  await act(() => result.current.mutateAsync(input));
+  expect(wallet.import).toHaveBeenCalledWith(input.file, input.password);
+  expect(wallet.select).toHaveBeenCalledWith({ tradeAddress: "restored", isNew: true });
+  expect(completed.mock.calls).toEqual([[]]);
+});
+
+it("returns the wallet error to the form without logging its private details", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const completed = vi.fn();
+  try {
+    const result = setup(completed);
+    const error = new Error("unexpected wallet detail");
+    wallet.import.mockImplementationOnce(() => { throw error; });
+    await act(async () => { await expect(result.current.mutateAsync(input)).rejects.toBe(error); });
+    expect(completed).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalledWith("Error", error);
+  } finally {
+    log.mockRestore();
+  }
+});

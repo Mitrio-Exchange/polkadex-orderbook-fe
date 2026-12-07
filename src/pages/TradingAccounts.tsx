@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useUserAccounts } from "@aksumite/react-providers";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
@@ -11,6 +11,8 @@ import { trunc } from "@/lib/format";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
 import { canExport } from "@/lib/account/backup";
 import {
+  type DecodedBackup,
+  type ParseResult,
   alreadyImported,
   describeImportError,
   parseBackupFile,
@@ -57,6 +59,7 @@ import { VenueError } from "@/venue/errors";
  * browser.
  */
 export function TradingAccounts() {
+  const { selectedAddresses: { mainAddress } } = useProfile();
   return (
     <Page className="max-w-2xl">
       <PageTitle
@@ -64,14 +67,16 @@ export function TradingAccounts() {
         subtitle={T.intro}
       />
       <ConnectGate label={T.connectKeys}>
-        <AccountList />
+        <div className="flex flex-col gap-3">
+          <AccountList mainAddress={mainAddress} />
+          <ImportBackup key={mainAddress} />
+        </div>
       </ConnectGate>
     </Page>
   );
 }
 
-function AccountList() {
-  const { selectedAddresses: { mainAddress } } = useProfile();
+function AccountList({ mainAddress }: { mainAddress: string }) {
   const access = useDeviceAccess(mainAddress);
   const recovery = useDeviceRemovalRecovery(mainAddress);
   const chainBlocked = recovery.loading || recovery.failed || !!recovery.attempt || recovery.busy;
@@ -114,14 +119,12 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
   const {
     localTradingAccounts,
     onExportTradeAccount,
-    onImportFromFile,
     onRemoveTradingAccountFromDevice,
     onRemoveTradingAccountFromChain,
     selectedWallet,
   } = useConnectWalletProvider() as {
     localTradingAccounts?: { address?: string; meta?: { name?: string } }[];
     onExportTradeAccount?: (v: { account: unknown; password: string; backupPassword: string }) => void;
-    onImportFromFile?: (v: { file: unknown; password: string }) => Promise<void>;
     onRemoveTradingAccountFromDevice?: (address: string) => Promise<void>;
     onRemoveTradingAccountFromChain?: (v: {
       proxy: string;
@@ -171,13 +174,6 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
       setError(R.backupFailed);
     }
   };
-
-  const importSection = (
-    <ImportBackup
-      localAddresses={(localTradingAccounts ?? []).map((a) => a?.address)}
-      onImport={onImportFromFile}
-    />
-  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -338,73 +334,72 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
           </Card>
         );
       })}
-      {importSection}
     </div>
   );
 }
 
-/**
- * Restore a trading account from a backup file.
- *
- * The other half of export. Without it the export produces a file nobody can
- * load, which is worse than no export at all - it looks like a custody escape
- * hatch and is not one.
- *
- * Every refusal is specific. `useImportProxyAccount` reports all of them as
- * `console.log("Error", e)`, so wrong file, wrong shape, wrong password and
- * already-imported all arrive as the same nothing - and the last one then looks
- * exactly like the third, sending someone hunting for a password that was never
- * the problem.
- */
-function ImportBackup({
-  localAddresses,
-  onImport,
-}: {
-  localAddresses: (string | undefined)[];
-  onImport?: (v: { file: unknown; password: string }) => Promise<void>;
-}) {
+// Only the most recently chosen file can be submitted. File reads can finish
+// out of order, even after the form has been closed and reopened.
+function ImportBackup() {
+  const { onImportFromFile } = useConnectWalletProvider();
+  const { isReady, localAddresses } = useUserAccounts();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
-  const [text, setText] = useState<string | null>(null);
-  const [filename, setFilename] = useState<string | null>(null);
+  const [backup, setBackup] = useState<DecodedBackup | null>(null);
+  const readVersion = useRef(0);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const reset = () => {
+    readVersion.current++;
     setOpen(false);
     setPassword("");
-    setText(null);
-    setFilename(null);
+    setBackup(null);
+    setReading(false);
     setError(null);
   };
 
-  const submit = async () => {
+  const chooseFile = async (input: HTMLInputElement) => {
+    const version = ++readVersion.current;
+    const file = input.files?.[0];
+    setBackup(null);
+    setPassword("");
     setError(null);
-    if (!text) {
-      setError(R.chooseBackup);
-      return;
-    }
+    setReading(!!file);
+    if (!file) return;
 
-    const parsed = parseBackupFile(text);
-    if (!parsed.ok) {
+    let parsed: ParseResult;
+    try {
+      parsed = parseBackupFile(await file.text());
+    } catch {
+      parsed = { ok: false, message: R.cannotReadBackup };
+    }
+    if (version !== readVersion.current) return;
+    setReading(false);
+    if (parsed.ok) {
+      setBackup(parsed.file);
+    } else {
+      input.value = ""; // Allow the same file to be chosen again after a failed read.
       setError(parsed.message);
-      return;
     }
+  };
 
-    // Checked before attempting: re-importing is not an error and must not be
-    // reported as one.
-    if (alreadyImported(parsed.file.address, localAddresses)) {
+  const submit = async () => {
+    if (!backup || !isReady || busy) return;
+    setError(null);
+    if (alreadyImported(backup.address, localAddresses)) {
       setError(R.alreadyHere);
       return;
     }
 
-    if (!onImport) {
+    if (!onImportFromFile) {
       setError(R.restoreUnavailable);
       return;
     }
     setBusy(true);
     try {
-      await onImport({ file: parsed.file, password });
+      await onImportFromFile({ file: backup, password });
       toast.success(R.restoredHere);
       reset();
     } catch (e) {
@@ -434,34 +429,20 @@ function ImportBackup({
         <input
           type="file"
           accept="application/json,.json"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            setError(null);
-            if (!file) {
-              setText(null);
-              setFilename(null);
-              return;
-            }
-            setFilename(file.name);
-            try {
-              setText(await file.text());
-            } catch {
-              // Reading can fail on a moved or permission-denied file, and
-              // silence here would look like the picker did nothing.
-              setText(null);
-              setError(R.cannotReadBackup);
-            }
-          }}
+          disabled={busy}
+          onChange={(e) => void chooseFile(e.currentTarget)}
           className="text-xs"
         />
-        {filename && <span className="text-muted">{filename}</span>}
       </label>
+      {reading && <p role="status" className="text-xs text-muted">{R.readingBackup}</p>}
 
+      {backup && !isReady && <p role="status" className="text-xs text-muted">{R.checkingLocalKeys}</p>}
       <Field label="Password">
         <Input
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          disabled={busy}
           placeholder={R.filePasswordHint}
         />
       </Field>
@@ -473,10 +454,10 @@ function ImportBackup({
       )}
 
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={reset}>
+        <Button variant="ghost" size="sm" onClick={reset} disabled={busy}>
           Not now
         </Button>
-        <Button size="sm" onClick={submit} disabled={busy || !text}>
+        <Button size="sm" onClick={submit} disabled={busy || !backup || !isReady}>
           {busy ? "Restoring..." : R.restoreKey}
         </Button>
       </div>
