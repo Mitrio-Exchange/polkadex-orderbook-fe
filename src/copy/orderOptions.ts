@@ -10,6 +10,18 @@ import { TERMS, inSentence } from "./terms";
 const GTC = "Good until cancelled";
 
 export const ORDER_OPTIONS = {
+  skipReview: "Place orders without review when I trade in Advanced",
+  skipHelp: "Advanced view only. Simple trades still need a review.",
+  settingFailed: "We could not save this setting. Review is on in this tab.",
+  reviewTitle: "Check your order",
+  place: "Place order",
+  refreshReview: "Review again",
+  checkAgain: "Check this order again before you place it.",
+  noQuote: "A current price for the whole order is needed.",
+  marketRisk: "The price can change. This order has no set price limit.",
+  limitValue: "Value at your price",
+  estimatedValue: "Current estimated value",
+  on: "On",
   available: TERMS.readyToTrade,
   unknown: "Unknown",
   share: "Share of funds",

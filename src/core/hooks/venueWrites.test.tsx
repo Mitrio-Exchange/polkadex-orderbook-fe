@@ -30,7 +30,8 @@ vi.mock("./venueQueries", async (actual) => ({
   ...(await actual<typeof import("./venueQueries")>()),
   useTrader: () => TRADER,
 }));
-vi.mock("../utils/orderbookService/venue/service", () => ({
+vi.mock("../utils/orderbookService/venue/service", async actual => ({
+  ...await actual<typeof import("../utils/orderbookService/venue/service")>(),
   venueService: () => ({ account: () => ({ trade, cancel, cancelAll }) }),
 }));
 

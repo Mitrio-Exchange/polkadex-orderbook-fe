@@ -139,7 +139,7 @@ describe("trade drafts across views", () => {
     read.mockRestore(); write.mockRestore();
   });
   it("does not reset a held Pro action when only the entry hint changes", async () => {
-    state.deferUnlock = true; open(); await toPro(); await enterPro();
+    state.deferUnlock = true; openQuick(); await toPro(); await enterPro();
     await userEvent.click(screen.getByRole("button", { name: S.buyButton("PDEX") }));
     expect(screen.getByRole("button", { name: "Unlock test key" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Simple URL" }));
@@ -180,7 +180,7 @@ describe("trade drafts across views", () => {
     expect(screen.getByText(W.finish)).toBeInTheDocument();
   });
   it("reviews a buy budget in its own coin, then explicitly opens an exact Advanced limit draft", async () => {
-    open(); await userEvent.type(screen.getByRole("textbox"), "30.01");
+    openQuick(); await userEvent.type(screen.getByRole("textbox"), "30.01");
     const dialog = await startPrice();
     expect(dialog.getByRole("textbox", { name: P.buyAmount("USDT") })).toHaveValue("30.01");
     await userEvent.type(dialog.getByRole("textbox", { name: P.price("PDEX", "USDT") }), "0.8");
@@ -219,7 +219,7 @@ describe("trade drafts across views", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
   it("keeps large amounts exact through Advanced submission", async () => {
-    open(); const dialog = await startPrice();
+    openQuick(); const dialog = await startPrice();
     fireEvent.change(dialog.getByRole("textbox", { name: P.buyAmount("USDT") }), { target: { value: "9007199254740993.04" } });
     fireEvent.change(dialog.getByRole("textbox", { name: P.price("PDEX", "USDT") }), { target: { value: "0.8" } });
     await userEvent.click(dialog.getByRole("button", { name: P.apply }));
@@ -266,7 +266,7 @@ describe("trade drafts across views", () => {
   });
   it("a late success for the old wallet does not erase the new wallet's draft", async () => {
     let finish!: () => void; state.place.mockImplementation(() => new Promise((resolve) => { finish = () => resolve(undefined); }));
-    const view = open(); await toPro(); await enterPro(); await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    const view = openQuick(); await toPro(); await enterPro(); await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
     state.main = "wallet-b"; state.key = "key-b"; view.redraw();
     await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "7");
     await act(async () => finish());

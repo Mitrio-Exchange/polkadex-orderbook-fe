@@ -63,6 +63,7 @@ export const placeOrder = async (page: Page, o: Order) => {
   if (o.options?.expiry) await page.getByRole("combobox", { name: "Expires" }).selectOption(o.options.expiry);
   await page.getByLabel(/^Amount \(/).fill(o.amount);
   await page.getByRole("button", { name: new RegExp(`^${o.side === "buy" ? "Buy" : "Sell"} \\S+$`) }).click();
+  await page.getByRole("dialog", { name: "Check your order" }).getByRole("button", { name: "Place order" }).click();
 };
 
 export const openOrderRows = (page: Page) => page.locator("div.grid.grid-cols-6").filter({ has: page.getByRole("button", exact("Cancel")) });

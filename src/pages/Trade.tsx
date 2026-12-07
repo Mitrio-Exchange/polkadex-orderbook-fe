@@ -25,7 +25,6 @@ import { marketOptions, type MarketOptions } from "@/lib/trading/marketOptions";
 import { orderStatusText } from "@/lib/trading/orderStatus";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
-import { canonicalAmountText } from "@/lib/amount/amountFormat";
 import { OrderSizingControls } from "@/components/trading/OrderSizingControls";
 import { bestLevels } from "@/lib/trade/advancedSizing";
 import { MarketFinder } from "@/components/trading/MarketFinder";
@@ -36,7 +35,12 @@ import { CancelAllOrdersButton } from "@/components/trading/CancelAllOrdersButto
 import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToFill";
 import { OrderbookSide } from "@/components/trading/OrderbookSide";
 import { OrderOptions } from "@/components/trading/OrderOptions";
-import { requestOptions } from "@/lib/trade/orderOptions";
+import { captureOrder, reviewMatches, reviewMarketKey, REVIEW_MAX_AGE_MS, type AdvancedReview } from "@/lib/trade/advancedReview";
+import { skipAdvancedReview } from "@/lib/trade/orderReviewPreference";
+import { AdvancedOrderReview } from "@/components/trading/AdvancedOrderReview";
+import { ORDER_OPTIONS } from "@/copy/orderOptions";
+import { failureOf } from "@orderbook/core/utils/orderbookService/venue/service";
+import type { Market } from "@orderbook/core/utils/orderbookService";
 import { PriceChart } from "@/components/trading/PriceChart";
 import { WalletDraftFile } from "@/features/simpleTrade/WalletDraftFile";
 import { venueConfig } from "@/config/venue";
@@ -431,7 +435,37 @@ function PlaceOrder({
   const patch = (change: Partial<AdvancedDraft>) => setDraft((current) => ({ ...current, ...change }));
   const [sending, setSending] = useState(false);
   const submitting = useRef(false);
-  const busy = sending || gate.unlockFor !== null;
+  const [review, setReview] = useState<AdvancedReview | null>(null);
+  const [, refreshClock] = useState(0);
+  const active = useRef<{ review: AdvancedReview; shortcut: boolean; invalid: boolean } | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; active.current = null; };
+  }, []);
+  useEffect(() => {
+    if (!review) return;
+    const timer = window.setTimeout(() => refreshClock(n => n + 1), Math.max(0, review.createdAt + REVIEW_MAX_AGE_MS - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [review]);
+  const latest = useRef({ market, draft, book });
+  latest.current = { market, draft, book };
+  function currentOrder() {
+    const { market, draft, book } = latest.current;
+    return captureOrder(market, draft, draft.type === "MARKET" ? book?.readCurrent() ?? null : null, Date.now());
+  }
+  const current = currentOrder();
+  function stillApproved(ticket: AdvancedReview, actualMarket: Market, candidate = currentOrder()) {
+    const held = active.current;
+    if (!mounted.current || held?.review !== ticket) return false;
+    if (!reviewMatches(ticket, candidate, Date.now()) || reviewMarketKey(actualMarket) !== ticket.marketKey ||
+        (held.shortcut && !skipAdvancedReview())) held.invalid = true;
+    return !held.invalid;
+  }
+  // A market that changes and then changes back still needs another approval.
+  if (active.current) stillApproved(active.current.review, market, current);
+  const writing = sending || gate.unlockFor !== null;
+  const busy = writing || review !== null;
   const report = useRef(onBusyChange); report.current = onBusyChange;
   useEffect(() => { report.current(busy); return () => report.current(false); }, [busy]);
   const connected = useIsConnected();
@@ -445,29 +479,47 @@ function PlaceOrder({
       ? null
       : describeAmountProblem(price, { ticker: market?.quoteAsset?.ticker });
 
-  async function submit() {
-    if (!market || busy || !readiness.canSubmit()) return;
-    // Same gate as the Simple panel. Two order forms that disagree about
-    // whether an account can sign is how one of them ends up wrong.
+  function closeReview() {
+    active.current = null;
+    setReview(null);
+  }
+  function begin(forceReview = false) {
+    if (writing || !readiness.canSubmit()) return;
+    const ticket = currentOrder();
+    if (!ticket) { refreshClock(n => n + 1); return; }
+    const shortcut = !forceReview && skipAdvancedReview();
+    active.current = { review: ticket, shortcut, invalid: false };
+    if (shortcut) void send(ticket);
+    else setReview(ticket);
+  }
+  async function send(ticket: AdvancedReview) {
+    if (submitting.current || !readiness.canSubmit()) return;
+    const approvalValid = (actualMarket: Market) => stillApproved(ticket, actualMarket);
+    const check = () => {
+      if (approvalValid(latest.current.market)) return true;
+      if (mounted.current && active.current?.review === ticket) {
+        setReview(ticket);
+        refreshClock(n => n + 1);
+      }
+      return false;
+    };
+    if (!check()) return;
     await gate.run(async () => {
-      if (submitting.current || !readiness.canSubmit()) return;
-      submitting.current = true; setSending(true);
+      if (submitting.current || !check() || !readiness.canSubmit()) return;
+      submitting.current = true;
+      setSending(true);
       try {
-        await create.mutateAsync({
-          symbol: [market.baseAsset.id, market.quoteAsset.id],
-          side,
-          price: type === "MARKET" ? "0" : price,
-          orderType: type,
-          amount: canonicalAmountText(amount) ?? "",
-          market,
-          // A market order runs immediate-or-cancel and takes none of a limit order's options.
-          ...(type === "LIMIT" ? requestOptions(draft, Date.now()) : {}),
-        });
-        patch({ amount: "" });
-      } catch {
-        /* errors surfaced via provider toast */
+        await create.mutateAsync({ ...ticket.order, approvalValid });
+        if (mounted.current) { patch({ amount: "" }); closeReview(); }
+      } catch (error) {
+        // The provider reports the outcome. Only a proven pre-send expiry can reopen review.
+        if (mounted.current && failureOf(error).reason === "order_review_changed" && active.current) {
+          active.current.invalid = true;
+          setReview(ticket);
+        } else if (mounted.current) closeReview();
       } finally {
-        submitting.current = false; setSending(false);
+        submitting.current = false;
+        if (mounted.current) setSending(false);
       }
     });
   }
@@ -498,24 +550,28 @@ function PlaceOrder({
       <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
       <OrderSizingControls market={market} draft={draft} book={book} connected={connected} onAmount={amount => patch({ amount })} />
       </fieldset>
-      <OrderReadinessStatus readiness={readiness} />
+      {type === "MARKET" && canSubmitAmount(amount) && !current && <p role="status" className="text-xs text-muted">{ORDER_OPTIONS.noQuote}</p>}
+      {!review && <OrderReadinessStatus readiness={readiness} />}
       {connected ? (
         <>
           <Button
             full
             variant={side === "Bid" ? "success" : "danger"}
-            onClick={submit}
+            onClick={() => begin()}
             disabled={
               create.isPending ||
               busy ||
               !readiness.ready ||
-              !canSubmitAmount(amount) ||
+              !current || !canSubmitAmount(amount) ||
               (type !== "MARKET" && !canSubmitAmount(price))
             }
           >
             {create.isPending ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${market?.baseAsset?.ticker || ""}`}
           </Button>
-          {gate.blocked && (
+          {review && <AdvancedOrderReview review={review} stale={active.current?.invalid === true} busy={writing}
+            blocked={gate.blocked} readiness={readiness} canRefresh={!!current && readiness.ready}
+            onBack={closeReview} onRefresh={() => begin(true)} onConfirm={() => void send(review)} />}
+          {!review && gate.blocked && (
             <p role="alert" className="text-[11px] text-down">
               {gate.blocked}
             </p>

@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
+import { saveSkipAdvancedReview, useSkipAdvancedReview } from "@/lib/trade/orderReviewPreference";
 import { SHELL } from "@/copy/shell";
 import { Modal, Segmented } from "@/ui";
 import { useTheme, useUpDown } from "@/lib/theme";
@@ -12,6 +15,8 @@ import { LegalLinks } from "@/components/common/LegalLinks";
  * that does nothing is worse than no control (learnings 5.8a).
  */
 export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const skip = useSkipAdvancedReview();
+  const [failed, setFailed] = useState(false);
   const { theme, setTheme } = useTheme();
   const { updown, setUpDown } = useUpDown();
 
@@ -40,6 +45,13 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             ]}
           />
         </Row>
+        <div className="py-3.5">
+          <label className="flex items-center justify-between gap-2 text-sm font-semibold">
+            {O.skipReview}<input type="checkbox" checked={skip} onChange={e => setFailed(!saveSkipAdvancedReview(e.target.checked))} />
+          </label>
+          <p className="text-xs text-muted mt-1">{O.skipHelp}</p>
+          {failed && <p role="alert" className="text-xs text-down">{O.settingFailed}</p>}
+        </div>
       </div>
       <LegalLinks className="pt-4 border-t border-border" />
     </Modal>

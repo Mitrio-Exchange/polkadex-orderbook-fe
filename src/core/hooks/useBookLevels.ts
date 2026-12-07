@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { QUERY_KEYS } from "../constants";
 import { venueService } from "../utils/orderbookService/venue/service";
@@ -10,8 +10,10 @@ import { venueService } from "../utils/orderbookService/venue/service";
  * display and must not be used for that.
  */
 export function useBookLevels(marketId: string | undefined) {
+  const client = useQueryClient();
+  const key = QUERY_KEYS.orderBook(marketId ?? "");
   const { data } = useQuery({
-    queryKey: QUERY_KEYS.orderBook(marketId ?? ""),
+    queryKey: key,
     queryFn: async () => {
       // [price, size] text in whole tokens, as the subscription provider writes it.
       const { bids, asks } = await venueService().book(marketId as string);
@@ -24,5 +26,12 @@ export function useBookLevels(marketId: string | undefined) {
     refetchOnWindowFocus: true,
     refetchInterval: 30 * 1000,
   });
-  return data ?? null;
+  if (!data) return null;
+  // A delayed unlock can resume before React renders a stream update or read failure.
+  const readCurrent = () => {
+    const state = client.getQueryState<typeof data>(key);
+    const age = Date.now() - (state?.dataUpdatedAt ?? 0);
+    return state?.status === "success" && age >= 0 && age < 60_000 ? state.data ?? null : null;
+  };
+  return { ...data, readCurrent };
 }

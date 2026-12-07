@@ -27,7 +27,7 @@ describe("settings", () => {
 
 it("keeps Advanced review on by default and persists only an explicit opt-out", async () => {
   const show = () => render(<MemoryRouter><SettingsPanel open onClose={() => undefined} /></MemoryRouter>);
-  const option = () => screen.getByRole("checkbox", { name: "Place orders without review" });
+  const option = () => screen.getByRole("checkbox", { name: /^Place orders without review/ });
   const first = show();
   expect(option()).not.toBeChecked();
   fireEvent.click(option());
@@ -42,7 +42,7 @@ it("reports an unsaved opt-out and keeps review enabled", () => {
   render(<MemoryRouter><SettingsPanel open onClose={() => undefined} /></MemoryRouter>);
   const save = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
   try {
-    const option = screen.getByRole("checkbox", { name: "Place orders without review" });
+    const option = screen.getByRole("checkbox", { name: /^Place orders without review/ });
     fireEvent.click(option);
     expect(option).not.toBeChecked();
     expect(screen.getByRole("alert")).toHaveTextContent("We could not save this setting");
