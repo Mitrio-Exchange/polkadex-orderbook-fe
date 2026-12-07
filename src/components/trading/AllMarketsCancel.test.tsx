@@ -34,3 +34,11 @@ it("discloses an unknown response and a failed request without retrying either",
   }
   expect(bulk).toHaveBeenCalledTimes(2);
 });
+
+it("requires a fresh confirmation if the open-order read becomes unavailable", async () => {
+  const view = render(<AllMarketsCancel count={2} />);
+  await userEvent.click(screen.getByRole("button",{name:"Cancel across all markets (2)"}));
+  view.rerender(<AllMarketsCancel count={null} />);
+  view.rerender(<AllMarketsCancel count={2} />);
+  expect(screen.queryByText("2 orders are waiting across all markets.")).toBeNull();
+});
