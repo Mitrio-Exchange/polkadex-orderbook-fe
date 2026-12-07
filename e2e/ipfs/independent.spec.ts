@@ -115,3 +115,19 @@ test("all four mobile tab labels fit inside their tap targets at double text siz
     expect(fits, await link.textContent() ?? "").toBe(true);
   }
 });
+
+test("opens direct recovery on a nested static host with the trading gateway offline",async({page,baseURL})=>{
+  const origin=new URL(baseURL!).origin;
+  const outside:string[]=[];
+  await page.route("**/*",route=>{
+    const url=new URL(route.request().url());if(url.origin!==origin){outside.push(url.hostname);return route.abort();}
+    return route.continue();
+  });
+  await page.routeWebSocket(/.*/,ws=>ws.close());
+  await page.goto("./#/exit");
+  await expect(page.getByRole("heading",{name:"Take coins out directly"})).toBeVisible();
+  await expect(page.getByText("We could not check if you can take your coins out. Try again soon.")).toBeVisible({timeout:25000});
+  await expect(page.getByRole("button",{name:"Check again"})).toBeVisible();
+  expect(outside).toEqual([]);
+  await expect(page.getByRole("button",{name:"Connect wallet"})).toHaveCount(0);
+});

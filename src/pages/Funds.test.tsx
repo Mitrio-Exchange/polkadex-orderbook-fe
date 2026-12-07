@@ -148,3 +148,9 @@ describe("Send to wallet", () => {
     for (const word of [...TWO_ACCOUNT_WORDS, "chain", "bridge"]) expect(text, word).not.toContain(word);
   });
 });
+
+it("offers direct recovery from Funds before connecting a wallet",()=>{
+  state.connected=false;
+  render(<MemoryRouter><Wallet /></MemoryRouter>);
+  expect(screen.getByRole("link",{name:"Take coins out directly"})).toHaveAttribute("href","/exit");
+});

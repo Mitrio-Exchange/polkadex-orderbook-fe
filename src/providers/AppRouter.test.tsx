@@ -72,3 +72,10 @@ it.each([
   fireEvent.click(screen.getByRole("link", { name: "Leave demo" }));
   expect(await screen.findByText("Live account")).toBeVisible();
 });
+
+it.each([["production","/exit"],["ipfs","/nested/#/exit"]])("loads exit directly without mounting the live exchange in %s",async(mode,path)=>{
+  history.replaceState(null,"",path);
+  render(<AppRouter mode={mode}><p>Live exchange providers</p></AppRouter>);
+  expect(await screen.findByRole("heading",{name:"Take coins out directly"})).toBeVisible();
+  expect(screen.queryByText("Live exchange providers")).toBeNull();
+});

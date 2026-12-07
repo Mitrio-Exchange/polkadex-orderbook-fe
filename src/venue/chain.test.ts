@@ -280,3 +280,11 @@ describe("exitRecord (pallet spec §18.14 ruling 82)", () => {
     await expect(exitRecord(node().api, "OtherVenue")()).rejects.toThrow("the chain has no OtherVenue.highestLive: check VENUE_PALLET");
   });
 });
+
+it("pins exit eligibility and proof reads to the caller's verified finalized anchor",async()=>{
+  const {api,at}=node(); const anchor="0x"+"cd".repeat(32);
+  await exitRecord(api,"VenueSettlement",anchor)();
+  await exitChain(api,"VenueSettlement",anchor)(ALICE);
+  expect(api.rpc.chain.getFinalizedHead).not.toHaveBeenCalled();
+  expect(at.mock.calls.map(([hash])=>String(hash))).toEqual([anchor,anchor]);
+});
