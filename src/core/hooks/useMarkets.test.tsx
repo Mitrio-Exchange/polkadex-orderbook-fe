@@ -11,7 +11,7 @@ vi.mock("../providers/public/orderbookServiceProvider/useOrderbookService", () =
   useOrderbookService: () => ({ markets: MARKETS, isReady: true, isError: false }),
 }));
 vi.mock("./useTickers", () => ({
-  useTickers: () => ({ tickerLoading: false, tickers: [{ market: "native-local:7", close: 1.024, quoteVolume: null, priceChangePercent24Hr: null }] }),
+  useTickers: () => ({ tickerLoading: false, tickers: [{ market: "native-local:7", close: 1.024, closeText: "1.0240000000000000001", quoteVolume: null, priceChangePercent24Hr: null }] }),
 }));
 
 import { useMarkets } from "./useMarkets";
@@ -19,7 +19,7 @@ import { useMarkets } from "./useMarkets";
 describe("the markets every screen lists", () => {
   it("carry their last price, and an unpriced market's stays unknown rather than 0", () => {
     const { result } = renderHook(() => useMarkets());
-    expect(result.current.list.map((m) => [m.id, m.last])).toEqual([["native-local:7", 1.024], ["native-local:9", null]]);
+    expect(result.current.list.map((m) => [m.id, m.last])).toEqual([["native-local:7", "1.0240000000000000001"], ["native-local:9", null]]);
     expect(result.current.list[0].volume).toBeNull();
     expect(Number.isNaN(result.current.list[0].price_change_percent_num)).toBe(true);
   });

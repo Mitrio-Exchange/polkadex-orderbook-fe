@@ -78,6 +78,7 @@ export type Ticker = {
   market: string;
   open: number | null;
   close: number | null;
+  closeText?: string | null;
   high: number | null;
   low: number | null;
   baseVolume: number | null;
@@ -90,6 +91,7 @@ export type Balance = {
   reserved: number;
   /** `free` as exact decimal text, when the source gave it exactly; for amounts the user may spend. */
   freeText?: string;
+  reservedText?: string;
 };
 export type TransactionType = "DEPOSIT" | "WITHDRAW";
 // A venue withdrawal's status leads with its state and says why after a colon, in the record's

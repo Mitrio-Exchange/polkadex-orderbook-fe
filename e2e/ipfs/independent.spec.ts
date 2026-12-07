@@ -76,3 +76,42 @@ test("ships the wallet and Markets without the Drive upload client in the loaded
   const driveMarkers = ["GDriveExternalAccountStore", "/auth/drive.appdata", "/discovery/v1/apis/drive/v3/rest"];
   expect(driveMarkers.filter(marker => code.includes(marker))).toEqual([]);
 });
+
+for (const width of [320, 768, 1440]) {
+  test(`opens Home directly and keeps the four main destinations usable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("./#/");
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible({ timeout: 10000 });
+    const nav = page.getByRole("navigation").filter({ has: page.getByRole("link", { name: "Home", exact: true }) }).filter({ visible: true });
+    for (const name of ["Home", "Markets", "Trade", "Funds"]) {
+      await expect(nav.getByRole("link", { name, exact: true })).toBeInViewport();
+    }
+    const rect = await nav.boundingBox();
+    if (width < 768) expect(rect!.y + rect!.height).toBeGreaterThanOrEqual(799);
+    await nav.getByRole("link", { name: "Markets", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Markets", exact: true })).toBeVisible();
+    await nav.getByRole("link", { name: "Home", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Buy coins", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}
+
+test("all four mobile tab labels fit inside their tap targets at double text size", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("./#/");
+  const nav = page.getByRole("navigation", { name: "Main pages" });
+  await expect(nav.getByRole("link")).toHaveCount(4);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  for (const link of await nav.getByRole("link").all()) {
+    const fits = await link.evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      const tap = element.getBoundingClientRect();
+      return text.left >= tap.left && text.right <= tap.right && tap.height >= 44;
+    });
+    expect(fits, await link.textContent() ?? "").toBe(true);
+  }
+});

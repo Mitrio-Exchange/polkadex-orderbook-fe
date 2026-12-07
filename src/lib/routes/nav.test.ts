@@ -16,7 +16,7 @@ describe("navigation", () => {
 
   it("names the destinations as docs/UX.md section 1 does", () => {
     // Review 2026-11-18, 2.2 stuck point 11: the bar said Wallet and Activity.
-    expect(desktopNav().slice(0, 3).map((i) => i.label)).toEqual([TERMS.markets, TERMS.trade, TERMS.funds]);
+    expect(desktopNav().slice(0, 4).map((i) => i.label)).toEqual(["Home", TERMS.markets, TERMS.trade, TERMS.funds]);
     expect(desktopNav().find((i) => i.label === TERMS.funds)?.to).toBe(WALLET.root);
   });
 
@@ -28,11 +28,10 @@ describe("navigation", () => {
     expect(NAV_ITEMS.map((i) => i.label)).not.toContain(TERMS.history);
   });
 
-  it("offers no Home link while there is no Home page", () => {
-    // "/" redirects to Markets until sprint 17, so a Home entry would be dead.
-    const to = NAV_ITEMS.map((i) => i.to);
-    expect(to).toContain(TRADE.markets);
-    expect(to).not.toContain("/");
+  it("opens Home from the same first destination at every width", () => {
+    for (const links of [desktopNav(), mobileNav()]) {
+      expect(links[0]).toMatchObject({ to: "/", label: "Home" });
+    }
   });
 
   it("names the old swap entry for the real buy flow", () => {

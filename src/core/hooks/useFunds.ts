@@ -12,7 +12,7 @@ import { retryRead, useTrader } from "./venueQueries";
 
 export function useFunds() {
   const queryClient = useQueryClient();
-  const { isReady, assets: assetsList } = useOrderbookService();
+  const { isReady, isError: catalogueFailed, assets: assetsList } = useOrderbookService();
   const {
     selectedAddresses: { mainAddress, tradeAddress },
   } = useProfile();
@@ -62,7 +62,6 @@ export function useFunds() {
       const defaultBalance = {
         asset,
         reserved: unread,
-        freeText: tradingBalances ? "0" : undefined,
         free: unread,
         onChainBalance: "",
       };
@@ -94,6 +93,8 @@ export function useFunds() {
       return {
         ...defaultBalance,
         ...tradingBalance,
+        freeText: tradingBalance ? tradingBalance.freeText : tradingBalances ? "0" : undefined,
+        reservedText: tradingBalance ? tradingBalance.reservedText : tradingBalances ? "0" : undefined,
         onChainBalance,
       };
     });
@@ -116,6 +117,7 @@ export function useFunds() {
 
   return {
     balances,
+    assetsState: catalogueFailed ? "failed" as const : isReady ? "ready" as const : "loading" as const,
     loading: Boolean(
       (isTradingBalanceLoading || isOnChainBalanceLoading) &&
       mainAddress?.length

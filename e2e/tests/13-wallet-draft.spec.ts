@@ -34,3 +34,16 @@ for (const side of ["Buy", "Sell"] as const) {
     }
   });
 }
+
+test("a keyboard visitor can choose a listed market on Home and enter Simple Buy", async ({ page }) => {
+  await page.goto("/");
+  const market = page.getByRole("combobox", { name: "Market" });
+  await market.focus();
+  await market.press("u");
+  await expect(market).toHaveValue("native-local:7");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Buy Unit" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/trading\/native-local(?:%3A|:)7\?view=simple/i);
+  await expect(page.getByRole("tab", { name: "Buy", exact: true })).toHaveAttribute("aria-selected", "true");
+});

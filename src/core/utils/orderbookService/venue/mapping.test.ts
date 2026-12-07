@@ -132,6 +132,7 @@ describe("toTicker (api.md §12)", () => {
       market: "native-local:7",
       open: null,
       close: 1.5,
+      closeText: "1.5",
       high: null,
       low: null,
       baseVolume: null,
@@ -215,7 +216,7 @@ describe("the order as it stands now (api.md §9)", () => {
 
 describe("toBalance", () => {
   it("shows free and reserved in whole tokens", () => {
-    expect(toBalance({ asset: "local:7", free: "100000000", reserved: "1500000" }, VQ)).toEqual({ asset: VQ, free: 100, reserved: 1.5, freeText: "100" });
+    expect(toBalance({ asset: "local:7", free: "100000000", reserved: "1500000" }, VQ)).toEqual({ asset: VQ, free: 100, reserved: 1.5, freeText: "100", reservedText: "1.5" });
   });
 });
 
@@ -264,4 +265,12 @@ describe("fillSummary", () => {
     // A logged write whose reply carries no accepted effect: what it did is unknown, not "none".
     expect(fillSummary(reply([filled(40, "1")]), terms, "buy")).toMatchObject({ orderId: null, outcome: "unknown" });
   });
+});
+
+it("keeps exact price and held balance text through the venue boundary", () => {
+  const large = "9007199254740993123456";
+  const ticker = { market: WIRE.id, bid: null, ask: null, last_price: large, last_lots: "1" };
+  expect(toTicker(ticker, terms).closeText).toBe("9007199254740993123.456");
+  expect(toTicker({ ...ticker, last_price: null }, terms).closeText).toBeNull();
+  expect(toBalance({ asset: VQ.id, free: "0", reserved: large }, VQ).reservedText).toBe("9007199254740993.123456");
 });
