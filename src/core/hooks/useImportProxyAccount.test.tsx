@@ -1,3 +1,4 @@
+import { encodeAddress } from "@polkadot/util-crypto";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -52,4 +53,14 @@ it.each([{ known: [] }, { known: ["another-key"] }])("completes local restore wi
   expect(wallet.import).toHaveBeenCalledWith(input.file, input.password);
   expect(wallet.select).not.toHaveBeenCalled();
   expect(completed).toHaveBeenCalledOnce();
+});
+
+it("keeps selection for the same confirmed key in a different address format", async () => {
+  wallet.select.mockClear();
+  const key = new Uint8Array(32).fill(1);
+  const restored = encodeAddress(key, 88);
+  const result = setup(vi.fn(), [encodeAddress(key, 42)]);
+  wallet.import.mockReturnValueOnce({ address: restored });
+  await act(() => result.current.mutateAsync(input));
+  expect(wallet.select).toHaveBeenCalledWith({ tradeAddress: restored, isNew: true });
 });
