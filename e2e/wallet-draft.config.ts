@@ -6,7 +6,7 @@ const vite = "node node_modules/vite/bin/vite.js";
 const config = "--config e2e/wallet-draft/vite.config.ts";
 export default defineConfig({
   testDir: "./tests",
-  testMatch: "13-wallet-draft.spec.ts",
+  testMatch: ["12-nova-wallet.spec.ts", "13-wallet-draft.spec.ts", "14-wallet-accounts.spec.ts"],
   workers: 1,
   use: { baseURL, channel: process.env.E2E_BROWSER_CHANNEL || undefined },
   webServer: {

@@ -20,7 +20,7 @@ jobs:
       - run: npm ci --prefix e2e
       - run: node e2e/node_modules/@playwright/test/cli.js install --with-deps chromium
       - run: set -a && . ./.env.example && set +a && node e2e/node_modules/@playwright/test/cli.js test --config e2e/layout.config.ts
-      - name: Check draft handoff between two browsers
+      - name: Check wallet connection, account retry and draft handoff
         run: set -a && . ./.env.ipfs.example && set +a && node e2e/node_modules/@playwright/test/cli.js test --config e2e/wallet-draft.config.ts
       - uses: actions/upload-artifact@v4
         if: failure()
