@@ -1,10 +1,11 @@
-/**
- * Fill notices when the amounts did not arrive (review of sprint 1).
- *
- * `fillAmounts` read a missing quantity as 0, so a fill with no amount was
- * announced as "Filled 0 PDEX". Unknown is said in words instead.
- */
+import { TERMS, inSentence } from "./terms";
+
 export const FILL_REPORT = {
   amountUnknown: (coin: string) => `Some ${coin} traded. We could not read how much.`,
-  tradedTitle: (type: string, side: string) => `${type} ${side} order traded`,
+  traded: (amount: string, base: string, quote: string) => `${amount} ${base} traded in ${base}/${quote}.`,
+  partial: (amount: string, total: string, base: string, quote: string) =>
+    `${amount} of ${total} ${base} traded in ${base}/${quote}.`,
+  waiting: (amount: string, coin: string) => `The last ${amount} ${coin} is still ${inSentence(TERMS.waiting)}.`,
+  cancelled: (amount: string, coin: string) => `The last ${amount} ${coin} was cancelled.`,
+  update: "trade update",
 } as const;

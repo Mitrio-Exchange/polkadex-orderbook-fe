@@ -29,142 +29,70 @@
  * they sold 3 PDEX when they sold 2.5. The number is not approximate, it is
  * wrong, and it is wrong in the direction of overstating execution.
  *
- * Pure, so every shape is testable without a websocket. Imports only the
- * figure parser and the copy deck.
+ * Pure, so every shape is testable without a websocket.
  *
  * UNKNOWN IS NOT ZERO (review of sprint 1). A missing or unparseable quantity
  * used to read as 0, so a fill with no amount said "Filled 0 PDEX". Amounts are
- * now `null` when unknown, parsed by the same rule as `num()` (lib/format.ts),
+ * now `null` when unknown,
  * and the sentence says what is not known rather than inventing a number.
  */
 
-import { figure } from "@/lib/format";
+import BigNumber from "bignumber.js";
 import { FILL_REPORT } from "@/copy/fillReport";
+import { TRADE_NOTICES } from "@/copy/tradeNotices";
+import { TERMS } from "@/copy/terms";
 
-/** Just the fields this needs. Wire sends both as strings. */
 export type FillLike = {
   quantity?: string | number | null;
   filledQuantity?: string | number | null;
 };
 
-export type FillAmounts = {
-  /** How much actually traded; null when not known. */
-  filled: number | null;
-  /** How much the order was placed for; null when not known. */
-  ordered: number | null;
-  /** Placed minus filled, never negative; null unless both are known. */
-  remainder: number | null;
-  /** Did the whole order trade? Null unless both are known. */
-  complete: boolean | null;
-};
+/** Venue amounts arrive as decimal strings. Older callers also supply numeric quantities. */
+export function fillQuantity(value: unknown): BigNumber | null {
+  if (typeof value === "number") {
+    return value >= 0 && value <= Number.MAX_SAFE_INTEGER ? new BigNumber(value) : null;
+  }
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return /^\d+(?:\.\d+)?$/.test(text) ? new BigNumber(text) : null;
+}
 
-/** A quantity, or null when missing, unparseable or negative. Zero is a real zero. */
-const quantity = (value: unknown): number | null => {
-  const n = typeof value === "number" || typeof value === "string" ? figure(value) : null;
-  return n !== null && n >= 0 ? n : null;
-};
+export const formatQty = (value: unknown): string | null => fillQuantity(value)?.toFixed() ?? null;
 
-export const fillAmounts = (
-  order: FillLike | null | undefined
-): FillAmounts => {
-  const filled = quantity(order?.filledQuantity);
-  const ordered = quantity(order?.quantity);
-  if (filled === null || ordered === null) return { filled, ordered, remainder: null, complete: null };
-  /*
-   * `ordered` can legitimately be 0 or missing on some payload shapes, and a
-   * market order's "quantity" may be denominated differently from its fill.
-   * Treat anything that would imply a negative remainder as complete rather
-   * than inventing a shortfall out of a data quirk - overstating a cancellation
-   * is the same class of lie as overstating a fill.
-   */
-  const remainder = ordered > filled ? ordered - filled : 0;
-  return { filled, ordered, remainder, complete: remainder === 0 };
-};
+export function fillAmounts(order: FillLike | null | undefined) {
+  const traded = fillQuantity(order?.filledQuantity);
+  const total = fillQuantity(order?.quantity);
+  const filled = traded?.toFixed() ?? null;
+  const ordered = total?.toFixed() ?? null;
+  // Mismatched units or a missing total cannot establish how much remains.
+  if (!traded || !total || total.isZero() || traded.gt(total)) {
+    return { filled, ordered, remainder: null, complete: null };
+  }
+  const remainder = total.minus(traded);
+  return { filled, ordered, remainder: remainder.toFixed(), complete: remainder.isZero() };
+}
 
-/**
- * Trim a quantity for display without lying about it.
- *
- * `String(0.5)` is fine, but `String(1e-8)` is "1e-8" and small remainders are
- * exactly where this function gets used. Fixed notation, trailing zeros gone.
- */
-export const formatQty = (n: number): string => {
-  if (!Number.isFinite(n)) return "0";
-  if (n === 0) return "0";
-  if (Math.abs(n) < 0.00000001) return "<0.00000001";
-  return n.toFixed(8).replace(/\.?0+$/, "");
-};
-
-/**
- * The sentence describing what traded.
- *
- * Three cases, and the third is the one that was missing entirely:
- *
- *   complete            "Filled ... for 3 PDEX"
- *   still resting       "Filled 2.5 of 3 PDEX"
- *   remainder cancelled "Filled 2.5 of 3 PDEX; the remaining 0.5 PDEX was
- *                        cancelled"
- *
- * The third names no reason. A remainder closes for a cancel, an immediate
- * order's unfilled part, a self-trade or an expiry, and the notice knows none
- * of them; "below the minimum order size" was one engine's reason, stated for
- * every case.
- *
- * The tester asked for exactly this: the cancellation "happens completely
- * silently, bundled invisibly inside a notification that claims full
- * execution."
- */
-export const describeFill = ({
-  order,
-  baseTicker,
-  quoteTicker,
-  closed,
-}: {
+export function describeFill({ order, baseTicker, quoteTicker, closed }: {
   order: FillLike | null | undefined;
   baseTicker: string;
   quoteTicker: string;
-  /** True when the order is CLOSED, so any remainder is gone for good. */
   closed: boolean;
-}): string => {
+}): string {
   const { filled, ordered, remainder, complete } = fillAmounts(order);
-
   if (filled === null) return FILL_REPORT.amountUnknown(baseTicker);
-  // Complete, or the placed size is unknown: what traded is still true to say.
-  if (complete !== false || ordered === null || remainder === null)
-    return `Filled ${formatQty(filled)} ${baseTicker} by using ${quoteTicker}.`;
+  if (complete !== false || ordered === null || remainder === null) {
+    return FILL_REPORT.traded(filled, baseTicker, quoteTicker);
+  }
+  const head = FILL_REPORT.partial(filled, ordered, baseTicker, quoteTicker);
+  const tail = closed ? FILL_REPORT.cancelled : FILL_REPORT.waiting;
+  return head + " " + tail(remainder, baseTicker);
+}
 
-  const head = `Filled ${formatQty(filled)} of ${formatQty(ordered)} ${baseTicker} by using ${quoteTicker}.`;
-
-  // Only claim a cancellation when the order is actually finished. A resting
-  // partial fill may still fill the rest, and saying it was cancelled would be
-  // the same mistake in the opposite direction.
-  return closed
-    ? `${head} The remaining ${formatQty(remainder)} ${baseTicker} was cancelled.`
-    : `${head} The remaining ${formatQty(remainder)} ${baseTicker} is still open.`;
-};
-
-/**
- * The toast TITLE. A closed order that did not fully fill is not "Filled".
- *
- * The reported toast said "Order Filled" for an order that filled five sixths
- * of the way and then had its tail cancelled. The title is the part most people
- * read, so it carries the distinction too.
- */
-export const fillTitle = ({
-  order,
-  typeLabel,
-  sideLabel,
-  closed,
-}: {
+export function fillTitle({ order, tradeLabel }: {
   order: FillLike | null | undefined;
-  typeLabel: string;
-  sideLabel: string;
-  closed: boolean;
-}): string => {
+  tradeLabel: string;
+}): string {
   const { complete } = fillAmounts(order);
-  // Not known whether it all traded: neither "Filled" nor "Partially Filled".
-  if (complete === null) return FILL_REPORT.tradedTitle(typeLabel, sideLabel);
-  if (complete) return `${typeLabel} ${sideLabel} Order Filled 🎉`;
-  return closed
-    ? `${typeLabel} ${sideLabel} Order Partially Filled`
-    : `${typeLabel} ${sideLabel} Order Partially Filled`;
-};
+  const result = complete === null ? FILL_REPORT.update : complete ? TERMS.done : TERMS.partDone;
+  return TRADE_NOTICES.title(tradeLabel, result);
+}

@@ -28,8 +28,10 @@
  * quantity and no previous row, so `payload.filledQuantity > findOrder.filled`
  * could not be evaluated and nothing was said.
  *
- * Import-free so the rule is testable without a websocket or react-query.
+ * Uses the same decimal comparison as the displayed trade notice.
  */
+
+import { fillQuantity } from "../../../helpers/fillReport";
 
 export type NoticeKind = "filled" | "partial" | "cancelled" | "none";
 
@@ -47,11 +49,6 @@ export type OrderNotice =
   | { kind: "cancelled" }
   | { kind: "none"; reason: string };
 
-const qty = (value: unknown): number => {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n) && n > 0 ? n : 0;
-};
-
 /**
  * Decide the notice for one order update.
  *
@@ -66,20 +63,20 @@ export const orderUpdateNotice = (
   if (!payload) return { kind: "none", reason: "no payload" };
 
   const status = payload.status;
-  const filled = qty(payload.filledQuantity);
+  const filled = fillQuantity(payload.filledQuantity);
 
   if (status === "CANCELLED") return { kind: "cancelled" };
 
   if (status === "CLOSED") {
     // THE FIX: no `previous` required. An instantly-filled order has none.
-    if (filled > 0) return { kind: "filled" };
+    if (filled?.gt(0)) return { kind: "filled" };
     // Closed having filled nothing is not a fill. Saying "Filled" here would be
     // worse than silence.
     return { kind: "none", reason: "closed without filling anything" };
   }
 
   if (status === "OPEN") {
-    if (filled <= 0)
+    if (!filled || filled.isZero())
       return { kind: "none", reason: "resting order, nothing filled yet" };
 
     // A partial fill on entry: no previous row exists, so the old comparison
@@ -88,7 +85,7 @@ export const orderUpdateNotice = (
 
     // Only announce the increase, not every subsequent update carrying the same
     // total - otherwise a chatty stream repeats the same notice.
-    return qty(previous.filledQuantity) < filled
+    return filled.gt(fillQuantity(previous.filledQuantity) ?? 0)
       ? { kind: "partial" }
       : { kind: "none", reason: "no new fill since the last update" };
   }

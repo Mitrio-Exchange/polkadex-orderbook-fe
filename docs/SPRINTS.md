@@ -7,6 +7,58 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 8 kickoff, trade and transfer notices (#56)
+
+PR #113 merged at `23adf06` with both GitHub checks passing. Project
+Iteration 8 (March 5-18, 2027) started early with the independent P0
+vocabulary story A2. The release Sprint 05 wallet item #57 still needs
+deployed app links, real wallet runs and independent review.
+
+Order notices name the buy or sell request and report its observed outcome.
+The notification panel keeps the exact traded and remaining amounts, even
+for a one-unit change above JavaScript's safe integer range. Unreadable or
+inconsistent size data cannot establish that an order finished. An open
+remainder keeps waiting. A closed remainder is described as cancelled.
+Transfer notice builders use History's transfer status and distinguish
+pending from completed. The device setup toast and saved notice agree.
+
+- TDD-red: c22c388 | src/core/constants/notifications.test.ts | src/copy/tradeNotices.ts
+- TDD-red: c22c388 | src/core/constants/notifications.test.ts | src/core/constants/notifications.ts
+- TDD-red: c22c388 | src/core/helpers/fillReport.test.ts | src/core/helpers/fillReport.ts
+- TDD-red: d4951b4 | src/core/helpers/fillReport.test.ts | src/core/helpers/fillReport.ts
+- TDD-red: 10136d3 | src/core/helpers/fillReport.test.ts | src/copy/fillReport.ts
+- TDD-red: c22c388 | src/core/providers/user/subscription/orderUpdateNotice.test.ts | src/core/providers/user/subscription/orderUpdateNotice.ts
+- TDD-red: c56810e | src/core/hooks/useAddProxyAccount.test.tsx | src/core/hooks/useAddProxyAccount.ts
+- TDD-red: 10136d3 | src/core/utils/orderbookService/venue/funds.test.ts | src/core/utils/orderbookService/types.ts
+- TDD-red: 10136d3 | src/core/utils/orderbookService/venue/funds.test.ts | src/core/utils/orderbookService/venue/funds.ts
+- TDD-red: c22c388 | src/components/common/NotificationsPanel.test.tsx | src/core/constants/notifications.ts
+
+Red: 36 tests failed and 45 passed across the first four suites, including
+the rendered bell. Old transfer notices always reported success and large
+partial trades rounded to complete. The setup hook still emitted "Trading
+account created". Both inconsistent-total cases failed. Testing actual
+transfer mappers then exposed the missing decimal text in all three paths;
+the first remainder wording also failed the copy checks.
+Green: all 1,168 focused tests passed, including the order-write hook,
+device setup, account-stream comparisons, transfer mappers, copy checks
+and a newly generated notice beside a stored older one.
+
+All 23 deliberate regressions were caught and restored:
+
+| Tests | Changes caught |
+|---|---|
+| Fill amounts, titles and descriptions | Rounding the observed decimal or the displayed dust, inferring completion from inconsistent sizes, closing a waiting remainder, calling a partial full, or describing a cancelled remainder as waiting |
+| Stream comparisons | Comparing through JavaScript numbers, announcing equality as a new trade, or accepting a malformed amount |
+| Order and device notices | Swapping buy/sell labels, describing a request as a trade, converting an unknown result to placed, cancelling the original size after a partial, restoring the legacy setup toast, or implying funding is required after setup |
+| Transfer notices and mappers | Using the wrong direction, promoting a pending status to success, hiding a failure, preferring the approximate number, displaying an unsafe legacy number, or dropping exact text on any of the three input paths |
+
+Scope: the order subscription and device setup produce notices in the app.
+The two legacy transfer notice builders currently have no live caller.
+They are covered at the builder boundary. Existing stored notices keep
+their original wording. Other journey copy, inline-copy enforcement (#75)
+and independent review remain open. The repository UX learnings were used;
+the separately maintained file was unavailable.
+
 ## 2026-12-06 - Iteration 7 kickoff, retry an empty wallet (#57)
 
 PR #112 merged at `e3e4ad3` with both GitHub checks passing. Project
