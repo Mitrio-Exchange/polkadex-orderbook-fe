@@ -437,7 +437,9 @@ function PlaceOrder({
   const submitting = useRef(false);
   const [review, setReview] = useState<AdvancedReview | null>(null);
   const [, refreshClock] = useState(0);
-  const active = useRef<{ review: AdvancedReview; shortcut: boolean; invalid: boolean } | null>(null);
+  const { selectedAddresses: { mainAddress, tradeAddress } } = useProfile();
+  const identity = JSON.stringify([mainAddress, tradeAddress]);
+  const active = useRef<{ review: AdvancedReview; identity: string; shortcut: boolean; invalid: boolean } | null>(null);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -448,8 +450,8 @@ function PlaceOrder({
     const timer = window.setTimeout(() => refreshClock(n => n + 1), Math.max(0, review.createdAt + REVIEW_MAX_AGE_MS - Date.now()));
     return () => window.clearTimeout(timer);
   }, [review]);
-  const latest = useRef({ market, draft, book });
-  latest.current = { market, draft, book };
+  const latest = useRef({ market, draft, book, identity });
+  latest.current = { market, draft, book, identity };
   function currentOrder() {
     const { market, draft, book } = latest.current;
     return captureOrder(market, draft, draft.type === "MARKET" ? book?.readCurrent() ?? null : null, Date.now());
@@ -458,7 +460,7 @@ function PlaceOrder({
   function stillApproved(ticket: AdvancedReview, actualMarket: Market, candidate = currentOrder()) {
     const held = active.current;
     if (!mounted.current || held?.review !== ticket) return false;
-    if (!reviewMatches(ticket, candidate, Date.now()) || reviewMarketKey(actualMarket) !== ticket.marketKey ||
+    if (held.identity !== latest.current.identity || !reviewMatches(ticket, candidate, Date.now()) || reviewMarketKey(actualMarket) !== ticket.marketKey ||
         (held.shortcut && !skipAdvancedReview())) held.invalid = true;
     return !held.invalid;
   }
@@ -488,7 +490,7 @@ function PlaceOrder({
     const ticket = currentOrder();
     if (!ticket) { refreshClock(n => n + 1); return; }
     const shortcut = !forceReview && skipAdvancedReview();
-    active.current = { review: ticket, shortcut, invalid: false };
+    active.current = { review: ticket, identity, shortcut, invalid: false };
     if (shortcut) void send(ticket);
     else setReview(ticket);
   }
@@ -548,7 +550,7 @@ function PlaceOrder({
       )}
       {type === "LIMIT" && <OrderOptions value={draft} onChange={patch} />}
       <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
-      <OrderSizingControls market={market} draft={draft} book={book} connected={connected} onAmount={amount => patch({ amount })} />
+      <OrderSizingControls market={market} draft={draft} book={type === "MARKET" ? book?.readCurrent() ?? null : book} connected={connected} onAmount={amount => patch({ amount })} />
       </fieldset>
       {type === "MARKET" && canSubmitAmount(amount) && !current && <p role="status" className="text-xs text-muted">{ORDER_OPTIONS.noQuote}</p>}
       {!review && <OrderReadinessStatus readiness={readiness} />}
