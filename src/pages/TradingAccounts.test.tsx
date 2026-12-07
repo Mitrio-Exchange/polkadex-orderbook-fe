@@ -19,6 +19,8 @@ import FileSaver from "file-saver";
 
 const { state } = vi.hoisted(() => ({ state: {
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`,
+  removeHere: undefined as undefined | ((address: string) => Promise<void>),
+  restoreHere: undefined as undefined | ((input: { file: unknown; password: string }) => Promise<void>),
   local: [] as { address: string }[], read: vi.fn(), sign: vi.fn(), remove: vi.fn(), setup: vi.fn(),
   removal: null as RemovalAttempt | null, export: vi.fn(), requestExport: vi.fn(), success: vi.fn(), pair: { isLocked: false }, estimate: vi.fn(),
 } }));
@@ -27,6 +29,7 @@ vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: 
 vi.mock("sonner", () => ({ toast: { success: state.success, error: vi.fn() } }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: state.main, tradeAddress: state.proxy } }) }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConnectWalletProvider: () => ({
+  onRemoveTradingAccountFromDevice: state.removeHere, onImportFromFile: state.restoreHere,
   proxiesAccounts: [], localTradingAccounts: state.local, onRemoveTradingAccountFromChain: state.remove, onExportTradeAccount: state.export,
 }) }));
 vi.mock("@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", () => ({ useOrderbookService: () => ({ assets: [] }) }));
@@ -45,6 +48,8 @@ const open = () => {
 beforeEach(() => {
   vi.clearAllMocks();
   state.main = `0x${"11".repeat(32)}`;
+  state.removeHere = undefined;
+  state.restoreHere = undefined;
   state.local = [];
   state.removal = null;
   state.export.mockReset();
@@ -300,4 +305,49 @@ describe("linked keys page with its real query hook", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(R.backupMismatch);
     expect(state.export).not.toHaveBeenCalled();
   });
+});
+
+it("tells the trader which backup file and password restore a key", async () => {
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Restore from a backup file" }));
+  expect(screen.getByText("Choose the JSON backup from the browser that made this key. Use the password for that file.")).toBeVisible();
+  expect(screen.getByPlaceholderText("Leave blank if the file has no password")).toBeVisible();
+});
+
+it("keeps the local key when the browser removal tool is unavailable", async () => {
+  state.local = [{ address: state.proxy }];
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Remove from this browser" }));
+  const group = within(screen.getByRole("group", { name: "Remove from this browser" }));
+  await userEvent.type(group.getByRole("textbox"), "REMOVE");
+  await userEvent.click(group.getByRole("button", { name: "Remove from this browser" }));
+  expect(await screen.findByText("The key could not be removed here. Reload the page and try again.")).toBeVisible();
+  expect(state.success).not.toHaveBeenCalled();
+});
+
+it("keeps the backup form open when the restore tool is unavailable", async () => {
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Restore from a backup file" }));
+  await restoreBackup();
+  expect(await screen.findByText("The key could not be restored here. Reload the page and try again.")).toBeVisible();
+  expect(state.success).not.toHaveBeenCalled();
+});
+
+async function restoreBackup() {
+  const file = new File(["fixture"], "key.json", { type: "application/json" });
+  Object.defineProperty(file, "text", { value: async () => JSON.stringify({ address: "fixture", encoded: "fixture" }) });
+  await userEvent.upload(screen.getByLabelText("Backup file"), file);
+  await userEvent.click(screen.getByRole("button", { name: /^Restore (key|account)$/ }));
+}
+
+it("confirms the key was restored only after the backup tool finishes", async () => {
+  let finish!: () => void;
+  state.restoreHere = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Restore from a backup file" }));
+  await restoreBackup();
+  expect(state.restoreHere).toHaveBeenCalledOnce();
+  expect(state.success).not.toHaveBeenCalled();
+  await act(async () => finish());
+  expect(state.success).toHaveBeenCalledWith("Key restored in this browser");
 });

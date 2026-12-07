@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { DAY_FIGURES } from "@/copy/dayFigures";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 
+import { BRAND, CHAIN } from "@/config/brand";
 import { Markets } from "./Markets";
 
 /*
@@ -106,4 +107,9 @@ describe("the markets list's 24-hour columns (issue #52)", () => {
     open();
     expect(screen.queryByText(DAY_FIGURES.notYet)).toBeNull();
   });
+});
+
+it("names the exchange and network in the market list introduction", () => {
+  open();
+  expect(screen.getByText(`Browse pairs on ${BRAND.name}. You hold the keys to your wallet on ${CHAIN.name}.`)).toBeVisible();
 });

@@ -13,6 +13,7 @@ describe("settings", () => {
   it("offers no language control", () => {
     render(<MemoryRouter><SettingsPanel open onClose={() => undefined} /></MemoryRouter>);
     expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByText("Price rise and fall colors")).toBeVisible();
     // The panel itself rendered: its working controls are there.
     expect(screen.getAllByRole("button").length).toBeGreaterThan(1);
   });

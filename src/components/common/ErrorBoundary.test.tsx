@@ -72,7 +72,7 @@ describe("ErrorBoundary", () => {
       </ErrorBoundary>
     );
     expect(screen.getByText(/The Pro terminal could not load/)).toBeInTheDocument();
-    expect(screen.getByText(/rest of the app is still working/i)).toBeInTheDocument();
+    expect(screen.getByText(/rest of the app is still working/i)).toHaveTextContent("If this happens again, share the message below.");
     restore();
   });
 

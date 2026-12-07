@@ -72,6 +72,7 @@ it.each(["", "trader"])("shows a read-only route and fee preview with main walle
   enterAmount();
   for (let i = 0; i < 2; i++) {
     expect(screen.getByText("You receive")).toBeVisible();
+    expect(screen.getByText("Your wallet shows this fee.")).toBeVisible();
     expect(screen.queryByText(/you hold none|you do not hold any/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /connect|send ETH|bridge ETH|withdraw ETH/i })).toBeNull();
     expect(screen.queryByText(/connected .*wallet/i)).toBeNull();

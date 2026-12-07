@@ -215,3 +215,16 @@ describe("the market bar's 24-hour figures (issue #52)", () => {
     expect(screen.queryByText("24h Volume")).toBeNull();
   });
 });
+
+it("names the empty waiting list on the Advanced screen", async () => {
+  data.orders = [];
+  await renderPro();
+  expect(screen.getByText("No orders are waiting.")).toBeVisible();
+});
+
+it("explains the price and place lost when cancelling all orders", async () => {
+  await renderPro();
+  await userEvent.click(screen.getByRole("button", { name: /Cancel all on/ }));
+  expect(screen.getByText("Cancel waiting orders?")).toBeVisible();
+  expect(screen.getByText("They lose their place in line. The price may change before you place them again.")).toBeVisible();
+});

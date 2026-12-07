@@ -153,8 +153,8 @@ describe("each Activity tab says why it is empty", () => {
   it("names the empty list, tab by tab", async () => {
     lists = EMPTY;
     const said: Record<string, string> = {
-      "Open Orders": "No open orders",
-      "Order History": "No order history",
+      "Open Orders": "No orders are waiting.",
+      "Order History": "No past orders to show.",
       "Trade History": "No trades yet",
       Withdrawals: "No withdrawals",
     };
@@ -170,7 +170,7 @@ describe("each Activity tab says why it is empty", () => {
   it("says no recent deposits and that older ones are on chain, never no deposits", async () => {
     lists = EMPTY;
     await open("Deposits");
-    expect(screen.getByText("No recent deposits. Older deposits are on chain.")).toBeInTheDocument();
+    expect(screen.getByText("No funds added in this recent list. The network keeps older records.")).toBeInTheDocument();
     expect(text()).not.toMatch(/No deposits/);
   });
 });

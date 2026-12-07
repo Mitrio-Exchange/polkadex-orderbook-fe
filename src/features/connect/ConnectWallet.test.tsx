@@ -709,3 +709,12 @@ describe("getting a wallet", () => {
     expect(screen.queryByRole("link", { name: "Talisman" })).not.toBeInTheDocument();
   });
 });
+
+it("offers secret words for a trading key held in another browser", async () => {
+  provider.proxiesAccounts = ["key-elsewhere"];
+  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+  await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+  await userEvent.click(await screen.findByRole("button", { name: /My wallet/ }));
+  await userEvent.click(await screen.findByRole("button", { name: "Use secret words for a key from another browser" }));
+  expect(screen.getByLabelText(S.phrase)).toBeVisible();
+});

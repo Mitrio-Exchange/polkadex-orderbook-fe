@@ -1,0 +1,8 @@
+import { render, screen } from "@testing-library/react";
+import { Maintenance } from "./Maintenance";
+
+it("labels the app closure and keeps the operator's status visible", () => {
+  render(<Maintenance message="Back at noon." />);
+  expect(screen.getByRole("heading", { name: "This app is closed for maintenance" })).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("Back at noon.");
+});

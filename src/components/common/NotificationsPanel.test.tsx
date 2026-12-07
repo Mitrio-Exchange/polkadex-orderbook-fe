@@ -174,13 +174,15 @@ describe("the actions reach the store", () => {
   it("marks all read, and offers that only when something is unread", async () => {
     notifications = [entry({ active: false })];
     await open();
-    expect(screen.queryByRole("button", { name: "Mark all as read" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark all notices as read" })).toBeNull();
   });
 
   it("marks all read when something IS unread", async () => {
     notifications = [entry()];
     await open();
-    await userEvent.click(screen.getByRole("button", { name: "Mark all as read" }));
+    const button = screen.getByRole("button", { name: "Mark all notices as read" });
+    expect(button).toHaveAttribute("title", button.getAttribute("aria-label"));
+    await userEvent.click(button);
     expect(onReadAllNotifications).toHaveBeenCalled();
   });
 
