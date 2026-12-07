@@ -23,9 +23,6 @@
  * needs no ambient declaration, and giving it one only blinds the compiler.
  */
 
-// A genuinely untyped package - this one earns its declaration.
-declare module "friendly-username-generator";
-
 /**
  * The resolved runtime configuration, injected by vite.config.ts as a single
  * `define`. See buildDefines in src/config/envKeys.ts for why it is one

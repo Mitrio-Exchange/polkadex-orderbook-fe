@@ -38,7 +38,6 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
-      "@orderbook/core": ["src/core/index.ts"],
       "@orderbook/core/*": ["src/core/*"],
       "@orderbook/format": ["src/format/index.ts"],
       "@orderbook/format/*": ["src/format/*"],

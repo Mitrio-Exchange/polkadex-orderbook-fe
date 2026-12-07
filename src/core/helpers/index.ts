@@ -14,7 +14,6 @@ export * from "./getCurrentMarket";
 export * from "./getMarketUrl";
 export * from "./getAddressFromMnemonic";
 export * from "./validateAddress";
-export * from "./tryUnlockTradeAccount";
 export * from "./isFeatureDisabled";
 export * from "./sleep";
 export * from "./isIdentical";

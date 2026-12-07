@@ -94,8 +94,15 @@ validation reports key names without echoing possible credentials.
 
 The price chart shows its existing unavailable message; live orderbook data
 continues to use the venue. The faucet keeps its unavailable state. The static
-build skips the app-server announcement request and uses local system font
-fallbacks instead of fetching Google Fonts. It keeps the product title and
+build skips the app-server announcement request. Both builds serve IBM Plex
+Sans and Mono from bundled WOFF2 files. Font licenses ship in `fonts/`.
+The static HTML enforces a Content-Security-Policy before loading assets.
+`yarn verify:ipfs` checks its position and directives. The nginx example
+enforces the response header and also blocks framing. The nginx example lists origins. Operators must add their specific indexer,
+archive nodes and optional reporting host before enabling them. The portable
+IPFS policy permits HTTPS and secure WebSocket connections for configured
+services and for an archive node chosen during recovery.
+The build keeps the product title and
 description but omits a central canonical URL and central share-image URL.
 
 ## 4. Configure the venue separately

@@ -16,10 +16,8 @@ let apiInstance: ApiPromise | null = null;
 
 async function getApi(): Promise<ApiPromise> {
   if (apiInstance && apiInstance.isConnected) return apiInstance;
-  console.log("Connecting to Polkadex node...");
   const provider = new WsProvider(POLKADEX_WS_URL);
   apiInstance = await ApiPromise.create({ provider });
-  console.log("Connected to Polkadex ✅");
   return apiInstance;
 }
 
@@ -144,14 +142,6 @@ export async function transferSubstrateToEvm(
   // object form { Evm: chainId }.
   const destinationEnum = { Evm: _evmChain.chainId };
 
-  console.log("Substrate → EVM params:", {
-    assetId: WETH_ASSET_ID,
-    destination: destinationEnum,
-    recipient,
-    amount: amountBigInt.toString(),
-    relayerFee: relayerFeeBigInt.toString(),
-  });
-
   // ── Step 5: Build and sign tx ─────────────────────────────────────────────
   // pallet-hyper-fungible-token send extrinsic:
   //   asset_id      → the Polkadex asset ID for WETH (3)
@@ -191,12 +181,7 @@ export async function transferSubstrateToEvm(
 
         if (status.isInBlock) {
           const txHash = status.asInBlock.toHex();
-          console.log("Tx in block ✅ hash:", txHash);
           resolve(txHash);
-        }
-
-        if (status.isFinalized) {
-          console.log("Tx finalized ✅ hash:", status.asFinalized.toHex());
         }
       })
       .catch(reject);

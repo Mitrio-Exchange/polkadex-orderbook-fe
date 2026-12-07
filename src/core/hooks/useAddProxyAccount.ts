@@ -1,14 +1,10 @@
-import { UseQueryResult, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ExtensionAccount,
   useUserAccounts,
 } from "@aksumite/react-providers";
-import {
-  enabledFeatures,
-  getAddressFromMnemonic,
-} from "@orderbook/core/helpers";
+import { getAddressFromMnemonic } from "@orderbook/core/helpers";
 import { MutateHookProps } from "@orderbook/core/hooks/types";
-import { KeyringPair$Json } from "@polkadot/keyring/types";
 
 import { NOTIFICATIONS } from "../constants";
 import { useSettingsProvider } from "../providers/public/settings";
@@ -31,7 +27,6 @@ export type KeyringTypeProxy = {
   mnemonic: string;
   name: string;
   password?: string;
-  importType?: "Local" | "GDrive";
 };
 
 export type AddProxyAccountArgs = {
@@ -41,11 +36,6 @@ export type AddProxyAccountArgs = {
   resumeProxy?: string;
 } & KeyringTypeProxy;
 
-interface UseAddProxyAccount extends MutateHookProps {
-  onRefetchGoogleDriveAccounts: UseQueryResult["refetch"];
-  onAddAccountFromJson: (json: KeyringPair$Json) => void;
-}
-
 // A new trading key, made in this browser and added on chain by the funding wallet: the settlement
 // pallet's `register` the first time, then `add_proxy` (pallet README), in one signature where the
 // runtime has utility.batchAll and in two where it does not. Reviewed setup keeps the key locally
@@ -53,9 +43,7 @@ interface UseAddProxyAccount extends MutateHookProps {
 export function useAddProxyAccount({
   onSuccess,
   onError,
-  onRefetchGoogleDriveAccounts,
-  onAddAccountFromJson,
-}: UseAddProxyAccount) {
+}: MutateHookProps) {
   const queryClient = useQueryClient();
   const { wallet } = useUserAccounts();
   const { onPushNotification } = useSettingsProvider();
@@ -65,7 +53,7 @@ export function useAddProxyAccount({
     mutationFn: async (addProxyArgs: AddProxyAccountArgs) => {
       if (!wallet) throw new Error("This browser's key store is not ready yet");
 
-      const { selectedWallet, mnemonic, name, password, importType, deviceApproval, resumeProxy } = addProxyArgs;
+      const { selectedWallet, mnemonic, name, password, deviceApproval, resumeProxy } = addProxyArgs;
       if (!selectedWallet) throw new Error("Funding account not selected");
 
       // Every key is added with the limits the user reviewed. The path that called addProxy with
@@ -139,19 +127,12 @@ export function useAddProxyAccount({
           saved.clear();
         });
       }
-      if (importType === "GDrive" && enabledFeatures.googleDriveStore) {
-        const jsonAccount = pair.toJson(password);
-        await onAddAccountFromJson(jsonAccount);
-        await onRefetchGoogleDriveAccounts();
-      }
-
       // The new key trades for the account that added it.
       await onUserSelectTradingAddress({ tradeAddress: pair.address, isNew: true });
     },
     onSettled: () => refreshAccounts(queryClient),
     onError: (error: Error, args) => {
       if (!args.deviceApproval) onError?.(error);
-      console.log(error);
     },
     onSuccess: () => {
       onSuccess?.(T.done);

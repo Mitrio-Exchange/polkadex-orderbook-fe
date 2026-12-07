@@ -7,9 +7,6 @@ export const isFeatureDisabled = (v: Features) =>
   !defaultConfig.disabledFeatures?.includes(v);
 
 export const enabledFeatures = {
-  get googleDriveStore() {
-    return isFeatureDisabled("googleDriveStore");
-  },
   get payWithAnotherFee() {
     return isFeatureDisabled("payWithAnotherFee");
   },

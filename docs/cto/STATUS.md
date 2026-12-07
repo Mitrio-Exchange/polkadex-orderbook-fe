@@ -1,5 +1,8 @@
 # Orderbook front-end status (for the Group CTO)
 
+## 2026-12-07 - Iteration 13 started
+PR #118 merged. P0 #71 and #72 enforce hosted and static policies, serve local fonts and remove the Drive backup client. Local restore completes with the chain offline. Independent gateways and deployed wallets still need qualification under #74 and #57. #56 remains in progress. CEO decisions #99 and #103 have no stated deadline.
+
 ## 2026-12-06 - Iteration 12 started
 PR #117 merged. P0 #62 adds a practice market with its own funds for adding, buying, selling and sending. It supports refusals, partial trades, cancellation and lost replies without a real wallet. Adult usability sessions remain with #90. #56 continues separately. #57 still needs deployed links and real wallets. Decisions #99 and #103 remain with the CEO with no stated deadline.
 
@@ -28,11 +31,9 @@ PR #110 merged and #102 is Done. Iteration 5 carries #57 forward. A browser test
 PR #109 merged. Iteration 4 began early with #102. The Advanced form keeps its input corrections, hides internal diagnostics and describes uncertain and unfilled orders accurately. History explains that collecting coins yourself is optional and carries a fee.
 All three review findings have test-first evidence and await independent review. Wallet qualification and draft handoff remain open under #57 in Iteration 3. Decisions #99 and #103 remain with the CEO.
 
-## 2026-12-06 - Iteration 3 started
-PRs #107 and #108 merged. Iteration 2's layout items are Done. Iteration 3 began early with P0 #57 (release Sprint 05). Its first change checks whether a detected wallet is ready before offering or requesting a connection.
+2026-12-06, Iteration 3. PRs #107 and #108 merged. Iteration 2's layout items are Done. Iteration 3 began early with P0 #57 (release Sprint 05). Its first change checks whether a detected wallet is ready before offering or requesting a connection.
 The sprint item remains in progress. Mobile links need deployment qualification and the draft handoff needs real wallet-browser runs. Independent review is pending. Decisions #99 and #103 remain with the CEO. No new deadline falls within the next 14 days.
 
-## 2026-12-06 - Sprint TDD enforcement in review
-The standing sprint rule requires a regression test before each behavior change, a passing run and a caught mutation. The proposed CI change verifies red checkpoints in Git and checks the PR evidence. Sprint closeout requires evidence for every delivered behavior. Independent review is pending. Main is unprotected. The merge-control decision remains tracked in #103. No deadline was set for that decision.
+2026-12-06, sprint TDD enforcement. The standing sprint rule requires a regression test before each behavior change, a passing run and a caught mutation. The proposed CI change verifies red checkpoints in Git and checks the PR evidence. Sprint closeout requires evidence for every delivered behavior. Independent review is pending. Main is unprotected. The merge-control decision remains tracked in #103. No deadline was set for that decision.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.

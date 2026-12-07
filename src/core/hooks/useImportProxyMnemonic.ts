@@ -34,7 +34,6 @@ export const useImportProxyAccountMnemonic = (props: MutateHookProps) => {
         isNew: true,
       });
     },
-    onError: (e) => console.log("Error", e),
     onSuccess: () =>
       props?.onSuccess?.("Trading account imported successfully"),
   });

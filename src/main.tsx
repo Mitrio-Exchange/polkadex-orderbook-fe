@@ -8,7 +8,6 @@ import { findEmptyRequired } from "./config/envKeys";
 
 import { BRAND } from "./config/brand";
 import { initSentry } from "./lib/sentry";
-import "./i18n";
 import "./index.css";
 
 // A direct practice visit must not initialise wallets, subscriptions or the venue.

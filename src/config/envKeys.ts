@@ -69,8 +69,6 @@ export const CORE_ENV_KEYS: EnvKey[] = [
   { name: "BLOCKED_ASSETS", fallback: "" },
   { name: "DISABLED_FEATURES", fallback: "" },
   { name: "POLKADEX_FEATURE", fallback: "" },
-  { name: "GOOGLE_API_KEY", fallback: "" },
-  { name: "GOOGLE_CLIENT_ID", fallback: "" },
   { name: "GA_MEASUREMENT_ID", fallback: "" },
 ];
 
