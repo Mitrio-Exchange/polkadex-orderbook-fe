@@ -545,7 +545,7 @@ describe("Advanced order approval", () => {
     try {
       await userEvent.click(buy());
       expect(state.unlock).not.toHaveBeenCalled(); expect(state.place).not.toHaveBeenCalled();
-      for (const text of ["Buy PDEX", "12.3 PDEX", "0.8 USDT", "9.84 USDT", "0.0123 PDEX", O.tifs.gtc, O.postOnly])
+      for (const text of ["Limit", "Buy PDEX", "12.3 PDEX", "0.8 USDT", "9.84 USDT", "0.0123 PDEX", O.tifs.gtc, O.postOnly])
         expect(sheet().getByText(text, { exact: true })).toBeVisible();
       clock.mockReturnValue(now + 20_000);
       const button = confirm(); fireEvent.click(button); fireEvent.click(button);
@@ -582,7 +582,10 @@ describe("Advanced order approval", () => {
       expect(sheet().getByRole("alert")).toBeVisible();
       await userEvent.click(sheet().getByRole("button", { name: "Review again" }));
       expect(state.place).not.toHaveBeenCalled();
-      if (reason === "market") expect(sheet().getByText("11.07 USDT")).toBeVisible();
+      if (reason === "market") {
+        expect(sheet().getByText("Market", { exact: true })).toBeVisible();
+        expect(sheet().getByText("11.07 USDT")).toBeVisible();
+      }
       state.deferUnlock = false; await userEvent.click(confirm());
       expect(state.place).toHaveBeenCalledTimes(1);
     } finally { market.takerFeeBps = previous; clock.mockRestore(); }

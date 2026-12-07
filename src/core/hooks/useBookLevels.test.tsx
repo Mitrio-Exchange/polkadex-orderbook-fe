@@ -17,6 +17,8 @@ it("reads the latest successful book at approval time and refuses old or failed 
   const changed = { ...book, asks: [["3","1"]] };
   act(() => { client.setQueryData(key, changed); });
   expect(read()).toEqual(changed);
+  await act(async () => { await client.invalidateQueries({ queryKey: key, refetchType: "none" }); });
+  expect(read()).toBeNull();
   act(() => { client.setQueryData(key, book, { updatedAt: Date.now() - 60_001 }); });
   expect(read()).toBeNull();
   act(() => { client.setQueryData(key, book, { updatedAt: Date.now() + 60_000 }); });
