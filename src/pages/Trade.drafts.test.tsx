@@ -21,7 +21,7 @@ vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () 
   state: "empty", refresh: vi.fn(), query: { isFetching: false, data: { checkedAt: Date.now(), complete: true, rows: [] } },
 }) }));
 
-const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, deferUnlock: false,
+const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, deferUnlock: false, repeatResume: false,
   ask: "0.8", bookReady: true, balanceState: "ready", freeQuote: "120", simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => ({ mainAddress: state.main, tradeAddress: state.key, pair: () => undefined }) }));
 const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
@@ -61,7 +61,8 @@ vi.mock("@/lib/account/useSigningGate", async () => {
         if (state.deferUnlock) { pending.current = action; setUnlockFor(state.key); } else await action();
       }, blocked: null, unlockFor, pair: undefined,
       onDismiss: () => { pending.current = null; setUnlockFor(null); },
-      onUnlocked: async () => { const action = pending.current; pending.current = null; setUnlockFor(null); await action?.(); },
+      onUnlocked: async () => { const action = pending.current; pending.current = null; setUnlockFor(null);
+        if (action && state.repeatResume) await Promise.all([action(), action()]); else await action?.(); },
     };
   } };
 });
@@ -94,7 +95,7 @@ const startPrice = async () => {
   return within(screen.getByRole("dialog", { name: P.title }));
 };
 beforeEach(() => {
-  vi.resetAllMocks(); state.bookReady = true; state.ask = "0.8"; state.balanceState = "ready"; state.freeQuote = "120"; state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
+  vi.resetAllMocks(); state.repeatResume = false; state.bookReady = true; state.ask = "0.8"; state.balanceState = "ready"; state.freeQuote = "120"; state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
   state.simple.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all" });
 });
 
@@ -615,4 +616,13 @@ it("requires fresh review when a device key is first selected for an open approv
   const modal = within(screen.getByRole("dialog", { name: "Check your order" }));
   expect(modal.getByRole("button", { name: "Review again" })).toBeVisible();
   expect(state.place).not.toHaveBeenCalled();
+});
+
+it("consumes one approval once even if two unlock callbacks resume together", async () => {
+  state.deferUnlock = true; state.repeatResume = true;
+  open(); await toPro(); await enterPro();
+  await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Place order" }));
+  await userEvent.click(screen.getByRole("button", { name: "Unlock test key" }));
+  expect(state.place).toHaveBeenCalledTimes(1);
 });

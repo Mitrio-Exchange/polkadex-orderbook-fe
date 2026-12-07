@@ -35,3 +35,11 @@ it("requires a whole market estimate and carries only the venue's market fields"
   expect(captureOrder(market, d, null, 1000)).toBeNull();
   expect(reviewMatches(a, captureOrder(market, d, { ...book, asks: [["3", "10"]] }, 2000), 2000)).toBe(false);
 });
+
+it("invalidates a new fee rate even when both estimates round to the same coin unit", () => {
+  const small = { ...draft, amount: "0.5" };
+  const a = captureOrder(market, small, null, 1000)!;
+  const changed = captureOrder({ ...market, takerFeeBps: 21 }, small, null, 1001)!;
+  expect(changed.takerFee).toBe(a.takerFee);
+  expect(reviewMatches(a, changed, 1001)).toBe(false);
+});
