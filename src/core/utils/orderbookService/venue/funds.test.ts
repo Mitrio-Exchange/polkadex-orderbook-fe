@@ -65,3 +65,13 @@ describe("rows", () => {
     expect(toDeposit(deposit, VQ, 29n).status).toMatch(/^PENDING/);
   });
 });
+
+it("preserves the exact decimal for notices on deposits and both withdrawal sources", () => {
+  const units = "9007199254740993000001";
+  const leaf = { snapshot_id: 3, index: 1, asset: "local:7", amount: units, accepted: true, status: "accepted" as const, slow_lane_opens_at: 1300 };
+  const deposit = { asset: "local:7", ingressNonce: 30n, amount: BigInt(units) };
+  for (const tx of [toWithdrawal(leaf, VQ, record({})), toPendingWithdrawal(units, VQ), toDeposit(deposit, VQ, 30n)]) {
+    expect(tx.amountText).toBe("9007199254740993.000001");
+    expect(tx.amount).toBe(Number(tx.amountText));
+  }
+});

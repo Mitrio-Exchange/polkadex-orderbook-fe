@@ -29,7 +29,7 @@ describe("fill notices report what traded", () => {
   it("a closed order with a cancelled remainder says so", () => {
     const n = NOTIFICATIONS.filledOrder(order());
     expect(n.description).toContain("2.5 of 3 PDEX");
-    expect(n.description).toMatch(/remaining 0\.5 PDEX was cancelled/);
+    expect(n.description).toMatch(/last 0\.5 PDEX was cancelled/);
     expect(n.message).toBe("Sell at your price: Part done");
     expect(n.description).not.toMatch(/for 3 PDEX/);
   });
@@ -128,7 +128,7 @@ describe("notices use the journey's words and state only the observed result", (
   it("describes a cancelled request without calling its original size the amount cancelled", () => {
     const n = NOTIFICATIONS.cancelOrder(order({ side: "Bid", type: "LIMIT" }));
     expect(n.message).toBe("Buy at your price: Cancelled");
-    expect(n.description).toBe("2.5 of 3 PDEX traded in PDEX/USDT. The remaining 0.5 PDEX was cancelled.");
+    expect(n.description).toBe("2.5 of 3 PDEX traded in PDEX/USDT. The last 0.5 PDEX was cancelled.");
     expect(NOTIFICATIONS.cancelOrder(order({ filledQuantity: "0" })).description)
       .toBe("You asked to sell 3 PDEX for USDT.");
   });
@@ -161,4 +161,12 @@ describe("notices use the journey's words and state only the observed result", (
     expect(n.description).toBe("If you need coins to trade, choose Add funds.");
     expect(copyProblems(n.description!)).toEqual([]);
   });
+});
+
+it("uses the venue's exact transfer amount before its legacy numeric display field", () => {
+  const amountText = "9007199254740993.000001";
+  const common = { amount: Number(amountText), asset: { ticker: "VQ" }, status: "PENDING" };
+  expect(NOTIFICATIONS.transferToTradingAccount({ ...common, amountText } as never).message)
+    .toBe("Add funds: 9007199254740993.000001 VQ");
+  expect(NOTIFICATIONS.transferToTradingAccount(common as never).message).toBe("Add funds: VQ");
 });

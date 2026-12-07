@@ -131,7 +131,7 @@ describe("a fill with an amount nobody sent", () => {
   });
 
   it("titles it neither Filled nor Partially Filled", () => {
-    expect(fillTitle({ order: {}, tradeLabel: "Sell at your price", closed: true })).toBe("Sell at your price: trade update");
+    expect(fillTitle({ order: {}, tradeLabel: "Sell at your price" })).toBe("Sell at your price: trade update");
   });
 });
 
@@ -142,7 +142,6 @@ describe("fillTitle", () => {
       fillTitle({
         order: REPORTED,
         tradeLabel: "Sell at your price",
-        closed: true,
       })
     ).toBe("Sell at your price: Part done");
   });
@@ -152,7 +151,6 @@ describe("fillTitle", () => {
       fillTitle({
         order: { quantity: "3", filledQuantity: "3" },
         tradeLabel: "Sell at your price",
-        closed: true,
       })
     ).toBe("Sell at your price: Done");
   });
@@ -183,8 +181,8 @@ describe("exact amounts in the user's trade notice", () => {
       const order = { quantity: ordered, filledQuantity: filled };
       expect(fillAmounts(order)).toEqual({ filled, ordered, remainder: "0.000000000002", complete: false });
       expect(describeFill({ order, baseTicker: "BASE", quoteTicker: "USD", closed }))
-        .toBe(`${filled} of ${ordered} BASE traded in BASE/USD. The remaining 0.000000000002 BASE ${ending}.`);
-      expect(fillTitle({ order, tradeLabel: "Buy now", closed })).toBe("Buy now: Part done");
+        .toBe(`${filled} of ${ordered} BASE traded in BASE/USD. The last 0.000000000002 BASE ${ending}.`);
+      expect(fillTitle({ order, tradeLabel: "Buy now" })).toBe("Buy now: Part done");
     });
   it("preserves decimal units below the former display cutoff", () => {
     expect(formatQty(0.000000000001)).toBe("0.000000000001");
