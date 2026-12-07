@@ -112,3 +112,10 @@ it("counts fills within the same entry, including a second maker and an odd tree
   expect(window.matchesTrade({ ...trade, id: "21:19:21", makerOrder: "19", fill: 1 })).toBe(true);
   expect(window.matchesTrade({ ...trade, id: "21:19:21", makerOrder: "19", fill: 0 })).toBe(false);
 });
+
+it("refuses conflicting positions for the same trade id in a verified file", () => {
+  const fill = bytesOf(3);
+  const leaf = hexToU8a(vector.records[3].leaf_hash);
+  const root = blake2AsHex(concat(leaf, leaf));
+  expect(() => verifyOutcomes(concat(compact(2), fill, fill), { ...anchor, outcomesRoot: root })).toThrow(/duplicate trade/i);
+});
