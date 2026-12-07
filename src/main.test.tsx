@@ -1,0 +1,39 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
+
+const live = vi.hoisted(() => vi.fn());
+const reporting = vi.hoisted(() => vi.fn());
+vi.mock("./lib/sentry", () => ({ initSentry: reporting }));
+vi.mock("react-dom/client", async importOriginal => {
+  const actual = await importOriginal<typeof import("react-dom/client")>();
+  // Only intercept the root requested by the entry module.
+  return { ...actual, default: { ...actual.default, createRoot: (node: Element) =>
+    node.id === "root" ? { render: (ui: ReactElement) => render(ui) } : actual.createRoot(node) } };
+});
+vi.mock("./providers/Providers", () => {
+  live("providers");
+  return { Providers: ({ children }: { children: ReactNode }) => <>{children}</> };
+});
+vi.mock("./App", () => {
+  live("app");
+  return { App: () => <p>Live exchange</p> };
+});
+
+it("boots a demo deep link without even importing the live wallet and exchange modules", async () => {
+  history.replaceState(null, "", "/demo");
+  const root = document.createElement("div");
+  root.id = "root";
+  document.body.appendChild(root);
+  try {
+    await import("./main");
+    expect(live).not.toHaveBeenCalled();
+    expect(reporting).not.toHaveBeenCalled();
+    expect(await screen.findByRole("heading", { name: "Practice market" })).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "Leave demo" }));
+    expect(await screen.findByText("Live exchange")).toBeVisible();
+    expect(reporting).toHaveBeenCalledTimes(1);
+  } finally {
+    root.remove();
+    history.replaceState(null, "", "/");
+  }
+});

@@ -113,3 +113,8 @@ it("names the exchange and network in the market list introduction", () => {
   open();
   expect(screen.getByText(`Browse pairs on ${BRAND.name}. You hold the keys to your wallet on ${CHAIN.name}.`)).toBeVisible();
 });
+
+it("offers a practice market even when the live list is empty", () => {
+  open();
+  expect(screen.getByRole("link", { name: "Try demo" })).toHaveAttribute("href", "/demo");
+});

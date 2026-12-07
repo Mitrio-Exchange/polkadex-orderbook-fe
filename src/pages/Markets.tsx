@@ -1,6 +1,8 @@
 import { SHELL } from "@/copy/shell";
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { DEMO } from "@/copy/demo";
+import { DEMO_PATH } from "@/lib/routes/appPaths";
+import { Link, useNavigate } from "react-router-dom";
 import { useMarkets } from "@orderbook/core/hooks";
 import { RiSearchLine, RiStarFill, RiStarLine } from "@remixicon/react";
 
@@ -103,6 +105,7 @@ export function Markets() {
           </div>
         }
       />
+      <Link to={DEMO_PATH} className="mb-4 inline-block text-sm font-semibold text-accent-2 underline">{DEMO.enter}</Link>
       <Card className="overflow-hidden">
         <div className={`grid ${columns} gap-2 px-4 py-3 text-xs font-semibold text-muted border-b border-border`}>
           <span>Pair</span>

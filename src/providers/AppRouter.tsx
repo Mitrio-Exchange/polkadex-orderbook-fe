@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
-import { BrowserRouter, HashRouter } from "react-router-dom";
+import { BrowserRouter, HashRouter, Route, Routes } from "react-router-dom";
 import { isIpfsMode, isSharedGatewayPath } from "@/config/hosting";
+import { DEMO_PATH } from "@/lib/routes/appPaths";
+import { Demo } from "@/pages/Demo";
 import { HOSTING as T } from "@/copy/hosting";
 
 export function AppRouter({ children, mode = import.meta.env.MODE }: { children: ReactNode; mode?: string }) {
   const Router = isIpfsMode(mode) ? HashRouter : BrowserRouter;
-  return <Router>{children}</Router>;
+  return <Router><Routes>
+    <Route path={DEMO_PATH} element={<Demo />} />
+    <Route path="*" element={children} />
+  </Routes></Router>;
 }
 
 // Outside Providers, so blocked pages never open the key store or ask a wallet.

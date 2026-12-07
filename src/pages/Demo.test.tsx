@@ -1,0 +1,131 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { Demo } from "./Demo";
+
+const key = "orderbook.demo.v1";
+const open = () => render(<MemoryRouter><Demo /></MemoryRouter>);
+const click = (name: string) => userEvent.click(screen.getByRole("button", { name, exact: true }));
+async function review(action: string, amount: string) {
+  await click(action);
+  const input = screen.getByRole("textbox", { name: /Amount in/ });
+  await userEvent.clear(input);
+  await userEvent.type(input, amount);
+  await click("Review");
+}
+beforeEach(() => sessionStorage.clear());
+afterEach(() => vi.restoreAllMocks());
+
+it("reviews the source and destination and keeps an abandoned review from moving coins", async () => {
+  open();
+  await review("Add funds", "20");
+  expect(screen.getByText("Move 20 USDT from your demo wallet to the exchange.")).toBeVisible();
+  await click("Back");
+  expect(sessionStorage.getItem(key)).toBeNull();
+  await click("Review");
+  await click("Use demo wallet");
+  expect(screen.getByRole("status")).toHaveTextContent("20 USDT");
+  expect(within(screen.getByRole("row", { name: /^USDT/ })).getAllByRole("cell").map(cell => cell.textContent))
+    .toEqual(["20", "0", "80", "100"]);
+});
+it("shows an honest refusal and lets the trader correct it", async () => {
+  open();
+  await review("Buy", "1");
+  expect(screen.getByRole("alert")).toHaveTextContent(/add funds/i);
+  expect(screen.queryByRole("button", { name: "Place practice trade" })).not.toBeInTheDocument();
+  expect(sessionStorage.getItem(key)).toBeNull();
+});
+it("opens saved history after a lost reply and never enables a second submission", async () => {
+  sessionStorage.setItem(key, JSON.stringify([
+    { action: "add", coin: "USDT", amount: "20", outcome: "fill" },
+    { action: "buy", coin: "USDT", amount: "12", outcome: "lost" },
+  ]));
+  open();
+  expect(screen.getByRole("status")).toHaveTextContent(/reply/);
+  expect(screen.queryByRole("button", { name: "Review" })).not.toBeInTheDocument();
+  await click("Check demo history");
+  expect(screen.getByRole("status")).toHaveTextContent(/6 PDEX/);
+  expect(screen.getByRole("button", { name: "Review" })).toBeEnabled();
+});
+it("offers to start over when saved practice history cannot be read", async () => {
+  sessionStorage.setItem(key, "broken");
+  sessionStorage.setItem("unrelated.fixture", "keep");
+  open();
+  expect(screen.getByRole("alert")).toHaveTextContent(/saved demo/);
+  expect(screen.queryByRole("button", { name: "Review" })).not.toBeInTheDocument();
+  await click("Start a new demo");
+  expect(screen.getByRole("button", { name: "Review" })).toBeVisible();
+  expect(sessionStorage.getItem("unrelated.fixture")).toBe("keep");
+});
+it("keeps a practice result usable and warns if the browser cannot save it", async () => {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw Error("no space"); });
+  open();
+  await review("Add funds", "10");
+  await click("Use demo wallet");
+  expect(screen.getByText("This browser could not save the demo. Keep this page open.")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("10 USDT");
+});
+
+it("shows partial fills, releases cancelled funds, and uses wallet prompts only for transfers", async () => {
+  open();
+  await review("Add funds", "40");
+  await click("Use demo wallet");
+  await click("Buy");
+  await userEvent.click(screen.getByText("Practice settings"));
+  await userEvent.selectOptions(screen.getByLabelText("Practice result"), "part");
+  await review("Buy", "20");
+  await click("Place practice trade");
+  expect(screen.getByRole("status")).toHaveTextContent(/5 PDEX/);
+  expect(screen.getByRole("status")).toHaveTextContent(/rest/i);
+  await click("Sell");
+  await userEvent.selectOptions(screen.getByLabelText("Practice result"), "wait");
+  await review("Sell", "3");
+  await click("Place practice trade");
+  expect(within(screen.getByRole("row", { name: /^PDEX/ })).getAllByRole("cell").map(cell => cell.textContent))
+    .toEqual(["2", "3", "20", "25"]);
+  await click("Cancel waiting trade");
+  expect(screen.queryByRole("button", { name: "Use demo wallet" })).not.toBeInTheDocument();
+  await review("Send to wallet", "1");
+  await click("Use demo wallet");
+  expect(within(screen.getByRole("row", { name: /^PDEX/ })).getAllByRole("cell").map(cell => cell.textContent))
+    .toEqual(["4", "0", "21", "25"]);
+});
+
+it.each([
+  ["Add funds", "Your demo wallet said no. Check the amount and try again.", "Use demo wallet"],
+  ["Buy", "The practice trade was turned down. Check the amount and try again.", "Place practice trade"],
+])("can retry a simulated %s refusal without showing an old success", async (action, message, confirm) => {
+  const confirmPractice = () => userEvent.click(screen.getByRole("button", {
+    name: confirm === "Use demo wallet" ? /demo wallet$/ : confirm,
+  }));
+  open();
+  await review("Add funds", "30");
+  await userEvent.click(screen.getByRole("button", { name: /demo wallet$/ }));
+  await click(action);
+  await userEvent.click(screen.getByText("Practice settings"));
+  await userEvent.selectOptions(screen.getByLabelText("Practice result"), "refuse");
+  await review(action, "2");
+  const saved = sessionStorage.getItem(key);
+  await confirmPractice();
+  expect(screen.getByRole("alert")).toHaveTextContent(message);
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(sessionStorage.getItem(key)).toBe(saved);
+  await click("Review");
+  await confirmPractice();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(JSON.parse(sessionStorage.getItem(key)!)).toHaveLength(2);
+});
+
+it("requires a fresh amount when a transfer changes coin", async () => {
+  open();
+  await userEvent.type(screen.getByRole("textbox", { name: "Amount in USDT" }), "8");
+  await userEvent.selectOptions(screen.getByLabelText("Coin"), "PDEX");
+  const input = screen.getByRole("textbox", { name: "Amount in PDEX" });
+  expect(input).toHaveValue("");
+  await userEvent.type(input, "2");
+  await click("Review");
+  expect(screen.getByText("Move 2 PDEX from your demo wallet to the exchange.")).toBeVisible();
+  await click("Use demo wallet");
+  expect(within(screen.getByRole("row", { name: /^PDEX/ })).getAllByRole("cell").map(cell => cell.textContent))
+    .toEqual(["2", "0", "18", "20"]);
+});

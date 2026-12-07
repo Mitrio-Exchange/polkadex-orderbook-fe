@@ -7,6 +7,78 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-06 - Iteration 12, practise with separate funds (#62)
+
+PR #117 merged at `793b234` with both checks passing. Project Iteration 12
+(April 30 through May 13, 2027) started early with the ready P0 demo story.
+Markets links to `/demo`. Normal hosted and static hash routes choose the
+practice page before mounting the live exchange.
+
+The demo starts with 20 pretend PDEX and 100 pretend USDT in a demo wallet.
+A trader can add either coin to the exchange, buy with a budget, sell an
+amount, or send funds back. The fixed practice rate is 2 USDT per PDEX and
+the simulated fee is zero. Transfers ask for simulated wallet confirmation.
+Orders and cancellations use the practice venue alone. The funds table
+shows what can trade, what waiting orders hold, what is in the wallet and
+the total. Waiting orders release exactly the held amount when cancelled.
+
+Practice settings offer an explicit refusal, a partial trade, a waiting
+trade or a lost reply. The latter blocks new requests until the trader
+checks demo history. Reloading replays accepted commands locally to rebuild
+the demo. It cannot send any request to a live venue. A corrupt journal
+offers a fresh start and a failed save remains usable in memory.
+
+- TDD-red: 852ec59 | src/main.test.tsx | src/main.tsx
+- TDD-red: 852ec59 | src/providers/AppRouter.test.tsx | src/providers/AppRouter.tsx
+- TDD-red: 852ec59 | src/lib/routes/appPaths.test.ts | src/lib/routes/appPaths.ts
+- TDD-red: 852ec59 | src/pages/Markets.test.tsx | src/pages/Markets.tsx
+- TDD-red: 852ec59 | src/pages/Demo.test.tsx | src/pages/Demo.tsx
+- TDD-red: 852ec59 | src/pages/Demo.test.tsx | src/copy/demo.ts
+- TDD-red: 852ec59 | src/lib/demo/venue.test.ts | src/lib/demo/venue.ts
+- TDD-red: 852ec59 | e2e/wallet-draft/demo.spec.ts | src/pages/Demo.tsx
+- TDD-red: 8ed9392 | src/lib/demo/venue.test.ts | src/lib/demo/venue.ts
+- TDD-red: 8ed9392 | src/pages/Demo.test.tsx | src/pages/Demo.tsx
+- TDD-red: 8ed9392 | src/pages/Demo.test.tsx | src/copy/demo.ts
+- TDD-red: 891bdb7 | src/main.test.tsx | src/main.tsx
+- TDD-red: 891bdb7 | src/pages/Demo.test.tsx | src/pages/Demo.tsx
+- TDD-red: 6e5f209 | src/lib/demo/venue.test.ts | src/lib/demo/venue.ts
+
+Red runs:
+
+- On main, the startup spy saw both live modules load for a direct demo
+  visit. The hosted and hash routers rendered their live child and Markets
+  had no practice link. The new venue and screen suites reported missing
+  modules. The app-path test rejected the demo URL. Chrome navigated to
+  live Markets and timed out waiting for the practice heading.
+- The next six failures included unsupported venue requests being accepted
+  and wallet and trade refusals showing the same message. The copy check
+  rejected four draft strings. A browser assertion initially counted the
+  site's existing fonts as venue traffic. Its final test blocks those fonts
+  and checks outgoing data requests, scripts, navigation, sockets, wallet
+  requests and live local storage.
+- Changing the transfer coin retained the previous amount, and a direct
+  demo visit started live reporting. Both were reproduced before fixing.
+- Removing the one-lot minimum originally returned a different refusal and
+  passed an assertion that checked only the failure flag. The stronger test
+  failed with the wrong remedy, then passed after restoring the minimum.
+
+Green runs: 1,243 targeted tests in seven files, including the copy suite.
+Chrome exercised all four money tasks at phone width from Markets and
+recovered a lost reply after reload on a direct practice visit. All 35
+mutation probes were caught and restored.
+
+| Suites | Deliberate changes caught and restored |
+| --- | --- |
+| Venue amounts and refusals | Change the exchange rate or transfer direction, subtract the received coin, accept an unsupported decimal place or a budget too small for a lot, allow overspending or unsupported action/coin pairs, round a buy up, charge the unfilled quantity, or accept a refused trade. |
+| Waiting and lost trades | Make reserved funds spendable, cancel the wrong order, accept a duplicate cancellation, report a lost reply as complete, accept a repeat write before checking a lost reply, change balances during a status check, or skip an impossible journal entry. |
+| Review and funds screen | Settle before confirmation or on Back, prompt the simulated wallet for an order, omit held funds from the total, reuse an amount after switching coins, keep forcing a refusal after retry, show the previous success on failure, or allow a second submission during a lost reply. |
+| Practice storage | Ignore saved history, write the journal to the wrong store, hide a failed save or silently reset corrupt history. |
+| Entry points and wording | Mount live providers for a demo route, point Try demo back to Markets, remove the demo from known destinations, drop live reporting on exit or call a wallet refusal a trade failure. Chrome also caught the demo label disappearing after the first action. |
+
+The fixed demo price and outcomes are local fixtures. Adult usability
+sessions remain under #90. #56 and #57 retain their vocabulary and wallet
+qualification scope. Review and merge are pending for #62.
+
 ## 2026-12-06 - Iteration 11, local key backup and restore (#56)
 
 PR #116 merged at `f0efe9d` with both checks passing. The Project schedules
