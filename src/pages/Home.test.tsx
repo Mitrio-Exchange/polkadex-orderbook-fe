@@ -102,6 +102,8 @@ it("offers device setup for unavailable private reads and shows only confirmed e
   expect(section("Your coins").getByRole("link", { name: "This device" })).toHaveAttribute("href", "/wallet/accounts");
   expect(section("Your coins").getByText("9007199254740993.1")).toBeVisible();
   expect(section("In progress").queryByText("No waiting trades.")).toBeNull();
+  expect(section("In progress").queryByRole("link", { name: /UNIT\/VQ/ })).toBeNull();
+  expect(section("In progress").queryByText(TRANSFER_STATUS.ready)).toBeNull();
   connect(); txs.allWithdrawals = []; orders.openOrders = []; view.rerender(ui());
   for (const label of ["No waiting trades.", "No adds in progress.", "No sends in progress."]) expect(section("In progress").getByText(label)).toBeVisible();
   Object.assign(saved, { deposit: true, order: true }); view.rerender(ui());
