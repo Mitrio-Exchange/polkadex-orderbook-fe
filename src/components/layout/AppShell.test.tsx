@@ -17,3 +17,18 @@ it("gives the mobile bar the four primary desktop links and marks the current pa
   expect(bar.getByRole("link", { name: "Markets" })).toHaveAttribute("aria-current", "page");
   expect(bar.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
 });
+
+it.each([
+  ["/", ""], ["/wallet", "?topic=funds"], ["/wallet/deposit", "?topic=add"],
+  ["/wallet/withdraw", "?topic=send"], ["/wallet/transfer", "?topic=add"],
+  ["/wallet/transfer?direction=to-funding&private=fixture", "?topic=send"],
+  ["/wallet/bridge", "?topic=bridge"], ["/wallet/accounts", "?topic=permissions"],
+  ["/wallet/activity", "?topic=waits"], ["/trading/PDEXUSDT?draft=private", "?topic=limits"],
+  ["/swap", "?topic=limits"],
+])("opens contextual help separately from %s and leaves the draft in place", (path, query) => {
+  render(<MemoryRouter initialEntries={[path]}><AppShell /></MemoryRouter>);
+  const link = screen.getByRole("link", { name: "Help with this page" });
+  expect(link).toHaveAttribute("href", "/help" + query);
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link.getAttribute("rel")).toContain("noreferrer");
+});

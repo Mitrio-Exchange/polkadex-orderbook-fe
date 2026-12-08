@@ -30,3 +30,7 @@ it("recognises the Home page as a link destination", () => {
 });
 
 it("recognises the independent exit route",()=>{expect(isAppPath("/exit")).toBe(true);});
+
+it("recognises the static help destination", () => {
+  expect(isAppPath("/help")).toBe(true);
+});

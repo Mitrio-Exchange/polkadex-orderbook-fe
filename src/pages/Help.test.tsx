@@ -1,0 +1,77 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { AppRouter } from "@/providers/AppRouter";
+
+const titles = [
+  "Set up a wallet", "Choose what this device can do", "Add coins to trade",
+  "Coins held for trades", "Set a price limit", "Check a waiting trade",
+  "Send coins to your wallet", "Bring coins from another network", "Recover access or funds",
+];
+
+function openHelp(query = "") {
+  window.history.replaceState(null, "", "/help" + query);
+  render(<AppRouter mode="production"><p>Live exchange</p></AppRouter>);
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  history.replaceState(null, "", "/");
+});
+
+it("serves all nine journey topics without mounting the exchange", () => {
+  openHelp();
+  expect(screen.queryByText("Live exchange")).not.toBeInTheDocument();
+  for (const name of titles) expect(screen.getByRole("heading", { name })).toBeVisible();
+});
+
+it("opens the linked help topic and can show every topic again", () => {
+  openHelp("?topic=waits");
+  expect(screen.getByRole("heading", { name: "Check a waiting trade" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Set up a wallet" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Open History" })).toHaveAttribute("href", "/wallet/activity");
+  fireEvent.click(screen.getByRole("button", { name: "Show all topics" }));
+  expect(screen.getByRole("heading", { name: "Set up a wallet" })).toBeVisible();
+});
+
+it("searches across topic titles and answers even from a different topic", () => {
+  openHelp("?topic=setup");
+  const search = screen.getByRole("searchbox", { name: "Search help" });
+  fireEvent.change(search, { target: { value: "   BACKUP   file " } });
+  expect(screen.getByRole("heading", { name: "Recover access or funds" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Set up a wallet" })).toBeNull();
+  fireEvent.change(search, { target: { value: "unmatched phrase" } });
+  expect(screen.getByRole("status")).toHaveTextContent("No topics match");
+  fireEvent.click(screen.getByRole("button", { name: "Show all topics" }));
+  expect(search).toHaveValue("");
+  for (const name of titles) expect(screen.getByRole("heading", { name })).toBeVisible();
+});
+
+it("copies only the reviewed diagnostic fields after a second explicit action", async () => {
+  const copy = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: copy }, onLine: false });
+  localStorage.setItem("signedRequest", "private-fixture");
+  try {
+    openHelp("?topic=constructor&signature=private-fixture");
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "private search fixture" } });
+    expect(screen.queryByRole("button", { name: "Copy these details" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review support details" }));
+    const report = screen.getByLabelText("Details to share").textContent!;
+    expect(JSON.parse(report)).toEqual({ topic: "general", hosting: "web", browserOnline: false });
+    expect(copy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy these details" }));
+    expect(await screen.findByText("Details copied.")).toBeVisible();
+    expect(copy).toHaveBeenCalledTimes(1);
+    expect(copy).toHaveBeenCalledWith(report);
+  } finally { localStorage.removeItem("signedRequest"); }
+});
+
+it("leaves the same reviewed details available when copying is denied", async () => {
+  vi.stubGlobal("navigator", { ...navigator, onLine: true, clipboard: { writeText: vi.fn().mockRejectedValue(new Error("private failure")) } });
+  openHelp("?topic=funds");
+  fireEvent.click(screen.getByRole("button", { name: "Review support details" }));
+  fireEvent.click(screen.getByRole("button", { name: "Copy these details" }));
+  expect(await screen.findByText("Select the details and copy them yourself.")).toBeVisible();
+  expect(JSON.parse(screen.getByLabelText("Details to share").textContent!)).toEqual({ topic: "funds", hosting: "web", browserOnline: true });
+  expect(screen.queryByText("private failure")).toBeNull();
+});
