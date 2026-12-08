@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Node, not jsdom: under jsdom util-crypto computes SS58 checksums wrongly (two Uint8Array realms).
+import { keyFromPair } from "@/venue/signer";
 import { Keyring } from "@polkadot/keyring";
 import type { KeyringPair } from "@polkadot/keyring/types";
 import { hexToU8a, u8aToHex, u8aWrapBytes } from "@polkadot/util";
@@ -673,6 +674,28 @@ describe("a session kept for the tab", () => {
     }
   });
 
+  it.each(["place", "cancel", "cancelAll", "withdraw"] as const)("refuses %s before signing when a warm gateway switches venue", async operation => {
+    const venue = service();
+    const account = venue.account(trader);
+    const market = (await venue.markets()).markets[0];
+    await account.balances();
+    const sign = vi.spyOn(proxy, "sign");
+    const mainSign = vi.spyOn(main, "sign");
+    const original = routes["POST /auth/challenge"];
+    routes["POST /auth/challenge"] = () => [200, {challenge: '0x' + '07'.repeat(32), expires_at_ms: 9e12, chain_genesis_hash: G, venue_id: 9}];
+    try {
+      const actions = {
+        place: () => account.place({market, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002}),
+        cancel: () => account.cancel("13"),
+        cancelAll: () => account.cancelAll(),
+        withdraw: () => account.withdraw({asset: "local:7", amount: "1"}, keyFromPair(main)),
+      };
+      await expect(actions[operation]()).rejects.toMatchObject({kind: "config"});
+      expect(sign).not.toHaveBeenCalled();
+      expect(mainSign).not.toHaveBeenCalled();
+    } finally { routes["POST /auth/challenge"] = original; sign.mockRestore(); mainSign.mockRestore(); }
+  });
+
   it("asks for a withdrawal with the trading key locked, reading the nonce through the stored session", async () => {
     const tab = storage();
     vi.stubGlobal("sessionStorage", tab);
@@ -687,7 +710,7 @@ describe("a session kept for the tab", () => {
         .account({ ...trader, pair: () => sealed })
         .withdraw({ asset: "local:7", amount: "1" }, walletKey(main.address, signer as never));
       expect(sealed.isLocked).toBe(true);
-      expect(called("POST", "/auth/challenge")).toHaveLength(1);
+      expect(called("POST", "/auth/challenge")).toHaveLength(2);
       expect(called("POST", "/withdrawals")[0].body).toMatchObject({ amount: "1000000", nonce: 5 });
       expect(signer.signRaw).toHaveBeenCalledOnce();
     } finally {

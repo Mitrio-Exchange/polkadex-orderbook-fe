@@ -27,6 +27,27 @@ Mitrio build, the venue team's reference build (`venue/data-layer`, which replac
 (`venue/api-v0.6.14`). The plan of record is in `docs/` (start at `docs/README.md`);
 the Mitrio-era documents are in `docs/archive/mitrio/`.
 
+### Build for one network
+
+Existing deployments default to `NETWORK=testnet`. Use a dedicated `.env.mainnet`
+with `yarn build:mainnet` for the web host, or supply the same settings with
+`NETWORK=mainnet yarn build:ipfs` for static hosting. Use `yarn test:profiles` to
+exercise the release configuration against offline fixtures.
+
+Set the deployment's `VENUE_GENESIS_HASH`, `VENUE_ID`, `VENUE_PALLET`,
+`VENUE_RPC_URL`, `VENUE_GATEWAY_URL` and optional `VENUE_GATEWAY_WS_URL`.
+Set `INDEXER_URL` to the history service for that chain. Leaving it empty
+selects the recent gateway history. The mainnet profile pins the Polkadex
+genesis, PDEX, 12 decimals and SS58 prefix 88. The testnet profile accepts
+`CHAIN_NAME`, `CHAIN_SS58` and the venue's native token settings. Mainnet builds
+reject enabled faucet or development-account settings, a configured faucet,
+Sepolia RPCs, and local or insecure service endpoints. A web deployment can use
+same-origin proxy paths. IPFS needs absolute service URLs.
+
+On upgrade, reconnect the wallet once. Encrypted keys from the original
+private testnet remain accessible at its original venue. Mainnet starts with
+its own empty key store. Mainnet bridge transfers await a qualified route.
+
 ---
 
 ## Quick start

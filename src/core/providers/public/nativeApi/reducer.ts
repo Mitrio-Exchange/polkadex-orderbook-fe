@@ -41,6 +41,7 @@ export const nativeApiReducer = (
         connected: false,
         connecting: false,
         hasExtension: false,
+        api: undefined,
       };
     default:
   }

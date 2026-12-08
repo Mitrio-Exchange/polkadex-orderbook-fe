@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
-import { NOTIFICATION_PUSH, DEFAULTNOTIFICATIONNAME } from "./constants";
-import { getNotifications } from "./helpers";
+import { NOTIFICATION_PUSH } from "./constants";
+import { notificationKey, getNotifications } from "./helpers";
 import { initialState, settingReducer } from "./reducer";
 import {
   NOTIFICATION_CAP,
@@ -126,7 +126,7 @@ describe("the real reducer", () => {
       mid-write could leave the app unable to render at all.
     */
     for (const raw of ["{not json", '"a string"', "[null, 42, \"x\"]"]) {
-      localStorage.setItem(DEFAULTNOTIFICATIONNAME, raw);
+      localStorage.setItem(notificationKey(""), raw);
       expect(() => getNotifications()).not.toThrow();
       expect(() => push(initialState, "after corruption")).not.toThrow();
     }

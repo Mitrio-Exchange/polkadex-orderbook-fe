@@ -98,7 +98,8 @@ const api = {
       pool: vi.fn((_asset: unknown) => answer(text(5000))),
     },
   },
-  consts: { venueSettlement: { maxRevokeSpan: text(16) } },
+  genesisHash: {toHex: () => "0x" + "11".repeat(32)},
+  consts: { venueSettlement: { venueId: text(3), maxRevokeSpan: text(16) } },
   rpc: { chain: { getFinalizedHead: vi.fn(() => answer("0xf1")) } },
   at: vi.fn((_hash: string) => answer(finalised)),
   tx: {
@@ -130,7 +131,8 @@ const UNIT: Asset = { id: "native", ticker: "Unit", name: "Unit", decimal: 12 };
 const VQ: Asset = { id: "local:7", ticker: "VQ", name: "Venue Quote", decimal: 6 };
 // Each test reaches its own node, since connections are kept per endpoint for the whole app.
 let node = 0;
-const reader = (pallet = "VenueSettlement") => chainReader(`ws://node-${(node += 1)}`, pallet);
+const identity = {genesisHash: "0x" + "11".repeat(32), venueId: 3};
+const reader = (pallet = "VenueSettlement") => chainReader(`ws://node-${(node += 1)}`, {...identity, pallet});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -314,7 +316,7 @@ describe("the existential deposit", () => {
 describe("the connection", () => {
   it("is one per endpoint for every read and call, whoever asks", async () => {
     const url = `ws://node-${(node += 1)}`;
-    const { reader: r, calls } = chainReader(url, "VenueSettlement");
+    const { reader: r, calls } = chainReader(url, {...identity, pallet: "VenueSettlement"});
     await Promise.all([r.assetMeta(7n), r.ownerOf(BOB), calls.register()]);
     expect(chainConnection(url)).toBe(api);
     expect(made).toHaveBeenCalledTimes(1);
@@ -375,4 +377,11 @@ describe("the forced exit's record (venue ruling 82, sprint 10)", () => {
       message: expect.stringContaining("VENUE_PALLET"),
     });
   });
+});
+
+it.each([{...identity, venueId: 4}, {...identity, genesisHash: "0x" + "22".repeat(32)}])("refuses to prepare a call or read balances on a mismatched RPC", async expected => {
+  const connected = chainReader("ws://fixture-node", {...expected, pallet: "VenueSettlement"});
+  await expect(connected.calls.register()).rejects.toMatchObject({kind: "config"});
+  await expect(connected.reader.assetMeta(7n)).rejects.toMatchObject({kind: "config"});
+  await expect(connected.reader.exitRecord()).rejects.toMatchObject({kind: "config"});
 });

@@ -2,6 +2,7 @@
 // "<genesis>|<account>|<kind>" (cache.ts listKey). Opening never throws at a caller: a browser
 // without IndexedDB, or one that refuses or never answers (private mode, blocked, quota), resolves to
 // a reason, and cache.ts keeps the lists in memory and says so.
+import { scopedKey } from "@/config/activeNetwork";
 import { resilientStorage, type HistoryStorage, type ResilientStorage } from "./cache";
 
 export const HISTORY_DB = "orderbook-history";
@@ -67,7 +68,7 @@ export const openIndexedDbStorage = (factory: IDBFactory | null, timeoutMs = OPE
     const timer = setTimeout(() => settle({ ok: false, reason: "failed" }), timeoutMs);
     let request: IDBOpenDBRequest;
     try {
-      request = factory.open(HISTORY_DB, HISTORY_DB_VERSION);
+      request = factory.open(scopedKey(HISTORY_DB), HISTORY_DB_VERSION);
     } catch {
       settle({ ok: false, reason: "failed" });
       return;

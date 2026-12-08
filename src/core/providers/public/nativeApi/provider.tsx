@@ -2,6 +2,8 @@ import { useEffect, useReducer } from "react";
 import { ApiPromise } from "@polkadot/api";
 import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
 
+import { venueConfig } from "@/config/venue";
+import { assertChainIdentity } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { Provider } from "./context";
 import { nativeApiReducer, initialState } from "./reducer";
 import * as T from "./types";
@@ -26,14 +28,20 @@ export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
       return;
     }
 
-    const onReady = () => dispatch(A.nativeApiConnectData(api));
     const onError = (error: unknown) => {
       console.error("[api provider]", error);
       dispatch(A.nativeApiConnectError());
     };
+    const onReady = () => {
+      try {
+        if (!venueConfig.ok) throw new Error("Invalid venue configuration");
+        assertChainIdentity(api, venueConfig.config);
+        dispatch(A.nativeApiConnectData(api));
+      } catch (error) { onError(error); }
+    };
     // `ready` comes once; after a reconnect only `connected` does. The connection may also be
     // ready before this provider mounts, when the service read first.
-    const onConnected = () => void api.isReady.then(onReady);
+    const onConnected = () => void api.isReady.then(onReady, onError);
     const onDisconnected = () =>
       // Not an error: WsProvider reconnects by itself and `connected` follows. Logged only, so a
       // blip does not tear down a session that is about to recover.

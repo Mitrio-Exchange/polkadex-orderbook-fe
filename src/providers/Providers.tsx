@@ -4,11 +4,12 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
+import { NetworkAccounts } from "./NetworkAccounts";
+import { activeNetwork, scopedKey } from "@/config/activeNetwork";
 import { useLocation } from "react-router-dom";
 import { Toaster, toast } from "sonner";
 import {
   TransactionManagerProvider,
-  UserAccountsProvider,
   ExtensionsProvider,
   ExtensionAccountsProvider,
 } from "@aksumite/react-providers";
@@ -156,8 +157,8 @@ export const Providers = ({ children }: { children: ReactNode }) => {
       <QueryClientProvider client={queryClient}>
         <SettingProvider defaultToast={defaultToast}>
           <ExtensionsProvider>
-            <ExtensionAccountsProvider network="polkadex" ss58={88} dappName="polkadex">
-              <UserAccountsProvider>
+            <ExtensionAccountsProvider network={scopedKey("polkadex")} ss58={activeNetwork.ss58} dappName="polkadex">
+              <NetworkAccounts>
                 <ProfileProvider>
                   <NativeApiProvider>
                     <OrderbookServiceProvider>
@@ -187,7 +188,7 @@ export const Providers = ({ children }: { children: ReactNode }) => {
                     </OrderbookServiceProvider>
                   </NativeApiProvider>
                 </ProfileProvider>
-              </UserAccountsProvider>
+              </NetworkAccounts>
             </ExtensionAccountsProvider>
           </ExtensionsProvider>
         </SettingProvider>

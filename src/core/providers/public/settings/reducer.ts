@@ -29,6 +29,7 @@ const currency = ((isBrowser && localStorage.getItem(C.DEFAULTCURRENCYNAME)) ??
 const notifications = getNotifications();
 
 export const initialState: T.SettingState = {
+  notificationAccount: "",
   marketCarousel: "Popular",
   theme,
   currency,
@@ -46,7 +47,12 @@ export const settingReducer = (
   state: T.SettingState,
   action: SettingActions
 ) => {
+  const account = state.notificationAccount;
   switch (action.type) {
+    case C.NOTIFICATION_ACCOUNT_CHANGED:
+      return action.payload === account ? state : {
+        ...state, notificationAccount: action.payload, notifications: getNotifications(action.payload),
+      };
     case C.SETTINGS_CHANGE_THEME: {
       isBrowser &&
         window.localStorage.setItem(C.DEFAULTTHEMENAME, action.payload);
@@ -100,12 +106,15 @@ export const settingReducer = (
       setRemoteAnnouncements(action.payload);
       return {
         ...state,
-        notifications: getNotifications(),
+        notifications: getNotifications(account),
       };
     }
 
     case C.NOTIFICATION_PUSH: {
-      const prevObj = getNotifications();
+      // The callback can finish after a wallet switch. Keep its result with the
+      // account that began the operation and preserve the current wallet's view.
+      const owner = action.account ?? account;
+      const prevObj = getNotifications(owner);
       const data: T.Notification = {
         // Unique even for two pushes in one millisecond - see notificationStore.ts.
         id: newNotificationId(),
@@ -121,7 +130,8 @@ export const settingReducer = (
       // Keeps the newest 16. This was `shift()` on a newest-first list, which
       // evicted the second-newest - see notificationStore.ts.
       const next = withPushed(prevObj ?? [], data);
-      setNotifications(next);
+      setNotifications(next, owner);
+      if (owner !== account) return state;
 
       return {
         ...state,
@@ -130,8 +140,8 @@ export const settingReducer = (
     }
 
     case C.NOTIFICATION_DELETE_ALL: {
-      removeAllNotifications();
-      const notifications = getNotifications();
+      removeAllNotifications(account);
+      const notifications = getNotifications(account);
       return {
         ...state,
         notifications,
@@ -154,7 +164,7 @@ export const settingReducer = (
       // removeNotificationById, not a filter + setNotifications: a static
       // announcement also has to be recorded as dismissed, or it is re-injected
       // on the next read and the delete appears to do nothing.
-      const newObj = removeNotificationById(action.payload);
+      const newObj = removeNotificationById(action.payload, account);
 
       return {
         ...state,
@@ -163,7 +173,7 @@ export const settingReducer = (
     }
 
     case C.NOTIFICATION_MARK_AS_READ: {
-      const prevObj: T.Notification[] = getNotifications();
+      const prevObj: T.Notification[] = getNotifications(account);
 
       const newObj = prevObj?.map((item) => {
         if (item.id === action.payload)
@@ -174,7 +184,7 @@ export const settingReducer = (
 
         return item;
       });
-      setNotifications(newObj);
+      setNotifications(newObj, account);
 
       return {
         ...state,
@@ -183,11 +193,11 @@ export const settingReducer = (
     }
 
     case C.ALL_NOTIFICATION_MARK_AS_READ: {
-      const notifications = state.notifications.map((e) => ({
+      const notifications = getNotifications(account).map((e) => ({
         ...e,
         active: false,
       }));
-      setNotifications(notifications);
+      setNotifications(notifications, account);
       return { ...state, notifications };
     }
 

@@ -38,6 +38,12 @@ describe("requests (api.md §3)", () => {
     expect(sent(fetch)).toEqual({ url: `${BASE}/v1/markets/native_local:7/book?depth=5`, method: "GET", headers: {}, body: undefined });
   });
 
+  it("does not forward a signed body to a redirected endpoint", async () => {
+    const {rest, fetch} = client(answer(202, WRITE));
+    await rest.cancelOrder({ order_id: 42, body: {main: ALICE, proxy: ALICE, nonce: 2, signature: "0x"} });
+    expect(fetch.mock.calls[0][1]?.redirect).toBe("error");
+  });
+
   it("leaves out a parameter that was not given", async () => {
     const { fetch, rest } = client(answer(200, { seq: 26, market: "native_local:7", trades: [] }));
     await rest.trades("native_local:7");

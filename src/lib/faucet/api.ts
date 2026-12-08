@@ -1,3 +1,4 @@
+import { activeNetwork } from "@/config/activeNetwork";
 import { FAUCET_PATH } from "@/config/datafeedProxy";
 
 /**
@@ -28,6 +29,7 @@ import { FAUCET_PATH } from "@/config/datafeedProxy";
  * never requests it.
  */
 export const faucetEnabled = (): boolean =>
+  activeNetwork.network === "testnet" &&
   (import.meta.env.VITE_ENABLE_FAUCET ?? "") === "true" &&
   (import.meta.env.VITE_FAUCET_URL ?? "").trim() !== "";
 

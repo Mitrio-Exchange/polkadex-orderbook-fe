@@ -20,6 +20,7 @@ const wallet = vi.hoisted(() => ({
   error: vi.fn(),
   success: vi.fn(),
 }));
+import { activeNetwork } from "@/config/activeNetwork";
 vi.mock("@/config/wagmi", () => ({ get bridgeExecutionEnabled() { return wallet.live; } }));
 vi.mock("@/components/bridge/Web3ModalProvider", () => ({ BridgeWalletProvider: ({ children }: PropsWithChildren) => children }));
 vi.mock("@/components/bridge/BridgeProvider", () => ({
@@ -58,6 +59,7 @@ const send = () => fireEvent.click(screen.getByRole("button", { name: /^(Bridge|
 beforeEach(() => {
   vi.resetAllMocks();
   wallet.live = true;
+  activeNetwork.network = "testnet";
   wallet.chainId = sepolia.id;
   wallet.main = "trader";
   wallet.evm = "0x1234567890123456789012345678901234567890";
@@ -194,4 +196,12 @@ it("asks to switch networks before sending but accepts the same address for rece
   page.rerender(<Bridge />);
   expect(screen.queryByRole("button", { name: `Switch to ${away}` })).toBeNull();
   expect(screen.getByRole("button", { name: "Send ETH" })).toBeEnabled();
+});
+
+it("keeps the testnet bridge off mainnet even with a connected wallet", () => {
+  activeNetwork.network = "mainnet";
+  render(<Bridge />);
+  expect(screen.getByRole("status")).toHaveTextContent(/mainnet/i);
+  expect(screen.queryByText(/sepolia/i)).toBeNull();
+  expect(screen.queryByRole("button", { name: /send|withdraw|bridge ETH/i })).toBeNull();
 });

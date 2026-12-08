@@ -61,9 +61,10 @@ export const SettingProvider: T.SettingComponent = ({
     dispatch(A.setMarketCarousel(value));
 
   // Notifications Actions
+  const onNotificationAccountChanged = useCallback((account: string) => dispatch(A.notificationAccountChanged(account)), []);
   const onPushNotification = useCallback(
-    (payload: T.NotificationPayload) => dispatch(A.notificationPush(payload)),
-    []
+    (payload: T.NotificationPayload) => dispatch(A.notificationPush(payload, state.notificationAccount)),
+    [state.notificationAccount]
   );
 
   const onRemoveNotification = useCallback(
@@ -131,6 +132,7 @@ export const SettingProvider: T.SettingComponent = ({
         onChangeTheme,
         onChangeLanguage,
         onChangeCurrency,
+        onNotificationAccountChanged,
         onPushNotification,
         onClearNotifications,
         onRemoveNotification,

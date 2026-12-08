@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 import { buildDefines, buildRuntimeConfig, findMissingRequired, findUnknownKeys } from "./src/config/envKeys";
+import { selectNetworkProfile } from "./src/config/networkProfile";
 import { ipfsBuildProblems, isIpfsMode } from "./src/config/hosting";
 import { devProxies } from "./src/config/datafeedProxy";
 import { brandHtml } from "./scripts/viteBrandHtml";
@@ -74,7 +75,7 @@ const CORE = path.resolve(__dirname, "src/core");
 const FORMAT = path.resolve(__dirname, "src/format");
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "");
+  const env = selectNetworkProfile(loadEnv(mode, process.cwd(), ""), mode);
   const ipfs = isIpfsMode(mode);
   if (ipfs) {
     const problems = ipfsBuildProblems(buildRuntimeConfig(env));

@@ -1,3 +1,4 @@
+import { scopedKey } from "@/config/activeNetwork";
 import { describe, it, expect, beforeEach } from "vitest";
 
 import { encodeAddress } from "@polkadot/util-crypto";
@@ -29,7 +30,7 @@ describe("getLastUsedAccount", () => {
       clear it from.
     */
     for (const raw of ["{not json", "null", '"a string"', "42", "[]"]) {
-      localStorage.setItem(ACTIVE_ACCOUNT_KEY, raw);
+      localStorage.setItem(scopedKey(ACTIVE_ACCOUNT_KEY), raw);
       expect(() => getLastUsedAccount()).not.toThrow();
       expect(getLastUsedAccount()).toBeNull();
     }
@@ -37,7 +38,7 @@ describe("getLastUsedAccount", () => {
 
   it("drops invalid addresses but keeps the valid one", () => {
     localStorage.setItem(
-      ACTIVE_ACCOUNT_KEY,
+      scopedKey(ACTIVE_ACCOUNT_KEY),
       JSON.stringify({ mainAddress: ADDR, tradeAddress: 42 })
     );
     expect(getLastUsedAccount()).toEqual({ mainAddress: ADDR, tradeAddress: "" });

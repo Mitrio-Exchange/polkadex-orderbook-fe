@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { after, test } from "node:test";
+import { loadConfigFromFile } from "vite";
+
+// Load the actual Vite entry point with no operator .env file or real services.
+const root = process.cwd();
+const fixture = mkdtempSync(join(tmpdir(), "orderbook-profile-"));
+const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
+process.chdir(fixture);
+after(() => { process.chdir(root); rmSync(fixture, { recursive: true }); });
+const genesis = "0x3920bcb4960a1eef5580cd5367ff3f430eef052774f78468852f7b9cb39f8a3c";
+const testGenesis = "0xf6e25502c425ac7995b8910fbc038813faa8d68277567cde98c61cc94ce02bf7";
+const valid = {
+  NETWORK: "mainnet", VENUE_GENESIS_HASH: genesis, VENUE_ID: "7", VENUE_PALLET: "Settlement",
+  VENUE_GATEWAY_URL: "https://gateway.example.org", VENUE_RPC_URL: "wss://rpc.example.org",
+  INDEXER_URL: "https://history.example.org/graphql",
+};
+async function build(overrides = {}, mode = "production") {
+  const prior = process.env;
+  process.env = { PATH: prior.PATH, HOME: prior.HOME, ...valid, ...overrides };
+  try {
+    const loaded = await loadConfigFromFile({command: "build", mode}, configFile, fixture, "silent");
+    return JSON.parse(loaded.config.define.__MM_RUNTIME_CONFIG__);
+  } finally { process.env = prior; }
+}
+test("mainnet selection supplies one coherent browser configuration", async () => {
+  const config = await build();
+  for (const [key, value] of Object.entries({...valid, VENUE_NATIVE_SYMBOL: "PDEX", VENUE_NATIVE_DECIMALS: "12"}))
+    assert.equal(config[key], value, key);
+});
+test("legacy testnet builds keep their native units", async () => {
+  const config = await build({NETWORK: "", VENUE_GENESIS_HASH: testGenesis});
+  assert.equal(config.NETWORK, "testnet");
+  assert.equal(config.VENUE_NATIVE_SYMBOL, "Unit");
+});
+for (const [key, value] of Object.entries({
+  NETWORK: "typo", VENUE_GENESIS_HASH: testGenesis, VENUE_NATIVE_SYMBOL: "Unit",
+  VENUE_NATIVE_DECIMALS: "10", VENUE_GATEWAY_URL: "https://127.0.0.7",
+  VENUE_GATEWAY_WS_URL: "wss://[::1]", VENUE_RPC_URL: "wss://localhost.",
+  VENUE_GATEWAY_UPSTREAM: "http://127.1", INDEXER_URL: "//localhost/graphql",
+  SERVER_BASE_URL: "https://dev.localhost", ENABLE_FAUCET: "true", FAUCET_URL: "/faucet",
+  ENABLE_DEV_ACCOUNTS: "true", VITE_VENUE_ID: "-1", VENUE_PALLET: "not a pallet",
+})) {
+  test("mainnet rejects " + key, async () =>
+    assert.rejects(build({[key]: value}), new RegExp(key.replace(/^VITE_/, ""))));
+}
+test("mainnet mode refuses an explicit testnet selection", async () =>
+  assert.rejects(build({NETWORK: "testnet", VENUE_GENESIS_HASH: testGenesis}, "mainnet"), /NETWORK/));
+test("IPFS cannot bypass mainnet validation", async () =>
+  assert.rejects(build({VENUE_GENESIS_HASH: testGenesis}, "ipfs"), /VENUE_GENESIS_HASH/));
+test("testnet must never use mainnet genesis", async () =>
+  assert.rejects(build({NETWORK: "testnet"}), /VENUE_GENESIS_HASH/));

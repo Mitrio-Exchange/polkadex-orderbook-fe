@@ -21,6 +21,8 @@
  * migration cannot accidentally rewrite the product name.
  */
 
+import { activeNetwork } from "./activeNetwork";
+
 /** Internal codename. Stable across rebrands; safe in logs and analytics. */
 export const CODENAME = "MM" as const;
 
@@ -109,7 +111,7 @@ export const CHAIN = {
    *
    * DISPLAY ONLY. Never sent anywhere.
    */
-  name: "Polkadex",
+  name: activeNetwork.chainName,
 
   /**
    * Native token symbol AS SHOWN TO THE USER.
@@ -119,7 +121,7 @@ export const CHAIN = {
    * on 2026-10-29). Read it through `displaySymbol()` from
    * `@/lib/chain/displaySymbol`, which is the one place the two meet.
    */
-  nativeSymbol: "PDEX",
+  nativeSymbol: activeNetwork.bridgeSymbol,
 
   /**
    * Native token id AS SENT TO THE CHAIN AND THE ENGINE.

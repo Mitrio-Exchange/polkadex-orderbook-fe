@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
 
+const savedAccountKey = [ACTIVE_ACCOUNT_KEY, process.env.VENUE_GENESIS_HASH, process.env.VENUE_ID].join(":");
+
 test("checks a local backup file while the network is still connecting", async ({ page }) => {
   // Remember a public test address and leave the chain connection pending.
   await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({
     mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", tradeAddress: "",
-  })), ACTIVE_ACCOUNT_KEY);
+  })), savedAccountKey);
   await page.routeWebSocket(/^wss?:/, () => {});
   await page.goto("/wallet/accounts");
   const main = page.getByRole("main");

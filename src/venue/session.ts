@@ -10,15 +10,11 @@ import type { SessionGrant } from "./wire";
 
 export type Session = SessionGrant;
 
-// api.md §4: sign only a challenge issued for this chain and this venue, and check who it was for.
-export const openSession = async (
-  rest: Pick<VenueRest, "challenge" | "session">,
-  binding: Binding,
-  proxy: VenueKey,
-  signal?: AbortSignal
-): Promise<Session> => {
+// The gateway names its chain and venue in its unsigned challenge. Check again before
+// each write, even if a cached session still serves reads after a deployment switches.
+export async function checkedChallenge(rest: Pick<VenueRest, "challenge">, binding: Binding, address: string, signal?: AbortSignal) {
   signal?.throwIfAborted();
-  const issued = await rest.challenge(ss58(proxy.address), signal);
+  const issued = await rest.challenge(ss58(address), signal);
   signal?.throwIfAborted();
   if (issued.chain_genesis_hash !== u8aToHex(binding.genesisHash) || issued.venue_id !== binding.venueId) {
     throw new VenueError({
@@ -29,6 +25,17 @@ export const openSession = async (
         "not the VENUE_GENESIS_HASH and VENUE_ID this app was built with, so its challenge is not signed",
     });
   }
+  return issued;
+}
+
+// api.md §4: sign only a challenge issued for this chain and this venue, and check who it was for.
+export const openSession = async (
+  rest: Pick<VenueRest, "challenge" | "session">,
+  binding: Binding,
+  proxy: VenueKey,
+  signal?: AbortSignal
+): Promise<Session> => {
+  const issued = await checkedChallenge(rest, binding, proxy.address, signal);
   const signed = await signSession(binding, proxy, issued.challenge);
   signal?.throwIfAborted();
   const granted = await rest.session(signed, signal);

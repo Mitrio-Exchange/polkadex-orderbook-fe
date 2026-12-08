@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run && tsc --noEmit",
     "test:watch": "vitest",
+    "build:mainnet": "vite build --mode mainnet",
+    "test:profiles": "node --test scripts/networkProfile.test.mjs",
     "build:vps": "vite build",
     "build:ipfs": "node scripts/build-ipfs.mjs",
     "verify:ipfs": "node scripts/verify-ipfs.mjs",

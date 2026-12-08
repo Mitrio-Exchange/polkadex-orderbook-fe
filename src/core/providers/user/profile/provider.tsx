@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import {
   useUserAccounts,
@@ -27,7 +27,10 @@ export const ProfileProvider: T.ProfileComponent = ({ children }) => {
   >(null);
   const [avatar, setAvatar] = useState<string | null>(null);
   const { localAddresses } = useUserAccounts();
-  const { onHandleError } = useSettingsProvider();
+  const { onHandleError, onNotificationAccountChanged } = useSettingsProvider();
+  useLayoutEffect(() => {
+    onNotificationAccountChanged(activeAccount.mainAddress);
+  }, [activeAccount.mainAddress, onNotificationAccountChanged]);
   const { extensionAccounts } = useExtensionAccounts();
 
   // sync all tradeAddresses state with extension

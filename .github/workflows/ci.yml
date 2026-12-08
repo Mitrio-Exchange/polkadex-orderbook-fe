@@ -57,6 +57,8 @@ jobs:
       - run: node node_modules/typescript/bin/tsc --noEmit
       # The app reads its VENUE_* settings at load; the tests use the testnet values in .env.example.
       - run: set -a && . ./.env.example && set +a && yarn test
+      - name: Check testnet and mainnet build profiles
+        run: yarn test:profiles
       - run: yarn test:ipfs
       - run: yarn test:scripts
       # Package real static assets with unreachable fixture endpoints. No wallet
