@@ -91,35 +91,58 @@ class SwitchTest(unittest.TestCase):
         release.check_pins(["pin-a","pin-b"], A, command)
         self.assertTrue(any("--type=recursive" in args.args[0] for args in command.call_args_list))
 
-class Route53Test(unittest.TestCase):
-    def test_compare_and_swap_preserves_record_ttl_and_waits_for_acknowledgement(self):
-        import json
-        calls = []
-        old = {"Name":"_dnslink.site.example.", "Type":"TXT", "TTL":120, "ResourceRecords":[{"Value":'"dnslink=/ipfs/' + A + '"'}]}
-        def aws(args):
-            calls.append(args)
-            if "list-resource-record-sets" in args:
-                return json.dumps({"ResourceRecordSets":[old]})
-            if "change-resource-record-sets" in args:
-                return json.dumps({"ChangeInfo":{"Id":"/change/fixture"}})
-            return ""
-        dns = release.Route53("zone","site.example",aws)
-        self.assertEqual(dns.read(), A)
-        dns.replace(A,B)
-        change = next(c for c in calls if "change-resource-record-sets" in c)
-        edits = json.loads(change[change.index("--change-batch")+1])["Changes"]
-        self.assertEqual([e["Action"] for e in edits], ["DELETE","CREATE"])
-        self.assertEqual(edits[0]["ResourceRecordSet"],old)
-        self.assertEqual(edits[1]["ResourceRecordSet"]["TTL"],120)
-        self.assertIn(B, edits[1]["ResourceRecordSet"]["ResourceRecords"][0]["Value"])
-        self.assertIn("wait",calls[-1])
+class CloudflareTest(unittest.TestCase):
+    def setUp(self):
+        self.record = {"id":"f" * 32, "type":"TXT", "name":"_dnslink.site.example",
+                       "ttl":120, "content":'"dnslink=/ipfs/' + A + '"'}
+        self.request = Mock(side_effect=self.api)
+        self.dns = release.CloudflareDNS("site.example", self.request)
 
-    def test_refuses_unrelated_or_multiple_txt_values(self):
-        import json
-        rr = {"Name":"_dnslink.site.example.", "Type":"TXT", "TTL":60,
-              "ResourceRecords":[{"Value":'"dnslink=/ipfs/'+A+'"'},{"Value":'"other"'}]}
-        dns = release.Route53("zone","site.example",lambda args:json.dumps({"ResourceRecordSets":[rr]}))
-        with self.assertRaises(ValueError): dns.read()
+    def api(self, method, suffix, data=None):
+        if method == "GET":
+            return [self.record] if self.record else []
+        if method == "PATCH":
+            self.assertEqual(suffix, "/" + self.record["id"])
+            self.assertEqual(set(data), {"content"})
+            self.record.update(data)
+        if method == "POST":
+            self.record = {**data, "id":"a" * 32}
+        return self.record
+
+    def test_reads_quoted_txt_then_patches_only_content_and_confirms(self):
+        self.assertEqual(self.dns.read(), A)
+        self.dns.replace(A,B)
+        self.assertEqual(self.dns.read(), B)
+        self.assertEqual(self.record["ttl"], 120)
+        self.request.assert_any_call("PATCH", "/" + self.record["id"], {"content":"dnslink=/ipfs/"+B})
+
+    def test_bootstrap_creates_a_txt_record_at_the_dnslink_name(self):
+        self.record = None
+        self.dns.replace(None,A)
+        self.assertEqual(self.record["name"], "_dnslink.site.example")
+        self.assertEqual(self.record["type"], "TXT")
+        self.assertEqual(self.dns.read(), A)
+
+    def test_refuses_stale_or_ambiguous_records_before_editing(self):
+        with self.assertRaises(ValueError): self.dns.replace(B,A)
+        for records in [[self.record,self.record], [{**self.record,"content":"other"}]]:
+            self.request.side_effect = lambda *args: records
+            with self.assertRaises(ValueError): self.dns.read()
+        self.assertTrue(all(c.args[0] == "GET" for c in self.request.call_args_list))
+
+    def test_rejected_or_unconfirmed_writes_fail(self):
+        self.request.side_effect = lambda method,*args: [self.record] if method == "GET" else {}
+        with self.assertRaises(ValueError):
+            self.dns.replace(A,B)
+
+    def test_checks_all_authoritative_answers_and_detects_stale_dns(self):
+        expected = '"dnslink=/ipfs/' + A + '"'
+        read = Mock(side_effect=[expected,expected])
+        release.confirm_dns("site.example", ["ns-a.example","ns-b.example"], A, read, attempts=1)
+        self.assertEqual(read.call_count, 2)
+        with self.assertRaises(ValueError):
+            release.confirm_dns("site.example", ["ns-a.example","ns-b.example"], A,
+                                Mock(side_effect=[expected,'"dnslink=/ipfs/' + B + '"']), attempts=1)
 
 
 if __name__ == "__main__":
