@@ -181,7 +181,9 @@ export default defineConfig(({ mode }) => {
     build: {
       target: "es2020",
       sourcemap: false,
-      commonjsOptions: { transformMixedEsModules: true },
+      // Auto-detecting conditional CommonJS requires depends on module load order.
+      // Two isolated builds used different wrappers in the lazy bridge chunk.
+      commonjsOptions: { transformMixedEsModules: true, ...(ipfs ? { strictRequires: true } : {}) },
       // local-wallets 1.0.0 constructs its unused Drive singleton at import.
       // These three constructors only assign fields. The SDK opens Drive in
       // separate methods. Allow Rollup to discard the unreferenced instance.

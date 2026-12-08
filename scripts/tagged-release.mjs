@@ -47,6 +47,17 @@ function publicProfile(rehearsal) {
     if (!profileKeys.has(name) || typeof value !== "string") throw Error("Unsupported public profile setting: "+name);
   }
   if (!["testnet","mainnet"].includes(profile.NETWORK)) throw Error("Select a NETWORK in the release profile");
+  for (const key of ["VENUE_GATEWAY_URL","VENUE_RPC_URL","VENUE_GATEWAY_WS_URL","INDEXER_URL","SENTRY_DSN"]) {
+    if (!profile[key]) continue;
+    let endpoint;
+    try { endpoint = new URL(profile[key]); } catch { throw Error("Invalid URL in "+key); }
+    const scheme = ["VENUE_RPC_URL","VENUE_GATEWAY_WS_URL"].includes(key) ? "wss:" : "https:";
+    if (endpoint.protocol !== scheme || endpoint.search || endpoint.hash || endpoint.password ||
+        (key !== "SENTRY_DSN" && endpoint.username)) throw Error("Expected a public, credential-free endpoint in "+key);
+    if (key === "SENTRY_DSN" && (!/^[a-zA-Z0-9]+$/.test(endpoint.username) || !/\/\d+$/.test(endpoint.pathname))) {
+      throw Error("SENTRY_DSN must be a public browser DSN");
+    }
+  }
   if (!rehearsal) {
     if (!/^0x[0-9a-f]{64}$/i.test(profile.VENUE_GENESIS_HASH) || /^0x0+$/i.test(profile.VENUE_GENESIS_HASH)) throw Error("Invalid or placeholder genesis");
     for (const key of ["VENUE_GATEWAY_URL","VENUE_RPC_URL","VENUE_GATEWAY_WS_URL","INDEXER_URL"]) {
