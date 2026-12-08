@@ -383,4 +383,5 @@ it.each([{...identity, venueId: 4}, {...identity, genesisHash: "0x" + "22".repea
   const connected = chainReader("ws://fixture-node", "VenueSettlement", expected);
   await expect(connected.calls.register()).rejects.toMatchObject({kind: "config"});
   await expect(connected.reader.assetMeta(7n)).rejects.toMatchObject({kind: "config"});
+  await expect(connected.reader.exitRecord()).rejects.toMatchObject({kind: "config"});
 });
