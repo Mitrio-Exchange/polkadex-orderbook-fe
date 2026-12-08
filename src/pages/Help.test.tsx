@@ -5,7 +5,7 @@ import { AppRouter } from "@/providers/AppRouter";
 const titles = [
   "Set up a wallet", "Choose what this device can do", "Add coins to trade",
   "Coins held for trades", "Set a price limit", "Check a waiting trade",
-  "Send coins to your wallet", "Bring coins from another network", "Recover access or funds",
+  "Send coins to your wallet", "Move coins from a second network", "Get your keys or coins back",
 ];
 
 function openHelp(query = "") {
@@ -37,7 +37,7 @@ it("searches across topic titles and answers even from a different topic", () =>
   openHelp("?topic=setup");
   const search = screen.getByRole("searchbox", { name: "Search help" });
   fireEvent.change(search, { target: { value: "   BACKUP   file " } });
-  expect(screen.getByRole("heading", { name: "Recover access or funds" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Get your keys or coins back" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Set up a wallet" })).toBeNull();
   fireEvent.change(search, { target: { value: "unmatched phrase" } });
   expect(screen.getByRole("status")).toHaveTextContent("No topics match");
@@ -71,7 +71,19 @@ it("leaves the same reviewed details available when copying is denied", async ()
   openHelp("?topic=funds");
   fireEvent.click(screen.getByRole("button", { name: "Review support details" }));
   fireEvent.click(screen.getByRole("button", { name: "Copy these details" }));
-  expect(await screen.findByText("Select the details and copy them yourself.")).toBeVisible();
+  expect(await screen.findByText("You can still copy this text by hand.")).toBeVisible();
   expect(JSON.parse(screen.getByLabelText("Details to share").textContent!)).toEqual({ topic: "funds", hosting: "web", browserOnline: true });
   expect(screen.queryByText("private failure")).toBeNull();
+});
+
+it.each([
+  ["permissions", "Choose what this device can do"],
+  ["recovery", "Get your keys or coins back"],
+  ["withdraw", "Send coins to your wallet"],
+  ["deposit", "Add coins to trade"],
+  ["held funds", "Coins held for trades"],
+])("finds the plain-language answer to %s", (query, title) => {
+  openHelp();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: query } });
+  expect(screen.getByRole("heading", { name: title })).toBeVisible();
 });
