@@ -7,6 +7,90 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-07 - Iteration 20, journey help and chart coverage (#84, #66, #83)
+
+Started early after PR #125 merged at `ebda569`. Project Iteration 20 follows the
+existing 14-day cadence, August 20 through September 2, 2027. All three Sprint
+20 milestone issues are assigned. The dates are board slots, not release dates.
+
+P0 #84 gives nine plain-language answers for setup, permissions, adding, held
+coins, price limits, waiting trades, sending, bridging and recovery. The shared
+shell opens the relevant answer in a separate tab, preserving drafts. Help
+loads outside the live providers, searches titles and answers, recognises
+common support terms and can reset to every topic. The recovery answer links
+to local key restore and the independent exit as separate actions. Support
+details are built locally from the linked topic, hosting mode and browser's
+connection flag. The user sees the exact text before copying. Clipboard denial
+leaves that text available for manual copying.
+
+P1 #66 adds the first observed candle time in UTC and a price-free mark per
+internal gap. The selected interval determines spacing. A later poll containing
+the missing bars removes the gap. A very long gap costs one mark. Timestamps
+outside the JavaScript date range are discarded before display. No elapsed-time
+metric is inferred from the spacing or from the length of a session.
+
+### Test-first evidence
+
+- TDD-red: 71a173c | src/lib/routes/appPaths.test.ts | src/lib/routes/appPaths.ts
+- TDD-red: 71a173c | src/pages/Help.test.tsx | src/providers/AppRouter.tsx
+- TDD-red: 71a173c | e2e/ipfs/independent.spec.ts | src/providers/AppRouter.tsx
+- TDD-red: 71a173c | src/components/layout/AppShell.test.tsx | src/components/layout/AppShell.tsx
+- TDD-red: 71a173c | src/components/layout/AppShell.test.tsx | src/components/common/HelpLink.tsx
+- TDD-red: 71a173c | src/pages/ExitRecovery.test.tsx | src/pages/ExitRecovery.tsx
+- TDD-red: 71a173c | src/copy/help.test.ts | src/copy/help.ts
+- TDD-red: 71a173c | src/pages/Help.test.tsx | src/pages/Help.tsx
+- TDD-red: 540e1e5 | src/pages/Help.test.tsx | src/pages/Help.tsx
+- TDD-red: 540e1e5 | src/pages/Help.test.tsx | src/copy/help.ts
+- TDD-red: 3317f92 | src/pages/Help.test.tsx | src/pages/Help.tsx
+- TDD-red: 3317f92 | src/pages/Help.test.tsx | src/copy/help.ts
+- TDD-red: 7298df7 | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+- TDD-red: 7298df7 | src/components/trading/PriceChart.test.tsx | src/copy/tradeView.ts
+- TDD-red: 7298df7 | src/lib/chart/udf.test.ts | src/lib/chart/udf.ts
+
+Red runs before implementation:
+
+- Help, routing and context tests: 18 failed, 15 passed, plus an unresolved
+  shared copy deck. The live exchange mounted for /help. Topic headings, search,
+  support controls and contextual links were absent. Chrome could not find the
+  waiting-trade answer on a nested static release with remote calls blocked.
+- Follow-up vocabulary and copy tests: 7 failed, 3 passed, including missing
+  results for permissions, recovery, deposit and withdraw. The two-path restore
+  test then failed on the missing link to restore the local trading key.
+- Candle and parser tests: 3 failed, 50 passed. No first-time label existed,
+  two adjacent rendered rows concealed a large gap, and an unusable timestamp
+  survived parsing.
+
+Mutation probes, each restored:
+
+- Wrong help route, removed registered path, removed shell link, reversed the
+  transfer direction, same-tab navigation, removed the exit help link: caught
+  by the Help, appPaths, AppShell and ExitRecovery cases respectively.
+- Removed backup-file wording, disabled text matching, kept the previous search
+  on reset, dropped the withdraw alias, removed the restore link: caught by
+  the copy-deck recovery, cross-topic search, reset, vocabulary and separate
+  recovery path checks.
+- Copied the raw topic parameter, wrote to the clipboard during preview, and
+  reported success after a denied copy: each failed its reviewed-details or
+  denied-copy test. The browser test also checks hash links and static hosting.
+- Suppressed gap markers (two failures), used one hour at every resolution,
+  labelled the last candle as the first, replaced the gap explanation and
+  accepted an out-of-range timestamp: all caught by PriceChart or parseUdf.
+
+Green after restoring all 19 probes: Node 22, TypeScript clean, 4,865 Vitest
+checks in 263 files, 66 script checks and 12 IPFS artifact tests. All guards,
+the production build and static package verification passed. Chrome passed
+25 layout, 11 wallet/draft and 10 IPFS cases, including the external-service
+block on nested help. Vite retains the existing chunk-size warning.
+
+Self-review: a bridge arrival and tradable funds are separate steps. The
+browser connection flag describes the browser alone. A missing candle gives
+no reason for the gap. #66 still needs verified longer-range coverage from
+B4 or X8. #83 remains blocked on the one-balance Funds view (#60) and an
+approved USD price source with timestamps (X8). No price or endpoint was
+assumed. Independent review and beginner qualification under #90 remain open.
+The maintained UX learnings file was unavailable for comparison. The in-repo
+copy was used; obtain the maintained copy from Ajeesh before release.
+
 ## 2026-12-07 - Iteration 19, independent exit recovery (#73)
 
 PR #124 merged at `940d9ab` with both checks passing. The August 6 to 19,

@@ -131,3 +131,23 @@ test("opens direct recovery on a nested static host with the trading gateway off
   expect(outside).toEqual([]);
   await expect(page.getByRole("button",{name:"Connect wallet"})).toHaveCount(0);
 });
+
+test("searches help on a nested static host with every external service blocked", async ({ page, baseURL }) => {
+  const outside: string[] = [];
+  const origin = new URL(baseURL!).origin;
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) return route.continue();
+    outside.push(url.hostname);
+    return route.abort();
+  });
+  await page.routeWebSocket(/.*/, socket => { outside.push("websocket"); return socket.close(); });
+  await page.goto("./#/help?topic=waits");
+  await expect(page.getByRole("heading", { name: "Check a waiting trade" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open History" })).toHaveAttribute("href", "#/wallet/activity");
+  await page.getByRole("searchbox").fill("backup file");
+  await expect(page.getByRole("heading", { name: "Get your keys or coins back" })).toBeVisible();
+  await page.getByRole("button", { name: "Review support details" }).click();
+  await expect(page.getByLabel("Details to share")).toContainText('"hosting": "ipfs"');
+  expect(outside).toEqual([]);
+});

@@ -270,7 +270,7 @@ export const parseUdf = (reply: unknown): UdfResult => {
     const time = typeof t[i] === "number" ? (t[i] as number) : Number(t[i]);
     const open = price(o[i]), high = price(h[i]), low = price(l[i]), close = price(c[i]);
 
-    if (!Number.isInteger(time) || time <= 0 || open === null || high === null || low === null || close === null) {
+    if (!Number.isInteger(time) || time <= 0 || !Number.isFinite(new Date(time * 1000).getTime()) || open === null || high === null || low === null || close === null) {
       dropped++;
       continue;
     }

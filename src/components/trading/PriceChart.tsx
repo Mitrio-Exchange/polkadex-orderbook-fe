@@ -1,7 +1,9 @@
 import { TRADE_VIEW } from "@/copy/tradeView";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createChart,
+  type CandlestickData,
+  type WhitespaceData,
   type IChartApi,
   type ISeriesApi,
   type UTCTimestamp,
@@ -18,6 +20,7 @@ import {
   mergeBars,
   nextPollDelay,
   pricePrecision,
+  resolutionMs,
   type Bar,
   type Resolution,
 } from "@/lib/chart/udf";
@@ -190,6 +193,22 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     };
   }, []);
 
+  const candleRows = useMemo(() => {
+    const step = resolutionMs(resolution) / 1000;
+    const rows: (CandlestickData | WhitespaceData)[] = [];
+    for (const [index, bar] of bars.entries()) {
+      const previous = bars[index - 1];
+      // A single blank separates runs even if years are missing. It has no price.
+      if (previous && bar.time - previous.time > step) {
+        rows.push({ time: (previous.time + step) as UTCTimestamp });
+      }
+      const { open, high, low, close } = bar;
+      rows.push({ time: bar.time as UTCTimestamp, open, high, low, close });
+    }
+    return rows;
+  }, [bars, resolution]);
+  const firstPrice = bars.length ? new Date(bars[0].time * 1000).toISOString() : null;
+
   // Data and precision.
   useEffect(() => {
     const series = seriesRef.current;
@@ -198,16 +217,8 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     series.applyOptions({
       priceFormat: { type: "price", precision, minMove: Math.pow(10, -precision) },
     });
-    series.setData(
-      bars.map((b) => ({
-        time: b.time as UTCTimestamp,
-        open: b.open,
-        high: b.high,
-        low: b.low,
-        close: b.close,
-      }))
-    );
-  }, [bars]);
+    series.setData(candleRows);
+  }, [bars, candleRows]);
 
   // A new market or interval should frame its own data, not the previous zoom.
   useEffect(() => {
@@ -243,6 +254,13 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
         )}
       </div>
 
+      {view.state === "ready" && firstPrice && (
+        <div className="flex flex-wrap gap-x-2 px-3 py-1 text-xs text-muted">
+          <span>{TRADE_VIEW.firstPrice}</span>
+          <time dateTime={firstPrice}>{firstPrice.slice(0, 19).replace("T", " ")}</time>
+          {candleRows.length > bars.length && <span>{TRADE_VIEW.gaps}</span>}
+        </div>
+      )}
       <div className="relative flex-1 min-h-0">
         <div
           ref={containerRef}

@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-07, Iteration 20. PR #125 merged. #84 adds offline help, search and review before copying support details. #66 marks gaps and the start of reported candles. Longer ranges need B4 or X8. #83 still needs A7 and a sourced, dated USD feed. #90 user sessions, X9 live exit qualification and CEO decisions #99/#103 remain open. No new deadline is recorded for the next 14 days.
+
 2026-12-07, Iteration 19. PR #124 merged with both checks passing. P0 #73 adds direct wallet recovery from a verified ledger with the trading gateway offline. Chrome passed the simulated payment drill. FC-16 awaits independent review and the venue team's halted testnet for X9. CEO decisions #99 and #103 remain open.
 
 2026-12-07, Iteration 18. PR #123 merged with both checks passing. P1 #69 adds keyboard trading, two wide-screen drafts, grouped depth, history/funds tabs and confirmed cross-market cancellation. Review and live FC-12 qualification remain open. History beyond the recent window depends on #64. CEO decisions #99 and #103 have no stated deadline.
@@ -30,10 +32,6 @@
 
 2026-12-06, Iteration 5. PR #110 merged and #102 is Done. Iteration 5 carries #57 forward. A browser test now exercises Nova discovery, permission refusal and retry through the shipped account provider with a simulated wallet. Deployed mobile links, cross-browser drafts, real wallet qualification and independent review are still open. Release Sprint 06 waits on #57.
 
-2026-12-06, Iteration 4. PR #109 merged. Iteration 4 began early with #102. The Advanced form keeps its input corrections, hides internal diagnostics and describes uncertain and unfilled orders accurately. History explains that collecting coins yourself is optional and carries a fee.
-All three review findings have test-first evidence and await independent review. Wallet qualification and draft handoff remain open under #57 in Iteration 3. Decisions #99 and #103 remain with the CEO.
-
-2026-12-06, Iteration 3. PRs #107 and #108 merged. Iteration 2's layout items are Done. Iteration 3 began early with P0 #57 (release Sprint 05). Its first change checks whether a detected wallet is ready before offering or requesting a connection.
-The sprint item remains in progress. Mobile links need deployment qualification and the draft handoff needs real wallet-browser runs. Independent review is pending. Decisions #99 and #103 remain with the CEO. No new deadline falls within the next 14 days.
+Iterations 3 and 4 covered wallet discovery (#57) and Advanced wording (#102). See prior revisions for the individual status entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.

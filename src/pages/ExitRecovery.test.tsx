@@ -85,3 +85,12 @@ it("identifies the exact archive file to obtain when the online archive is down"
   expect(await screen.findByText("snapshots/83/ledger.scale")).toBeVisible();
   expect(api.prepareExit).not.toHaveBeenCalled();
 });
+
+it("links to recovery help while the network is unavailable", async () => {
+  api.readExitGate.mockResolvedValue({ state: "unavailable", reason: "Offline" });
+  mount();
+  expect(await screen.findByText("Offline")).toBeVisible();
+  const link = screen.getByRole("link", { name: "Help with this page" });
+  expect(link).toHaveAttribute("href", "/help?topic=recovery");
+  expect(link).toHaveAttribute("target", "_blank");
+});
