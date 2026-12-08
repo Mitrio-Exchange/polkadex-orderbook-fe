@@ -11,3 +11,9 @@ describe("the notices", () => {
     expect(toaster).not.toMatch(/\bexpand\b/);
   });
 });
+
+it("mounts the isolated wallet and sets the extension account namespace and prefix", () => {
+  expect(SOURCE).toMatch(/<NetworkAccounts>/);
+  expect(SOURCE).toMatch(/network=\{scopedKey\("polkadex"\)\}/);
+  expect(SOURCE).toMatch(/ss58=\{activeNetwork.ss58\}/);
+});
