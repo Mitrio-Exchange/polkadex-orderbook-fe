@@ -87,3 +87,9 @@ it.each([
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: query } });
   expect(screen.getByRole("heading", { name: title })).toBeVisible();
 });
+
+it("offers separate paths to restore a local key and check direct withdrawal", () => {
+  openHelp("?topic=recovery");
+  expect(screen.getByRole("link", { name: "Restore a trading key" })).toHaveAttribute("href", "/wallet/accounts");
+  expect(screen.getByRole("link", { name: "Check if I can take coins out" })).toHaveAttribute("href", "/exit");
+});
