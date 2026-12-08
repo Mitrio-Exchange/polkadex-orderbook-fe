@@ -1,3 +1,4 @@
+import { scopedKey } from "@/config/activeNetwork";
 import { additionalNotifications } from "./notifications";
 import { pruneStoredNotifications } from "./pruneStored";
 import * as T from "./types";
@@ -73,11 +74,13 @@ const allAnnouncements = (): T.Notification[] => [
 const isAnnouncementId = (id: string) =>
   allAnnouncements().some((n) => n.id === id);
 
-export const getNotifications = (): T.Notification[] => {
+export const notificationKey = (account: string) => scopedKey(C.DEFAULTNOTIFICATIONNAME) + ":" + account;
+
+export const getNotifications = (account = ""): T.Notification[] => {
   // Never throws: a corrupt stored value used to stop the app rendering. Non-object
   // entries are dropped here, before the `e.message` reads below can throw on them.
   let localNotifications: T.Notification[] = parseStoredList(
-    localStorage.getItem(C.DEFAULTNOTIFICATIONNAME)
+    localStorage.getItem(notificationKey(account))
   ).filter(
     (e): e is T.Notification => !!e && typeof e === "object"
   );
@@ -105,9 +108,9 @@ export const getNotifications = (): T.Notification[] => {
   return filteredAdditionalNotifications.concat(localNotifications);
 };
 
-export const setNotifications = (notifications: T.Notification[]) => {
+export const setNotifications = (notifications: T.Notification[], account = "") => {
   localStorage.setItem(
-    C.DEFAULTNOTIFICATIONNAME,
+    notificationKey(account),
     JSON.stringify(notifications)
   );
 };
@@ -122,12 +125,12 @@ export const removeNotificationById = (
   // `number | string` because that is what the NOTIFICATION_DELETE_BY_ID action
   // declares, even though Notification.id is a string. Normalised once here so
   // the comparison below cannot silently miss on a type mismatch.
-  rawId: number | string
+  rawId: number | string, account = ""
 ): T.Notification[] => {
   const id = String(rawId);
   if (isAnnouncementId(id)) dismissAnnouncements([id]);
-  const remaining = getNotifications().filter((e) => String(e.id) !== id);
-  setNotifications(remaining);
+  const remaining = getNotifications(account).filter((e) => String(e.id) !== id);
+  setNotifications(remaining, account);
   return remaining;
 };
 
@@ -144,7 +147,7 @@ export const removeNotificationById = (
  * Combined with the re-injection above, it was unremovable by any route in the
  * UI.
  */
-export const removeAllNotifications = () => {
+export const removeAllNotifications = (account = "") => {
   dismissAnnouncements(allAnnouncements().map((n) => n.id));
-  setNotifications([]);
+  setNotifications([], account);
 };

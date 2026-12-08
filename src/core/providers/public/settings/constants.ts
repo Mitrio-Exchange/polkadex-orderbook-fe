@@ -23,6 +23,7 @@ export const DEFAULTMARKETCAROUSEL = "marketCarouselSelector";
 
 export const NOTIFICATION_DELETE_ALL =
   "Settings Provider/NOTIFICATION_DELETE_ALL";
+export const NOTIFICATION_ACCOUNT_CHANGED = "Settings Provider/NOTIFICATION_ACCOUNT_CHANGED";
 export const NOTIFICATION_PUSH = "Settings Provider/NOTIFICATION_PUSH";
 export const ANNOUNCEMENTS_LOADED = "Settings Provider/ANNOUNCEMENTS_LOADED";
 export const NOTIFICATION_DELETE_BY_ID =

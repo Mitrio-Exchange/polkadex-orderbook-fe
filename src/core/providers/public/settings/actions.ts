@@ -43,7 +43,12 @@ export interface AnnouncementsLoaded {
   type: typeof C.ANNOUNCEMENTS_LOADED;
   payload: T.Notification[];
 }
+export interface NotificationAccountChanged {
+  type: typeof C.NOTIFICATION_ACCOUNT_CHANGED;
+  payload: string;
+}
 export interface NotificationPush {
+  account?: string;
   type: typeof C.NOTIFICATION_PUSH;
   payload: T.NotificationPayload;
 }
@@ -85,6 +90,7 @@ export type SettingActions =
   | ChangeLanguageSettings
   | ChangeCurrencySettings
   | NotificationPush
+  | NotificationAccountChanged
   | NotificationDeleteAll
   | AnnouncementsLoaded
   | NotificationDeleteById
@@ -153,11 +159,16 @@ export const announcementsLoaded = (
   payload,
 });
 
+export const notificationAccountChanged = (account: string): NotificationAccountChanged => ({
+  type: C.NOTIFICATION_ACCOUNT_CHANGED,
+  payload: account,
+});
+
 export const notificationPush = (
-  payload: NotificationPush["payload"]
+  payload: NotificationPush["payload"], account?: string
 ): NotificationPush => ({
   type: C.NOTIFICATION_PUSH,
-  payload,
+  payload, account,
 });
 
 export const notificationDeleteAll = (): NotificationDeleteAll => ({

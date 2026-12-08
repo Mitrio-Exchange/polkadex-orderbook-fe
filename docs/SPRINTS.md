@@ -22,7 +22,7 @@ metadata, existential deposits and quote-unit device limits still use their
 chain and market inputs.
 
 The browser scopes remembered accounts, review shortcuts, history and encrypted
-keys by genesis and venue. It retains the original testnet's encrypted store
+keys by genesis and venue. Private alerts are also bound to their funding account. A late order notice returns to the wallet that started it. It retains the original testnet's encrypted store
 on that deployment. Unscoped remembered accounts require a fresh selection.
 Order and cancel journals, pending devices, funding and backup drafts already
 bind the user's applicable account, genesis and venue.
@@ -49,14 +49,24 @@ bind the user's applicable account, genesis and venue.
 - TDD-red: 755b15e | src/core/utils/orderbookService/venue/chain.test.ts | src/core/utils/orderbookService/venue/chain.ts
 - TDD-red: 2503531 | src/core/providers/public/nativeApi/provider.test.tsx | src/core/providers/public/nativeApi/provider.tsx
 - TDD-red: 2503531 | src/core/providers/public/nativeApi/provider.test.tsx | src/core/providers/public/nativeApi/reducer.ts
+- TDD-red: 9c47083 | src/core/providers/public/settings/notificationIdentity.test.tsx | src/core/providers/public/settings/actions.ts
+- TDD-red: 9c47083 | src/core/providers/public/settings/notificationIdentity.test.tsx | src/core/providers/public/settings/constants.ts
+- TDD-red: 9c47083 | src/core/providers/public/settings/notificationIdentity.test.tsx | src/core/providers/public/settings/context.tsx
+- TDD-red: 9c47083 | src/core/providers/public/settings/notificationIdentity.test.tsx | src/core/providers/public/settings/helpers.ts
+- TDD-red: 9c47083 | src/core/providers/public/settings/notificationIdentity.test.tsx | src/core/providers/public/settings/provider.tsx
+- TDD-red: 9c47083 | src/core/providers/public/settings/notificationIdentity.test.tsx | src/core/providers/public/settings/reducer.ts
+- TDD-red: 9c47083 | src/core/providers/public/settings/notificationIdentity.test.tsx | src/core/providers/public/settings/types.ts
+- TDD-red: 9c47083 | src/core/providers/public/settings/notificationIdentity.test.tsx | src/core/providers/user/profile/provider.tsx
 
 Red runs: all 20 Vite profile cases failed. Four signing paths accepted a
 switched venue with a warm session. Account selection and quick review crossed
 network boundaries. The default wallet exposed eight development signers by
 address. The RPC prepared calls and reported exit status for the wrong venue,
-and the native API provider kept an old connection after a mismatch.
+and the native API provider kept an old connection after a mismatch. An additional
+review found private trade alerts were visible after switching wallets. Both alert
+isolation cases failed before the fix.
 
-Green runs: 4,895 tests across 269 files, TypeScript, all repository guards,
+Green runs: 4,897 tests across 270 files, TypeScript, all repository guards,
 20 build-profile cases, 12 IPFS artifact cases and 66 script cases. Chrome
 passed all 25 layout, 11 wallet and 10 IPFS cases. Built the web and verified
 IPFS packages. A separate mainnet production build rendered the disabled bridge
@@ -66,7 +76,8 @@ Mutation probes: removing the mainnet genesis check failed two build cases.
 Retaining development pairs failed the mainnet wallet test. Removing the venue
 from browser storage failed both account/review and history isolation.
 Dropping the gateway venue comparison failed the four warm-session write
-cases. These changes ran in a disposable copy.
+cases. Routing late notifications to the currently displayed wallet failed the
+account-switch test. These changes ran in a disposable copy.
 
 FC-15 stays partial. Mainnet runtime and venue identity (X1), gateway and RPC
 operations (X2), and history endpoint (X4) need deployment-owner confirmation

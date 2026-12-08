@@ -16,6 +16,7 @@ export const Context = createContext<SettingContextProps>({
   onChangeTheme: () => {},
   onChangeLanguage: () => {},
   onChangeCurrency: () => {},
+  onNotificationAccountChanged: () => {},
   onPushNotification: () => {},
   onRemoveNotification: () => {},
   onReadNotification: () => {},

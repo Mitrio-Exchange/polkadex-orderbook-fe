@@ -28,6 +28,7 @@ export interface SettingState {
   theme: "light" | "dark";
   language: "en";
   currency: "USD" | "EUR" | "CNY" | "INR";
+  notificationAccount: string;
   notifications: Notification[];
   hasExtension?: boolean;
   connectExtension?: boolean;
@@ -53,6 +54,7 @@ export type SettingContextProps = SettingState & {
   onChangeTheme: (value: SettingState["theme"]) => void;
   onChangeLanguage: (value: SettingState["language"]) => void;
   onChangeCurrency: (value: SettingState["currency"]) => void;
+  onNotificationAccountChanged: (account: string) => void;
   onPushNotification: (value: NotificationPayload) => void;
   onRemoveNotification: (value: Notification["id"]) => void;
   onReadNotification: (value: Notification["id"]) => void;
