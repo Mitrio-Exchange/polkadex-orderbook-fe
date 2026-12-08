@@ -45,6 +45,19 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual((self.txt, self.current.resolve().name), (A, A))
         self.check.assert_any_call(self.root / "releases" / A, A)
 
+    def test_bootstrap_creates_only_from_an_empty_site(self):
+        self.current.unlink()
+        self.txt = None
+        self.switch(A)
+        self.dns.replace.assert_called_once_with(None, A)
+        self.assertEqual(self.current.resolve().name, A)
+
+    def test_rollback_after_dns_only_switch_can_return_to_old_host(self):
+        self.txt = B
+        self.switch(A)
+        self.dns.replace.assert_called_once_with(B, A)
+        self.assertEqual(self.current.resolve().name, A)
+
     def test_checks_target_before_touching_either_pointer(self):
         self.check.side_effect = ValueError("missing pin")
         with self.assertRaises(ValueError): self.switch(B)
