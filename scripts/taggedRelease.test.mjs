@@ -91,3 +91,25 @@ test("the IPFS release uses deterministic CommonJS initialization across indepen
     assert.equal(config.build.commonjsOptions?.strictRequires,true);
   } finally { process.chdir(root); }
 });
+
+test("IPFS resolves the emitter to the same entry for mixed consumers and preserves nested versions", async t => {
+  const {resolveConfig} = await import("vite");
+  const {createRequire} = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const root = process.cwd();
+  const temp = mkdtempSync(join(tmpdir(), "release-resolver-"));
+  t.after(() => rmSync(temp,{recursive:true,force:true}));
+  writeFileSync(join(temp,".env.ipfs"),readFileSync(join(root,".env.ipfs.example")));
+  process.chdir(temp);
+  try {
+    const config = await resolveConfig({root, configFile:join(root,"vite.config.ts"),mode:"ipfs",logLevel:"silent"}, "build");
+    const resolveEntry = config.createResolver();
+    const entries = [];
+    for (const importer of [require.resolve("@polkadot/api"), require.resolve("tronweb")]) {
+      const expected = createRequire(importer).resolve("eventemitter3");
+      entries.push(expected);
+      assert.equal(await resolveEntry("eventemitter3", importer), expected);
+    }
+    assert.notEqual(entries[0], entries[1]);
+  } finally { process.chdir(root); }
+});
