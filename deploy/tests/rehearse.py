@@ -46,6 +46,8 @@ def serve(root, temp, nginx):
     config.write_text(f"""daemon off; error_log stderr; pid "{temp}/nginx.pid";
 events {{}}
 http {{ include /etc/nginx/mime.types; access_log off;
+client_body_temp_path "{temp}/body"; proxy_temp_path "{temp}/proxy";
+fastcgi_temp_path "{temp}/fastcgi"; scgi_temp_path "{temp}/scgi"; uwsgi_temp_path "{temp}/uwsgi";
 server {{ listen 127.0.0.1:{port}; root "{root}"; include "{headers}"; {snippet} }} }}
 """)
     proc = subprocess.Popen(["nginx", "-p", str(temp), "-c", str(config)])

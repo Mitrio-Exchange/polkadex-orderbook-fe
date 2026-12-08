@@ -66,9 +66,11 @@ jobs:
         run: node scripts/tagged-release.mjs compare "$RUNNER_TEMP/candidates/comparison-a" "$RUNNER_TEMP/candidates/comparison-b"
       - name: Rehearse two pins, nginx delivery and rollback
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y nginx-light
+          if ! command -v nginx > /dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y nginx-light
+          fi
           candidate="$RUNNER_TEMP/candidates/comparison-a"
-          python3 deploy/tests/rehearse.py "$candidate" "$candidate/qualification.json" --nginx
+          python3 -B deploy/tests/rehearse.py "$candidate" "$candidate/qualification.json" --nginx
           cp CHANGELOG.md "$candidate/"
       - uses: actions/upload-artifact@v4
         with:

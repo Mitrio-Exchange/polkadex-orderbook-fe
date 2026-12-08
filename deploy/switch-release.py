@@ -2,12 +2,15 @@
 """Promote a staged CID or roll back to a retained one on the EC2 host."""
 import fcntl
 import json
+import http.client
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+import time
+from urllib.parse import urlencode
 
 CID = re.compile(r"bafybei[a-z2-7]{52}")
 
@@ -30,30 +33,29 @@ def check_pins(hosts, cid, run=command):
         raise ValueError("Pin hosts report the same peer ID")
 
 
-class Route53:
-    """Use an exact DELETE/CREATE batch as a compare-and-swap on a simple TXT RRset."""
-    def __init__(self, zone, domain, run=command):
-        self.zone = zone
-        self.name = "_dnslink." + domain.rstrip(".").lower() + "."
-        self.run = run
-
-    def call(self, operation, *args):
-        return self.run(["aws", "route53", operation, "--hosted-zone-id", self.zone, "--output", "json", *args])
+class CloudflareDNS:
+    """The EC2 release lock serializes writers. Patch only this TXT value."""
+    def __init__(self, domain, request):
+        self.name = "_dnslink." + domain.rstrip(".").lower()
+        self.request = request
 
     def record(self):
-        result = json.loads(self.call("list-resource-record-sets", "--start-record-name", self.name,
-                                      "--start-record-type", "TXT", "--max-items", "1"))
-        records = result["ResourceRecordSets"]
-        if not records or records[0]["Name"].lower() != self.name or records[0]["Type"] != "TXT":
+        query = urlencode({"type": "TXT", "name": self.name, "per_page": 2})
+        records = self.request("GET", "?" + query)
+        if records == []:
             return None, None
+        if len(records) != 1:
+            raise ValueError("Expected one DNSLink TXT record")
         record = records[0]
-        values = record.get("ResourceRecords", [])
-        if set(record) != {"Name", "Type", "TTL", "ResourceRecords"} or len(values) != 1:
-            raise ValueError("Expected one simple DNSLink TXT record")
-        match = re.fullmatch(r'"dnslink=/ipfs/(bafybei[a-z2-7]{52})"', values[0]["Value"])
-        if not match:
+        if record["name"].lower() != self.name or record["type"] != "TXT":
+            raise ValueError("Unexpected DNS record")
+        content = record["content"]
+        if content.startswith('"') and content.endswith('"'):
+            content = content[1:-1]
+        prefix = "dnslink=/ipfs/"
+        if not content.startswith(prefix) or not CID.fullmatch(content[len(prefix):]):
             raise ValueError("Unexpected DNSLink target")
-        return record, match.group(1)
+        return record, content[len(prefix):]
 
     def read(self):
         return self.record()[1]
@@ -62,12 +64,49 @@ class Route53:
         record, actual = self.record()
         if actual != old:
             raise ValueError("DNSLink changed while checking the release")
-        new = {"Name": self.name, "Type": "TXT", "TTL": record["TTL"] if record else 60,
-               "ResourceRecords": [{"Value": '"dnslink=/ipfs/' + target + '"'}]}
-        changes = [{"Action": "DELETE", "ResourceRecordSet": record}] if record else []
-        changes.append({"Action": "CREATE", "ResourceRecordSet": new})
-        result = json.loads(self.call("change-resource-record-sets", "--change-batch", json.dumps({"Changes": changes})))
-        self.run(["aws", "route53", "wait", "resource-record-sets-changed", "--id", result["ChangeInfo"]["Id"]])
+        content = "dnslink=/ipfs/" + target
+        if record is None:
+            self.request("POST", "", {"type":"TXT", "name":self.name, "ttl":60, "content":content})
+        else:
+            self.request("PATCH", "/" + record["id"], {"content":content})
+        if self.read() != target:
+            raise ValueError("Cloudflare did not confirm the target CID; check current state before retrying")
+
+
+def cloudflare_api(zone, token_file):
+    if not re.fullmatch(r"[a-fA-F0-9]{32}", zone):
+        raise ValueError("Invalid Cloudflare zone ID")
+    token = Path(token_file).read_text().strip()
+    if not token:
+        raise ValueError("Empty DNS credential file")
+    def request(method, suffix, data=None):
+        connection = http.client.HTTPSConnection("api.cloudflare.com", timeout=20)
+        try:
+            connection.request(method, "/client/v4/zones/" + zone + "/dns_records" + suffix,
+                               body=json.dumps(data) if data is not None else None,
+                               headers={"Authorization":"Bearer " + token, "Content-Type":"application/json"})
+            response = connection.getresponse()
+            if not 200 <= response.status < 300:
+                raise ValueError("Cloudflare DNS returned HTTP " + str(response.status))
+            payload = json.load(response)
+            if payload.get("success") is not True:
+                raise ValueError("Cloudflare DNS declined the operation")
+            return payload["result"]
+        finally:
+            connection.close()
+    return request
+
+
+def confirm_dns(domain, nameservers, target, run=command, attempts=12):
+    expected = '"dnslink=/ipfs/' + target + '"'
+    for attempt in range(attempts):
+        answers = [run(["dig", "+time=3", "+tries=1", "+norecurse", "+short", "@" + ns,
+                        "_dnslink." + domain.rstrip(".") + ".", "TXT"]) for ns in nameservers]
+        if answers and all(answer == expected for answer in answers):
+            return
+        if attempt + 1 < attempts:
+            time.sleep(5)
+    raise ValueError("Authoritative DNS has not converged. Inspect the pointers and retry the intended CID")
 
 
 def staged(root, cid):
@@ -79,7 +118,7 @@ def staged(root, cid):
     return path
 
 
-def switch(root, target, dns, verify):
+def switch(root, target, dns, verify, confirm=None):
     root = root.resolve()
     with (root / ".release.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -107,6 +146,8 @@ def switch(root, target, dns, verify):
                 link = Path(temp) / "next"
                 link.symlink_to("releases/" + target)
                 os.replace(link, current)
+        if confirm:
+            confirm(target)
         return previous
 
 
@@ -125,10 +166,15 @@ if __name__ == "__main__":
     try:
         if len(sys.argv) != 2:
             raise ValueError("Usage: python3 deploy/switch-release.py TARGET_CID")
-        dns = Route53(os.environ["ROUTE53_ZONE_ID"], os.environ["DNSLINK_DOMAIN"])
+        domain = os.environ["DNSLINK_DOMAIN"]
+        nameservers = os.environ["DNSLINK_NAMESERVERS"].split()
+        if not nameservers or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", ns) for ns in nameservers):
+            raise ValueError("Supply the authoritative DNS hostnames")
+        dns = CloudflareDNS(domain, cloudflare_api(os.environ["CF_ZONE_ID"], os.environ["CF_DNS_TOKEN_FILE"]))
         hosts = [os.environ["PIN_HOST_A"], os.environ["PIN_HOST_B"]]
         old = switch(Path(os.environ.get("RELEASE_ROOT", "/var/www/mm")), sys.argv[1], dns,
-                     lambda path, cid: verify_candidate(path, cid, hosts))
+                     lambda path, cid: verify_candidate(path, cid, hosts),
+                     lambda cid: confirm_dns(domain, nameservers, cid))
         print("Serving", sys.argv[1], "previous EC2 release:", old or "(first release)")
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         sys.exit(str(error))
