@@ -1,0 +1,77 @@
+name: Tagged release
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/actions/release-tools/**'
+      - 'deploy/**'
+      - 'scripts/*elease*.mjs'
+      - 'scripts/*ipfs*.mjs'
+      - 'scripts/build-ipfs.mjs'
+      - 'CHANGELOG.md'
+      - 'package.json'
+      - 'yarn.lock'
+      - 'vite.config.ts'
+      - '.env.ipfs.example'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        copy: [a, b]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/release-tools
+      - run: yarn install --frozen-lockfile
+      - run: yarn test:release
+      - name: Build from the exact tag
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [ "$EVENT" = pull_request ]; then
+            tag="rehearsal-v$(node -p "require('./package.json').version")-$(git rev-parse HEAD | cut -c1-12)"
+            git tag "$tag"
+          fi
+          node scripts/tagged-release.mjs pack "$tag" "$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comparison-${{ matrix.copy }}
+          path: ${{ runner.temp }}/candidate
+          if-no-files-found: error
+          retention-days: 3
+  qualify:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/release-tools
+      - run: yarn install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: comparison-*
+          path: ${{ runner.temp }}/candidates
+      - name: Compare the two independent packages
+        run: node scripts/tagged-release.mjs compare "$RUNNER_TEMP/candidates/comparison-a" "$RUNNER_TEMP/candidates/comparison-b"
+      - name: Rehearse two pins, nginx delivery and rollback
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y nginx-light
+          candidate="$RUNNER_TEMP/candidates/comparison-a"
+          python3 deploy/tests/rehearse.py "$candidate" "$candidate/qualification.json" --nginx
+          cp CHANGELOG.md "$candidate/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orderbook-release-candidate
+          path: ${{ runner.temp }}/candidates/comparison-a
+          if-no-files-found: error

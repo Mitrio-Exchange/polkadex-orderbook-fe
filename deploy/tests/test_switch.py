@@ -19,7 +19,7 @@ class SwitchTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = pathlib.Path(self.temp.name)
+        self.root = pathlib.Path(self.temp.name).resolve()
         for cid in [A, B]:
             (self.root / "releases" / cid).mkdir(parents=True)
         self.current = self.root / "current"
@@ -84,10 +84,10 @@ class SwitchTest(unittest.TestCase):
         self.dns.replace.assert_not_called()
 
     def test_two_recursive_pins_need_different_peer_ids(self):
-        command = Mock(side_effect=["peer-a", A, "peer-a", A])
+        command = Mock(side_effect=['{"ID":"peer-a"}', A, '{"ID":"peer-a"}', A])
         with self.assertRaises(ValueError):
             release.check_pins(["pin-a","pin-b"], A, command)
-        command = Mock(side_effect=["peer-a", A, "peer-b", A])
+        command = Mock(side_effect=['{"ID":"peer-a"}', A, '{"ID":"peer-b"}', A])
         release.check_pins(["pin-a","pin-b"], A, command)
         self.assertTrue(any("--type=recursive" in args.args[0] for args in command.call_args_list))
 
