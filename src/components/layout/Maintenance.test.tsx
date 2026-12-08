@@ -6,3 +6,8 @@ it("labels the app closure and keeps the operator's status visible", () => {
   expect(screen.getByRole("heading", { name: "This app is closed for maintenance" })).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent("Back at noon.");
 });
+
+it("offers the independent exit even when maintenance blocks the live exchange",()=>{
+  render(<Maintenance message="Offline" />);
+  expect(screen.getByRole("link",{name:"Take coins out directly"})).toHaveAttribute("href","/exit");
+});

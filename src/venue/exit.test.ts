@@ -164,3 +164,8 @@ it("rebuilds the published outcomes root using the same tree as an exit proof", 
   const levels = merkleLevels(vector.records.map(({ leaf_hash }) => hexToU8a(leaf_hash)));
   expect(u8aToHex(levels[levels.length - 1][0])).toBe(vector.outcomes_root);
 });
+
+it("names the same snapshot ledger for the saved-file instructions and archive reader", async () => {
+  const { exitLedgerPath } = await import("./exit");
+  expect(exitLedgerPath(83)).toBe("snapshots/83/ledger.scale");
+});

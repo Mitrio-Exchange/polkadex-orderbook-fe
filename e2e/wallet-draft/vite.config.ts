@@ -12,6 +12,8 @@ export default defineConfig(env => {
       name: "wallet-draft-market-fixture",
       enforce: "pre" as const,
       resolveId(id, importer) {
+        if (id === "./recoveryNodeConnection" && importer?.endsWith("/venue/exitRecovery.ts"))
+          return fileURLToPath(new URL("./exit-node.ts", import.meta.url));
         if (id === "./useMarkets" && importer?.endsWith("/src/core/hooks/index.ts")) return catalog;
       },
     }],

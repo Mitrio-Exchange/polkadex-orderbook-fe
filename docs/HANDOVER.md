@@ -76,7 +76,7 @@ succeeds, the IPFS build verifies.
 | Funds (`/wallet`, `/wallet/transfer`, `/wallet/withdraw`) | Still the two-account model (Funding and Trading panels, Deposit, Withdraw, Transfer). No "Send to wallet" flow exists |
 | History (`/wallet/activity`) | The gateway's recent window only, no dates, no coverage label |
 | Advanced (`ProTerminal` in `src/pages/Trade.tsx`) | Basic terminal; the market selector has one option |
-| Exit when the venue is down (FC-16) | Primitives in `src/venue/exit.ts` and, since PR #33, `exitGate.ts` (when the exit opens and why it is refused). The venue service reads it as `exitStatus()` in plain words (sprint 10); no screen |
+| Exit when the venue is down (FC-16) | Direct hosted `/exit` and static `#/exit` paths check the finalized halt and disputes, verify the ledger, review the fee and wait for the matching payment event. X9 still requires a real halted testnet drill (#73). |
 | Indexer and browser cache | `src/lib/indexer` (sprint 3): client, cache, coverage states and the trade merge, tested against hand-written fixtures. Not wired to History (sprint 7) and not run against a live indexer (Q3) |
 
 The review lists every defect with file and line. The ones to know about before

@@ -1,3 +1,6 @@
+import { EXIT_PATH } from "@/lib/routes/appPaths";
+import { EXIT_RECOVERY } from "@/copy/exitRecovery";
+import { routeHref } from "@/config/hosting";
 import { SHELL } from "@/copy/shell";
 import { RiToolsLine } from "@remixicon/react";
 
@@ -31,6 +34,7 @@ export function Maintenance({ message }: { message: string }) {
       <p role="status" className="text-sm text-muted max-w-md leading-relaxed">
         {message}
       </p>
+      <a className="text-accent-2 underline" href={routeHref(EXIT_PATH)}>{EXIT_RECOVERY.title}</a>
     </main>
   );
 }

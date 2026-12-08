@@ -7,6 +7,10 @@ import { HOSTING } from "@/copy/hosting";
 import { LegalLinks } from "@/components/common/LegalLinks";
 import { LEGAL_DOCS } from "@/config/legal";
 
+vi.mock("@/core/utils/orderbookService/venue/exitRecovery", () => ({
+  readExitGate: async () => ({ state: "unavailable", reason: "Offline" }),
+}));
+
 function Probe() {
   const location = useLocation();
   return <><output aria-label="route">{location.pathname}{location.search}</output><Link to="/wallet/activity?tab=orders&check=trade">History</Link></>;
@@ -71,4 +75,11 @@ it.each([
   expect(screen.queryByText("Live account")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "Leave demo" }));
   expect(await screen.findByText("Live account")).toBeVisible();
+});
+
+it.each([["production","/exit"],["ipfs","/nested/#/exit"]])("loads exit directly without mounting the live exchange in %s",async(mode,path)=>{
+  history.replaceState(null,"",path);
+  render(<AppRouter mode={mode}><p>Live exchange providers</p></AppRouter>);
+  expect(await screen.findByRole("heading",{name:"Take coins out directly"}, {timeout:5000})).toBeVisible();
+  expect(screen.queryByText("Live exchange providers")).toBeNull();
 });

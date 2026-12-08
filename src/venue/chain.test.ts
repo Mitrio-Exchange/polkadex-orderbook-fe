@@ -280,3 +280,27 @@ describe("exitRecord (pallet spec §18.14 ruling 82)", () => {
     await expect(exitRecord(node().api, "OtherVenue")()).rejects.toThrow("the chain has no OtherVenue.highestLive: check VENUE_PALLET");
   });
 });
+
+it("pins exit eligibility and proof reads to the caller's verified finalized anchor",async()=>{
+  const {api,at}=node(); const anchor="0x"+"cd".repeat(32);
+  await exitRecord(api,"VenueSettlement",anchor)();
+  await exitChain(api,"VenueSettlement",anchor)(ALICE);
+  expect(api.rpc.chain.getFinalizedHead).not.toHaveBeenCalled();
+  expect(at.mock.calls.map(([hash])=>String(hash))).toEqual([anchor,anchor]);
+});
+
+it("fails closed if the dispute count or kind of exit base cannot be read",async()=>{
+  const unknownDisputes = { ...pallet({halted:true}), openDisputes: storage(() => ({toString:()=>"?"})) };
+  await expect(exitRecord(node(pallet(),unknownDisputes).api,"VenueSettlement")()).rejects.toThrow();
+  const unknownBase = { ...pallet({halted:true}), snapshots:storage(()=>({toJSON:()=>({kind:"other",status:"Accepted",slowLaneOpensAt:4})})) };
+  await expect(exitRecord(node(pallet(),unknownBase).api,"VenueSettlement")()).rejects.toThrow();
+});
+
+it("rejects malformed halt data and unsigned block heights before declaring the exit open", async () => {
+  const good = pallet({halted:true, haltedSince:1, snapshot:record({slowLaneOpensAt:1})});
+  const read = (data: typeof good) => exitRecord(node(pallet(),data).api,"VenueSettlement")();
+  for(const since of [" ", -1, {}, Number.MAX_SAFE_INTEGER+1])
+    await expect(read({...good,haltedSince:storage(()=>({toJSON:()=>since}))})).rejects.toThrow();
+  await expect(read({...good,halted:storage(()=>({toJSON:()=>"unknown"}))})).rejects.toThrow();
+  await expect(read({...good,openDisputes:storage(()=>({toString:()=>" "}))})).rejects.toThrow();
+});

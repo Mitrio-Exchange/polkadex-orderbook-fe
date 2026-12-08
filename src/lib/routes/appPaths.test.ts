@@ -28,3 +28,5 @@ it("recognises the standalone demo as an app destination", () => {
 it("recognises the Home page as a link destination", () => {
   expect(isAppPath("/")).toBe(true);
 });
+
+it("recognises the independent exit route",()=>{expect(isAppPath("/exit")).toBe(true);});

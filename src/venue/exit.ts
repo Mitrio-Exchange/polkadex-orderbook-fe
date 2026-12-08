@@ -106,6 +106,8 @@ export const exitArguments = (
   });
 };
 
+export const exitLedgerPath = (id: number): string => `snapshots/${id}/ledger.scale`;
+
 const archiveRead = async (send: typeof fetch, url: string, path: string): Promise<Uint8Array> => {
   let response: Response;
   try {
@@ -150,7 +152,7 @@ export const exitProofs = async (o: {
     const named = base ? `${base}, which a browser cannot read` : "not set on chain";
     throw new VenueError({ kind: "config", message: `the archive's URL is ${named}: pass its http(s) URL` });
   }
-  const path = `snapshots/${id}/ledger.scale`;
+  const path = exitLedgerPath(id);
   const bytes = await archiveRead(o.fetch ?? browserFetch, `${base}/${path}`, path);
   let ledger: LedgerLeaf[];
   try {
