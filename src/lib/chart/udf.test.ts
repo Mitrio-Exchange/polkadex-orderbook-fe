@@ -355,3 +355,8 @@ describe("CHART_COPY", () => {
     expect(CHART_COPY.empty).toMatch(/longer interval/i);
   });
 });
+
+it("drops unrepresentable timestamps before drawing or formatting the first price", () => {
+  const result = parseUdf({ s: "ok", t: [Number.MAX_SAFE_INTEGER, T], o: [1,1], h: [2,2], l: [1,1], c: [2,2] });
+  expect(result).toMatchObject({ kind: "bars", dropped: 1, bars: [{ time: T }] });
+});

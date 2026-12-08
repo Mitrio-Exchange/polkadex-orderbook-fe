@@ -209,3 +209,36 @@ describe("polling", () => {
     expect(remove).toHaveBeenCalled();
   });
 });
+
+describe("reported candle coverage", () => {
+  it("names the first reported time and inserts a blank mark for a missing run", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const data = bars(4);
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: [data[0], data[3]], dropped: 0, status: 200 });
+    const { container } = render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    expect(container.querySelector("time")).toHaveAttribute("datetime", new Date(T * 1000).toISOString());
+    expect(screen.getByText("First price shown (UTC)")).toBeVisible();
+    expect(screen.getByText("Gaps mark times with no price report.")).toBeVisible();
+    expect(setData.mock.lastCall?.[0].map((row: {time:number}) => row.time)).toEqual([T, T + 3600, T + 3 * 3600]);
+    expect(setData.mock.lastCall?.[0][1]).toEqual({ time: T + 3600 });
+
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: data.slice(1, 3), dropped: 0, status: 200 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.queryByText("Gaps mark times with no price report.")).toBeNull();
+    expect(setData.mock.lastCall?.[0]).toHaveLength(4);
+    expect(setData.mock.lastCall?.[0][1]).toMatchObject({ time: T + 3600, close: 2 });
+  });
+
+  it("measures gaps with the selected interval and bounds work across long breaks", async () => {
+    const data = bars(2);
+    fetchHistory.mockResolvedValue({ kind: "bars", bars: [data[0], { ...data[1], time: T + 3600 * 24 * 60 }], dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await userEvent.click(screen.getByRole("button", { name: "1D" }));
+    await flush();
+    const rows = setData.mock.lastCall?.[0];
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toEqual({ time: T + 86400 });
+  });
+});
