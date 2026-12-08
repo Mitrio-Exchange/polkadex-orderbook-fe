@@ -61,6 +61,8 @@ for (const [name,options,alter,reason] of [
   ["version",{version:"0.2.1"},()=>{},/version/i],
   ["changelog",{notes:"## 0.1.0\n\n- Older.\n"},()=>{},/changelog/i],
   ["uncommitted source",{},f=>f.write("CHANGELOG.md","changed"),/clean|dirty/i],
+  ["server secret in telemetry URL",{profile:{SENTRY_DSN:"https://public:secret@monitor.operator.exchange/9"}},()=>{},/SENTRY_DSN/],
+  ["credential in RPC query",{profile:{VENUE_RPC_URL:"wss://rpc.operator.exchange/path?apikey=fixture"}},()=>{},/VENUE_RPC_URL/],
   ["wrong tag target",{},f=>f.git("-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","--allow-empty","-qm","next"),/tag does not point/i],
   ["ignored Vite overrides",{},f=>f.write(".env.ipfs.local","VITE_BAD=bad"),/\.env/i],
   ["private profile key",{profile:{GATEWAY_SECRET:"fixture"}},()=>{},/GATEWAY_SECRET/],
@@ -68,4 +70,17 @@ for (const [name,options,alter,reason] of [
 ]) test("tag packaging refuses "+name,t=>{
   const f=checkout(t,options); alter(f); const result=f.pack();
   assert.notEqual(result.status,0); assert.match(result.stderr,reason);
+});
+
+test("the IPFS release uses deterministic CommonJS initialization across independent builds", async t => {
+  const {loadConfigFromFile} = await import("vite");
+  const root = process.cwd();
+  const temp = mkdtempSync(join(tmpdir(), "release-config-"));
+  t.after(() => rmSync(temp,{recursive:true,force:true}));
+  writeFileSync(join(temp,".env.ipfs"),readFileSync(join(root,".env.ipfs.example")));
+  process.chdir(temp);
+  try {
+    const {config} = await loadConfigFromFile({command:"build",mode:"ipfs"},join(root,"vite.config.ts"),temp,"silent");
+    assert.equal(config.build.commonjsOptions?.strictRequires,true);
+  } finally { process.chdir(root); }
 });
