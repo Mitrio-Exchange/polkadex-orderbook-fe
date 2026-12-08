@@ -47,6 +47,10 @@ function publicProfile(rehearsal) {
     if (!profileKeys.has(name) || typeof value !== "string") throw Error("Unsupported public profile setting: "+name);
   }
   if (!["testnet","mainnet"].includes(profile.NETWORK)) throw Error("Select a NETWORK in the release profile");
+  for (const key of ["SERVER_BASE_URL", "FAUCET_URL"]) {
+    if (profile[key]) throw Error(key + " needs a server proxy and must be empty for static releases");
+  }
+  if (profile.ENABLE_FAUCET && profile.ENABLE_FAUCET !== "false") throw Error("Disable ENABLE_FAUCET for static releases");
   for (const key of ["VENUE_GATEWAY_URL","VENUE_RPC_URL","VENUE_GATEWAY_WS_URL","INDEXER_URL","SENTRY_DSN"]) {
     if (!profile[key]) continue;
     let endpoint;
