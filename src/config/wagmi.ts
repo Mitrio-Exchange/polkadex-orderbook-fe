@@ -3,6 +3,7 @@ import { mainnet, sepolia } from "wagmi/chains";
 import type { Chain } from "viem";
 
 import { SUPPORTED_EVM_CHAIN_IDS } from "@/config/bridge";
+import { activeNetwork } from "./activeNetwork";
 import { BRAND } from "./brand";
 import { WALLET_AUTH_POLICY } from "./walletAuthPolicy";
 import { bridgeProjectId, walletMetadataUrl } from "./walletMetadata";
@@ -20,7 +21,7 @@ import { bridgeProjectId, walletMetadataUrl } from "./walletMetadata";
  */
 export const projectId = bridgeProjectId(import.meta.env.VITE_PROJECT_ID);
 
-export const bridgeExecutionEnabled = projectId.length > 0;
+export const bridgeExecutionEnabled = activeNetwork.network === "testnet" && projectId.length > 0;
 
 const metadata = {
   name: BRAND.bridgeAppName,

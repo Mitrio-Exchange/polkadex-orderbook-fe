@@ -59,6 +59,7 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
     try {
       response = await send(`${base}/v1${path}${suffix ? `?${suffix}` : ""}`, {
         method,
+        redirect: "error",
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         ...(options.signal ? { signal: options.signal } : {}),

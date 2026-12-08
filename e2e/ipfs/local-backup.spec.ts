@@ -9,6 +9,8 @@ const appRequire = createRequire(new URL("../../package.json", import.meta.url))
 const { Keyring } = appRequire("@polkadot/keyring") as typeof import("@polkadot/keyring");
 const { cryptoWaitReady } = appRequire("@polkadot/util-crypto") as typeof import("@polkadot/util-crypto");
 
+const savedAccountKey = [ACTIVE_ACCOUNT_KEY, process.env.VENUE_GENESIS_HASH, process.env.VENUE_ID].join(":");
+
 test("restores an encrypted development key locally and recognizes it after reload", async ({ page }) => {
   await cryptoWaitReady();
   const keyring = new Keyring({ type: "sr25519", ss58Format: 88 });
@@ -17,7 +19,7 @@ test("restores an encrypted development key locally and recognizes it after relo
   const file = { name: "practice.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) };
   await page.addInitScript(({ key, address }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ mainAddress: address, tradeAddress: "" }));
-  }, { key: ACTIVE_ACCOUNT_KEY, address: main });
+  }, { key: savedAccountKey, address: main });
   await page.route("https://**/*", route => route.abort());
   await page.routeWebSocket("wss://**/*", socket => socket.close());
   await page.goto("./#/wallet/accounts");

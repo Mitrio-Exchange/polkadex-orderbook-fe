@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-07, Iteration 21. PR #126 merged. P0 #76 and #85 bind the build, wallet, history and signed operations to a network and venue. Web, IPFS and offline mainnet builds passed. FC-15 awaits live mainnet values from X1, X2 and X4 and release qualification.
+
 2026-12-07, Iteration 20. PR #125 merged. #84 adds offline help, search and review before copying support details. #66 marks gaps and the start of reported candles. Longer ranges need B4 or X8. #83 still needs A7 and a sourced, dated USD feed. #90 user sessions, X9 live exit qualification and CEO decisions #99/#103 remain open. No new deadline is recorded for the next 14 days.
 
 2026-12-07, Iteration 19. PR #124 merged with both checks passing. P0 #73 adds direct wallet recovery from a verified ledger with the trading gateway offline. Chrome passed the simulated payment drill. FC-16 awaits independent review and the venue team's halted testnet for X9. CEO decisions #99 and #103 remain open.

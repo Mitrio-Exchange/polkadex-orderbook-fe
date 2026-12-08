@@ -34,7 +34,7 @@ import { STOP_TRADE } from "@/copy/stopTrade";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
 import { nonceKeepers, withNonce, type NonceKeepers } from "@/venue/nonce";
 import { createVenueRest } from "@/venue/rest";
-import { openSession, sessionKeeper, type Session, type SessionStore } from "@/venue/session";
+import { checkedChallenge, openSession, sessionKeeper, type Session, type SessionStore } from "@/venue/session";
 import { keyFromPair, signBulkCancel, signCancel, signOrder, signWithdraw, type VenueKey } from "@/venue/signer";
 import { browserTransport, openStream, readOnce, streamUrl, type StreamOptions, type Transport } from "@/venue/stream";
 import {
@@ -178,7 +178,7 @@ export const createVenueService = (deps: {
   const { config } = deps;
   const rest = createVenueRest({ baseUrl: config.gatewayUrl, fetch: deps.fetch });
   const binding = toBinding(config.genesisHash, config.venueId);
-  const onChain = chainReader(config.rpcUrl, config.pallet);
+  const onChain = chainReader(config.rpcUrl, config);
   const chain = deps.chain ?? onChain.reader;
   const calls = deps.calls ?? onChain.calls;
   const transport = deps.transport ?? browserTransport;
@@ -572,6 +572,7 @@ export const createVenueService = (deps: {
         assertOrderEntry(readiness);
         const key = keyOf(t, unlockToSignMessage());
         return withNonce(noncesOf(t).trading, async (nonce) => {
+          await checkedChallenge(rest, binding, t.tradeAddress);
           // A slow session/nonce read must not carry an old approval to signing.
           if (!orderReadinessFresh(readiness)) assertOrderEntry(await readOrderReadiness(rest));
           const client_id = u8aToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
@@ -618,6 +619,7 @@ export const createVenueService = (deps: {
         let reply: WriteReply;
         try {
           reply = await withNonce(noncesOf(t).trading, async nonce => {
+            await checkedChallenge(rest, binding, t.tradeAddress, stop);
             stop.throwIfAborted(); control?.beforeSign?.();
             const body = await signCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, order_id, nonce });
             stop.throwIfAborted();
@@ -647,9 +649,10 @@ export const createVenueService = (deps: {
     cancelAll: async (marketId?: string): Promise<WriteReply> => {
       const key = keyOf(t, unlockToSignMessage());
       const market = marketId === undefined ? undefined : venueMarketId(marketId);
-      const reply = await withNonce(noncesOf(t).trading, async (nonce) =>
-        rest.cancelAll(await signBulkCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, market, nonce }))
-      );
+      const reply = await withNonce(noncesOf(t).trading, async (nonce) => {
+        await checkedChallenge(rest, binding, t.tradeAddress);
+        return rest.cancelAll(await signBulkCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, market, nonce }));
+      });
       return settled(reply, "DELETE /v1/orders");
     },
     withdrawals: () => withdrawalsOf(t),
@@ -662,6 +665,7 @@ export const createVenueService = (deps: {
       const amount = floorUnits(w.amount, asset.decimal) ?? refuse(`${w.amount} is not an amount of ${asset.ticker}`);
       if (amount === 0n) refuse(rejectionText("ZeroAmount"));
       const reply = await withNonce(noncesOf(t).withdrawal, async (nonce) => {
+        await checkedChallenge(rest, binding, t.tradeAddress);
         control?.beforeSign?.();
         const body = await signWithdraw(binding, main, { main: t.mainAddress, asset: w.asset, amount, nonce });
         control?.beforeSend?.();

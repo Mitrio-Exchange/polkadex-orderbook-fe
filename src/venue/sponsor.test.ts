@@ -255,7 +255,7 @@ describe("the sponsor endpoint's refusals (ruling 81)", () => {
   it("is SPONSOR_MISSING on a 404 with no body, as a venue that offers no sponsorship answers", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
     fetch.mockResolvedValue(new Response(null, { status: 404 }));
-    const rest = createVenueRest({ baseUrl: BASE, fetch });
+    const rest = {...createVenueRest({ baseUrl: BASE, fetch }), challenge: gateway(200, {}).rest.challenge};
     const refused = registerWithSponsor({ rest, binding: FIXTURE, enabled: true }, keyFromPair(bob), REQUEST);
     await expect(refused).rejects.toMatchObject({ kind: "not_found", status: 404, message: SPONSOR_MISSING });
   });

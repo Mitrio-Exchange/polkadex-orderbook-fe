@@ -29,6 +29,8 @@
  * time and the tests consume it directly.
  */
 
+export const POLKADEX_CHAIN = {name: "Polkadex", ss58: 88, symbol: "PDEX", decimals: 12} as const;
+
 export type EnvSource = Record<string, string | undefined>;
 
 export type EnvKey = {
@@ -79,6 +81,9 @@ export const CORE_ENV_KEYS: EnvKey[] = [
  * order below resolves, so the same file feeds both apps.
  */
 export const APP_ENV_KEYS: EnvKey[] = [
+  { name: "NETWORK", fallback: "testnet" },
+  { name: "CHAIN_NAME", fallback: POLKADEX_CHAIN.name },
+  { name: "CHAIN_SS58", fallback: String(POLKADEX_CHAIN.ss58) },
   {
     name: "PROJECT_ID",
     fallback: "",

@@ -35,7 +35,7 @@ it("opens, enumerates and deletes only the chosen venue's encrypted keys", () =>
 
 it("initializes the browser wallet with the selected genesis, address prefix and no development accounts", async () => {
   const { NetworkWallet } = await import("@/providers/NetworkAccounts");
-  const wallet = new NetworkWallet({...main, ss58: 88});
+  const wallet = new NetworkWallet({...main, network: "testnet", ss58: 88});
   const init = vi.spyOn(wallet._keyring, "loadAll").mockImplementation(() => {});
   await Promise.all([wallet.init(), wallet.init()]);
   expect(wallet.isReady()).toBe(true);

@@ -146,8 +146,22 @@ type Storage = ((...keys: unknown[]) => Promise<Codec>) & {
   keys: () => Promise<{ args: Codec[] }[]>;
 };
 
-export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainReader; calls: ChainCalls } => {
-  const ready = () => chainConnection(rpcUrl).isReady;
+type ChainIdentity = {genesisHash: string; venueId: number; pallet: string};
+
+export function assertChainIdentity(api: ApiPromise, expected: ChainIdentity) {
+  if (api.genesisHash.toHex().toLowerCase() !== expected.genesisHash.toLowerCase() ||
+      String(api.consts[palletKey(expected.pallet)]?.venueId) !== String(expected.venueId)) {
+    throw new VenueError({kind: "config", message: "The node does not match VENUE_GENESIS_HASH, VENUE_PALLET and VENUE_ID"});
+  }
+}
+
+export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: ChainReader; calls: ChainCalls } => {
+  const {pallet} = expected;
+  const ready = async () => {
+    const api = await chainConnection(rpcUrl).isReady;
+    assertChainIdentity(api, expected);
+    return api;
+  };
   const named = (api: ApiPromise, kind: "query" | "tx" | "consts", name: string) => {
     const found = (api[kind] as unknown as Record<string, Record<string, unknown>>)[palletKey(pallet)]?.[name];
     if (!found) throw new VenueError({ kind: "config", message: `the chain has no ${pallet}.${name}: check VENUE_PALLET` });
@@ -265,7 +279,7 @@ export const chainReader = (rpcUrl: string, pallet: string): { reader: ChainRead
         }),
         `for snapshot ${snapshotId}`
       ),
-    exitRecord: () => venueExitRecord(chainConnection(rpcUrl), pallet)(),
+    exitRecord: () => timed(ready().then(api => venueExitRecord(api, pallet)()), "for the exit state"),
   };
 
   const calls: ChainCalls = {

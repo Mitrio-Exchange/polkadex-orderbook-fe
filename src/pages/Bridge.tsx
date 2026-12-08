@@ -20,6 +20,7 @@ import {
   type BridgeTokenConfig,
   type EvmChainConfig,
 } from "@/config/bridge";
+import { activeNetwork } from "@/config/activeNetwork";
 import { bridgeExecutionEnabled } from "@/config/wagmi";
 import { BridgeWalletProvider } from "@/components/bridge/Web3ModalProvider";
 import { BridgeProvider, useBridgeProvider } from "@/components/bridge/BridgeProvider";
@@ -408,7 +409,7 @@ export function Bridge() {
   return (
     <Page className="max-w-md">
       <PageTitle title="Bridge" subtitle={B.subtitle} />
-      {bridgeExecutionEnabled ? (
+      {activeNetwork.network === "mainnet" ? <p role="status">{B.mainnetUnavailable}</p> : bridgeExecutionEnabled ? (
         <ConnectGate label={B.connectMain(CHAIN.name)}>
           <BridgeWalletProvider>
             <BridgeProvider>

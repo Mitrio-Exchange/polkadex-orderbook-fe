@@ -5,6 +5,7 @@
 import type { Binding, RegisterInput } from "./codec";
 import { VenueError } from "./errors";
 import type { VenueRest } from "./rest";
+import { checkedChallenge } from "./session";
 import { signRegistration, type VenueKey } from "./signer";
 
 // Engineering rule 14: the copy of the refusals has one home, and the tests import it.
@@ -45,11 +46,12 @@ const worded = (error: unknown): unknown => {
 // minutes ahead, since an unused authorisation stays valid until then for whoever holds it. The
 // scope is the key's limits, null (the default) for none.
 export const registerWithSponsor = async (
-  deps: { rest: Pick<VenueRest, "sponsorRegister">; binding: Binding; enabled?: boolean },
+  deps: { rest: Pick<VenueRest, "sponsorRegister" | "challenge">; binding: Binding; enabled?: boolean },
   main: VenueKey,
   r: RegisterInput
 ): Promise<Record<string, unknown>> => {
   if (deps.enabled !== true) throw new VenueError({ kind: "config", message: SPONSOR_OFF });
+  await checkedChallenge(deps.rest, deps.binding, r.proxy);
   const body = await signRegistration(deps.binding, main, r);
   try {
     return await deps.rest.sponsorRegister(body);

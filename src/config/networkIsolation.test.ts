@@ -5,11 +5,11 @@ import { saveSkipAdvancedReview, skipAdvancedReview } from "@/lib/trade/orderRev
 import { desktopNav, mobileNav } from "@/lib/routes/nav";
 import { faucetEnabled } from "@/lib/faucet/api";
 
-const profile = vi.hoisted(() => ({ network: "testnet", genesisHash: "0x" + "a".repeat(64), venueId: "1" }));
-vi.mock("./activeNetwork", () => ({ activeNetwork: profile }));
+import { activeNetwork as profile } from "./activeNetwork";
+const original = {...profile};
 const wallet = encodeAddress(new Uint8Array(32).fill(7));
 const tuple = {mainAddress: wallet, tradeAddress: wallet};
-afterEach(() => { localStorage.clear(); profile.network = "testnet"; profile.genesisHash = "0x" + "a".repeat(64); profile.venueId = "1"; });
+afterEach(() => { localStorage.clear(); Object.assign(profile, original); });
 
 it("does not restore an unbound account or bypass review using a legacy preference", () => {
   localStorage.setItem("PROFILE/ACTIVE_ACCOUNT", JSON.stringify(tuple));

@@ -1,3 +1,4 @@
+import { scopedKey } from "@/config/activeNetwork";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -77,7 +78,7 @@ function Navigation() { const go = useNavigate(); return <>
   <button onClick={() => go(`/trading/${other.id}`)}>Other market</button>
   <button onClick={() => go("?view=simple")}>Simple URL</button>
 </>; }
-const skipKey = "orderbook.skip-advanced-review.v1";
+const skipKey = scopedKey("orderbook.skip-advanced-review.v1");
 function openQuick() { localStorage.setItem(skipKey, "true"); return open(); }
 function open(search = "") {
   const ui = () => <MemoryRouter initialEntries={[`/trading/${market.id}${search}`]}><Navigation />

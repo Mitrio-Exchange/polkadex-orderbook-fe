@@ -7,6 +7,71 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-07 - Iteration 21, network profiles (#76, #85)
+
+Started after PR #126 merged at `0bb87e2`. Project Iteration 21 is the
+September 3 through September 16, 2027 slot. Both P0 issues were started early.
+
+`NETWORK` selects one settlement profile for web and static builds. Mainnet
+validates the registered genesis, token and address format and rejects local
+endpoints, faucet settings and development accounts. The shell hides the faucet
+and the testnet bridge. Every signed gateway write checks an unsigned challenge
+before signing. The chain adapter checks the RPC genesis and pallet venue before
+reads and transaction construction, including after reconnect. Existing market
+metadata, existential deposits and quote-unit device limits still use their
+chain and market inputs.
+
+The browser scopes remembered accounts, review shortcuts, history and encrypted
+keys by genesis and venue. It retains the original testnet's encrypted store
+on that deployment. Unscoped remembered accounts require a fresh selection.
+Order and cancel journals, pending devices, funding and backup drafts already
+bind the user's applicable account, genesis and venue.
+
+- TDD-red: f553783 | scripts/networkProfile.test.mjs | src/config/envKeys.ts
+- TDD-red: f553783 | scripts/networkProfile.test.mjs | src/config/networkProfile.ts
+- TDD-red: f553783 | src/config/networkIsolation.test.ts | src/config/activeNetwork.ts
+- TDD-red: d7c324b | src/config/networkPresentation.test.ts | src/config/brand.ts
+- TDD-red: f553783 | src/config/networkIsolation.test.ts | src/core/providers/user/profile/localstore.ts
+- TDD-red: f553783 | src/config/networkIsolation.test.ts | src/lib/faucet/api.ts
+- TDD-red: f553783 | src/config/networkIsolation.test.ts | src/lib/indexer/idbStore.ts
+- TDD-red: f553783 | src/config/networkIsolation.test.ts | src/lib/trade/orderReviewPreference.ts
+- TDD-red: f553783 | src/config/keyringScope.test.ts | src/config/keyringScope.ts
+- TDD-red: f553783 | src/config/keyringScope.test.ts | src/providers/NetworkAccounts.tsx
+- TDD-red: f553783 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: f553783 | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+- TDD-red: d7c324b | src/config/networkPresentation.test.ts | src/config/wagmi.ts
+- TDD-red: f553783 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: f553783 | src/core/utils/orderbookService/venue/service.test.ts | src/venue/session.ts
+- TDD-red: f553783 | src/venue/sponsor.test.ts | src/venue/sponsor.ts
+- TDD-red: 755b15e | src/providers/Providers.test.ts | src/providers/Providers.tsx
+- TDD-red: 755b15e | src/venue/rest.test.ts | src/venue/rest.ts
+- TDD-red: 755b15e | src/core/helpers/getAddressFromMnemonic.test.ts | src/core/helpers/getAddressFromMnemonic.ts
+- TDD-red: 755b15e | src/core/utils/orderbookService/venue/chain.test.ts | src/core/utils/orderbookService/venue/chain.ts
+- TDD-red: 2503531 | src/core/providers/public/nativeApi/provider.test.tsx | src/core/providers/public/nativeApi/provider.tsx
+- TDD-red: 2503531 | src/core/providers/public/nativeApi/provider.test.tsx | src/core/providers/public/nativeApi/reducer.ts
+
+Red runs: all 20 Vite profile cases failed. Four signing paths accepted a
+switched venue with a warm session. Account selection and quick review crossed
+network boundaries. The default wallet exposed eight development signers by
+address. The RPC prepared calls and reported exit status for the wrong venue,
+and the native API provider kept an old connection after a mismatch.
+
+Green runs: 4,895 tests across 269 files, TypeScript, all repository guards,
+20 build-profile cases, 12 IPFS artifact cases and 66 script cases. Chrome
+passed all 25 layout, 11 wallet and 10 IPFS cases. Built the web and verified
+IPFS packages. A separate mainnet production build rendered the disabled bridge
+and omitted Test tokens with all external services blocked.
+
+Mutation probes: removing the mainnet genesis check failed two build cases.
+Retaining development pairs failed the mainnet wallet test. Removing the venue
+from browser storage failed both account/review and history isolation.
+Dropping the gateway venue comparison failed the four warm-session write
+cases. These changes ran in a disposable copy.
+
+FC-15 stays partial. Mainnet runtime and venue identity (X1), gateway and RPC
+operations (X2), and history endpoint (X4) need deployment-owner confirmation
+and live qualification. No funds moved and no mainnet release was published.
+
 ## 2026-12-07 - Iteration 20, journey help and chart coverage (#84, #66, #83)
 
 Started early after PR #125 merged at `ebda569`. Project Iteration 20 follows the

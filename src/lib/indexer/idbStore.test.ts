@@ -2,6 +2,7 @@
 // a small hand fake of the few calls idbStore.ts makes. The cache's logic is tested through the
 // memory store in cache.test.ts; this proves the adapter opens, upgrades, reads, writes, clears by
 // prefix and falls back when the browser refuses.
+import { scopedKey } from "@/config/activeNetwork";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HISTORY_DB, LISTS, browserIndexedDb, openHistoryStorage, openIndexedDbStorage } from "./idbStore";
@@ -108,7 +109,7 @@ describe("the IndexedDB adapter", () => {
     const factory = fakeFactory();
     const opened = await openIndexedDbStorage(asFactory(factory));
     expect(opened.ok).toBe(true);
-    expect(factory.dbs.get(HISTORY_DB)?.db.objectStoreNames.contains(LISTS)).toBe(true);
+    expect(factory.dbs.get(scopedKey(HISTORY_DB))?.db.objectStoreNames.contains(LISTS)).toBe(true);
     if (!opened.ok) return;
     await opened.storage.put("g|a|trades", { rows: [1, 2] });
     expect(await opened.storage.get("g|a|trades")).toEqual({ rows: [1, 2] });
@@ -154,7 +155,7 @@ describe("the IndexedDB adapter", () => {
     const storage = await openHistoryStorage(asFactory(factory));
     expect(storage.mode()).toEqual({ kind: "indexeddb" });
     await storage.put("k", 1);
-    factory.dbs.get(HISTORY_DB)!.db.close();
+    factory.dbs.get(scopedKey(HISTORY_DB))!.db.close();
     await storage.put("k", 2);
     expect(storage.mode()).toEqual({ kind: "memory", reason: "failed" });
     expect(await storage.get("k")).toBe(2);

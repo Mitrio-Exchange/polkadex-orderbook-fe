@@ -1,3 +1,4 @@
+import { scopedKey } from "@/config/activeNetwork";
 import { UserAddressTuple } from "@orderbook/core/providers/user/profile/types";
 import {
   ACTIVE_ACCOUNT_KEY,
@@ -8,7 +9,7 @@ import { isValidAddress } from "@orderbook/core/helpers";
 import { parseFavourites } from "@/lib/markets/favourites";
 
 export const setLastUsedAccount = (account: UserAddressTuple) => {
-  localStorage.setItem(ACTIVE_ACCOUNT_KEY, JSON.stringify(account));
+  localStorage.setItem(scopedKey(ACTIVE_ACCOUNT_KEY), JSON.stringify(account));
 };
 
 export const getLastUsedAccount = (): UserAddressTuple | null => {
@@ -19,7 +20,7 @@ export const getLastUsedAccount = (): UserAddressTuple | null => {
     wrong shape (`null`, a string) threw a TypeError on `.tradeAddress`. A
     remembered account is a convenience - losing it costs one reconnect.
   */
-  const raw = localStorage.getItem(ACTIVE_ACCOUNT_KEY);
+  const raw = localStorage.getItem(scopedKey(ACTIVE_ACCOUNT_KEY));
   if (!raw) return null;
   let accounts: Partial<Record<keyof UserAddressTuple, unknown>>;
   try {
@@ -38,7 +39,7 @@ export const getLastUsedAccount = (): UserAddressTuple | null => {
 };
 
 export const setFavoriteMarkets = (markets: string[]) => {
-  localStorage.setItem(FAVORITE_MARKET_KEY, JSON.stringify(markets));
+  localStorage.setItem(scopedKey(FAVORITE_MARKET_KEY), JSON.stringify(markets));
 };
 
 export const getFavoriteMarkets = (): string[] => {
@@ -57,13 +58,13 @@ export const getFavoriteMarkets = (): string[] => {
     parseFavourites returns [] for both. Losing your stars costs one click;
     losing the app costs the session.
   */
-  return parseFavourites(localStorage.getItem(FAVORITE_MARKET_KEY));
+  return parseFavourites(localStorage.getItem(scopedKey(FAVORITE_MARKET_KEY)));
 };
 
 export const setAvatar = (avatar: string) => {
-  localStorage.setItem(AVATAR_KEY, avatar);
+  localStorage.setItem(scopedKey(AVATAR_KEY), avatar);
 };
 
 export const getAvatar = () => {
-  return localStorage.getItem(AVATAR_KEY);
+  return localStorage.getItem(scopedKey(AVATAR_KEY));
 };

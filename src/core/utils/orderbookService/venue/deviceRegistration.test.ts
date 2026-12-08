@@ -122,7 +122,9 @@ describe("setup reads", () => {
     const { api, finalized } = fixture();
     const proxyOwner = finalized.query.venueSettlement.proxyOwner;
     const config = { genesisHash, venueId: 0, pallet: "VenueSettlement", sponsoredRegistration: true };
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ submitted: true, extrinsic_hash: `0x${"ab".repeat(32)}` }), { status: 202 }));
+    const fetch = vi.fn<typeof globalThis.fetch>(async url => String(url).endsWith("/auth/challenge")
+      ? new Response(JSON.stringify({challenge: "0x" + "12".repeat(32), expires_at_ms: 9e12, chain_genesis_hash: genesisHash, venue_id: 0}))
+      : new Response(JSON.stringify({ submitted: true, extrinsic_hash: `0x${"ab".repeat(32)}` }), {status: 202}));
     const calls = { addProxy: vi.fn(async () => ({ name: "add" })), register: vi.fn(async () => ({ name: "register" })), batch: vi.fn(async () => null) };
     const setup = createDeviceRegistration({ config: config as never, api: () => api as never,
       rest: createVenueRest({ baseUrl: "http://localhost:8081", fetch }), calls: calls as never });
@@ -134,8 +136,8 @@ describe("setup reads", () => {
     const { setup, fetch, mainKey, proxyOwner } = flow();
     proxyOwner.mockResolvedValueOnce({ isSome: false } as never);
     await setup.register(request, { main: mainKey, mode: "sponsored", send: vi.fn() });
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({ main, proxy, scope, expires_at: 1010 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toMatchObject({ main, proxy, scope, expires_at: 1010 });
     expect(proxyOwner).toHaveBeenCalledTimes(2);
   });
 
@@ -166,7 +168,7 @@ describe("setup reads", () => {
       .mockRejectedValueOnce(new VenueError({ kind: "config", message: "node settings changed" }));
     await expect(setup.register(request, { main: mainKey, mode: "sponsored", send: vi.fn() }))
       .rejects.toMatchObject({ kind: "network", reason: "setup_pending" });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("refuses the wrong venue before setup reads can claim success", async () => {
