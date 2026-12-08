@@ -53,6 +53,10 @@ test("two packages for one tag agree on the bytes, clean commit, CID and public 
   assert.equal(readFileSync(join(f.out,"site/app.js"),"utf8"),'["3",null,null]');
   const compare = () => f.run("compare",f.out,second);
   const equal = compare(); assert.equal(equal.status,0,equal.stderr);
+  const meta = join(second,"release.json");
+  writeFileSync(meta,JSON.stringify({...record,network:"mainnet"}));
+  assert.notEqual(compare().status,0);
+  writeFileSync(meta,JSON.stringify(record));
   const car = join(second,"site.car"), bytes = readFileSync(car);
   writeFileSync(car,"broken"); assert.notEqual(compare().status,0); writeFileSync(car,bytes);
   writeFileSync(join(second,"site/app.js"),"changed"); assert.notEqual(compare().status,0);
@@ -63,6 +67,9 @@ for (const [name,options,alter,reason] of [
   ["uncommitted source",{},f=>f.write("CHANGELOG.md","changed"),/clean|dirty/i],
   ["server secret in telemetry URL",{profile:{SENTRY_DSN:"https://public:secret@monitor.operator.exchange/9"}},()=>{},/SENTRY_DSN/],
   ["credential in RPC query",{profile:{VENUE_RPC_URL:"wss://rpc.operator.exchange/path?apikey=fixture"}},()=>{},/VENUE_RPC_URL/],
+  ["server proxy in static profile",{profile:{SERVER_BASE_URL:"https://charts.operator.exchange"}},()=>{},/SERVER_BASE_URL/],
+  ["faucet proxy in static profile",{profile:{FAUCET_URL:"https://faucet.operator.exchange"}},()=>{},/FAUCET_URL/],
+  ["enabled faucet in static profile",{profile:{ENABLE_FAUCET:"true"}},()=>{},/ENABLE_FAUCET/],
   ["wrong tag target",{},f=>f.git("-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","--allow-empty","-qm","next"),/tag does not point/i],
   ["ignored Vite overrides",{},f=>f.write(".env.ipfs.local","VITE_BAD=bad"),/\.env/i],
   ["private profile key",{profile:{GATEWAY_SECRET:"fixture"}},()=>{},/GATEWAY_SECRET/],
