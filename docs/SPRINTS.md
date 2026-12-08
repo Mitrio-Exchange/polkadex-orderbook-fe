@@ -24,6 +24,7 @@ all authoritative answers. The release operator retains the previous CID.
 - TDD-red: 682f6ab | scripts/taggedRelease.test.mjs | scripts/tagged-release.mjs
 - TDD-red: 682f6ab | scripts/verifyReleaseHost.test.mjs | scripts/verify-release-host.mjs
 - TDD-red: ef2afe4 | scripts/taggedRelease.test.mjs | vite.config.ts
+- TDD-red: 9b4b0e6 | scripts/taggedRelease.test.mjs | vite.config.ts
 - TDD-red: 2ee2be4 | scripts/taggedRelease.test.mjs | scripts/tagged-release.mjs
 
 | Red checkpoint | Test and observed failure |
@@ -31,18 +32,19 @@ all authoritative answers. The release operator retains the previous CID.
 | `682f6ab` | The tagged-release and host-verification Node tests could not run the missing modules. The deployment switch tests could not import the missing Python switch. |
 | `2db5dff`, `96b34bc` | First deployment and interrupted rollback also failed at switch import. The static-route test failed reading the missing nginx release locations. |
 | `ef2afe4` | Two actual builds of the same tag produced different Bridge chunks and CIDs. The build-option test found no deterministic CommonJS setting. Both credential-bearing URL fixtures also passed packaging before the fix. |
+| `9b4b0e6` | A second repeat on the submitted commit differed. Vite chose the emitter library's ESM wrapper or its CommonJS file depending on which consumer resolved it first. With an ESM consumer first, the resolver regression returned index.mjs instead of index.js. |
 | `5c12bc4` | Five Cloudflare tests failed because the provider adapter and authoritative confirmation function were missing. |
 | `2ee2be4` | The static packager accepted all three server proxy/faucet settings. |
 
 Local green run: 4,897 tests in 270 files, strict TypeScript, repository
-guards, web build, 20 Node release tests, 14 Python tests and 10 Chrome static
-checks. Two independent checkouts at `af6b49d` produced the same 35-file
-release and CAR, CID `bafybeici4uqiqncaaixzavjjebe6b2xs3b3vzduoouh5ifgfc2tt6bq2ky`.
+guards, web build, 21 Node release tests, 14 Python tests and 10 Chrome static
+checks. Six clean checkouts at `5ff42ea` produced the same 35-file
+release and CAR, CID `bafybeide5erxmmod5fm2almffmabilfec4tl47vh2oh2eqwmw5cede75gu`.
 Both offline nodes traversed it, the loopback host passed byte verification and
 the previous fixture was served after rollback. The stamped source changes the
 CID on later commits. The workflow publishes the receipt for its exact head.
 
-Eleven deliberate mutations ran in disposable checkouts. Each failed:
+Twelve deliberate mutations ran in disposable checkouts. Each failed:
 
 | Mutation | Test that caught the break |
 | --- | --- |
@@ -51,6 +53,7 @@ Eleven deliberate mutations ran in disposable checkouts. Each failed:
 | Allow unreviewed configuration | Tag packaging refuses private profile key |
 | Allow a server-only proxy | Tag packaging refuses server proxy in static profile |
 | Disable deterministic CommonJS loading | IPFS release uses deterministic CommonJS initialization |
+| Remove the emitter entry pin | IPFS resolves the emitter consistently and preserves nested versions |
 | Skip HTTP file hashing | Refuses changed served bytes at the root |
 | Admit two copies of the same pin peer | Two recursive pins need different peer IDs |
 | Overwrite a changed DNS record | Refuses stale or ambiguous records |
