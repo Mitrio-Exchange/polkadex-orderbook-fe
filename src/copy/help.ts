@@ -1,0 +1,65 @@
+import { TERMS } from "./terms";
+
+export const HELP = {
+  title: "Help",
+  entry: "Help with this page",
+  search: "Search help",
+  all: "Show all topics",
+  noMatch: "No topics match. Try a coin, a task, or a shorter word.",
+  restore: "Restore a trading key",
+  review: "Review support details",
+  preview: "Details to share",
+  privacy: "Check the help topic, site type and browser connection before you share.",
+  copy: "Copy these details",
+  copied: "Details copied.",
+  copyFailed: "You can still copy this text by hand.",
+  home: "Back to Home",
+} as const;
+
+export const HELP_TOPICS = {
+  setup: {
+    title: "Set up a wallet",
+    body: "Connect the wallet that holds your coins. On a phone, open this site in your wallet browser.",
+    action: "Open wallet setup",
+  },
+  permissions: {
+    title: "Choose what this device can do",
+    body: `Check the coins, trade limits and end date before you let this device trade. Use ${TERMS.thisDevice} to review or remove its access.`,
+    action: TERMS.thisDevice,
+  },
+  add: {
+    title: "Add coins to trade",
+    body: "Choose coins from your wallet and check the fee. Wait until the coins show as ready to trade.",
+    action: TERMS.addFunds,
+  },
+  funds: {
+    title: "Coins held for trades",
+    body: "Coins held for waiting trades cannot fund a new trade. Check which trades are still open before you spend or send those coins.",
+    action: "Open Funds",
+  },
+  limits: {
+    title: "Set a price limit",
+    body: "For a buy, choose the most you will pay per coin. For a sale, choose the least you will take. Your trade may wait if that price is out of reach.",
+    action: "Find a market",
+  },
+  waits: {
+    title: "Check a waiting trade",
+    body: "Check History to see how much traded and how much still waits. If you lost the reply, check the first trade before placing another.",
+    action: "Open History",
+  },
+  send: {
+    title: "Send coins to your wallet",
+    body: "Check the coin, amount, wallet and fee before you send. Check History to see if the coins reached your wallet.",
+    action: TERMS.sendToWallet,
+  },
+  bridge: {
+    title: "Move coins from a second network",
+    body: "Check both networks and the fee before you send. Check that the coins arrived in your wallet before you add them to trade.",
+    action: "Open the bridge",
+  },
+  recovery: {
+    title: "Get your keys or coins back",
+    body: "Use your backup file and its password to restore your trading key. If trading is down, check whether you can take coins out directly.",
+    action: "Check if I can take coins out",
+  },
+} as const;

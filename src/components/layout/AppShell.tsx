@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Outlet, NavLink } from "react-router-dom";
 import { RiCloseLine } from "@remixicon/react";
 
+import { HelpLink } from "@/components/common/HelpLink";
 import { Header } from "./Header";
 import { ConnectionBanner } from "@/components/common/ConnectionBanner";
 import { SettingsPanel } from "./SettingsPanel";
@@ -24,6 +25,7 @@ export function AppShell() {
       <main className="flex-1 flex flex-col">
         <Outlet />
       </main>
+      <footer className="border-t border-border px-4 py-2 text-right"><HelpLink /></footer>
 
       <nav aria-label={HOME.mainPages} className="sticky bottom-0 z-20 grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
         {PRIMARY_NAV.map(item => (

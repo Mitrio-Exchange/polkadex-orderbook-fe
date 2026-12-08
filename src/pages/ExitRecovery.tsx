@@ -1,3 +1,4 @@
+import { HelpLink } from "@/components/common/HelpLink";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { exitLedgerPath } from "@/venue/exit";
@@ -161,6 +162,7 @@ export function ExitRecovery() {
           <Button variant="secondary" onClick={refresh}>{T.again}</Button>
         </>}
       </Card>
+      <HelpLink topic="recovery" />
       <Link to="/" className="text-sm text-accent-2 underline">{T.home}</Link>
     </div>
   </main>;
