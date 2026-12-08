@@ -151,7 +151,9 @@ describe("the key's limits in the authorisation (ruling 77, ProxyScope)", () => 
 const gateway = (status: number, body: unknown) => {
   const fetch = vi.fn<typeof globalThis.fetch>();
   fetch.mockResolvedValue(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
-  return { fetch, rest: createVenueRest({ baseUrl: BASE, fetch }) };
+  return { fetch, rest: {...createVenueRest({ baseUrl: BASE, fetch }), challenge: vi.fn(async () => ({
+    challenge: "0x" + "07".repeat(32), expires_at_ms: 9e12, chain_genesis_hash: u8aToHex(FIXTURE.genesisHash), venue_id: FIXTURE.venueId,
+  }))} };
 };
 
 describe("registerWithSponsor, behind VENUE_SPONSORED_REGISTRATION", () => {
@@ -163,6 +165,15 @@ describe("registerWithSponsor, behind VENUE_SPONSORED_REGISTRATION", () => {
       await expect(refused).rejects.toMatchObject({ kind: "config", message: SPONSOR_OFF });
     }
     expect(sign).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a sponsor on another genesis before asking the funding wallet to sign", async () => {
+    const { fetch, rest } = gateway(200, {});
+    rest.challenge.mockResolvedValueOnce({challenge: "0x" + "07".repeat(32), expires_at_ms: 9e12, chain_genesis_hash: "0x" + "55".repeat(32), venue_id: 0});
+    const { signer, seen } = extension();
+    await expect(registerWithSponsor({rest, binding: FIXTURE, enabled: true}, walletKey(BOB, signer), REQUEST)).rejects.toMatchObject({kind: "config"});
+    expect(seen).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();
   });
 
