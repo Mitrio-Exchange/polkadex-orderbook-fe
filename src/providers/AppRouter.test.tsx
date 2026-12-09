@@ -127,3 +127,13 @@ describe("mainnet spot eligibility", () => {
     },
   );
 });
+
+it("keeps the mainnet answer across public Help navigation within the same loaded page", async () => {
+  vi.stubEnv("VITE_NETWORK", "mainnet");
+  history.replaceState(null, "", "/markets");
+  render(<AppRouter mode="production"><Link to="/help">Read Help</Link></AppRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "I meet these rules" }));
+  fireEvent.click(screen.getByRole("link", { name: "Read Help" }));
+  fireEvent.click(screen.getByRole("link", { name: "Back to Home" }));
+  expect(await screen.findByRole("link", { name: "Read Help" })).toBeVisible();
+});
