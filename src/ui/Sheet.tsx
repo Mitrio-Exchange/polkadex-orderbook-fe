@@ -60,11 +60,18 @@ export function Sheet({
       return;
     }
     if (e.key !== "Tab" || !panel.current) return;
-    const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    if (items.length === 0) return;
+    const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(item =>
+      item.tabIndex >= 0 && !item.matches(":disabled, input[type=hidden]") &&
+      !item.closest("[hidden], [inert]") && (item.checkVisibility?.({ visibilityProperty: true }) ?? true)
+    );
+    if (items.length === 0) {
+      e.preventDefault();
+      panel.current.focus();
+      return;
+    }
     const first = items[0];
     const last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
