@@ -7,6 +7,26 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-08 - Iteration 26, testnet journey qualification (#88)
+
+Refs #88, QUAL-1. PR #131 merged at `da6cfa0`. Item #82 depends on Q1 through Q4 and the live release gates, so Iteration 26 starts with Q1.
+
+**What changed.** The existing release-testnet journey now has a daily GitHub Actions run at 06:17 UTC and a manual trigger on the default branch. The operator supplies a disposable deployment through the qualification-testnet environment. Each harness RPC connection checks genesis and, for scheduled runs, the expected runtime version before returning a connection to the test accounts. The summary records the harness revision, operator-reported app revision and API version, origin, node, gateway, expected chain identity, wallet type and observed browser version. Jobs run serially. Browser storage, traces and wallet state stay on the ephemeral runner.
+
+**Red run.** The new Node suites initially failed with ERR_MODULE_NOT_FOUND for the chain guard and journey report checker. After adding the guard the workflow test still failed because the scheduled workflow was missing. The tests were committed before the implementation at 9014db3, 35d2aa6 and 826b02e.
+
+**Green run.** All 4,999 application tests across 273 files, 98 script checks (including the 14 new tests), application TypeScript, guards and the production build passed. Playwright discovered 55 journey cases across 13 files. An additional typecheck of the whole e2e directory reported the same six errors at the same locations on merged main and on this branch.
+
+**Mutation probes.** In a disposable copy, the identity tests caught removing each of mainnet rejection, mismatched genesis, malformed identity, disconnect and runtime version comparison. The integration test caught bypassing verification at connection creation. Workflow tests caught removing the cron and replacing execution with discovery. Report tests caught accepting a skipped, unexpected or flaky case, a runner error, zero cases, or a missing count. All 14 changes failed the intended test.
+
+**Not done.** No operator-approved release-testnet deployment or disposable account readiness was supplied. A scheduled run becomes available on merge and fails before account setup until the environment is configured. Scheduling and test discovery provide no live qualification evidence. The injected wallet does not qualify supported wallet extensions. Keep #88 open for observed runtime/API and deployment evidence, remaining failure cases, real wallets, per-feature outcomes and follow-up on failures. #81 still awaits counsel. The review used the repository UX notes because the maintained copy was unavailable.
+
+- TDD-red: 9014db3 | e2e/scripts/qualification.test.mjs | e2e/lib/chain.ts
+- TDD-red: 9014db3 | e2e/scripts/qualification.test.mjs | .github/workflows/testnet-journey.yml
+- TDD-red: 9014db3 | e2e/scripts/qualification.test.mjs | e2e/scripts/verifiedChain.ts
+- TDD-red: 826b02e | e2e/scripts/qualification.test.mjs | e2e/scripts/verifiedChain.ts
+- TDD-red: 35d2aa6 | e2e/scripts/journeyResult.test.mjs | e2e/scripts/journeyResult.mjs
+
 ## 2026-12-08 - Iteration 25, mainnet eligibility and launch content (#81)
 
 Started from merged PR #130 at `a2a608d`. Work began ahead of the October 29 through November 11, 2027 Project slot. The CEO selected the spot sanctions rule and approved [the current orderbook](https://orderbook.polkadex.ee) as the destination for former ocex users. FC-14 remains Partial pending launch review.
