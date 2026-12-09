@@ -380,9 +380,9 @@ it("shows original and filled base quantities, including zero, and explains miss
   ] });
   mount();
   const sell = within(await screen.findByRole("group", { name: T.trade("14") }));
-  expect(sell.getByText("Original amount").nextElementSibling).toHaveTextContent("0.003 PDEX");
-  expect(sell.getByText("Already filled").nextElementSibling).toHaveTextContent("0 PDEX");
+  expect(sell.getByText("Amount at start").nextElementSibling).toHaveTextContent("0.003 PDEX");
+  expect(sell.getByText("Amount traded").nextElementSibling).toHaveTextContent("0 PDEX");
   const buy = within(screen.getByRole("group", { name: T.trade("13") }));
-  expect(buy.getByText("The original and filled amounts are unavailable.")).toBeVisible();
+  expect(buy.getByText("We could not check the amount at the start or how much has traded.")).toBeVisible();
   expect(buy.getByText("0.003 USDT")).toBeVisible();
 });
