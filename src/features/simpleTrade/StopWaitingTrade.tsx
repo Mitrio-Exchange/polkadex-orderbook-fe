@@ -16,7 +16,13 @@ export function StopWaitingTrade({ row, base, quote, snapshot, readable, onClose
 }) {
   const gate = useSigningGate();
   const latest = useRef({ snapshot, readable }); latest.current = { snapshot, readable };
-  const canSend = () => latest.current.readable && waitingTradeCurrent(row.id, latest.current.snapshot);
+  const canSend = () => {
+    const { snapshot, readable } = latest.current;
+    if (!readable || !waitingTradeCurrent(row.id, snapshot)) return false;
+    const current = snapshot?.rows.find(trade => trade.id === row.id);
+    return current?.remaining === row.remaining && current.held === row.held &&
+      current.price === row.price && current.side === row.side;
+  };
   const { stage, send } = useStopWaitingTrade(row.id, canSend);
   const held = !!gate.unlockFor; const busy = stage.at === "sending" || held;
   const close = () => { gate.onDismiss(); onClose(stage.at === "result" ? stage.seq : undefined); };

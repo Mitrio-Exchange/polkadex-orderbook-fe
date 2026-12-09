@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 32, partial fills during stop review (#92)
+
+Simple now checks the latest remaining amount, held funds, price and side against the trade the user reviewed. An observed change disables confirmation and asks the trader to go back and check again. The same check runs when resuming from unlock, before signing and immediately before submission. A newer read with identical details keeps the review usable.
+
+**Red run.**
+
+At 6529ee7, running `yarn vitest run src/features/simpleTrade/WaitingTrades.test.tsx` produced six failures. Each changed-field case still had an enabled confirmation button. The partial-fill drills reached the simulated broadcast after an update before signing and after an update between signing and submission.
+
+**Green run.**
+
+All 45 focused component tests passed. The full suite passed 5,031 tests in 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Removed each comparison individually and restored it. Removing the remaining-amount comparison failed the changed-remaining test and both signing/submission race tests. Removing held funds, price or side failed the respective changed-field test.
+
+**Not done.**
+
+A fill can still occur on the exchange after the last observed read. Exact receipts and the existing unknown-outcome handling still govern requests already sent. Live-wallet race qualification, original and filled quantities, terminal outcomes and lost-receipt verification remain open in #92. The UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 6529ee7 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/StopWaitingTrade.tsx
+
 ## 2026-12-09 - Iteration 31, inbound bridge trade need (#91)
 
 When a trader chooses another network from Add funds, the inbound bridge shows the coin and exact shortfall for the selected wallet and venue. The transfer screen also passes an unedited suggestion. The bridge leaves the source coin and send amount under the user's control. It hides the trade need on outbound routes, on a wallet or venue mismatch, and when the venue asset cannot be identified. An unknown or unrepresentable shortfall shows only the coin.
