@@ -32,9 +32,9 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   return (
     // Wraps at large text (WCAG 1.4.10): one 56px row otherwise, and at 200% on a phone the buttons
     // move under the logo instead of pushing every page sideways.
-    <header className="relative md:sticky md:top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 min-h-14 border-b border-border bg-bg">
+    <header className="max-md:[&_:is(a,button)]:min-h-[44px] max-md:[&_:is(a,button)]:min-w-[44px] relative md:sticky md:top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 min-h-14 border-b border-border bg-bg">
       <div className="flex items-center gap-3 lg:gap-6">
-        <Link to="/" aria-label={SHELL.home(BRAND.name)}>
+        <Link className="inline-flex items-center justify-center" to="/" aria-label={SHELL.home(BRAND.name)}>
           <Logo withWordmark={false} className="md:hidden" />
           <Logo className="hidden md:inline-flex" />
         </Link>
@@ -72,8 +72,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
         {/*
           AT EVERY WIDTH, not hidden on mobile. Learnings 3.6: hiding something
           at a breakpoint assumes the other size has another route to it, and
-          there is no other route to the notification history. It is a 36px icon
-          button, the same footprint as the hamburger beside it.
+          there is no other route to the notification history. The phone header gives both icon buttons the same touch target.
 
           Shown whether or not a wallet is connected. The panel explains what
           will appear in it, which is more use than a control that comes and

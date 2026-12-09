@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { DEMO as T } from "@/copy/demo";
 import { TRADE } from "@/lib/routes/wallet";
@@ -49,6 +49,18 @@ export function Demo() {
   const [review, setReview] = useState<{ request: Request; summary: string } | null>(null);
   const [error, setError] = useState("");
 
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const result = useRef<HTMLParagraphElement>(null);
+  const focusAfterReview = useRef<"amount" | "result" | null>(null);
+
+  useLayoutEffect(() => {
+    if (review) reviewHeading.current?.focus();
+    else if (focusAfterReview.current === "amount") form.current?.querySelector("input")?.focus();
+    else if (focusAfterReview.current === "result") result.current?.focus();
+    focusAfterReview.current = null;
+  }, [review]);
+
   function persist(state: DemoState, events: DemoCommand[]) {
     let stored = false;
     try {
@@ -82,6 +94,7 @@ export function Demo() {
   function commit(command: DemoCommand) {
     if (!session) return;
     const next = runDemo(session.state, command);
+    if (review) focusAfterReview.current = "result";
     setReview(null);
     if (!next.ok) {
       setOutcome("fill");
@@ -110,7 +123,7 @@ export function Demo() {
         <Balances state={session.state} />
         <Card className="space-y-4 p-4 sm:p-6">
           <p className="text-sm text-muted">{T.price(COINS[0], `${PRACTICE_PRICE} ${COINS[1]}`)}</p>
-          <form hidden={!!review || session.state.pending} onSubmit={e => { e.preventDefault(); preview(); }}>
+          <form ref={form} hidden={!!review || session.state.pending} onSubmit={e => { e.preventDefault(); preview(); }}>
             <div role="group" aria-label={T.actionGroup} className="mb-4 flex flex-wrap gap-2">
               {(["add", "buy", "sell", "send"] as const).map(item =>
                 <Button type="button" size="sm" variant={action === item ? "primary" : "secondary"} key={item}
@@ -132,13 +145,13 @@ export function Demo() {
             <Button type="submit">{T.review}</Button>
           </form>
           {review && <div className="space-y-3">
-            <h2 className="font-semibold">{T.reviewTitle}</h2><p>{review.summary}</p>
+            <h2 ref={reviewHeading} tabIndex={-1} className="font-semibold">{T.reviewTitle}</h2><p>{review.summary}</p>
             <div className="flex flex-wrap gap-2"><Button onClick={() => commit(review.request)}>
               {isTrade(review.request.action) ? T.confirmTrade : T.confirmTransfer}
-            </Button><Button variant="secondary" onClick={() => setReview(null)}>{T.back}</Button></div>
+            </Button><Button variant="secondary" onClick={() => { focusAfterReview.current = "amount"; setReview(null); }}>{T.back}</Button></div>
           </div>}
-          {error && <p role="alert" className="text-down">{error}</p>}
-          {!error && !review && (session.state.last || session.state.pending) && <p role="status">
+          {error && <p ref={result} tabIndex={-1} role="alert" className="text-down">{error}</p>}
+          {!error && !review && (session.state.last || session.state.pending) && <p ref={result} tabIndex={-1} role="status">
             {session.state.pending ? T.lost : session.state.last}
           </p>}
           {session.state.pending && <Button onClick={() => commit({ action: "check" })}>{T.check}</Button>}
