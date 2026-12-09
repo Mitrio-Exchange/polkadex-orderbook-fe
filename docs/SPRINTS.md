@@ -7,6 +7,29 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 38, requested dates for History exports (#64)
+
+On either History tab, traders can edit the first and last local calendar dates and apply the range. The existing session and history readers filter the results, including both endpoints. The picker stays available when the chosen dates return no rows. Empty or reversed dates disable Apply. The CSV records the applied start and end instants in UTC on every exported row. The existing Rows shown column continues to disclose the gateway's recent-history limit.
+
+**Red run.**
+
+At 4a6da39 the order and trade integration tests could read the initial records but failed to find Apply dates. They exercise the shipping query hooks and session context, local midnight and the last millisecond, rejected input, an empty range result, and the CSV download.
+
+**Green run.**
+
+All 5,103 tests passed in 273 files. Both reader and export cases also passed for the 23-hour spring transition day in America/Chicago. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Five breaks were caught and restored. Ending the range at midnight dropped the last record. Allowing invalid dates failed the disabled-button check. Reusing the previous dates retained out-of-range rows. Substituting the end for the exported start or the start for the end failed the UTC bounds assertion.
+
+**Not done.**
+
+The selected dates filter recent gateway records. A complete historical export still needs indexed coverage. Transfer date filtering, source age and lag, and indexed transfer timestamps remain open under #64. No live wallet or release-testnet qualification was run. UX review used the repository notes because the maintained file was unavailable.
+
+- TDD-red: 4a6da39 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 4a6da39 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-09 - Iteration 37, trade CSV proceeds (#64)
 
 The Trade History CSV names the received coin and exports the gross amount, trading fee and net amount for each mapped fill. Buys receive base coin and sells receive quote coin. The account's maker or taker role determines the fee. The gateway supplies the gross amount and fee in smallest units, so subtraction happens before decimal formatting. A fee equal to the gross amount produces a known zero. A fee greater than the gross amount leaves the net field blank.

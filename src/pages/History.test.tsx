@@ -1,4 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Provider as SessionContext } from "@orderbook/core/providers/user/sessionProvider/context";
+import { useOrderHistory as readOrders } from "@orderbook/core/hooks/useOrderHistory";
+import { useTradeHistory as readTrades } from "@orderbook/core/hooks/useTradeHistory";
+import { useOrderHistory, useTradeHistory } from "@orderbook/core/hooks";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -39,8 +45,8 @@ let lists: Record<keyof typeof ROWS, unknown[]> = ROWS;
 
 vi.mock("@orderbook/core/hooks", () => ({
   useOpenOrders: () => ({ openOrders: lists.openOrders, isLoading: false, isError: false }),
-  useOrderHistory: () => ({ orderHistory: lists.orderHistory, isLoading: false, isError: false }),
-  useTradeHistory: () => ({ trades: lists.trades, isLoading: false, isError: false }),
+  useOrderHistory: vi.fn(() => ({ orderHistory: lists.orderHistory, isLoading: false, isError: false })),
+  useTradeHistory: vi.fn(() => ({ trades: lists.trades, isLoading: false, isError: false })),
   useTransactions: () => ({
     deposits: lists.deposits,
     allWithdrawals: lists.allWithdrawals,
@@ -56,7 +62,12 @@ vi.mock("@/components/trading/CancelOrderButton", () => ({
 }));
 
 // Its wallet extension assets do not load under jsdom, and no tab here reaches a wallet.
-vi.mock("@aksumite/react-providers", () => ({}));
+vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: null }) }));
+vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({
+  venueService: () => ({ account: () => ({
+    trades: async () => lists.trades, orders: async () => ({ history: lists.orderHistory }),
+  }) }),
+}));
 
 const wallet = vi.hoisted(() => ({ main: "5Main" }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
@@ -453,3 +464,50 @@ it("exports each trade's exact proceeds and leaves unavailable amounts blank", a
     ["Unit", "0.002", "0", "0.002"], ["Unit", "0.002", "0.003", ""], ["", "", "", ""],
   ]);
 });
+
+it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
+  "applies both local calendar boundaries in the real %s reader and CSV", async (tab, key) => {
+    const client = new QueryClient();
+    vi.mocked(useOrderHistory).mockImplementation(readOrders);
+    vi.mocked(useTradeHistory).mockImplementation(readTrades);
+    const from = new Date(2026, 2, 8);
+    const to = new Date(2026, 2, 8, 23, 59, 59, 999);
+    const times = [from.getTime() - 1, from.getTime(), to.getTime(), to.getTime() + 1];
+    lists = { ...ROWS, [key]: times.map((ms, i) => ({ ...ROWS[key][0], timestamp: new Date(ms), market: { ...MARKET, name: `Pair ${i}` } })) };
+    function Session() {
+      const [range, setRange] = useState({ dateFrom: new Date(2026, 0, 1), dateTo: new Date(2026, 11, 31, 23, 59, 59, 999) });
+      return <SessionContext value={{ ...range, dispatchUserSessionData: setRange }}><History /></SessionContext>;
+    }
+    const view = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/wallet/activity?tab=${tab}`]}><Session /></MemoryRouter></QueryClientProvider>);
+    try {
+      expect(await screen.findByText("Pair 0")).toBeVisible();
+      const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      const apply = screen.getByRole("button", { name: "Apply dates" });
+      change("From (local date)", "2026-03-09");
+      change("Through (local date)", "2026-03-08");
+      expect(apply).toBeDisabled();
+      change("From (local date)", "");
+      expect(apply).toBeDisabled();
+      change("From (local date)", "2026-03-08");
+      expect(screen.getByText("Pair 3")).toBeVisible();
+      await userEvent.click(apply);
+      await waitFor(() => expect(screen.queryByText("Pair 0")).toBeNull());
+      expect(await screen.findByText("Pair 1")).toBeVisible();
+      expect(screen.getByText("Pair 2")).toBeVisible();
+      expect(screen.queryByText("Pair 3")).toBeNull();
+      const [header, ...rows] = await downloadHistoryCsv();
+      const columns = ["Range start (UTC)", "Range end (UTC)"].map(name => header.split(",").indexOf(name));
+      expect(rows.map(row => columns.map(i => row.split(",")[i]))).toEqual(Array(2).fill([from.toISOString(), to.toISOString()]));
+      change("From (local date)", "2026-03-10");
+      change("Through (local date)", "2026-03-10");
+      await userEvent.click(screen.getByRole("button", { name: "Apply dates" }));
+      await screen.findByText(tab === "orders" ? "No recent orders to show." : "No recent trades to show.");
+      expect(screen.getByLabelText("From (local date)")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+    } finally {
+      view.unmount();
+      client.clear();
+      vi.mocked(useOrderHistory).mockReset();
+      vi.mocked(useTradeHistory).mockReset();
+    }
+  });
