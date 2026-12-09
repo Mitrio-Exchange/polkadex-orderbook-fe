@@ -69,3 +69,16 @@ for (const settings of [
 ]) test("refuses unsafe or duplicate operations endpoints " + Object.keys(settings)[0], async () => {
   await assert.rejects(build(settings),new RegExp(Object.keys(settings)[0]));
 });
+
+test("Vite exposes only the explicitly declared browser configuration in every release mode",async()=>{
+  const {resolveConfig}=await import("vite");
+  const prior=process.env;
+  try{
+    process.env={PATH:prior.PATH,HOME:prior.HOME,...valid,VITE_UNREVIEWED_SETTING:"fixture-only"};
+    for(const mode of ["mainnet","ipfs"]){
+      const config=await resolveConfig({root:fixture,configFile,mode,logLevel:"silent"},"build");
+      assert.equal(config.env.VITE_UNREVIEWED_SETTING,undefined);
+      assert.equal(JSON.parse(config.define["import.meta.env.VITE_NETWORK"]),"mainnet");
+    }
+  } finally {process.env=prior;}
+});
