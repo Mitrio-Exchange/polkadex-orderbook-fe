@@ -138,3 +138,13 @@ it("keeps the mainnet answer across public Help navigation within the same loade
   fireEvent.click(screen.getByRole("link", { name: "Back to Home" }));
   expect(await screen.findByRole("link", { name: "Read Help" })).toBeVisible();
 });
+
+it("opens the static testnet risk reference without starting exchange providers", async () => {
+  vi.stubEnv("VITE_NETWORK", "testnet");
+  history.replaceState(null, "", "/release/#/risks");
+  const mount = vi.fn();
+  function Exchange() { useEffect(() => { mount(); }, []); return null; }
+  render(<AppRouter mode="ipfs"><Exchange /></AppRouter>);
+  expect(await screen.findByRole("heading", { name: "Trading risks" })).toBeVisible();
+  expect(mount).not.toHaveBeenCalled();
+});
