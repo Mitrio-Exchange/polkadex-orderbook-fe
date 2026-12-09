@@ -13,7 +13,11 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
 import { Card, Tabs } from "@/ui";
-import { num, stepped } from "@/lib/format";
+import { balanceText } from "@/lib/wallet/exactCapacity";
+import { amountText } from "@/lib/trade/display";
+import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
+import { stepped } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
 import { resolveListState, type ListStateInput } from "@/lib/lists/listState";
 import { useIsConnected } from "@/lib/account/useIsConnected";
@@ -56,6 +60,7 @@ export function History() {
         <Card className="overflow-hidden">
           <div className="px-3 py-2 border-b border-border">
             <Tabs value={tab} onChange={setTab} items={TABS} />
+            <p className="mt-2 text-xs text-muted">{HISTORY.coverage[tab]}</p>
           </div>
           <div className="min-h-[300px]">
             {tab === HISTORY_TAB.open && <OpenOrders />}
@@ -168,7 +173,7 @@ export function OrderHistory() {
         <ExportCsvButton
           rows={orderHistory}
           filenameLabel="order history"
-          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.dateColumn, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
@@ -176,6 +181,7 @@ export function OrderHistory() {
             o.quantity,
             o.status,
             historyDate(o.timestamp),
+            HISTORY.coverage.orders,
             HISTORY.snapshotUnchecked,
           ]}
         />
@@ -221,13 +227,14 @@ export function TradeHistory() {
         <ExportCsvButton
           rows={trades}
           filenameLabel="trade history"
-          headers={["Pair", "Side", "Price", "Amount", HISTORY.dateColumn, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
             t.price,
             t.qty,
             historyDate(t.timestamp),
+            HISTORY.coverage.trades,
             HISTORY.snapshotUnchecked,
           ]}
         />
@@ -302,6 +309,11 @@ function Withdrawals() {
     </>
   );
 }
+function transferAmount(row: { amountText?: string; amount: unknown }): string | null {
+  if (row.amountText !== undefined) return balanceText(row.amountText);
+  return balanceText(typeof row.amount === "number" ? numberText(row.amount) : row.amount);
+}
+
 /**
  * Deposits and withdrawals share a shape, so they share a list and one export.
  *
@@ -323,12 +335,13 @@ function TxList({ items, label, direction }: { items: any[]; label: string; dire
         <ExportCsvButton
           rows={items}
           filenameLabel={label}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn]}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
-            t.amount,
+            transferAmount(t),
             statusText(t),
             historyDate(t.timestamp),
+            HISTORY.coverage[direction === "deposit" ? "deposits" : "withdrawals"],
           ]}
         />
       </div>
@@ -336,7 +349,7 @@ function TxList({ items, label, direction }: { items: any[]; label: string; dire
       {items.map((t: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span>{t.asset?.ticker ?? t.asset ?? t.ticker}<RowDate timestamp={t.timestamp} /></span>
-          <span className="text-right mono">{num(t.amount)}</span>
+          <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || UNKNOWN_FIGURE}</span>
           <span className="text-right text-muted">{statusText(t)}</span>
         </div>
       ))}

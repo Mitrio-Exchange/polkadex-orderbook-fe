@@ -2,6 +2,14 @@ import { TERMS } from "./terms";
 
 export const HISTORY = {
   utcTime: (iso: string) => iso.replace("T", " ").replace(/\.\d{3}Z$/, " UTC"),
+  coverageColumn: "Rows shown",
+  coverage: {
+    open: "Orders still on the book.",
+    orders: "Recent orders from the exchange. Some past orders may be left out.",
+    trades: "Recent trades from the exchange. Older trades may be missing.",
+    deposits: "Funds added since the last time the network saved its state.",
+    withdrawals: "Pending sends and sends in the latest list from the exchange.",
+  },
   dateColumn: "Date (UTC)",
   dateUnknown: "Date not known",
   subtitle: "Your orders, trades and transfers, newest first.",
