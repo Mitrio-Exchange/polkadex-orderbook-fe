@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 41. PR #146 merged. Order exports include order IDs, requested and traded amounts and coin units (#64). On the Project calendar, #64 is current and #63 is queued for December 11.
+
 2026-12-09, Iteration 40. PR #145 merged. Trade exports preserve both executed amounts and their coin units (#64). Full indexed coverage and live reconciliation remain open.
 
 2026-12-09, Iteration 39. PR #144 merged. Orders and trades show the last successful gateway read and export its UTC timestamp. Indexed coverage and lag remain open (#64).
@@ -32,8 +34,6 @@
 
 2026-12-08, Iteration 25. PR #130 merged. P0 #81 adds mainnet trading risks, privacy disclosures, searchable FAQs and the former ocex destination. The CEO selected the spot sanctions rule. The browser requires a declaration before live access. Counsel owns final wording and review of enforcement across hosts and the venue. FC-14 stays Partial. Security findings on #80 and CEO decisions #99/#103 remain open. No new deadline is recorded for the next 14 days.
 
-2026-12-08, Iteration 24. PR #129 merged. P0 #80 adds release asset checks, a CI dependency audit and licence evidence. The scan fell from 82 matches to 20 across 12 advisories. Tags remain blocked. Independent review, K1 (#99), real-wallet and deployed-origin qualification and the distribution decision remain open. FC-03 and FC-15 stay Partial. Operations owns live checks on #79.
-
-Iterations 3 through 23 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 24 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.

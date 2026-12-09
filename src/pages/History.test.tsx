@@ -543,3 +543,21 @@ it("exports both executed amounts with their coins and preserves older trade row
     ["0", "Unit", "0", "VQ"], ["", "", "", ""], ["0.004", "", "", ""],
   ]);
 });
+
+it("exports recorded order fills separately from requested amounts, with IDs and coin units", async () => {
+  const order = ROWS.orderHistory[0];
+  const market = { ...MARKET, baseAsset: { ticker: "Unit" }, quoteAsset: { ticker: "VQ" } };
+  lists = { ...ROWS, orderHistory: [
+    { ...order, market, orderId: "90071992547409931", quantity: "9007199254740993.000000000002", filledQuantity: "9007199254740993.000000000001" },
+    { ...order, market, orderId: "61", filledQuantity: "0" },
+    { ...order, orderId: undefined, filledQuantity: undefined },
+    { ...order, orderId: "63", filledQuantity: "unknown" },
+  ] };
+  await open("Order History");
+  const [header, ...rows] = await downloadHistoryCsv();
+  const columns = ["Order ID", "Amount", "Amount traded", "Base coin", "Quote coin"].map(name => header.split(",").indexOf(name));
+  expect(rows.map(row => columns.map(i => row.split(",")[i]))).toEqual([
+    ["90071992547409931", "9007199254740993.000000000002", "9007199254740993.000000000001", "Unit", "VQ"],
+    ["61", "0.003", "0", "Unit", "VQ"], ["", "0.003", "", "", ""], ["63", "0.003", "", "", ""],
+  ]);
+});
