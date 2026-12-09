@@ -1,0 +1,68 @@
+name: Release testnet journey
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-testnet-journey
+  cancel-in-progress: false
+
+jobs:
+  journey:
+    if: github.ref_name == github.event.repository.default_branch && vars.Q1_RELEASE_CONFIRMED == 'true'
+    environment: qualification-testnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      E2E_BASE_URL: ${{ vars.Q1_APP_ORIGIN }}
+      E2E_RPC_URL: ${{ vars.Q1_RPC }}
+      E2E_GATEWAY_UPSTREAM: ${{ vars.Q1_GATEWAY }}
+      E2E_GENESIS_HASH: ${{ vars.Q1_GENESIS }}
+      E2E_RUNTIME_SPEC: ${{ vars.Q1_RUNTIME_SPEC }}
+      E2E_ID: ${{ vars.Q1_VENUE_ID }}
+      E2E_PALLET: ${{ vars.Q1_PALLET }}
+      APP_CID: ${{ vars.Q1_DEPLOYED_CID }}
+      INDEXER_URL: ${{ vars.Q1_INDEXER_URL }}
+      APP_COMMIT: ${{ vars.Q1_DEPLOYED_COMMIT }}
+      API_VERSION: ${{ vars.Q1_API_VERSION }}
+    steps:
+      - name: Require the operator's disposable release testnet
+        env:
+          READY: ${{ vars.Q1_DISPOSABLE_TESTNET_READY }}
+        run: |
+          test "$READY" = "true"
+          for key in E2E_BASE_URL E2E_RPC_URL E2E_GATEWAY_UPSTREAM E2E_GENESIS_HASH E2E_RUNTIME_SPEC E2E_ID E2E_PALLET APP_COMMIT APP_CID INDEXER_URL API_VERSION; do
+            if [[ -z "${!key}" ]]; then echo "Missing $key"; exit 1; fi
+          done
+          [[ "$APP_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - name: Record test configuration
+        working-directory: e2e
+        run: |
+          {
+            echo "Harness $GITHUB_SHA, operator-reported app $APP_COMMIT, API $API_VERSION"
+            echo "Operator-reported artifact $APP_CID, indexer $INDEXER_URL"
+            echo "App $E2E_BASE_URL, RPC $E2E_RPC_URL, gateway $E2E_GATEWAY_UPSTREAM"
+            echo "Expected genesis $E2E_GENESIS_HASH and runtime $E2E_RUNTIME_SPEC"
+            echo "Injected development wallet, $(npx playwright --version)"
+            node --input-type=module -e "import { chromium } from 'playwright'; const browser = await chromium.launch(); console.log('Chromium', browser.version()); await browser.close();"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - run: npx playwright test --max-failures=1
+        working-directory: e2e
+      - name: Require a complete journey
+        if: success()
+        run: node e2e/scripts/journeyResult.mjs e2e/.run/results.json >> "$GITHUB_STEP_SUMMARY"

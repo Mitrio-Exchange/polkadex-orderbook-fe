@@ -39,3 +39,18 @@ Development paths only, funded from `E2E_FUNDER` on first use: `//Fe1` sets up i
 | `70-readiness` | every route signed out and in, at desktop and phone width |
 | `75-layout` | signed out: the view toggle's two words apart, the toggle and the connect button on screen at 390 px with text at 100%, 150% and 200%, no route scrolling sideways, and the top bar and the trade header on one row at desktop width, and it runs alone with `--no-deps` |
 | `80-withdraw` | trading to funding, paid with no claim by the user, every status shown on the way |
+
+## Scheduled release-testnet qualification
+
+The Release testnet journey workflow has a daily 06:17 UTC trigger. The job stays disabled until the operator sets the repository variable `Q1_RELEASE_CONFIRMED=true` for a verified deployment. Operators can also dispatch it on the default branch. It targets a deployed app and a dedicated, resettable venue testnet reachable from a GitHub runner. The suite funds development accounts, registers devices, trades and withdraws. Restore the testnet fixture before each run, including the funded development funder, sponsor and populated market used by the specs.
+
+Set public variables in the GitHub environment `qualification-testnet`. Use credential-free URLs. Set `Q1_APP_ORIGIN`, `Q1_RPC` (WebSocket), `Q1_GATEWAY`, `Q1_GENESIS`, `Q1_RUNTIME_SPEC`, `Q1_VENUE_ID`, `Q1_PALLET`, `Q1_DEPLOYED_COMMIT` (full SHA) and `Q1_API_VERSION`. Also supply the deployed artifact CID in `Q1_DEPLOYED_CID` and the public testnet indexer in `Q1_INDEXER_URL`. Set `Q1_DISPOSABLE_TESTNET_READY=true` when the operator has prepared the target for scheduled writes. Clear it to stop further writes.
+
+Use the Actions run link and named test outcomes as evidence on #88. The app commit and API version are operator-supplied. Check them against the deployment record. Pair each FC row with its actual wallet, browser, node and result. Record skipped, failed or uncovered journeys as open. The summary rejects partial runs, including those skipped due to reused account state.
+
+
+### Current target decision
+
+Stage VenueSettlement on Polkadex Soak Testnet 3 under X1. The CTO's 9 December 06:04 UTC read found no venue pallet there. Keep the historical private-chain genesis in the development example. Before enabling the job, re-read genesis and metadata after the runtime upgrade, verify the gateway and indexer against that chain, confirm the deployed app revision and CID, and exercise account provisioning on the designated deployment. The workflow records operator-supplied artifact and API identities.
+
+Until then, use the loopback procedure above on the venue host or an approved tunnel. Record the time, harness commit, endpoints, observed chain/runtime, account setup and per-case outcome under **Provisional loopback**. Record an unreachable venue as blocked. The CTO tracks deployment in Mitrio-Exchange/polkadex-cto#46 and hostname recovery in Mitrio-Exchange/polkadex-cto#47.
