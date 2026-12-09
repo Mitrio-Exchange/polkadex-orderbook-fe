@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 38. PR #143 merged. Order and trade history now accept calendar date ranges and record their UTC bounds in CSV (#64). The gateway returns recent records. Indexed history and source lag remain open.
+
 2026-12-09, Iteration 37. PR #142 merged. Trade CSV rows carry exact gross proceeds, fees and net proceeds in the received coin (#64). Range selection, source age and indexed coverage remain open.
 
 2026-12-09, Iteration 36. PR #141 merged. All History tabs and exports describe source coverage. Deposit and withdrawal rows preserve exact decimal amounts (#64). Requested-range exports and measured source lag remain open.
@@ -32,8 +34,6 @@
 
 2026-12-08, Iteration 22. PR #127 merged. P0 #78 adds reproducible tagged builds, two-node IPFS and rollback rehearsals, and EC2/DNSLink operator tooling. Two clean builds agreed. FC-15 awaits a reviewed profile, the live hosts and a production rollback drill from Operations. CEO decisions #99/#103 remain open.
 
-2026-12-07, Iteration 21. PR #126 merged. P0 #76 and #85 bind the build, wallet, history and signed operations to a network and venue. Web, IPFS and offline mainnet builds passed. FC-15 awaits live mainnet values from X1, X2 and X4 and release qualification.
-
-Iterations 3 through 20 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery and offline help. See prior revisions for individual entries.
+Iterations 3 through 21 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
