@@ -3,7 +3,7 @@ import { MemoryRouter, Outlet, useLocation } from "react-router-dom";
 import { App } from "./App";
 
 vi.mock("@aksumite/react-providers", () => ({}));
-vi.mock("@/pages/Legal", () => ({ Legal: () => null, Terms: () => null, Privacy: () => null }));
+vi.mock("@/pages/Legal", () => ({ Legal: () => null, Terms: () => null, Privacy: () => null, Risks: () => <h1>Risk reference</h1> }));
 vi.mock("@/components/layout/Maintenance", () => ({ Maintenance: () => null }));
 vi.mock("@/components/layout/AppShell", () => ({ AppShell: () => <main><Outlet /></main> }));
 vi.mock("@/pages/Home", () => ({ Home: () => <h1>Home entry</h1> }));
@@ -24,4 +24,9 @@ it("renders Home at the root while keeping the Markets directory at its own URL"
   home.unmount();
   render(<MemoryRouter initialEntries={["/markets"]}><App /><Path /></MemoryRouter>);
   expect(screen.getByRole("heading", { name: "Market directory" })).toBeInTheDocument();
+});
+
+it("registers the risk document on the live exchange", async () => {
+  render(<MemoryRouter initialEntries={["/risks"]}><App /></MemoryRouter>);
+  expect(await screen.findByRole("heading", { name: "Risk reference" })).toBeVisible();
 });

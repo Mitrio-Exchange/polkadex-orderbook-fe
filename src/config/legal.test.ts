@@ -250,3 +250,11 @@ describe("mainnet launch disclosures", () => {
     expect(risks).toMatch(/fee/i);
   });
 });
+
+it("uses the selected spot sanctions scope for people, territories and use on behalf of others", () => {
+  const text = TERMS.sections.map(section => section.body.join(" ")).join(" ");
+  for (const term of [/sanctions/i, /citizen/i, /live in|resident/i, /formed|organized/i, /US sanctions/i, /on behalf of/i]) {
+    expect(text).toMatch(term);
+  }
+  expect(text).not.toMatch(/United Kingdom|Canada/);
+});

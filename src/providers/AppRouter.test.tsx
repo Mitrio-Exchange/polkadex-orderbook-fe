@@ -83,3 +83,47 @@ it.each([["production","/exit"],["ipfs","/nested/#/exit"]])("loads exit directly
   expect(await screen.findByRole("heading",{name:"Take coins out directly"}, {timeout:5000})).toBeVisible();
   expect(screen.queryByText("Live exchange providers")).toBeNull();
 });
+
+describe("mainnet spot eligibility", () => {
+  it.each([
+    ["production", "/trading/fixture?draft=keep"],
+    ["ipfs", "/release/#/wallet/bridge"],
+    ["ipfs", "/release/#/exit"],
+  ])("requires confirmation on a direct mainnet visit to %s %s", (mode, path) => {
+    vi.stubEnv("VITE_NETWORK", "mainnet");
+    history.replaceState(null, "", path);
+    const start = location.href;
+    render(<AppRouter mode={mode}><p>Live wallet</p></AppRouter>);
+    expect(screen.getByRole("heading", { name: "Who can use mainnet?" })).toBeVisible();
+    expect(screen.queryByText("Live wallet")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Take coins out directly" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "I cannot confirm" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/cannot open/i);
+    expect(screen.getByRole("link", { name: "Terms of use" })).toBeVisible();
+    expect(location.href).toBe(start);
+  });
+
+  it("opens the requested live route after confirmation and checks again on a fresh load", () => {
+    vi.stubEnv("VITE_NETWORK", "mainnet");
+    history.replaceState(null, "", "/wallet?draft=keep");
+    const open = () => render(<AppRouter mode="production"><Probe /></AppRouter>);
+    const first = open();
+    fireEvent.click(screen.getByRole("button", { name: "I meet these rules" }));
+    expect(screen.getByLabelText("route")).toHaveTextContent("/wallet?draft=keep");
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
+    expect(screen.getByLabelText("route")).toHaveTextContent("/wallet/activity");
+    first.unmount();
+    open();
+    expect(screen.getByRole("heading", { name: "Who can use mainnet?" })).toBeVisible();
+  });
+
+  it.each([["/terms", "Terms of use"], ["/privacy", "Privacy"], ["/risks", "Trading risks"], ["/help", "Help"]])(
+    "allows the public reference %s before opening the wallet", async (path, title) => {
+      vi.stubEnv("VITE_NETWORK", "mainnet");
+      history.replaceState(null, "", path);
+      render(<AppRouter mode="production"><p>Live wallet</p></AppRouter>);
+      expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
+      expect(screen.queryByText("Live wallet")).toBeNull();
+    },
+  );
+});
