@@ -7,6 +7,31 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 30, runtime-upgrade readiness (#82)
+
+Refs #82 (E7) and #88 (Q1). Iteration 30 started from merged PR #135 at fc32aa2. This covers the frontend runtime-upgrade requirement in the candidate plan and the testnet metadata check before account setup.
+
+**What changed.** The exchange remembers the first verified runtime name, spec version and transaction version for its cached chain API. When the SDK replaces metadata or the connection becomes ready again, a changed identity removes the live trading controls and presents a reload button. The stop survives reconnects and returning from another route on the same API. After reloading, the app checks the network again and advises checking History before retrying an earlier action.
+
+The journey harness now verifies the configured venue pallet and venue ID before returning a connection to code that funds development accounts. The supplied public testnet RPC and faucet are documented with a finalized metadata observation in the e2e guide.
+
+**Red run.** At abfd29c three tests still found the live exchange after changing the verified metadata. At 73da551 remounting on the same API allowed the controls back. At 0fb6d43 a previously closed action mounted once before the changed runtime was noticed. At 2d9291c the harness tests specified a missing pallet, missing venue ID and wrong venue ID. Before adding that guard all three configurations were accepted after genesis and runtime verification.
+
+**Green run.** 5,012 application tests in 273 files, TypeScript, repository guards and the production build passed. Chrome 159 exercised the shipping provider with a simulated API: it stopped trading, kept the stop across navigation and opened the same URL with the new verified version after an explicit page reload. The script checks include 18 journey qualification cases. The standalone whole-e2e typecheck retains six known errors in unrelated files.
+
+The public RPC matched the operator's genesis, node and runtime at finalized block 363132. All 48 pallet names were inspected. VenueSettlement was absent. The revised read-only preflight refused that endpoint for the venue journey before account setup. No faucet call, wallet signature, transaction or deployment took place.
+
+**Mutation probes.** Twelve deliberate breaks failed the intended tests. Eight removed a version field, the metadata listener, listener cleanup, the persistent stop, the pre-mount check or the reload action. Four disabled the venue check, defaulted a missing ID to zero, accepted a wrong ID, or removed disconnect on refusal.
+
+**Not done.** The frontend check cannot cancel a request already sent or revoke a prompt already open in an external wallet. The Chrome drill used simulated metadata events. Repeat on a staged venue runtime upgrade with supported wallets. The public chain exists; its venue pallet, confirmed gateway/indexer, deployed frontend commit/CID and funded disposable accounts are still required for the release journey. The mainnet candidate and its financial actions remain gated on the release plan dependencies and operator authorization. The review used the repository UX notes because the maintained copy was unavailable.
+
+- TDD-red: abfd29c | src/core/providers/public/nativeApi/provider.test.tsx | src/core/providers/public/nativeApi/provider.tsx
+- TDD-red: abfd29c | src/core/providers/public/nativeApi/provider.test.tsx | src/copy/shell.ts
+- TDD-red: 73da551 | src/core/providers/public/nativeApi/provider.test.tsx | src/core/providers/public/nativeApi/provider.tsx
+- TDD-red: 0fb6d43 | src/core/providers/public/nativeApi/provider.test.tsx | src/core/providers/public/nativeApi/provider.tsx
+- TDD-red: 2d9291c | e2e/scripts/qualification.test.mjs | e2e/scripts/verifiedChain.ts
+- TDD-red: 2d9291c | e2e/scripts/qualification.test.mjs | e2e/lib/chain.ts
+
 ## 2026-12-09 - Iteration 29, independent hosting and exit qualification (#74)
 
 Refs #74 (Q4, FC-15) and #73 (FC-16 exit drill). Started from merged PR #134 at 97d8c2d. Both feature rows remain Partial.

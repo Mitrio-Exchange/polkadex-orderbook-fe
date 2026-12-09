@@ -54,3 +54,18 @@ Use the Actions run link and named test outcomes as evidence on #88. The app com
 Stage VenueSettlement on Polkadex Soak Testnet 3 under X1. The CTO's 9 December 06:04 UTC read found no venue pallet there. Keep the historical private-chain genesis in the development example. Before enabling the job, re-read genesis and metadata after the runtime upgrade, verify the gateway and indexer against that chain, confirm the deployed app revision and CID, and exercise account provisioning on the designated deployment. The workflow records operator-supplied artifact and API identities.
 
 Until then, use the loopback procedure above on the venue host or an approved tunnel. Record the time, harness commit, endpoints, observed chain/runtime, account setup and per-case outcome under **Provisional loopback**. Record an unreachable venue as blocked. The CTO tracks deployment in Mitrio-Exchange/polkadex-cto#46 and hostname recovery in Mitrio-Exchange/polkadex-cto#47.
+
+
+### Verified public chain baseline, December 9, 2026
+
+The designated public chain is Polkadex Soak Testnet 3. The RPC is `wss://polkadex-testnet.polkadex.ee`. The operator supplied [the faucet](https://polkadex-testnet.polkadex.ee/faucet/v1). The qualification check used only read-only RPC calls.
+
+| Observation | Value |
+| --- | --- |
+| Genesis | `0xc8e4ae0edf9fb6ce7432ea680038880d10ed34723e86f3982b1c6be911e35880` |
+| Finalized block inspected | 363132, `0xcd83bf00c40064a889c0525534414d4f11cece83d727378d12f4f1959554dee7` |
+| Node | `7.0.0-a7d03f810e5` |
+| Runtime | `node`, spec 394, transaction version 3, 22 runtime APIs |
+| Venue readiness at that block | 48 pallets. VenueSettlement absent. Journey preflight refused the connection before funding or onboarding. |
+
+After X1, repeat the finalized metadata read and verify the configured pallet's venue ID against the operator's deployment record. The runtime API count describes the chain. The HTTP gateway API version must come from the venue deployment. Keep the loopback development configuration for provisional runs.

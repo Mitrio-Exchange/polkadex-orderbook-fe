@@ -312,6 +312,15 @@ the outcome.
   on mainnet with current metadata; record the release candidate's CID and
   configuration.
 
+For runtime-upgrade qualification, start at a verified venue on the approved
+testnet. Record the genesis, finalized block, runtime name, spec and transaction
+versions, app commit/CID and wallet versions. During an operator-managed
+upgrade, verify the live controls are replaced by the reload prompt, including
+after reconnecting or returning from Help. Reload, verify the new runtime,
+and reconcile earlier activity in History before attempting another action.
+Record the testnet outcome with #82; the mainnet wallet and CID checks remain
+separate. See the [observed public chain baseline](../e2e/README.md).
+
 ### Beta and launch
 
 **B - Closed beta** (2 weeks)
