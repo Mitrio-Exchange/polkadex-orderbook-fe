@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-08 - Iteration 25, mainnet eligibility and launch content (#81)
+
+Started from merged PR #130 at `a2a608d`. Work began ahead of the October 29 through November 11, 2027 Project slot. The CEO selected the spot sanctions rule and approved [the current orderbook](https://orderbook.polkadex.ee) as the destination for former ocex users. FC-14 remains Partial pending launch review.
+
+The mainnet interface asks about applicable sanctions, barred parties, comprehensive territorial restrictions and acting on another person's behalf before it opens live wallet or exit routes. The answer stays in page memory and reload clears it. Help, practice and legal pages remain public. The eligibility wording draws on the [Uniswap Labs terms](https://support.uniswap.org/hc/en-us/articles/40074478311437-Uniswap-Labs-Terms-of-Service). Readers can check current [OFAC programs](https://ofac.treasury.gov/sanctions-programs-and-country-information) and [sanctions lists](https://sanctionssearch.ofac.treas.gov/).
+
+Terms, Privacy and Trading risks are reachable while signed out, trading, in maintenance or waiting for a working RPC. The disclosures cover partial trades, uncertain replies, fees, device authority, transfers and bridges. Privacy describes the eligibility answer and the different diagnostic payloads on mainnet and testnet. Help makes these pages and the former ocex notice searchable.
+
+- TDD-red: 73d7dd2 | src/App.home.test.tsx | src/App.tsx
+- TDD-red: 43a0d26 | src/components/common/LegalLinks.test.tsx | src/components/common/LegalLinks.tsx
+- TDD-red: 43a0d26 | src/components/common/RpcUnavailable.test.tsx | src/components/common/RpcUnavailable.tsx
+- TDD-red: 43a0d26 | src/components/layout/AppShell.test.tsx | src/components/layout/AppShell.tsx
+- TDD-red: 43a0d26 | src/components/layout/Maintenance.test.tsx | src/components/layout/Maintenance.tsx
+- TDD-red: 43a0d26 | src/config/legal.test.ts | src/config/legal.ts
+- TDD-red: 43a0d26 | src/pages/Help.test.tsx | src/copy/help.ts
+- TDD-red: 43a0d26 | src/config/legal.test.ts | src/copy/legal.ts
+- TDD-red: 43a0d26 | src/config/legal.test.ts | src/lib/routes/legal.ts
+- TDD-red: 43a0d26 | src/pages/Help.test.tsx | src/pages/Help.tsx
+- TDD-red: 43a0d26 | src/pages/Legal.test.tsx | src/pages/Legal.tsx
+- TDD-red: 73d7dd2 | src/App.home.test.tsx | src/pages/legalRoutes.tsx
+- TDD-red: 73d7dd2 | src/providers/AppRouter.test.tsx | src/providers/AppRouter.tsx
+- TDD-red: e37b892 | src/providers/AppRouter.test.tsx | src/providers/AppRouter.tsx
+- TDD-red: 3e03718 | src/config/legal.test.ts | src/copy/legal.ts
+- TDD-red: dcc222c | src/pages/Legal.test.tsx | src/pages/Legal.tsx
+- TDD-red: b066126 | src/pages/Help.test.tsx | src/pages/Help.tsx
+- TDD-red: e11397d | src/providers/AppRouter.test.tsx | src/providers/AppRouter.tsx
+
+**Red run.** The first focused Vitest run recorded 12 failures and 52 passes. The risk document, footer links and searchable answers were missing. Chrome at 320px could not find the risk link. Subsequent tests observed a direct mainnet route opening without confirmation, the answer being lost after reading Help, missing eligibility privacy and official sources, no approved ocex destination, and the public route saying it was checking the network.
+
+**Green run.** All 4,999 tests in 273 files passed with the example environment. TypeScript, guards and the production build passed. Chrome passed all 13 IPFS cases, including opening the risk page at 320, 768 and 1280px with Markets still open. A locally built mainnet fixture exercised decline, public terms and risks without external requests, explicit acceptance, retention of the requested URL, and a fresh prompt after reload.
+
+**Mutation probes.** All 16 deliberate changes were caught. AppRouter tests caught bypassed confirmation, an incorrect decline, a forgotten answer, public references being gated and incorrect loading text. App route registration caught a missing risks page. Maintenance, AppShell and config tests caught the loss of a maintenance link, footer links or the public risk route. Help tests caught a misdirected FAQ and former ocex link. Legal config tests caught missing report scope, regional scope, trading risks and eligibility privacy. The Legal page test caught missing OFAC sources.
+
+**Launch review.** Counsel approval of the interim terms, privacy and risk wording remains open. The browser records a declaration for the loaded page. It performs no identity, IP-location or sanctions-list screening. Counsel and the operator still need to determine the applicable controls across the hosted interface, gateways and venue, and confirm privacy contact and provider details. The notice is in this frontend's Help. Publication on the retired site remains with its operator. The repository's UX notes were available for the review. The maintained upstream copy was unavailable for comparison.
+
 ## 2026-12-08 - Iteration 24, frontend security hardening (#80)
 
 Started from PR #129 at `d92afd7`. The Project slot is October 15 through October 28, 2027. Work started early. [Security review record](SECURITY-REVIEW.md) lists all 12 remaining advisory IDs, evidence for wallet and origin isolation, package licences and the external decisions. FC-03 and FC-15 remain Partial.
