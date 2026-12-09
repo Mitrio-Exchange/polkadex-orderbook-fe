@@ -38,8 +38,10 @@ export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
 
     const session = runtimeSessions.get(api) ?? { changed: false };
     runtimeSessions.set(api, session);
-    setReloadRequired(session.changed);
-    if (session.changed) return;
+    if (session.changed) {
+      setReloadRequired(true);
+      return;
+    }
 
     let generation = 0;
     const onError = (_error: unknown) => {
@@ -100,6 +102,10 @@ export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
       if (RPC_BOOTSTRAP_FAILURE.test(message)) onError(message);
     };
 
+    // If the route was closed during an upgrade, check the cached API before
+    // allowing any of its trading children to mount again.
+    if (api.isConnected && hasChanged()) return;
+    setReloadRequired(false);
     api.on("decorated", onDecorated);
     api.on("ready", onReady);
     api.on("connected", onConnected);
