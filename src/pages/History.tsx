@@ -1,7 +1,7 @@
 import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
 import { useSessionProvider } from "@orderbook/core/providers/user/sessionProvider";
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import {
@@ -120,6 +120,19 @@ function historyDate(timestamp: unknown): string | undefined {
   return timestamp instanceof Date && Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : undefined;
 }
 
+function LastRead({ checkedAt }: { checkedAt: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const iso = new Date(checkedAt).toISOString();
+  const minutes = Math.max(0, Math.floor((now - checkedAt) / 60_000));
+  return <p className="px-3 py-2 text-xs text-muted">
+    <span>{HISTORY.lastRead}</span>{" · "}<time dateTime={iso}>{HISTORY.utcTime(iso)}</time>{" · "}<span>{HISTORY.readAge(minutes)}</span>
+  </p>;
+}
+
 function RowDate({ timestamp }: { timestamp: unknown }) {
   const iso = historyDate(timestamp);
   return <small className="block text-muted">
@@ -176,7 +189,7 @@ export function OrderHistory() {
   // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
   const connected = useIsConnected();
-  const { orderHistory, isLoading, isError } = useOrderHistory(DEFAULT_BATCH_LIMIT);
+  const { orderHistory, checkedAt, isLoading, isError } = useOrderHistory(DEFAULT_BATCH_LIMIT);
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a
@@ -189,17 +202,20 @@ export function OrderHistory() {
       emptyText={HISTORY.noOrders}
     />
   );
-  if (notReady(state)) return state;
+  const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
+    ? <LastRead checkedAt={checkedAt} /> : null;
+  if (notReady(state)) return <>{lastRead}{state}</>;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
   return (
     <Table cols="5">
       {/* Exports exactly the rows rendered below, so a filtered view exports
           the filtered thing. Renders nothing when the list is empty. */}
+      {lastRead}
       <div className="flex justify-end px-3 pt-2">
         <ExportCsvButton
           rows={orderHistory}
           filenameLabel="order history"
-          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
@@ -210,6 +226,7 @@ export function OrderHistory() {
             HISTORY.coverage.orders,
             historyDate(dateFrom),
             historyDate(dateTo),
+            checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),
             HISTORY.snapshotUnchecked,
           ]}
         />
@@ -235,7 +252,7 @@ export function OrderHistory() {
 export function TradeHistory() {
   const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
-  const { trades, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
+  const { trades, checkedAt, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a
@@ -248,15 +265,18 @@ export function TradeHistory() {
       emptyText={HISTORY.noTrades}
     />
   );
-  if (notReady(state)) return state;
+  const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
+    ? <LastRead checkedAt={checkedAt} /> : null;
+  if (notReady(state)) return <>{lastRead}{state}</>;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr]";
   return (
     <Table cols="4">
+      {lastRead}
       <div className="flex justify-end px-3 pt-2">
         <ExportCsvButton
           rows={trades}
           filenameLabel="trade history"
-          headers={["Pair", "Side", "Price", "Amount", HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
@@ -270,6 +290,7 @@ export function TradeHistory() {
             HISTORY.coverage.trades,
             historyDate(dateFrom),
             historyDate(dateTo),
+            checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),
             HISTORY.snapshotUnchecked,
           ]}
         />
