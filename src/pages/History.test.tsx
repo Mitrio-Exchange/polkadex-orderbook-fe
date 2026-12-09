@@ -555,7 +555,7 @@ it("exports recorded order fills separately from requested amounts, with IDs and
   ] };
   await open("Order History");
   const [header, ...rows] = await downloadHistoryCsv();
-  const columns = ["Order ID", "Amount", "Recorded fill", "Base coin", "Quote coin"].map(name => header.split(",").indexOf(name));
+  const columns = ["Order ID", "Amount", "Amount traded", "Base coin", "Quote coin"].map(name => header.split(",").indexOf(name));
   expect(rows.map(row => columns.map(i => row.split(",")[i]))).toEqual([
     ["90071992547409931", "9007199254740993.000000000002", "9007199254740993.000000000001", "Unit", "VQ"],
     ["61", "0.003", "0", "Unit", "VQ"], ["", "0.003", "", "", ""], ["63", "0.003", "", "", ""],
