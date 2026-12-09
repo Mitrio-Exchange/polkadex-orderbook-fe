@@ -46,6 +46,7 @@ export function useTradeHistory(
     // venue api.md §9: the account's recent fills arrive whole, so there is one page and no token.
     queryFn: async () => ({
       data: within(await venueService().account(trader).trades(), dateFrom, dateTo),
+      checkedAt: Date.now(),
       nextToken: null as string | null,
     }),
     retry: retryRead,
@@ -89,6 +90,7 @@ export function useTradeHistory(
   }, [filters?.onlyBuy, filters?.onlySell, filters?.showReverted, list]);
 
   return {
+    checkedAt: data?.pages[0]?.checkedAt,
     trades: updatedTradeList,
     isLoading: fetching,
     hasNextPage,

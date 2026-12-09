@@ -4,7 +4,7 @@ import { Provider as SessionContext } from "@orderbook/core/providers/user/sessi
 import { useOrderHistory as readOrders } from "@orderbook/core/hooks/useOrderHistory";
 import { useTradeHistory as readTrades } from "@orderbook/core/hooks/useTradeHistory";
 import { useOrderHistory, useTradeHistory } from "@orderbook/core/hooks";
-import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -467,6 +467,9 @@ it("exports each trade's exact proceeds and leaves unavailable amounts blank", a
 
 it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
   "applies both local calendar boundaries in the real %s reader and CSV", async (tab, key) => {
+    const instant = Date.parse("2026-12-09T08:13:25.456Z");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(instant);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const client = new QueryClient();
     vi.mocked(useOrderHistory).mockImplementation(readOrders);
     vi.mocked(useTradeHistory).mockImplementation(readTrades);
@@ -481,6 +484,12 @@ it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
     const view = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/wallet/activity?tab=${tab}`]}><Session /></MemoryRouter></QueryClientProvider>);
     try {
       expect(await screen.findByText("Pair 0")).toBeVisible();
+      expect(screen.getByText("Last read from the exchange")).toBeVisible();
+      expect(screen.getByText("2026-12-09 08:13:25 UTC")).toHaveAttribute("datetime", new Date(instant).toISOString());
+      expect(screen.getByText("Less than a minute ago")).toBeVisible();
+      clock.mockReturnValue(instant + 120_000);
+      act(() => vi.advanceTimersByTime(120_000));
+      expect(screen.getByText("2 min ago")).toBeVisible();
       const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
       const apply = screen.getByRole("button", { name: "Apply dates" });
       change("From (local date)", "2026-03-09");
@@ -496,6 +505,8 @@ it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
       expect(screen.getByText("Pair 2")).toBeVisible();
       expect(screen.queryByText("Pair 3")).toBeNull();
       const [header, ...rows] = await downloadHistoryCsv();
+      const readColumn = header.split(",").indexOf("Last read (UTC)");
+      expect(rows.map(row => row.split(",")[readColumn])).toEqual(Array(2).fill(new Date(instant + 120_000).toISOString()));
       const columns = ["Range start (UTC)", "Range end (UTC)"].map(name => header.split(",").indexOf(name));
       expect(rows.map(row => columns.map(i => row.split(",")[i]))).toEqual(Array(2).fill([from.toISOString(), to.toISOString()]));
       change("From (local date)", "2026-03-10");
@@ -503,10 +514,13 @@ it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
       await userEvent.click(screen.getByRole("button", { name: "Apply dates" }));
       await screen.findByText(tab === "orders" ? "No recent orders to show." : "No recent trades to show.");
       expect(screen.getByLabelText("From (local date)")).toBeVisible();
+      expect(screen.getByText("2026-12-09 08:15:25 UTC")).toBeVisible();
       expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
     } finally {
       view.unmount();
       client.clear();
+      vi.useRealTimers();
+      clock.mockRestore();
       vi.mocked(useOrderHistory).mockReset();
       vi.mocked(useTradeHistory).mockReset();
     }

@@ -47,6 +47,7 @@ export const useOrderHistory = (
     // venue api.md §9: the account's newest orders arrive whole, so there is one page and no token.
     queryFn: async () => ({
       data: within((await venueService().account(trader).orders()).history, dateFrom, dateTo),
+      checkedAt: Date.now(),
       nextToken: null as string | null,
     }),
     retry: retryRead,
@@ -115,6 +116,7 @@ export const useOrderHistory = (
   ]);
 
   return {
+    checkedAt: orderHistoryList?.pages[0]?.checkedAt,
     orderHistory: filteredOrderHistory,
     isLoading: isOrderHistoryLoading,
     hasNextPage: hasNextOrderHistoryPage,
