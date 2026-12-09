@@ -47,3 +47,13 @@ test("requires a real release root and refuses links before following them",t=>{
   rmSync(join(dir,"assets","other.html"));rmSync(join(dir,"index.html"));
   assert.throws(()=>checkBrowserOutput(dir,{}),/index.html/);
 });
+
+test("rejects embedded provider credentials even without their build variables", t => {
+  const dir = site(t);
+  const bytes = join(dir, "assets", "provider.bin");
+  for (const prefix of ["sntry" + "s_", "sntry" + "u_", "gh" + "p_", "npm" + "_"]) {
+    const marker = prefix + randomUUID().replaceAll("-", "") + "abcd";
+    writeFileSync(bytes, Buffer.concat([Buffer.from([0]), Buffer.from(marker)]));
+    assert.throws(() => checkBrowserOutput(dir), error => /credential/i.test(error.message) && !error.message.includes(marker));
+  }
+});

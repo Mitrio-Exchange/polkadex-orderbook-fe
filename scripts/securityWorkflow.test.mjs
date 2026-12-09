@@ -21,3 +21,10 @@ test("a tagged candidate requires the strict audit before qualification", () => 
   assert.match(release, /needs.audit.result == 'success'/);
   assert.match(release, /github.event_name == 'pull_request' && needs.audit.result == 'skipped'/);
 });
+
+test("CI archives the app licence inventory and browser-test lock metadata for review", () => {
+  const ci = workflow("ci");
+  assert.match(ci, /yarn --offline --json licenses list/);
+  assert.match(ci, /cp e2e\/package-lock.json/);
+  assert.match(ci, /name: dependency-licences/);
+});
