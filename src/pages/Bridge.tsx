@@ -4,6 +4,10 @@ import {
   RiInformationLine,
   RiWallet3Line,
 } from "@remixicon/react";
+import { useLocation } from "react-router-dom";
+import { venueConfig } from "@/config/venue";
+import { exactFundingAmount, fundingContext, readFundingDraft, type FundingDraft } from "@/lib/wallet/fundingDraft";
+import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
 import { toast } from "sonner";
 import { useAccount, useWalletClient } from "wagmi";
 import { useWeb3Modal } from "@web3modal/wagmi/react";
@@ -86,6 +90,17 @@ interface FormProps {
   onSubmit?: (amount: number, token: BridgeTokenConfig, isDeposit: boolean) => void;
 }
 
+function TradeNeed({ draft }: { draft: FundingDraft }) {
+  const { assets } = useOrderbookService();
+  const coin = assets.find(asset => asset.id === draft.assetId);
+  if (!coin) return null;
+  const amount = draft.amount && exactFundingAmount(draft.amount, coin.decimal) ? draft.amount : null;
+  return <div className="text-sm">
+    <p>{B.tradeNeed(coin.ticker, amount)}</p>
+    <p className="text-muted">{B.checkCoin}</p>
+  </div>;
+}
+
 function BridgeForm({
   state, evmReady, evmActionLabel, evmLabel, balance, pdexBalance = null,
   submitting, onConnectEvm, onSubmit,
@@ -94,6 +109,9 @@ function BridgeForm({
   const { selectedAddresses } = useProfile();
   const polkadexAddress = selectedAddresses?.mainAddress;
 
+  const location = useLocation();
+  const context = fundingContext(polkadexAddress ?? "", venueConfig.ok ? venueConfig.config : null);
+  const draft = readFundingDraft(location.state, context);
   const isDeposit = dir === "in";
   const sourceChain = isDeposit ? EVM : SUBSTRATE;
   const destChain = isDeposit ? SUBSTRATE : EVM;
@@ -161,6 +179,7 @@ function BridgeForm({
 
   return (
     <Card className="p-5 flex flex-col gap-3">
+      {isDeposit && draft && <TradeNeed draft={draft} />}
       <Segmented
         value={dir}
         onChange={(v) => setDir(v as "in" | "out")}

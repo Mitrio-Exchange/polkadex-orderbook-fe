@@ -7,6 +7,37 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 31, inbound bridge trade need (#91)
+
+When a trader chooses another network from Add funds, the inbound bridge shows the coin and exact shortfall for the selected wallet and venue. The transfer screen also passes an unedited suggestion. The bridge leaves the source coin and send amount under the user's control. It hides the trade need on outbound routes, on a wallet or venue mismatch, and when the venue asset cannot be identified. An unknown or unrepresentable shortfall shows only the coin.
+
+**Red run.**
+
+At fc92b84, `yarn vitest run src/pages/{AddFunds.flow,Bridge}.test.tsx` produced six failures. Both navigation tests received null instead of the scoped trade need. Both live and preview bridge tests could not find the exact shortfall. The unknown and over-precision cases could not find the requested coin.
+
+**Green run.**
+
+5,024 tests passed across 273 files. TypeScript, the production build and the signed-out Chrome bridge preview passed. The focused suite passed all 55 tests after the mutations were restored.
+
+**Mutation probes.**
+
+- Removing the chooser handoff failed the deposit navigation test.
+- Forwarding a manually edited transfer failed the discard-after-edit test.
+- Showing the trade need in both directions failed the inbound-only test.
+- Selecting the first venue asset failed the unknown-asset test.
+- Removing decimal precision validation failed the coin-only test.
+- Converting the shortfall to a JavaScript number failed the exact-amount test.
+- Fixing the draft owner to its initial value failed the wallet-change assertion.
+
+**Not done.**
+
+The handoff carries a destination need. The source route still requires a confirmed asset mapping and a fee quote before it can suggest how much to send. Approval review, resumable arrival and trading-credit tracking, and live route qualification remain open under #91. The Chrome check covered the staged preview. The public Soak testnet still needs the venue runtime for Q1. The UX review used the repository copy because the maintained copy was unavailable.
+
+- TDD-red: fc92b84 | src/pages/AddFunds.flow.test.tsx | src/pages/Deposit.tsx
+- TDD-red: fc92b84 | src/pages/AddFunds.flow.test.tsx | src/pages/Transfer.tsx
+- TDD-red: fc92b84 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: fc92b84 | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+
 ## 2026-12-09 - Iteration 30, runtime-upgrade readiness (#82)
 
 Refs #82 (E7) and #88 (Q1). Iteration 30 started from merged PR #135 at fc32aa2. This covers the frontend runtime-upgrade requirement in the candidate plan and the testnet metadata check before account setup.

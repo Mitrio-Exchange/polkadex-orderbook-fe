@@ -404,7 +404,7 @@ function TransferForm({ draft, mainAddress, ignored }: { draft: FundingDraft | n
         <span>
           {/* The sentence that stops someone thinking this is an exit. */}
           {M.sameNetwork(CHAIN.name)}{" "}
-          <Link to={WALLET.bridge} className="text-accent-2 font-semibold">
+          <Link to={WALLET.bridge} state={suggested && draft && draft.assetId === row?.id ? { addFunds: draft } : undefined} className="text-accent-2 font-semibold">
             {M.otherNetwork}
           </Link>
         </span>

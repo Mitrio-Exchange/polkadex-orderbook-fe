@@ -1,6 +1,9 @@
 import { TERMS } from "./terms";
 
 export const BRIDGE = {
+  tradeNeed: (coin: string, amount: string | null) =>
+    amount ? `Your trade needs another ${amount} ${coin}.` : `Your trade needs ${coin}.`,
+  checkCoin: "Check that the route delivers this coin to your wallet. Allow for fees when choosing how much to send.",
   walletFee: "Your wallet shows this fee.",
   extraFee: (coin: string) => `Your wallet also pays a network fee in ${coin}. The amount above leaves it out.`,
   mainnetUnavailable: "You can't use the bridge on mainnet yet.",

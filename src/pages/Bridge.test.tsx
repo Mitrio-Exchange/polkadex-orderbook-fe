@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as renderPage, screen, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { mainnet, sepolia } from "viem/chains";
 import { CHAIN } from "@/config/brand";
 import { BRIDGE_CHAINS } from "@/config/bridge";
+import { MemoryRouter } from "react-router-dom";
 import { Bridge } from "./Bridge";
 
 const wallet = vi.hoisted(() => ({
@@ -204,4 +205,38 @@ it("keeps the testnet bridge off mainnet even with a connected wallet", () => {
   expect(screen.getByRole("status")).toHaveTextContent(/mainnet/i);
   expect(screen.queryByText(/sepolia/i)).toBeNull();
   expect(screen.queryByRole("button", { name: /send|withdraw|bridge ETH/i })).toBeNull();
+});
+
+const context = { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" };
+vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" } } }));
+vi.mock("@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", () => ({
+  useOrderbookService: () => ({ assets: [{ id: "local:7", ticker: "USDT", decimal: 6 }] }),
+}));
+function render(ui: React.ReactElement, overrides?: Record<string, unknown>) {
+  const state = overrides && { addFunds: { ...context, version: 1, mainAddress: "trader", assetId: "local:7", amount: "9007199254740993.000001", ...overrides } };
+  return renderPage(ui, { wrapper: ({children}) => <MemoryRouter initialEntries={[{ pathname: "/wallet/bridge", state }]}>{children}</MemoryRouter> });
+}
+it.each([true, false])("shows the exact inbound trade need independently of the source amount (live=%s)", live => {
+  wallet.live = live;
+  const page = render(<Bridge />, {});
+  const need = "Your trade needs another 9007199254740993.000001 USDT.";
+  expect(screen.getByText(need)).toBeVisible();
+  expect(screen.getByRole("textbox")).toHaveValue("");
+  swap();
+  expect(screen.queryByText(need)).toBeNull();
+  swap();
+  wallet.main = "other";
+  page.rerender(<Bridge />);
+  expect(screen.queryByText(need)).toBeNull();
+  expect(wallet.inbound).not.toHaveBeenCalled();
+  expect(wallet.open).not.toHaveBeenCalled();
+});
+it.each([{ genesisHash: "other" }, { venueId: 1 }, { assetId: "local:8" }])("hides unrecognized trade needs %o", overrides => {
+  render(<Bridge />, overrides);
+  expect(screen.queryByText(/Your trade needs/)).toBeNull();
+});
+it.each([null, "0.0000001"])("shows just the requested coin when its shortfall is unavailable (%s)", amount => {
+  render(<Bridge />, { amount });
+  expect(screen.getByText("Your trade needs USDT.")).toBeVisible();
+  expect(screen.getByRole("textbox")).toHaveValue("");
 });
