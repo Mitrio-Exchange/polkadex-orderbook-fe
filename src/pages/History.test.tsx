@@ -397,3 +397,41 @@ it.each(dateCases.slice(1))("exports exact UTC dates and leaves unknown dates bl
   expect(column).toBeGreaterThanOrEqual(0);
   expect(rows.map(row => row.split(",")[column])).toEqual([eventTime, "", ""]);
 });
+
+const coverageCases = [
+  ["Open Orders", "Orders still on the book."],
+  ["Order History", "Recent orders from the exchange. Older orders may be missing."],
+  ["Trade History", "Recent trades from the exchange. Older trades may be missing."],
+  ["Deposits", "Funds added since the last network snapshot."],
+  ["Withdrawals", "Pending sends and sends in the latest list from the exchange."],
+] as const;
+it.each(coverageCases)("explains the source of an empty %s list", async (tab, coverage) => {
+  lists = EMPTY;
+  await open(tab);
+  expect(screen.getByText(coverage)).toBeVisible();
+});
+it.each(coverageCases.slice(1))("includes the visible source description in each %s CSV row", async (tab, coverage) => {
+  await open(tab);
+  expect(screen.getByText(coverage)).toBeVisible();
+  const [header, ...rows] = await downloadHistoryCsv();
+  const column = header.split(",").indexOf("Rows shown");
+  expect(column).toBeGreaterThanOrEqual(0);
+  for (const row of rows) expect(row.split(",")[column]).toBe(coverage);
+});
+it.each([["Deposits", "deposits"], ["Withdrawals", "allWithdrawals"]] as const)(
+  "preserves exact transfer amounts on screen and in the %s CSV", async (tab, key) => {
+    const exact = ["9007199254740993.000000000001", "0.000000000001", "0"];
+    const row = ROWS[key][0];
+    lists = { ...ROWS, [key]: [
+      ...exact.map((amountText, index) => ({ ...row, index, amountText, amount: Number(amountText) })),
+      { ...row, index: 3, amountText: "broken", amount: 7 },
+      { ...row, index: 4, amount: 1.5 },
+    ] };
+    await open(tab);
+    for (const value of ["9,007,199,254,740,993.000000000001", exact[1], "0", UNKNOWN_FIGURE, "1.5"]) {
+      expect(screen.getAllByText(value).length).toBeGreaterThan(0);
+    }
+    const [header, ...rows] = await downloadHistoryCsv();
+    const column = header.split(",").indexOf("Amount");
+    expect(rows.map(row => row.split(",")[column])).toEqual([...exact, "", "1.5"]);
+  });
