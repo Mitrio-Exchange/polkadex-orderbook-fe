@@ -103,3 +103,22 @@ it("discards held reads even if the user changes nodes and returns", async () =>
   config.gatewayUrl = "https://node-a.test"; view.rerender(tree());
   await act(async () => held()); expect(mock.check).not.toHaveBeenCalled();
 });
+
+it.each(["before", "after"])("gives a saved receipt precedence when a check finishes %s a cross-tab update", async timing => {
+  let finish!: (result: unknown) => void;
+  mock.check.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  const completeCheck = () => act(async () => finish({ state: "waiting", seq: 30, checkedAt: 1000 }));
+  if (timing === "before") {
+    await completeCheck();
+    expect(await screen.findByText(T.reports.waiting)).toBeVisible();
+  }
+  mock.read.mockReturnValue([{ ...a, state: "stopped", reply: { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] } }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  expect(await screen.findByText(C.stopped)).toBeVisible();
+  if (timing === "after") await completeCheck();
+  expect(screen.queryByText(T.reports.waiting)).toBeNull();
+  expect(screen.queryByText(T.checked, { exact: false })).toBeNull();
+  expect(mock.acknowledge).not.toHaveBeenCalled();
+});

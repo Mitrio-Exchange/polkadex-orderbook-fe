@@ -84,13 +84,24 @@ describe("bounded node observations never prove a stop request", () => {
   const history = { order_id: 13, ts_ms: 100, market: "native_local:7", side: "sell" as const, price: "1000", qty: "6000000000", tif: "gtc" as const, post_only: false, outcome: "closed" as const, filled_lots: "2", client_id: `0x${"00".repeat(16)}` };
   const page = (): AccountOrders => ({ seq: 30, main, nonce: 4, withdrawal_nonce: 0, offset: 0, limit: 500, total_orders: 0, orders: [], history: [history] });
   it.each(["closed", "filled", "resting", "rejected"] as const)("reports %s without claiming this cancellation succeeded", outcome => {
-    expect(cancelObservation(13, { ...page(), history: [{ ...history, outcome }] })).toBe(outcome === "resting" ? "waiting" : outcome === "rejected" ? "unknown" : outcome);
+    expect(cancelObservation(13, { ...page(), history: [{ ...history, outcome }] })).toBe(outcome === "resting" || outcome === "rejected" ? "unknown" : outcome);
   });
   it("keeps missing, duplicate and out-of-sequence history unknown", () => {
     expect(cancelObservation(13, { ...page(), history: [] })).toBe("unknown");
     expect(cancelObservation(13, { ...page(), history: [history, history] })).toBe("unknown");
     expect(cancelObservation(13, { ...page(), seq: 12 })).toBe("unknown");
     expect(cancelObservation(14, page())).toBe("unknown");
+  });
+  it("keeps an old placement on a partial page unresolved", () => {
+    const otherOrder = { order_id: 12, market: history.market, side: history.side, price: "1000",
+      remaining_lots: "2", reserved: "2000", client_id: history.client_id, expires_at_ms: null };
+    expect(cancelObservation(13, { ...page(), total_orders: 2, limit: 1, orders: [otherOrder],
+      history: [{ ...history, outcome: "resting" }] })).toBe("unknown");
+  });
+  it.each(["remaining_lots", "price"])("requires positive %s before reporting a live waiting order", field => {
+    const row = { order_id: 13, market: history.market, side: history.side, price: "1000",
+      remaining_lots: "2", reserved: "2000", client_id: history.client_id, expires_at_ms: null, [field]: "0" };
+    expect(cancelObservation(13, { ...page(), orders: [row], total_orders: 1 })).toBe("unknown");
   });
   it("uses current resting state ahead of derived history", () => {
     const row = { order_id: 13, market: "native_local:7", side: "sell" as const, price: "1000", remaining_lots: "2", reserved: "2000", client_id: history.client_id, expires_at_ms: null };

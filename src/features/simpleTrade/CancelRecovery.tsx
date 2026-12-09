@@ -26,7 +26,7 @@ export function CancelRecovery({ disabled = false }: { disabled?: boolean }) {
       return <div key={a.id} role="group" aria-label={W.trade(formatDisplay(a.orderId, { maxDecimals: 0 }))} className="rounded-lg border border-border p-3 space-y-2">
         <p className="font-semibold">{W.trade(formatDisplay(a.orderId, { maxDecimals: 0 }))}</p>
         <p role="status">{a.state === "pending" ? T.pending : C[a.state]}</p>
-        {action?.result && <><p role="status">{T.reports[action.result.state]}</p>
+        {pending && action?.result && <><p role="status">{T.reports[action.result.state]}</p>
           <p className="text-xs text-muted">{T.checked}: <time dateTime={new Date(action.result.checkedAt).toISOString()}>{new Date(action.result.checkedAt).toLocaleString()}</time></p></>}
         {action?.failed && <p role="alert">{T.checkFailed}</p>}
         <Button variant="secondary" disabled={disabled || !!recovery.action?.busy || !!gate.unlockFor || pending && !!gate.issue}
