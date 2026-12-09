@@ -9,6 +9,7 @@ import { buildDefines, buildRuntimeConfig, findMissingRequired, findUnknownKeys 
 import { selectNetworkProfile } from "./src/config/networkProfile";
 import { ipfsBuildProblems, isIpfsMode } from "./src/config/hosting";
 import { devProxies } from "./src/config/datafeedProxy";
+import { checkBrowserOutput } from "./scripts/browserSecurity.mjs";
 import { brandHtml } from "./scripts/viteBrandHtml";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -107,10 +108,24 @@ export default defineConfig(({ mode }) => {
   const proxy = ipfs ? undefined : devProxies(env);
 
   return {
+    envPrefix: [],
     base: ipfs ? "./" : "/",
     plugins: [
       // Injects title, description and share metadata from src/config/brand.ts.
       brandHtml({ ipfs }),
+      {
+        name: "check-browser-output",
+        apply: "build",
+        enforce: "post",
+        writeBundle: {
+          order: "post",
+          sequential: true,
+          handler({ dir }) {
+            if (!dir) throw new Error("Missing browser output directory.");
+            checkBrowserOutput(dir, env);
+          },
+        },
+      },
       react(),
       // @polkadot/* expect Node globals in the browser.
       nodePolyfills({

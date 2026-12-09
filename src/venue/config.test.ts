@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-
 import { APP_ENV_KEYS, buildRuntimeConfig, findMissingRequired } from "@/config/envKeys";
 import READER from "@/config/venue.ts?raw";
-
-import EXAMPLE from "../../.env.example?raw";
 import { VENUE_KEYS, resolveVenueConfig } from "./config";
+
+const { readFileSync } = globalThis.process.getBuiltinModule("node:fs");
+const EXAMPLE = readFileSync(".env.example", "utf8");
 
 // The private testnet of the 19 October redeploy at bce9c5f, as its operations note gives it.
 const TESTNET = {

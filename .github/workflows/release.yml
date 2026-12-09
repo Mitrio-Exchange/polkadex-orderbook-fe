@@ -18,6 +18,9 @@ on:
 permissions:
   contents: read
 jobs:
+  audit:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/dependency-audit.yml
   build:
     runs-on: ubuntu-24.04
     strategy:
@@ -49,7 +52,10 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   qualify:
-    needs: build
+    needs: [build, audit]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.audit.result == 'success' || (github.event_name == 'pull_request' && needs.audit.result == 'skipped'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

@@ -1,4 +1,3 @@
-import example from "../../.env.example?raw";
 import packages from "../../package.json";
 import vite from "../../vite.config.ts?raw";
 import entry from "../main.tsx?raw";
@@ -12,6 +11,9 @@ import helpers from "../core/helpers/index.ts?raw";
 import { formatDisplay } from "../format";
 import incoming from "../lib/hyperbridge/ethereumToSubstrate.ts?raw";
 import outgoing from "../lib/hyperbridge/substrateToEthereum.ts?raw";
+
+const { readFileSync } = globalThis.process.getBuiltinModule("node:fs");
+const example = readFileSync(".env.example", "utf8");
 
 const sources = import.meta.glob("/src/**/*.{ts,tsx}", { query: "?raw", import: "default" });
 

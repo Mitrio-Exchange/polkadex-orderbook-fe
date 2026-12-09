@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-
 import { APP_ENV_KEYS, buildRuntimeConfig } from "./envKeys";
 import { resolveIndexerUrl } from "./indexer";
-import EXAMPLE from "../../.env.example?raw";
-import IPFS_EXAMPLE from "../../.env.ipfs.example?raw";
+
+const { readFileSync } = globalThis.process.getBuiltinModule("node:fs");
+const EXAMPLE = readFileSync(".env.example", "utf8");
+const IPFS_EXAMPLE = readFileSync(".env.ipfs.example", "utf8");
 
 describe("INDEXER_URL", () => {
   it("is declared, optional, and empty by default", () => {
