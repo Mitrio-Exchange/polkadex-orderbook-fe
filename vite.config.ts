@@ -120,9 +120,10 @@ export default defineConfig(({ mode }) => {
         writeBundle: {
           order: "post",
           sequential: true,
-          handler({ dir }) {
+          handler({ dir }, bundle) {
             if (!dir) throw new Error("Missing browser output directory.");
-            checkBrowserOutput(dir, env);
+            const htmlEntries = Object.keys(bundle).filter(name => name.endsWith(".html"));
+            checkBrowserOutput(dir, env, htmlEntries);
           },
         },
       },
