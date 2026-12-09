@@ -1,3 +1,4 @@
+import { ServiceStatus } from "./ServiceStatus";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 
 import {
@@ -31,9 +32,9 @@ import {
 export function ConnectionBanner() {
   const api = useNativeApi();
 
-  if (!shouldWarnAboutConnection(api)) return null;
+  if (!shouldWarnAboutConnection(api)) return <ServiceStatus />;
 
-  return (
+  return (<>
     <div
       // `alert` rather than `status`: this is not progress, it is a condition
       // that stops the user doing what they came to do.
@@ -42,5 +43,6 @@ export function ConnectionBanner() {
     >
       {connectionWarning()}
     </div>
-  );
+    <ServiceStatus />
+  </>);
 }

@@ -11,6 +11,7 @@ import { hexToU8a, u8aToHex } from "@polkadot/util";
 
 import { notifyStreamReconnected } from "@orderbook/core/helpers/streamHealth";
 import { signRawOrThrow } from "@orderbook/core/helpers/rawSigningPayload";
+import { selectSessionRpc } from "./sessionRpc";
 import { venueConfig } from "@/config/venue";
 import { keyElsewhereMessage } from "@/lib/account/backup";
 import { attemptUnlock } from "@/lib/account/lockState";
@@ -885,6 +886,19 @@ export const createVenueService = (deps: {
 export type VenueService = ReturnType<typeof createVenueService>;
 
 let instance: VenueService | null = null;
+let preparing: Promise<void> | undefined;
+
+// Select only at session startup. The existing gateway authentication, snapshots
+// and durable per-venue journals are then opened through the regular service.
+export function prepareVenueRpc(): Promise<void> {
+  const secondary = import.meta.env.VITE_VENUE_FALLBACK_RPC_URL;
+  if (!secondary || !venueConfig.ok || instance) return Promise.resolve();
+  const { config } = venueConfig;
+  preparing ??= selectSessionRpc(config.rpcUrl, secondary, config).then(selected => {
+    if (selected && !instance) instance = createVenueService({config: {...config, rpcUrl: selected}});
+  });
+  return preparing;
+}
 
 // The app's venue, from src/config/venue.ts; a setting that is missing or malformed is named.
 export const venueService = (): VenueService => {

@@ -29,6 +29,15 @@ export function selectNetworkProfile(raw: EnvSource, mode: string): EnvSource {
   }
   const env: EnvSource = {...raw, VITE_NETWORK: network};
   const genesis = value("VENUE_GENESIS_HASH")?.trim().toLowerCase();
+  for (const [name, protocol] of [["STATUS_FEED_URL","https:"], ["VENUE_FALLBACK_RPC_URL","wss:"]]) {
+    const endpoint = value(name);
+    if (endpoint && !publicEndpoint(endpoint, protocol, false)) throw new Error("Invalid public endpoint: " + name);
+  }
+  const fallback = value("VENUE_FALLBACK_RPC_URL");
+  if (fallback && value("VENUE_RPC_URL") && !value("VENUE_RPC_URL")!.startsWith("/") &&
+      new URL(fallback).href === new URL(value("VENUE_RPC_URL")!).href) {
+    throw new Error("VENUE_FALLBACK_RPC_URL must differ from the primary RPC");
+  }
   if (network === "testnet") {
     const prefix = value("CHAIN_SS58") ?? String(POLKADEX_CHAIN.ss58);
     if (!/^(0|[1-9][0-9]{0,4})$/.test(prefix) || Number(prefix) > 16383 || prefix === "46" || prefix === "47") {

@@ -7,6 +7,16 @@
 import { TERMS } from "./terms";
 
 export const SHELL = {
+  openingExchange: "Opening the exchange.",
+  statusUnknown: "Service status is unavailable. Check again shortly.",
+  serviceIncidents: {
+    site: "The exchange website is interrupted.",
+    gateway: "Trading is interrupted. Check Activity before trying a trade again.",
+    rpc: "The chain connection is interrupted. Check Activity before sending again.",
+    indexer: "Older history may be delayed. Recent trades may still appear.",
+    rateLimits: "Some requests are being limited. Wait before trying again.",
+    sponsor: "Sponsored account setup may be unavailable.",
+  },
   unavailable: "This app is closed for maintenance",
   panelFailed: (label: string) => `${label} could not load.`,
   loadFailed: "This could not load.",

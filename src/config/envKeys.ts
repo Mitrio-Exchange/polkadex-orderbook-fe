@@ -81,6 +81,8 @@ export const CORE_ENV_KEYS: EnvKey[] = [
  * order below resolves, so the same file feeds both apps.
  */
 export const APP_ENV_KEYS: EnvKey[] = [
+  { name: "STATUS_FEED_URL", fallback: "" },
+  { name: "VENUE_FALLBACK_RPC_URL", fallback: "" },
   { name: "NETWORK", fallback: "testnet" },
   { name: "CHAIN_NAME", fallback: POLKADEX_CHAIN.name },
   { name: "CHAIN_SS58", fallback: String(POLKADEX_CHAIN.ss58) },
