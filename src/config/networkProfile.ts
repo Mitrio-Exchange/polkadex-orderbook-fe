@@ -34,9 +34,10 @@ export function selectNetworkProfile(raw: EnvSource, mode: string): EnvSource {
     if (endpoint && !publicEndpoint(endpoint, protocol, false)) throw new Error("Invalid public endpoint: " + name);
   }
   const fallback = value("VENUE_FALLBACK_RPC_URL");
-  if (fallback && value("VENUE_RPC_URL") && !value("VENUE_RPC_URL")!.startsWith("/") &&
-      new URL(fallback).href === new URL(value("VENUE_RPC_URL")!).href) {
-    throw new Error("VENUE_FALLBACK_RPC_URL must differ from the primary RPC");
+  const primary = value("VENUE_RPC_URL");
+  if (fallback && primary && !primary.startsWith("/")) {
+    if (!URL.canParse(primary)) throw new Error("Invalid VENUE_RPC_URL");
+    if (new URL(fallback).href === new URL(primary).href) throw new Error("VENUE_FALLBACK_RPC_URL must differ from the primary RPC");
   }
   if (network === "testnet") {
     const prefix = value("CHAIN_SS58") ?? String(POLKADEX_CHAIN.ss58);

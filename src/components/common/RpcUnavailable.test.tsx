@@ -2,7 +2,9 @@ import {render, screen} from "@testing-library/react";
 import {MemoryRouter} from "react-router-dom";
 import {RpcUnavailable} from "./RpcUnavailable";
 import {LEGAL} from "@/lib/routes/legal";
-it("keeps the terms reachable when neither RPC passes verification",()=>{
+vi.mock("@orderbook/core/providers/user/profile", () => ({useProfile:vi.fn()}));
+vi.mock("@orderbook/core/providers/public/settings", () => ({useSettingsProvider:vi.fn()}));
+it("keeps the terms reachable when neither RPC passes verification",async()=>{
   render(<MemoryRouter initialEntries={[LEGAL.terms]}><RpcUnavailable /></MemoryRouter>);
-  expect(screen.getByRole("heading",{name:/terms/i,level:1})).toBeVisible();
+  expect(await screen.findByRole("heading",{name:/terms/i,level:1})).toBeVisible();
 });

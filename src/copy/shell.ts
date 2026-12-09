@@ -7,17 +7,19 @@
 import { TERMS } from "./terms";
 
 export const SHELL = {
-  checkNodes: "Check both nodes again",
-  reconnectInfo: "This reloads the page. Check Activity for waiting requests.",
+  noVerifiedChain: "We could not check either link to the network.",
+  helpLink: "Get help",
+  checkNodes: "Check both links again",
+  reconnectInfo: "This reloads the page. Check past trades before you try again.",
   openingExchange: "Opening the exchange.",
-  statusUnknown: "Service status is unavailable. Check again shortly.",
+  statusUnknown: "We could not check the service. Try again soon.",
   serviceIncidents: {
-    site: "The exchange website is interrupted.",
-    gateway: "Trading is interrupted. Check Activity before trying a trade again.",
-    rpc: "The chain connection is interrupted. Check Activity before sending again.",
-    indexer: "Older history may be delayed. Recent trades may still appear.",
+    site: "The site may be down.",
+    gateway: "Trading is down. Check past trades before you try again.",
+    rpc: "The link to the network is down. Check past sends before you try again.",
+    indexer: "Older trades may be late. You may still see new trades.",
     rateLimits: "Some requests are being limited. Wait before trying again.",
-    sponsor: "Sponsored account setup may be unavailable.",
+    sponsor: "Help with setup fees may be on hold.",
   },
   unavailable: "This app is closed for maintenance",
   panelFailed: (label: string) => `${label} could not load.`,

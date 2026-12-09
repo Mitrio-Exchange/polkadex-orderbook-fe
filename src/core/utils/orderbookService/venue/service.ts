@@ -887,22 +887,27 @@ export const createVenueService = (deps: {
 export type VenueService = ReturnType<typeof createVenueService>;
 
 let instance: VenueService | null = null;
-let preparing: Promise<void> | undefined;
+let preparing: Promise<boolean> | undefined;
+let rejectedRpc = false;
 
 // Select only at session startup. The existing gateway authentication, snapshots
 // and durable per-venue journals are then opened through the regular service.
-export function prepareVenueRpc(): Promise<void> {
+export function prepareVenueRpc(): Promise<boolean> {
   const secondary = import.meta.env.VITE_VENUE_FALLBACK_RPC_URL;
-  if (!secondary || !venueConfig.ok || instance) return Promise.resolve();
+  if (!secondary || instance) return Promise.resolve(true);
+  if (!venueConfig.ok) return Promise.resolve(false);
   const { config } = venueConfig;
   preparing ??= selectSessionRpc(config.rpcUrl, secondary, config).then(selected => {
-    if (!instance) instance = createVenueService({config: {...config, rpcUrl: selected ?? config.rpcUrl}, freshSession:true});
+    if (!selected) { rejectedRpc = true; return false; }
+    if (!instance) instance = createVenueService({config: {...config, rpcUrl:selected}, freshSession:true});
+    return true;
   });
   return preparing;
 }
 
 // The app's venue, from src/config/venue.ts; a setting that is missing or malformed is named.
 export const venueService = (): VenueService => {
+  if (rejectedRpc) throw new VenueError({kind:"network", message:"No verified RPC is available."});
   if (instance) return instance;
   if (!venueConfig.ok) {
     throw new VenueError({ kind: "config", message: `The venue is not configured: ${venueConfig.problems.join("; ")}.` });

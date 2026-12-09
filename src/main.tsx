@@ -8,15 +8,19 @@ import { findEmptyRequired } from "./config/envKeys";
 
 import { SHELL } from "./copy/shell";
 import { BRAND } from "./config/brand";
+import { maintenanceState } from "./lib/maintenance";
 import { initSentry } from "./lib/sentry";
 import "./index.css";
 
 // A direct practice visit must not initialise wallets, subscriptions or the venue.
 const LiveExchange = React.lazy(async () => {
   initSentry();
-  if (import.meta.env.VITE_VENUE_FALLBACK_RPC_URL) {
+  if (import.meta.env.VITE_VENUE_FALLBACK_RPC_URL && !maintenanceState(__MM_RUNTIME_CONFIG__).down) {
     const { prepareVenueRpc } = await import("@orderbook/core/utils/orderbookService/venue/service");
-    await prepareVenueRpc();
+    if (!await prepareVenueRpc()) {
+      const { RpcUnavailable } = await import("./components/common/RpcUnavailable");
+      return { default: RpcUnavailable };
+    }
   }
   const [{ Providers }, { App }] = await Promise.all([import("./providers/Providers"), import("./App")]);
   return { default: () => <Providers><App /></Providers> };
