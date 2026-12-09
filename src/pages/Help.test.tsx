@@ -104,3 +104,14 @@ it.each([
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: query } });
   expect(screen.getAllByRole("link").some(link => link.getAttribute("href") === path)).toBe(true);
 });
+
+it("gives former ocex users the approved public destination without forwarding their draft", () => {
+  openHelp("?topic=legacy&draft=private");
+  const link = screen.getByRole("link", { name: /open the current orderbook/i });
+  expect(screen.getByText(/old ocex app has closed/i)).toBeVisible();
+  expect(link).toHaveAttribute("href", "https://orderbook.polkadex.ee");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link.getAttribute("rel")).toContain("noreferrer");
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ocex" } });
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
+});
