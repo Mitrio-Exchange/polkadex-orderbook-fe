@@ -41,8 +41,8 @@ describe("the interim status is stated, not implied", () => {
   */
   it("changes its date whenever its words change", () => {
     const WORDS_AS_OF = {
-      updated: "2026-11-25",
-      sha256: "665fa43e2d123f05d59a8aa9a3b9cbd8309d2485965cbbde268b3776c4ad9ded",
+      updated: "2026-12-08",
+      sha256: "557f904d5e50b58d17b570d303622743e85c4918572585ed64228a48853cafa3",
     };
     expect(createHash("sha256").update(JSON.stringify(LEGAL_DOCS)).digest("hex")).toBe(WORDS_AS_OF.sha256);
     expect(LEGAL_UPDATED).toBe(WORDS_AS_OF.updated);
@@ -56,9 +56,9 @@ describe("the interim status is stated, not implied", () => {
   });
 });
 
-describe("both documents are actually written", () => {
+describe("the legal documents are actually written", () => {
   it("has a title, a summary and sections for each", () => {
-    expect(DOCS).toHaveLength(2);
+    expect(DOCS).toHaveLength(3);
     for (const doc of DOCS) {
       expect(doc.title.length).toBeGreaterThan(0);
       expect(doc.summary.length).toBeGreaterThan(0);
@@ -160,7 +160,7 @@ describe("the privacy claims match what the code actually does", () => {
     */
     expect(text).toMatch(/all text is hidden/);
     expect(text).toMatch(/all form inputs are.{0,10}hidden/);
-    expect(text).toMatch(/media are blocked/);
+    expect(text).toMatch(/media are (?:blocked|hidden)/);
 
     expect(REPLAY_POLICY.maskAllText).toBe(true);
     expect(REPLAY_POLICY.maskAllInputs).toBe(true);
@@ -172,8 +172,8 @@ describe("the privacy claims match what the code actually does", () => {
   });
 
   it("says there is no sign-up and no identity check", () => {
-    expect(text).toMatch(/no sign-up/);
-    expect(text).toMatch(/no identity check/);
+    expect(text).toMatch(/no sign-up|do not need to register/);
+    expect(text).toMatch(/no identity check|does not ask for proof of who you are/);
   });
 
   it("says browser storage holds the key and that it is not transmitted", () => {
@@ -222,4 +222,47 @@ describe("the legal routes and the maintenance allowlist agree", () => {
       expect(route.endsWith("/")).toBe(false);
     }
   });
+});
+
+describe("mainnet launch disclosures", () => {
+  it("distinguishes real coins and capped device access from practice funds", () => {
+    const terms = JSON.stringify(TERMS);
+    expect(terms).toMatch(/mainnet.{0,70}real coins/i);
+    expect(terms).toMatch(/device.{0,90}(limits|expiry)/i);
+  });
+
+  it("describes the limited mainnet report separately from optional testnet replay", () => {
+    const text = JSON.stringify(PRIVACY);
+    expect(text).toMatch(/mainnet.{0,180}error type.{0,80}time.{0,80}report ID/i);
+    expect(text).toMatch(/mainnet.{0,160}no replay|no replay.{0,30}mainnet/i);
+    expect(text).toMatch(/testnet.{0,180}masked/i);
+    expect(text).not.toMatch(/almost certainly nothing|only turned on around an error/i);
+  });
+
+  it("makes trading, device, transfer and bridge risks available during maintenance", () => {
+    expect(LEGAL_ROUTES).toContain("/risks");
+    expect(ALWAYS_REACHABLE).toContain("/risks");
+    const risks = JSON.stringify(LEGAL_DOCS.risks);
+    expect(risks).toMatch(/part of a trade/i);
+    expect(risks).toMatch(/lost.{0,25}reply/i);
+    expect(risks).toMatch(/device.{0,120}limits/i);
+    expect(risks).toMatch(/bridge.{0,120}network/i);
+    expect(risks).toMatch(/fee/i);
+  });
+});
+
+it("uses the selected spot sanctions scope for people, territories and use on behalf of others", () => {
+  const text = TERMS.sections.map(section => section.body.join(" ")).join(" ");
+  for (const term of [/sanctions/i, /citizen/i, /live in|resident/i, /formed|organized/i, /US sanctions/i, /on behalf of/i]) {
+    expect(text).toMatch(term);
+  }
+  expect(text).not.toMatch(/United Kingdom|Canada/);
+});
+
+it("explains the browser eligibility check and distinguishes it from provider records", () => {
+  const text = JSON.stringify(PRIVACY);
+  expect(text).toMatch(/eligibility|who can use mainnet/i);
+  expect(text).toMatch(/reload.{0,60}(answer|check)|answer.{0,70}reload/i);
+  expect(text).toMatch(/IP address/i);
+  expect(text).not.toMatch(/nothing is sold or shared|nothing to hold one against/i);
 });

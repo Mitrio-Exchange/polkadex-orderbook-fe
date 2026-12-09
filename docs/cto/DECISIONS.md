@@ -2,6 +2,8 @@
 
 Newest first, dated, one or two lines each. Copied from the CTO's master log and from decisions recorded in the status file. To change one, comment on issue #104.
 
+- 2026-12-08 (CEO, #81): use the spot sanctions eligibility rule for the mainnet interface. Use https://orderbook.polkadex.ee as the destination for former ocex users. Counsel review remains open.
+
 - 2026-12-01 (CEO): every backlog item goes into the workstream's GitHub Project with a priority, when it is found. Orderbook = https://github.com/orgs/Mitrio-Exchange/projects/1.
 - 2026-11-28 (CEO): the backlog and iterations are managed centrally in that Project and it is the source of truth; docs/RELEASE-BACKLOG.md and the docs/SPRINTS.md plan table are frozen (the docs were re-pointed in 5310cd6, merged).
 - 2026-11-28 (CEO, posted on PR 48): the tablet header keeps one row ("Add funds" hidden below lg); on phones the logo loses its wordmark and the top bar is sticky only from md. The layout contributor does both in a follow-up PR. Issue #52 stays open until the venue ships X14.

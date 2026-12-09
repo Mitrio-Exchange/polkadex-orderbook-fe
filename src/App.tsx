@@ -34,8 +34,7 @@ import { History } from "@/pages/History";
 import { Faucet } from "@/pages/Faucet";
 import { Maintenance } from "@/components/layout/Maintenance";
 import { maintenanceState, reachableDuringMaintenance } from "@/lib/maintenance";
-import { Legal, Terms, Privacy } from "@/pages/Legal";
-import { LEGAL } from "@/lib/routes/legal";
+import { legalRoutes } from "@/pages/legalRoutes";
 import { LEGACY_ROUTES, WALLET } from "@/lib/routes/wallet";
 import { defaultConfig } from "@orderbook/core/config";
 
@@ -155,9 +154,7 @@ export function App() {
           paths come from routes/legal.ts rather than being written twice - see
           lib/maintenance.ts.
         */}
-        <Route path={LEGAL.root} element={<Legal />} />
-        <Route path={LEGAL.terms} element={<Terms />} />
-        <Route path={LEGAL.privacy} element={<Privacy />} />
+        {legalRoutes()}
         <Route path="*" element={<Navigate to="/markets" replace />} />
       </Route>
     </Routes>

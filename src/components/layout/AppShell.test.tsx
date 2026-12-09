@@ -32,3 +32,13 @@ it.each([
   expect(link).toHaveAttribute("target", "_blank");
   expect(link.getAttribute("rel")).toContain("noreferrer");
 });
+
+it("offers all three legal references to a signed-out visitor in the existing footer", () => {
+  render(<MemoryRouter><AppShell /></MemoryRouter>);
+  const footer = within(screen.getByRole("contentinfo"));
+  for (const [label, path] of [["Terms of use", "/terms"], ["Privacy", "/privacy"], ["Trading risks", "/risks"]]) {
+    const link = footer.getByRole("link", { name: label });
+    expect(link).toHaveAttribute("href", path);
+    expect(link).toHaveAttribute("target", "_blank");
+  }
+});

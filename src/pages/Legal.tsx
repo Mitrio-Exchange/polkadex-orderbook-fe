@@ -1,44 +1,34 @@
+import { HELP } from "@/copy/help";
+import { LEGAL_COPY } from "@/copy/legal";
+import { HELP_PATH } from "@/lib/routes/appPaths";
 import { SHELL } from "@/copy/shell";
 import { Link } from "react-router-dom";
 import { RiInformationLine } from "@remixicon/react";
 
-import { Page, PageTitle } from "./_shared";
+import type { PropsWithChildren } from "react";
 import { Card } from "@/ui";
 import { LEGAL, type LegalDoc } from "@/lib/routes/legal";
 import {
   LEGAL_DOCS,
+  SANCTIONS_REFERENCES,
   LEGAL_INTERIM,
   LEGAL_UPDATED,
   INTERIM_NOTICE,
-  type LegalDocument,
 } from "@/config/legal";
 
-/**
- * The legal pages.
- *
- * ONE COMPONENT, TWO DOCUMENTS, ONE SOURCE. Terms and privacy have identical
- * furniture, so they share it - the drift between a desktop and a mobile Help
- * menu (learnings 5.9) is the same failure two nearly-identical page components
- * would eventually produce here.
- *
- * EACH PAGE CARRIES ITS OWN WAY BACK. They do render inside AppShell, so the
- * normal nav is present - but these are also the routes that stay open during
- * maintenance, when every other link leads to the maintenance notice. A page
- * whose only exit is a nav that has stopped working is a dead end (learnings
- * 5.1), so each document links to its sibling and back to the exchange.
- *
- * The content lives in `config/legal.ts` because it is copy, not markup, and
- * because the privacy text makes factual claims about this codebase that have
- * to be changed in the same commit as the behaviour they describe.
- */
+// Public references can render before any wallet or network provider has loaded.
+function LegalLayout({ title, children }: PropsWithChildren<{ title: string }>) {
+  return <article className="mx-auto w-full max-w-2xl px-4 py-6">
+    <h1 className="text-xl font-bold">{title}</h1>
+    <p className="mb-5 mt-1 text-sm text-muted">{LEGAL_COPY.updated(LEGAL_UPDATED)}</p>
+    <InterimBanner />
+    {children}
+  </article>;
+}
+
 export function Legal() {
   return (
-    <Page className="max-w-2xl">
-      <PageTitle
-        title="Legal"
-        subtitle={`Last updated ${LEGAL_UPDATED}.`}
-      />
-      <InterimBanner />
+    <LegalLayout title={LEGAL_COPY.title}>
       <div className="flex flex-col gap-3">
         {(Object.keys(LEGAL_DOCS) as LegalDoc[]).map((key) => (
           <Link key={key} to={LEGAL[key]}>
@@ -49,16 +39,20 @@ export function Legal() {
           </Link>
         ))}
       </div>
-    </Page>
+    </LegalLayout>
   );
 }
 
 export function Terms() {
-  return <LegalPage doc={LEGAL_DOCS.terms} other="privacy" />;
+  return <LegalPage name="terms" />;
 }
 
 export function Privacy() {
-  return <LegalPage doc={LEGAL_DOCS.privacy} other="terms" />;
+  return <LegalPage name="privacy" />;
+}
+
+export function Risks() {
+  return <LegalPage name="risks" />;
 }
 
 /**
@@ -78,11 +72,10 @@ function InterimBanner() {
   );
 }
 
-function LegalPage({ doc, other }: { doc: LegalDocument; other: LegalDoc }) {
+function LegalPage({ name }: { name: LegalDoc }) {
+  const doc = LEGAL_DOCS[name];
   return (
-    <Page className="max-w-2xl">
-      <PageTitle title={doc.title} subtitle={`Last updated ${LEGAL_UPDATED}.`} />
-      <InterimBanner />
+    <LegalLayout title={doc.title}>
       <Card className="p-6 flex flex-col gap-6">
         <p className="text-sm text-muted">{doc.summary}</p>
         {doc.sections.map((section) => (
@@ -95,17 +88,23 @@ function LegalPage({ doc, other }: { doc: LegalDocument; other: LegalDoc }) {
             ))}
           </section>
         ))}
+        {name === "terms" && <div className="flex flex-wrap gap-4 text-sm">
+          {SANCTIONS_REFERENCES.map(({ title, href }) => (
+            <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="text-accent-2 underline">{title}</a>
+          ))}
+        </div>}
       </Card>
-      {/* Both ways out, on every legal page. These routes survive maintenance,
-          when much of the rest of the app does not. */}
-      <div className="flex gap-4 mt-4 text-xs">
-        <Link to={LEGAL[other]} className="text-accent-2 hover:underline">
-          {LEGAL_DOCS[other].title}
-        </Link>
+      <div className="flex flex-wrap gap-4 mt-4 text-xs">
+        {(Object.keys(LEGAL_DOCS) as LegalDoc[]).filter(key => key !== name).map(key => (
+          <Link key={key} to={LEGAL[key]} className="text-accent-2 hover:underline">
+            {LEGAL_DOCS[key].title}
+          </Link>
+        ))}
+        <Link to={HELP_PATH} className="text-accent-2 hover:underline">{HELP.title}</Link>
         <Link to="/markets" className="text-muted hover:text-text hover:underline">
           {SHELL.backToMarkets}
         </Link>
       </div>
-    </Page>
+    </LegalLayout>
   );
 }

@@ -1,3 +1,4 @@
+import { LEGAL_COPY, TRADING_RISKS } from "@/copy/legal";
 import { BRAND, CHAIN } from "@/config/brand";
 
 /**
@@ -14,14 +15,9 @@ import { BRAND, CHAIN } from "@/config/brand";
  * description of this codebase, which I can write accurately and which a
  * generic template would get wrong in both directions. Specifically:
  *
- *   - Sentry loads only when a DSN is configured, and its replays are fully
- *     masked (`lib/sentryReplayPolicy.ts`: maskAllText, maskAllInputs,
- *     blockAllMedia, all true and asserted).
- *   - Session replay is sampled at 0 by default, so a session where nothing
- *     went wrong is not recorded at all.
- *   - No analytics script is loaded. `GA_MEASUREMENT_ID` is declared in the env
- *     allowlist and nothing reads it.
- *   - The trading key sits in this browser's storage and is never transmitted.
+ *   - Mainnet reporting omits replay and limits error payloads.
+ *   - Testnet reporting can include masked replay at configured rates.
+ *   - The user's trading key stays in browser storage.
  *
  * Any of those could change. If one does, this file is wrong and should be
  * changed in the same commit - which is the reason the copy lives beside the
@@ -42,7 +38,7 @@ export const LEGAL_INTERIM = true;
  * looking at the version they agreed to. Hardcoded rather than a build stamp,
  * because it must change when the TEXT changes, not when the app is rebuilt.
  */
-export const LEGAL_UPDATED = "2026-11-25";
+export const LEGAL_UPDATED = "2026-12-08";
 
 export const INTERIM_NOTICE =
   "This is plain-language interim wording, not a final legal agreement. It " +
@@ -92,8 +88,9 @@ export const TERMS: LegalDocument = {
       ],
     },
     {
-      heading: "Test networks carry no value",
+      heading: "Mainnet and test networks",
       body: [
+        LEGAL_COPY.mainnet,
         `On a test network, every token is a test token. It has no monetary value, it ` +
           `cannot be exchanged for anything, and balances may be reset without notice ` +
           `when the network is redeployed.`,
@@ -119,12 +116,8 @@ export const TERMS: LegalDocument = {
       ],
     },
     {
-      heading: "Where you are is your responsibility",
-      body: [
-        `You are responsible for complying with the laws that apply to you, including ` +
-          `any restriction in your country on using a service of this kind. Do not use ` +
-          `it if doing so would breach those laws.`,
-      ],
+      heading: LEGAL_COPY.accessTitle,
+      body: LEGAL_COPY.accessRules,
     },
   ],
 };
@@ -138,10 +131,12 @@ export const PRIVACY: LegalDocument = {
     {
       heading: "We do not ask who you are",
       body: [
-        `There is no sign-up, no email address, no password and no identity check. ` +
-          `You connect a wallet and use the exchange. We hold no profile about you ` +
-          `because there is nothing to hold one against.`,
+        LEGAL_COPY.signUp,
       ],
+    },
+    {
+      heading: LEGAL_COPY.accessTitle,
+      body: [LEGAL_COPY.accessPrivacy],
     },
     {
       heading: "Your addresses are public by design",
@@ -167,20 +162,13 @@ export const PRIVACY: LegalDocument = {
     {
       heading: "Error reports, when they are switched on",
       body: [
-        `When an error-reporting endpoint is configured for a deployment, crashes are ` +
-          `sent to Sentry so they can be fixed. Reports carry the error, the page it ` +
-          `happened on and browser details.`,
-        `Session replay is fully masked: all text is hidden, all form inputs are ` +
-          `hidden, and all images and media are blocked, so a replay shows the shape ` +
-          `of a page and not its contents. Ordinary sessions are not recorded at all - ` +
-          `recording is sampled at zero and only turned on around an error.`,
+        LEGAL_COPY.diagnostics,
+        LEGAL_COPY.testDiagnostics,
       ],
     },
     {
       heading: "No advertising, and no analytics loaded",
       body: [
-        `There are no advertising networks, no tracking pixels, no third-party ` +
-          `cookies, and nothing is sold or shared with data brokers.`,
         `No analytics script is loaded by this app. If that changes, this page changes ` +
           `with it in the same release.`,
       ],
@@ -196,11 +184,15 @@ export const PRIVACY: LegalDocument = {
     {
       heading: "Questions",
       body: [
-        `If you want to know what is held about you, the honest answer is almost ` +
-          `certainly nothing. If you think that is wrong, ask, and we will check.`,
+        LEGAL_COPY.support,
       ],
     },
   ],
 };
 
-export const LEGAL_DOCS = { terms: TERMS, privacy: PRIVACY } as const;
+export const SANCTIONS_REFERENCES = [
+  { title: LEGAL_COPY.programs, href: "https://ofac.treasury.gov/sanctions-programs-and-country-information" },
+  { title: LEGAL_COPY.lists, href: "https://sanctionssearch.ofac.treas.gov/" },
+] as const;
+
+export const LEGAL_DOCS = { terms: TERMS, privacy: PRIVACY, risks: TRADING_RISKS } as const;

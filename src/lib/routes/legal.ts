@@ -15,16 +15,13 @@
  */
 
 export const LEGAL = {
-  /** Index, linking to both documents. */
+  /** Index, linking to each document. */
   root: "/legal",
   terms: "/terms",
   privacy: "/privacy",
+  risks: "/risks",
 } as const;
 
-export type LegalDoc = "terms" | "privacy";
+export type LegalDoc = Exclude<keyof typeof LEGAL, "root">;
 
-export const LEGAL_ROUTES: readonly string[] = [
-  LEGAL.root,
-  LEGAL.terms,
-  LEGAL.privacy,
-] as const;
+export const LEGAL_ROUTES: readonly string[] = Object.values(LEGAL);

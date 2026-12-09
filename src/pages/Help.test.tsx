@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { BRAND } from "@/config/brand";
 import { AppRouter } from "@/providers/AppRouter";
 
 const titles = [
@@ -92,4 +93,26 @@ it("offers separate paths to restore a local key and check direct withdrawal", (
   openHelp("?topic=recovery");
   expect(screen.getByRole("link", { name: "Restore a trading key" })).toHaveAttribute("href", "/wallet/accounts");
   expect(screen.getByRole("link", { name: "Check if I can take coins out" })).toHaveAttribute("href", "/exit");
+});
+
+it.each([
+  ["risks", "real coins", "/risks"],
+  ["privacy", "error report", "/privacy"],
+  ["terms", "terms", "/terms"],
+])("finds the %s launch FAQ and opens its document", (topic, query, path) => {
+  openHelp("?topic=" + topic);
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: query } });
+  expect(screen.getAllByRole("link").some(link => link.getAttribute("href") === path)).toBe(true);
+});
+
+it("gives former ocex users the approved public destination without forwarding their draft", () => {
+  openHelp("?topic=legacy&draft=private");
+  const link = screen.getByRole("link", { name: /go to the new site/i });
+  expect(screen.getByText(/old ocex app has closed/i)).toBeVisible();
+  expect(link).toHaveAttribute("href", `https://${BRAND.domain}`);
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link.getAttribute("rel")).toContain("noreferrer");
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ocex" } });
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
 });

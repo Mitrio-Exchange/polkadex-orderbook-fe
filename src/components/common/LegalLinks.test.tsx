@@ -18,7 +18,7 @@ describe("LegalLinks", () => {
     expect(links).toHaveLength(Object.keys(LEGAL_DOCS).length);
 
     const hrefs = links.map((a) => a.getAttribute("href")).sort();
-    expect(hrefs).toEqual([LEGAL.privacy, LEGAL.terms].sort());
+    expect(hrefs).toEqual(["/privacy", "/risks", "/terms"]);
   });
 
   it("uses each document's own title, so a rename cannot strand a label", () => {

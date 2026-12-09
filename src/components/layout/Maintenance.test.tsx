@@ -11,3 +11,8 @@ it("offers the independent exit even when maintenance blocks the live exchange",
   render(<Maintenance message="Offline" />);
   expect(screen.getByRole("link",{name:"Take coins out directly"})).toHaveAttribute("href","/exit");
 });
+
+it("links to the legal disclosures while trading is closed", () => {
+  render(<Maintenance message="Offline" />);
+  expect(screen.getByRole("link", { name: "Trading risks" })).toHaveAttribute("href", "/risks");
+});

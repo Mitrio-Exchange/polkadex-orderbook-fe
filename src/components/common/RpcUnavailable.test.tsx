@@ -8,3 +8,8 @@ it("keeps the terms reachable when neither RPC passes verification",async()=>{
   render(<MemoryRouter initialEntries={[LEGAL.terms]}><RpcUnavailable /></MemoryRouter>);
   expect(await screen.findByRole("heading",{name:/terms/i,level:1})).toBeVisible();
 });
+
+it("keeps the risk disclosure reachable when neither RPC passes verification", async () => {
+  render(<MemoryRouter initialEntries={["/risks"]}><RpcUnavailable /></MemoryRouter>);
+  expect(await screen.findByRole("heading", { name: "Trading risks", level: 1 })).toBeVisible();
+});
