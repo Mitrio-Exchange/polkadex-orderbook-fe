@@ -23,3 +23,16 @@ it("lists the risk disclosure and gives each document links to its siblings and 
     }
   }
 });
+
+it("lets readers check current US sanctions programs and listed parties from the terms", () => {
+  render(<MemoryRouter><Terms /></MemoryRouter>);
+  for (const [name, href] of [
+    ["US sanctions programs", "https://ofac.treasury.gov/sanctions-programs-and-country-information"],
+    ["Search sanctions lists", "https://sanctionssearch.ofac.treas.gov/"],
+  ]) {
+    const reference = screen.getByRole("link", { name });
+    expect(reference).toHaveAttribute("href", href);
+    expect(reference).toHaveAttribute("target", "_blank");
+    expect(reference.getAttribute("rel")).toContain("noreferrer");
+  }
+});
