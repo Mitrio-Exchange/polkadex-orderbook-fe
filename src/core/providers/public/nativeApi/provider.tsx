@@ -10,6 +10,10 @@ import { nativeApiReducer, initialState } from "./reducer";
 import * as T from "./types";
 import * as A from "./actions";
 
+// Returning from Help can remount this provider with the same cached API.
+// Keep its first verified metadata identity until the document is reloaded.
+const runtimeSessions = new WeakMap<ApiPromise, { version?: string; changed: boolean }>();
+
 /*
  * The chain the venue settles on (VENUE_RPC_URL), on the one connection the
  * venue service also reads and writes through (venue/chain.ts). The connection
@@ -18,7 +22,7 @@ import * as A from "./actions";
 export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
   const [state, dispatch] = useReducer(nativeApiReducer, initialState);
 
-  const [reloadRequired, setReloadRequired] = useState(false);
+  const [reloadRequired, setReloadRequired] = useState<boolean | null>(null);
 
   useEffect(() => {
     let api: ApiPromise;
@@ -27,9 +31,15 @@ export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
     } catch (error) {
       // An unset or malformed VENUE_* setting: no chain to reach, and the banner says so.
       console.error("[api provider]", error);
+      setReloadRequired(false);
       dispatch(A.nativeApiConnectError());
       return;
     }
+
+    const session = runtimeSessions.get(api) ?? { changed: false };
+    runtimeSessions.set(api, session);
+    setReloadRequired(session.changed);
+    if (session.changed) return;
 
     let generation = 0;
     const onError = (_error: unknown) => {
@@ -37,26 +47,26 @@ export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
       console.error("[api provider] connection unavailable");
       dispatch(A.nativeApiConnectError());
     };
-    let verifiedRuntime: string | undefined;
     const runtimeKey = () => {
       const { specName, specVersion, transactionVersion } = api.runtimeVersion;
       return `${specName}:${specVersion}:${transactionVersion}`;
     };
     // The API emits decorated after replacing its runtime metadata and extrinsics.
     // Startup also emits this event, before there is a verified session to invalidate.
-    const onDecorated = () => {
-      if (verifiedRuntime !== undefined && runtimeKey() !== verifiedRuntime) setReloadRequired(true);
+    const hasChanged = () => {
+      if (session.version !== undefined && runtimeKey() !== session.version) {
+        session.changed = true;
+        setReloadRequired(true);
+      }
+      return session.changed;
     };
+    const onDecorated = () => { hasChanged(); };
     const onReady = () => {
       try {
         if (!venueConfig.ok) throw new Error("Invalid venue configuration");
         assertChainIdentity(api, venueConfig.config);
-        const current = runtimeKey();
-        if (verifiedRuntime !== undefined && current !== verifiedRuntime) {
-          setReloadRequired(true);
-          return;
-        }
-        verifiedRuntime = current;
+        if (hasChanged()) return;
+        session.version ??= runtimeKey();
         dispatch(A.nativeApiConnectData(api));
       } catch (error) { onError(error); }
     };
@@ -113,6 +123,7 @@ export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
     };
   }, []);
 
+  if (reloadRequired === null) return null;
   if (reloadRequired) return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
       <h1 role="alert" className="text-xl font-semibold">{SHELL.runtimeChanged}</h1>
