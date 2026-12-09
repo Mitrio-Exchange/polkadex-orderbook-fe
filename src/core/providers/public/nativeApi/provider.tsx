@@ -28,8 +28,10 @@ export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
       return;
     }
 
-    const onError = (error: unknown) => {
-      console.error("[api provider]", error);
+    let generation = 0;
+    const onError = (_error: unknown) => {
+      generation++;
+      console.error("[api provider] connection unavailable");
       dispatch(A.nativeApiConnectError());
     };
     const onReady = () => {
@@ -41,11 +43,15 @@ export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
     };
     // `ready` comes once; after a reconnect only `connected` does. The connection may also be
     // ready before this provider mounts, when the service read first.
-    const onConnected = () => void api.isReady.then(onReady, onError);
-    const onDisconnected = () =>
-      // Not an error: WsProvider reconnects by itself and `connected` follows. Logged only, so a
-      // blip does not tear down a session that is about to recover.
-      console.warn("[api provider] disconnected, awaiting reconnect");
+    const onConnected = () => {
+      const attempt = ++generation;
+      void api.isReady.then(() => { if (attempt === generation) onReady(); },
+        error => { if (attempt === generation) onError(error); });
+    };
+    const onDisconnected = () => {
+      generation++;
+      dispatch(A.nativeApiConnectError());
+    };
 
     /*
      * The bootstrap failure that never reaches us as a rejected promise.
@@ -75,6 +81,7 @@ export const NativeApiProvider: T.NativeApiComponent = ({ children }) => {
     if (api.isConnected) onConnected();
 
     return () => {
+      generation++;
       api.off("ready", onReady);
       api.off("connected", onConnected);
       api.off("disconnected", onDisconnected);

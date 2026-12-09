@@ -14,7 +14,7 @@ const profileKeys = new Set([
   "NETWORK", "CHAIN_NAME", "CHAIN_SS58", "INDEXER_URL", "VENUE_GATEWAY_URL", "VENUE_GATEWAY_WS_URL",
   "VENUE_RPC_URL", "VENUE_GENESIS_HASH", "VENUE_ID", "VENUE_PALLET", "VENUE_NATIVE_SYMBOL",
   "VENUE_NATIVE_DECIMALS", "VENUE_SPONSORED_REGISTRATION", "LANDING_PAGE", "PROJECT_ID",
-  "SENTRY_DSN", "SERVER_BASE_URL", "FAUCET_URL", "ENABLE_FAUCET",
+  "SENTRY_DSN", "STATUS_FEED_URL", "VENUE_FALLBACK_RPC_URL", "MAINTENACE_MODE", "SERVER_BASE_URL", "FAUCET_URL", "ENABLE_FAUCET",
 ]);
 const sha = path => createHash("sha256").update(readFileSync(path)).digest("hex");
 const json = path => JSON.parse(readFileSync(path, "utf8"));
@@ -47,15 +47,23 @@ function publicProfile(rehearsal) {
     if (!profileKeys.has(name) || typeof value !== "string") throw Error("Unsupported public profile setting: "+name);
   }
   if (!["testnet","mainnet"].includes(profile.NETWORK)) throw Error("Select a NETWORK in the release profile");
+  if (profile.NETWORK === "mainnet") {
+    for (const key of ["SENTRY_DSN","STATUS_FEED_URL","VENUE_FALLBACK_RPC_URL"]) {
+      if (!profile[key]) throw Error("The mainnet release profile requires " + key);
+    }
+  }
+  if (profile.MAINTENACE_MODE !== undefined && !["true","false"].includes(profile.MAINTENACE_MODE)) {
+    throw Error("MAINTENACE_MODE must be true or false");
+  }
   for (const key of ["SERVER_BASE_URL", "FAUCET_URL"]) {
     if (profile[key]) throw Error(key + " needs a server proxy and must be empty for static releases");
   }
   if (profile.ENABLE_FAUCET && profile.ENABLE_FAUCET !== "false") throw Error("Disable ENABLE_FAUCET for static releases");
-  for (const key of ["VENUE_GATEWAY_URL","VENUE_RPC_URL","VENUE_GATEWAY_WS_URL","INDEXER_URL","SENTRY_DSN"]) {
+  for (const key of ["VENUE_GATEWAY_URL","VENUE_RPC_URL","VENUE_GATEWAY_WS_URL","INDEXER_URL","SENTRY_DSN","STATUS_FEED_URL","VENUE_FALLBACK_RPC_URL"]) {
     if (!profile[key]) continue;
     let endpoint;
     try { endpoint = new URL(profile[key]); } catch { throw Error("Invalid URL in "+key); }
-    const scheme = ["VENUE_RPC_URL","VENUE_GATEWAY_WS_URL"].includes(key) ? "wss:" : "https:";
+    const scheme = ["VENUE_RPC_URL","VENUE_GATEWAY_WS_URL","VENUE_FALLBACK_RPC_URL"].includes(key) ? "wss:" : "https:";
     if (endpoint.protocol !== scheme || endpoint.search || endpoint.hash || endpoint.password ||
         (key !== "SENTRY_DSN" && endpoint.username)) throw Error("Expected a public, credential-free endpoint in "+key);
     if (key === "SENTRY_DSN" && (!/^[a-zA-Z0-9]+$/.test(endpoint.username) || !/\/\d+$/.test(endpoint.pathname))) {
@@ -64,7 +72,7 @@ function publicProfile(rehearsal) {
   }
   if (!rehearsal) {
     if (!/^0x[0-9a-f]{64}$/i.test(profile.VENUE_GENESIS_HASH) || /^0x0+$/i.test(profile.VENUE_GENESIS_HASH)) throw Error("Invalid or placeholder genesis");
-    for (const key of ["VENUE_GATEWAY_URL","VENUE_RPC_URL","VENUE_GATEWAY_WS_URL","INDEXER_URL"]) {
+    for (const key of ["VENUE_GATEWAY_URL","VENUE_RPC_URL","VENUE_GATEWAY_WS_URL","INDEXER_URL","STATUS_FEED_URL","VENUE_FALLBACK_RPC_URL"]) {
       if (!profile[key]) continue;
       const host = new URL(profile[key]).hostname.toLowerCase().replace(/\.$/,"");
       if (/\.(invalid|test|example)$|(^|\.)example\.(org|com|net)$/.test(host)) throw Error("Invalid host or fixture in "+key);

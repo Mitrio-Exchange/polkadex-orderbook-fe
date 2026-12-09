@@ -11,6 +11,7 @@ import { hexToU8a, u8aToHex } from "@polkadot/util";
 
 import { notifyStreamReconnected } from "@orderbook/core/helpers/streamHealth";
 import { signRawOrThrow } from "@orderbook/core/helpers/rawSigningPayload";
+import { selectSessionRpc } from "./sessionRpc";
 import { venueConfig } from "@/config/venue";
 import { keyElsewhereMessage } from "@/lib/account/backup";
 import { attemptUnlock } from "@/lib/account/lockState";
@@ -173,6 +174,7 @@ export const createVenueService = (deps: {
   calls?: ChainCalls;
   transport?: Transport;
   orderStorage?: Storage;
+  freshSession?: boolean;
   orderLock?: OrderLock;
 }) => {
   const { config } = deps;
@@ -314,7 +316,7 @@ export const createVenueService = (deps: {
         if (!sameAccount(grant.main, entry.trader.mainAddress)) refuse(otherAccountMessage());
         return grant;
       };
-      entry.keeper = sessionKeeper(open, { store: storeOf(id, entry) });
+      entry.keeper = sessionKeeper(open, deps.freshSession ? {} : { store: storeOf(id, entry) });
       sessions.set(id, (held = entry));
     }
     held.trader = t;
@@ -885,9 +887,27 @@ export const createVenueService = (deps: {
 export type VenueService = ReturnType<typeof createVenueService>;
 
 let instance: VenueService | null = null;
+let preparing: Promise<boolean> | undefined;
+let rejectedRpc = false;
+
+// Select only at session startup. The existing gateway authentication, snapshots
+// and durable per-venue journals are then opened through the regular service.
+export function prepareVenueRpc(): Promise<boolean> {
+  const secondary = import.meta.env.VITE_VENUE_FALLBACK_RPC_URL;
+  if (!secondary || instance) return Promise.resolve(true);
+  if (!venueConfig.ok) return Promise.resolve(false);
+  const { config } = venueConfig;
+  preparing ??= selectSessionRpc(config.rpcUrl, secondary, config).then(selected => {
+    if (!selected) { rejectedRpc = true; return false; }
+    if (!instance) instance = createVenueService({config: {...config, rpcUrl:selected}, freshSession:true});
+    return true;
+  });
+  return preparing;
+}
 
 // The app's venue, from src/config/venue.ts; a setting that is missing or malformed is named.
 export const venueService = (): VenueService => {
+  if (rejectedRpc) throw new VenueError({kind:"network", message:"No verified RPC is available."});
   if (instance) return instance;
   if (!venueConfig.ok) {
     throw new VenueError({ kind: "config", message: `The venue is not configured: ${venueConfig.problems.join("; ")}.` });

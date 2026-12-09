@@ -1,3 +1,5 @@
+import { SHELL } from "@/copy/shell";
+import { ServiceStatus } from "./ServiceStatus";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 
 import {
@@ -31,9 +33,9 @@ import {
 export function ConnectionBanner() {
   const api = useNativeApi();
 
-  if (!shouldWarnAboutConnection(api)) return null;
+  if (!shouldWarnAboutConnection(api)) return <ServiceStatus />;
 
-  return (
+  return (<>
     <div
       // `alert` rather than `status`: this is not progress, it is a condition
       // that stops the user doing what they came to do.
@@ -41,6 +43,11 @@ export function ConnectionBanner() {
       className="w-full bg-down/15 border-b border-down/30 text-down px-4 py-2 text-xs text-center"
     >
       {connectionWarning()}
+      {import.meta.env.VITE_VENUE_FALLBACK_RPC_URL && <div>
+        <p>{SHELL.reconnectInfo}</p>
+        <button type="button" className="min-h-11 px-3 underline" onClick={() => window.location.reload()}>{SHELL.checkNodes}</button>
+      </div>}
     </div>
-  );
+    <ServiceStatus />
+  </>);
 }

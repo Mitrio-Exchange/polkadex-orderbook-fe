@@ -69,7 +69,34 @@ const rate = (value: string | undefined, fallback: number): number => {
   return Number.isFinite(n) && n >= 0 && n <= 1 ? n : fallback;
 };
 
-const DSN = env.VITE_SENTRY_DSN ?? "";
+const DSN = import.meta.env.VITE_SENTRY_DSN ?? "";
+const mainnet = import.meta.env.VITE_NETWORK === "mainnet";
+
+type ReportingTransport = ReturnType<typeof import("@sentry/react").makeFetchTransport>;
+const safeKinds = new Set(["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError"]);
+
+// Mainnet only needs grouped error counts. Build the outgoing envelope from
+// scratch after SDK enrichment. Wallet/provider messages, contexts, replay
+// bytes, HTTP data and even incoming envelope headers stay local.
+function mainnetTransport(transport: ReportingTransport): ReportingTransport {
+  return {
+    flush: timeout => transport.flush(timeout),
+    send: async ([, items]) => {
+      for (const [header, raw] of items) {
+        if (header.type !== "event" || typeof raw !== "object" || !raw) continue;
+        const event = raw as {event_id?: string; exception?: {values?: {type?: string}[]}};
+        if (typeof event.event_id !== "string" || !/^[a-f0-9]{32}$/.test(event.event_id)) continue;
+        const type = event.exception?.values?.[0]?.type;
+        const kind = type && safeKinds.has(type) ? type : "Error";
+        return transport.send([{event_id:event.event_id, sent_at:new Date().toISOString()}, [[{type:"event"}, {
+          event_id:event.event_id, timestamp:Date.now()/1000, level:"error", platform:"javascript",
+          environment:"mainnet", exception:{values:[{type:kind,value:kind}]},
+        }]]]);
+      }
+      return {statusCode:200};
+    },
+  };
+}
 
 /**
  * Initialise error reporting. Safe to call unconditionally; it no-ops without
@@ -83,12 +110,12 @@ export const initSentry = (): void => {
     .then((Sentry) => {
       Sentry.init({
         dsn: DSN,
-        transport: options => privateTelemetryTransport(Sentry.makeFetchTransport(options)),
+        transport: options => (mainnet ? mainnetTransport : privateTelemetryTransport)(Sentry.makeFetchTransport(options)),
         beforeBreadcrumb: privateBreadcrumb,
         // Without this every event claims to be "production" and the
         // environment filter is useless - OFE's whole issue list looked like
         // prod for weeks.
-        environment: env.VITE_SENTRY_ENVIRONMENT || "development",
+        environment: mainnet ? "mainnet" : env.VITE_SENTRY_ENVIRONMENT || "development",
         ignoreErrors: IGNORED_ERRORS,
 
         // DATA COLLECTION - a decision, not a default.
@@ -127,19 +154,19 @@ export const initSentry = (): void => {
             one is what it is and is asserted by test against the SDK's defaults,
             so a version that flips one fails locally rather than on a user.
           */
-          Sentry.replayIntegration({ ...REPLAY_POLICY, networkCaptureBodies: false, beforeAddRecordingEvent: privateReplayEvent }),
+          ...(mainnet ? [] : [Sentry.replayIntegration({ ...REPLAY_POLICY, networkCaptureBodies: false, beforeAddRecordingEvent: privateReplayEvent })]),
         ],
-        tracesSampleRate: rate(env.VITE_SENTRY_TRACES_SAMPLE_RATE, 0.1),
+        tracesSampleRate: mainnet ? 0 : rate(env.VITE_SENTRY_TRACES_SAMPLE_RATE, 0.1),
         // Record no routine sessions, but keep 100% of sessions that hit an
         // error. A replay of a session where nothing went wrong is rarely
         // watched. Raising the session rate is a privacy-policy question, not
         // just a quota one - see replayPolicy.ts for what a replay does and does
         // not contain.
-        replaysSessionSampleRate: rate(
+        replaysSessionSampleRate: mainnet ? 0 : rate(
           env.VITE_SENTRY_REPLAY_SESSION_SAMPLE_RATE,
           0
         ),
-        replaysOnErrorSampleRate: 1.0,
+        replaysOnErrorSampleRate: mainnet ? 0 : 1.0,
       });
     })
     .catch(() => console.error("[sentry] failed to initialise; private details omitted"));

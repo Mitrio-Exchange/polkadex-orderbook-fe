@@ -223,3 +223,8 @@ describe("the aggregate define - regression guard", () => {
     expect(findEmptyRequired(buildRuntimeConfig(env))).toEqual([]);
   });
 });
+
+it("includes the public operations URLs in the runtime configuration",()=>{
+  const values={STATUS_FEED_URL:"https://status.invalid/board.json",VENUE_FALLBACK_RPC_URL:"wss://second.invalid"};
+  expect(buildRuntimeConfig(values)).toMatchObject(values);
+});

@@ -113,3 +113,15 @@ test("IPFS resolves the emitter to the same entry for mixed consumers and preser
     assert.notEqual(entries[0], entries[1]);
   } finally { process.chdir(root); }
 });
+
+test("packages the reviewed operations endpoints and maintenance mode", t => {
+  const f = checkout(t,{profile:{STATUS_FEED_URL:"https://status.operator.exchange/status.json",
+    VENUE_FALLBACK_RPC_URL:"wss://secondary.operator.exchange",MAINTENACE_MODE:"true"}});
+  const result = f.pack();
+  assert.equal(result.status,0,result.stderr);
+});
+test("requires a public reporting DSN on a mainnet release tag", t => {
+  const result = checkout(t,{profile:{NETWORK:"mainnet"}}).pack();
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/SENTRY_DSN/);
+});

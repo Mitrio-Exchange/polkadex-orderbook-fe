@@ -6,13 +6,22 @@ import { setRuntimeConfig } from "@orderbook/core/config";
 
 import { findEmptyRequired } from "./config/envKeys";
 
+import { SHELL } from "./copy/shell";
 import { BRAND } from "./config/brand";
+import { maintenanceState } from "./lib/maintenance";
 import { initSentry } from "./lib/sentry";
 import "./index.css";
 
 // A direct practice visit must not initialise wallets, subscriptions or the venue.
 const LiveExchange = React.lazy(async () => {
   initSentry();
+  if (import.meta.env.VITE_VENUE_FALLBACK_RPC_URL && !maintenanceState(__MM_RUNTIME_CONFIG__).down) {
+    const { prepareVenueRpc } = await import("@orderbook/core/utils/orderbookService/venue/service");
+    if (!await prepareVenueRpc()) {
+      const { RpcUnavailable } = await import("./components/common/RpcUnavailable");
+      return { default: RpcUnavailable };
+    }
+  }
   const [{ Providers }, { App }] = await Promise.all([import("./providers/Providers"), import("./App")]);
   return { default: () => <Providers><App /></Providers> };
 });
@@ -79,7 +88,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <HostingBoundary>
       <AppRouter>
-        <React.Suspense fallback={null}><LiveExchange /></React.Suspense>
+        <React.Suspense fallback={<p role="status" className="p-4 text-muted">{SHELL.openingExchange}</p>}><LiveExchange /></React.Suspense>
       </AppRouter>
     </HostingBoundary>
   </React.StrictMode>

@@ -7,6 +7,20 @@
 import { TERMS } from "./terms";
 
 export const SHELL = {
+  noVerifiedChain: "We could not check either link to the network.",
+  helpLink: "Get help",
+  checkNodes: "Check both links again",
+  reconnectInfo: "This reloads the page. Check past trades before you try again.",
+  openingExchange: "Opening the exchange.",
+  statusUnknown: "We could not check the service. Try again soon.",
+  serviceIncidents: {
+    site: "The site may be down.",
+    gateway: "Trading is down. Check past trades before you try again.",
+    rpc: "The link to the network is down. Check past sends before you try again.",
+    indexer: "Older trades may be late. You may still see new trades.",
+    rateLimits: "Some requests are being limited. Wait before trying again.",
+    sponsor: "Help with setup fees may be on hold.",
+  },
   unavailable: "This app is closed for maintenance",
   panelFailed: (label: string) => `${label} could not load.`,
   loadFailed: "This could not load.",

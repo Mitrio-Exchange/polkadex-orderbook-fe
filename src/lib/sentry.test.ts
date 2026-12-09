@@ -37,3 +37,24 @@ it("contains an SDK startup failure without logging its raw error", async () => 
   expect(log).toHaveBeenCalledOnce(); expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
   expect(log.mock.calls[0]).toHaveLength(1);
 });
+
+it("mainnet sends only error counts with reviewed grouping and no arbitrary diagnostic text",async()=>{
+  vi.stubEnv("VITE_NETWORK","mainnet");
+  vi.stubEnv("VITE_SENTRY_DSN","https://public@errors.invalid/1");
+  (await import("./sentry")).initSentry(); await vi.dynamicImportSettled();
+  const options=mock.init.mock.calls[0][0];
+  const secret="private-fixture-signer-data";
+  const id="a".repeat(32);
+  await options.transport({}).send([{event_id:id,trace:{data:secret}}, [
+    [{type:"event",extra:secret},{event_id:id,exception:{values:[{type:"TypeError",value:secret}]},
+      extra:{token:secret},request:{url:secret},breadcrumbs:[{message:secret}]}],
+    [{type:"replay_recording"},secret], [{type:"transaction"},{transaction:secret}],
+  ]]);
+  expect(mock.send).toHaveBeenCalledOnce();
+  const payload=mock.send.mock.calls[0][0];
+  expect(JSON.stringify(payload)).not.toContain(secret);
+  expect(payload[1]).toHaveLength(1);
+  expect(payload[1][0][1]).toMatchObject({event_id:id,environment:"mainnet",exception:{values:[{type:"TypeError"}]}});
+  expect(options.replaysOnErrorSampleRate).toBe(0);
+  expect(options.tracesSampleRate).toBe(0);
+});

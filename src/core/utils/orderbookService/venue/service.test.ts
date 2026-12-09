@@ -654,6 +654,26 @@ describe("a session kept for the tab", () => {
     };
   };
 
+  it("reauthenticates after changing the RPC and keeps pending writes on the same venue",async()=>{
+    const tab=storage(), ledger=memoryStorage();
+    vi.stubGlobal("sessionStorage",tab);
+    const journal=makeCancelJournal({genesisHash:G,venueId:0,main:main.address,storage:ledger});
+    try {
+      await service().account(trader).balances();
+      const attempt=journal.begin(13,1000);
+      const next=createVenueService({config:{...CONFIG,rpcUrl:"wss://alternate.invalid"}, freshSession:true,
+        fetch:fakeFetch as typeof fetch,chain:fakeChain(),calls:fakeCalls(),orderStorage:ledger,
+        orderLock:async (_key,action)=>action()});
+      const account=next.account(trader);
+      expect(account.cancelAttempts()[0].id).toBe(attempt.id);
+      await account.balances();
+      expect(called("POST","/auth/challenge")).toHaveLength(2);
+      await expect(account.cancel("13")).rejects.toThrow();
+      expect(called("DELETE","/orders/13")).toHaveLength(0);
+      expect(journal.read()[0].id).toBe(attempt.id);
+    } finally {vi.unstubAllGlobals();}
+  });
+
   it("reads after a reload without the key, until the key is removed", async () => {
     const tab = storage();
     vi.stubGlobal("sessionStorage", tab);

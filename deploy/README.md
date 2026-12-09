@@ -46,6 +46,8 @@ fi
 
 Configure the EC2 TLS virtual host for the stable wallet origin. Use the TLS settings and security header include from [the nginx example](nginx.conf.example), set its root to `/var/www/mm/current` and use [the static release locations](nginx-release-locations.conf) for all location blocks. Run `nginx -t` before reloading. The root and metadata revalidate on each load. Hashed assets are immutable, missing assets return 404, and existing trading links redirect into hash routes. Scope the DNSLink gateway to a dedicated HTTPS origin. Its virtual host and address or CNAME must already route to a DNSLink-capable gateway. The TXT record selects the CID.
 
+See [Operations before beta](OPERATIONS.md) for monitoring, error retention, the verified fallback RPC and maintenance.
+
 ## Promote and roll back
 
 Run the operator commands on EC2 with Kubo 0.39.0 and an initialized local repository, Python 3, OpenSSH and `dig`. Export the two pin aliases, `DNSLINK_DOMAIN`, `DNSLINK_NAMESERVERS` (all authoritative server names separated by spaces), the Cloudflare `CF_ZONE_ID` and `CF_DNS_TOKEN_FILE`. Use a mode-0600 file holding a zone-scoped DNS read/edit token. Keep one operator writer for the TXT record. The filesystem lock serializes switch requests on this host. Separate Cloudflare clients can race it.
