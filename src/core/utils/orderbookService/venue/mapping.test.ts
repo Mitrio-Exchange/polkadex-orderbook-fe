@@ -299,3 +299,10 @@ describe("trade history proceeds in the coin received", () => {
     ]) expect(row).not.toHaveProperty("received", expect.anything());
   });
 });
+
+it("keeps both executed amounts from the gateway in their own coin units", () => {
+  const wire = fill({ base_amount: "9007199254740993000000000001", quote_amount: "9007199254740993000002" });
+  expect(toUserTrade(wire, terms, market, ME)).toMatchObject({
+    base_qty: "9007199254740993.000000000001", quote_qty: "9007199254740993.000002",
+  });
+});
