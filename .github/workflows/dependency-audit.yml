@@ -1,0 +1,64 @@
+name: Dependency audit
+
+on:
+  pull_request:
+  schedule:
+    - cron: '17 8 * * 1'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the pinned scanner and one public npm advisory snapshot
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  osv-scanner' | sha256sum --check
+          chmod +x osv-scanner
+          mkdir -p security-report osv-scalibr/npm
+          curl -fsSL --retry 3 -o osv-scalibr/npm/all.zip https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip
+          unzip -tq osv-scalibr/npm/all.zip
+          sha256sum osv-scanner osv-scalibr/npm/all.zip > security-report/checksums.txt
+          ./osv-scanner --version > security-report/scanner-version.txt
+          date -u > security-report/scanned-at.txt
+          touch empty.toml
+      - name: Scan both lockfiles offline and enforce the release or pull request policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          export OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$RUNNER_TEMP"
+          reports="$RUNNER_TEMP/security-report"
+          scan() {
+            local root="$1" report="$2" status=0
+            "$RUNNER_TEMP/osv-scanner" scan source --offline --config "$RUNNER_TEMP/empty.toml" --all-packages \
+              --format json --output-file "$report" -L "$root/yarn.lock" -L "$root/e2e/package-lock.json" || status=$?
+            if [[ "$status" != 0 && "$status" != 1 ]]; then return "$status"; fi
+          }
+          scan "$GITHUB_WORKSPACE" "$reports/head.json"
+          args=("$reports/head.json" "$GITHUB_WORKSPACE")
+          if [[ -n "$BASE_SHA" ]]; then
+            base="$RUNNER_TEMP/base"
+            mkdir -p "$base/e2e"
+            git show "$BASE_SHA:yarn.lock" > "$base/yarn.lock"
+            git show "$BASE_SHA:e2e/package-lock.json" > "$base/e2e/package-lock.json"
+            scan "$base" "$reports/base.json"
+            args+=("$reports/base.json" "$base")
+          fi
+          node scripts/dependencyAudit.mjs "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit
+          path: ${{ runner.temp }}/security-report
+          retention-days: 30
+          if-no-files-found: error

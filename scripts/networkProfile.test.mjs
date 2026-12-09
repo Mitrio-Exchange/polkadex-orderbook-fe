@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import { loadConfigFromFile } from "vite";
 
 // Load the actual Vite entry point with no operator .env file or real services.
 const root = process.cwd();
-const fixture = mkdtempSync(join(tmpdir(), "orderbook-profile-"));
+const fixture = realpathSync(mkdtempSync(join(tmpdir(), "orderbook-profile-")));
 const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
 process.chdir(fixture);
 after(() => { process.chdir(root); rmSync(fixture, { recursive: true }); });
@@ -68,4 +68,44 @@ for (const settings of [
   {VENUE_FALLBACK_RPC_URL:valid.VENUE_RPC_URL},
 ]) test("refuses unsafe or duplicate operations endpoints " + Object.keys(settings)[0], async () => {
   await assert.rejects(build(settings),new RegExp(Object.keys(settings)[0]));
+});
+
+test("Vite exposes only the explicitly declared browser configuration in every release mode",async()=>{
+  const {resolveConfig}=await import("vite");
+  const prior=process.env;
+  try{
+    process.env={PATH:prior.PATH,HOME:prior.HOME,...valid,VITE_UNREVIEWED_SETTING:"fixture-only"};
+    for(const mode of ["mainnet","ipfs"]){
+      const config=await resolveConfig({root:fixture,configFile,mode,logLevel:"silent"},"build");
+      assert.equal(config.env.VITE_UNREVIEWED_SETTING,undefined);
+      assert.equal(JSON.parse(config.define["import.meta.env.VITE_NETWORK"]),"mainnet");
+    }
+  } finally {process.env=prior;}
+});
+
+test("a real build rejects private bytes copied from public assets", async () => {
+  const { build: viteBuild } = await import("vite");
+  const prior = process.env;
+  const marker = "local-test-only-unsigned-marker";
+  mkdirSync(join(fixture, "public"), { recursive: true });
+  writeFileSync(join(fixture, "index.html"), "<html></html>");
+  writeFileSync(join(fixture, "public", "sample.bin"), Buffer.from(marker));
+  try {
+    process.env = { PATH: prior.PATH, HOME: prior.HOME, ...valid, GATEWAY_SECRET: marker };
+    await assert.rejects(viteBuild({ root: fixture, configFile, logLevel: "silent" }),
+      error => /credential/i.test(error.message) && !error.message.includes(marker));
+  } finally { process.env = prior; }
+});
+
+test("a real build checks a nested HTML entry from the configured Rollup input", async () => {
+  const { build: viteBuild } = await import("vite");
+  const prior = process.env;
+  mkdirSync(join(fixture, "layout"), { recursive: true });
+  const input = join(fixture, "layout", "index.html");
+  writeFileSync(input, "<html></html>");
+  try {
+    process.env = { PATH: prior.PATH, HOME: prior.HOME, ...valid };
+    await viteBuild({ root: fixture, configFile, publicDir: false, logLevel: "silent",
+      build: { rollupOptions: { input }, outDir: join(fixture, "layout-out") } });
+  } finally { process.env = prior; }
 });

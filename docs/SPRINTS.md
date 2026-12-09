@@ -7,6 +7,29 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-08 - Iteration 24, frontend security hardening (#80)
+
+Started from PR #129 at `d92afd7`. The Project slot is October 15 through October 28, 2027. Work started early. [Security review record](SECURITY-REVIEW.md) lists all 12 remaining advisory IDs, evidence for wallet and origin isolation, package licences and the external decisions. FC-03 and FC-15 remain Partial.
+
+- TDD-red: 7343b8f | scripts/browserSecurity.test.mjs | scripts/browserSecurity.mjs
+- TDD-red: 7343b8f | scripts/dependencyAudit.test.mjs | scripts/dependencyAudit.mjs
+- TDD-red: 7343b8f | scripts/networkProfile.test.mjs | vite.config.ts
+- TDD-red: 2ba7326 | scripts/networkProfile.test.mjs | vite.config.ts
+- TDD-red: 11f4b90 | scripts/securityWorkflow.test.mjs | .github/workflows/dependency-audit.yml
+- TDD-red: 11f4b90 | scripts/securityWorkflow.test.mjs | .github/workflows/release.yml
+- TDD-red: ebb4a10 | scripts/browserSecurity.test.mjs | scripts/browserSecurity.mjs
+- TDD-red: ebb4a10 | scripts/securityWorkflow.test.mjs | .github/workflows/ci.yml
+- TDD-red: 20aabef | scripts/networkProfile.test.mjs | vite.config.ts
+- TDD-red: 20aabef | scripts/browserSecurity.test.mjs | scripts/browserSecurity.mjs
+
+**Red.** The initial run failed three cases: missing browser and audit modules and Vite exposing an undeclared fixture value. A real build copied a private marker from public assets and failed its expected-rejection assertion. Workflow tests found no PR audit or tag dependency. Further tests reported a missing exception for a token fingerprint and no licence inventory step. The first GitHub layout run also failed with ENOENT for a nested HTML entry. Two focused tests reproduced that in 20aabef. The guard now verifies each HTML file Vite emits while scanning the entire output directory. The base lockfile scan returned 82 matches. During upgrades three suites could no longer import an example env file through Vite and a reused fetch mock leaked between cases. Tests now read the checked-in examples directly in Node and reset the mock for each test.
+
+**Green.** 4,931 application tests in 273 files, TypeScript, guards and the production build passed. All 45 targeted build-profile, artifact-security and audit tests passed. Chrome passed 11 wallet-flow fixtures and 10 IPFS cases. All 12 IPFS artifact tests and all 43 release tests passed. Updated Vite, Vitest, React Router, TronWeb and compatible transitive dependencies. The same-snapshot scan now has 20 matches, including zero critical and nine high, and adds none. A strict scan intentionally exits 1. A missing database exits 127.
+
+**Mutation probes.** Restoring the default Vite prefix exposed the fixture. Removing the build hook shipped the copied marker. Bypassing gzip or font inspection exposed the corresponding fixture. Removing either private-key or provider-token detection, or following a link, failed the respective output test. Ignoring a missing lockfile or dropping the package version from the comparison failed the audit policy tests. Removing the tag qualification dependency or the licence inventory step failed the workflow tests. A twelfth mutation forced a root-only HTML entry and failed the nested-entry test. All probes used disposable copies.
+
+**Review.** No advisory has been accepted. Independent security review, K1 (#99), real wallet and deployed-origin qualification, and distribution licence review remain open under #80. Operations still owns the live work on #79.
+
 ## 2026-12-08 - Iteration 23, operations (#79)
 
 Started from merged PR #128 at `3fed10d`. The project slot for P0 #79 is

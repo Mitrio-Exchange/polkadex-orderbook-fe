@@ -414,7 +414,7 @@ beforeEach(() => {
   warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   calls.length = 0;
   orderBarrier = null;
-  fakeFetch.mockClear();
+  fakeFetch.mockReset().mockImplementation(answerFetch);
   FakeSocket.made = [];
   state.orders = [resting(13), resting(15), resting(17)];
   state.history = [past(13, "resting", "2"), past(15, "resting"), past(17, "resting"), past(18, "filled", "6")];

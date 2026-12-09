@@ -32,6 +32,18 @@ jobs:
       # typecheck result taken on it was fiction.
       - run: yarn install --frozen-lockfile
 
+      - name: Record dependency licences for distribution review
+        run: |
+          mkdir -p "$RUNNER_TEMP/licences"
+          yarn --offline --json licenses list > "$RUNNER_TEMP/licences/app.jsonl"
+          cp e2e/package-lock.json "$RUNNER_TEMP/licences/browser-test-lock.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-licences
+          path: ${{ runner.temp }}/licences
+          retention-days: 30
+          if-no-files-found: error
+
       # Guards first: seconds, and they catch the things that cannot be undone.
       # All of them, through the one list in package.json "guards". CI used to
       # name four of nine here, so an em dash or an EVM import in the main
