@@ -6,12 +6,14 @@ import { Keyring } from "@polkadot/keyring";
 import type { KeyringPair } from "@polkadot/keyring/types";
 import { cryptoWaitReady } from "@polkadot/util-crypto";
 
+import { verifiedChain } from "../scripts/verifiedChain";
 import { ENV } from "./env";
 
 let shared: Promise<ApiPromise> | null = null;
 export const chain = (): Promise<ApiPromise> =>
-  (shared ??= cryptoWaitReady().then(() =>
-    ApiPromise.create({ provider: new WsProvider(ENV.rpc), noInitWarn: true, throwOnConnect: true })));
+  shared ??= cryptoWaitReady()
+    .then(() => ApiPromise.create({ provider: new WsProvider(ENV.rpc), noInitWarn: true, throwOnConnect: true }))
+    .then(api => verifiedChain(api, ENV.genesis, process.env.E2E_RUNTIME_SPEC));
 export const closeChain = async () => { if (shared) await (await shared).disconnect(); shared = null; };
 
 export const pairOf = (uri: string): KeyringPair => new Keyring({ type: "sr25519", ss58Format: 42 }).addFromUri(uri);
