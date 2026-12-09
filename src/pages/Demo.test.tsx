@@ -129,3 +129,25 @@ it("requires a fresh amount when a transfer changes coin", async () => {
   expect(within(screen.getByRole("row", { name: /^PDEX/ })).getAllByRole("cell").map(cell => cell.textContent))
     .toEqual(["2", "0", "18", "20"]);
 });
+
+it("moves keyboard focus through review, editing and the confirmed result", async () => {
+  open();
+  await review("Add funds", "20");
+  expect(screen.getByRole("heading", { name: "Check the amounts" })).toHaveFocus();
+  await userEvent.tab();
+  expect(screen.getByRole("button", { name: "Use demo wallet" })).toHaveFocus();
+  await click("Back");
+  expect(screen.getByRole("textbox", { name: /Amount in/ })).toHaveFocus();
+  await click("Review");
+  await click("Use demo wallet");
+  expect(screen.getByRole("status")).toHaveFocus();
+});
+
+it("takes keyboard focus to a refused demo confirmation", async () => {
+  open();
+  await userEvent.click(screen.getByText("Practice settings"));
+  await userEvent.selectOptions(screen.getByLabelText("Practice result"), "refuse");
+  await review("Add funds", "20");
+  await click("Use demo wallet");
+  expect(screen.getByRole("alert")).toHaveFocus();
+});
