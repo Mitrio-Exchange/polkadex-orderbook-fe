@@ -78,10 +78,15 @@ function WaitingTradesList({ marketId, base, quote, gate, onBusyChange }: Props 
           className="rounded-lg border border-border p-3 space-y-2 [overflow-wrap:anywhere]">
           <h3 className="font-semibold">{row.side === "buy" ? T.buy(base) : T.sell(base)} <span className="text-xs text-muted">{T.trade(formatDisplay(row.id, { maxDecimals: 0 }))}</span></h3>
           <dl className="text-xs space-y-2">
+            {row.progress && <>
+              <div className="flex justify-between gap-2"><dt>{T.original}</dt><dd className="mono text-right">{amountText(row.progress.original, 38)} {base}</dd></div>
+              <div className="flex justify-between gap-2"><dt>{T.filled}</dt><dd className="mono text-right">{amountText(row.progress.filled, 38)} {base}</dd></div>
+            </>}
             <div className="flex justify-between gap-2"><dt>{T.remaining}</dt><dd className="mono text-right">{amountText(row.remaining, 38)} {base}</dd></div>
             <div className="flex justify-between gap-2"><dt>{T.price}</dt><dd className="mono text-right">{amountText(row.price, 38)} {quote}</dd></div>
             <div className="flex justify-between gap-2"><dt>{T.held}</dt><dd className="mono text-right">{amountText(row.held, 38)} {row.side === "buy" ? quote : base}</dd></div>
           </dl>
+          {!row.progress && <p className="text-xs text-muted">{T.progressUnavailable}</p>}
           <button type="button" className="text-accent-2 underline py-2 disabled:opacity-50"
             disabled={managing || query.isFetching || !!gate.unlockFor || recovery.loading || recovery.failed ||
               recovery.attempts.some(a => a.orderId === row.id && ["pending", "stopped"].includes(a.state)) || !waitingTradeCurrent(row.id, query.data)}
