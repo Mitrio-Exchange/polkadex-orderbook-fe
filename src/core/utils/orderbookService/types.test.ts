@@ -1,7 +1,7 @@
-import { expect, it } from "vitest";
+import { expect, expectTypeOf, it } from "vitest";
 import { NOTIFICATIONS } from "../../constants/notifications";
 import { toBalance } from "./venue/mapping";
-import type { Balance, Transaction } from "./types";
+import type { Balance, Trade, Transaction } from "./types";
 
 it("uses the venue's exact transfer amount before its legacy numeric display field", () => {
   const amountText = "9007199254740993.000001";
@@ -20,4 +20,10 @@ it("preserves confirmed zero and the smallest held unit on the public balance re
   const balance: Balance = toBalance({ asset: asset.id, free: "0", reserved: "1" }, asset);
   expect(balance.freeText).toBe("0");
   expect(balance.reservedText).toBe("0.000001");
+});
+
+it("allows legacy trade rows and represents exact proceeds as decimal strings", () => {
+  expectTypeOf<Trade["received"]>().toEqualTypeOf<
+    { coin: string; gross: string; fee: string; net: string | null } | undefined
+  >();
 });

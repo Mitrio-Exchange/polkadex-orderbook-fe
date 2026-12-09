@@ -7,6 +7,33 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 37, trade CSV proceeds (#64)
+
+The Trade History CSV names the received coin and exports the gross amount, trading fee and net amount for each mapped fill. Buys receive base coin and sells receive quote coin. The account's maker or taker role determines the fee. The gateway supplies the gross amount and fee in smallest units, so subtraction happens before decimal formatting. A fee equal to the gross amount produces a known zero. A fee greater than the gross amount leaves the net field blank.
+
+The four cells stay blank for a legacy row without exact proceeds or when the received coin or account role is ambiguous. Existing numeric trade fields remain available to older consumers.
+
+**Red run.**
+
+At 10a4d45 eight tests failed before implementation. The mapper returned no exact proceeds on maker and taker fills or the zero, equal and oversized fee cases. The large-value subtraction case lacked its net amount. The actual CSV download lacked the four columns.
+
+**Green run.**
+
+All 5,096 tests passed in 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Seven deliberate changes failed the intended tests and were restored. Using base units for sells or the maker fee for takers failed the side and role cases. Rejecting an equal fee failed the zero-net test. Floating-point subtraction failed the large-amount test. Removing either the party or coin check failed the ambiguous-attribution case. Exporting the legacy numeric fee failed the CSV download test.
+
+**Not done.**
+
+The export covers the current trade view. Requested-range exports, measured source age and lag, and indexed transfer timestamps remain open in #64. The new columns report the gateway's trading fee in the received asset. Live release-testnet reconciliation remains outstanding. Review used the repository UX notes because the maintained copy was unavailable.
+
+- TDD-red: 10a4d45 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/venue/mapping.ts
+- TDD-red: 10a4d45 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/types.ts
+- TDD-red: 10a4d45 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 10a4d45 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-09 - Iteration 36, History coverage and transfer amounts (#64)
 
 All five History tabs explain which records they cover, including when the list is empty. Each of the four CSV exports carries the matching description in a Rows shown column. Deposits and withdrawals display and export the exact decimal amount already supplied by the venue reader. Older rows with only a numeric amount still render. An invalid exact amount displays as unknown and exports as an empty cell.

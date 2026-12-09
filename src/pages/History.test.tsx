@@ -435,3 +435,21 @@ it.each([["Deposits", "deposits"], ["Withdrawals", "allWithdrawals"]] as const)(
     const column = header.split(",").indexOf("Amount");
     expect(rows.map(row => row.split(",")[column])).toEqual([...exact, "", "1.5"]);
   });
+
+it("exports each trade's exact proceeds and leaves unavailable amounts blank", async () => {
+  const trade = ROWS.trades[0];
+  lists = { ...ROWS, trades: [
+    { ...trade, received: { coin: "VQ", gross: "9007199254740993.000001", fee: "0.000001", net: "9007199254740993" } },
+    { ...trade, received: { coin: "Unit", gross: "0.002", fee: "0", net: "0.002" } },
+    { ...trade, received: { coin: "Unit", gross: "0.002", fee: "0.003", net: null } },
+    { ...trade, fee: 0, quote_qty: "0.002" },
+  ] };
+  await open("Trade History");
+  const [header, ...lines] = await downloadHistoryCsv();
+  const columns = ["Coin received", "Before fee", "Trade fee", "After fee"].map(name => header.split(",").indexOf(name));
+  expect(columns.every(i => i >= 0)).toBe(true);
+  expect(lines.map(line => columns.map(i => line.split(",")[i]))).toEqual([
+    ["VQ", "9007199254740993.000001", "0.000001", "9007199254740993"],
+    ["Unit", "0.002", "0", "0.002"], ["Unit", "0.002", "0.003", ""], ["", "", "", ""],
+  ]);
+});
