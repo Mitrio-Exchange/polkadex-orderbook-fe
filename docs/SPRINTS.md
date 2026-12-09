@@ -7,6 +7,31 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 39, last successful history read (#64)
+
+Order History and Trade History show when the exchange last returned a successful read, even if the selected dates contain no rows. The time is in UTC. The elapsed minutes update while the tab stays open. Each exported row includes the exact UTC read time alongside its event time.
+
+**Red run.**
+
+At 64acada, both real-reader tests failed with `Unable to find an element with the text: Last read from the exchange` (2 failed, 46 passed). They exercise the displayed timestamp and aging, empty results after a new read, and the read time in the downloaded CSV.
+
+**Green run.**
+
+All 5,106 tests passed in 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+The order and trade integration cases each caught a frozen elapsed time and a blank CSV timestamp. Replacing the order read time with zero failed the order case. The same change to the trade reader failed the trade case. All four changes were restored.
+
+**Not done.**
+
+Indexer lag requires an indexed head and a chain head. Complete historical exports and indexed transfer dates remain open in #64. No release-testnet qualification was performed. UX review used the repository notes because the maintained file was unavailable.
+
+- TDD-red: 64acada | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 64acada | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 64acada | src/pages/History.test.tsx | src/core/hooks/useOrderHistory.ts
+- TDD-red: 64acada | src/pages/History.test.tsx | src/core/hooks/useTradeHistory.ts
+
 ## 2026-12-09 - Iteration 38, requested dates for History exports (#64)
 
 On either History tab, traders can edit the first and last local calendar dates and apply the range. The existing session and history readers filter the results, including both endpoints. The picker stays available when the chosen dates return no rows. Empty or reversed dates disable Apply. The CSV records the applied start and end instants in UTC on every exported row. The existing Rows shown column continues to disclose the gateway's recent-history limit.
