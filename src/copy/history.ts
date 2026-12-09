@@ -1,6 +1,8 @@
 import { TERMS } from "./terms";
 
 export const HISTORY = {
+  dateColumn: "Date (UTC)",
+  dateUnknown: "Date not known",
   subtitle: "Your orders, trades and transfers, newest first.",
   connect: `Connect your wallet to see your trades in ${TERMS.history}.`,
   noWaiting: "No orders are waiting.",
