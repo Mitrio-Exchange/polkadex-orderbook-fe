@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 32. PR #137 merged. A partial fill observed during stop review now requires reviewing the updated trade. The frontend checks again before signing and submission. Verified terminal outcomes and live qualification remain open under #92.
+
 2026-12-09, Iteration 31. PR #136 merged. The inbound bridge carries the trade coin and shortfall for the current wallet and venue (#91). Route mappings, arrival tracking and live qualification remain open.
 
 2026-12-09, Iteration 30. PR #135 merged. E7 (#82) adds a runtime-change reload prompt. Q1 verifies the venue before funding. The designated public testnet matched the operator handoff at finalized block 363132, with 48 pallets and no VenueSettlement. X1 staging, the deployed gateway/indexer and wallet qualification remain open.
@@ -32,8 +34,6 @@
 
 2026-12-07, Iteration 16. PR #121 merged with both checks passing. P0 #65 now has the official venue vector, an exact fill check against its root and visible evidence labels for recent history. The testnet venue indexer, past-order projection and live reconciliation remain open. CEO decisions #99 and #103 remain open.
 
-2026-12-07, Iteration 15. PR #120 merged with both checks passing. P1 #68 adds Advanced order review by default, a local shortcut and checks through signing. Simple still requires review. FC-12 awaits live qualification. CEO decisions #99 and #103 remain open with no stated deadline.
-
-Iterations 3 through 14 covered wallet discovery, trade notices, Advanced wording and order sizing. See prior revisions for individual entries.
+Iterations 3 through 15 covered wallet discovery, trade notices, Advanced wording and order sizing. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
