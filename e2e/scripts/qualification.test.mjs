@@ -30,3 +30,11 @@ test("rejects a release runtime mismatch", async () => {
   await assert.rejects(verifiedChain(chain, testHash, "13"), /runtime/i);
   assert.equal(await verifiedChain(chain, testHash, "12"), chain);
 });
+test("release evidence waits for an operator-confirmed deployment and records its CID and indexer", () => {
+  const flow = readFileSync(new URL("../../.github/workflows/testnet-journey.yml", import.meta.url), "utf8");
+  assert.match(flow, /if: github\.ref_name == github\.event\.repository\.default_branch && vars\.Q1_RELEASE_CONFIRMED == 'true'/);
+  for (const field of ["APP_CID", "INDEXER_URL"]) {
+    assert.ok(flow.split("for key in ")[1].split("; do")[0].includes(field));
+    assert.ok(flow.split("Record test configuration")[1].includes("$" + field));
+  }
+});
