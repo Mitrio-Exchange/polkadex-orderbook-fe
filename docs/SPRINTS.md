@@ -7,6 +7,26 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 29, independent hosting and exit qualification (#74)
+
+Refs #74 (Q4, FC-15) and #73 (FC-16 exit drill). Started from merged PR #134 at 97d8c2d. Both feature rows remain Partial.
+
+**What changed.** Operators can verify the EC2 site and both pin origins against one trusted release record in one command. The verifier normalizes origin identity, rejects duplicates and checks the served root, release stamp and each asset at every origin. The single-origin invocation still works. The packaging rehearsal runs the verifier against HTTP copies from the two separate offline CAR imports as well as the switched site.
+
+A two-origin Chrome rehearsal found a testnet-specific dependency on market data while opening Trading risks. Public legal routes in the IPFS build now load before exchange providers. The browser drill blocks all requests outside the surviving origin, checks deep link and reload, confirms origin-local storage isolation and makes a practice deposit. It repeats with the two roles reversed.
+
+**Red run.** fde5a8b added the verifier and operator CLI cases first. The multi-origin verifier was missing and the CLI tried to fetch before rejecting a duplicate origin. Both Chrome cases failed with connection refused at the second host. Once it existed, both cases recorded two unexpected gateway market requests when opening the risk page. e96443d reproduced the route mounting the exchange instead of the risk reference. e282b7c added the release rehearsal test before the two-replica verification step existed.
+
+**Green run.** 5,004 application tests across 273 files, TypeScript, guards and production build passed. All 16 IPFS Chrome cases passed. The exit fixture also passed with the trading gateway offline and waited for a simulated finalized payment. The release tests passed in the clean release environment. An extra local run inherited hosted-only settings and was correctly rejected by IPFS profile validation.
+
+**Mutation probes.** Six deliberate changes were caught: removing duplicate detection, dropping the second origin during iteration, discarding extra CLI arguments, restoring the mainnet-only route, serving the first peer directory twice and omitting the second peer from the verification command.
+
+**Not done.** Live qualification still requires an operator-reviewed CID, two independently administered pins and a live wallet journey from each origin with the company host unavailable. X9 requires a halted venue testnet with an authorized wallet and observed finalized payout. The browser isolation drill used two local ports. The separate exit drill used simulated settlement. No production or testnet account was changed. The maintained upstream UX notes were unavailable; the review used the repository copy.
+
+- TDD-red: fde5a8b | scripts/verifyReleaseHost.test.mjs | scripts/verify-release-host.mjs
+- TDD-red: fde5a8b | e2e/ipfs/host-loss.spec.ts | e2e/ipfs.config.ts
+- TDD-red: e96443d | src/providers/AppRouter.test.tsx | src/providers/AppRouter.tsx
+
 ## 2026-12-09 - Iteration 28, beginner usability study (#90)
 
 PR #133 merged at `396b93d`. The [Q3 study guide](Q3-USABILITY-STUDY.md) gives Product and testers the participant prompts, moderator answer key, per-task observation record and scoring rules for demo and testnet. Chrome rehearsed the production demo, including the four core tasks, the balance question, waiting funds, cancellation and recovery from an uncertain send after reload. No application behavior changed.

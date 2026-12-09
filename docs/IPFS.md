@@ -216,3 +216,11 @@ verified expiry of never-included transactions and complete device management
 remain separate increments. This package
 does not establish fifth-grade comprehension or exchange usability parity;
 beginner usability sessions and real wallet tests are still required.
+
+### Q4 host-loss evidence
+
+Use the reviewed release record and CAR from the same tagged build. Follow the [release-host verification command](../deploy/README.md) with the EC2 site and both pin origins in one invocation. It rejects repeated browser origins and checks each served directory root, stamp and file against the record. Separately verify the CID from each peer's offline block store, and record provider, peer ID and operator for each. Different URLs alone do not establish independent administration.
+
+For each direction, start a fresh browser at the surviving origin with the company host and the other pin unavailable. Record browser/wallet versions, origin, CID, network, which services were disabled and timestamp. Open a saved deep link, reload it and open a lazy-loaded page. Check which HTTP and WebSocket services the live journey actually used. Record the outcome of each step and whether any wallet prompt appeared before the node and venue identity checks completed. Repeat from the other independent origin. Keep live transaction and finality evidence with the run on #74. X9 requires the separately authorized halted-testnet exit and a matching finalized payout.
+
+The local browser rehearsal serves one fixture directory on two loopback ports. In each direction it blocks every request outside the surviving origin, checks a fresh load and reload of Trading risks, checks origin-local storage isolation, and completes a practice deposit. The release packaging rehearsal also serves the independently imported CAR directories from two local offline Kubo peers and checks both replicas against the release record. The saved-ledger browser rehearsal uses a simulated settlement node and wallet.

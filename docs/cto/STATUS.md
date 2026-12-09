@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 29. PR #134 merged. Q4 (#74) checks all release origins together and rehearses loss of either origin. Static risk references work with the venue offline. Actual independent operators, live-wallet journeys and the X9 halted-testnet payout are outstanding.
+
 2026-12-09, Iteration 28. PR #133 merged. The Q3 adult study (#90) has a rehearsed demo script and scoring record. Zero participant sessions have been observed. Product and testers own the sessions. The testnet arm awaits #88.
 
 2026-12-09, Iteration 27. Q2 (#89) fixes dialog focus, practice review and phone header targets. Chrome completed four practice tasks by keyboard and measured a local performance baseline. Actual screen readers, representative devices and agreed budgets remain open. Q1 still awaits an operator-confirmed venue deployment.
@@ -32,8 +34,6 @@
 
 2026-12-07, Iteration 13. PR #118 merged. P0 #71 and #72 enforce hosted and static policies, serve local fonts and remove the Drive backup client. Local restore completes with the chain offline. Independent gateways and deployed wallets still need qualification under #74 and #57. #56 remains in progress. CEO decisions #99 and #103 have no stated deadline.
 
-2026-12-06, Iteration 12. PR #117 merged. P0 #62 adds a practice market with its own funds for adding, buying, selling and sending. It supports refusals, partial trades, cancellation and lost replies without a real wallet. Adult usability sessions remain with #90. #56 continues separately. #57 still needs deployed links and real wallets. Decisions #99 and #103 remain with the CEO with no stated deadline.
-
-Iterations 3 through 11 covered wallet discovery, trade notices and Advanced wording. See prior revisions for individual entries.
+Iterations 3 through 12 covered wallet discovery, trade notices and Advanced wording. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.

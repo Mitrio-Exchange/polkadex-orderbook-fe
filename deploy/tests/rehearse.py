@@ -76,6 +76,14 @@ class FixtureDNS:
         self.cid = new
 
 
+def verify_replica_origins(record, site_url, temp):
+    with serve(temp / "copy-pin-a", temp, False) as pin_a, serve(temp / "copy-pin-b", temp, False) as pin_b:
+        subprocess.run([
+            "node", str(ROOT / "scripts/verify-release-host.mjs"), str(record),
+            site_url, pin_a, pin_b
+        ], check=True)
+
+
 def drill(bundle, temp, nginx):
     record = json.loads((bundle / "release.json").read_text())
     target = record["cid"]
@@ -115,7 +123,7 @@ def drill(bundle, temp, nginx):
     verify = lambda path, cid: release.verify_candidate(path,cid,["pin-a","pin-b"],command)
     with serve(root / "current", temp, nginx) as url:
         release.switch(root,target,dns,verify)
-        subprocess.run(["node",str(ROOT/"scripts/verify-release-host.mjs"),str(bundle/"release.json"),url],check=True)
+        verify_replica_origins(bundle / "release.json", url, temp)
         if nginx:
             with urllib.request.urlopen(url + "wallet/activity?tab=orders") as page:
                 assert page.url.endswith("/#/wallet/activity?tab=orders")
@@ -128,7 +136,7 @@ def drill(bundle, temp, nginx):
     return {"tag":record["tag"],"commit":record["commit"],"cid":target,"rollbackFixtureCid":old,
             "kubo":record["kubo"],"offlineRecursivePinPeers":[json.loads(ipfs(n,["--offline","id"]))["ID"] for n in ("pin-a","pin-b")],
             "httpServer":"nginx" if nginx else "local HTTP fixture","dns":"local compare-and-swap fixture",
-            "byteChecks":"both CAR imports, served directory root, stamp and all assets","rollback":"previous CID restored"}
+            "byteChecks":"site and both CAR replicas, each served root, stamp and all assets","rollback":"previous CID restored"}
 
 
 if __name__ == "__main__":
