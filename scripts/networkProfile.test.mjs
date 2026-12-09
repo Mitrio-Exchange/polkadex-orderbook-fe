@@ -54,3 +54,18 @@ test("IPFS cannot bypass mainnet validation", async () =>
   assert.rejects(build({VENUE_GENESIS_HASH: testGenesis}, "ipfs"), /VENUE_GENESIS_HASH/));
 test("testnet must never use mainnet genesis", async () =>
   assert.rejects(build({NETWORK: "testnet"}), /VENUE_GENESIS_HASH/));
+
+test("public status and secondary RPC settings reach the browser on both networks", async () => {
+  const extra = {STATUS_FEED_URL:"https://status.operator.exchange/site.json", VENUE_FALLBACK_RPC_URL:"wss://second.operator.exchange"};
+  for (const settings of [{}, {NETWORK:"testnet", VENUE_GENESIS_HASH:testGenesis}]) {
+    const values = await build({...settings,...extra});
+    for (const [key,value] of Object.entries(extra)) assert.equal(values[key],value);
+  }
+});
+for (const settings of [
+  {STATUS_FEED_URL:"https://user@status.example.org/view"},
+  {VENUE_FALLBACK_RPC_URL:"wss://backup.example.org/?key=fixture"},
+  {VENUE_FALLBACK_RPC_URL:valid.VENUE_RPC_URL},
+]) test("refuses unsafe or duplicate operations endpoints " + Object.keys(settings)[0], async () => {
+  await assert.rejects(build(settings),new RegExp(Object.keys(settings)[0]));
+});

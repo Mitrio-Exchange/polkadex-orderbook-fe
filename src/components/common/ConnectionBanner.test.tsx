@@ -61,3 +61,31 @@ describe("ConnectionBanner", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
   });
 });
+
+const snapshot = () => ({schema:1,genesisHash:__MM_RUNTIME_CONFIG__.VENUE_GENESIS_HASH,
+  venueId:__MM_RUNTIME_CONFIG__.VENUE_ID, checkedAt:Date.now(),
+  services:{site:"up",gateway:"down",rpc:"up",indexer:"up",rateLimits:"up",sponsor:"up"}});
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+it("reads a scoped status source and announces an outage even when the local chain is up",async () => {
+  vi.stubEnv("VITE_STATUS_FEED_URL","https://status.example.invalid/state.json");
+  const request = vi.fn().mockResolvedValue(new Response(JSON.stringify(snapshot())));
+  vi.stubGlobal("fetch",request);
+  render(<ConnectionBanner />);
+  expect(await screen.findByRole("status")).toHaveTextContent(/Trading is interrupted/);
+  expect(request).toHaveBeenCalledWith("https://status.example.invalid/state.json", expect.objectContaining({credentials:"omit",redirect:"error",cache:"no-store"}));
+});
+it.each(["stale","wrong genesis","wrong venue","unknown value","malformed","offline"])("reports a missing status for %s",async reason => {
+  vi.stubEnv("VITE_STATUS_FEED_URL","https://status.example.invalid/state.json");
+  const state = snapshot();
+  if (reason==="stale") state.checkedAt -= 310_000;
+  if (reason==="wrong genesis") state.genesisHash="other";
+  if (reason==="wrong venue") state.venueId="other";
+  if (reason==="unknown value") state.services.rpc="bogus";
+  vi.stubGlobal("fetch",async () => {
+    if (reason==="offline") throw Error("fixture");
+    return new Response(reason==="malformed"?"?":JSON.stringify(state));
+  });
+  render(<ConnectionBanner />);
+  expect(await screen.findByRole("status")).toHaveTextContent(/Service status is unavailable/);
+});

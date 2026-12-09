@@ -28,3 +28,12 @@ it("withdraws the previously ready RPC from consumers when a reconnected venue n
   await act(async () => listeners.get("connected")!());
   expect(screen.getByRole("status")).toHaveTextContent("false without API");
 });
+
+it("removes the signing API immediately on disconnect, including while readiness is pending",async()=>{
+  api.consts.venueSettlement.venueId=identity.venueId;
+  render(<NativeApiProvider><Status /></NativeApiProvider>);
+  act(()=>listeners.get("ready")!());
+  expect(screen.getByRole("status")).toHaveTextContent("true with API");
+  await act(async()=>{listeners.get("connected")!(); listeners.get("disconnected")!();});
+  expect(screen.getByRole("status")).toHaveTextContent("false without API");
+});
