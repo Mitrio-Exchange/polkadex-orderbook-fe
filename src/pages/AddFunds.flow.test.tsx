@@ -9,7 +9,7 @@ vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLi
 } }));
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HashRouter, MemoryRouter, Route, Routes } from "react-router-dom";
+import { HashRouter, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Deposit } from "./Deposit";
 import { Transfer } from "./Transfer";
@@ -60,9 +60,12 @@ function TradeForm() {
     qty_step_size: 0.1, minVolume: 1, minNotionalText: "1", takerFeeBps: 20 };
   return <SimpleTrade market={market as never} draft={draft} setDraft={setDraft} onAdvanced={vi.fn()} />;
 }
+function BridgeDestination() {
+  return <output>{JSON.stringify(useLocation().state?.addFunds ?? null)}</output>;
+}
 function open({ amount = "17.7", asset = "local:7", path = "/wallet/deposit", state }: { amount?: string; asset?: string; path?: string; state?: unknown } = {}) {
   const ui = () => <MemoryRouter initialEntries={[{ pathname: path, search: `?asset=${encodeURIComponent(asset)}&direction=to-trading`, state: state ?? fundingState(context, asset, amount) }]}>
-    <Routes><Route path="/trading" element={<TradeForm />} /><Route path="/wallet/deposit" element={<Deposit />} /><Route path="/wallet/transfer" element={<Transfer />} /></Routes>
+    <Routes><Route path="/wallet/bridge" element={<BridgeDestination />} /><Route path="/trading" element={<TradeForm />} /><Route path="/wallet/deposit" element={<Deposit />} /><Route path="/wallet/transfer" element={<Transfer />} /></Routes>
   </MemoryRouter>;
   const view = render(ui()); return { ...view, redraw: () => view.rerender(ui()) };
 }
@@ -313,4 +316,18 @@ it("shows a known wallet address with its Copy button", () => {
   expect(screen.getByText("wallet-a")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: T.copyAddress })).toBeInTheDocument();
   expect(screen.queryByText(T.addressUnknown)).toBeNull();
+});
+
+it.each(["/wallet/deposit", "/wallet/transfer"])("passes the scoped trade need from %s to the bridge", async path => {
+  open({ path });
+  const link = path.endsWith("transfer") ? M.otherNetwork : T.anotherNetwork;
+  await userEvent.click(screen.getByRole("link", { name: new RegExp(link) }));
+  expect(JSON.parse(screen.getByRole("status").textContent!)).toEqual(fundingState(context, "local:7", "17.7")!.addFunds);
+});
+
+it("discards the bridge suggestion after editing the transfer", async () => {
+  open({ path: "/wallet/transfer" });
+  await userEvent.clear(screen.getByPlaceholderText("0.00"));
+  await userEvent.click(screen.getByRole("link", { name: M.otherNetwork }));
+  expect(screen.getByRole("status")).toHaveTextContent("null");
 });
