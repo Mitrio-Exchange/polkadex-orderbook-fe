@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 36. PR #141 merged. All History tabs and exports describe source coverage. Deposit and withdrawal rows preserve exact decimal amounts (#64). Requested-range exports and measured source lag remain open.
+
 2026-12-09, Iteration 35. PR #140 merged. History displays available UTC dates and exports them with millisecond precision (#64). Transfer dates, complete date-range exports and indexed coverage remain open.
 
 2026-12-09, Iteration 34. PR #139 merged. Saved stop checks use current book rows to report waiting. A receipt saved in another tab supersedes an earlier check. Live qualification and verified recovery of lost receipts remain open under #92.
@@ -32,8 +34,6 @@
 
 2026-12-07, Iteration 20. PR #125 merged. #84 adds offline help, search and review before copying support details. #66 marks gaps and the start of reported candles. Longer ranges need B4 or X8. #83 still needs A7 and a sourced, dated USD feed. #90 user sessions, X9 live exit qualification and CEO decisions #99/#103 remain open. No new deadline is recorded for the next 14 days.
 
-2026-12-07, Iteration 19. PR #124 merged with both checks passing. P0 #73 adds direct wallet recovery from a verified ledger with the trading gateway offline. Chrome passed the simulated payment drill. FC-16 awaits independent review and the venue team's halted testnet for X9. CEO decisions #99 and #103 remain open.
-
-Iterations 3 through 18 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home and keyboard trading. See prior revisions for individual entries.
+Iterations 3 through 19 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading and wallet recovery. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.

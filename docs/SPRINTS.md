@@ -7,6 +7,30 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 36, History coverage and transfer amounts (#64)
+
+All five History tabs explain which records they cover, including when the list is empty. Each of the four CSV exports carries the matching description in a Rows shown column. Deposits and withdrawals display and export the exact decimal amount already supplied by the venue reader. Older rows with only a numeric amount still render. An invalid exact amount displays as unknown and exports as an empty cell.
+
+**Red run.**
+
+At 1189fa7 all eleven new History cases failed. The tabs lacked the source descriptions, the downloads lacked coverage and the transfer rows lost precision. The copy checks subsequently rejected two initial descriptions. At 5979be9 four tests reproduced the missing plain-language descriptions before the copy fix.
+
+**Green run.**
+
+All 45 History tests and all 5,082 application tests across 273 files passed. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Seven deliberate changes were caught and restored. Using one coverage line for all tabs failed the tab tests. Substituting trade coverage for orders or swapping deposit and withdrawal coverage failed CSV checks. Exporting the legacy number, rounding the display to four places, substituting a value for invalid exact text, or dropping support for numeric-only rows failed the transfer amount cases.
+
+**Not done.**
+
+Exports cover the rows in the current view. Requested date ranges, measured source age and lag, fee and net totals, and indexed transfer timestamps remain open in #64. Legacy numeric-only rows cannot recover precision already lost upstream. The UX review used the repository copy because the maintained file was unavailable.
+
+- TDD-red: 1189fa7 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 1189fa7 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 5979be9 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-09 - Iteration 35, History dates and CSV (#64)
 
 All five History tabs show each row's source date and time in UTC when available. The four existing CSV exports include the UTC timestamp with millisecond precision. Missing and invalid dates display "Date not known" and export as empty cells. Gateway orders and trades can supply timestamps. The current transfer readers return unknown times.
