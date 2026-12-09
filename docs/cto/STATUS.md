@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-08, Iteration 23. PR #128 merged. P0 #79 adds a service status strip, six monitored signals, privacy-limited mainnet errors, verified RPC fallback and a tested maintenance procedure. Operations owns live paging, independently operated RPCs and retention. FC-15 stays Partial. CEO decisions #99/#103 remain open without a recorded deadline in the next 14 days.
+
 2026-12-08, Iteration 22. PR #127 merged. P0 #78 adds reproducible tagged builds, two-node IPFS and rollback rehearsals, and EC2/DNSLink operator tooling. Two clean builds agreed. FC-15 awaits a reviewed profile, the live hosts and a production rollback drill from Operations. CEO decisions #99/#103 remain open.
 
 2026-12-07, Iteration 21. PR #126 merged. P0 #76 and #85 bind the build, wallet, history and signed operations to a network and venue. Web, IPFS and offline mainnet builds passed. FC-15 awaits live mainnet values from X1, X2 and X4 and release qualification.
@@ -32,8 +34,6 @@
 
 2026-12-06, Iteration 7. PR #112 merged. P0 #57 continues in Iteration 7. The wallet chooser can retry an empty wallet on the same market and preserve the draft. A simulated SubWallet bridge covers refusal and retry. Actual desktop and phone checks, deployed app-opening links and independent review remain open. Release Sprint 06 waits on #57. Decisions #99 and #103 remain with the CEO.
 
-2026-12-06, Iteration 6. PR #111 merged. Iteration 6 carries P0 #57 forward. A Simple buy or sell draft can move to a second browser through a market link and a local file. Chrome tests cover both buy and sell amounts beyond JavaScript's safe integer range. Deployed wallet links, real desktop and phone runs, and independent review remain open. Release Sprint 06 still waits on #57.
-
-Iterations 3 through 5 covered wallet discovery (#57) and Advanced wording (#102). See prior revisions for the individual status entries.
+Iterations 3 through 6 covered wallet discovery (#57) and Advanced wording (#102). See prior revisions for the individual status entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.

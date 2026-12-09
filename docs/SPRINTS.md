@@ -7,6 +7,80 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-08 - Iteration 23, operations (#79)
+
+Started from merged PR #128 at `3fed10d`. The project slot for P0 #79 is
+October 1 through October 14, 2027. Work started early. FC-15 remains Partial.
+
+The [operations runbook](../deploy/OPERATIONS.md) covers six alert signals and
+owners, the public status document, mainnet diagnostic retention, maintenance
+and RPC recovery. A read-only monitor checks the served homepage, gateway, RPC
+and indexer. Private rate-limit and sponsor-float samples supply the other two
+signals. The strip labels stale or foreign data as unknown. The mainnet
+reporting transport sends only fixed error classes with an event ID and time.
+The proposed mainnet retention period is 14 days and requires provider confirmation.
+
+Fresh sessions probe up to two RPCs, including genesis, venue, syncing and
+finality. On a live disconnect the app withdraws the signing API. The user can
+reload for a new check. A new session authenticates and reads current state.
+Both probes failing keeps wallets closed and leaves recovery, help and legal
+accessible. The monitor and browser rehearsals used fixtures.
+
+- TDD-red: f2f6ab5 | scripts/taggedRelease.test.mjs | scripts/tagged-release.mjs
+- TDD-red: f2f6ab5 | src/components/common/ConnectionBanner.test.tsx | src/components/common/ConnectionBanner.tsx
+- TDD-red: f2f6ab5 | src/components/common/ConnectionBanner.test.tsx | src/components/common/ServiceStatus.tsx
+- TDD-red: f2f6ab5 | src/components/common/ConnectionBanner.test.tsx | src/copy/shell.ts
+- TDD-red: f2f6ab5 | src/config/envKeys.test.ts | src/config/envKeys.ts
+- TDD-red: f2f6ab5 | scripts/networkProfile.test.mjs | src/config/networkProfile.ts
+- TDD-red: f2f6ab5 | src/main.test.tsx | src/main.tsx
+- TDD-red: f2f6ab5 | src/lib/sentry.test.ts | src/lib/sentry.ts
+- TDD-red: f2f6ab5 | src/core/providers/public/nativeApi/provider.test.tsx | src/core/providers/public/nativeApi/provider.tsx
+- TDD-red: f2f6ab5 | src/core/utils/orderbookService/venue/sessionRpc.test.ts | src/core/utils/orderbookService/venue/sessionRpc.ts
+- TDD-red: f2f6ab5 | src/core/utils/orderbookService/venue/serviceRpc.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 721ea01 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 18272a6 | src/components/common/RpcUnavailable.test.tsx | src/components/common/RpcUnavailable.tsx
+- TDD-red: 18272a6 | src/config/networkProfile.test.ts | src/config/networkProfile.ts
+
+Red observations at `f2f6ab5`: the strip never fetched service status, rich
+diagnostic fields left the transport, the fallback selector and monitor were
+missing, and a disconnected API remained available. The actual Vite/release
+entry points dropped or refused new configuration and accepted missing mainnet
+reporting. At `721ea01` a stale homepage stayed green, a syncing node won,
+a stored login survived a provider switch, and the closure test failed with
+maintenance off. At `18272a6` two rejected probes still opened the service and
+a malformed primary produced a generic URL error. Copy tests flagged jargon.
+
+Green: 4,931 frontend tests in 273 files, strict TypeScript, all repository
+guards, web build, 24 build-profile tests, 23 Node release tests and 20
+Python release/operations tests. Chrome passed the maintenance drill and all
+10 static checks after reopening. The maintenance drill reached the canonical
+terms URL and direct exit. The pending cancel retained its ID across an RPC
+change, made a fresh auth challenge and sent zero duplicate cancellations.
+
+| Deliberate mutation | Test that failed |
+| --- | --- |
+| Accept old status | Missing status for stale data |
+| Trust a different venue's status | Missing status for wrong venue |
+| Omit the incident strip when the local API is healthy | Announces an outage |
+| Forward a rich diagnostic envelope on mainnet | Mainnet error counts exclude arbitrary text |
+| Skip the secondary RPC | Bounded silent primary |
+| Skip identity checks | Refuses both mismatched nodes |
+| Accept a syncing RPC | Moves past a syncing node |
+| Use the persisted login after changing RPCs | Reauthenticates and keeps pending writes |
+| Open the wallet after selection fails | Both rejected RPCs stay away from the wallet |
+| Accept a late ready callback after disconnect | Removes signing API immediately |
+| Permit identical primary and secondary | Refuses a second spelling of the primary |
+| Allow missing mainnet reporting | Requires a public DSN on a mainnet tag |
+| Skip the served homepage hash | Wrong homepage pages web operations |
+| Accept stale private samples | Missing private samples produce unknown |
+| Compare the sponsor balance as a float | Base-unit threshold above the safe integer range |
+
+Self-review uncovered the persisted login, a green stamp on a broken site and
+the failure path that still started a wallet. All three now have regression
+tests. The repository UX copy was used. Its external maintained copy was
+unavailable for comparison. Operations owns live paging, threshold and
+retention settings, provider qualification and the beta rehearsal under #79.
+
 ## 2026-12-08 - Iteration 22, release engineering and hosting (#78)
 
 Started after PR #127 merged at `ca4e90f`. The project slot is September 17
