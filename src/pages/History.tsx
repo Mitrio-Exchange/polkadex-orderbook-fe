@@ -215,13 +215,17 @@ export function OrderHistory() {
         <ExportCsvButton
           rows={orderHistory}
           filenameLabel="order history"
-          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.orderId, HISTORY.recordedFill, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
             Number.isFinite(o.price) ? o.price : "",
             o.quantity,
             o.status,
+            o.orderId,
+            balanceText(o.filledQuantity),
+            o.market?.baseAsset?.ticker,
+            o.market?.quoteAsset?.ticker,
             historyDate(o.timestamp),
             HISTORY.coverage.orders,
             historyDate(dateFrom),

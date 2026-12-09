@@ -13,6 +13,8 @@ export const HISTORY = {
     deposits: "Funds added since the last time the network saved its state.",
     withdrawals: "Pending sends and sends in the latest list from the exchange.",
   },
+  orderId: "Order ID",
+  recordedFill: "Recorded fill",
   baseCoin: "Base coin",
   quoteCoin: "Quote coin",
   quoteTotal: "Quote total",
