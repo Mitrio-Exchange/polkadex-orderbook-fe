@@ -1,6 +1,7 @@
 import { TERMS } from "./terms";
 
 export const HISTORY = {
+  utcTime: (iso: string) => iso.replace("T", " ").replace(/\.\d{3}Z$/, " UTC"),
   dateColumn: "Date (UTC)",
   dateUnknown: "Date not known",
   subtitle: "Your orders, trades and transfers, newest first.",

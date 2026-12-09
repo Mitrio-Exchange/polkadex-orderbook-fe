@@ -93,7 +93,7 @@ function historyDate(timestamp: unknown): string | undefined {
 function RowDate({ timestamp }: { timestamp: unknown }) {
   const iso = historyDate(timestamp);
   return <small className="block text-muted">
-    {iso ? <time dateTime={iso}>{iso.replace("T", " ").replace(/\.\d{3}Z$/, " UTC")}</time> : HISTORY.dateUnknown}
+    {iso ? <time dateTime={iso}>{HISTORY.utcTime(iso)}</time> : HISTORY.dateUnknown}
   </small>;
 }
 
