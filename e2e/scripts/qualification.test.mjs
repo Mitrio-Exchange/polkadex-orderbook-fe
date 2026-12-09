@@ -18,10 +18,15 @@ for (const [name, actual, expected] of [
   assert.equal(closed, true);
 });
 test("all harness connections pass the genesis guard", () => {
-  assert.match(readFileSync(new URL("../lib/chain.ts", import.meta.url), "utf8"), /verifiedChain\(api, ENV.genesis\)/);
+  assert.match(readFileSync(new URL("../lib/chain.ts", import.meta.url), "utf8"), /verifiedChain\(api, ENV.genesis, process.env.E2E_RUNTIME_SPEC\)/);
 });
 test("scheduled qualification runs the complete browser suite with explicit deployment configuration", () => {
   const flow = readFileSync(new URL("../../.github/workflows/testnet-journey.yml", import.meta.url), "utf8");
   for (const word of ["cron:", "workflow_dispatch:", "environment: qualification-testnet", "cancel-in-progress: false", "npm ci", "npx playwright test --max-failures=1", "E2E_BASE_URL", "E2E_RPC_URL", "E2E_GENESIS_HASH", "E2E_GATEWAY_UPSTREAM", "E2E_ID", "E2E_PALLET"]) assert.ok(flow.includes(word), word);
   assert.doesNotMatch(flow, /pull_request:|continue-on-error: true|upload-artifact/);
+});
+test("rejects a release runtime mismatch", async () => {
+  const chain = { ...api(testHash), runtimeVersion: { specVersion: { toString: () => "12" } } };
+  await assert.rejects(verifiedChain(chain, testHash, "13"), /runtime/i);
+  assert.equal(await verifiedChain(chain, testHash, "12"), chain);
 });
