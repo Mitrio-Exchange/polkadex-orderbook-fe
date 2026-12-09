@@ -5,8 +5,8 @@ import {selectSessionRpc} from "./sessionRpc";
 
 const identity = {genesisHash:"0x"+"aa".repeat(32),venueId:4,pallet:"Settlement"};
 const primary="wss://primary.invalid", backup="wss://backup.invalid";
-function node(genesis=identity.genesisHash,venue=4) {
-  return {ready:Promise.resolve({genesisHash:{toHex:()=>genesis},consts:{settlement:{venueId:venue}}} as unknown as ApiPromise),
+function node(genesis=identity.genesisHash,venue=4,syncing=false) {
+  return {ready:Promise.resolve({genesisHash:{toHex:()=>genesis},consts:{settlement:{venueId:venue}},rpc:{system:{health:async()=>({isSyncing:{isTrue:syncing}})},chain:{getFinalizedHead:async()=>({toHex:()=>"0x"+"22".repeat(32)})}}} as unknown as ApiPromise),
     disconnect:vi.fn().mockResolvedValue(undefined)};
 }
 afterEach(()=>vi.useRealTimers());
@@ -33,4 +33,9 @@ it("refuses both mismatched nodes and never retries or calls a write",async()=>{
   expect(await selectSessionRpc(primary,backup,identity,connect)).toBeNull();
   expect(connect).toHaveBeenCalledTimes(2);
   expect(second.disconnect).toHaveBeenCalledOnce();
+});
+
+it("moves past a matching node that is still syncing",async()=>{
+  const connect=vi.fn().mockReturnValueOnce(node(identity.genesisHash,4,true)).mockReturnValueOnce(node());
+  expect(await selectSessionRpc(primary,backup,identity,connect)).toBe(backup);
 });

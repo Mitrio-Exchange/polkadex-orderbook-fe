@@ -89,3 +89,10 @@ it.each(["stale","wrong genesis","wrong venue","unknown value","malformed","offl
   render(<ConnectionBanner />);
   expect(await screen.findByRole("status")).toHaveTextContent(/Service status is unavailable/);
 });
+
+it("offers a fresh session after a disconnection only when an alternate RPC is configured",()=>{
+  apiState={connected:false,connecting:false};
+  vi.stubEnv("VITE_VENUE_FALLBACK_RPC_URL","wss://backup.invalid");
+  render(<ConnectionBanner />);
+  expect(screen.getByRole("button",{name:"Check both nodes again"})).toBeVisible();
+});
