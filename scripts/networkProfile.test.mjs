@@ -96,3 +96,16 @@ test("a real build rejects private bytes copied from public assets", async () =>
       error => /credential/i.test(error.message) && !error.message.includes(marker));
   } finally { process.env = prior; }
 });
+
+test("a real build checks a nested HTML entry from the configured Rollup input", async () => {
+  const { build: viteBuild } = await import("vite");
+  const prior = process.env;
+  mkdirSync(join(fixture, "layout"), { recursive: true });
+  const input = join(fixture, "layout", "index.html");
+  writeFileSync(input, "<html></html>");
+  try {
+    process.env = { PATH: prior.PATH, HOME: prior.HOME, ...valid };
+    await viteBuild({ root: fixture, configFile, publicDir: false, logLevel: "silent",
+      build: { rollupOptions: { input }, outDir: join(fixture, "layout-out") } });
+  } finally { process.env = prior; }
+});

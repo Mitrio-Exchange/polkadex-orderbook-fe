@@ -70,3 +70,16 @@ test("rejects embedded provider credentials even without their build variables",
     assert.throws(() => checkBrowserOutput(dir), error => /credential/i.test(error.message) && !error.message.includes(marker));
   }
 });
+
+test("checks every emitted HTML entry and scans assets outside its directory", t => {
+  const dir = site(t);
+  rmSync(join(dir, "index.html"));
+  writeFileSync(join(dir, "assets", "entry.html"), "<html></html>");
+  const entries = ["assets/entry.html"];
+  assert.equal(checkBrowserOutput(dir, {}, entries), 1);
+  assert.throws(() => checkBrowserOutput(dir, {}, []), /HTML entry/i);
+  assert.throws(() => checkBrowserOutput(dir, {}, [...entries, "missing.html"]), /missing.html/);
+  const marker = randomUUID();
+  writeFileSync(join(dir, "elsewhere.bin"), marker);
+  assert.throws(() => checkBrowserOutput(dir, { GATEWAY_SECRET: marker }, entries), /credential/i);
+});
