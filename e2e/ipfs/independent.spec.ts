@@ -151,3 +151,21 @@ test("searches help on a nested static host with every external service blocked"
   await expect(page.getByLabel("Details to share")).toContainText('"hosting": "ipfs"');
   expect(outside).toEqual([]);
 });
+
+for (const width of [320, 768, 1280]) {
+  test("opens risk information without losing the market at " + width + "px", async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("./#/markets");
+    const footer = page.getByRole("contentinfo");
+    const link = footer.getByRole("link", { name: "Trading risks" });
+    await expect(link).toBeVisible({ timeout: 5000 });
+    const opened = page.waitForEvent("popup");
+    await link.click();
+    const reference = await opened;
+    await expect(reference.getByRole("heading", { name: "Trading risks", level: 1 })).toBeVisible();
+    await expect(reference).toHaveURL(/#\/risks$/);
+    await expect(page).toHaveURL(/#\/markets$/);
+    expect(await reference.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await reference.close();
+  });
+}

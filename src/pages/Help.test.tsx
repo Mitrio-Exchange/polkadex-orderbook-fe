@@ -93,3 +93,14 @@ it("offers separate paths to restore a local key and check direct withdrawal", (
   expect(screen.getByRole("link", { name: "Restore a trading key" })).toHaveAttribute("href", "/wallet/accounts");
   expect(screen.getByRole("link", { name: "Check if I can take coins out" })).toHaveAttribute("href", "/exit");
 });
+
+it.each([
+  ["risks", "real coins", "/risks"],
+  ["privacy", "error report", "/privacy"],
+  ["terms", "terms", "/terms"],
+])("finds the %s launch FAQ and opens its document", (topic, query, path) => {
+  openHelp("?topic=" + topic);
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: query } });
+  expect(screen.getAllByRole("link").some(link => link.getAttribute("href") === path)).toBe(true);
+});

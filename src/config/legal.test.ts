@@ -58,7 +58,7 @@ describe("the interim status is stated, not implied", () => {
 
 describe("both documents are actually written", () => {
   it("has a title, a summary and sections for each", () => {
-    expect(DOCS).toHaveLength(2);
+    expect(DOCS).toHaveLength(3);
     for (const doc of DOCS) {
       expect(doc.title.length).toBeGreaterThan(0);
       expect(doc.summary.length).toBeGreaterThan(0);
@@ -221,5 +221,32 @@ describe("the legal routes and the maintenance allowlist agree", () => {
       expect(route.startsWith("/")).toBe(true);
       expect(route.endsWith("/")).toBe(false);
     }
+  });
+});
+
+describe("mainnet launch disclosures", () => {
+  it("distinguishes real coins and capped device access from practice funds", () => {
+    const terms = JSON.stringify(TERMS);
+    expect(terms).toMatch(/mainnet.{0,70}real coins/i);
+    expect(terms).toMatch(/device.{0,90}(limits|expiry)/i);
+  });
+
+  it("describes the limited mainnet report separately from optional testnet replay", () => {
+    const text = JSON.stringify(PRIVACY);
+    expect(text).toMatch(/mainnet.{0,180}error type.{0,80}time.{0,80}report ID/i);
+    expect(text).toMatch(/mainnet.{0,160}no replay|no replay.{0,30}mainnet/i);
+    expect(text).toMatch(/testnet.{0,180}masked/i);
+    expect(text).not.toMatch(/almost certainly nothing|only turned on around an error/i);
+  });
+
+  it("makes trading, device, transfer and bridge risks available during maintenance", () => {
+    expect(LEGAL_ROUTES).toContain("/risks");
+    expect(ALWAYS_REACHABLE).toContain("/risks");
+    const risks = JSON.stringify(LEGAL_DOCS.risks);
+    expect(risks).toMatch(/part of a trade/i);
+    expect(risks).toMatch(/lost.{0,25}reply/i);
+    expect(risks).toMatch(/device.{0,120}limits/i);
+    expect(risks).toMatch(/bridge.{0,120}network/i);
+    expect(risks).toMatch(/fee/i);
   });
 });
