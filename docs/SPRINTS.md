@@ -7,6 +7,31 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 40, executed amounts and coins in trade CSV (#64)
+
+The Trade History CSV uses the executed base amount reported by the gateway and includes the base coin, quote total and quote coin. Both amounts retain their decimal digits, including zero. Older rows with only a numeric base quantity keep that value. Missing quote totals and unrecognized exact amounts export blank.
+
+**Red run.**
+
+At b36dfe1 the mapping test expected base_qty and received no field. The download test expected exact amounts and coin names and received the numeric base amount and missing columns. Two tests failed and 77 passed.
+
+**Green run.**
+
+All 5,112 tests passed across 273 files. TypeScript, repository guards and the production build passed. A separate strict type check verified that older Trade records can omit the exact base amount.
+
+**Mutation probes.**
+
+The mapping test caught substituting a quantity calculated from lots for the reported base amount. The download test caught using the rounded numeric base quantity, multiplying numeric price and quantity to reconstruct the quote total, and labeling the quote coin with the base ticker. All four mutations were restored.
+
+**Not done.**
+
+The export covers fills returned by the recent gateway reader. Complete indexed coverage, indexer lag and live reconciliation remain open in #64. Older numeric-only records retain their original precision. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: b36dfe1 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: b36dfe1 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: b36dfe1 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/venue/mapping.ts
+- TDD-red: b36dfe1 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/types.ts
+
 ## 2026-12-09 - Iteration 39, last successful history read (#64)
 
 Order History and Trade History show when the exchange last returned a successful read, even if the selected dates contain no rows. The time is in UTC. The elapsed minutes update while the tab stays open. Each exported row includes the exact UTC read time alongside its event time.

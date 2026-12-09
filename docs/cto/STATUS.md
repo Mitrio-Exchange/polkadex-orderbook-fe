@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 40. PR #145 merged. Trade exports preserve both executed amounts and their coin units (#64). Full indexed coverage and live reconciliation remain open.
+
 2026-12-09, Iteration 39. PR #144 merged. Orders and trades show the last successful gateway read and export its UTC timestamp. Indexed coverage and lag remain open (#64).
 
 2026-12-09, Iteration 38. PR #143 merged. Order and trade history now accept calendar date ranges and record their UTC bounds in CSV (#64). The gateway returns recent records. Indexed history and source lag remain open.
@@ -32,8 +34,6 @@
 
 2026-12-08, Iteration 24. PR #129 merged. P0 #80 adds release asset checks, a CI dependency audit and licence evidence. The scan fell from 82 matches to 20 across 12 advisories. Tags remain blocked. Independent review, K1 (#99), real-wallet and deployed-origin qualification and the distribution decision remain open. FC-03 and FC-15 stay Partial. Operations owns live checks on #79.
 
-2026-12-08, Iteration 23. PR #128 merged. P0 #79 adds a service status strip, six monitored signals, privacy-limited mainnet errors, verified RPC fallback and a tested maintenance procedure. Operations owns live paging, independently operated RPCs and retention. FC-15 stays Partial. CEO decisions #99/#103 remain open without a recorded deadline in the next 14 days.
-
-Iterations 3 through 22 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 23 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
