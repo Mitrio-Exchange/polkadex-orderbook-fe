@@ -36,5 +36,6 @@ export const HISTORY = {
   noTrades: "No recent trades to show.",
   snapshotEvidence: "Network record",
   snapshotUnchecked: "Network record not checked",
+  noRecentSends: "No sends in the latest list from the exchange.",
   noRecentAdds: "No recent moves from your wallet to the exchange. The network keeps older records.",
 } as const;
