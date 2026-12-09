@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Context } from "./context";
 import { NativeApiProvider } from "./provider";
 
-const {api, listeners, identity} = vi.hoisted(() => {
+const {api, listeners, identity, connection} = vi.hoisted(() => {
   const listeners = new Map<string, () => void>();
   const identity = {genesisHash: "0x" + "66".repeat(32), pallet: "VenueSettlement", venueId: 5};
   const api = {
@@ -13,9 +13,9 @@ const {api, listeners, identity} = vi.hoisted(() => {
     consts: {venueSettlement: {venueId: 5}}, on: (event: string, fn: () => void) => listeners.set(event, fn),
     off: vi.fn(),
   };
-  return {api, listeners, identity};
+  return {api, listeners, identity, connection: vi.fn(() => api)};
 });
-vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({venueService: () => ({connection: () => api})}));
+vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({venueService: () => ({connection})}));
 vi.mock("@/config/venue", () => ({venueConfig: {ok: true, config: identity}}));
 function Status() {
   const state = useContext(Context);
@@ -43,6 +43,7 @@ beforeEach(() => {
   api.runtimeVersion = { specName: "venue", specVersion: 7, transactionVersion: 2 };
   api.consts.venueSettlement.venueId = identity.venueId;
   listeners.clear();
+  connection.mockReturnValue({ ...api });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -72,7 +73,8 @@ it.each([
   expect(api.off).toHaveBeenCalledWith("decorated", expect.any(Function));
   render(<NativeApiProvider><Status /></NativeApiProvider>);
   act(() => listeners.get("ready")!());
-  expect(screen.getByRole("status")).toHaveTextContent("true with API");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByRole("alert")).toBeVisible();
 });
 
 it("takes the first verified version as the baseline after startup metadata arrives", () => {
