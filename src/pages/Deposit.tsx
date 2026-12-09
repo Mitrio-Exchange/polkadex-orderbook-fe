@@ -81,7 +81,7 @@ function DepositChoices() {
         </Card>
       </Link>
 
-      <Link to={WALLET.bridge}>
+      <Link to={WALLET.bridge} state={state}>
         <Card className="p-4 flex items-center gap-3 hover:border-accent transition">
           <RiGlobalLine className="w-5 h-5 text-accent-2 shrink-0" />
           <div className="flex-1">
