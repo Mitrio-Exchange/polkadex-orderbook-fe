@@ -372,3 +372,17 @@ describe("waiting trades inside Simple", () => {
     await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ["venue", "waitingTrades"] })).toHaveLength(0));
   });
 });
+
+it("shows original and filled base quantities, including zero, and explains missing history", async () => {
+  const snapshot = sample();
+  mock.read.mockResolvedValue({ ...snapshot, rows: [
+    { ...snapshot.rows[0], progress: { original: "0.003", filled: "0" } }, snapshot.rows[1],
+  ] });
+  mount();
+  const sell = within(await screen.findByRole("group", { name: T.trade("14") }));
+  expect(sell.getByText("Amount at start").nextElementSibling).toHaveTextContent("0.003 PDEX");
+  expect(sell.getByText("Amount traded").nextElementSibling).toHaveTextContent("0 PDEX");
+  const buy = within(screen.getByRole("group", { name: T.trade("13") }));
+  expect(buy.getByText("We could not check the amount at the start or how much has traded.")).toBeVisible();
+  expect(buy.getByText("0.003 USDT")).toBeVisible();
+});

@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 33. PR #138 merged. Simple shows exact original and filled quantities for waiting trades with matching gateway history. Terminal outcomes, lost-receipt verification and live qualification remain open under #92.
+
 2026-12-09, Iteration 32. PR #137 merged. A partial fill observed during stop review now requires reviewing the updated trade. The frontend checks again before signing and submission. Verified terminal outcomes and live qualification remain open under #92.
 
 2026-12-09, Iteration 31. PR #136 merged. The inbound bridge carries the trade coin and shortfall for the current wallet and venue (#91). Route mappings, arrival tracking and live qualification remain open.
@@ -32,8 +34,6 @@
 
 2026-12-07, Iteration 17. PR #122 merged with both checks passing. P1 #61 adds Home for public prices, market selection, connected holdings and activity. Review and live qualification remain open. The venue ticker still lacks the daily data for P1 #52 (X14). CEO decisions #99 and #103 remain open.
 
-2026-12-07, Iteration 16. PR #121 merged with both checks passing. P0 #65 now has the official venue vector, an exact fill check against its root and visible evidence labels for recent history. The testnet venue indexer, past-order projection and live reconciliation remain open. CEO decisions #99 and #103 remain open.
-
-Iterations 3 through 15 covered wallet discovery, trade notices, Advanced wording and order sizing. See prior revisions for individual entries.
+Iterations 3 through 16 covered wallet discovery, trade notices, Advanced wording, order sizing and verified fills. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
