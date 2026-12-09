@@ -122,6 +122,7 @@ describe("mainnet spot eligibility", () => {
       vi.stubEnv("VITE_NETWORK", "mainnet");
       history.replaceState(null, "", path);
       render(<AppRouter mode="production"><p>Live wallet</p></AppRouter>);
+      expect(screen.queryByText("Checking the network.")).toBeNull();
       expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
       expect(screen.queryByText("Live wallet")).toBeNull();
     },
