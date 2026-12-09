@@ -1,7 +1,12 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {verifyHost} from "./verify-release-host.mjs";
+import {execFile} from "node:child_process";
+import {promisify} from "node:util";
+import {mkdtemp, writeFile, rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {verifyHost, verifyHosts} from "./verify-release-host.mjs";
 
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const html = Buffer.from("<html></html>");
@@ -33,7 +38,6 @@ test("requires an isolated origin and secure transport outside loopback",async()
 });
 
 test("checks each distinct origin against the same trusted release", async () => {
-  const { verifyHosts } = await import("./verify-release-host.mjs");
   const other = "https://second.example.org/app/";
   const seen = new Set();
   const request = (url, options) => {
@@ -47,7 +51,6 @@ test("checks each distinct origin against the same trusted release", async () =>
 });
 
 test("rejects a repeated browser origin before downloading any files", async () => {
-  const { verifyHosts } = await import("./verify-release-host.mjs");
   let requests = 0;
   await assert.rejects(verifyHosts(record, [base, "https://RELEASE.example.org:443/another/"],
     async () => { requests++; return new Response(); }), /distinct origins/i);
@@ -55,11 +58,6 @@ test("rejects a repeated browser origin before downloading any files", async () 
 });
 
 test("the operator CLI refuses to count two paths on the same host", async () => {
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
-  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
   const dir = await mkdtemp(join(tmpdir(), "q4-release-"));
   try {
     const file = join(dir, "release.json");

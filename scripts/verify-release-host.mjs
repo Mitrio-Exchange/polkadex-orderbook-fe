@@ -26,9 +26,23 @@ export async function verifyHost(record, origin, request = fetch) {
   }
   return Object.keys(stamp.files).length;
 }
+// The same release record must be obtained independently of all serving origins.
+export async function verifyHosts(record, origins, request = fetch) {
+  if (!origins.length) throw Error("Supply at least one release directory URL");
+  const identities = origins.map(origin => new URL(origin).origin);
+  if (new Set(identities).size !== origins.length) throw Error("Supply distinct origins for the hosting drill");
+  const counts = [];
+  for (const origin of origins) {
+    try { counts.push(await verifyHost(record, origin, request)); }
+    catch (error) { throw Error(`Verification failed for ${new URL(origin).origin}: ${error.message}`, {cause:error}); }
+  }
+  return counts;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const count = await verifyHost(JSON.parse(readFileSync(process.argv[2],"utf8")), process.argv[3]);
-    console.log(`Verified the directory root, release stamp and ${count} files`);
+    const origins = process.argv.slice(3);
+    const counts = await verifyHosts(JSON.parse(readFileSync(process.argv[2],"utf8")), origins);
+    origins.forEach((url, i) => console.log(`Verified the directory root, release stamp and ${counts[i]} files at ${url}`));
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

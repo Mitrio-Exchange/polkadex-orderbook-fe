@@ -40,7 +40,7 @@ export function AppRouter({ children, mode = import.meta.env.MODE }: { children:
   return <Router><Suspense fallback={<p role="status">{LEGAL_COPY.loading}</p>}><Routes>
     <Route path={HELP_PATH} element={<Help ipfs={isIpfsMode(mode)} />} />
     <Route path={DEMO_PATH} element={<Demo />} />
-    {mainnet && legalRoutes()}
+    {(mainnet || isIpfsMode(mode)) && legalRoutes()}
     <Route element={access}>
       <Route path={EXIT_PATH} element={<Suspense fallback={<p role="status">{EXIT_RECOVERY.checking}</p>}><ExitRecovery /></Suspense>} />
       <Route path="*" element={children} />

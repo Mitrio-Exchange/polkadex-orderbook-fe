@@ -56,9 +56,7 @@ Save the previous CID from `current` and its reviewed release record before prom
 
 ```sh
 python3 deploy/switch-release.py "$CID"
-node scripts/verify-release-host.mjs "$BUNDLE/release.json" "$EC2_ORIGIN/"
-node scripts/verify-release-host.mjs "$BUNDLE/release.json" "$PIN_A_ORIGIN/"
-node scripts/verify-release-host.mjs "$BUNDLE/release.json" "$PIN_B_ORIGIN/"
+node scripts/verify-release-host.mjs "$BUNDLE/release.json" "$EC2_ORIGIN/" "$PIN_A_ORIGIN/" "$PIN_B_ORIGIN/"
 ```
 
 Use dedicated HTTPS origins with no trailing slash in those three variables. Verify the DNSLink origin too if it has a different hostname. The verifier checks the root document, the stamp and every asset against the independently obtained release record. Check legacy deep links, a lazy-loaded route and a missing asset. Run the browser and wallet checks in [the deployment qualification guide](../docs/IPFS.md).
