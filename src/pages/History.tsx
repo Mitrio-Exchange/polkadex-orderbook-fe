@@ -1,5 +1,7 @@
 import { HISTORY } from "@/copy/history";
-import { type ReactElement } from "react";
+import { endOfDay, format, parseISO } from "date-fns";
+import { useSessionProvider } from "@orderbook/core/providers/user/sessionProvider";
+import { useState, type ReactElement } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import {
@@ -12,7 +14,7 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
-import { Card, Tabs } from "@/ui";
+import { Button, Card, Tabs } from "@/ui";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
@@ -45,6 +47,7 @@ const TABS = [
 export function History() {
   const [search, setSearch] = useSearchParams();
   const tab = historyTab(search.get("tab"));
+  const session = useSessionProvider();
   const setTab = (next: string) => setSearch((current) => {
     current.set("tab", next);
     return current;
@@ -60,6 +63,8 @@ export function History() {
         <Card className="overflow-hidden">
           <div className="px-3 py-2 border-b border-border">
             <Tabs value={tab} onChange={setTab} items={TABS} />
+            {(tab === HISTORY_TAB.orders || tab === HISTORY_TAB.trades) &&
+              <HistoryRange key={`${session.dateFrom.getTime()}-${session.dateTo.getTime()}`} {...session} />}
             <p className="mt-2 text-xs text-muted">{HISTORY.coverage[tab]}</p>
           </div>
           <div className="min-h-[300px]">
@@ -75,6 +80,26 @@ export function History() {
   );
 }
 
+
+function HistoryRange({ dateFrom, dateTo, dispatchUserSessionData }: ReturnType<typeof useSessionProvider>) {
+  const [from, setFrom] = useState(() => format(dateFrom, "yyyy-MM-dd"));
+  const [through, setThrough] = useState(() => format(dateTo, "yyyy-MM-dd"));
+  const start = parseISO(from);
+  const end = endOfDay(parseISO(through));
+  const valid = start.getTime() <= end.getTime();
+  return <form className="mt-3 flex flex-wrap items-end gap-3 text-sm" onSubmit={event => {
+    event.preventDefault();
+    if (valid) dispatchUserSessionData({ dateFrom: start, dateTo: end });
+  }}>
+    <label className="grid gap-1">{HISTORY.fromDate}
+      <input type="date" required value={from} onChange={e => setFrom(e.target.value)} className="rounded border border-border bg-surface px-2 py-1" />
+    </label>
+    <label className="grid gap-1">{HISTORY.throughDate}
+      <input type="date" required min={from} value={through} onChange={e => setThrough(e.target.value)} className="rounded border border-border bg-surface px-2 py-1" />
+    </label>
+    <Button size="sm" variant="secondary" type="submit" disabled={!valid}>{HISTORY.applyDates}</Button>
+  </form>;
+}
 
 // A <ListState/> element is never null: it renders nothing once its list is ready. So each tab
 // returns it only while the list is not ready, and its rows from then on (lib/lists/listState).
@@ -147,6 +172,7 @@ function OpenOrders() {
 }
 
 export function OrderHistory() {
+  const { dateFrom, dateTo } = useSessionProvider();
   // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
   const connected = useIsConnected();
@@ -173,7 +199,7 @@ export function OrderHistory() {
         <ExportCsvButton
           rows={orderHistory}
           filenameLabel="order history"
-          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
@@ -182,6 +208,8 @@ export function OrderHistory() {
             o.status,
             historyDate(o.timestamp),
             HISTORY.coverage.orders,
+            historyDate(dateFrom),
+            historyDate(dateTo),
             HISTORY.snapshotUnchecked,
           ]}
         />
@@ -205,6 +233,7 @@ export function OrderHistory() {
 }
 
 export function TradeHistory() {
+  const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
   const { trades, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
   const state = (
@@ -227,7 +256,7 @@ export function TradeHistory() {
         <ExportCsvButton
           rows={trades}
           filenameLabel="trade history"
-          headers={["Pair", "Side", "Price", "Amount", HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
@@ -239,6 +268,8 @@ export function TradeHistory() {
             t.received?.net,
             historyDate(t.timestamp),
             HISTORY.coverage.trades,
+            historyDate(dateFrom),
+            historyDate(dateTo),
             HISTORY.snapshotUnchecked,
           ]}
         />

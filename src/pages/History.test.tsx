@@ -500,7 +500,7 @@ it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
       expect(rows.map(row => columns.map(i => row.split(",")[i]))).toEqual(Array(2).fill([from.toISOString(), to.toISOString()]));
       change("From (local date)", "2026-03-10");
       change("Through (local date)", "2026-03-10");
-      await userEvent.click(apply);
+      await userEvent.click(screen.getByRole("button", { name: "Apply dates" }));
       await screen.findByText(tab === "orders" ? "No recent orders to show." : "No recent trades to show.");
       expect(screen.getByLabelText("From (local date)")).toBeVisible();
       expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
