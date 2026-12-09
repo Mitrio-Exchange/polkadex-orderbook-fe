@@ -525,3 +525,21 @@ it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
       vi.mocked(useTradeHistory).mockReset();
     }
   });
+
+it("exports both executed amounts with their coins and preserves older trade rows", async () => {
+  const trade = ROWS.trades[0];
+  const market = { ...MARKET, baseAsset: { ticker: "Unit" }, quoteAsset: { ticker: "VQ" } };
+  lists = { ...ROWS, trades: [
+    { ...trade, market, base_qty: "9007199254740993.000000000001", quote_qty: "9007199254740993.000002" },
+    { ...trade, market, side: "Ask", base_qty: "0", quote_qty: "0" },
+    { ...trade, base_qty: "broken", quote_qty: "broken" },
+    trade,
+  ] };
+  await open("Trade History");
+  const [header, ...lines] = await downloadHistoryCsv();
+  const columns = ["Amount", "Base coin", "Quote total", "Quote coin"].map(name => header.split(",").indexOf(name));
+  expect(lines.map(line => columns.map(i => line.split(",")[i]))).toEqual([
+    ["9007199254740993.000000000001", "Unit", "9007199254740993.000002", "VQ"],
+    ["0", "Unit", "0", "VQ"], ["", "", "", ""], ["0.004", "", "", ""],
+  ]);
+});

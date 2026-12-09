@@ -105,6 +105,7 @@ export const toUserTrade = (w: WireTrade, t: Terms, market: Market, main: string
     } : undefined,
     timestamp: new Date(w.ts_ms),
     side: sideOf(mine),
+    base_qty: unitsText(w.base_amount, t.baseDecimals),
     quote_qty: unitsText(w.quote_amount, t.quoteDecimals),
   };
 };
