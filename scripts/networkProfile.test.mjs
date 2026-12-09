@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import { loadConfigFromFile } from "vite";
 
 // Load the actual Vite entry point with no operator .env file or real services.
 const root = process.cwd();
-const fixture = mkdtempSync(join(tmpdir(), "orderbook-profile-"));
+const fixture = realpathSync(mkdtempSync(join(tmpdir(), "orderbook-profile-")));
 const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
 process.chdir(fixture);
 after(() => { process.chdir(root); rmSync(fixture, { recursive: true }); });
