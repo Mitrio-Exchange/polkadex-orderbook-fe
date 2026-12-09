@@ -7,6 +7,12 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 28, beginner usability study (#90)
+
+PR #133 merged at `396b93d`. The [Q3 study guide](Q3-USABILITY-STUDY.md) gives Product and testers the participant prompts, moderator answer key, per-task observation record and scoring rules for demo and testnet. Chrome rehearsed the production demo, including the four core tasks, the balance question, waiting funds, cancellation and recovery from an uncertain send after reload. No application behavior changed.
+
+No participant observations exist. Product and testers still need to run the adult sessions. Testnet qualification requires the deployment tracked under #88. Keep #90 open until observed outcomes, failures and decisions are recorded.
+
 ## 2026-12-09 - Iteration 27, accessibility and performance (#89)
 
 Refs #89 (QUAL-2). Started from merged PR #132 at `9c6b108`. Q2 can exercise the production UI while Q1 (#88) awaits the release testnet.

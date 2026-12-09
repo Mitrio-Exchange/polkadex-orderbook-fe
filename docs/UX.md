@@ -843,6 +843,8 @@ differ by word and position), live regions for results and trackers.
 
 ## 8. How we test it
 
+Use the [Q3 moderator script and session record](Q3-USABILITY-STUDY.md) for the first-time adult cohort in #90.
+
 | Test | Bar |
 |---|---|
 | First trade, untrained | 5 people who have never used crypto, one of them 10 to 12 years old with a parent: each buys, sells, adds funds and sends to wallet with no help |
