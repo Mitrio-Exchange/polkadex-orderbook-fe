@@ -27,3 +27,8 @@ it("allows legacy trade rows and represents exact proceeds as decimal strings", 
     { coin: string; gross: string; fee: string; net: string | null } | undefined
   >();
 });
+
+it("allows older trades to omit the executed base amount", () => {
+  expectTypeOf<Trade["base_qty"]>().toEqualTypeOf<string | undefined>();
+  expectTypeOf<Pick<Trade, "base_qty">>().toEqualTypeOf<{ base_qty?: string }>();
+});
