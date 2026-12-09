@@ -7,6 +7,30 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 41, recorded order quantities in CSV (#64)
+
+The Order History CSV includes the order ID, Amount traded, Base coin and Quote coin. The original Amount column retains the requested size. The new quantity uses the recorded base amount, preserving exact decimal digits and known zeroes. Unknown quantities and unavailable tickers export blank.
+
+**Red run.**
+
+At e88c331 the downloaded CSV lacked the ID, traded amount and units: one failed test and 49 passed. The copy guard then rejected the term "fill". At f125a60 both the export and copy checks failed before the plain label was implemented.
+
+**Green run.**
+
+All 5,115 tests passed in 273 files. The production build, TypeScript and repository guards passed.
+
+**Mutation probes.**
+
+The CSV test caught conversion of the order ID to a number, substitution of requested quantity for traded quantity, a zero invented for unknown amounts, and swapping the quote ticker for the base ticker. Each mutation was restored.
+
+**Not done.**
+
+Exported rows cover recent gateway records. Indexed history, source lag and live reconciliation remain open in #64. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: e88c331 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: e88c331 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: f125a60 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-09 - Iteration 40, executed amounts and coins in trade CSV (#64)
 
 The Trade History CSV uses the executed base amount reported by the gateway and includes the base coin, quote total and quote coin. Both amounts retain their decimal digits, including zero. Older rows with only a numeric base quantity keep that value. Missing quote totals and unrecognized exact amounts export blank.
