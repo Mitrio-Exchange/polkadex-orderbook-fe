@@ -13,7 +13,7 @@ let shared: Promise<ApiPromise> | null = null;
 export const chain = (): Promise<ApiPromise> =>
   shared ??= cryptoWaitReady()
     .then(() => ApiPromise.create({ provider: new WsProvider(ENV.rpc), noInitWarn: true, throwOnConnect: true }))
-    .then(api => verifiedChain(api, ENV.genesis, process.env.E2E_RUNTIME_SPEC));
+    .then(api => verifiedChain(api, ENV.genesis, { pallet: ENV.pallet, venueId: ENV.venueId }, process.env.E2E_RUNTIME_SPEC));
 export const closeChain = async () => { if (shared) await (await shared).disconnect(); shared = null; };
 
 export const pairOf = (uri: string): KeyringPair => new Keyring({ type: "sr25519", ss58Format: 42 }).addFromUri(uri);
