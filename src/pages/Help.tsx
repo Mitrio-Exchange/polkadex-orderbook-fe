@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { HELP, HELP_TOPICS } from "@/copy/help";
+import { BRAND } from "@/config/brand";
+import { LEGAL } from "@/lib/routes/legal";
 import { EXIT_PATH } from "@/lib/routes/appPaths";
 import { TRADE, WALLET } from "@/lib/routes/wallet";
 
 type Topic = keyof typeof HELP_TOPICS;
 const destinations: Record<Topic, string> = {
+  legacy: `https://${BRAND.domain}`,
+  risks: LEGAL.risks, privacy: LEGAL.privacy, terms: LEGAL.terms,
   setup: WALLET.accounts, permissions: WALLET.accounts, add: WALLET.deposit,
   funds: WALLET.root, limits: TRADE.markets, waits: WALLET.activity,
   send: WALLET.withdraw, bridge: WALLET.bridge, recovery: EXIT_PATH,
@@ -69,7 +73,9 @@ export function Help({ ipfs }: { ipfs: boolean }) {
           <p className="text-sm leading-relaxed">{answer.body}</p>
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-accent-2">
             {key === "recovery" && <Link to={WALLET.accounts} className="underline">{HELP.restore}</Link>}
-            <Link to={destinations[key]} className="underline">{answer.action}</Link>
+            {key === "legacy"
+              ? <a href={destinations[key]} target="_blank" rel="noopener noreferrer" className="underline">{answer.action} ({BRAND.domain})</a>
+              : <Link to={destinations[key]} className="underline">{answer.action}</Link>}
           </div>
         </section>;
       })}

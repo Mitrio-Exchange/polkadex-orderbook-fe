@@ -41,8 +41,8 @@ describe("the interim status is stated, not implied", () => {
   */
   it("changes its date whenever its words change", () => {
     const WORDS_AS_OF = {
-      updated: "2026-11-25",
-      sha256: "665fa43e2d123f05d59a8aa9a3b9cbd8309d2485965cbbde268b3776c4ad9ded",
+      updated: "2026-12-08",
+      sha256: "557f904d5e50b58d17b570d303622743e85c4918572585ed64228a48853cafa3",
     };
     expect(createHash("sha256").update(JSON.stringify(LEGAL_DOCS)).digest("hex")).toBe(WORDS_AS_OF.sha256);
     expect(LEGAL_UPDATED).toBe(WORDS_AS_OF.updated);
@@ -172,8 +172,8 @@ describe("the privacy claims match what the code actually does", () => {
   });
 
   it("says there is no sign-up and no identity check", () => {
-    expect(text).toMatch(/no sign-up/);
-    expect(text).toMatch(/no identity check/);
+    expect(text).toMatch(/no sign-up|do not need to register/);
+    expect(text).toMatch(/no identity check|does not ask for proof of who you are/);
   });
 
   it("says browser storage holds the key and that it is not transmitted", () => {

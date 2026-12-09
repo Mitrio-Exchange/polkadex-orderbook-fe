@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { BRAND } from "@/config/brand";
 import { AppRouter } from "@/providers/AppRouter";
 
 const titles = [
@@ -107,9 +108,9 @@ it.each([
 
 it("gives former ocex users the approved public destination without forwarding their draft", () => {
   openHelp("?topic=legacy&draft=private");
-  const link = screen.getByRole("link", { name: /open the current orderbook/i });
+  const link = screen.getByRole("link", { name: /go to the new site/i });
   expect(screen.getByText(/old ocex app has closed/i)).toBeVisible();
-  expect(link).toHaveAttribute("href", "https://orderbook.polkadex.ee");
+  expect(link).toHaveAttribute("href", `https://${BRAND.domain}`);
   expect(link).toHaveAttribute("target", "_blank");
   expect(link.getAttribute("rel")).toContain("noreferrer");
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ocex" } });

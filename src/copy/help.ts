@@ -17,6 +17,26 @@ export const HELP = {
 } as const;
 
 export const HELP_TOPICS = {
+  legacy: {
+    title: "Where do I go from ocex?",
+    body: "The old ocex app has closed. Use the current orderbook. Check the network before you connect your wallet.",
+    action: "Go to the new site",
+  },
+  risks: {
+    title: "What could I lose on mainnet?",
+    body: "Mainnet uses real coins. Prices can move, fees may apply and a transfer can take time.",
+    action: "Read about trading risks",
+  },
+  privacy: {
+    title: "What goes into an error report?",
+    body: "On mainnet, a report can include the error type, time and report ID. Your wallet address stays out of the report.",
+    action: "Read about privacy",
+  },
+  terms: {
+    title: "Who can use the live exchange?",
+    body: "The terms explain who can trade and which rules apply to people and firms.",
+    action: "Read the terms",
+  },
   setup: {
     title: "Set up a wallet",
     body: "Connect the wallet that holds your coins. On a phone, open this site in your wallet browser.",

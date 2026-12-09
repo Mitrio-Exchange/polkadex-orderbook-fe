@@ -4,6 +4,7 @@ import { routeHref } from "@/config/hosting";
 import { SHELL } from "@/copy/shell";
 import { RiToolsLine } from "@remixicon/react";
 
+import { LegalLinks } from "@/components/common/LegalLinks";
 import { Logo } from "./Logo";
 
 /**
@@ -35,6 +36,7 @@ export function Maintenance({ message }: { message: string }) {
         {message}
       </p>
       <a className="text-accent-2 underline" href={routeHref(EXIT_PATH)}>{EXIT_RECOVERY.title}</a>
+      <LegalLinks />
     </main>
   );
 }
