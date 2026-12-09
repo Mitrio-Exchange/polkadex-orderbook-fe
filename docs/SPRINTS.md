@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 27, accessibility and performance (#89)
+
+Refs #89 (QUAL-2). Started from merged PR #132 at `9c6b108`. Q2 can exercise the production UI while Q1 (#88) awaits the release testnet.
+
+**What changed.** The shared confirmation sheet keeps Tab and Shift+Tab inside while it waits with no enabled controls. Moving backward from the panel reaches the last available action. Phone header links and buttons have a minimum 44 by 44 CSS pixel target. In practice mode, focus follows a review to its heading, returns to the amount when editing, and moves to the outcome or refusal after confirmation.
+
+A production IPFS browser test uses the keyboard to encounter a balance error, add funds, buy, sell and send them back at 320 CSS pixels with reduced motion enabled. It verifies the active element and horizontal fit. Desktop and tablet layout checks continue to cover existing behavior.
+
+**Red run.** At 847a828 the two new Sheet tests failed and Chrome failed both header size cases. Controls measured as little as 26px wide and 31px high. At 621d01b two tests in Demo failed because review and refusal did not receive focus. Both checkpoints preceded their fixes.
+
+**Green run.** 5,003 application tests in 273 files, application TypeScript, repository guards and the production build passed. Chrome passed all 27 layout and 14 IPFS cases. The four-task practice run used a rendered release build with synthetic balances and no wallet.
+
+On the production /demo page, five fresh Chrome 159 contexts at 390x844, reduced motion and 4x CPU slowdown produced median first contentful paint of 144 ms (144-152), first verified Buy selection at 168 ms (167-182) and local document response start at 2 ms (2-6). The entry module measured 244,761 bytes raw and 82,382 bytes gzipped. These measures exclude venue latency, use a desktop processor and cover the entry module only. The Buy figure includes browser automation overhead. Representative-device targets remain open.
+
+**Mutation probes.** Seven deliberate breaks were caught. Removing empty-dialog containment, reverse entry from the panel or hidden-control filtering failed the Sheet tests. Removing the phone target height failed both browser size cases. Removing focus movement to the practice heading, amount or outcome failed the corresponding Demo test.
+
+**Not done.** Q2 remains open for real screen-reader and wallet journeys, physical phone and keyboard switching, actual 400% zoom, contrast and reduced-motion review across the remaining screens, and agreed first-paint, bundle and interaction budgets on a representative device. The local browser measurements do not qualify release performance. The review used the repository UX notes because the upstream copy was unavailable. No live account, venue or deployment was changed.
+
+- TDD-red: 847a828 | src/ui/Sheet.test.tsx | src/ui/Sheet.tsx
+- TDD-red: 847a828 | e2e/layout/header.spec.ts | src/components/layout/Header.tsx
+- TDD-red: 621d01b | src/pages/Demo.test.tsx | src/pages/Demo.tsx
+
 ## 2026-12-08 - Iteration 26, testnet journey qualification (#88)
 
 Refs #88, QUAL-1. PR #131 merged at `da6cfa0`. Item #82 depends on Q1 through Q4 and the live release gates, so Iteration 26 starts with Q1.

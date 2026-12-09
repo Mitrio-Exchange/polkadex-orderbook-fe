@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 27. Q2 (#89) fixes dialog focus, practice review and phone header targets. Chrome completed four practice tasks by keyboard and measured a local performance baseline. Actual screen readers, representative devices and agreed budgets remain open. Q1 still awaits an operator-confirmed venue deployment.
+
 2026-12-08, Iteration 26. PR #131 merged. Q1 (#88) adds daily testnet journey qualification, chain identity checks and incomplete-run detection. Dec 9 update from #104: stage the venue pallet on the public testnet under X1. Q1 live evidence awaits CTO #46/#47 and operator confirmation. Loopback runs are provisional. Candidate #82 still depends on qualification. Counsel approval remains open on #81.
 
 2026-12-08, Iteration 25. PR #130 merged. P0 #81 adds mainnet trading risks, privacy disclosures, searchable FAQs and the former ocex destination. The CEO selected the spot sanctions rule. The browser requires a declaration before live access. Counsel owns final wording and review of enforcement across hosts and the venue. FC-14 stays Partial. Security findings on #80 and CEO decisions #99/#103 remain open. No new deadline is recorded for the next 14 days.
@@ -32,8 +34,6 @@
 
 2026-12-06, Iteration 11. PR #116 merged with both checks passing. Iteration 11 continues P0 #56 on local key backups. The restore form stays usable during a chain lookup, checks the local wallet before writing, and gives a next step for each known file or password error. #75 awaits review closeout. Release Sprint 06 still waits on real-wallet and deployed-link evidence for #57. CEO decisions #99 and #103 remain open with no stated deadline.
 
-2026-12-06, Iteration 10. PR #115 merged. Iteration 10 takes P0 #75 and part of #56. CI now rejects a single detected inline sentence, down from 43 findings in 15 screens. Wallet key restore and removal confirmations require the local operation to finish. #56 remains in progress. #57 still needs deployed links and real wallets before release Sprint 06. CEO decisions #99 and #103 remain open.
-
-Iterations 3 through 9 covered wallet discovery, trade notices and Advanced wording. See prior revisions for individual entries.
+Iterations 3 through 10 covered wallet discovery, trade notices and Advanced wording. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
