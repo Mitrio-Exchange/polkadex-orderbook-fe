@@ -22,10 +22,15 @@ const whole = (n: number) => Number.isSafeInteger(n) && n > 0;
 export function cancelObservation(id: number, page: AccountOrders): CancelObservation {
   if (!whole(id) || !Number.isSafeInteger(page.seq) || page.seq < id) return "unknown";
   const resting = page.orders.filter(row => row.order_id === id);
-  if (resting.length) return resting.length === 1 ? "waiting" : "unknown";
+  if (resting.length) {
+    const [row] = resting;
+    return resting.length === 1 && row.remaining_lots !== "0" && row.price !== "0" ? "waiting" : "unknown";
+  }
   const history = page.history.filter(row => row.order_id === id);
   if (history.length !== 1) return "unknown";
-  return history[0].outcome === "resting" ? "waiting" : history[0].outcome === "rejected" ? "unknown" : history[0].outcome;
+  // History describes placement. Only a current book row shows that an order still waits.
+  const outcome = history[0].outcome;
+  return outcome === "filled" || outcome === "closed" ? outcome : "unknown";
 }
 
 // Public request metadata only, never a signed cancel or a reusable payload.
