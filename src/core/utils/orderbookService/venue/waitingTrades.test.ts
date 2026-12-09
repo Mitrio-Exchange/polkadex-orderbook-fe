@@ -98,3 +98,32 @@ describe("waiting-trade state, without history or floating-point amounts", () =>
     finish(page([order(13)], 0, 2, 1)); await Promise.resolve(); expect(input.read).toHaveBeenCalledTimes(1);
   });
 });
+
+const entry = { order_id: 13, ts_ms: 100, market: terms.venueId, side: "buy", price: "1500",
+  qty: "9007199254740993000000000", tif: "gtc", post_only: false, outcome: "resting",
+  filled_lots: "1", client_id: order(13).client_id };
+
+it("matches the original base amount across pages and derives fills from live remaining lots exactly", async () => {
+  const input = setup();
+  input.read.mockResolvedValueOnce(page([order(13)], 0, 2, 1))
+    .mockResolvedValueOnce({ ...page([order(14)], 1, 2, 1), history: [entry] });
+  expect((await readWaitingTrades(input)).rows[1]).toMatchObject({
+    progress: { original: "9007199254740.993", filled: "9007199254740.99" }, remaining: "0.003", held: "0.0045",
+  });
+});
+it("shows a known zero fill and accepts consistent history repeated across pages", async () => {
+  const history = [{ ...entry, qty: "3000000000", filled_lots: "0" }];
+  const input = setup();
+  input.read.mockResolvedValueOnce({ ...page([order(13)], 0, 2, 1), history })
+    .mockResolvedValueOnce({ ...page([order(14)], 1, 2, 1), history });
+  expect((await readWaitingTrades(input)).rows[1]).toMatchObject({ progress: { original: "0.003", filled: "0" } });
+});
+it.each([[], [{ ...entry, order_id: 14 }], [{ ...entry, market: "native_local:8" }],
+  [{ ...entry, side: "sell" }], [{ ...entry, price: "1501" }], [{ ...entry, client_id: order(13).client_id.replace(/00$/, "ab") }],
+  [{ ...entry, outcome: "closed" }], [{ ...entry, qty: "2999999999" }], [{ ...entry, qty: "4000000001" }],
+  [{ ...entry, qty: "3000000000" }], [entry, { ...entry, qty: "9000000000" }, entry]].map(history => ({ history })))(
+  "preserves live values when placement evidence is absent or inconsistent: $history", async ({ history }) => {
+    expect((await readWaitingTrades(setup({ ...page(), history }))).rows[0]).toMatchObject({
+      progress: null, remaining: "0.003", held: "0.0045",
+    });
+  });
