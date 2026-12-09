@@ -8,3 +8,12 @@ it.each(["NaN", "-1", "46", "47", "16384"])("refuses invalid wallet address pref
 it("uses the same testnet address prefix for the browser and the wallet", () => {
   expect(buildRuntimeConfig(selectNetworkProfile({NEXT_PUBLIC_CHAIN_SS58: "42"}, "testnet")).CHAIN_SS58).toBe("42");
 });
+
+it("rejects a second spelling of the same primary RPC, including the default TLS port",()=>{
+  expect(()=>selectNetworkProfile({VENUE_RPC_URL:"wss://rpc.exchange/path",
+    VENUE_FALLBACK_RPC_URL:"wss://RPC.exchange:443/path"},"testnet")).toThrow(/VENUE_FALLBACK_RPC_URL/);
+});
+it("names the faulty primary setting when a fallback is present",()=>{
+  expect(()=>selectNetworkProfile({VENUE_RPC_URL:"invalid rpc",
+    VENUE_FALLBACK_RPC_URL:"wss://second.exchange"},"testnet")).toThrow(/VENUE_RPC_URL/);
+});

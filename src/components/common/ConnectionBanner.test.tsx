@@ -72,7 +72,7 @@ it("reads a scoped status source and announces an outage even when the local cha
   const request = vi.fn().mockResolvedValue(new Response(JSON.stringify(snapshot())));
   vi.stubGlobal("fetch",request);
   render(<ConnectionBanner />);
-  expect(await screen.findByRole("status")).toHaveTextContent(/Trading is interrupted/);
+  expect(await screen.findByRole("status")).toHaveTextContent(/Trading is down/);
   expect(request).toHaveBeenCalledWith("https://status.example.invalid/state.json", expect.objectContaining({credentials:"omit",redirect:"error",cache:"no-store"}));
 });
 it.each(["stale","wrong genesis","wrong venue","unknown value","malformed","offline"])("reports a missing status for %s",async reason => {
@@ -87,12 +87,12 @@ it.each(["stale","wrong genesis","wrong venue","unknown value","malformed","offl
     return new Response(reason==="malformed"?"?":JSON.stringify(state));
   });
   render(<ConnectionBanner />);
-  expect(await screen.findByRole("status")).toHaveTextContent(/Service status is unavailable/);
+  expect(await screen.findByRole("status")).toHaveTextContent(/We could not check the service/);
 });
 
 it("offers a fresh session after a disconnection only when an alternate RPC is configured",()=>{
   apiState={connected:false,connecting:false};
   vi.stubEnv("VITE_VENUE_FALLBACK_RPC_URL","wss://backup.invalid");
   render(<ConnectionBanner />);
-  expect(screen.getByRole("button",{name:"Check both nodes again"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"Check both links again"})).toBeVisible();
 });

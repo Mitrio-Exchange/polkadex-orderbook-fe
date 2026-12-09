@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
 const live = vi.hoisted(() => vi.fn());
-const prepare = vi.hoisted(() => vi.fn(async () => undefined));
+const prepare = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({prepareVenueRpc:prepare}));
 const reporting = vi.hoisted(() => vi.fn());
 vi.mock("./lib/sentry", () => ({ initSentry: reporting }));
@@ -43,4 +43,20 @@ it("boots a demo deep link without even importing the live wallet and exchange m
     root.remove();
     history.replaceState(null, "", "/");
   }
+});
+
+it("keeps both rejected RPCs away from the wallet and offers direct recovery",async()=>{
+  vi.resetModules();
+  live.mockClear();
+  prepare.mockResolvedValueOnce(false);
+  vi.stubEnv("VITE_VENUE_FALLBACK_RPC_URL","wss://second.invalid");
+  history.replaceState(null,"","/markets");
+  const root=document.createElement("div");
+  root.id="root"; document.body.appendChild(root);
+  try {
+    await import("./main");
+    expect(await screen.findByRole("link",{name:"Take coins out directly"})).toHaveAttribute("href","/exit");
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not check/);
+    expect(live).not.toHaveBeenCalled();
+  } finally {root.remove(); vi.unstubAllEnvs(); history.replaceState(null,"","/");}
 });

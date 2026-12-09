@@ -14,6 +14,11 @@ for (const selected of ["wss://backup.invalid",null]) {
     if (!venueConfig.ok) throw Error("test config");
     const {prepareVenueRpc,venueService}=await import("./service");
     await Promise.all([prepareVenueRpc(),prepareVenueRpc()]);
+    if (!selected) {
+      expect(venueService).toThrow(/verified/i);
+      expect(connection).not.toHaveBeenCalled();
+      return;
+    }
     const service=venueService();
     service.connection();
     expect(connection).toHaveBeenCalledWith(selected ?? venueConfig.config.rpcUrl);
