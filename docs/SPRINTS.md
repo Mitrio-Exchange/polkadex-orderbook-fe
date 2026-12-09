@@ -19,9 +19,12 @@ Refs #88, QUAL-1. PR #131 merged at `da6cfa0`. Item #82 depends on Q1 through Q4
 
 **Mutation probes.** In a disposable copy, the identity tests caught removing each of mainnet rejection, mismatched genesis, malformed identity, disconnect and runtime version comparison. The integration test caught bypassing verification at connection creation. Workflow tests caught removing the cron and replacing execution with discovery. Report tests caught accepting a skipped, unexpected or flaky case, a runner error, zero cases, or a missing count. All 14 changes failed the intended test.
 
-**Not done.** No operator-approved release-testnet deployment or disposable account readiness was supplied. A scheduled run becomes available on merge and fails before account setup until the environment is configured. Scheduling and test discovery provide no live qualification evidence. The injected wallet does not qualify supported wallet extensions. Keep #88 open for observed runtime/API and deployment evidence, remaining failure cases, real wallets, per-feature outcomes and follow-up on failures. #81 still awaits counsel. The review used the repository UX notes because the maintained copy was unavailable.
+**Not done.** No operator-approved release-testnet deployment or disposable account readiness was supplied. The release job stays disabled until the operator confirms the pinned deployment. Scheduling and test discovery provide no live qualification evidence. The injected wallet does not qualify supported wallet extensions. Keep #88 open for observed runtime/API and deployment evidence, remaining failure cases, real wallets, per-feature outcomes and follow-up on failures. #81 still awaits counsel. The review used the repository UX notes because the maintained copy was unavailable.
 
 - TDD-red: 9014db3 | e2e/scripts/qualification.test.mjs | e2e/lib/chain.ts
+**December 9 handoff.** The CTO reported no reachable release target or disposable accounts. Plan to stage VenueSettlement on the public testnet under X1. A check from this workspace found neither the loopback gateway nor the RPC listening. The provisional journey was blocked before execution. A new test failed on the unconditionally scheduled job. Removing operator confirmation, the CID requirement or the indexer evidence each makes the updated test fail.
+
+- TDD-red: 92463d2 | e2e/scripts/qualification.test.mjs | .github/workflows/testnet-journey.yml
 - TDD-red: 9014db3 | e2e/scripts/qualification.test.mjs | .github/workflows/testnet-journey.yml
 - TDD-red: 9014db3 | e2e/scripts/qualification.test.mjs | e2e/scripts/verifiedChain.ts
 - TDD-red: 826b02e | e2e/scripts/qualification.test.mjs | e2e/scripts/verifiedChain.ts

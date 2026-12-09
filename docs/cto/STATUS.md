@@ -1,6 +1,6 @@
 # Orderbook front-end status (for the Group CTO)
 
-2026-12-08, Iteration 26. PR #131 merged. Q1 (#88) adds daily testnet journey qualification, chain identity checks and incomplete-run detection. Live evidence needs a disposable release testnet configured by its operator. Candidate #82 still depends on qualification. Counsel approval remains open on #81.
+2026-12-08, Iteration 26. PR #131 merged. Q1 (#88) adds daily testnet journey qualification, chain identity checks and incomplete-run detection. Dec 9 update from #104: stage the venue pallet on the public testnet under X1. Q1 live evidence awaits CTO #46/#47 and operator confirmation. Loopback runs are provisional. Candidate #82 still depends on qualification. Counsel approval remains open on #81.
 
 2026-12-08, Iteration 25. PR #130 merged. P0 #81 adds mainnet trading risks, privacy disclosures, searchable FAQs and the former ocex destination. The CEO selected the spot sanctions rule. The browser requires a declaration before live access. Counsel owns final wording and review of enforcement across hosts and the venue. FC-14 stays Partial. Security findings on #80 and CEO decisions #99/#103 remain open. No new deadline is recorded for the next 14 days.
 
