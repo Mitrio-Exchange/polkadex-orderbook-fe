@@ -7,6 +7,66 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-08 - Iteration 22, release engineering and hosting (#78)
+
+Started after PR #127 merged at `ca4e90f`. The project slot is September 17
+through September 30, 2027. Work on its sole P0 item started early. FC-15
+remains Partial pending live EC2, independent pins, DNSLink and rollback.
+
+Two clean checkouts build the same tag. CI compares the byte manifests, CAR
+and release records, then imports the CAR on two offline Kubo nodes, reads
+the whole site through each and rehearses an nginx promotion and rollback.
+The EC2 switch rehashes the staged directory, checks two different recursive
+pin peers, switches the Cloudflare DNSLink record and the web root and checks
+all authoritative answers. The release operator retains the previous CID.
+[Operator instructions](../deploy/README.md) include qualification and recovery.
+
+- TDD-red: 682f6ab | scripts/taggedRelease.test.mjs | scripts/tagged-release.mjs
+- TDD-red: 682f6ab | scripts/verifyReleaseHost.test.mjs | scripts/verify-release-host.mjs
+- TDD-red: ef2afe4 | scripts/taggedRelease.test.mjs | vite.config.ts
+- TDD-red: 9b4b0e6 | scripts/taggedRelease.test.mjs | vite.config.ts
+- TDD-red: 2ee2be4 | scripts/taggedRelease.test.mjs | scripts/tagged-release.mjs
+
+| Red checkpoint | Test and observed failure |
+| --- | --- |
+| `682f6ab` | The tagged-release and host-verification Node tests could not run the missing modules. The deployment switch tests could not import the missing Python switch. |
+| `2db5dff`, `96b34bc` | First deployment and interrupted rollback also failed at switch import. The static-route test failed reading the missing nginx release locations. |
+| `ef2afe4` | Two actual builds of the same tag produced different Bridge chunks and CIDs. The build-option test found no deterministic CommonJS setting. Both credential-bearing URL fixtures also passed packaging before the fix. |
+| `9b4b0e6` | A second repeat on the submitted commit differed. Vite chose the emitter library's ESM wrapper or its CommonJS file depending on which consumer resolved it first. With an ESM consumer first, the resolver regression returned index.mjs instead of index.js. |
+| `5c12bc4` | Five Cloudflare tests failed because the provider adapter and authoritative confirmation function were missing. |
+| `2ee2be4` | The static packager accepted all three server proxy/faucet settings. |
+
+Local green run: 4,897 tests in 270 files, strict TypeScript, repository
+guards, web build, 21 Node release tests, 14 Python tests and 10 Chrome static
+checks. Six clean checkouts at `5ff42ea` produced the same 35-file
+release and CAR, CID `bafybeide5erxmmod5fm2almffmabilfec4tl47vh2oh2eqwmw5cede75gu`.
+Both offline nodes traversed it, the loopback host passed byte verification and
+the previous fixture was served after rollback. The stamped source changes the
+CID on later commits. The workflow publishes the receipt for its exact head.
+
+Twelve deliberate mutations ran in disposable checkouts. Each failed:
+
+| Mutation | Test that caught the break |
+| --- | --- |
+| Accept unequal release records | Two packages for one tag agree |
+| Ignore version mismatch | Tag packaging refuses version |
+| Allow unreviewed configuration | Tag packaging refuses private profile key |
+| Allow a server-only proxy | Tag packaging refuses server proxy in static profile |
+| Disable deterministic CommonJS loading | IPFS release uses deterministic CommonJS initialization |
+| Remove the emitter entry pin | IPFS resolves the emitter consistently and preserves nested versions |
+| Skip HTTP file hashing | Refuses changed served bytes at the root |
+| Admit two copies of the same pin peer | Two recursive pins need different peer IDs |
+| Overwrite a changed DNS record | Refuses stale or ambiguous records |
+| Accept agreement from just one nameserver | Checks all authoritative answers |
+| Skip the EC2 symlink replacement | Switch, retry and one-command rollback |
+| Drop the legacy route fragment | Static release preserves hash routes |
+
+Self-review found the nondeterministic bridge chunk and the need to reject
+server-only proxy settings in a static profile. The repository UX reference
+was available. Refresh it against the maintained copy before live release.
+Operations still needs to supply the reviewed public network profile,
+independently operated hosts and live qualification evidence under #78.
+
 ## 2026-12-07 - Iteration 21, network profiles (#76, #85)
 
 Started after PR #126 merged at `0bb87e2`. Project Iteration 21 is the

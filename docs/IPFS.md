@@ -146,9 +146,9 @@ source maps, non-relative document assets and non-portable install metadata.
 
 Publish from a clean reviewed commit. Hashes identify the produced bytes; this
 manifest is not a publisher signature or proof that the code is trustworthy.
-The source stamp alone is not a claim of reproducible builds across machines.
-CI builds a real package with unreachable fixture endpoints and verifies it;
-that fixture package is not a configured production deployment.
+Release CI compares two independent tagged builds and tests the same CAR on
+two offline nodes. PR rehearsals use fixture endpoints. Follow the
+[operator guide](../deploy/README.md) for pins, EC2, DNSLink and rollback.
 
 ## 6. Pin with your own nodes
 

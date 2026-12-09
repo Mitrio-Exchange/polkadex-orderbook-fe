@@ -130,6 +130,16 @@ export default defineConfig(({ mode }) => {
         { find: "next/navigation", replacement: path.resolve(__dirname, "src/shims/next-navigation.tsx") },
         // Pin broken-ESM @aksumite packages to their CJS build (see FORCE_CJS above).
         ...cjsPins,
+        // Vite 5 caches a package entry without the import/require condition.
+        // The first wallet or chain module to load could select a different
+        // emitter wrapper. Keep each consumer's installed version.
+        ...(ipfs ? [{
+          find: /^eventemitter3$/,
+          replacement: "eventemitter3",
+          customResolver(source: string, importer: string | undefined) {
+            return require.resolve(source, { paths: [importer ? path.dirname(importer.replace(/^\0/, "")) : __dirname] });
+          },
+        }] : []),
         // Vendored core/format. Directory aliases (not index.ts) so EVERY subpath -
         // e.g. @orderbook/core/utils/orderbookService, @orderbook/core/API - resolves
         // to the right source file via Vite's index/extension resolution.
@@ -181,7 +191,9 @@ export default defineConfig(({ mode }) => {
     build: {
       target: "es2020",
       sourcemap: false,
-      commonjsOptions: { transformMixedEsModules: true },
+      // Auto-detecting conditional CommonJS requires depends on module load order.
+      // Two isolated builds used different wrappers in the lazy bridge chunk.
+      commonjsOptions: { transformMixedEsModules: true, ...(ipfs ? { strictRequires: true } : {}) },
       // local-wallets 1.0.0 constructs its unused Drive singleton at import.
       // These three constructors only assign fields. The SDK opens Drive in
       // separate methods. Allow Rollup to discard the unreferenced instance.

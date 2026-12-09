@@ -1,7 +1,7 @@
 {
   "name": "polkadex-orderbook-fe",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Polkadex Orderbook - non-custodial, cross-chain order-book exchange. Vite/React app on the venue API layer (src/venue).",
   "scripts": {
@@ -16,6 +16,7 @@
     "build:vps": "vite build",
     "build:ipfs": "node scripts/build-ipfs.mjs",
     "verify:ipfs": "node scripts/verify-ipfs.mjs",
+    "test:release": "node --test scripts/taggedRelease.test.mjs scripts/verifyReleaseHost.test.mjs && python3 -B -m unittest discover -s deploy/tests",
     "test:ipfs": "node --test scripts/ipfsArtifact.test.mjs",
     "test:scripts": "node --test scripts/checkTdd.test.mjs scripts/checkAgentDocs.test.mjs scripts/checkInlineCopy.test.mjs",
     "preflight": "bash scripts/preflight.sh",
