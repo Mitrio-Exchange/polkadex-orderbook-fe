@@ -65,6 +65,7 @@ export interface Trade {
   timestamp: Date;
   side: OrderSide;
   quote_qty: string;
+  received?: { coin: string; gross: string; fee: string; net: string | null };
 }
 
 export interface PublicTrade {

@@ -227,12 +227,16 @@ export function TradeHistory() {
         <ExportCsvButton
           rows={trades}
           filenameLabel="trade history"
-          headers={["Pair", "Side", "Price", "Amount", HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
             t.price,
             t.qty,
+            t.received?.coin,
+            t.received?.gross,
+            t.received?.fee,
+            t.received?.net,
             historyDate(t.timestamp),
             HISTORY.coverage.trades,
             HISTORY.snapshotUnchecked,

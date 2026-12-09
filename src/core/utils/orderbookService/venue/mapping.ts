@@ -83,6 +83,12 @@ export const toPublicTrade = (w: WireTrade, t: Terms): PublicTrade => ({
 export const toUserTrade = (w: WireTrade, t: Terms, market: Market, main: string): Trade => {
   const maker = w.maker === main;
   const mine = maker ? w.maker_side : w.maker_side === "buy" ? "sell" : "buy";
+  const buying = mine === "buy";
+  const decimals = buying ? t.baseDecimals : t.quoteDecimals;
+  const coin = (buying ? market.baseAsset : market.quoteAsset)?.ticker;
+  const grossUnits = BigInt(buying ? w.base_amount : w.quote_amount);
+  const feeUnits = BigInt(maker ? w.maker_fee : w.taker_fee);
+  const fee = unitsText(feeUnits, decimals);
   return {
     market,
     // The indexer builds its VenueTrade id the same way, so History can merge the two.
@@ -90,7 +96,13 @@ export const toUserTrade = (w: WireTrade, t: Terms, market: Market, main: string
     price: Number(priceText(w.price, t)),
     qty: Number(lotsText(w.lots, t)),
     isReverted: false,
-    fee: Number(unitsText(maker ? w.maker_fee : w.taker_fee, mine === "buy" ? t.baseDecimals : t.quoteDecimals)),
+    fee: Number(fee),
+    received: coin && maker !== (w.taker === main) ? {
+      coin,
+      gross: unitsText(grossUnits, decimals),
+      fee,
+      net: feeUnits <= grossUnits ? unitsText(grossUnits - feeUnits, decimals) : null,
+    } : undefined,
     timestamp: new Date(w.ts_ms),
     side: sideOf(mine),
     quote_qty: unitsText(w.quote_amount, t.quoteDecimals),
