@@ -122,6 +122,51 @@ describe("waiting trades inside Simple", () => {
     expect(await screen.findByText(C.unsent)).toBeVisible(); expect(mock.cancel).not.toHaveBeenCalled();
     expect(screen.queryByText(C.stopped)).not.toBeInTheDocument();
   });
+  const updateWaiting = async (changes: Partial<Snapshot["rows"][number]>) => {
+    const next = sample();
+    next.seq++;
+    Object.assign(next.rows[1], changes);
+    await act(async () => {
+      client.setQueriesData({ queryKey: ["venue", "waitingTrades"] }, next);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+  };
+  it.each([{ remaining: "0.001" }, { held: "0.002999999999999999999" }, { price: "1.6" }, { side: "sell" as const }])(
+    "requires a new review when the same order changes %o", async changes => {
+      mock.read.mockResolvedValue(sample());
+      mount();
+      const review = await reviewStop();
+      await updateWaiting(changes);
+      expect(review.getByRole("button", { name: C.confirm })).toBeDisabled();
+      expect(review.getByText(C.changed)).toBeVisible();
+      expect(mock.cancel).not.toHaveBeenCalled();
+    });
+  it.each(["beforeSign", "beforeSend"] as const)("blocks a partial fill observed at %s", async boundary => {
+    mock.read.mockResolvedValue(sample());
+    let resume!: () => void;
+    const broadcast = vi.fn();
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      if (boundary === "beforeSend") control.beforeSign();
+      await new Promise<void>(resolve => { resume = resolve; });
+      control[boundary]();
+      broadcast();
+      return { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] };
+    });
+    mount();
+    const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    await updateWaiting({ remaining: "0.001" });
+    await act(async () => resume());
+    expect(broadcast).not.toHaveBeenCalled();
+    expect(review.getByText(C.unsent)).toBeVisible();
+  });
+  it("keeps the review usable across a fresh read of the same trade details", async () => {
+    mock.read.mockResolvedValue(sample());
+    mount();
+    const review = await reviewStop();
+    await updateWaiting({});
+    expect(review.getByRole("button", { name: C.confirm })).toBeEnabled();
+  });
   it.each([false, true])("bounds a stuck stop with sent=%s, without late sends or result changes", async sent => {
     vi.useFakeTimers(); focusManager.setFocused(false); mock.read.mockResolvedValue(sample());
     let release!: () => void;
