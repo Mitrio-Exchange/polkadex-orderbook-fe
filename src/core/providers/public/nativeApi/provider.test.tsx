@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Context } from "./context";
 import { NativeApiProvider } from "./provider";
@@ -11,7 +11,7 @@ const {api, listeners, identity, connection} = vi.hoisted(() => {
     runtimeVersion: { specName: "venue", specVersion: 7, transactionVersion: 2 },
     isReady: Promise.resolve(), isConnected: false, genesisHash: {toHex: () => identity.genesisHash},
     consts: {venueSettlement: {venueId: 5}}, on: (event: string, fn: () => void) => listeners.set(event, fn),
-    off: vi.fn(),
+    off: vi.fn((event: string, fn: () => void) => { if (listeners.get(event) === fn) listeners.delete(event); }),
   };
   return {api, listeners, identity, connection: vi.fn(() => api)};
 });
@@ -72,7 +72,7 @@ it.each([
   unmount();
   expect(api.off).toHaveBeenCalledWith("decorated", expect.any(Function));
   render(<NativeApiProvider><Status /></NativeApiProvider>);
-  act(() => listeners.get("ready")!());
+  act(() => listeners.get("ready")?.());
   expect(screen.queryByRole("status")).toBeNull();
   expect(screen.getByRole("alert")).toBeVisible();
 });
@@ -84,4 +84,18 @@ it("takes the first verified version as the baseline after startup metadata arri
   api.runtimeVersion.specVersion++;
   act(() => listeners.get("ready")!());
   expect(screen.getByRole("status")).toHaveTextContent("true with API");
+});
+
+it("does not remount live actions if an already verified API upgraded while the page was away", async () => {
+  const first = render(<NativeApiProvider><Status /></NativeApiProvider>);
+  act(() => listeners.get("ready")!());
+  first.unmount();
+  const cached = connection();
+  cached.isConnected = true;
+  cached.runtimeVersion.specVersion++;
+  const mounted = vi.fn();
+  function Action() { useEffect(() => { mounted(); }, []); return <button>Trade</button>; }
+  render(<NativeApiProvider><Action /></NativeApiProvider>);
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(mounted).not.toHaveBeenCalled();
 });
