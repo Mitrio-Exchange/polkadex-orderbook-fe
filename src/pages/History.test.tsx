@@ -400,9 +400,9 @@ it.each(dateCases.slice(1))("exports exact UTC dates and leaves unknown dates bl
 
 const coverageCases = [
   ["Open Orders", "Orders still on the book."],
-  ["Order History", "Recent orders from the exchange. Older orders may be missing."],
+  ["Order History", "Recent orders from the exchange. Some past orders may be left out."],
   ["Trade History", "Recent trades from the exchange. Older trades may be missing."],
-  ["Deposits", "Funds added since the last network snapshot."],
+  ["Deposits", "Funds added since the last time the network saved its state."],
   ["Withdrawals", "Pending sends and sends in the latest list from the exchange."],
 ] as const;
 it.each(coverageCases)("explains the source of an empty %s list", async (tab, coverage) => {
