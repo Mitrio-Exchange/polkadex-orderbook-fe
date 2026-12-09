@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,4 +81,18 @@ test("Vite exposes only the explicitly declared browser configuration in every r
       assert.equal(JSON.parse(config.define["import.meta.env.VITE_NETWORK"]),"mainnet");
     }
   } finally {process.env=prior;}
+});
+
+test("a real build rejects private bytes copied from public assets", async () => {
+  const { build: viteBuild } = await import("vite");
+  const prior = process.env;
+  const marker = "local-test-only-unsigned-marker";
+  mkdirSync(join(fixture, "public"), { recursive: true });
+  writeFileSync(join(fixture, "index.html"), "<html></html>");
+  writeFileSync(join(fixture, "public", "sample.bin"), Buffer.from(marker));
+  try {
+    process.env = { PATH: prior.PATH, HOME: prior.HOME, ...valid, GATEWAY_SECRET: marker };
+    await assert.rejects(viteBuild({ root: fixture, configFile, logLevel: "silent" }),
+      error => /credential/i.test(error.message) && !error.message.includes(marker));
+  } finally { process.env = prior; }
 });
