@@ -7,6 +7,31 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 34, saved stop observations (#92)
+
+A saved stop check reports a waiting trade only when the current book page contains one matching row with positive remaining lots and price. A placement record that originally rested cannot establish whether the trade still waits. This applies to complete and partial pages. A terminal history report still describes the trade and cannot establish that this particular stop succeeded.
+
+When another tab saves a stop receipt, Simple hides the earlier read-only observation and its timestamp, including when that check finishes after the receipt arrives. The venue-team file `src/venue/cancelJournal.ts` changes only the interpretation of a read. The journal format and request protocol are unchanged.
+
+**Red run.**
+
+At ff6fb50, the two focused suites produced six failures. Historical resting entries reported waiting on complete and partial pages. Zero remaining lots and zero price also reported waiting. A waiting observation remained visible alongside a saved stop receipt in both response orderings.
+
+**Green run.**
+
+All 42 focused tests and all 5,053 application tests in 273 files passed. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Restoring the historical waiting inference failed both placement-history tests. Dropping the positive remaining-lot or price check failed the respective zero-value test. Rendering an observation after resolution failed both cross-tab receipt tests. Each mutation was restored.
+
+**Not done.**
+
+Live wallet qualification and exact verified evidence for recovery of a lost receipt remain open in #92. The cross-tab tests exercise storage notifications with controlled check responses. The maintained UX file was unavailable, so review used the repository copy.
+
+- TDD-red: ff6fb50 | src/venue/cancelJournal.test.ts | src/venue/cancelJournal.ts
+- TDD-red: ff6fb50 | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+
 ## 2026-12-09 - Iteration 33, waiting trade quantities (#92)
 
 In Simple, each waiting trade shows its original and filled base-coin amounts when the gateway supplies a matching placement record. The calculation subtracts the live remaining quantity from the original using integer units. It preserves a known zero fill. Holdings reserved by the exchange still use the side-specific coin. If placement evidence is missing or inconsistent, the row gives an explanation and keeps the live remaining and held amounts visible.
