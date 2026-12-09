@@ -7,6 +7,29 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 35, History dates and CSV (#64)
+
+All five History tabs show each row's source date and time in UTC when available. The four existing CSV exports include the UTC timestamp with millisecond precision. Missing and invalid dates display "Date not known" and export as empty cells. Gateway orders and trades can supply timestamps. The current transfer readers return unknown times.
+
+**Red run.**
+
+At a7371f5, all nine new History tests failed. Five tabs lacked the timestamp and four real CSV downloads lacked the date column. The tests exercise a valid source date, a missing date and an invalid Date from the transfer reader.
+
+**Green run.**
+
+All 34 History tests and all 5,065 application tests across 273 files passed. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Five changes were applied and restored. Removing invalid-date handling or substituting the Unix epoch failed the display and export tests. Dropping milliseconds from the machine-readable time failed the five tab tests. Omitting order dates failed the order CSV test. Omitting trade and transfer dates failed the remaining three CSV tests.
+
+**Not done.**
+
+Requested-range export, source coverage and lag, fee and net totals, and indexed transfer timestamps remain open in #64. The export still covers the rows in the current view. The maintained UX notes were unavailable, so review used the repository copy.
+
+- TDD-red: a7371f5 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: a7371f5 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-09 - Iteration 34, saved stop observations (#92)
 
 A saved stop check reports a waiting trade only when the current book page contains one matching row with positive remaining lots and price. A placement record that originally rested cannot establish whether the trade still waits. This applies to complete and partial pages. A terminal history report still describes the trade and cannot establish that this particular stop succeeded.

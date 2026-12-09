@@ -86,6 +86,17 @@ function HeadRow({ items, grid }: { items: string[]; grid: string }) {
   );
 }
 
+function historyDate(timestamp: unknown): string | undefined {
+  return timestamp instanceof Date && Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : undefined;
+}
+
+function RowDate({ timestamp }: { timestamp: unknown }) {
+  const iso = historyDate(timestamp);
+  return <small className="block text-muted">
+    {iso ? <time dateTime={iso}>{HISTORY.utcTime(iso)}</time> : HISTORY.dateUnknown}
+  </small>;
+}
+
 function OpenOrders() {
   const connected = useIsConnected();
   const { openOrders, isLoading, isError } = useOpenOrders(undefined as any);
@@ -111,7 +122,7 @@ function OpenOrders() {
       <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount", "~Status", "~Action"]} />
       {openOrders.map((o: any, i: number) => (
         <div key={o.orderId ?? o.id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50 items-center`}>
-          <span>{marketLabel(o.market, o.symbol)}</span>
+          <span>{marketLabel(o.market, o.symbol)}<RowDate timestamp={o.timestamp} /></span>
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
           <span className="text-right mono">{stepped(o.price, o.market?.quotePrecision)}</span>
           <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
@@ -157,13 +168,14 @@ export function OrderHistory() {
         <ExportCsvButton
           rows={orderHistory}
           filenameLabel="order history"
-          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.dateColumn, HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
             Number.isFinite(o.price) ? o.price : "",
             o.quantity,
             o.status,
+            historyDate(o.timestamp),
             HISTORY.snapshotUnchecked,
           ]}
         />
@@ -173,6 +185,7 @@ export function OrderHistory() {
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span className="min-w-0">
             <span>{marketLabel(o.market, o.symbol)}</span>
+            <RowDate timestamp={o.timestamp} />
             <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
           </span>
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
@@ -208,12 +221,13 @@ export function TradeHistory() {
         <ExportCsvButton
           rows={trades}
           filenameLabel="trade history"
-          headers={["Pair", "Side", "Price", "Amount", HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", HISTORY.dateColumn, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
             t.price,
             t.qty,
+            historyDate(t.timestamp),
             HISTORY.snapshotUnchecked,
           ]}
         />
@@ -223,6 +237,7 @@ export function TradeHistory() {
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span className="min-w-0">
             <span>{marketLabel(t.market, t.symbol)}</span>
+            <RowDate timestamp={t.timestamp} />
             <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
           </span>
           <span className={t.side === "Bid" ? "text-up" : "text-down"}>{t.side === "Bid" ? "Buy" : "Sell"}</span>
@@ -308,18 +323,19 @@ function TxList({ items, label, direction }: { items: any[]; label: string; dire
         <ExportCsvButton
           rows={items}
           filenameLabel={label}
-          headers={["Asset", "Amount", "Status"]}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             t.amount,
             statusText(t),
+            historyDate(t.timestamp),
           ]}
         />
       </div>
       <HeadRow grid={grid} items={["Asset", "~Amount", "~Status"]} />
       {items.map((t: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
-          <span>{t.asset?.ticker ?? t.asset ?? t.ticker}</span>
+          <span>{t.asset?.ticker ?? t.asset ?? t.ticker}<RowDate timestamp={t.timestamp} /></span>
           <span className="text-right mono">{num(t.amount)}</span>
           <span className="text-right text-muted">{statusText(t)}</span>
         </div>

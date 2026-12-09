@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 35. PR #140 merged. History displays available UTC dates and exports them with millisecond precision (#64). Transfer dates, complete date-range exports and indexed coverage remain open.
+
 2026-12-09, Iteration 34. PR #139 merged. Saved stop checks use current book rows to report waiting. A receipt saved in another tab supersedes an earlier check. Live qualification and verified recovery of lost receipts remain open under #92.
 
 2026-12-09, Iteration 33. PR #138 merged. Simple shows exact original and filled quantities for waiting trades with matching gateway history. Terminal outcomes, lost-receipt verification and live qualification remain open under #92.
@@ -32,8 +34,6 @@
 
 2026-12-07, Iteration 19. PR #124 merged with both checks passing. P0 #73 adds direct wallet recovery from a verified ledger with the trading gateway offline. Chrome passed the simulated payment drill. FC-16 awaits independent review and the venue team's halted testnet for X9. CEO decisions #99 and #103 remain open.
 
-2026-12-07, Iteration 18. PR #123 merged with both checks passing. P1 #69 adds keyboard trading, two wide-screen drafts, grouped depth, history/funds tabs and confirmed cross-market cancellation. Review and live FC-12 qualification remain open. History beyond the recent window depends on #64. CEO decisions #99 and #103 have no stated deadline.
-
-Iterations 3 through 17 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills and Home. See prior revisions for individual entries.
+Iterations 3 through 18 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home and keyboard trading. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.

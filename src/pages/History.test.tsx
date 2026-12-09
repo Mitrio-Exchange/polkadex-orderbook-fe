@@ -340,28 +340,60 @@ describe("snapshot evidence for recent gateway history", () => {
 
   it.each(["Order History", "Trade History"])("exports snapshot evidence for each %s row", async (tab) => {
     const rows = tab === "Trade History" ? ROWS.trades : ROWS.orderHistory;
-    const capture = vi.fn();
-    const original = URL.createObjectURL;
-    const revoke = URL.revokeObjectURL;
-    URL.createObjectURL = (blob: Blob) => { capture(blob); return "blob:history"; };
-    URL.revokeObjectURL = vi.fn();
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    try {
-      await open(tab);
-      await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
-      const csv = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsText(capture.mock.calls[0][0]);
-      });
-      const [header, ...lines] = csv.split("\r\n");
-      expect(header.split(",").pop()).toBe("Network record");
-      expect(lines.map((line) => line.split(",").pop())).toEqual(rows.map(() => label));
-    } finally {
-      URL.createObjectURL = original;
-      URL.revokeObjectURL = revoke;
-      click.mockRestore();
-    }
+    await open(tab);
+    const [header, ...lines] = await downloadHistoryCsv();
+    expect(header.split(",").pop()).toBe("Network record");
+    expect(lines.map((line) => line.split(",").pop())).toEqual(rows.map(() => label));
   });
+});
+
+async function downloadHistoryCsv() {
+  const capture = vi.fn();
+  const original = URL.createObjectURL;
+  const revoke = URL.revokeObjectURL;
+  URL.createObjectURL = (blob: Blob) => { capture(blob); return "blob:history"; };
+  URL.revokeObjectURL = vi.fn();
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    const csv = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(capture.mock.calls[0][0]);
+    });
+    return csv.split("\r\n");
+  } finally {
+    URL.createObjectURL = original;
+    URL.revokeObjectURL = revoke;
+    click.mockRestore();
+  }
+}
+
+const dateCases = [
+  ["Open Orders", "openOrders"], ["Order History", "orderHistory"], ["Trade History", "trades"],
+  ["Deposits", "deposits"], ["Withdrawals", "allWithdrawals"],
+] as const;
+const eventTime = "2026-12-09T23:59:58.123Z";
+function withDates(key: keyof typeof ROWS) {
+  const row = ROWS[key][0];
+  lists = { ...ROWS, [key]: [
+    { ...row, timestamp: new Date(eventTime) },
+    { ...row, orderId: "101", index: 1, timestamp: new Date(NaN) },
+    { ...row, orderId: "102", index: 2 },
+  ] };
+}
+it.each(dateCases)("shows the source time in UTC and identifies undated rows in %s", async (tab, key) => {
+  withDates(key);
+  await open(tab);
+  expect(screen.getByText("2026-12-09 23:59:58 UTC")).toHaveAttribute("datetime", eventTime);
+  expect(screen.getAllByText("Date not known")).toHaveLength(2);
+});
+it.each(dateCases.slice(1))("exports exact UTC dates and leaves unknown dates blank in %s", async (tab, key) => {
+  withDates(key);
+  await open(tab);
+  const [header, ...rows] = await downloadHistoryCsv();
+  const column = header.split(",").indexOf("Date (UTC)");
+  expect(column).toBeGreaterThanOrEqual(0);
+  expect(rows.map(row => row.split(",")[column])).toEqual([eventTime, "", ""]);
 });
