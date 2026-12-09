@@ -274,3 +274,28 @@ it("keeps exact price and held balance text through the venue boundary", () => {
   expect(toTicker({ ...ticker, last_price: null }, terms).closeText).toBeNull();
   expect(toBalance({ asset: VQ.id, free: "0", reserved: large }, VQ).reservedText).toBe("9007199254740993.123456");
 });
+
+describe("trade history proceeds in the coin received", () => {
+  it.each([
+    ["sell", ME, "VQ", "0.002", "0.000002", "0.001998"],
+    ["sell", THEM, "Unit", "0.002", "0.000004", "0.001996"],
+    ["buy", ME, "Unit", "0.002", "0.000000000002", "0.001999999998"],
+  ] as const)("maps %s maker side for %s", (maker_side, account, coin, gross, fee, net) => {
+    expect(toUserTrade(fill({ maker_side }), terms, market, account)).toMatchObject({ received: { coin, gross, fee, net } });
+  });
+  it("subtracts one smallest unit from a sell beyond floating point precision", () => {
+    const row = fill({ maker_side: "buy", quote_amount: "9007199254740993000001", taker_fee: "1" });
+    expect(toUserTrade(row, terms, market, THEM)).toMatchObject({
+      received: { coin: "VQ", gross: "9007199254740993.000001", fee: "0.000001", net: "9007199254740993" },
+    });
+  });
+  it.each([["0", "0.002"], ["2000", "0"], ["2001", null]])("handles a reported fee of %s", (fee, net) => {
+    expect(toUserTrade(fill({ maker_fee: fee! }), terms, market, ME)).toMatchObject({ received: { net } });
+  });
+  it("does not attribute proceeds without an unambiguous party and received coin", () => {
+    for (const row of [
+      toUserTrade(fill(), terms, market, TRADER), toUserTrade(fill({ taker: ME }), terms, market, ME),
+      toUserTrade(fill(), terms, { ...market, quoteAsset: { ...VQ, ticker: "" } }, ME),
+    ]) expect(row).not.toHaveProperty("received", expect.anything());
+  });
+});
