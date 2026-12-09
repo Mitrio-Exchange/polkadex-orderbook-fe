@@ -62,3 +62,20 @@ for (const width of [320, 390]) {
     expect(await header.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+for (const connected of [false, true]) {
+  test(`phone header links and buttons meet the 44px target, connected=${connected}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/e2e/layout/index.html?header" + (connected ? "&connected" : ""));
+    const header = page.getByRole("banner");
+    await expect(header.getByRole("button", { name: SHELL.openMenu })).toBeVisible();
+    for (const control of await header.locator("a:visible, button:visible").all()) {
+      const box = await control.boundingBox();
+      expect(box).not.toBeNull();
+      const name = await control.getAttribute("aria-label") || await control.innerText();
+      expect.soft(box!.height, name).toBeGreaterThanOrEqual(44);
+      expect.soft(box!.width, name).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+}

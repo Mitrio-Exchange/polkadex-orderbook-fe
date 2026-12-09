@@ -64,3 +64,23 @@ describe("Sheet", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
+
+it("keeps both Tab directions inside a pending sheet with no enabled actions", async () => {
+  render(<><button>Outside</button><Sheet open label="Pending"><button disabled>Wait</button></Sheet></>);
+  const dialog = screen.getByRole("dialog");
+  dialog.focus();
+  await userEvent.tab();
+  expect(dialog).toHaveFocus();
+  await userEvent.tab({ shift: true });
+  expect(dialog).toHaveFocus();
+});
+
+it("moves backward from the panel to the last available action", async () => {
+  render(<><button>Outside</button><Sheet open label="Review">
+    <button>Confirm</button><button hidden>Unavailable</button>
+  </Sheet></>);
+  const dialog = screen.getByRole("dialog");
+  dialog.focus();
+  await userEvent.tab({ shift: true });
+  expect(screen.getByRole("button", { name: "Confirm" })).toHaveFocus();
+});
