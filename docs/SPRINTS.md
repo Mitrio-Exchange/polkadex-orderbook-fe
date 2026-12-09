@@ -7,6 +7,34 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 33, waiting trade quantities (#92)
+
+In Simple, each waiting trade shows its original and filled base-coin amounts when the gateway supplies a matching placement record. The calculation subtracts the live remaining quantity from the original using integer units. It preserves a known zero fill. Holdings reserved by the exchange still use the side-specific coin. If placement evidence is missing or inconsistent, the row gives an explanation and keeps the live remaining and held amounts visible.
+
+The reader joins history across the existing sequence-checked pages. It checks order ID, market, side, price, client ID, entry outcome, lot alignment and consistency with fills at placement. Repeated identical history is accepted. Conflicting records leave progress unavailable.
+
+**Red run.**
+
+At 30bad3b the reader and Simple component suites had 14 failures. The reader returned no progress field for matched, unfilled, absent and contradictory records. The rendered row had no original amount label. At 606b6e4 the plain-language review test failed to find "Amount at start" after the copy suite rejected the three initial labels. Both red commits precede their implementations.
+
+**Green run.**
+
+All 5,048 tests passed in 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Eleven deliberate changes failed tests. Dropping the market, side, price, client ID or resting-outcome comparison failed the corresponding mismatched-entry case. Removing lot alignment or accepting a fill below the placement fill failed the respective inconsistent-quantity case. Overwriting conflicting history failed the duplicate-record case. Substituting fills at entry or converting the original amount to a JavaScript number failed the exact cross-page case. Hiding the unavailable message failed the rendered-row test. All changes were restored.
+
+**Not done.**
+
+These figures describe currently resting orders in a gateway snapshot. Verified terminal outcomes, recovery from a lost cancellation receipt and live-wallet qualification remain open in #92. The UX review used the repository copy because the maintained copy was unavailable.
+
+- TDD-red: 30bad3b | src/core/utils/orderbookService/venue/waitingTrades.test.ts | src/core/utils/orderbookService/venue/waitingTrades.ts
+- TDD-red: 30bad3b | src/core/utils/orderbookService/venue/waitingTrades.test.ts | src/lib/trade/waitingTrades.ts
+- TDD-red: 30bad3b | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+- TDD-red: 30bad3b | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+- TDD-red: 606b6e4 | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+
 ## 2026-12-09 - Iteration 32, partial fills during stop review (#92)
 
 Simple now checks the latest remaining amount, held funds, price and side against the trade the user reviewed. An observed change disables confirmation and asks the trader to go back and check again. The same check runs when resuming from unlock, before signing and immediately before submission. A newer read with identical details keeps the review usable.
