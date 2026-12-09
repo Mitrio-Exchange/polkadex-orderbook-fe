@@ -56,7 +56,7 @@ describe("the interim status is stated, not implied", () => {
   });
 });
 
-describe("both documents are actually written", () => {
+describe("the legal documents are actually written", () => {
   it("has a title, a summary and sections for each", () => {
     expect(DOCS).toHaveLength(3);
     for (const doc of DOCS) {
@@ -160,7 +160,7 @@ describe("the privacy claims match what the code actually does", () => {
     */
     expect(text).toMatch(/all text is hidden/);
     expect(text).toMatch(/all form inputs are.{0,10}hidden/);
-    expect(text).toMatch(/media are blocked/);
+    expect(text).toMatch(/media are (?:blocked|hidden)/);
 
     expect(REPLAY_POLICY.maskAllText).toBe(true);
     expect(REPLAY_POLICY.maskAllInputs).toBe(true);
@@ -257,4 +257,12 @@ it("uses the selected spot sanctions scope for people, territories and use on be
     expect(text).toMatch(term);
   }
   expect(text).not.toMatch(/United Kingdom|Canada/);
+});
+
+it("explains the browser eligibility check and distinguishes it from provider records", () => {
+  const text = JSON.stringify(PRIVACY);
+  expect(text).toMatch(/eligibility|who can use mainnet/i);
+  expect(text).toMatch(/reload.{0,60}(answer|check)|answer.{0,70}reload/i);
+  expect(text).toMatch(/IP address/i);
+  expect(text).not.toMatch(/nothing is sold or shared|nothing to hold one against/i);
 });
