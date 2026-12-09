@@ -7,6 +7,8 @@
 import { TERMS } from "./terms";
 
 export const SHELL = {
+  checkNodes: "Check both nodes again",
+  reconnectInfo: "This reloads the page. Check Activity for waiting requests.",
   openingExchange: "Opening the exchange.",
   statusUnknown: "Service status is unavailable. Check again shortly.",
   serviceIncidents: {

@@ -2,6 +2,7 @@
 """One read-only check for the operator's scheduler. Publish only the public snapshot."""
 from concurrent.futures import ThreadPoolExecutor
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,7 +21,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def read_json(url, data=None):
+def read_json(url, data=None, raw=False):
     target = urlsplit(url)
     if target.scheme != "https" or not target.hostname or target.username or target.password or target.fragment or target.query:
         raise ValueError("Expected a public HTTPS endpoint")
@@ -30,7 +31,7 @@ def read_json(url, data=None):
         body = response.read(65537)
         if len(body) > 65536:
             raise ValueError("Oversize probe result")
-        return json.loads(body)
+        return body if raw else json.loads(body)
 
 
 def natural(value):
@@ -48,7 +49,7 @@ def snapshot(config, samples, now, read=read_json):
     def site():
         stamp = read(config["site"].rstrip("/") + "/ipfs-release.json")
         return (stamp["source"]["dirty"] is False and stamp["source"]["commit"] == config["siteCommit"]
-                and bool(re.fullmatch("[0-9a-f]{64}", stamp["files"]["index.html"])))
+                and hashlib.sha256(read(config["site"].rstrip("/") + "/", raw=True)).hexdigest() == stamp["files"]["index.html"])
 
     def gateway():
         status = read(config["gateway"])

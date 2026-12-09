@@ -174,6 +174,7 @@ export const createVenueService = (deps: {
   calls?: ChainCalls;
   transport?: Transport;
   orderStorage?: Storage;
+  freshSession?: boolean;
   orderLock?: OrderLock;
 }) => {
   const { config } = deps;
@@ -315,7 +316,7 @@ export const createVenueService = (deps: {
         if (!sameAccount(grant.main, entry.trader.mainAddress)) refuse(otherAccountMessage());
         return grant;
       };
-      entry.keeper = sessionKeeper(open, { store: storeOf(id, entry) });
+      entry.keeper = sessionKeeper(open, deps.freshSession ? {} : { store: storeOf(id, entry) });
       sessions.set(id, (held = entry));
     }
     held.trader = t;
@@ -895,7 +896,7 @@ export function prepareVenueRpc(): Promise<void> {
   if (!secondary || !venueConfig.ok || instance) return Promise.resolve();
   const { config } = venueConfig;
   preparing ??= selectSessionRpc(config.rpcUrl, secondary, config).then(selected => {
-    if (selected && !instance) instance = createVenueService({config: {...config, rpcUrl: selected}});
+    if (!instance) instance = createVenueService({config: {...config, rpcUrl: selected ?? config.rpcUrl}, freshSession:true});
   });
   return preparing;
 }
