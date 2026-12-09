@@ -9,6 +9,9 @@ import { TERMS } from "./terms";
 export const SHELL = {
   noVerifiedChain: "We could not check either link to the network.",
   helpLink: "Get help",
+  runtimeChanged: "The network has changed.",
+  runtimeReview: "Reload the page. Check History before you try a trade or transfer again.",
+  reloadPage: "Reload the page",
   checkNodes: "Check both links again",
   reconnectInfo: "This reloads the page. Check past trades before you try again.",
   openingExchange: "Opening the exchange.",
