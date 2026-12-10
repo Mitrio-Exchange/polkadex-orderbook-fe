@@ -7,6 +7,32 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 53, undated records in History ranges (#64)
+
+Order History and Trade History explain when recent records lacked a date and could not be included in the selected range. The notice stays visible when the range has no dated matches. When the range has matches, the CSV includes the same disclosure in its coverage column. Dated records outside the range do not trigger the notice.
+
+**Red run.**
+
+At 1880124 both real-reader History cases with undated records failed because the screen omitted the notice. The two dated-only controls and 70 other History cases passed.
+
+**Green run.**
+
+All 5,183 tests passed across 273 files, including 78 targeted History and venue-query cases. TypeScript and the production build passed.
+
+**Mutation probes.**
+
+The integration tests caught treating an out-of-range date as unknown, dropping the flag from either reader, removing the disclosure from CSV, hiding it with the empty-state read information, and replacing the explanation with a generic date message. All six changes were restored.
+
+**Not done.**
+
+Coverage describes the recent exchange read. Complete indexed date ranges and live reconciliation remain open under #64. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 1880124 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 1880124 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 1880124 | src/pages/History.test.tsx | src/core/hooks/venueQueries.ts
+- TDD-red: 1880124 | src/pages/History.test.tsx | src/core/hooks/useOrderHistory.ts
+- TDD-red: 1880124 | src/pages/History.test.tsx | src/core/hooks/useTradeHistory.ts
+
 ## 2026-12-10 - Iteration 52, deposit history refresh (#63)
 
 Active transfer views check the funding account's settlement deposit log and the venue's applied position every 30 seconds, matching the withdrawal refresh interval. This picks up deposits made elsewhere and changes from pending to confirmed. A failed deposit refresh surfaces its own error and the next scheduled read can recover.

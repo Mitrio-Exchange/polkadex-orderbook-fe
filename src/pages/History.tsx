@@ -164,7 +164,7 @@ function historyDate(timestamp: unknown): string | undefined {
   return timestamp instanceof Date && Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : undefined;
 }
 
-function LastRead({ checkedAt }: { checkedAt: number }) {
+function LastRead({ checkedAt, hasUndated }: { checkedAt: number; hasUndated?: boolean }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -174,7 +174,13 @@ function LastRead({ checkedAt }: { checkedAt: number }) {
   const minutes = Math.max(0, Math.floor((now - checkedAt) / 60_000));
   return <p className="px-3 py-2 text-xs text-muted">
     <span>{HISTORY.lastRead}</span>{" · "}<time dateTime={iso}>{HISTORY.utcTime(iso)}</time>{" · "}<span>{HISTORY.readAge(minutes)}</span>
+    {hasUndated && <span className="block">{HISTORY.undatedOmitted}</span>}
   </p>;
+}
+
+function rangeCoverage(tab: "orders" | "trades", hasUndated?: boolean) {
+  const coverage = HISTORY.coverage[tab];
+  return hasUndated ? `${coverage} ${HISTORY.undatedOmitted}` : coverage;
 }
 
 function RowDate({ timestamp }: { timestamp: unknown }) {
@@ -248,7 +254,7 @@ export function OrderHistory() {
   // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
   const connected = useIsConnected();
-  const { orderHistory, checkedAt, isLoading, isError } = useOrderHistory(DEFAULT_BATCH_LIMIT);
+  const { orderHistory, checkedAt, hasUndated, isLoading, isError } = useOrderHistory(DEFAULT_BATCH_LIMIT);
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a
@@ -262,7 +268,7 @@ export function OrderHistory() {
     />
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
-    ? <LastRead checkedAt={checkedAt} /> : null;
+    ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} /> : null;
   if (notReady(state)) return <>{lastRead}{state}</>;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
   return (
@@ -286,7 +292,7 @@ export function OrderHistory() {
             o.market?.baseAsset?.ticker,
             o.market?.quoteAsset?.ticker,
             historyDate(o.timestamp),
-            HISTORY.coverage.orders,
+            rangeCoverage("orders", hasUndated),
             historyDate(dateFrom),
             historyDate(dateTo),
             checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),
@@ -315,7 +321,7 @@ export function OrderHistory() {
 export function TradeHistory() {
   const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
-  const { trades, checkedAt, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
+  const { trades, checkedAt, hasUndated, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a
@@ -329,7 +335,7 @@ export function TradeHistory() {
     />
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
-    ? <LastRead checkedAt={checkedAt} /> : null;
+    ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} /> : null;
   if (notReady(state)) return <>{lastRead}{state}</>;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr]";
   return (
@@ -353,7 +359,7 @@ export function TradeHistory() {
             t.received?.fee,
             t.received?.net,
             historyDate(t.timestamp),
-            HISTORY.coverage.trades,
+            rangeCoverage("trades", hasUndated),
             historyDate(dateFrom),
             historyDate(dateTo),
             checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),

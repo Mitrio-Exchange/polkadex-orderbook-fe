@@ -41,3 +41,12 @@ export const refreshAccounts = (queryClient: QueryClient): Promise<void> =>
 // Rows dated inside the session's range, as the engine's history reads were asked for.
 export const within = <T extends { timestamp: Date }>(rows: T[], from: Date, to: Date): T[] =>
   rows.filter((row) => row.timestamp.getTime() >= from.getTime() && row.timestamp.getTime() <= to.getTime());
+
+// The recent account history endpoints each return one page. Keep the range
+// disclosure with that read so a later filter or account cannot inherit it.
+export const historyRangePage = <T extends { timestamp: Date }>(rows: T[], from: Date, to: Date) => ({
+  data: within(rows, from, to),
+  hasUndated: rows.some(row => !Number.isFinite(row.timestamp.getTime())),
+  checkedAt: Date.now(),
+  nextToken: null as string | null,
+});
