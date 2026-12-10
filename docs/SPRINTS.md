@@ -7,6 +7,29 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 46, indexed transfer calendar dates (#63)
+
+Deposit and withdrawal readers check the calendar date as written before applying a timezone offset. This prevents impossible days such as April 31 from becoming May 1. Valid leap days, fractional seconds and offset crossings retain their meaning. When a stored transfer has an impossible timestamp or its stored milliseconds disagree with the timestamp, the list restarts from the beginning on refresh.
+
+**Red run.**
+
+At c7d6c6e ten cases failed and 120 passed across the row and cache suites. Six impossible dates were accepted and four damaged cached lists were returned. The valid leap-day and offset cases passed on the baseline.
+
+**Green run.**
+
+All 5,163 tests passed across 273 files. The 130 row and cache tests also passed in Pacific/Auckland. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Tests caught dropping calendar validation, validating a date normalized to UTC, ignoring a mismatch in stored milliseconds, and skipping withdrawal cache validation. All four changes were restored.
+
+**Not done.**
+
+The transfer fixtures exercise the reader and cache. Live indexer reconciliation, gateway overlap and integration into the transfer lists remain open in #63. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: c7d6c6e | src/lib/indexer/rows.test.ts | src/lib/indexer/rows.ts
+- TDD-red: c7d6c6e | src/lib/indexer/cache.test.ts | src/lib/indexer/cache.ts
+
 ## 2026-12-09 - Iteration 45, history indexer lag (#64)
 
 Trades and Transfers read public health metadata from the configured history indexer. The page checks its reported genesis against the pinned venue network and shows the exact gap between processed and target height, or says the target was reached. A failed or mismatched source check has its own message. The existing coverage line stays visible. With no configured indexer the page makes no indexer request.

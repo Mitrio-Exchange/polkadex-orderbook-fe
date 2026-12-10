@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-10, Iteration 46. PR #151 merged. Invalid calendar dates are refused on indexed transfers and damaged cached timestamps trigger a fresh read (#63). Live reconciliation and gateway overlap remain open.
+
 2026-12-09, Iteration 45. PR #150 merged. History shows configured indexer lag against its reported target after checking the venue genesis (#64). Live indexer qualification and indexed account history remain open.
 
 2026-12-09, Iteration 44. PR #149 merged. Transfer cache rebuilds replace stale records after a rejected cursor (#63). Live indexed integration and gateway overlap remain open.
@@ -32,8 +34,6 @@
 
 2026-12-09, Iteration 30. PR #135 merged. E7 (#82) adds a runtime-change reload prompt. Q1 verifies the venue before funding. The designated public testnet matched the operator handoff at finalized block 363132, with 48 pallets and no VenueSettlement. X1 staging, the deployed gateway/indexer and wallet qualification remain open.
 
-2026-12-09, Iteration 29. PR #134 merged. Q4 (#74) checks all release origins together and rehearses loss of either origin. Static risk references work with the venue offline. Actual independent operators, live-wallet journeys and the X9 halted-testnet payout are outstanding.
-
-Iterations 3 through 28 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 29 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
