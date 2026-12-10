@@ -13,11 +13,11 @@ Funds added shows and exports the settlement pallet's deposit log reference. Adj
 
 **Red run.**
 
-At 3ed873a the mapper returned undefined for the reference, the service returned the older deposit first and the deposit CSV had no reference column. Three targeted tests failed and 174 passed. A separate type check of the public record test rejected ingressNonce as a key of Transaction.
+At 3ed873a the mapper returned undefined for the reference, the service returned the older deposit first and the deposit CSV had no reference column. Three targeted tests failed and 174 passed. A separate type check of the public record test rejected ingressNonce as a key of Transaction. The full copy suite also flagged the original label as jargon. At 8e9d562 the History test failed until the label matched the tab wording, "Funds added reference".
 
 **Green run.**
 
-All 177 targeted runtime tests and the separate type check of the public transaction record passed.
+All 5,177 tests across 273 files passed. The public transaction type check, application typecheck and production build passed.
 
 **Mutation probes.**
 
