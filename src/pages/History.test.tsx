@@ -705,9 +705,9 @@ it("shows and exports the deposit log reference from its exact digits", async ()
   lists = { ...ROWS, deposits: nonces.map(ingressNonce => ({ ...row, ingressNonce })) };
   await open("Deposits");
   const [header, ...rows] = await downloadHistoryCsv();
-  const column = header.split(",").indexOf("Deposit log reference");
+  const column = header.split(",").indexOf("Funds added reference");
   expect(rows.map(line => line.split(",")[column])).toEqual(["9007199254740993", "0", "", "", "", ""]);
-  expect(screen.getAllByText(/^Deposit log reference /).map(el => el.textContent)).toEqual([
-    "Deposit log reference 9007199254740993", "Deposit log reference 0",
+  expect(screen.getAllByText(/^Funds added reference /).map(el => el.textContent)).toEqual([
+    "Funds added reference 9007199254740993", "Funds added reference 0",
   ]);
 });
