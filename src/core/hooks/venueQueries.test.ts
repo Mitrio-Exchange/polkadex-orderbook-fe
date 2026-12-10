@@ -9,7 +9,7 @@ import { QUERY_KEYS } from "../constants";
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({}) }));
 vi.mock("../providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: {} }) }));
 
-const { refreshFunds, retryRead, within } = await import("./venueQueries");
+const { historyRangePage, refreshFunds, retryRead, within } = await import("./venueQueries");
 
 const of = (kind: VenueErrorKind) => new VenueError({ kind, message: kind });
 
@@ -49,5 +49,16 @@ describe("within", () => {
     const at = (ms: number) => ({ timestamp: new Date(ms) });
     const rows = [at(9), at(10), at(15), at(20), at(21), at(Number.NaN)];
     expect(within(rows, new Date(10), new Date(20)).map((r) => r.timestamp.getTime())).toEqual([10, 15, 20]);
+  });
+});
+
+describe("dated records in the full exchange read", () => {
+  it.each([
+    [[], null],
+    [[NaN], null],
+    [[NaN, 0], { earliest: new Date(0).toISOString(), latest: new Date(0).toISOString() }],
+  ] as const)("reports observed bounds for %j", (times, expected) => {
+    const rows = times.map(time => ({ timestamp: new Date(time) }));
+    expect(historyRangePage(rows, new Date(10), new Date(20)).observedDates).toEqual(expected);
   });
 });
