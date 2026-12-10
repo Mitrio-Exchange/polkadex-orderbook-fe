@@ -86,6 +86,7 @@ export function useTradeHistory(
   }, [filters?.onlyBuy, filters?.onlySell, filters?.showReverted, list]);
 
   return {
+    observedDates: data?.pages[0]?.observedDates,
     hasUndated: data?.pages[0]?.hasUndated,
     checkedAt: data?.pages[0]?.checkedAt,
     trades: updatedTradeList,

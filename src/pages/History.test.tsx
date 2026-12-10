@@ -488,7 +488,7 @@ it.each([
     const times = [from.getTime() - 1, from.getTime(), to.getTime(), to.getTime() + 1];
     if (undated) times.push(NaN);
     const notice = "Some records had no date and were left out of this range.";
-    lists = { ...ROWS, [key]: times.map((ms, i) => ({ ...ROWS[key][0], timestamp: new Date(ms), market: { ...MARKET, name: `Pair ${i}` } })) };
+    lists = { ...ROWS, [key]: times.map((ms, i) => ({ ...ROWS[key][0], timestamp: new Date(ms), market: { ...MARKET, name: `Pair ${i}` } })).reverse() };
     function Session() {
       const [range, setRange] = useState({ dateFrom: new Date(2026, 0, 1), dateTo: new Date(2026, 11, 31, 23, 59, 59, 999) });
       return <SessionContext value={{ ...range, dispatchUserSessionData: setRange }}><History /></SessionContext>;
@@ -519,6 +519,12 @@ it.each([
       const [header, ...rows] = await downloadHistoryCsv();
       expect(screen.queryByText(notice) !== null).toBe(undated);
       expect(screen.queryByText("Pair 4")).toBeNull();
+      const labels = ["Earliest record read (UTC)", "Latest record read (UTC)"];
+      const observed = [new Date(times[0]).toISOString(), new Date(times[3]).toISOString()];
+      const observedOnScreen = () => labels.map(label => screen.getByText(label).querySelector("time")?.dateTime);
+      expect(observedOnScreen()).toEqual(observed);
+      const dateColumns = labels.map(label => header.split(",").indexOf(label));
+      expect(rows.map(row => dateColumns.map(i => row.split(",")[i]))).toEqual([observed, observed]);
       const coverageColumn = header.split(",").indexOf("Rows shown");
       expect(rows.map(row => row.split(",")[coverageColumn].includes(notice))).toEqual([undated, undated]);
       const readColumn = header.split(",").indexOf("Last read (UTC)");
@@ -530,6 +536,7 @@ it.each([
       await userEvent.click(screen.getByRole("button", { name: "Apply dates" }));
       await screen.findByText(tab === "orders" ? "No recent orders to show." : "No recent trades to show.");
       expect(screen.queryByText(notice) !== null).toBe(undated);
+      expect(observedOnScreen()).toEqual(observed);
       expect(screen.getByLabelText("From (local date)")).toBeVisible();
       expect(screen.getByText("2026-12-09 08:15:25 UTC")).toBeVisible();
       expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();

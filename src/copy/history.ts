@@ -15,6 +15,8 @@ export const HISTORY = {
   deposits: "Funds added",
   withdrawals: "Sends to wallet",
   lastRead: "Last read from the exchange",
+  earliestRead: "Earliest record read (UTC)",
+  latestRead: "Latest record read (UTC)",
   lastReadColumn: "Last read (UTC)",
   readAge: (minutes: number) => minutes < 1 ? "Less than a minute ago" : `${minutes} min ago`,
   utcTime: (iso: string) => iso.replace("T", " ").replace(/\.\d{3}Z$/, " UTC"),

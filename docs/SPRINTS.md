@@ -7,6 +7,32 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 55, dates observed in recent history (#64)
+
+Order History and Trade History show the earliest and latest dated records in the exchange response before applying the requested date range. These UTC timestamps stay visible when the range has no matches and accompany each exported row. Records with unknown dates cannot supply either timestamp. The existing recent-history coverage and undated-record disclosures still apply.
+
+**Red run.**
+
+At 68f3372 four real-reader History cases failed because the record dates were missing on screen. Three reader tests also failed because empty, undated and single-dated reads returned no observed-date metadata. The remaining 74 targeted tests passed.
+
+**Green run.**
+
+All 5,190 tests passed across 273 files, including all 81 targeted History and venue-query tests. TypeScript and the production build passed.
+
+**Mutation probes.**
+
+Tests caught calculating the dates after filtering, losing a valid epoch timestamp, omitting the dates from either reader, duplicating the earliest timestamp in the latest CSV field and removing UTC from the earliest label. All six changes were restored.
+
+**Not done.**
+
+The two dates describe records returned by one exchange read. Full indexed coverage and live reconciliation remain open under #64. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 68f3372 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 68f3372 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 68f3372 | src/core/hooks/venueQueries.test.ts | src/core/hooks/venueQueries.ts
+- TDD-red: 68f3372 | src/pages/History.test.tsx | src/core/hooks/useOrderHistory.ts
+- TDD-red: 68f3372 | src/pages/History.test.tsx | src/core/hooks/useTradeHistory.ts
+
 ## 2026-12-10 - Iteration 54, transfer history ordering (#63)
 
 Funds added and Sends to wallet sort dated transfers newest first. Transfers with equal dates retain their source order, and transfers with unknown dates stay visible in source order after the dated rows. Sorting the display leaves the cached response in the order supplied by the reader.

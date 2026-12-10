@@ -44,9 +44,26 @@ export const within = <T extends { timestamp: Date }>(rows: T[], from: Date, to:
 
 // The recent account history endpoints each return one page. Keep the range
 // disclosure with that read so a later filter or account cannot inherit it.
-export const historyRangePage = <T extends { timestamp: Date }>(rows: T[], from: Date, to: Date) => ({
-  data: within(rows, from, to),
-  hasUndated: rows.some(row => !Number.isFinite(row.timestamp.getTime())),
-  checkedAt: Date.now(),
-  nextToken: null as string | null,
-});
+export const historyRangePage = <T extends { timestamp: Date }>(rows: T[], from: Date, to: Date) => {
+  let earliest = Infinity;
+  let latest = -Infinity;
+  let hasUndated = false;
+  for (const row of rows) {
+    const time = row.timestamp.getTime();
+    if (!Number.isFinite(time)) {
+      hasUndated = true;
+      continue;
+    }
+    earliest = Math.min(earliest, time);
+    latest = Math.max(latest, time);
+  }
+  return {
+    data: within(rows, from, to),
+    hasUndated,
+    observedDates: Number.isFinite(earliest)
+      ? { earliest: new Date(earliest).toISOString(), latest: new Date(latest).toISOString() }
+      : null,
+    checkedAt: Date.now(),
+    nextToken: null as string | null,
+  };
+};

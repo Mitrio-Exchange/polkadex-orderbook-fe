@@ -112,6 +112,7 @@ export const useOrderHistory = (
   ]);
 
   return {
+    observedDates: orderHistoryList?.pages[0]?.observedDates,
     hasUndated: orderHistoryList?.pages[0]?.hasUndated,
     checkedAt: orderHistoryList?.pages[0]?.checkedAt,
     orderHistory: filteredOrderHistory,

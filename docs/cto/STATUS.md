@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-10, Iteration 55. PR #160 merged. Order and trade history show and export the earliest and latest dates returned by the exchange (#64). Full indexed coverage remains open. Chain transfers (#63) are queued for December 11.
+
 2026-12-10, Iteration 54. PR #159 merged. Both transfer lists keep undated rows after dated transfers and preserve source order in cache (#63). Indexed integration remains open. History v2 (#64) is queued for December 11.
 
 2026-12-10, Iteration 53. PR #158 merged. Order and trade history date ranges disclose undated records omitted from the recent exchange read (#64). Full indexed coverage remains open. Chain transfers (#63) are queued for December 11.
@@ -32,8 +34,6 @@
 
 2026-12-09, Iteration 39. PR #144 merged. Orders and trades show the last successful gateway read and export its UTC timestamp. Indexed coverage and lag remain open (#64).
 
-2026-12-09, Iteration 38. PR #143 merged. Order and trade history now accept calendar date ranges and record their UTC bounds in CSV (#64). The gateway returns recent records. Indexed history and source lag remain open.
-
-Iterations 3 through 37 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 38 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
