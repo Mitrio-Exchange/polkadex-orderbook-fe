@@ -16,9 +16,10 @@ import type { Collected } from "./client";
 import myOrders from "./fixtures/myOrders.json";
 import tradesPage1 from "./fixtures/myTrades.page1.json";
 import tradesPage2 from "./fixtures/myTrades.page2.json";
+import myWithdrawals from "./fixtures/myWithdrawals.json";
 import myDeposits from "./fixtures/myDeposits.json";
 import type { Position } from "./order";
-import { readDeposit, readOrder, readTrade } from "./rows";
+import { readDeposit, readOrder, readTrade, readWithdrawal } from "./rows";
 import type { HistoryKind, IndexedOrder, IndexedTrade, RowOf } from "./types";
 
 const GENESIS = "0xf6e25502c425ac7995b8910fbc038813faa8d68277567cde98c61cc94ce02bf7";
@@ -391,5 +392,28 @@ describe("a revoke that lands after the cursor passed the row (PR #38 review)", 
     expect(merged.rows[0]).toMatchObject({ proven: false });
     // A refreshed revocation list alone cannot prove the file or its fill.
     expect(mergeTrades([], [{ ...T2, revoked: false }], fromWireTrade, { revocationsChecked: true }).rows[0]).toMatchObject({ proven: false });
+  });
+});
+
+describe.each(["deposits", "withdrawals"] as const)("rebuilding %s after a rejected cursor", (kind) => {
+  const original = kind === "deposits" ? DEPOSITS[0] : readWithdrawal(myWithdrawals.data.venueWithdrawals.nodes[0], "withdrawal");
+  const replacement = kind === "deposits" ? DEPOSITS[1] : { ...readWithdrawal(myWithdrawals.data.venueWithdrawals.nodes[0], "withdrawal"), id: "13-0", snapshotId: "13" };
+  const args = { kind, account: ALICE, genesis: GENESIS };
+  const refused = done<typeof original>([], null, { error: { kind: "graphql", detail: "cursor rejected" } });
+  const offline = { kind: "network", detail: "offline" } as const;
+  it.each(["complete", "empty", "partial", "failed"])("keeps the right records when the reread is %s", async mode => {
+    const d = deps();
+    const failed = mode === "failed";
+    const partial = mode === "partial";
+    const received = failed || mode === "empty" ? [] : [replacement];
+    const replay = done(received, received.length ? "new" : null, { error: failed || partial ? offline : null, hasMore: failed || partial });
+    const s = script<typeof kind>(done([original], "old"), refused, replay, done([], null));
+    await refreshList({ ...d, pages: s.pages }, args);
+    const result = await refreshList({ ...d, pages: s.pages }, args);
+    const expected = { rows: failed ? [original] : received, complete: !failed && !partial };
+    expect(result).toMatchObject({ ...expected, error: failed || partial ? offline : null });
+    expect(await readList(d, args)).toMatchObject(expected);
+    await refreshList({ ...d, pages: s.pages }, args);
+    expect(s.asked.map(call => call.after)).toEqual([null, "old", null, failed ? "old" : replay.endCursor]);
   });
 });

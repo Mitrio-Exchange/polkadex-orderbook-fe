@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 44, rebuild transfer caches after a rejected cursor (#63)
+
+When the indexer rejects a saved cursor, the history cache starts a new read. New rows and their cursor replace the old list together. A successful empty read clears stale rows. A partial read stores the new rows and remains incomplete. If the retry fails before returning rows, the cache preserves the previous rows and cursor, reports the retry error and marks the result incomplete. This uses the shared history cache.
+
+**Red run.**
+
+At 09a9acd all eight deposit and withdrawal cases failed, with 42 existing cache cases passing. Old rows survived complete, empty and partial rereads, and a failed retry returned the original cursor error. Tests exercise the returned list, subsequent storage read and the next resume cursor.
+
+**Green run.**
+
+All 5,139 tests passed across 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+The transfer tests caught retaining old rows on restart, ignoring a successful empty reread, ignoring a partial reread and discarding the old rows on a failed retry. All four mutations were restored.
+
+**Not done.**
+
+The reconstruction cases use fixture-backed indexer responses. Indexed transfer UI integration, overlap with gateway records and release-testnet qualification remain open in #63. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 09a9acd | src/lib/indexer/cache.test.ts | src/lib/indexer/cache.ts
+
 ## 2026-12-09 - Iteration 43, grouped History navigation (#64)
 
 History now groups its five existing lists under Trades, Transfers and Waiting. Trades opens Trade History, with Order History alongside it. Transfers opens Funds added, with Sends to wallet alongside it. Waiting opens pending orders directly. Existing links still select their original list, and section changes preserve query parameters including the trade recovery notice. Named navigation regions and current links identify the selected section and list.

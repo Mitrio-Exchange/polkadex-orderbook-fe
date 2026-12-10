@@ -259,13 +259,10 @@ export const refreshList = async <K extends HistoryKind>(
   const account = args.account.toLowerCase();
   let got = await deps.pages(args.kind, account, stored.cursor, stored.position);
   // A stored cursor the indexer no longer accepts (a rebuilt or re-ordered database) would block the
-  // list for good: read it once from the start instead. Rows already stored stay until replaced.
+  // list for good: read once from the start. A new traversal owns its rows and cursor together.
   if (got.error?.kind === "graphql" && got.rows.length === 0 && stored.cursor !== null) {
-    const again = await deps.pages(args.kind, account, null, null);
-    if (again.error === null || again.rows.length > 0) {
-      stored = { ...empty(args.kind), rows: stored.rows };
-      got = again;
-    }
+    got = await deps.pages(args.kind, account, null, null);
+    if (got.error === null || got.rows.length > 0) stored = empty(args.kind);
   }
   const last = got.rows.length > 0 ? positionOf(args.kind, got.rows[got.rows.length - 1]) : stored.position;
   const now = deps.now();
