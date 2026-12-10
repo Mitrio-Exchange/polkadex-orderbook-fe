@@ -433,3 +433,41 @@ it("exposes pending reads separately for incoming and outgoing funds", async () 
   await waitFor(() => expect(result.current.isDepositLoading).toBe(false));
   expect(result.current.isWithdrawLoading).toBe(true);
 });
+
+it("refreshes an empty deposit list and follows settlement without a trading key", async () => {
+  vi.useFakeTimers();
+  profile.selectedAddresses.tradeAddress = "";
+  const row = { txType: "DEPOSIT", timestamp: new Date(NaN), amount: 5 };
+  account.deposits.mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ ...row, status: "PENDING" }])
+    .mockResolvedValueOnce([{ ...row, status: "CONFIRMED" }]);
+  const view = renderHook(() => useTransactions(), { wrapper });
+  const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  await advance(5);
+  expect(view.result.current.isDepositLoading).toBe(false);
+  expect(view.result.current.deposits).toEqual([]);
+  await advance(29_990);
+  expect(account.deposits).toHaveBeenCalledTimes(1);
+  await advance(20);
+  expect(view.result.current.deposits.map(row => row.status)).toEqual(["PENDING"]);
+  await advance(30_010);
+  expect(view.result.current.deposits.map(row => row.status)).toEqual(["CONFIRMED"]);
+  expect(account.withdrawals).not.toHaveBeenCalled();
+  view.unmount();
+  await advance(60_000);
+  expect(account.deposits).toHaveBeenCalledTimes(3);
+});
+
+it("reports a failed deposit refresh and recovers on the next read", async () => {
+  vi.useFakeTimers();
+  account.withdrawals.mockResolvedValue([]);
+  account.deposits.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("unavailable"))
+    .mockResolvedValueOnce([{ txType: "DEPOSIT", timestamp: new Date(NaN), amount: 7 }]);
+  const { result } = renderHook(() => useTransactions(), { wrapper });
+  await act(() => vi.advanceTimersByTimeAsync(30_010));
+  expect(result.current.isDepositError).toBe(true);
+  expect(result.current.isWithdrawError).toBe(false);
+  await act(() => vi.advanceTimersByTimeAsync(30_010));
+  expect(result.current.isDepositError).toBe(false);
+  expect(result.current.deposits.map(row => row.amount)).toEqual([7]);
+});
