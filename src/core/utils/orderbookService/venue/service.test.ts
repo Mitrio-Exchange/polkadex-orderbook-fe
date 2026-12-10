@@ -1414,3 +1414,16 @@ describe("the forced exit's state (venue ruling 82, sprint 10)", () => {
     expect(JSON.stringify(status)).not.toMatch(/VENUE_PALLET|did not answer|boom/);
   });
 });
+
+it("orders adjacent large deposit nonces across assets without losing either reference", async () => {
+  const chain = fakeChain();
+  vi.mocked(chain.depositLog).mockResolvedValue([
+    { asset: "local:7", ingressNonce: 9007199254740992n, amount: 1n },
+    { asset: "native", ingressNonce: 9007199254740993n, amount: 1n },
+  ]);
+  const venue = createVenueService({ config: CONFIG, fetch: fakeFetch as typeof fetch, chain, calls: fakeCalls() });
+  const rows = await venue.account(trader).deposits();
+  expect(rows.map(row => [row.asset.id, row.ingressNonce])).toEqual([
+    ["native", "9007199254740993"], ["local:7", "9007199254740992"],
+  ]);
+});

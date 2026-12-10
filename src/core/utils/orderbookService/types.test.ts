@@ -37,3 +37,7 @@ it("supports decimal history prices alongside older numeric-only records", () =>
   expectTypeOf<Pick<Order, "priceText">>().toEqualTypeOf<{ priceText?: string | null }>();
   expectTypeOf<Pick<Trade, "priceText">>().toEqualTypeOf<{ priceText?: string }>();
 });
+
+it("allows older transfer rows to omit the exact deposit log nonce", () => {
+  expectTypeOf<Pick<Transaction, "ingressNonce">>().toEqualTypeOf<{ ingressNonce?: string }>();
+});

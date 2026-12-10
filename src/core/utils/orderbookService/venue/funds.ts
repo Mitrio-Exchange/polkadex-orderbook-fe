@@ -71,4 +71,5 @@ export const toDeposit = (d: LoggedDeposit, asset: Asset, appliedIngress: bigint
   asset,
   isReverted: false,
   stid: Number(d.ingressNonce),
+  ingressNonce: d.ingressNonce.toString(),
 });
