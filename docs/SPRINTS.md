@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 54, transfer history ordering (#63)
+
+Funds added and Sends to wallet sort dated transfers newest first. Transfers with equal dates retain their source order, and transfers with unknown dates stay visible in source order after the dated rows. Sorting the display leaves the cached response in the order supplied by the reader.
+
+**Red run.**
+
+At b91c24f both new hook tests failed on mixed dated and undated transfers. An unknown timestamp interrupted chronological sorting in both lists. The 30 existing funds tests passed.
+
+**Green run.**
+
+All 5,185 tests passed across 273 files, including all 32 funds hook tests. TypeScript and the production build passed.
+
+**Mutation probes.**
+
+Tests caught reversing chronological order, placing unknown dates first, reversing undated rows and sorting the cached response directly. Each probe failed on both transfer lists. All changes were restored.
+
+**Not done.**
+
+The ordering was tested with simulated transfer records. Indexed transfer integration, gateway overlap, explorer links and live qualification remain open under #63. UX review used the repository copy of the testnet notes because the maintained copy was unavailable.
+
+- TDD-red: b91c24f | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useTransactions.ts
+
 ## 2026-12-10 - Iteration 53, undated records in History ranges (#64)
 
 Order History and Trade History explain when recent records lacked a date and could not be included in the selected range. The notice stays visible when the range has no dated matches. When the range has matches, the CSV includes the same disclosure in its coverage column. Dated records outside the range do not trigger the notice.

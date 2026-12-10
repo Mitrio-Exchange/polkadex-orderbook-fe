@@ -471,3 +471,18 @@ it("reports a failed deposit refresh and recovers on the next read", async () =>
   expect(result.current.isDepositError).toBe(false);
   expect(result.current.deposits.map(row => row.amount)).toEqual([7]);
 });
+
+it.each([
+  ["deposits", "deposits", "DEPOSIT"],
+  ["withdrawals", "allWithdrawals", "WITHDRAW"],
+] as const)("orders dated %s newest first and preserves the source order for ties and unknown dates", async (read, list, txType) => {
+  const times = [0, NaN, 200, 200, NaN, 100];
+  const rows = times.map((time, stid) => ({ txType, stid, timestamp: new Date(time) }));
+  account[read].mockResolvedValueOnce(rows);
+  const { result } = renderHook(() => useTransactions(), { wrapper });
+  await waitFor(() => expect(result.current[list]).toHaveLength(rows.length));
+  expect(result.current[list].map(row => row.stid)).toEqual([2, 3, 5, 0, 1, 4]);
+  const key = QUERY_KEYS.transactions("5Main", txType);
+  const cached = client.getQueryData<{ data: typeof rows }>(key);
+  expect(cached?.data.map(row => row.stid)).toEqual([0, 1, 2, 3, 4, 5]);
+});
