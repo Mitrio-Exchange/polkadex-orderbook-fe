@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 45. PR #150 merged. History shows configured indexer lag against its reported target after checking the venue genesis (#64). Live indexer qualification and indexed account history remain open.
+
 2026-12-09, Iteration 44. PR #149 merged. Transfer cache rebuilds replace stale records after a rejected cursor (#63). Live indexed integration and gateway overlap remain open.
 
 2026-12-09, Iteration 43. PR #148 merged. History groups five lists under Trades, Transfers and Waiting (#64). Existing notification and recovery links select their original destination. Indexed history and live qualification remain open.
@@ -32,8 +34,6 @@
 
 2026-12-09, Iteration 29. PR #134 merged. Q4 (#74) checks all release origins together and rehearses loss of either origin. Static risk references work with the venue offline. Actual independent operators, live-wallet journeys and the X9 halted-testnet payout are outstanding.
 
-2026-12-09, Iteration 28. PR #133 merged. The Q3 adult study (#90) has a rehearsed demo script and scoring record. Zero participant sessions have been observed. Product and testers own the sessions. The testnet arm awaits #88.
-
-Iterations 3 through 27 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 28 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.

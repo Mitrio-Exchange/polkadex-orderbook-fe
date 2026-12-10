@@ -7,6 +7,31 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 45, history indexer lag (#64)
+
+Trades and Transfers read public health metadata from the configured history indexer. The page checks its reported genesis against the pinned venue network and shows the exact gap between processed and target height, or says the target was reached. A failed or mismatched source check has its own message. The existing coverage line stays visible. With no configured indexer the page makes no indexer request.
+
+**Red run.**
+
+At 5859ae4 six screen tests failed because History had no source lag or failure message. The no-indexer baseline passed. At 2bd9dc1 the matching-network screen case failed before the simpler wording was implemented.
+
+**Green run.**
+
+All 5,149 tests passed across 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+The History tests caught a negative gap when processed height exceeded target, precision loss beyond the safe integer range, accepting another network and removal of the gateway coverage line. All four mutations were restored.
+
+**Not done.**
+
+The indexer reports its own target height. Live venue indexer qualification and indexed account rows remain open. These tests use fixture metadata. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 5859ae4 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 5859ae4 | src/pages/History.test.tsx | src/lib/indexer/coverage.ts
+- TDD-red: 5859ae4 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 2bd9dc1 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-09 - Iteration 44, rebuild transfer caches after a rejected cursor (#63)
 
 When the indexer rejects a saved cursor, the history cache starts a new read. New rows and their cursor replace the old list together. A successful empty read clears stale rows. A partial read stores the new rows and remains incomplete. If the retry fails before returning rows, the cache preserves the previous rows and cursor, reports the retry error and marks the result incomplete. This uses the shared history cache.

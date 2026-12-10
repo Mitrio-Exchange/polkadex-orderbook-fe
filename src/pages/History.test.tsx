@@ -9,6 +9,8 @@ import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
+import type { IndexerSetting } from "@/config/indexer";
+import healthFixture from "@/lib/indexer/fixtures/health.json";
 import { History } from "./History";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { ORDER_STATUS } from "@/copy/orderStatus";
@@ -597,4 +599,41 @@ it.each([
   await userEvent.click(within(groups).getByRole("link", { name: next }));
   expect(screen.getByRole("link", { name: next === "Trades" ? "Trade History" : "Funds added", current: "page" })).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent(T.checkHistory);
+});
+
+let historySource: IndexerSetting = { state: "none" };
+vi.mock("@/config/indexer", () => ({ get indexerSetting() { return historySource; } }));
+
+vi.mock("@/config/venue", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/config/venue")>();
+  return { ...actual, venueConfig: { ok: true, config: { ...(actual.venueConfig.ok && actual.venueConfig.config), genesisHash: healthFixture.data._metadata.genesisHash } } };
+});
+
+describe("older history source lag", () => {
+  it.each([
+    ["matching network", "ready", healthFixture.data._metadata.genesisHash, "1", "9007199254740994", "The history source is 9007199254740993 behind its target height."],
+    ["ahead of target", "ready", healthFixture.data._metadata.genesisHash, "105", "104", "History source has reached its target height."],
+    ["wrong network", "ready", "0x" + "ab".repeat(32), "1", "20", "Could not check the history source for this network."],
+    ["unknown network", "ready", null, "1", "20", "Could not check the history source for this network."],
+    ["bad response", "ready", null, "bad", "20", "Could not check the history source for this network."],
+    ["invalid setting", "invalid", null, "0", "0", "Could not check the history source for this network."],
+    ["no setting", "none", null, "0", "0", null],
+  ] as const)("handles %s without changing gateway coverage", async (_name, state, genesisHash, lastProcessedHeight, targetHeight, message) => {
+    historySource = state === "ready" ? { state, url: "/history-index" } : state === "invalid" ? { state, problem: "invalid" } : { state };
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ data: { _metadata: { genesisHash, lastProcessedHeight, targetHeight } } })));
+    vi.stubGlobal("fetch", fetcher);
+    const client = new QueryClient();
+    const view = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/wallet/activity?tab=trades"]}><History /></MemoryRouter></QueryClientProvider>);
+    try {
+      if (message) expect(await screen.findByText(message)).toBeVisible();
+      expect(screen.getByText("Recent trades from the exchange. Older trades may be missing.")).toBeVisible();
+      if (state === "ready") expect(fetcher).toHaveBeenCalledWith("/history-index", expect.objectContaining({ body: expect.stringContaining("_metadata"), credentials: "omit" }));
+      else expect(fetcher).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      client.clear();
+      historySource = { state: "none" };
+      vi.unstubAllGlobals();
+    }
+  });
 });

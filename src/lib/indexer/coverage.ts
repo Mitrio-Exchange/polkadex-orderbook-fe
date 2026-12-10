@@ -34,6 +34,11 @@ export type CoverageInput = {
   currentWithin?: number;
 };
 
+export const blocksBehindTarget = (health: IndexerHealth): bigint => {
+  const gap = BigInt(health.targetHeight) - BigInt(health.lastProcessedHeight);
+  return gap > 0n ? gap : 0n;
+};
+
 export const coverageOf = (input: CoverageInput): Coverage => {
   if (input.setting === "none") return { kind: "noIndexer" };
   if (input.setting === "invalid") return { kind: "misconfigured" };
@@ -58,8 +63,7 @@ export const coverageOf = (input: CoverageInput): Coverage => {
 
   if (!health?.ok || list === null || list.refreshedAt === null || list.error !== null) return { kind: "checking", cachedAsOf };
 
-  const behindBig = BigInt(health.value.targetHeight) - BigInt(health.value.lastProcessedHeight);
-  const blocksBehind = behindBig > 0n ? Number(behindBig) : 0;
+  const blocksBehind = Number(blocksBehindTarget(health.value));
   const within = input.currentWithin ?? CURRENT_WITHIN_BLOCKS;
   const lagging = blocksBehind > within;
   if (lagging || !list.complete) {
