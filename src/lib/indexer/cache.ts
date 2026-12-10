@@ -7,7 +7,7 @@
 // behind HistoryStorage so this logic is import-free and tested with the memory store; when
 // IndexedDB is missing or throws (private mode, quota) the lists live in memory for the session and
 // the returned state says so.
-import { readDeposit, readWithdrawal, RowProblem } from "./rows";
+import { readDeposit, readOrder, readTrade, readWithdrawal, RowProblem } from "./rows";
 import type { Collected } from "./client";
 import { COMPARE, isPosition, positionOf, type Position } from "./order";
 import type { HistoryKind, IndexedOrder, IndexerFailure, RowOf } from "./types";
@@ -122,21 +122,23 @@ const empty = <K extends HistoryKind>(kind: K): StoredList<K> => ({
   deployment: null,
 });
 
-const DIG = /^(0|[1-9][0-9]*)$/;
-const digitsAt = (row: Record<string, unknown>, key: string) => typeof row[key] === "string" && DIG.test(row[key] as string);
-const intAt = (row: Record<string, unknown>, key: string) => Number.isSafeInteger(row[key]);
+const rowReaders = { deposits: readDeposit, withdrawals: readWithdrawal, trades: readTrade, orders: readOrder };
 
 function storedRow(kind: HistoryKind, value: unknown, account?: string): boolean {
   if (typeof value !== "object" || value === null) return false;
   const row = value as Record<string, unknown>;
-  if (typeof row.id !== "string") return false;
-  if (kind === "trades") return digitsAt(row, "seq") && intAt(row, "fill") && intAt(row, "tsMs");
-  if (kind === "orders") return digitsAt(row, "id") && digitsAt(row, "snapshotId") && intAt(row, "tsMs");
+  // GraphQL sends trade and order milliseconds as digits. The cache keeps the parsed number.
+  const input = (kind === "trades" || kind === "orders") && typeof row.tsMs === "number"
+    ? { ...row, tsMs: String(row.tsMs) } : row;
   try {
-    const transfer = kind === "deposits" ? readDeposit(row, "cache") : readWithdrawal(row, "cache");
-    // Stored rows are already normalized, including their derived millisecond time.
-    return (account === undefined || transfer.account === account)
-      && Object.entries(transfer).every(([field, expected]) => row[field] === expected);
+    const parsed = rowReaders[kind](input, "cache");
+    if (account !== undefined) {
+      const matches = "maker" in parsed
+        ? parsed.maker === account || parsed.taker === account
+        : parsed.account === account;
+      if (!matches) return false;
+    }
+    return Object.entries(parsed).every(([field, expected]) => row[field] === expected);
   } catch (error) {
     if (error instanceof RowProblem) return false;
     throw error;
