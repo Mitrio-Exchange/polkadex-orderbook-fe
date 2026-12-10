@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 56, validating saved transfer records (#63)
+
+The initial cache read and the refresh path check saved deposits and withdrawals against the account being read and the same row format used for fresh indexer replies. A damaged row invalidates the saved list, including its completion flag and cursor. The next successful refresh reconstructs the list from the beginning and subsequent reads resume at the new cursor.
+
+**Red run.**
+
+At 9039a91 thirteen new cases failed because damaged or misfiled rows were returned as complete history. The other 54 cache cases passed. Both transfer kinds accepted a different account, a mismatched reference, an invalid amount, asset or transaction hash. Withdrawals also accepted an invalid recipient.
+
+**Green run.**
+
+All 5,203 tests passed across 273 files, including 143 targeted cache and row-reader cases. TypeScript and the production build passed.
+
+**Mutation probes.**
+
+Tests caught ignoring the requested account, substituting zero for a saved deposit amount, accepting row validation failures, skipping the comparison with normalized fields and omitting the account check during refresh. All five changes were restored.
+
+**Not done.**
+
+Reconstruction was tested with indexer fixtures and browser storage simulated in memory. Gateway overlap, live indexed reconciliation and explorer links remain open under #63. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 9039a91 | src/lib/indexer/cache.test.ts | src/lib/indexer/cache.ts
+
 ## 2026-12-10 - Iteration 55, dates observed in recent history (#64)
 
 Order History and Trade History show the earliest and latest dated records in the exchange response before applying the requested date range. These UTC timestamps stay visible when the range has no matches and accompany each exported row. Records with unknown dates cannot supply either timestamp. The existing recent-history coverage and undated-record disclosures still apply.

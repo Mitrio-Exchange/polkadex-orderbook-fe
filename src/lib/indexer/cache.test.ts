@@ -418,21 +418,31 @@ describe.each(["deposits", "withdrawals"] as const)("rebuilding %s after a rejec
   });
 });
 
-describe.each(["deposits", "withdrawals"] as const)("stored %s dates", kind => {
-  it.each(["calendar rollover", "inconsistent milliseconds"])("restarts a list with %s", async fault => {
+describe.each(["deposits", "withdrawals"] as const)("stored %s evidence", kind => {
+  const row = kind === "deposits" ? DEPOSITS[0] : readWithdrawal(myWithdrawals.data.venueWithdrawals.nodes[0], "w");
+  const args = { genesis: GENESIS, account: ALICE.toUpperCase(), kind };
+  it.each([
+    ["calendar rollover", { timestamp: "2026-04-31T00:00:00Z", timeMs: Date.parse("2026-05-01T00:00:00Z") }],
+    ["inconsistent milliseconds", { timeMs: row.timeMs + 1 }],
+    ["another account", { account: BOB }],
+    ["inconsistent reference", { id: "999-0" }],
+    ["missing amount", { amount: null }],
+    ["amount beyond u128", { amount: String(1n << 128n) }],
+    ["invalid asset", { asset: "unknown" }],
+    ["invalid transaction hash", { extrinsicHash: "0x1234" }],
+    ...(kind === "withdrawals" ? [["invalid recipient", { recipient: "unknown" }]] as const : []),
+  ] as const)("restarts a list with %s", async (_fault, damage) => {
     const d = deps();
-    const args = { genesis: GENESIS, account: ALICE, kind };
-    const row = kind === "deposits" ? DEPOSITS[0] : readWithdrawal(myWithdrawals.data.venueWithdrawals.nodes[0], "w");
     const key = listKey(GENESIS, ALICE, kind)!;
-    const saved = { ...row, ...(fault === "calendar rollover"
-      ? { timestamp: "2026-04-31T00:00:00Z", timeMs: Date.parse("2026-05-01T00:00:00Z") }
-      : { timeMs: row.timeMs + 1 }) };
+    const saved = { ...row, ...damage };
     await d.storage.put(key, { version: LIST_VERSION, kind, rows: [saved], cursor: "stale",
       position: { kind, blockNumber: row.blockNumber, id: row.id }, complete: true, refreshedAt: clock, deployment: CHAIN_OK.deployment });
     expect(await readList(d, args)).toMatchObject({ rows: [], complete: false, refreshedAt: null });
-    const s = script<typeof kind>(done([row], "fresh"));
+    const s = script<typeof kind>(done([row], "fresh"), done([], null));
     expect(await refreshList({ ...d, pages: s.pages }, args)).toMatchObject({ rows: [row], complete: true });
     expect(s.asked[0]).toMatchObject({ after: null, since: null });
     expect(await readList(d, args)).toMatchObject({ rows: [row], complete: true });
+    await refreshList({ ...d, pages: s.pages }, args);
+    expect(s.asked[1].after).toBe("fresh");
   });
 });
