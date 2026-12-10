@@ -604,9 +604,14 @@ it.each([
 let historySource: IndexerSetting = { state: "none" };
 vi.mock("@/config/indexer", () => ({ get indexerSetting() { return historySource; } }));
 
+vi.mock("@/config/venue", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/config/venue")>();
+  return { ...actual, venueConfig: { ok: true, config: { ...(actual.venueConfig.ok && actual.venueConfig.config), genesisHash: healthFixture.data._metadata.genesisHash } } };
+});
+
 describe("older history source lag", () => {
   it.each([
-    ["matching network", "ready", healthFixture.data._metadata.genesisHash, "1", "9007199254740994", "History source is 9007199254740993 behind its target height."],
+    ["matching network", "ready", healthFixture.data._metadata.genesisHash, "1", "9007199254740994", "The history source is 9007199254740993 behind its target height."],
     ["ahead of target", "ready", healthFixture.data._metadata.genesisHash, "105", "104", "History source has reached its target height."],
     ["wrong network", "ready", "0x" + "ab".repeat(32), "1", "20", "Could not check the history source for this network."],
     ["unknown network", "ready", null, "1", "20", "Could not check the history source for this network."],
