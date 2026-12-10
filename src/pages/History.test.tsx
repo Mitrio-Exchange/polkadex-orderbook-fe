@@ -93,7 +93,9 @@ const open = async (tab: string) => {
       <History />
     </MemoryRouter>
   );
-  await userEvent.click(screen.getByRole("button", { name: tab }));
+  const group = tab === "Open Orders" ? "Waiting" : ["Deposits", "Withdrawals"].includes(tab) ? "Transfers" : "Trades";
+  await userEvent.click(screen.getByRole("link", { name: group }));
+  if (group !== "Waiting") await userEvent.click(screen.getByRole("link", { name: tab }));
   return view;
 };
 const text = () => document.body.textContent ?? "";
@@ -577,4 +579,21 @@ it.each([
   await open(tab);
   expect(screen.getByText("Could not load. Check your connection and try again.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+});
+
+it.each([
+  ["open", "Waiting", null], ["orders", "Trades", "Order History"], ["trades", "Trades", "Trade History"],
+  ["deposits", "Transfers", "Deposits"], ["withdrawals", "Transfers", "Withdrawals"],
+] as const)("opens the right History group and list for the existing %s URL", async (tab, group, list) => {
+  render(<MemoryRouter initialEntries={[`/wallet/activity?tab=${tab}&check=trade`]}><History /></MemoryRouter>);
+  const groups = screen.getByRole("navigation", { name: "History sections" });
+  expect(within(groups).getAllByRole("link").map(link => link.textContent)).toEqual(["Trades", "Transfers", "Waiting"]);
+  const current = within(groups).getByRole("link", { name: group, current: "page" });
+  await userEvent.click(current);
+  if (list) expect(screen.getByRole("link", { name: list, current: "page" })).toBeVisible();
+  else expect(screen.queryByRole("navigation", { name: "History lists" })).toBeNull();
+  const next = group === "Transfers" ? "Trades" : "Transfers";
+  await userEvent.click(within(groups).getByRole("link", { name: next }));
+  expect(screen.getByRole("link", { name: next === "Trades" ? "Trade History" : "Deposits", current: "page" })).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(T.checkHistory);
 });
