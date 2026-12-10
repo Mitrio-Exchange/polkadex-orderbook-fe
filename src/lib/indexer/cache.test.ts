@@ -417,3 +417,22 @@ describe.each(["deposits", "withdrawals"] as const)("rebuilding %s after a rejec
     expect(s.asked.map(call => call.after)).toEqual([null, "old", null, failed ? "old" : replay.endCursor]);
   });
 });
+
+describe.each(["deposits", "withdrawals"] as const)("stored %s dates", kind => {
+  it.each(["calendar rollover", "inconsistent milliseconds"])("restarts a list with %s", async fault => {
+    const d = deps();
+    const args = { genesis: GENESIS, account: ALICE, kind };
+    const row = kind === "deposits" ? DEPOSITS[0] : readWithdrawal(myWithdrawals.data.venueWithdrawals.nodes[0], "w");
+    const key = listKey(GENESIS, ALICE, kind)!;
+    const saved = { ...row, ...(fault === "calendar rollover"
+      ? { timestamp: "2026-04-31T00:00:00Z", timeMs: Date.parse("2026-05-01T00:00:00Z") }
+      : { timeMs: row.timeMs + 1 }) };
+    await d.storage.put(key, { version: LIST_VERSION, kind, rows: [saved], cursor: "stale",
+      position: { kind, blockNumber: row.blockNumber, id: row.id }, complete: true, refreshedAt: clock, deployment: CHAIN_OK.deployment });
+    expect(await readList(d, args)).toMatchObject({ rows: [], complete: false, refreshedAt: null });
+    const s = script<typeof kind>(done([row], "fresh"));
+    expect(await refreshList({ ...d, pages: s.pages }, args)).toMatchObject({ rows: [row], complete: true });
+    expect(s.asked[0]).toMatchObject({ after: null, since: null });
+    expect(await readList(d, args)).toMatchObject({ rows: [row], complete: true });
+  });
+});

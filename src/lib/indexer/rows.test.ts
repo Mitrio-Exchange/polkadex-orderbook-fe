@@ -184,3 +184,17 @@ describe("health", () => {
     refused(() => readHealth({ ...health.data._metadata, [field]: value }, "m"), `m.${field}`);
   });
 });
+
+describe.each([["deposit", readDeposit, DEPOSIT], ["withdrawal", readWithdrawal, WITHDRAWAL]] as const)(
+  "%s calendar dates", (_kind, read, row) => {
+    it.each(["2026-04-31T01:00:00Z", "2026-02-29 23:10:00", "2100-02-29T00:10:00+02:00"])(
+      "rejects an impossible local date before applying its offset: %s", timestamp => {
+        refused(() => read({ ...row, timestamp }, "record"), "record.timestamp");
+      });
+    it.each([
+      ["2000-02-29T00:10:00.123456+02:00", "2000-02-28T22:10:00.123Z"],
+      ["2024-02-29T23:50:00-0130", "2024-03-01T01:20:00Z"],
+    ])("preserves a leap day with a UTC date boundary: %s", (timestamp, utc) => {
+      expect(read({ ...row, timestamp }, "record")).toMatchObject({ timestamp, timeMs: Date.parse(utc) });
+    });
+  });
