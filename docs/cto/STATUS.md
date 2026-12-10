@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-10, Iteration 52. PR #157 merged. Funds added refreshes deposit arrivals and settlement changes every 30 seconds (#63). Indexed reconciliation remains open. History v2 (#64) is queued for December 11.
+
 2026-12-10, Iteration 51. PR #156 merged. Trade History displays the executed amount used by its CSV (#64). Indexed range coverage remains open. Chain transfers (#63) are queued for December 11.
 
 2026-12-10, Iteration 50. PR #155 merged. Funds added orders settlement deposits by exact ingress nonce and includes the log reference on screen and in CSV (#63). Indexed reconciliation remains open. History v2 (#64) is queued for December 11.
@@ -32,8 +34,6 @@
 
 2026-12-09, Iteration 36. PR #141 merged. All History tabs and exports describe source coverage. Deposit and withdrawal rows preserve exact decimal amounts (#64). Requested-range exports and measured source lag remain open.
 
-2026-12-09, Iteration 35. PR #140 merged. History displays available UTC dates and exports them with millisecond precision (#64). Transfer dates, complete date-range exports and indexed coverage remain open.
-
-Iterations 3 through 34 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 35 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
