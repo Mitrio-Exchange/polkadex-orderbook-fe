@@ -711,3 +711,22 @@ it("shows and exports the deposit log reference from its exact digits", async ()
     "Funds added reference 9007199254740993", "Funds added reference 0",
   ]);
 });
+
+it("shows the recorded executed amount for each trade, including sub-lot digits", async () => {
+  const trade = ROWS.trades[0];
+  const market = { ...MARKET, basePrecision: 2, quotePrecision: 4 };
+  lists = { ...ROWS, trades: [
+    { ...trade, market, base_qty: "9007199254740993.000000000001", qty: 9007199254740992 },
+    { ...trade, market, base_qty: "0", qty: 9 },
+    { ...trade, market, base_qty: "broken", qty: 9 },
+    { ...trade, market, base_qty: null, qty: 9 },
+    { ...trade, market, qty: 1.5 },
+    { ...trade, market, qty: Number.NaN },
+  ] };
+  await open("Trade History");
+  const amounts = screen.getAllByText("Unit/VQ").map(pair =>
+    pair.closest("div.grid")?.lastElementChild?.textContent);
+  expect(amounts).toEqual([
+    "9,007,199,254,740,993.000000000001", "0.00", UNKNOWN_FIGURE, UNKNOWN_FIGURE, "1.50", UNKNOWN_FIGURE,
+  ]);
+});
