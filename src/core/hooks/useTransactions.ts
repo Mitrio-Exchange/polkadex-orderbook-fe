@@ -57,24 +57,17 @@ export function useTransactions() {
 
   const getFilteredHistory = useCallback(
     (transactions?: MaybePaginated<Transaction[]>) => {
-      const transactionsBydate =
-        transactions?.data?.sort(
-          (a, b) => b.timestamp.getTime() - a.timestamp.getTime()
-        ) ?? [];
-      const txs = transactionsBydate?.reduce((pv: Transaction[], cv) => {
-        if (
-          mainAddress
-            .toLowerCase()
-            .includes(filterBy.fieldValue.toLowerCase()) &&
-          (filterBy.type === "" ||
-            filterBy.type === cv.txType.toLowerCase() ||
-            filterBy.type === "all")
-        ) {
-          pv.push(cv);
-        }
-        return pv;
-      }, []);
-      return txs;
+      if (!mainAddress?.toLowerCase().includes(filterBy.fieldValue.toLowerCase())) return [];
+      const rows = (transactions?.data ?? []).filter(row =>
+        !filterBy.type || filterBy.type === "all" || filterBy.type === row.txType.toLowerCase()
+      );
+      return rows.sort((a, b) => {
+        const first = a.timestamp.getTime();
+        const second = b.timestamp.getTime();
+        if (Number.isNaN(first)) return Number.isNaN(second) ? 0 : 1;
+        if (Number.isNaN(second)) return -1;
+        return second - first;
+      });
     },
     [filterBy.fieldValue, filterBy.type, mainAddress]
   );
