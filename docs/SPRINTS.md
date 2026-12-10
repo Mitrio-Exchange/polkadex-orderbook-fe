@@ -7,6 +7,29 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 48, withdrawal references in History (#63)
+
+History shows a Send reference for a withdrawal with a valid snapshot ID and leaf index. Its CSV exports the same snapshot-index pair used by the indexer contract. A pending request without a leaf has a blank reference. The funds-added list and CSV keep their existing fields.
+
+**Red run.**
+
+At cc980bf the withdrawal reference test failed because the CSV had no Send reference field. The deposit baseline and 66 other History cases passed.
+
+**Green run.**
+
+All 5,170 tests passed across 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Tests caught swapping the two identifier fields, accepting an unsafe snapshot number, accepting a negative leaf index, adding the field to deposits and hiding the reference on screen. All five changes were restored.
+
+**Not done.**
+
+A send reference identifies a withdrawal leaf. Its payout status is reported separately. Merging live indexed records, linking to a network explorer and qualifying overlapping rows remain open in #63. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: cc980bf | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: cc980bf | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-10 - Iteration 47, decimal prices in recent History exports (#64)
 
 The Price column in both History exports preserves the decimal price text calculated from the gateway price and market terms. A market order has no limit price and exports a blank. Invalid decimal text also exports blank. Older rows carrying only numeric prices retain their available precision and export in plain decimal notation.
