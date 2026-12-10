@@ -7,7 +7,7 @@
 // behind HistoryStorage so this logic is import-free and tested with the memory store; when
 // IndexedDB is missing or throws (private mode, quota) the lists live in memory for the session and
 // the returned state says so.
-import { parseTransferTime } from "./rows";
+import { readDeposit, readWithdrawal, RowProblem } from "./rows";
 import type { Collected } from "./client";
 import { COMPARE, isPosition, positionOf, type Position } from "./order";
 import type { HistoryKind, IndexedOrder, IndexerFailure, RowOf } from "./types";
@@ -122,34 +122,38 @@ const empty = <K extends HistoryKind>(kind: K): StoredList<K> => ({
   deployment: null,
 });
 
-// The keys a stored row is sorted and deduped by, so a damaged row cannot make a comparison throw.
 const DIG = /^(0|[1-9][0-9]*)$/;
 const digitsAt = (row: Record<string, unknown>, key: string) => typeof row[key] === "string" && DIG.test(row[key] as string);
 const intAt = (row: Record<string, unknown>, key: string) => Number.isSafeInteger(row[key]);
-const validTransferTime = (row: Record<string, unknown>): boolean => {
-  const parsed = parseTransferTime(row.timestamp);
-  return parsed !== null && parsed.timeMs === row.timeMs;
-};
 
-const SORT_KEYS: Record<HistoryKind, (row: Record<string, unknown>) => boolean> = {
-  trades: (r) => digitsAt(r, "seq") && intAt(r, "fill") && intAt(r, "tsMs"),
-  orders: (r) => digitsAt(r, "id") && digitsAt(r, "snapshotId") && intAt(r, "tsMs"),
-  deposits: (r) => validTransferTime(r) && digitsAt(r, "blockNumber") && /^(0|[1-9][0-9]*)-(0|[1-9][0-9]*)$/.test(String(r.id)),
-  withdrawals: (r) => validTransferTime(r) && digitsAt(r, "blockNumber") && digitsAt(r, "snapshotId") && intAt(r, "index"),
-};
-const storedRow = (kind: HistoryKind, row: unknown): boolean =>
-  typeof row === "object" && row !== null && typeof (row as { id?: unknown }).id === "string" && SORT_KEYS[kind](row as Record<string, unknown>);
+function storedRow(kind: HistoryKind, value: unknown, account?: string): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const row = value as Record<string, unknown>;
+  if (typeof row.id !== "string") return false;
+  if (kind === "trades") return digitsAt(row, "seq") && intAt(row, "fill") && intAt(row, "tsMs");
+  if (kind === "orders") return digitsAt(row, "id") && digitsAt(row, "snapshotId") && intAt(row, "tsMs");
+  try {
+    const transfer = kind === "deposits" ? readDeposit(row, "cache") : readWithdrawal(row, "cache");
+    // Stored rows are already normalized, including their derived millisecond time.
+    return (account === undefined || transfer.account === account)
+      && Object.entries(transfer).every(([field, expected]) => row[field] === expected);
+  } catch (error) {
+    if (error instanceof RowProblem) return false;
+    throw error;
+  }
+}
 
 // A stored list from an older version or a damaged store is dropped, not repaired: the indexer
 // rebuilds it.
-export const readStored = <K extends HistoryKind>(kind: K, value: unknown): StoredList<K> => {
+export const readStored = <K extends HistoryKind>(kind: K, value: unknown, account?: string): StoredList<K> => {
   if (typeof value !== "object" || value === null) return empty(kind);
   const v = value as Partial<StoredList<K>>;
+  const expectedAccount = account?.toLowerCase();
   const ok =
     v.version === LIST_VERSION &&
     v.kind === kind &&
     Array.isArray(v.rows) &&
-    v.rows.every((row) => storedRow(kind, row)) &&
+    v.rows.every((row) => storedRow(kind, row, expectedAccount)) &&
     (v.cursor === null || (typeof v.cursor === "string" && v.cursor !== "")) &&
     (v.position === null || isPosition(kind, v.position)) &&
     (v.deployment === null || (typeof v.deployment === "string" && v.deployment !== "")) &&
@@ -218,7 +222,7 @@ const badKey = <K extends HistoryKind>(deps: CacheDeps, kind: K): ListState<K> =
 export const readList = async <K extends HistoryKind>(deps: CacheDeps, args: ListArgs<K>): Promise<ListState<K>> => {
   const key = listKey(args.genesis, args.account, args.kind);
   if (key === null) return badKey(deps, args.kind);
-  const stored = readStored(args.kind, await deps.storage.get(key));
+  const stored = readStored(args.kind, await deps.storage.get(key), args.account);
   return stateOf(stored, deps.storage.mode(), deps.now(), null);
 };
 
@@ -250,7 +254,7 @@ export const refreshList = async <K extends HistoryKind>(
 ): Promise<ListState<K>> => {
   const key = listKey(args.genesis, args.account, args.kind);
   if (key === null) return badKey(deps, args.kind);
-  let stored = readStored(args.kind, await deps.storage.get(key));
+  let stored = readStored(args.kind, await deps.storage.get(key), args.account);
   if (deps.pages === null) {
     return stateOf(stored, deps.storage.mode(), deps.now(), { kind: "notConfigured", detail: "INDEXER_URL is empty" });
   }
