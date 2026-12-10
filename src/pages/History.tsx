@@ -424,6 +424,12 @@ function transferAmount(row: { amountText?: string; amount: unknown }): string |
   return balanceText(typeof row.amount === "number" ? numberText(row.amount) : row.amount);
 }
 
+function sendReference({ snapshot_id, index }: { snapshot_id?: number; index?: number }): string | null {
+  if (snapshot_id === undefined || !Number.isSafeInteger(snapshot_id) || snapshot_id < 0 ||
+      index === undefined || !Number.isSafeInteger(index) || index < 0) return null;
+  return `${snapshot_id}-${index}`;
+}
+
 /**
  * Deposits and withdrawals share a shape, so they share a list and one export.
  *
@@ -438,6 +444,7 @@ function transferAmount(row: { amountText?: string; amount: unknown }): string |
  */
 function TxList({ items, label, direction }: { items: any[]; label: string; direction: TransferDirection }) {
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
+  const isSend = direction === "withdrawal";
   const statusText = (t: any) => TRANSFER_STATUS[transferStatusKind(t?.status, direction)];
   return (
     <Table cols="3">
@@ -445,24 +452,30 @@ function TxList({ items, label, direction }: { items: any[]; label: string; dire
         <ExportCsvButton
           rows={items}
           filenameLabel={label}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn]}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, ...(isSend ? [HISTORY.sendReference] : [])]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
             statusText(t),
             historyDate(t.timestamp),
             HISTORY.coverage[direction === "deposit" ? "deposits" : "withdrawals"],
+            ...(isSend ? [sendReference(t)] : []),
           ]}
         />
       </div>
       <HeadRow grid={grid} items={["Asset", "~Amount", "~Status"]} />
-      {items.map((t: any, i: number) => (
-        <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
-          <span>{t.asset?.ticker ?? t.asset ?? t.ticker}<RowDate timestamp={t.timestamp} /></span>
-          <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || UNKNOWN_FIGURE}</span>
-          <span className="text-right text-muted">{statusText(t)}</span>
-        </div>
-      ))}
+      {items.map((t: any, i: number) => {
+        const reference = isSend ? sendReference(t) : null;
+        return (
+          <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
+            <span>{t.asset?.ticker ?? t.asset ?? t.ticker}<RowDate timestamp={t.timestamp} />
+              {reference && <small className="block text-muted">{HISTORY.sendReference} {reference}</small>}
+            </span>
+            <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || UNKNOWN_FIGURE}</span>
+            <span className="text-right text-muted">{statusText(t)}</span>
+          </div>
+        );
+      })}
     </Table>
   );
 }
