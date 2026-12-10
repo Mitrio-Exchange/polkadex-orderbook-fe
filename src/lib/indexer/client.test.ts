@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { MAX_PAGES_DEFAULT, PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX, createIndexerClient, type FetchLike } from "./client";
 import tradesPage1 from "./fixtures/myTrades.page1.json";
 import tradesPage2 from "./fixtures/myTrades.page2.json";
+import myDeposits from "./fixtures/myDeposits.json";
+import myWithdrawals from "./fixtures/myWithdrawals.json";
 import myOrders from "./fixtures/myOrders.json";
 
 const URL = "https://indexer.example/graphql";
@@ -233,6 +235,40 @@ describe("paging", () => {
   it("an empty answer keeps the cursor it was asked from", async () => {
     const got = await createIndexerClient({ url: URL, fetch: one(tradeConn([], false, null)) }).pages("trades", ALICE, "c9", { kind: "trades", seq: "205", fill: 0 });
     expect(got).toEqual({ rows: [], endCursor: "c9", hasMore: false, pages: 1, error: null });
+  });
+});
+
+describe.each(["deposits", "withdrawals"] as const)("resuming %s pages", kind => {
+  const connection = kind === "deposits" ? "venueDeposits" : "venueWithdrawals";
+  const node = (index: number) => kind === "deposits"
+    ? { ...myDeposits.data.venueDeposits.nodes[0], id: `4790-${index}` }
+    : { ...myWithdrawals.data.venueWithdrawals.nodes[0], id: `12-${index}`, index };
+  const page = (nodes: ReturnType<typeof node>[], endCursor: string, hasNextPage: boolean) =>
+    ({ data: { [connection]: { nodes, pageInfo: { hasNextPage, endCursor } } } });
+  const read = (last: ReturnType<typeof page>) => {
+    const replies = [page([node(1)], "first", true), page([node(2)], "second", true), last];
+    const fetch: FetchLike = () => reply(replies.shift());
+    return createIndexerClient({ url: URL, fetch, maxPages: 3 }).pages(kind, ALICE, "saved", null);
+  };
+
+  it.each([
+    ["saved", false], ["first", true], ["first", false], ["second", false],
+  ] as const)("keeps the last accepted page when a cursor repeats (%s, more=%s)", async (cursor, more) => {
+    const got = await read(page([node(3)], cursor, more));
+    expect(got).toMatchObject({ pages: 2, endCursor: "second", hasMore: true, error: { kind: "malformed" } });
+    expect(got.rows.map(row => row.id)).toEqual([node(1).id, node(2).id]);
+  });
+
+  it("keeps the last record's cursor when an empty final page supplies another one", async () => {
+    const got = await read(page([], "empty", false));
+    expect(got).toMatchObject({ pages: 3, endCursor: "second", hasMore: false, error: null });
+    expect(got.rows.map(row => row.id)).toEqual([node(1).id, node(2).id]);
+  });
+
+  it("accepts distinct records in the same block through the final cursor", async () => {
+    const got = await read(page([node(3)], "third", false));
+    expect(got).toMatchObject({ pages: 3, endCursor: "third", hasMore: false, error: null });
+    expect(got.rows.map(row => row.id)).toEqual([node(1).id, node(2).id, node(3).id]);
   });
 });
 

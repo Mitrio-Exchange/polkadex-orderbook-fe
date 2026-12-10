@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 58, transfer history page cursors (#63)
+
+The shared account-history reader checks each nonempty page against every cursor seen in the current read, including its starting cursor. A repeat keeps the earlier accepted pages and reports an incomplete read. An empty final page completes the read while retaining the cursor of the last accepted record. Distinct transfers in the same block can still span multiple pages.
+
+**Red run.**
+
+At 64baee2 ten new fixture-backed cases failed across deposits and withdrawals. The reader accepted repeated cursors and replaced the last record's cursor with one from an empty final page. The other 35 client tests passed, including both new same-block controls.
+
+**Green run.**
+
+All 5,225 tests passed across 273 files, including all 122 targeted client and cache tests. TypeScript and the production build passed.
+
+**Mutation probes.**
+
+Tests caught forgetting the starting cursor, comparing only the preceding cursor, skipping the repeated-cursor check on the final page and advancing the cursor on an empty page. All four changes were restored.
+
+**Not done.**
+
+Tests used simulated indexer responses. Live indexed transfer reconciliation, gateway overlap and explorer links remain open under #63. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 64baee2 | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+
 ## 2026-12-10 - Iteration 57, validating saved orders and trades (#64)
 
 The first cache read and subsequent refreshes validate saved orders and trades using the same row readers as fresh indexer responses. An order must belong to the selected account. A trade can belong to the account as maker or taker. If any row fails validation, the saved list loses its completion flag and cursor. A successful refresh rebuilds from the first page and the next refresh resumes from the new cursor.
