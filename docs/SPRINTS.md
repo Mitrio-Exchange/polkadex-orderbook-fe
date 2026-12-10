@@ -7,6 +7,30 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 47, decimal prices in recent History exports (#64)
+
+The Price column in both History exports preserves the decimal price text calculated from the gateway price and market terms. A market order has no limit price and exports a blank. Invalid decimal text also exports blank. Older rows carrying only numeric prices retain their available precision and export in plain decimal notation.
+
+**Red run.**
+
+At 127a7cb three tests failed and 94 passed across History and venue mapping. The mapper lacked the decimal price field and each CSV used the rounded numeric value.
+
+**Green run.**
+
+All 5,167 tests passed across 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Tests caught rounding the mapped trade price, giving market orders a zero price, using numeric prices in each of the two exports, and falling back to a number for an explicitly absent price. All five mutations were restored.
+
+**Not done.**
+
+The exports still cover recent gateway records. Numeric-only historical prices cannot regain lost precision. Complete indexed coverage and live reconciliation remain open in #64. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 127a7cb | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 127a7cb | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/venue/mapping.ts
+- TDD-red: 127a7cb | src/core/utils/orderbookService/types.test.ts | src/core/utils/orderbookService/types.ts
+
 ## 2026-12-10 - Iteration 46, indexed transfer calendar dates (#63)
 
 Deposit and withdrawal readers check the calendar date as written before applying a timezone offset. This prevents impossible days such as April 31 from becoming May 1. Valid leap days, fractional seconds and offset crossings retain their meaning. When a stored transfer has an impossible timestamp or its stored milliseconds disagree with the timestamp, the list restarts from the beginning on refresh.
