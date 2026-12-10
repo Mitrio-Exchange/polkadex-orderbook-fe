@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 44. PR #149 merged. Transfer cache rebuilds replace stale records after a rejected cursor (#63). Live indexed integration and gateway overlap remain open.
+
 2026-12-09, Iteration 43. PR #148 merged. History groups five lists under Trades, Transfers and Waiting (#64). Existing notification and recovery links select their original destination. Indexed history and live qualification remain open.
 
 2026-12-09, Iteration 42. PR #147 merged. Transfer History shows deposits and withdrawals independently and qualifies empty withdrawal reads (#63). Indexed transfer records and live qualification remain open. #63 is current and the remaining #64 scope is queued for December 11.
@@ -32,8 +34,6 @@
 
 2026-12-09, Iteration 28. PR #133 merged. The Q3 adult study (#90) has a rehearsed demo script and scoring record. Zero participant sessions have been observed. Product and testers own the sessions. The testnet arm awaits #88.
 
-2026-12-09, Iteration 27. Q2 (#89) fixes dialog focus, practice review and phone header targets. Chrome completed four practice tasks by keyboard and measured a local performance baseline. Actual screen readers, representative devices and agreed budgets remain open. Q1 still awaits an operator-confirmed venue deployment.
-
-Iterations 3 through 26 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 27 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
