@@ -113,6 +113,8 @@ export type Transaction = {
   asset: Asset;
   isReverted: boolean;
   stid: number;
+  /** Exact sequence number from the settlement deposit log. */
+  ingressNonce?: string;
   snapshot_id?: number;
   // A venue withdrawal's position in its snapshot's tree, which its claim names (api.md §7).
   index?: number;

@@ -7,6 +7,32 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 50, exact deposit log references (#63)
+
+Funds added shows and exports the settlement pallet's deposit log reference. Adjacent entries above the JavaScript safe-integer range retain distinct references and sort newest first across assets. The field is optional on older transfer records. History leaves it blank when the exact digits are unavailable.
+
+**Red run.**
+
+At 3ed873a the mapper returned undefined for the reference, the service returned the older deposit first and the deposit CSV had no reference column. Three targeted tests failed and 174 passed. A separate type check of the public record test rejected ingressNonce as a key of Transaction.
+
+**Green run.**
+
+All 177 targeted runtime tests and the separate type check of the public transaction record passed.
+
+**Mutation probes.**
+
+Tests caught rounding the nonce during mapping, comparing rounded nonces during sorting, substituting a reference on a legacy row, hiding the reference on screen, and changing its export label. The type check caught making the nonce mandatory for older records. All six probes were restored.
+
+**Not done.**
+
+The reference identifies an entry in the settlement deposit log. Joining it to the indexer's block/event identifier requires additional evidence. Indexed integration, explorer links and live qualification remain open under #63. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 3ed873a | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 3ed873a | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 3ed873a | src/core/utils/orderbookService/types.test.ts | src/core/utils/orderbookService/types.ts
+- TDD-red: 3ed873a | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 3ed873a | src/core/utils/orderbookService/venue/funds.test.ts | src/core/utils/orderbookService/venue/funds.ts
+
 ## 2026-12-10 - Iteration 49, exact prices in History (#64)
 
 Order History and Trade History show the decimal price used in their CSV exports. Each row keeps the market's minimum display precision and shows any additional recorded digits. An explicitly unavailable or invalid decimal displays the unknown figure. Older rows that carry only a numeric price still display it.

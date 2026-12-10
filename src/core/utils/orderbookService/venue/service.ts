@@ -422,11 +422,14 @@ export const createVenueService = (deps: {
     const c = await markets();
     const [logged, health] = await Promise.all([chain.depositLog(main, c.assets.map((a) => a.id)), rest.health()]);
     const applied = BigInt(health.last_ingress_nonce);
-    const rows = logged.flatMap((d) => {
+    const newestFirst = [...logged].sort((a, b) => {
+      if (a.ingressNonce === b.ingressNonce) return 0;
+      return a.ingressNonce > b.ingressNonce ? -1 : 1;
+    });
+    return newestFirst.flatMap((d) => {
       const asset = assetOf(c, d.asset);
       return asset ? [toDeposit(d, asset, applied)] : [];
     });
-    return rows.sort((a, b) => b.stid - a.stid);
   };
 
   // api.md §5: a 202 the core rejected was logged and refused; it never reads as done.

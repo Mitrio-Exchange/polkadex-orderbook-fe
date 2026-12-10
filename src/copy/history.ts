@@ -4,6 +4,7 @@ export const HISTORY = {
   sourceUnknown: "Could not check the history source for this network.",
   sourceAtTarget: "History source has reached its target height.",
   sourceBehind: (gap: bigint) => `The history source is ${gap} behind its target height.`,
+  depositReference: "Deposit log reference",
   sendReference: "Send reference",
   sections: "History sections",
   lists: "History lists",
