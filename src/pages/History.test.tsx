@@ -681,3 +681,20 @@ it("keeps the send reference out of the funds-added list and export", async () =
   expect(header.split(",")).not.toContain("Send reference");
   expect(screen.queryByText(/^Send reference /)).toBeNull();
 });
+
+it.each([["Order History", "orderHistory"], ["Trade History", "trades"]] as const)(
+  "renders the venue's decimal price for each %s row", async (tab, key) => {
+    const row = ROWS[key][0];
+    const prices = [
+      { priceText: "9007199254740993.000001", price: 9007199254740992 },
+      { priceText: null, price: 8 },
+      { priceText: "damaged", price: 8 },
+      { priceText: "0", price: 8 },
+      { price: 1.25 },
+    ];
+    lists = { ...ROWS, [key]: prices.map(price => ({ ...row, ...price })) };
+    await open(tab);
+    const cells = screen.getAllByText("Unit/VQ").map(market =>
+      market.closest("div.grid")?.querySelector(".mono")?.textContent);
+    expect(cells).toEqual(["9,007,199,254,740,993.000001", UNKNOWN_FIGURE, UNKNOWN_FIGURE, "0.000", "1.250"]);
+  });

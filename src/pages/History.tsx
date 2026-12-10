@@ -1,3 +1,4 @@
+import BigNumber from "bignumber.js";
 import { useQuery } from "@tanstack/react-query";
 import { indexerSetting } from "@/config/indexer";
 import { venueConfig } from "@/config/venue";
@@ -227,8 +228,15 @@ function OpenOrders() {
   );
 }
 
-function exportPrice(row: { priceText?: string | null; price: number }) {
+function historyPrice(row: { priceText?: string | null; price: number }) {
   return row.priceText === undefined ? numberText(row.price) : canonicalAmountText(row.priceText);
+}
+
+function displayHistoryPrice(price: string | null, places?: number): string {
+  if (price === null) return UNKNOWN_FIGURE;
+  const decimal = new BigNumber(price);
+  const minimum = places !== undefined && Number.isInteger(places) && places >= 0 && places <= 38 ? places : 0;
+  return decimal.toFormat(Math.max(minimum, decimal.decimalPlaces() ?? 0));
 }
 
 export function OrderHistory() {
@@ -266,7 +274,7 @@ export function OrderHistory() {
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
-            exportPrice(o),
+            historyPrice(o),
             o.quantity,
             o.status,
             o.orderId,
@@ -291,7 +299,7 @@ export function OrderHistory() {
             <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
           </span>
           <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
-          <span className="text-right mono">{stepped(o.price, o.market?.quotePrecision)}</span>
+          <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryPrice(historyPrice(o), o.market?.quotePrecision)}</span>
           <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
           <span className="text-right text-muted">{orderStatusText(o.status)}</span>
         </div>
@@ -331,7 +339,7 @@ export function TradeHistory() {
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
-            exportPrice(t),
+            historyPrice(t),
             t.base_qty === undefined ? numberText(t.qty) : balanceText(t.base_qty),
             t.market?.baseAsset?.ticker,
             balanceText(t.quote_qty),
@@ -358,7 +366,7 @@ export function TradeHistory() {
             <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
           </span>
           <span className={t.side === "Bid" ? "text-up" : "text-down"}>{t.side === "Bid" ? "Buy" : "Sell"}</span>
-          <span className="text-right mono">{stepped(t.price, t.market?.quotePrecision)}</span>
+          <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryPrice(historyPrice(t), t.market?.quotePrecision)}</span>
           <span className="text-right mono">{stepped(t.qty, t.market?.basePrecision)}</span>
         </div>
       ))}
