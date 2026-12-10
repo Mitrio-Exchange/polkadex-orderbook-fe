@@ -164,7 +164,11 @@ function historyDate(timestamp: unknown): string | undefined {
   return timestamp instanceof Date && Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : undefined;
 }
 
-function LastRead({ checkedAt, hasUndated }: { checkedAt: number; hasUndated?: boolean }) {
+function LastRead({ checkedAt, hasUndated, observedDates }: {
+  checkedAt: number;
+  hasUndated?: boolean;
+  observedDates?: { earliest: string; latest: string } | null;
+}) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -174,6 +178,10 @@ function LastRead({ checkedAt, hasUndated }: { checkedAt: number; hasUndated?: b
   const minutes = Math.max(0, Math.floor((now - checkedAt) / 60_000));
   return <p className="px-3 py-2 text-xs text-muted">
     <span>{HISTORY.lastRead}</span>{" · "}<time dateTime={iso}>{HISTORY.utcTime(iso)}</time>{" · "}<span>{HISTORY.readAge(minutes)}</span>
+    {observedDates && <>
+      <span className="block">{HISTORY.earliestRead} <time dateTime={observedDates.earliest}>{HISTORY.utcTime(observedDates.earliest)}</time></span>
+      <span className="block">{HISTORY.latestRead} <time dateTime={observedDates.latest}>{HISTORY.utcTime(observedDates.latest)}</time></span>
+    </>}
     {hasUndated && <span className="block">{HISTORY.undatedOmitted}</span>}
   </p>;
 }
@@ -254,7 +262,7 @@ export function OrderHistory() {
   // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
   const connected = useIsConnected();
-  const { orderHistory, checkedAt, hasUndated, isLoading, isError } = useOrderHistory(DEFAULT_BATCH_LIMIT);
+  const { orderHistory, checkedAt, hasUndated, observedDates, isLoading, isError } = useOrderHistory(DEFAULT_BATCH_LIMIT);
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a
@@ -268,7 +276,7 @@ export function OrderHistory() {
     />
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
-    ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} /> : null;
+    ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} observedDates={observedDates} /> : null;
   if (notReady(state)) return <>{lastRead}{state}</>;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
   return (
@@ -280,7 +288,7 @@ export function OrderHistory() {
         <ExportCsvButton
           rows={orderHistory}
           filenameLabel="order history"
-          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.orderId, HISTORY.recordedFill, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.orderId, HISTORY.recordedFill, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
@@ -296,6 +304,8 @@ export function OrderHistory() {
             historyDate(dateFrom),
             historyDate(dateTo),
             checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),
+            observedDates?.earliest,
+            observedDates?.latest,
             HISTORY.snapshotUnchecked,
           ]}
         />
@@ -321,7 +331,7 @@ export function OrderHistory() {
 export function TradeHistory() {
   const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
-  const { trades, checkedAt, hasUndated, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
+  const { trades, checkedAt, hasUndated, observedDates, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a
@@ -335,7 +345,7 @@ export function TradeHistory() {
     />
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
-    ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} /> : null;
+    ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} observedDates={observedDates} /> : null;
   if (notReady(state)) return <>{lastRead}{state}</>;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr]";
   return (
@@ -345,7 +355,7 @@ export function TradeHistory() {
         <ExportCsvButton
           rows={trades}
           filenameLabel="trade history"
-          headers={["Pair", "Side", "Price", "Amount", HISTORY.baseCoin, HISTORY.quoteTotal, HISTORY.quoteCoin, HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.snapshotEvidence]}
+          headers={["Pair", "Side", "Price", "Amount", HISTORY.baseCoin, HISTORY.quoteTotal, HISTORY.quoteCoin, HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
@@ -363,6 +373,8 @@ export function TradeHistory() {
             historyDate(dateFrom),
             historyDate(dateTo),
             checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),
+            observedDates?.earliest,
+            observedDates?.latest,
             HISTORY.snapshotUnchecked,
           ]}
         />
