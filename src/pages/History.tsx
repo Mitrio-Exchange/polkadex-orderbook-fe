@@ -2,7 +2,7 @@ import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
 import { useSessionProvider } from "@orderbook/core/providers/user/sessionProvider";
 import { useEffect, useState, type ReactElement } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import {
   useOpenOrders,
@@ -14,7 +14,7 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
-import { Button, Card, Tabs } from "@/ui";
+import { Button, Card } from "@/ui";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
@@ -30,28 +30,43 @@ import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
-import { HISTORY_TAB, historyTab } from "@/lib/routes/history";
+import { HISTORY_TAB, historyTab, type HistoryTab } from "@/lib/routes/history";
 import { orderStatusText } from "@/lib/trading/orderStatus";
 import { transferStatusKind, type TransferDirection } from "@/lib/wallet/transferStatus";
 import { TRANSFER_STATUS } from "@/copy/transferStatus";
 
-// Keys from lib/routes/history.ts, which every link into this page also uses.
-const TABS = [
-  { value: HISTORY_TAB.open, label: "Open Orders" },
-  { value: HISTORY_TAB.orders, label: "Order History" },
-  { value: HISTORY_TAB.trades, label: "Trade History" },
-  { value: HISTORY_TAB.deposits, label: "Deposits" },
-  { value: HISTORY_TAB.withdrawals, label: "Withdrawals" },
+// The five existing URL keys remain the source of truth for links and notifications.
+const sections = [
+  { label: HISTORY.trades, lists: [{ tab: HISTORY_TAB.trades, label: HISTORY.tradeList }, { tab: HISTORY_TAB.orders, label: HISTORY.orderList }] },
+  { label: HISTORY.transfers, lists: [{ tab: HISTORY_TAB.deposits, label: HISTORY.deposits }, { tab: HISTORY_TAB.withdrawals, label: HISTORY.withdrawals }] },
+  { label: TERMS.waiting, lists: [{ tab: HISTORY_TAB.open, label: TERMS.waiting }] },
 ];
 
+function HistoryNavigation({ tab, search }: { tab: HistoryTab; search: URLSearchParams }) {
+  const active = sections.find(section => section.lists.some(list => list.tab === tab))!;
+  const link = (target: HistoryTab, label: string, selected: boolean) => {
+    const params = new URLSearchParams(search);
+    params.set("tab", target);
+    return <Link key={label} to={{ search: params.toString() }} replace
+      aria-current={selected ? "page" : undefined}
+      className={`rounded-lg px-3 py-2 text-sm font-semibold ${selected ? "bg-surface-2 text-text" : "text-muted hover:text-text"}`}>
+      {label}
+    </Link>;
+  };
+  return <>
+    <nav aria-label={HISTORY.sections} className="flex flex-wrap gap-1">
+      {sections.map(section => link(section === active ? tab : section.lists[0].tab, section.label, section === active))}
+    </nav>
+    {active.lists.length > 1 && <nav aria-label={HISTORY.lists} className="mt-1 flex flex-wrap gap-1">
+      {active.lists.map(list => link(list.tab, list.label, list.tab === tab))}
+    </nav>}
+  </>;
+}
+
 export function History() {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const tab = historyTab(search.get("tab"));
   const session = useSessionProvider();
-  const setTab = (next: string) => setSearch((current) => {
-    current.set("tab", next);
-    return current;
-  }, { replace: true });
   return (
     <Page>
       {/* Named as the Funds page links it (docs/UX.md 1). The rest of this
@@ -62,7 +77,7 @@ export function History() {
       <ConnectGate label={HISTORY.connect}>
         <Card className="overflow-hidden">
           <div className="px-3 py-2 border-b border-border">
-            <Tabs value={tab} onChange={setTab} items={TABS} />
+            <HistoryNavigation tab={tab} search={search} />
             {(tab === HISTORY_TAB.orders || tab === HISTORY_TAB.trades) &&
               <HistoryRange key={`${session.dateFrom.getTime()}-${session.dateTo.getTime()}`} {...session} />}
             <p className="mt-2 text-xs text-muted">{HISTORY.coverage[tab]}</p>
