@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 51, executed amounts in Trade History (#64)
+
+Trade History reads each executed amount from the same field as its CSV. The display groups thousands, pads to the base coin's market precision and preserves additional recorded digits. A recorded zero displays as zero. Invalid or explicitly unavailable amounts show the unknown figure. Trades that predate the exact amount field use their available numeric quantity.
+
+**Red run.**
+
+At e8c83e6 one new History test failed and 71 passed. The first row displayed 9,007,199,254,740,992.00 for the recorded 9,007,199,254,740,993.000000000001. Three other rows showed 9.00 for zero, malformed and null amounts.
+
+**Green run.**
+
+All 5,178 tests passed across 273 files, including 72 History cases. TypeScript and the production build passed.
+
+**Mutation probes.**
+
+The regression test caught using the numeric quantity for exact amounts, treating an explicit null as a legacy row, using the quote coin's precision and converting the decimal to a JavaScript number. All four changes were restored.
+
+**Not done.**
+
+Complete indexed date ranges and live reconciliation remain open under #64. UX review used the repository copy of the testnet notes because the maintained copy was unavailable.
+
+- TDD-red: e8c83e6 | src/pages/History.test.tsx | src/pages/History.tsx
+
 ## 2026-12-10 - Iteration 50, exact deposit log references (#63)
 
 Funds added shows and exports the settlement pallet's deposit log reference. Adjacent entries above the JavaScript safe-integer range retain distinct references and sort newest first across assets. The field is optional on older transfer records. History leaves it blank when the exact digits are unavailable.
