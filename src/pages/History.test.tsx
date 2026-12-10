@@ -43,6 +43,8 @@ const ROWS = {
 const EMPTY = { openOrders: [], orderHistory: [], trades: [], deposits: [], allWithdrawals: [] };
 let lists: Record<keyof typeof ROWS, unknown[]> = ROWS;
 
+const transferReads = { isDepositLoading: false, isWithdrawLoading: false, isDepositError: false, isWithdrawError: false };
+
 vi.mock("@orderbook/core/hooks", () => ({
   useOpenOrders: () => ({ openOrders: lists.openOrders, isLoading: false, isError: false }),
   useOrderHistory: vi.fn(() => ({ orderHistory: lists.orderHistory, isLoading: false, isError: false })),
@@ -50,9 +52,8 @@ vi.mock("@orderbook/core/hooks", () => ({
   useTransactions: () => ({
     deposits: lists.deposits,
     allWithdrawals: lists.allWithdrawals,
-    loading: false,
-    isDepositError: false,
-    isWithdrawError: false,
+    loading: transferReads.isDepositLoading || transferReads.isWithdrawLoading,
+    ...transferReads,
   }),
 }));
 
@@ -99,6 +100,7 @@ const text = () => document.body.textContent ?? "";
 
 beforeEach(() => {
   lists = ROWS;
+  Object.assign(transferReads, { isDepositLoading: false, isWithdrawLoading: false, isDepositError: false, isWithdrawError: false });
 });
 
 describe("each Activity tab shows its rows once the list is ready", () => {
@@ -168,7 +170,7 @@ describe("each Activity tab says why it is empty", () => {
       "Open Orders": "No orders are waiting.",
       "Order History": "No recent orders to show.",
       "Trade History": "No recent trades to show.",
-      Withdrawals: "No withdrawals",
+      Withdrawals: "No sends in the latest list from the exchange.",
     };
     for (const [tab, empty] of Object.entries(said)) {
       const view = await open(tab);
@@ -560,4 +562,19 @@ it("exports recorded order fills separately from requested amounts, with IDs and
     ["90071992547409931", "9007199254740993.000000000002", "9007199254740993.000000000001", "Unit", "VQ"],
     ["61", "0.003", "0", "Unit", "VQ"], ["", "0.003", "", "", ""], ["63", "0.003", "", "", ""],
   ]);
+});
+
+it.each([
+  ["Deposits", "isWithdrawLoading", "isDepositError"],
+  ["Withdrawals", "isDepositLoading", "isWithdrawError"],
+] as const)("shows the %s result while the other transfer read is pending", async (tab, pending, failed) => {
+  transferReads[pending] = true;
+  const view = await open(tab);
+  expect(screen.getByRole("button", { name: "Export CSV" })).toBeVisible();
+  view.unmount();
+  lists = EMPTY;
+  transferReads[failed] = true;
+  await open(tab);
+  expect(screen.getByText("Could not load. Check your connection and try again.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
 });

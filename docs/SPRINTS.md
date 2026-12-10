@@ -7,6 +7,29 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 42, independent transfer history reads (#63)
+
+Deposits and Withdrawals each use their own loading and error state. A slow withdrawal read leaves a successful deposit list available, and a slow deposit read leaves a successful withdrawal list available. A failed read shows its error even while the other read is pending. A successful empty withdrawal read says that the latest exchange list has no sends.
+
+**Red run.**
+
+At 94f45a4 three History cases failed and 49 passed. Both asymmetric loading cases lacked the export button for available rows. The empty withdrawal case still reported an unqualified absence.
+
+**Green run.**
+
+All 5,118 tests passed in 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Restoring combined loading for deposits and then for withdrawals failed the corresponding tab tests. Hiding a withdrawal error failed its alert text check. Restoring the old empty wording failed the empty list test. All four mutations were restored.
+
+**Not done.**
+
+Indexed transfer history, deduplication of overlapping sources, network record links and live reconciliation remain open in #63. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 94f45a4 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 94f45a4 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-09 - Iteration 41, recorded order quantities in CSV (#64)
 
 The Order History CSV includes the order ID, Amount traded, Base coin and Quote coin. The original Amount column retains the requested size. The new quantity uses the recorded base amount, preserving exact decimal digits and known zeroes. Unknown quantities and unavailable tickers export blank.

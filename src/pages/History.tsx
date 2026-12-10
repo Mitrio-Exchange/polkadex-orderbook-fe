@@ -321,14 +321,14 @@ export function TradeHistory() {
 
 function Deposits() {
   const connected = useIsConnected();
-  const { deposits, loading, isDepositError } = useTransactions();
+  const { deposits, isDepositLoading, isDepositError } = useTransactions();
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a
       // signed-out visitor: the hook reports itself as loading whenever it
       // cannot fetch, and with no account it can never fetch.
       isConnected={connected}
-      isLoading={loading}
+      isLoading={isDepositLoading}
       isError={isDepositError}
       count={deposits?.length ?? 0}
       // The pallet logs an account's deposits only until the next snapshot (venue api.md §11), so
@@ -341,17 +341,17 @@ function Deposits() {
 }
 function Withdrawals() {
   const connected = useIsConnected();
-  const { allWithdrawals, loading, isWithdrawError } = useTransactions();
+  const { allWithdrawals, isWithdrawLoading, isWithdrawError } = useTransactions();
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a
       // signed-out visitor: the hook reports itself as loading whenever it
       // cannot fetch, and with no account it can never fetch.
       isConnected={connected}
-      isLoading={loading}
+      isLoading={isWithdrawLoading}
       isError={isWithdrawError}
       count={allWithdrawals?.length ?? 0}
-      emptyText="No withdrawals"
+      emptyText={HISTORY.noRecentSends}
     />
   );
   if (notReady(state)) return state;

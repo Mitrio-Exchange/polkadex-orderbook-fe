@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 42. PR #147 merged. Transfer History shows deposits and withdrawals independently and qualifies empty withdrawal reads (#63). Indexed transfer records and live qualification remain open. #63 is current and the remaining #64 scope is queued for December 11.
+
 2026-12-09, Iteration 41. PR #146 merged. Order exports include order IDs, requested and traded amounts and coin units (#64). On the Project calendar, #64 is current and #63 is queued for December 11.
 
 2026-12-09, Iteration 40. PR #145 merged. Trade exports preserve both executed amounts and their coin units (#64). Full indexed coverage and live reconciliation remain open.
@@ -32,8 +34,6 @@
 
 2026-12-08, Iteration 26. PR #131 merged. Q1 (#88) adds daily testnet journey qualification, chain identity checks and incomplete-run detection. Dec 9 update from #104: stage the venue pallet on the public testnet under X1. Q1 live evidence awaits CTO #46/#47 and operator confirmation. Loopback runs are provisional. Candidate #82 still depends on qualification. Counsel approval remains open on #81.
 
-2026-12-08, Iteration 25. PR #130 merged. P0 #81 adds mainnet trading risks, privacy disclosures, searchable FAQs and the former ocex destination. The CEO selected the spot sanctions rule. The browser requires a declaration before live access. Counsel owns final wording and review of enforcement across hosts and the venue. FC-14 stays Partial. Security findings on #80 and CEO decisions #99/#103 remain open. No new deadline is recorded for the next 14 days.
-
-Iterations 3 through 24 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 25 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
