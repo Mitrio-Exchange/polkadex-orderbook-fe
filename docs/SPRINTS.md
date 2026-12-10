@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 57, validating saved orders and trades (#64)
+
+The first cache read and subsequent refreshes validate saved orders and trades using the same row readers as fresh indexer responses. An order must belong to the selected account. A trade can belong to the account as maker or taker. If any row fails validation, the saved list loses its completion flag and cursor. A successful refresh rebuilds from the first page and the next refresh resumes from the new cursor.
+
+**Red run.**
+
+At d7a7c75 all ten new cache cases failed. The cache accepted another account's order, an overfilled order, a limit order without a price, an unrelated trade, a mismatched fill ID and a malformed fee. Both lists also accepted negative timestamps and missing revocation flags. The other 67 cache tests passed.
+
+**Green run.**
+
+All 5,213 tests passed across 273 files, including all 153 targeted cache and row-reader tests. TypeScript and the production build passed.
+
+**Mutation probes.**
+
+Tests caught bypassing order ownership, bypassing trade participation, accepting only makers, accepting only takers, swallowing validation failures and passing cached numeric timestamps to the wire reader without conversion. All six changes were restored.
+
+**Not done.**
+
+Reconstruction used indexer fixtures and in-memory storage. Full indexed range coverage and live reconciliation remain open under #64. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: d7a7c75 | src/lib/indexer/cache.test.ts | src/lib/indexer/cache.ts
+
 ## 2026-12-10 - Iteration 56, validating saved transfer records (#63)
 
 The initial cache read and the refresh path check saved deposits and withdrawals against the account being read and the same row format used for fresh indexer replies. A damaged row invalidates the saved list, including its completion flag and cursor. The next successful refresh reconstructs the list from the beginning and subsequent reads resume at the new cursor.
