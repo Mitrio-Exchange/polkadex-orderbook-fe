@@ -256,6 +256,7 @@ export const createIndexerClient = (options: ClientOptions) => {
   ): Promise<Collected<RowOf[K]>> => {
     const rows: RowOf[K][] = [];
     let cursor = after;
+    const seenCursors = new Set([after]);
     let last = since;
     let count = 0;
     while (count < maxPages) {
@@ -269,13 +270,16 @@ export const createIndexerClient = (options: ClientOptions) => {
         }
         last = position;
       }
-      if (got.hasNextPage && got.endCursor === cursor) {
+      if (got.rows.length > 0 && seenCursors.has(got.endCursor)) {
         return { rows, endCursor: cursor, hasMore: true, pages: count, error: { kind: "malformed", detail: `${CONNECTION[kind]}.pageInfo.endCursor did not move` } };
       }
       rows.push(...got.rows);
       count += 1;
       // An empty last page keeps the cursor it was asked from.
-      if (got.endCursor !== null) cursor = got.endCursor;
+      if (got.rows.length > 0) {
+        cursor = got.endCursor;
+        seenCursors.add(cursor);
+      }
       if (!got.hasNextPage) return { rows, endCursor: cursor, hasMore: false, pages: count, error: null };
     }
     return { rows, endCursor: cursor, hasMore: true, pages: count, error: null };

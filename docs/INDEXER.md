@@ -280,7 +280,7 @@ is refused, not worked around.
 | Ids | `VenueTrade.id` must equal `<seq>:<makerOrder>:<takerOrder>`, `VenueDeposit.id` `<blockNumber>-<eventIndex>`, `VenueWithdrawal.id` `<snapshotId>-<index>` |
 | Outcomes | `VenueOrder.outcome` is one of `resting`, `filled`, `cancelled`, `closed`, `rejected` (the proposed aggregate states); a limit order has a `price` |
 | Rows | Every row of "my" lists belongs to the account asked for (maker or taker for trades). Rows arrive in the stated order, after the cursor the app resumes from: trades strictly by `(seq, fill)`, orders by `snapshotId`, transfers by `blockNumber` |
-| Paging | `first` is 100 (at most 500); a refresh reads at most 20 pages and resumes from its cursor next time. `hasNextPage: true` needs an `endCursor`; an empty page may give `null` |
+| Paging | `first` is 100 (at most 500); a refresh reads at most 20 pages and resumes from its cursor next time. `hasNextPage: true` needs an `endCursor`; each nonempty account-history page must supply a cursor distinct from the starting cursor and all previous page cursors in that read. An empty final page keeps the previous cursor |
 | A bad page | Refused whole, with the field that failed. The list's cursor stays before it, so the app never skips past a row it could not read |
 
 **The fixtures are hand-written from this contract, not recorded from a live
