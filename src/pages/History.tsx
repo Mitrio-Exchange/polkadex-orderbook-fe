@@ -1,3 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+import { indexerSetting } from "@/config/indexer";
+import { venueConfig } from "@/config/venue";
+import { createIndexerClient } from "@/lib/indexer/client";
+import { blocksBehindTarget } from "@/lib/indexer/coverage";
 import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
 import { useSessionProvider } from "@orderbook/core/providers/user/sessionProvider";
@@ -63,6 +68,21 @@ function HistoryNavigation({ tab, search }: { tab: HistoryTab; search: URLSearch
   </>;
 }
 
+function HistorySourceLag({ url, genesis }: { url: string; genesis: string }) {
+  const health = useQuery({
+    queryKey: ["history-indexer-health", url, genesis],
+    queryFn: ({ signal }) => createIndexerClient({ url }).health(signal),
+    refetchInterval: 60_000,
+  });
+  const result = health.data;
+  if (health.isPending) return null;
+  if (health.isError || !result?.ok || result.value.genesisHash?.toLowerCase() !== genesis.toLowerCase()) {
+    return <p>{HISTORY.sourceUnknown}</p>;
+  }
+  const lag = blocksBehindTarget(result.value);
+  return <p>{lag === 0n ? HISTORY.sourceAtTarget : HISTORY.sourceBehind(lag)}</p>;
+}
+
 export function History() {
   const [search] = useSearchParams();
   const tab = historyTab(search.get("tab"));
@@ -80,7 +100,14 @@ export function History() {
             <HistoryNavigation tab={tab} search={search} />
             {(tab === HISTORY_TAB.orders || tab === HISTORY_TAB.trades) &&
               <HistoryRange key={`${session.dateFrom.getTime()}-${session.dateTo.getTime()}`} {...session} />}
-            <p className="mt-2 text-xs text-muted">{HISTORY.coverage[tab]}</p>
+            <div className="mt-2 text-xs text-muted">
+              <p>{HISTORY.coverage[tab]}</p>
+              {tab !== HISTORY_TAB.open && indexerSetting.state !== "none" && (
+                indexerSetting.state === "ready" && venueConfig.ok
+                  ? <HistorySourceLag url={indexerSetting.url} genesis={venueConfig.config.genesisHash} />
+                  : <p>{HISTORY.sourceUnknown}</p>
+              )}
+            </div>
           </div>
           <div className="min-h-[300px]">
             {tab === HISTORY_TAB.open && <OpenOrders />}

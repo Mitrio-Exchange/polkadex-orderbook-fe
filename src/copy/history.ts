@@ -1,6 +1,9 @@
 import { TERMS } from "./terms";
 
 export const HISTORY = {
+  sourceUnknown: "Could not check the history source for this network.",
+  sourceAtTarget: "History source has reached its target height.",
+  sourceBehind: (gap: bigint) => `The history source is ${gap} behind its target height.`,
   sections: "History sections",
   lists: "History lists",
   trades: "Trades",
