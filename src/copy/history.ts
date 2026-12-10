@@ -1,6 +1,14 @@
 import { TERMS } from "./terms";
 
 export const HISTORY = {
+  sections: "History sections",
+  lists: "History lists",
+  trades: "Trades",
+  transfers: "Transfers",
+  tradeList: "Trade History",
+  orderList: "Order History",
+  deposits: "Funds added",
+  withdrawals: "Sends to wallet",
   lastRead: "Last read from the exchange",
   lastReadColumn: "Last read (UTC)",
   readAge: (minutes: number) => minutes < 1 ? "Less than a minute ago" : `${minutes} min ago`,

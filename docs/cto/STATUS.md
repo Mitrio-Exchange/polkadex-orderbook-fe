@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-09, Iteration 43. PR #148 merged. History groups five lists under Trades, Transfers and Waiting (#64). Existing notification and recovery links select their original destination. Indexed history and live qualification remain open.
+
 2026-12-09, Iteration 42. PR #147 merged. Transfer History shows deposits and withdrawals independently and qualifies empty withdrawal reads (#63). Indexed transfer records and live qualification remain open. #63 is current and the remaining #64 scope is queued for December 11.
 
 2026-12-09, Iteration 41. PR #146 merged. Order exports include order IDs, requested and traded amounts and coin units (#64). On the Project calendar, #64 is current and #63 is queued for December 11.
@@ -32,8 +34,6 @@
 
 2026-12-09, Iteration 27. Q2 (#89) fixes dialog focus, practice review and phone header targets. Chrome completed four practice tasks by keyboard and measured a local performance baseline. Actual screen readers, representative devices and agreed budgets remain open. Q1 still awaits an operator-confirmed venue deployment.
 
-2026-12-08, Iteration 26. PR #131 merged. Q1 (#88) adds daily testnet journey qualification, chain identity checks and incomplete-run detection. Dec 9 update from #104: stage the venue pallet on the public testnet under X1. Q1 live evidence awaits CTO #46/#47 and operator confirmation. Loopback runs are provisional. Candidate #82 still depends on qualification. Counsel approval remains open on #81.
-
-Iterations 3 through 25 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 26 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
