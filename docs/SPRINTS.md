@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 49, exact prices in History (#64)
+
+Order History and Trade History show the decimal price used in their CSV exports. Each row keeps the market's minimum display precision and shows any additional recorded digits. An explicitly unavailable or invalid decimal displays the unknown figure. Older rows that carry only a numeric price still display it.
+
+**Red run.**
+
+At b856003 both new History tests failed. The screen displayed 9,007,199,254,740,992.000 for a recorded price of 9,007,199,254,740,993.000001. Rows with missing or malformed price text displayed the fallback number. The other 68 History tests passed.
+
+**Green run.**
+
+All 70 History tests passed. The production build passed.
+
+**Mutation probes.**
+
+Both tests caught converting the recorded price to a JavaScript number, rounding to the market precision, and showing zero for an unknown price. All three mutations were restored.
+
+**Not done.**
+
+Full indexed history and live reconciliation remain open under #64. UX review used the repository copy of the testnet notes.
+
+- TDD-red: b856003 | src/pages/History.test.tsx | src/pages/History.tsx
+
 ## 2026-12-10 - Iteration 48, withdrawal references in History (#63)
 
 History shows a Send reference for a withdrawal with a valid snapshot ID and leaf index. Its CSV exports the same snapshot-index pair used by the indexer contract. A pending request without a leaf has a blank reference. The funds-added list and CSV keep their existing fields.
