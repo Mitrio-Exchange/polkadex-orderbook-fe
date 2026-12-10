@@ -7,6 +7,30 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-09 - Iteration 43, grouped History navigation (#64)
+
+History now groups its five existing lists under Trades, Transfers and Waiting. Trades opens Trade History, with Order History alongside it. Transfers opens Funds added, with Sends to wallet alongside it. Waiting opens pending orders directly. Existing links still select their original list, and section changes preserve query parameters including the trade recovery notice. Named navigation regions and current links identify the selected section and list.
+
+**Red run.**
+
+At 2b1a71d all five deep-link cases failed to find the History sections navigation. The copy guard caught the legacy transfer labels. At 0824553 all five group navigation cases failed on the new plain labels before implementation.
+
+**Green run.**
+
+All 5,131 tests passed across 273 files. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+The five-route navigation test caught resetting the active section to its first list, dropping query parameters, removing the current-page indication and displaying a redundant Waiting sublist. Each change was restored.
+
+**Not done.**
+
+Indexed history, source lag and live reconciliation remain open. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 2b1a71d | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 2b1a71d | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 0824553 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-09 - Iteration 42, independent transfer history reads (#63)
 
 Deposits and Withdrawals each use their own loading and error state. A slow withdrawal read leaves a successful deposit list available, and a slow deposit read leaves a successful withdrawal list available. A failed read shows its error even while the other read is pending. A successful empty withdrawal read says that the latest exchange list has no sends.
