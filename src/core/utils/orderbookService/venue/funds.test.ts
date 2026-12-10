@@ -75,3 +75,8 @@ it("preserves the exact decimal for notices on deposits and both withdrawal sour
     expect(tx.amount).toBe(Number(tx.amountText));
   }
 });
+
+it("retains the exact deposit log nonce as decimal text", () => {
+  const deposit = { asset: VQ.id, ingressNonce: 9007199254740993n, amount: 1n };
+  expect(toDeposit(deposit, VQ, 30n).ingressNonce).toBe("9007199254740993");
+});

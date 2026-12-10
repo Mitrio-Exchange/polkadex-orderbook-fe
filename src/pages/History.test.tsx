@@ -698,3 +698,16 @@ it.each([["Order History", "orderHistory"], ["Trade History", "trades"]] as cons
       market.closest("div.grid")?.querySelector(".mono")?.textContent);
     expect(cells).toEqual(["9,007,199,254,740,993.000001", UNKNOWN_FIGURE, UNKNOWN_FIGURE, "0.000", "1.250"]);
   });
+
+it("shows and exports the deposit log reference from its exact digits", async () => {
+  const row = { ...ROWS.deposits[0], stid: 12 };
+  const nonces = ["9007199254740993", "0", undefined, "-1", 15, "01"];
+  lists = { ...ROWS, deposits: nonces.map(ingressNonce => ({ ...row, ingressNonce })) };
+  await open("Deposits");
+  const [header, ...rows] = await downloadHistoryCsv();
+  const column = header.split(",").indexOf("Deposit log reference");
+  expect(rows.map(line => line.split(",")[column])).toEqual(["9007199254740993", "0", "", "", "", ""]);
+  expect(screen.getAllByText(/^Deposit log reference /).map(el => el.textContent)).toEqual([
+    "Deposit log reference 9007199254740993", "Deposit log reference 0",
+  ]);
+});
