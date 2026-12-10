@@ -82,12 +82,16 @@ const market = (v: unknown, where: string): string =>
 // A value that does carry a zone (Z or an offset) is read with it.
 const ZONED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/;
 const UNZONED = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?$/;
-const zonedTime = (v: unknown, where: string): { timestamp: string; timeMs: number } => {
-  if (typeof v !== "string") return bad(where, "is not a time");
+export const parseTransferTime = (v: unknown): { timestamp: string; timeMs: number } | null => {
+  if (typeof v !== "string") return null;
   const text = ZONED.test(v) ? v : UNZONED.test(v) ? `${v.replace(" ", "T")}Z` : null;
-  if (text === null) return bad(where, "is not a time");
+  if (text === null) return null;
+  // Date.parse rolls some impossible days forward. Check the written date before applying its offset.
+  const date = text.slice(0, 10);
+  const midnight = new Date(date + "T00:00:00Z");
+  if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== date) return null;
   const timeMs = Date.parse(text);
-  return Number.isFinite(timeMs) ? { timestamp: text, timeMs } : bad(where, "is not a time");
+  return Number.isFinite(timeMs) ? { timestamp: text, timeMs } : null;
 };
 
 export const readTrade = (v: unknown, where: string): IndexedTrade => {
@@ -155,7 +159,7 @@ export const readDeposit = (v: unknown, where: string): IndexedDeposit => {
   return {
     id,
     blockNumber,
-    ...zonedTime(o.timestamp, at("timestamp")),
+    ...(parseTransferTime(o.timestamp) ?? bad(at("timestamp"), "is not a time")),
     extrinsicHash: optionalHash(o.extrinsicHash, at("extrinsicHash")),
     account: hex32(o.account, at("account")),
     asset: asset(o.asset, at("asset")),
@@ -175,7 +179,7 @@ export const readWithdrawal = (v: unknown, where: string): IndexedWithdrawal => 
     snapshotId,
     index,
     blockNumber: u64(o.blockNumber, at("blockNumber")),
-    ...zonedTime(o.timestamp, at("timestamp")),
+    ...(parseTransferTime(o.timestamp) ?? bad(at("timestamp"), "is not a time")),
     extrinsicHash: optionalHash(o.extrinsicHash, at("extrinsicHash")),
     account: hex32(o.account, at("account")),
     recipient: hex32(o.recipient, at("recipient")),

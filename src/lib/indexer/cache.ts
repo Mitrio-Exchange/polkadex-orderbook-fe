@@ -7,6 +7,7 @@
 // behind HistoryStorage so this logic is import-free and tested with the memory store; when
 // IndexedDB is missing or throws (private mode, quota) the lists live in memory for the session and
 // the returned state says so.
+import { parseTransferTime } from "./rows";
 import type { Collected } from "./client";
 import { COMPARE, isPosition, positionOf, type Position } from "./order";
 import type { HistoryKind, IndexedOrder, IndexerFailure, RowOf } from "./types";
@@ -125,11 +126,16 @@ const empty = <K extends HistoryKind>(kind: K): StoredList<K> => ({
 const DIG = /^(0|[1-9][0-9]*)$/;
 const digitsAt = (row: Record<string, unknown>, key: string) => typeof row[key] === "string" && DIG.test(row[key] as string);
 const intAt = (row: Record<string, unknown>, key: string) => Number.isSafeInteger(row[key]);
+const validTransferTime = (row: Record<string, unknown>): boolean => {
+  const parsed = parseTransferTime(row.timestamp);
+  return parsed !== null && parsed.timeMs === row.timeMs;
+};
+
 const SORT_KEYS: Record<HistoryKind, (row: Record<string, unknown>) => boolean> = {
   trades: (r) => digitsAt(r, "seq") && intAt(r, "fill") && intAt(r, "tsMs"),
   orders: (r) => digitsAt(r, "id") && digitsAt(r, "snapshotId") && intAt(r, "tsMs"),
-  deposits: (r) => digitsAt(r, "blockNumber") && /^(0|[1-9][0-9]*)-(0|[1-9][0-9]*)$/.test(String(r.id)),
-  withdrawals: (r) => digitsAt(r, "blockNumber") && digitsAt(r, "snapshotId") && intAt(r, "index"),
+  deposits: (r) => validTransferTime(r) && digitsAt(r, "blockNumber") && /^(0|[1-9][0-9]*)-(0|[1-9][0-9]*)$/.test(String(r.id)),
+  withdrawals: (r) => validTransferTime(r) && digitsAt(r, "blockNumber") && digitsAt(r, "snapshotId") && intAt(r, "index"),
 };
 const storedRow = (kind: HistoryKind, row: unknown): boolean =>
   typeof row === "object" && row !== null && typeof (row as { id?: unknown }).id === "string" && SORT_KEYS[kind](row as Record<string, unknown>);
