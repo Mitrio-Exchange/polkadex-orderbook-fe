@@ -8,7 +8,7 @@ import { useProfile } from "../providers/user/profile";
 import { useSessionProvider } from "../providers/user/sessionProvider";
 import { venueService } from "../utils/orderbookService/venue/service";
 
-import { retryRead, useTrader, within } from "./venueQueries";
+import { historyRangePage, retryRead, useTrader } from "./venueQueries";
 
 export const useOrderHistory = (
   rowsPerPage: number,
@@ -45,11 +45,7 @@ export const useOrderHistory = (
     ),
     enabled: shouldFetchOrderHistory,
     // venue api.md §9: the account's newest orders arrive whole, so there is one page and no token.
-    queryFn: async () => ({
-      data: within((await venueService().account(trader).orders()).history, dateFrom, dateTo),
-      checkedAt: Date.now(),
-      nextToken: null as string | null,
-    }),
+    queryFn: async () => historyRangePage((await venueService().account(trader).orders()).history, dateFrom, dateTo),
     retry: retryRead,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {
@@ -116,6 +112,7 @@ export const useOrderHistory = (
   ]);
 
   return {
+    hasUndated: orderHistoryList?.pages[0]?.hasUndated,
     checkedAt: orderHistoryList?.pages[0]?.checkedAt,
     orderHistory: filteredOrderHistory,
     isLoading: isOrderHistoryLoading,

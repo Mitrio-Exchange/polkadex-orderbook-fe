@@ -7,7 +7,7 @@ import { QUERY_KEYS } from "../constants";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useSessionProvider } from "../providers/user/sessionProvider";
 
-import { retryRead, useTrader, within } from "./venueQueries";
+import { historyRangePage, retryRead, useTrader } from "./venueQueries";
 
 export function useTradeHistory(
   rowsPerPage: number,
@@ -44,11 +44,7 @@ export function useTradeHistory(
     ),
     enabled: shouldFetchTradeHistory,
     // venue api.md §9: the account's recent fills arrive whole, so there is one page and no token.
-    queryFn: async () => ({
-      data: within(await venueService().account(trader).trades(), dateFrom, dateTo),
-      checkedAt: Date.now(),
-      nextToken: null as string | null,
-    }),
+    queryFn: async () => historyRangePage(await venueService().account(trader).trades(), dateFrom, dateTo),
     retry: retryRead,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {
@@ -90,6 +86,7 @@ export function useTradeHistory(
   }, [filters?.onlyBuy, filters?.onlySell, filters?.showReverted, list]);
 
   return {
+    hasUndated: data?.pages[0]?.hasUndated,
     checkedAt: data?.pages[0]?.checkedAt,
     trades: updatedTradeList,
     isLoading: fetching,

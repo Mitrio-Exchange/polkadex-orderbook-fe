@@ -472,8 +472,11 @@ it("exports each trade's exact proceeds and leaves unavailable amounts blank", a
   ]);
 });
 
-it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
-  "applies both local calendar boundaries in the real %s reader and CSV", async (tab, key) => {
+it.each([
+  ["orders", "orderHistory", false], ["orders", "orderHistory", true],
+  ["trades", "trades", false], ["trades", "trades", true],
+] as const)(
+  "applies both local calendar boundaries in %s (%s, undated rows %s)", async (tab, key, undated) => {
     const instant = Date.parse("2026-12-09T08:13:25.456Z");
     const clock = vi.spyOn(Date, "now").mockReturnValue(instant);
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -483,6 +486,8 @@ it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
     const from = new Date(2026, 2, 8);
     const to = new Date(2026, 2, 8, 23, 59, 59, 999);
     const times = [from.getTime() - 1, from.getTime(), to.getTime(), to.getTime() + 1];
+    if (undated) times.push(NaN);
+    const notice = "Some records had no date and were left out of this range.";
     lists = { ...ROWS, [key]: times.map((ms, i) => ({ ...ROWS[key][0], timestamp: new Date(ms), market: { ...MARKET, name: `Pair ${i}` } })) };
     function Session() {
       const [range, setRange] = useState({ dateFrom: new Date(2026, 0, 1), dateTo: new Date(2026, 11, 31, 23, 59, 59, 999) });
@@ -512,6 +517,10 @@ it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
       expect(screen.getByText("Pair 2")).toBeVisible();
       expect(screen.queryByText("Pair 3")).toBeNull();
       const [header, ...rows] = await downloadHistoryCsv();
+      expect(screen.queryByText(notice) !== null).toBe(undated);
+      expect(screen.queryByText("Pair 4")).toBeNull();
+      const coverageColumn = header.split(",").indexOf("Rows shown");
+      expect(rows.map(row => row.split(",")[coverageColumn].includes(notice))).toEqual([undated, undated]);
       const readColumn = header.split(",").indexOf("Last read (UTC)");
       expect(rows.map(row => row.split(",")[readColumn])).toEqual(Array(2).fill(new Date(instant + 120_000).toISOString()));
       const columns = ["Range start (UTC)", "Range end (UTC)"].map(name => header.split(",").indexOf(name));
@@ -520,6 +529,7 @@ it.each([["orders", "orderHistory"], ["trades", "trades"]] as const)(
       change("Through (local date)", "2026-03-10");
       await userEvent.click(screen.getByRole("button", { name: "Apply dates" }));
       await screen.findByText(tab === "orders" ? "No recent orders to show." : "No recent trades to show.");
+      expect(screen.queryByText(notice) !== null).toBe(undated);
       expect(screen.getByLabelText("From (local date)")).toBeVisible();
       expect(screen.getByText("2026-12-09 08:15:25 UTC")).toBeVisible();
       expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();

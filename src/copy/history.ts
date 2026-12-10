@@ -18,6 +18,7 @@ export const HISTORY = {
   lastReadColumn: "Last read (UTC)",
   readAge: (minutes: number) => minutes < 1 ? "Less than a minute ago" : `${minutes} min ago`,
   utcTime: (iso: string) => iso.replace("T", " ").replace(/\.\d{3}Z$/, " UTC"),
+  undatedOmitted: "Some records had no date and were left out of this range.",
   coverageColumn: "Rows shown",
   coverage: {
     open: "Orders still on the book.",
