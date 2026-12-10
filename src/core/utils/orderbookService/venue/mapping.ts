@@ -88,12 +88,14 @@ export const toUserTrade = (w: WireTrade, t: Terms, market: Market, main: string
   const coin = (buying ? market.baseAsset : market.quoteAsset)?.ticker;
   const grossUnits = BigInt(buying ? w.base_amount : w.quote_amount);
   const feeUnits = BigInt(maker ? w.maker_fee : w.taker_fee);
+  const price = priceText(w.price, t);
   const fee = unitsText(feeUnits, decimals);
   return {
     market,
     // The indexer builds its VenueTrade id the same way, so History can merge the two.
     tradeId: tradeId(w.seq, w.maker_order_id, w.taker_order_id),
-    price: Number(priceText(w.price, t)),
+    price: Number(price),
+    priceText: price,
     qty: Number(lotsText(w.lots, t)),
     isReverted: false,
     fee: Number(fee),
@@ -166,22 +168,26 @@ const statusOf = (h: HistoryOrder): OrderStatus =>
           ? "CLOSED"
           : "CANCELLED";
 
-export const toPastOrder = (h: HistoryOrder, t: Terms, market: Market, tradeAddress: string): Order => ({
-  tradeAddress,
-  orderId: String(h.order_id),
-  // A market order carries no price.
-  price: h.price === null ? UNKNOWN : Number(priceText(h.price, t)),
-  averagePrice: UNKNOWN,
-  type: h.price === null ? "MARKET" : "LIMIT",
-  status: statusOf(h),
-  isReverted: false,
-  fee: UNKNOWN,
-  timestamp: new Date(h.ts_ms),
-  market,
-  side: sideOf(h.side),
-  quantity: unitsText(h.qty, t.baseDecimals),
-  filledQuantity: lotsText(h.filled_lots, t),
-});
+export const toPastOrder = (h: HistoryOrder, t: Terms, market: Market, tradeAddress: string): Order => {
+  const price = h.price === null ? null : priceText(h.price, t);
+  return {
+    tradeAddress,
+    orderId: String(h.order_id),
+    // A market order carries no price.
+    price: price === null ? UNKNOWN : Number(price),
+    priceText: price,
+    averagePrice: UNKNOWN,
+    type: h.price === null ? "MARKET" : "LIMIT",
+    status: statusOf(h),
+    isReverted: false,
+    fee: UNKNOWN,
+    timestamp: new Date(h.ts_ms),
+    market,
+    side: sideOf(h.side),
+    quantity: unitsText(h.qty, t.baseDecimals),
+    filledQuantity: lotsText(h.filled_lots, t),
+  };
+};
 
 // The lots each order traded in an account's recent fills, as maker or as taker.
 export const lotsByOrder = (fills: WireTrade[]): Map<number, bigint> => {
