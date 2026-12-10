@@ -446,3 +446,32 @@ describe.each(["deposits", "withdrawals"] as const)("stored %s evidence", kind =
     expect(s.asked[1].after).toBe("fresh");
   });
 });
+
+describe.each(["orders", "trades"] as const)("saved %s evidence", kind => {
+  const rows = kind === "orders" ? ORDERS : [T1, T2];
+  const args = { genesis: GENESIS, account: ALICE.toUpperCase(), kind };
+  const faults = kind === "orders" ? [
+    ["another owner", { account: BOB }],
+    ["a fill larger than the order", { filledLots: "21" }],
+    ["a missing limit price", { price: null }],
+  ] as const : [
+    ["unrelated participants", { maker: BOB, taker: BOB }],
+    ["a mismatched fill ID", { id: "101:97:100" }],
+    ["a malformed fee", { makerFee: "1.5" }],
+  ] as const;
+  it.each([...faults, ["a negative timestamp", { tsMs: -1 }], ["an unknown revocation state", { revoked: null }]] as const)(
+    "restarts the whole list after finding %s", async (_label, damage) => {
+      const d = deps();
+      const key = listKey(GENESIS, ALICE, kind)!;
+      const s = script<typeof kind>(done(rows, "old"), done(rows, "new"), done([], null));
+      await refreshList({ ...d, pages: s.pages }, args);
+      const saved = await d.storage.get(key) as { rows: typeof rows };
+      await d.storage.put(key, { ...saved, rows: [{ ...saved.rows[0], ...damage }, ...saved.rows.slice(1)] });
+      expect(await readList(d, args)).toMatchObject({ rows: [], complete: false, refreshedAt: null });
+      await refreshList({ ...d, pages: s.pages }, args);
+      expect(s.asked[1]).toMatchObject({ after: null, since: null });
+      expect(await readList(d, args)).toMatchObject({ rows, complete: true });
+      await refreshList({ ...d, pages: s.pages }, args);
+      expect(s.asked[2].after).toBe("new");
+    });
+});
