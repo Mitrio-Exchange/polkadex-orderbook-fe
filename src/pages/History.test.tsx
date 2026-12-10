@@ -95,7 +95,8 @@ const open = async (tab: string) => {
   );
   const group = tab === "Open Orders" ? "Waiting" : ["Deposits", "Withdrawals"].includes(tab) ? "Transfers" : "Trades";
   await userEvent.click(screen.getByRole("link", { name: group }));
-  if (group !== "Waiting") await userEvent.click(screen.getByRole("link", { name: tab }));
+  const list = tab === "Deposits" ? "Funds added" : tab === "Withdrawals" ? "Sends to wallet" : tab;
+  if (group !== "Waiting") await userEvent.click(screen.getByRole("link", { name: list }));
   return view;
 };
 const text = () => document.body.textContent ?? "";
@@ -583,7 +584,7 @@ it.each([
 
 it.each([
   ["open", "Waiting", null], ["orders", "Trades", "Order History"], ["trades", "Trades", "Trade History"],
-  ["deposits", "Transfers", "Deposits"], ["withdrawals", "Transfers", "Withdrawals"],
+  ["deposits", "Transfers", "Funds added"], ["withdrawals", "Transfers", "Sends to wallet"],
 ] as const)("opens the right History group and list for the existing %s URL", async (tab, group, list) => {
   render(<MemoryRouter initialEntries={[`/wallet/activity?tab=${tab}&check=trade`]}><History /></MemoryRouter>);
   const groups = screen.getByRole("navigation", { name: "History sections" });
@@ -594,6 +595,6 @@ it.each([
   else expect(screen.queryByRole("navigation", { name: "History lists" })).toBeNull();
   const next = group === "Transfers" ? "Trades" : "Transfers";
   await userEvent.click(within(groups).getByRole("link", { name: next }));
-  expect(screen.getByRole("link", { name: next === "Trades" ? "Trade History" : "Deposits", current: "page" })).toBeVisible();
+  expect(screen.getByRole("link", { name: next === "Trades" ? "Trade History" : "Funds added", current: "page" })).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent(T.checkHistory);
 });
