@@ -654,3 +654,30 @@ it.each([["Order History", "orderHistory"], ["Trade History", "trades"]] as cons
     const column = header.split(",").indexOf("Price");
     expect(rows.map(line => line.split(",")[column])).toEqual([exact, "", "", "0.00000001", ""]);
   });
+
+it("labels and exports the indexed send reference only for identifiable withdrawal leaves", async () => {
+  const row = { ...ROWS.allWithdrawals[0], status: "CLAIMED" };
+  lists = { ...ROWS, allWithdrawals: [
+    { ...row, snapshot_id: 38, index: 0 },
+    { ...row, snapshot_id: 39, index: 0 },
+    { ...row, snapshot_id: 38, index: 1 },
+    { ...row, snapshot_id: undefined, index: undefined, status: "PENDING", stid: 55 },
+    { ...row, snapshot_id: Number.MAX_SAFE_INTEGER + 1, index: 7 },
+    { ...row, snapshot_id: 38, index: -1 },
+  ] };
+  await open("Withdrawals");
+  const [header, ...rows] = await downloadHistoryCsv();
+  const column = header.split(",").indexOf("Send reference");
+  expect(rows.map(line => line.split(",")[column])).toEqual(["38-0", "39-0", "38-1", "", "", ""]);
+  expect(screen.getAllByText(/^Send reference /).map(el => el.textContent)).toEqual([
+    "Send reference 38-0", "Send reference 39-0", "Send reference 38-1",
+  ]);
+});
+
+it("keeps the send reference out of the funds-added list and export", async () => {
+  lists = { ...ROWS, deposits: [{ ...ROWS.deposits[0], snapshot_id: 38, index: 0 }] };
+  await open("Deposits");
+  const [header] = await downloadHistoryCsv();
+  expect(header.split(",")).not.toContain("Send reference");
+  expect(screen.queryByText(/^Send reference /)).toBeNull();
+});
