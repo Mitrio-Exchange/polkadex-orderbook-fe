@@ -7,6 +7,28 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 52, deposit history refresh (#63)
+
+Active transfer views check the funding account's settlement deposit log and the venue's applied position every 30 seconds, matching the withdrawal refresh interval. This picks up deposits made elsewhere and changes from pending to confirmed. A failed deposit refresh surfaces its own error and the next scheduled read can recover.
+
+**Red run.**
+
+At 679672a both new tests failed and the existing 28 passed. After 30 seconds the initially empty list still lacked the pending deposit. The separate failure case still reported a successful deposit read because a second read never happened.
+
+**Green run.**
+
+All 5,180 tests passed across 273 files, including all 30 funds hook tests. TypeScript and the production build passed.
+
+**Mutation probes.**
+
+The tests caught removing the deposit timer, polling every five seconds, requiring a trading address for refreshes and stopping the timer after a failed read. All four changes were restored.
+
+**Not done.**
+
+The checks used simulated settlement reads and time. Indexed transfer reconciliation, explorer links and live qualification remain open under #63. The maintained UX file was unavailable, so the review used the repository copy.
+
+- TDD-red: 679672a | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useTransactions.ts
+
 ## 2026-12-10 - Iteration 51, executed amounts in Trade History (#64)
 
 Trade History reads each executed amount from the same field as its CSV. The display groups thousands, pads to the base coin's market precision and preserves additional recorded digits. A recorded zero displays as zero. Invalid or explicitly unavailable amounts show the unknown figure. Trades that predate the exact amount field use their available numeric quantity.

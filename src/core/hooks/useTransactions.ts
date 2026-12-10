@@ -10,6 +10,7 @@ import { retryRead, useTrader } from "./venueQueries";
 
 const DEPOSIT = "DEPOSIT";
 const WITHDRAW = "WITHDRAW";
+const TRANSFER_REFRESH_MS = 30_000;
 
 const page = (data: Transaction[]): MaybePaginated<Transaction[]> => ({ data, nextToken: null });
 
@@ -34,6 +35,7 @@ export function useTransactions() {
     queryKey: QUERY_KEYS.transactions(mainAddress, DEPOSIT),
     queryFn: async () => page(await venueService().account(trader).deposits()),
     enabled: Boolean(mainAddress?.length > 0),
+    refetchInterval: TRANSFER_REFRESH_MS,
     retry: retryRead,
   });
 
@@ -50,7 +52,7 @@ export function useTransactions() {
     enabled: readsWithdrawals,
     retry: retryRead,
     // A lane opens with the chain's blocks, not with a log entry, so look again.
-    refetchInterval: 30 * 1000,
+    refetchInterval: TRANSFER_REFRESH_MS,
   });
 
   const getFilteredHistory = useCallback(
