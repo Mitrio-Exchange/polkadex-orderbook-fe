@@ -637,3 +637,20 @@ describe("older history source lag", () => {
     }
   });
 });
+
+it.each([["Order History", "orderHistory"], ["Trade History", "trades"]] as const)(
+  "preserves decimal prices and leaves unavailable prices blank in the %s CSV", async (tab, key) => {
+    const row = ROWS[key][0];
+    const exact = "9007199254740993123.456";
+    lists = { ...ROWS, [key]: [
+      { ...row, priceText: exact, price: Number(exact) },
+      { ...row, priceText: null, price: 9 },
+      { ...row, priceText: "broken", price: 9 },
+      { ...row, price: 0.00000001 },
+      { ...row, price: NaN },
+    ] };
+    await open(tab);
+    const [header, ...rows] = await downloadHistoryCsv();
+    const column = header.split(",").indexOf("Price");
+    expect(rows.map(line => line.split(",")[column])).toEqual([exact, "", "", "0.00000001", ""]);
+  });

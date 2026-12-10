@@ -40,6 +40,7 @@ export interface Order {
   tradeAddress: string;
   orderId: string;
   price: number;
+  priceText?: string | null;
   averagePrice: number;
   type: OrderType;
   status: OrderStatus;
@@ -59,6 +60,7 @@ export interface Trade {
   market: MarketBase;
   tradeId: string;
   price: number;
+  priceText?: string;
   qty: number;
   isReverted: boolean;
   fee: number;

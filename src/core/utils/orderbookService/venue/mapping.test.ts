@@ -306,3 +306,10 @@ it("keeps both executed amounts from the gateway in their own coin units", () =>
     base_qty: "9007199254740993.000000000001", quote_qty: "9007199254740993.000002",
   });
 });
+
+it("keeps the decimal price of a fill and of a past limit order", () => {
+  const price = "9007199254740993123456";
+  expect(toUserTrade(fill({ price }), terms, market, ME).priceText).toBe("9007199254740993123.456");
+  expect(toPastOrder(past({ price }), terms, market, TRADER).priceText).toBe("9007199254740993123.456");
+  expect(toPastOrder(past({ price: null }), terms, market, TRADER).priceText).toBeNull();
+});

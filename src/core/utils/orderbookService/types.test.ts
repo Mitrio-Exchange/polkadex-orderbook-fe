@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, it } from "vitest";
 import { NOTIFICATIONS } from "../../constants/notifications";
 import { toBalance } from "./venue/mapping";
-import type { Balance, Trade, Transaction } from "./types";
+import type { Balance, Order, Trade, Transaction } from "./types";
 
 it("uses the venue's exact transfer amount before its legacy numeric display field", () => {
   const amountText = "9007199254740993.000001";
@@ -31,4 +31,9 @@ it("allows legacy trade rows and represents exact proceeds as decimal strings", 
 it("allows older trades to omit the executed base amount", () => {
   expectTypeOf<Trade["base_qty"]>().toEqualTypeOf<string | undefined>();
   expectTypeOf<Pick<Trade, "base_qty">>().toEqualTypeOf<{ base_qty?: string }>();
+});
+
+it("supports decimal history prices alongside older numeric-only records", () => {
+  expectTypeOf<Pick<Order, "priceText">>().toEqualTypeOf<{ priceText?: string | null }>();
+  expectTypeOf<Pick<Trade, "priceText">>().toEqualTypeOf<{ priceText?: string }>();
 });

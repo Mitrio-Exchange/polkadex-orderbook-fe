@@ -20,6 +20,7 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
 import { Button, Card } from "@/ui";
+import { canonicalAmountText } from "@/lib/amount/amountFormat";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
@@ -226,6 +227,10 @@ function OpenOrders() {
   );
 }
 
+function exportPrice(row: { priceText?: string | null; price: number }) {
+  return row.priceText === undefined ? numberText(row.price) : canonicalAmountText(row.priceText);
+}
+
 export function OrderHistory() {
   const { dateFrom, dateTo } = useSessionProvider();
   // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
@@ -261,7 +266,7 @@ export function OrderHistory() {
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             o.side === "Bid" ? "Buy" : "Sell",
-            Number.isFinite(o.price) ? o.price : "",
+            exportPrice(o),
             o.quantity,
             o.status,
             o.orderId,
@@ -326,7 +331,7 @@ export function TradeHistory() {
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             t.side === "Bid" ? "Buy" : "Sell",
-            t.price,
+            exportPrice(t),
             t.base_qty === undefined ? numberText(t.qty) : balanceText(t.base_qty),
             t.market?.baseAsset?.ticker,
             balanceText(t.quote_qty),
