@@ -7,6 +7,32 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 72, add funds over a Simple trade (#58)
+
+From a Simple buy or sell, Add funds now opens over the trade. It selects the coin being spent and fills in the exact shortfall. The existing wallet form calculates the network fee, amount that stays in the wallet and Max. It asks for one wallet confirmation and shows signing, network and exchange progress in the sheet. Back retains the original trade amount. The shared form still serves direct wallet links and hash routes.
+
+A saved transfer from an earlier attempt appears as an expandable status and blocks another deposit. The sheet locks during signing and sending. Disconnecting or changing the wallet, venue, market or draft invalidates its scope.
+
+**Red run.**
+
+At 0b01efa, both funding-sheet acceptance tests failed because Simple navigated away and no Add funds dialog appeared. At 8c2a3ea the flow suite reported nine failures and 30 passes, covering the shortfall, coin, remainder, signing, scoped callbacks, saved transfer and hash route. Self-review found that a disconnected extension can retain its old addresses. The new test at be2fcd3 still found an open dialog after disconnection.
+
+**Green run.**
+
+All 5,425 tests in 274 files passed, including 68 focused funding and Simple tests. Node 22 used the tracked example settings. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+Eleven deliberate changes were caught and restored. Opening the old route, filling the full budget, unlocking the coin, exposing a send-to-wallet switch, or removing the fee or remaining balance failed the normal funding test. Ignoring the saved wallet scope or dropping connection state failed the identity tests. Allowing Escape while signing failed the progress test. Clearing the original amount on Back failed the return test. Removing the collapsed prior-transfer status failed the recovery test.
+
+**Not done.**
+
+The automatic handoff to a fresh buy/sell review after a successful trading-balance read is next. An exchange progress watermark and a finalized transfer have different meanings. Correlated live trading-credit evidence and release qualification remain open. Tests exercise mocked wallets and venue responses. This change does not persist the open sheet across reload. The recovery journal remains available when funding is reopened. Review used the repository UX notes because the maintained external copy was unavailable. The build retained its large-chunk warning.
+
+- TDD-red: 0b01efa | src/pages/AddFunds.flow.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 8c2a3ea | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 8c2a3ea | src/pages/AddFunds.flow.test.tsx | src/pages/Transfer.tsx
+
 ## 2026-12-11 - Iteration 71, deposit date-range exports (#64)
 
 After applying dates in Funds added, one action reads the remaining source pages for export. The user can stop, resume after a failed page, or continue after the 20-page limit. Changing dates cancels an active read. Screen and CSV show when all deposit pages from the source have been read and possible duplicates resolved. Sends to wallet shares the same controls.

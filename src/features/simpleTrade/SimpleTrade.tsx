@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness, type OrderReadinessView } from "@orderbook/core/hooks/useOrderReadiness";
@@ -27,7 +27,7 @@ import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
 import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
 import { depositLink } from "@/lib/routes/wallet";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
-import { fundingContext, fundingShortfall, fundingState } from "@/lib/wallet/fundingDraft";
+import { fundingContext, fundingShortfall, fundingState, type FundingDraft } from "@/lib/wallet/fundingDraft";
 import { venueConfig } from "@/config/venue";
 import type { SimpleDraft } from "@/lib/trade/draft";
 
@@ -40,12 +40,14 @@ import { RECENT_PRICES } from "@/copy/recentPrices";
 import { WaitingTrades } from "./WaitingTrades";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
 
+const FundingForm = lazy(async () => ({ default: (await import("@/components/wallet/TransferForm")).TransferForm }));
 const CHIPS = [25, 50, 75, 100] as const;
 
 type Side = "buy" | "sell";
 type Failure = TradeFailure;
 type Stage =
   | { at: "form" }
+  | { at: "funding"; draft: FundingDraft; scope: string }
   | { at: "review"; quote: Extract<Quote, { kind: "ok" }> }
   | { at: "sending" }
   | { at: "result"; result: SimpleOrderResult | { error: Failure } };
@@ -74,7 +76,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const navigate = useNavigate();
   const { onToogleConnectExtension } = useSettingsProvider();
   const connected = useIsConnected();
-  const { selectedAddresses: { mainAddress } } = useProfile();
+  const { selectedAddresses: { mainAddress, tradeAddress } } = useProfile();
   const gate = useSigningGate();
   const funds = useFunds();
   const { balances } = funds;
@@ -115,9 +117,18 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const available = connected ? freeText(balances as never, payAsset?.id) : null;
   const amount = normaliseTypedAmount(typed);
   const shortfall = fundingShortfall(amount, available);
-  const addFunds = () => navigate(depositLink(payAsset?.id), { state: fundingState(
-    fundingContext(mainAddress, venueConfig.ok ? venueConfig.config : null), payAsset?.id ?? "", shortfall
-  ) });
+  const config = venueConfig.ok ? venueConfig.config : null;
+  const fundingScope = JSON.stringify([connected, mainAddress, tradeAddress, config, market?.id, payAsset?.id, side, typed]);
+  const funding = stage.at === "funding" && stage.scope === fundingScope ? stage.draft : null;
+  const [fundingBusy, setFundingBusy] = useState(false);
+  useEffect(() => {
+    if (stage.at === "funding" && !funding) setStage({ at: "form" });
+  }, [stage, funding]);
+  const addFunds = () => {
+    const state = fundingState(fundingContext(mainAddress, config), payAsset?.id ?? "", shortfall);
+    if (market && state) setStage({ at: "funding", scope: fundingScope, draft: state.addFunds });
+    else navigate(depositLink(payAsset?.id), { state });
+  };
 
   const quote: Quote = useMemo(() => {
     if (!market) return { kind: "loading" };
@@ -214,7 +225,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           <RecentPrices marketId={market.id} base={coins.base} quote={coins.quote} />
         </ErrorBoundary>}
 
-        <fieldset disabled={stopBusy} className="contents">
+        <fieldset disabled={stopBusy || stage.at === "funding"} className="contents">
         <div role="tablist" className="grid grid-cols-2 bg-surface-2 border border-border rounded-xl p-1">
           {(["buy", "sell"] as const).map((s) => (
             <button
@@ -337,8 +348,19 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
         </ErrorBoundary>}
       </Card>
 
+      {funding && <Sheet open label={T.addFunds} onClose={fundingBusy ? undefined : () => setStage({ at: "form" })}>
+        <div className="flex flex-col gap-3 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
+          <h2 className="text-xl font-bold">{T.addFunds}</h2>
+          <ErrorBoundary label={T.addFunds}>
+            <Suspense fallback={<Spinner className="w-5 h-5" />}>
+              <FundingForm draft={funding} mainAddress={mainAddress} onFundingBusy={setFundingBusy} />
+            </Suspense>
+          </ErrorBoundary>
+          <Button variant="secondary" disabled={fundingBusy} onClick={() => setStage({ at: "form" })}>{T.back}</Button>
+        </div>
+      </Sheet>}
       <Sheet
-        open={stage.at !== "form"}
+        open={stage.at !== "form" && stage.at !== "funding"}
         onClose={stage.at === "sending" || gate.unlockFor !== null ? undefined : () => finish(stage.at === "review")}
         label={
           stage.at === "review"
