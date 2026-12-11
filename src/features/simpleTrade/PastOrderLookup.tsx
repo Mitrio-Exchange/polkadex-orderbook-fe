@@ -52,10 +52,12 @@ function OrderResult({ order, source, scope, withdrawn }: {
 function Lookup({ url, genesis, account, market }: Props) {
   const field = useId();
   const [id, setId] = useState("");
-  const [result, setResult] = useState<Found | "loading" | "failed">();
+  const [result, setResult] = useState<Found | "loading" | "failed" | "changed">();
   const found = typeof result === "object" ? result : undefined;
   const { network } = useSnapshotWithdrawals(url, genesis, found?.source);
   const client = useQueryClient();
+  // Keep each observed order's position while this wallet and market are open.
+  const positions = useRef(new Map<string, { height: bigint; snapshot?: bigint }>());
   const active = useRef<AbortController>();
   useLayoutEffect(() => () => active.current?.abort(), []);
 
@@ -73,6 +75,16 @@ function Lookup({ url, genesis, account, market }: Props) {
         client.setQueryData<Set<string>>(withdrawnSnapshotKey(url, source.genesisHash, source.deployment),
           previous => new Set([...(previous ?? []), order.snapshotId]));
       }
+      const key = JSON.stringify([source.deployment, id]);
+      const previous = positions.current.get(key);
+      const height = BigInt(source.lastProcessedHeight);
+      const snapshot = order ? BigInt(order.snapshotId) : undefined;
+      if (previous && (height < previous.height ||
+          (previous.snapshot !== undefined && (snapshot === undefined || snapshot < previous.snapshot)))) {
+        setResult("changed");
+        return;
+      }
+      positions.current.set(key, { height, snapshot });
       setResult(reply.value);
     } finally {
       if (active.current === job) active.current = undefined;
@@ -82,7 +94,7 @@ function Lookup({ url, genesis, account, market }: Props) {
   return <div className="min-w-0 space-y-2 border-t border-border py-3">
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void lookup(); }}>
       <label htmlFor={field} className="min-w-0">{H.orderId}
-        <input id={field} inputMode="numeric" value={id} className="block w-full rounded border border-border bg-background px-2 py-1"
+        <input id={field} inputMode="numeric" value={id} className="block w-full rounded border border-border bg-surface px-2 py-1"
           onChange={event => {
             active.current?.abort(); active.current = undefined;
             setResult(undefined); setId(event.target.value);
@@ -91,12 +103,12 @@ function Lookup({ url, genesis, account, market }: Props) {
       <Button type="submit" variant="secondary" size="sm" disabled={!historyHeight(id) || result === "loading"}>{W.checkPast}</Button>
     </form>
     {result === "loading" && <p role="status">{W.pastReading}</p>}
+    {result === "changed" && <p role="status">{W.pastChanged}</p>}
     {result === "failed" && <p role="status">{W.pastFailed}</p>}
     <TradeSnapshotReads network={venueConfig.ok ? network : undefined}>{scope => found && <>
       {!found.order && <><p role="status">{W.pastMissing}</p><IndexCoverage source={found.source} /></>}
       {found.order && <OrderResult order={found.order} source={found.source} scope={scope}
         withdrawn={found.order.revoked || network.withdrawn.has(found.order.snapshotId)} />}
-
     </>}</TradeSnapshotReads>
   </div>;
 }
