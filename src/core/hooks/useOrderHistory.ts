@@ -31,6 +31,7 @@ export const useOrderHistory = (
   const {
     data: orderHistoryList,
     fetchNextPage: fetchNextOrderHistoryPage,
+    isPaused,
     isLoading: isOrderHistoryLoading,
     hasNextPage: hasNextOrderHistoryPage,
     error: orderHistoryError,
@@ -116,6 +117,7 @@ export const useOrderHistory = (
     hasUndated: orderHistoryList?.pages[0]?.hasUndated,
     checkedAt: orderHistoryList?.pages[0]?.checkedAt,
     orderHistory: filteredOrderHistory,
+    waitingForConnection: isPaused && !orderHistoryList,
     isLoading: isOrderHistoryLoading,
     hasNextPage: hasNextOrderHistoryPage,
     onFetchNextPage: fetchNextOrderHistoryPage,

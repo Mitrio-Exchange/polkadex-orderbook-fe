@@ -329,7 +329,7 @@ function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {
   // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
   const connected = useIsConnected();
-  const { orderHistory, checkedAt, hasUndated, observedDates, isLoading, isError } = useOrderHistory(DEFAULT_BATCH_LIMIT);
+  const { orderHistory, checkedAt, hasUndated, observedDates, isLoading, isError, waitingForConnection } = useOrderHistory(DEFAULT_BATCH_LIMIT);
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a
@@ -344,10 +344,14 @@ function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} observedDates={observedDates} /> : null;
-  const indexed = range && <IndexedOrderExport {...range} renderDownload={connected && !isLoading && !isError
+  const indexed = range && <IndexedOrderExport {...range} renderDownload={connected && !isLoading && !isError && !waitingForConnection
     ? (rows, index) => <ReconciledOrderCsv indexed={rows} recent={orderHistory} index={index}
         exchangeTime={checkedAt === undefined ? "" : new Date(checkedAt).toISOString()} exchangeCoverage={rangeCoverage("orders", hasUndated)} />
     : undefined} />;
+  if (connected && waitingForConnection) return <>
+    <p role="status" className="px-4 py-6 text-sm text-muted">{HISTORY.ordersWaitingForConnection}</p>
+    {indexed}
+  </>;
   if (notReady(state)) return <>{lastRead}{state}{indexed}</>;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
   return (

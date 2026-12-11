@@ -17,6 +17,7 @@ export const HISTORY = {
   orderAmount: "Amount",
   orderStatus: "Status",
   sharedOrderSource: "Shared order IDs use the latest record from the index for these dates.",
+  ordersWaitingForConnection: "Waiting for a connection to read your recent orders.",
   skippedOrders: "See the recent orders CSV for rows without a usable ID or date.",
   conflictingOrders: "The same order has two sets of details. Check the files from each source.",
   exportIndexedOrders: "Export indexed orders",

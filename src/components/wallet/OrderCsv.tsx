@@ -62,6 +62,7 @@ export function ReconciledOrderCsv({ recent, indexed, index, exchangeTime, excha
     }
     byId.set(id, { source: "exchange", id, tsMs, marketId: market, cells });
   }
+  if (!byId.size && skipped) return <p role="status" className="text-sm text-muted">{H.skippedOrders}</p>;
   // IDs are canonical decimal u64 strings. At equal times, length then digits give exact numeric order.
   const rows = [...byId.values()].sort((a, b) => b.tsMs - a.tsMs || b.id.length - a.id.length || b.id.localeCompare(a.id));
   const coverage = [exchangeCoverage, H.indexedOrdersComplete, H.sharedOrderSource, skipped ? H.skippedOrders : ""].filter(Boolean).join(" ");
