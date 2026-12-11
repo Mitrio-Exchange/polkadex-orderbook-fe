@@ -3222,6 +3222,40 @@ describe("indexed trade range export", () => {
     return data.map(line => Object.fromEntries(line.split(",").map((value, i) => [columns[i], value])));
   }
 
+  it.each(["no index", "failed index"])("saves the dated recent-only trades read with unknown full count (%s)", async mode => {
+    wallet.trade = "5Trade";
+    const time = through.getTime() + 2000;
+    const checked = { trades: [], isLoading: false, isError: false, checkedAt: time,
+      hasUndated: true, observedDates: { earliest: new Date(from.getTime() - 1000).toISOString(), latest: new Date(time - 1).toISOString() } };
+    const label = "Save recent read details";
+    vi.mocked(useTradeHistory).mockReturnValue(checked as unknown as ReturnType<typeof useTradeHistory>);
+    try {
+      if (mode === "no index") historySource = { state: "none" };
+      serve([{ errors: [{ message: "index offline" }] }]);
+      const view = render(tree());
+      if (mode === "failed index") {
+        expect(screen.queryByRole("button", { name: label })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: read }));
+        await screen.findByRole("button", { name: label });
+      }
+      const [head, line, ...extra] = await downloadHistoryCsv(label);
+      expect(extra).toHaveLength(0);
+      const cells = line.split(",");
+      const row = Object.fromEntries(head.split(",").map((key, i) => [key, cells[i]]));
+      expect(row).toMatchObject({ "History list": "Trade History", "Wallet for this file": buy.taker,
+        "Network genesis hash": healthFixture.data._metadata.genesisHash, "Recent matches": "0",
+        "Matching records": "", "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
+        "Exchange last read (UTC)": new Date(time).toISOString(), "Index last read (UTC)": "", "Last page height": "",
+        "Earliest record read (UTC)": checked.observedDates.earliest, "Latest record read (UTC)": checked.observedDates.latest });
+      expect(row["Rows shown"]).toMatch(/full count is unknown/i);
+      expect(row["Rows shown"]).toContain("Some records had no date and were left out of this range.");
+      expect(row["Rows shown"]).toContain(mode === "no index" ? "No index read." : "The index read failed.");
+      vi.mocked(useTradeHistory).mockReturnValue({ ...checked, isError: true } as unknown as ReturnType<typeof useTradeHistory>);
+      view.rerender(tree());
+      expect(screen.queryByRole("button", { name: label })).toBeNull();
+    } finally { vi.mocked(useTradeHistory).mockReset(); }
+  });
+
   it("saves the observed sources for an empty trades range without creating a history row", async () => {
     wallet.trade = "5Trade";
     const recent = through.getTime() + 2000;
@@ -4192,6 +4226,39 @@ describe("indexed order history for the selected dates", () => {
       expect(csv).toContain("Network record withdrawn");
       expect(csv).not.toContain(orderAnchor.finalizedHash);
     }
+  });
+
+  it.each(["no index", "failed index"])("saves the dated recent-only orders read with unknown full count (%s)", async mode => {
+    wallet.trade = "5Trade";
+    const time = through.getTime() + 2000;
+    const checked = { orderHistory: [], isLoading: false, isError: false, checkedAt: time,
+      hasUndated: true, observedDates: { earliest: new Date(from.getTime() - 1000).toISOString(), latest: new Date(time - 1).toISOString() } };
+    const label = "Save recent read details";
+    vi.mocked(useOrderHistory).mockReturnValue(checked as unknown as ReturnType<typeof useOrderHistory>);
+    try {
+      if (mode === "no index") historySource = { state: "none" };
+      const view = open([{ errors: [{ message: "index offline" }] }]);
+      if (mode === "failed index") {
+        expect(screen.queryByRole("button", { name: label })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: read }));
+        await screen.findByRole("button", { name: label });
+      }
+      const [head, line, ...extra] = await downloadHistoryCsv(label);
+      expect(extra).toHaveLength(0);
+      const cells = line.split(",");
+      const row = Object.fromEntries(head.split(",").map((key, i) => [key, cells[i]]));
+      expect(row).toMatchObject({ "History list": "Order History", "Wallet for this file": first.account,
+        "Network genesis hash": healthFixture.data._metadata.genesisHash, "Recent matches": "0",
+        "Matching records": "", "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
+        "Exchange last read (UTC)": new Date(time).toISOString(), "Index last read (UTC)": "", "Last page height": "",
+        "Earliest record read (UTC)": checked.observedDates.earliest, "Latest record read (UTC)": checked.observedDates.latest });
+      expect(row["Rows shown"]).toMatch(/full count is unknown/i);
+      expect(row["Rows shown"]).toContain("Some records had no date and were left out of this range.");
+      expect(row["Rows shown"]).toContain(mode === "no index" ? "No index read." : "The index read failed.");
+      vi.mocked(useOrderHistory).mockReturnValue({ ...checked, isError: true } as unknown as ReturnType<typeof useOrderHistory>);
+      view.rerender(tree());
+      expect(screen.queryByRole("button", { name: label })).toBeNull();
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
   });
 
   it("saves the observed sources for an empty orders range without creating a history row", async () => {
