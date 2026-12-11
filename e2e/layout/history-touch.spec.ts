@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator } from "@playwright/test";
+import { SHELL } from "../../src/copy/shell";
 import vector from "../../src/venue/fixtures/outcomes-vectors.json" with { type: "json" };
 import health from "../../src/lib/indexer/fixtures/health.json" with { type: "json" };
 
@@ -75,6 +76,7 @@ test("a tablet user can find a wallet record and move between its file controls"
   await expect(read).toBeFocused();
   await expectTouchTarget(read);
 });
+
 for (const [path, label] of [
   ["waitingOutcome", "Check past order"],
   ["withdrawals&indexOnly", "Save index read details"],
@@ -86,6 +88,10 @@ for (const [path, label] of [
     const normal = await fontSize();
     for (const scale of [2, 4]) {
       await page.goto(`/e2e/layout/index.html?${path}&text=${scale * 100}`);
+      if (scale === 2) {
+        const header = page.getByRole("banner");
+        await expectTouchTarget(header.getByRole("button", { name: SHELL.openMenu, exact: true }));
+      }
       await expectTouchTarget(control);
       expect(await fontSize()).toBeGreaterThanOrEqual(normal * scale - 0.1);
       expect(await control.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
