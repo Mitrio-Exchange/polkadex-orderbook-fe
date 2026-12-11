@@ -23,6 +23,9 @@ import { WALLET } from "@/lib/routes/wallet";
 
 const depositMutate = vi.fn();
 const withdrawMutate = vi.fn();
+const nativeFunds = { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" };
+const localFunds = { ...nativeFunds, asset: { ...nativeFunds.asset, id: "local:7", ticker: "Other" } };
+let funds = [nativeFunds];
 
 let addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
 let keys: { address: string }[] = [{ address: "5Trade" }];
@@ -34,9 +37,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useDeposit: () => ({ mutateAsync: depositMutate, loading: false }),
   useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false }),
   useFunds: () => ({
-    balances: [
-      { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" },
-    ],
+    balances: funds,
   }),
   // A SUCCEEDED quote, so these tests exercise the normal path. The states
   // where the fee is unknown are covered in feeQuote.test.ts and
@@ -93,6 +94,7 @@ const render = (path: string) =>
   );
 
 beforeEach(() => {
+  funds = [nativeFunds];
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
@@ -289,4 +291,48 @@ it("uses the plain send wording before opening the wallet", () => {
   expect(screen.getByText("Goes to your wallet")).toBeVisible();
   const text = (document.body.textContent ?? "").toLowerCase();
   for (const word of ["withdraw", "funding", "trading account", "chain", "bridge"]) expect(text).not.toContain(word);
+});
+
+it.each(["/wallet/send", "/wallet/send?asset=Unit", "/wallet/transfer?direction=to-funding"])("keeps the same send coin through balance refreshes (%s)", async path => {
+  funds = [nativeFunds, localFunds];
+  const view = render(path);
+  expect(screen.getByRole("combobox")).toHaveValue("native");
+  await typeAmount("3");
+  funds = [localFunds, { ...nativeFunds, asset: { ...nativeFunds.asset, ticker: "Renamed" } }];
+  const redraw = () => view.rerender(<MemoryRouter initialEntries={[path]}><Transfer /></MemoryRouter>);
+  redraw();
+  expect(screen.getByRole("combobox")).toHaveValue("native");
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("3");
+  funds = [{ ...localFunds, asset: { ...localFunds.asset, ticker: "native" } }];
+  redraw();
+  expect(screen.getByRole("combobox")).toHaveValue("");
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+  expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
+it("requires a coin ID for an ambiguous ticker and identifies both options", async () => {
+  funds = [nativeFunds, { ...localFunds, asset: { ...localFunds.asset, ticker: "Unit" } }];
+  render("/wallet/send?asset=Unit");
+  expect(screen.getByRole("combobox")).toHaveValue("");
+  expect(screen.getByText("More than one coin has this name. Choose the coin by its ID.")).toBeVisible();
+  expect(screen.getByRole("option", { name: "Unit (native)" })).toBeVisible();
+  await userEvent.selectOptions(screen.getByRole("combobox"), screen.getByRole("option", { name: "Unit (local:7)" }));
+  await typeAmount("1");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ asset: "local:7", amount: "1" }));
+});
+
+it("prefers an exact coin ID over another coin's ticker and explains when a bridge transfer follows", () => {
+  funds = [{ ...localFunds, asset: { ...localFunds.asset, ticker: "native" } }, nativeFunds];
+  render("/wallet/send?asset=native");
+  expect(screen.getByRole("combobox")).toHaveValue("native");
+  expect(screen.getByText("Coins go to your wallet first. From there you can move them to another network.")).toBeVisible();
+});
+
+it.each(["native", "local:4"])("does not resolve an absent coin ID %s as a ticker", id => {
+  funds = [{ ...localFunds, asset: { ...localFunds.asset, ticker: id } }];
+  render("/wallet/send?asset=" + encodeURIComponent(id));
+  expect(screen.getByRole("combobox")).toHaveValue("");
+  expect(screen.getByText(ADD_FUNDS.chooseCoin)).toBeVisible();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
 });
