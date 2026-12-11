@@ -2009,6 +2009,76 @@ describe("indexed trade range export", () => {
     expect(accountCalls).toHaveBeenCalledTimes(2);
   });
 
+  function recentFill(id: string, tsMs: number, side: "Bid" | "Ask" = "Bid") {
+    return { ...ROWS.trades[0], tradeId: id, timestamp: new Date(tsMs), side, base_qty: "0.004",
+      market: { ...MARKET, id: buy.market, name: "UNIT/Q", baseAsset: { id: "native", ticker: "UNIT" },
+        quoteAsset: { id: "local:1", ticker: "Q" } } };
+  }
+
+  it("reconciles overlapping recent and indexed trades into one dated entry per fill", async () => {
+    wallet.trade = "5Trade";
+    const middle = Number(buy.tsMs) + 1000, recentOnly = "102:20:102";
+    lists = { ...ROWS, trades: [recentFill(buy.id, Number(buy.tsMs)), recentFill(recentOnly, middle)] };
+    serve([page([buy, { ...sell, revoked: true }], "all")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const combined = await screen.findByRole("list", { name: "Trades for these dates" });
+    const items = Array.from(combined.children) as HTMLElement[];
+    expect(items).toHaveLength(3);
+    expect(items.map(item => item.querySelector("time")?.dateTime)).toEqual([through.toISOString(), new Date(middle).toISOString(), from.toISOString()]);
+    expect(within(items[0]).getByText(sell.id)).toBeVisible();
+    expect(within(items[0]).getByText("Network record withdrawn")).toBeVisible();
+    expect(within(items[1]).getByText(recentOnly)).toBeVisible();
+    expect(within(items[1]).getByText("Network record not checked")).toBeVisible();
+    expect(within(items[2]).getByText(buy.id)).toBeVisible();
+    expect(within(items[2]).getByText(buy.takerFee)).toBeVisible();
+    // An older copy must also disappear from the original recent table.
+    expect(document.querySelectorAll(`time[datetime="${from.toISOString()}"]`)).toHaveLength(1);
+  });
+
+  it("keeps different trade IDs at the same time and retains a withdrawn overlap once", async () => {
+    wallet.trade = "5Trade";
+    const other = "999:50:999";
+    lists = { ...ROWS, trades: [recentFill(sell.id, through.getTime(), "Ask"), recentFill(other, through.getTime())] };
+    serve([page([{ ...sell, revoked: true }], "all")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const combined = await screen.findByRole("list", { name: "Trades for these dates" });
+    expect(combined.children).toHaveLength(2);
+    expect(within(combined).getAllByText(sell.id)).toHaveLength(1);
+    expect(within(combined).getByText(other)).toBeVisible();
+    expect(within(combined).getByText("Network record withdrawn")).toBeVisible();
+    expect(document.querySelectorAll(`time[datetime="${through.toISOString()}"]`)).toHaveLength(2);
+  });
+
+  it("clears the combined trade list when the connected wallet changes", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [recentFill(buy.id, from.getTime())] };
+    serve([page([buy], "all")]);
+    const view = render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const combined = await screen.findByRole("list", { name: "Trades for these dates" });
+    expect(within(combined).getByText(buy.id)).toBeVisible();
+    wallet.main = sell.taker;
+    lists = { ...ROWS, trades: [] };
+    view.rerender(tree());
+    expect(screen.queryByText(buy.id)).toBeNull();
+    expect(screen.queryByText(buy.takerFee)).toBeNull();
+    expect(accountCalls).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a recent fill readable when the selected index range fails", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [recentFill(buy.id, from.getTime())] };
+    serve([{}]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Could not read these records. Try again.")).toBeVisible();
+    expect(screen.getByText(buy.id)).toBeVisible();
+    expect(document.querySelectorAll(`time[datetime="${from.toISOString()}"]`)).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+  });
+
   it("reads both inclusive boundaries on demand without a trading key and exports the exact legs and coverage", async () => {
     const gross = "90071992547409930123";
     serve([page([buy], "one", true), page([{ ...sell, taker: sell.maker, quoteAmount: gross, revoked: true }], "two")]);
