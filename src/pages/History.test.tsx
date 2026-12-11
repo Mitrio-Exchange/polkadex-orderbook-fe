@@ -2183,8 +2183,36 @@ describe("indexed trade range export", () => {
       problem === "disputed" ? "This network record is in dispute." : "Could not check the trade file.";
     expect(await within(item).findByText(feedback)).toBeVisible();
     expect(archive).toHaveBeenCalledTimes(1);
-    expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe(
-      problem === "revoked" ? "Network record withdrawn" : "Network record not checked");
+    const current = problem === "revoked" || problem === "disputed";
+    const [row] = csvRecords(await downloadHistoryCsv(download));
+    expect(row).toMatchObject({ "Network record": feedback, "Final network height": current ? after.finalizedHeight : "",
+      "Final network record ID": current ? after.finalizedHash : "" });
+  });
+
+  it.each(["network", "file"])("clears prior evidence in both downloads while a new %s check is running", async mode => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [] };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await within(item).findByText("Trade matches the network file");
+    let finish!: (value: typeof finalRecord) => void;
+    readTradeAnchor.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await userEvent.click(within(item).getByRole("button", { name: mode === "network" ? "Check network record" : "Check trade file" }));
+    const progress = mode === "network" ? "Checking network record" : "Checking trade file";
+    expect(within(item).getByRole("button", { name: progress })).toBeDisabled();
+    try {
+      for (const label of [download, "Export trades for these dates"]) {
+        const [row] = csvRecords(await downloadHistoryCsv(label));
+        expect(row).toMatchObject({ "Network record": progress, "Final network height": "", "Final network record ID": "",
+          "Gross in the coin's smallest units": "", "Net in the coin's smallest units": "" });
+      }
+    } finally {
+      await act(async () => finish(finalRecord));
+    }
   });
 
   it("exports signed inclusion and its observation height in the combined wallet CSV and clears them on recheck", async () => {
@@ -2208,7 +2236,7 @@ describe("indexed trade range export", () => {
     expect(await within(item).findByText("Could not check this network record.")).toBeVisible();
     expect(within(item).queryByText("Trade matches the network file")).toBeNull();
     const [again] = csvRecords(await downloadHistoryCsv(download));
-    expect(again).toMatchObject({ "Network record": "Network record not checked", "Final network height": "", "Final network record ID": "" });
+    expect(again).toMatchObject({ "Network record": "Could not check this network record.", "Final network height": "", "Final network record ID": "" });
   });
 
   it("reads the selected indexed trade's finalized commitment on demand and keeps file inclusion unchecked", async () => {
@@ -2236,7 +2264,8 @@ describe("indexed trade range export", () => {
       genesis: healthFixture.data._metadata.genesisHash, snapshotId: buy.snapshotId, blockNumber: buy.blockNumber,
     });
     const [record] = csvRecords(await downloadHistoryCsv(download));
-    expect(record["Network record"]).toBe("Network record not checked");
+    expect(record).toMatchObject({ "Network record": "The trade file still needs a check.", "Final network height": "4850",
+      "Final network record ID": finalizedHash });
   });
 
   it("carries a finalized withdrawal into the indexed receipt and download", async () => {
@@ -2250,7 +2279,10 @@ describe("indexed trade range export", () => {
     expect(await within(receipt).findByText("Network record withdrawn")).toBeVisible();
     expect(within(receipt).queryByText("The trade file still needs a check.")).toBeNull();
     const [record] = csvRecords(await downloadHistoryCsv(download));
-    expect(record["Network record"]).toBe("Network record withdrawn");
+    expect(record).toMatchObject({ "Network record": "Network record withdrawn", "Final network height": "4850",
+      "Final network record ID": buy.taker });
+    expect(within(receipt).getByText("4850")).toBeVisible();
+    expect(within(receipt).queryByRole("button", { name: "Check network record" })).toBeNull();
   });
 
   it("distinguishes a disputed snapshot in the history of a wallet with a trading key", async () => {
@@ -2276,6 +2308,9 @@ describe("indexed trade range export", () => {
     await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
     expect(await within(receipt).findByText("This network record has no trades.")).toBeVisible();
     expect(within(receipt).getByText("4850")).toBeVisible();
+    expect(csvRecords(await downloadHistoryCsv(download))[0]).toMatchObject({ "Network record": "This network record has no trades.",
+      "Final network height": "4850", "Final network record ID": buy.taker });
+    expect(within(receipt).queryByRole("button", { name: "Check trade file" })).toBeNull();
     expect(within(receipt).queryByText("The trade file still needs a check.")).toBeNull();
   });
 
@@ -2305,7 +2340,7 @@ describe("indexed trade range export", () => {
     await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
     expect(await within(receipt).findByText("Could not check this network record.")).toBeVisible();
     expect(within(receipt).getByText(buy.id)).toBeVisible();
-    expect(within(receipt).getByText("Network record not checked")).toBeVisible();
+    expect(within(receipt).getByText("Network record").nextElementSibling).toHaveTextContent("Could not check this network record.");
     expect(within(receipt).getByRole("button", { name: "Check network record" })).toBeEnabled();
   });
 
