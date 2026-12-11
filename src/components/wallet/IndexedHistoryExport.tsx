@@ -81,7 +81,7 @@ type ExportProps<K extends RangeKind, R> = IndexedHistoryRange & {
   renderHistory?: HistoryRenderer<R>;
   renderDownload?: (rows: R[], index: IndexRangeRead) => ReactNode;
   recent?: Trade[];
-  renderFile?: (scope: TradeSnapshotScope, rows: R[] | null, wallet: string, withdrawn: ReadonlySet<string>) => ReactNode;
+  renderFile?: (scope: TradeSnapshotScope, rows: R[] | null, wallet: string, withdrawn: ReadonlySet<string>, indexRead: IndexRangeRead | null) => ReactNode;
 };
 
 function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
@@ -140,7 +140,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
             indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
       </>}
       {props.renderHistory ? props.renderHistory(rows, indexRead, snapshotScope) : rows && <List rows={rows} snapshotScope={snapshotScope} />}
-      {key.ok && snapshotScope && props.renderFile?.(snapshotScope, rows, key.hex, withdrawals)}
+      {key.ok && snapshotScope && props.renderFile?.(snapshotScope, rows, key.hex, withdrawals, indexRead)}
     </>;
   }
   return <div className="border-t border-border px-4 py-3">
@@ -158,7 +158,7 @@ export function IndexedOrderExport(props: IndexedHistoryRange & { renderDownload
 export function IndexedTradeExport(props: IndexedHistoryRange & {
   recent?: Trade[]; renderHistory?: HistoryRenderer<WalletTradeLeg>;
 }) {
-  return <RangeExport {...props} view={trades} renderFile={(scope, rows, account, withdrawn) =>
+  return <RangeExport {...props} view={trades} renderFile={(scope, rows, account, withdrawn, indexRead) =>
     <WalletSnapshotTrades genesis={props.genesis} scope={scope} account={account} from={props.from} through={props.through}
-      indexed={rows?.map(leg => leg.fill) ?? null} withdrawn={withdrawn} />} />;
+      indexRead={indexRead} indexed={rows?.map(leg => leg.fill) ?? null} withdrawn={withdrawn} />} />;
 }

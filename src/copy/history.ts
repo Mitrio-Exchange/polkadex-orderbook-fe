@@ -221,6 +221,7 @@ export const HISTORY = {
   fileMatchesIndex: "Matches the index",
   fileDiffersIndex: "Differs from the index",
   fileMissingIndex: "Missing from the index",
+  indexBehindSnapshot: "The index had not reached this snapshot.",
   indexUnavailable: "Index comparison unavailable",
   archiveBase: "Base amount (smallest units)",
   makerFee: "Maker fee (smallest units)",

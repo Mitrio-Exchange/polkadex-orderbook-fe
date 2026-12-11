@@ -65,7 +65,8 @@ export function TradeSnapshotReads({ network, children }: {
       if (job.signal.aborted) return;
       // An independent lookup and an indexed row can refer to the same snapshot.
       // Invalidate the earlier result, then bind any new evidence to the actual acceptance block.
-      const key = snapshotKey(read.anchor ?? fill);
+      const key = snapshotKey(read.anchor ?? { snapshotId: id,
+        blockNumber: fill.blockNumber ?? lastAnchor.current.get(id)?.blockNumber });
       setReads(previous => {
         const next = new Map(previous);
         for (const other of next.keys()) if (other.startsWith(id + "/")) next.delete(other);
