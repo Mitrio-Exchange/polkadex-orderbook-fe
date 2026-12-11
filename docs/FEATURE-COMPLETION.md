@@ -104,6 +104,8 @@ Iteration 121 checked Simple trade, the header wallet action and the open draft 
 
 Iteration 122 checked transfer refusal guidance on return from the wallet and after reload. A failed lookup keeps the saved result unresolved. Broader refusal coverage remains open (#56).
 
+Iteration 123 measured Simple trade controls and the open wallet draft at 320, 390 and 768 CSS px with simulated touch. Physical device checks remain open (#89).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

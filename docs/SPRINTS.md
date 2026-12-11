@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 123, Simple trade touch targets (#89)
+
+On touch devices the shared market controls, Simple trade form and wallet draft actions now have a minimum target of 44 by 44 CSS px. The rule also works with a mouse attached to a touch screen.
+
+**Red run.**
+
+In local Chrome with .env.ipfs.example, ran `playwright test --config=e2e/wallet-draft.config.ts -g "Simple trade touch targets"`. All three cases failed at a2fd451. At 320 px the finder measured 26 by 26, Buy and Sell were 40 high, the amount was 36 high, percentage buttons were 34 high and Check again was 16 high. Review found more undersized controls. All three cases failed again at 91d14fc. The market selector was 25 high, the price guard 32, the draft disclosure and link 20, Save 38 and the file input 26.
+
+**Green run.**
+
+All three cases passed at 320 and 768 px with normal text and 390 px with double text. They check both dimensions, horizontal bounds, opening and closing the draft and tapping Sell and Buy. The full suite passed 6,493 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 26 hosted, 17 static-site and one maintenance test. The two layout-only files use the browser-test exception to the import check.
+
+**Mutation probes.**
+
+Each change failed the 320 px Simple trade touch targets case in 13-wallet-draft.spec.ts and was restored before the full run.
+
+| Removed | Failing measurements |
+| --- | --- |
+| Market bar scope | Selector, finder width and height, Simple and Advanced |
+| Simple form scope | Both tabs, amount, price check, readiness check, percentage shortcuts, Max, price guard and both view actions |
+| Draft scope | Disclosure, market link, save and file input |
+| Link selector alone | Market link height |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 8943772, #89, the #225 wallet targets and #227 large-text reflow. Traced the shared market bar, Simple and Advanced boundary, trade sides, price and readiness checks, amount shortcuts and wallet draft. Added failing checks for the selector, guard and expanded draft before changing styles. Rechecked the final diff and reran the earlier reflow tests. The rule uses the existing coarse-pointer query. It leaves mouse-only sizing, checkbox appearance and trade logic unchanged.
+
+**Remaining work.**
+
+Keep #89 open. These Chrome checks simulate touch. Physical devices, screen readers, app switching, actual browser zoom and performance still require evidence. Next is guidance after device removal is refused (#56). Used the repository UX learnings because the maintained Mitrio file was absent. Obtain the current file before release.
+
+- TDD-red: a2fd451 | e2e/tests/13-wallet-draft.spec.ts | src/pages/Trade.tsx
+- TDD-red: a2fd451 | e2e/tests/13-wallet-draft.spec.ts | src/index.css
+- TDD-red: 91d14fc | e2e/tests/13-wallet-draft.spec.ts | src/pages/Trade.tsx
+- TDD-red: 91d14fc | e2e/tests/13-wallet-draft.spec.ts | src/index.css
+
 ## 2026-12-11 - Iteration 122, next steps for refused transfers (#56)
 
 When the network refuses a transfer, the status now suggests checking the wallet balance in Funds and reviewing the amount. It retains the possible fee warning. The same message appears when the user reopens a saved refusal. It makes no claim about the cause.
