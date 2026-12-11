@@ -7,6 +7,56 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 97, last successful index page in wallet transfers (#64)
+
+In Wallet History, Funds added and Sends to wallet show when the last successful index page was read and how far it was behind its target. The CSV carries its UTC read time, processed height, target and exact gap. The recent transfer list's read time keeps its own column. Partial results retain the last successful observation and the reason the read stopped.
+
+**Red run.**
+
+At 20cc9df, focused Vitest runs on src/pages/History.test.tsx and src/lib/indexer/client.test.ts failed three tests. The client discarded the collection page metadata, and the screens omitted the expected gaps of 7 and 11 blocks. At 6f42261 two additional wallet tests failed on a missing index read time and missing blank cells before the first successful read. At c42e0bb three route tests failed when clearing dates lost the observation, older cached pages lacked an unknown-coverage message, and an empty deposit page omitted its observed gap.
+
+**Green run.**
+
+With Node 22 and the tracked example settings, 6,060 Vitest cases passed in 281 files. TypeScript, repository guards and the production build passed. Local Chrome opened the normal Wallet History route at 320 and 1280 px, applied a day, and downloaded two deposits and one collected send with exact values above the safe integer limit. All four tab and viewport combinations passed. This used an isolated production build with fixture index responses and a remembered public test account. The build retains its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| discard metadata on transfer pages | retains the validated collection page metadata independently of the health preflight |
+| record epoch instead of the successful page read time | preserves partial collection coverage and read age across a failed next page and cache update |
+| report the first page in a multi-page read | shows and exports the last validated deposit page's age and height gap for the chosen dates |
+| hide unknown coverage on an older cached page | shows that older cached collection pages have unknown coverage until the next successful read |
+| move the last read time forward on retry or cache update | preserves partial collection coverage and read age across a failed next page and cache update |
+| report the target as the processed height | shows and exports the last validated deposit page's age and height gap for the chosen dates |
+| report the processed height as the target | shows and exports the last validated collection page's age and height gap for the chosen dates |
+| round the gap at heights beyond safe integer precision | shows and exports the last validated collection page's age and height gap for the chosen dates |
+| drop the cached-page disclosure | shows that older cached collection pages have unknown coverage until the next successful read |
+| mislabel the index read as the recent transfer list | shows and exports the last validated deposit page's age and height gap for the chosen dates |
+| report a synchronized page as behind | preserves partial collection coverage and read age across a failed next page and cache update |
+| omit empty index columns before a dated read | keeps the exchange timestamp and blank index columns until a dated deposit page succeeds |
+| drop the observed source columns when dates are cleared | keeps collection page coverage when clearing dates and removes it on wallet change |
+| discard the last page gap in the download | shows and exports the last validated deposit page's age and height gap for the chosen dates |
+| use the recent transfer timestamp for the index column | keeps the exchange timestamp and blank index columns until a dated deposit page succeeds |
+| hide the observation on an empty deposit page | shows the last page's coverage on an undated deposit list even when the page was empty |
+| round the exported processed height | shows and exports the last validated deposit page's age and height gap for the chosen dates |
+| claim an older cached page had reached its target | shows that older cached collection pages have unknown coverage until the next successful read |
+
+**Pre-submission review.**
+
+Compared the final diff with main at 62fe108, B3's continuous coverage and date-range export criteria, and the earlier work on recent transfer dates, retries and paged reads. Followed wallet-only collection and deposit paths, mixed-source rows, a failed next read, refresh, wallet change and deployment change. Review found that clearing the date filter hid an existing valid page observation, and that previously cached pages lacked an explanation for unknown heights. Test-first fixes keep the last successful observation available with or without dates and show an explicit gap in the evidence for older caches. The final diff and restored probes confirmed that health preflight values, gateway read times and later cache changes cannot replace the page observation. The review used the tracked UX notes because the maintained external copy was unavailable.
+
+**Not done.**
+
+B3 and FC-09 remain partial. The read time is the browser's time of receipt, and the target is the height reported by the indexer. A completed traversal can still trail the chain. Live handler and release-testnet qualification, independent public-source reconstruction and independent review remain open.
+
+- TDD-red: 20cc9df | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+- TDD-red: 20cc9df | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 6f42261 | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: 6f42261 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: c42e0bb | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: c42e0bb | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 96, trade check results in wallet history and exports (#65)
 
 Wallet History shows the result of each trade check in the receipt and in both dated trade downloads. Two fills in the same snapshot can now show different file results. When a finalized observation supports a result, all three views identify its height and block hash. A later withdrawal supersedes an earlier match.
