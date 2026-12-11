@@ -381,6 +381,16 @@ describe("reloading the Simple funding tracker", () => {
     expect(await form.findByText("After a reload, check the saved transfer for this wallet.")).toBeVisible();
     expect(form.queryByText(P.scope)).toBeNull();
   });
+  it("clears the restored budget and sheet on disconnect with retained wallet addresses", async () => {
+    const view = await sendAndReload(() => { mock.recoveryFailed = true; });
+    await screen.findByText(R.readFailed);
+    mock.connected = false; view.rerender(ui());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    mock.connected = true; view.rerender(ui());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+  });
   it("withholds another wallet's tracker and budget", async () => {
     await sendAndReload(() => { mock.owner = mock.signer = "wallet-b"; });
     expect(screen.queryByRole("dialog")).toBeNull();
