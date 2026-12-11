@@ -7,6 +7,57 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 120, next steps after a refused order (#56)
+
+Simple links to Funds after a balance refusal and keeps the amount available for editing. A closed or unknown pair leads to Markets. A halt across the exchange asks the user to check back. Price, amount, step and expiry refusals say what to review. A saved rejection suggests a balance and amount check without inferring the cause. A lost response still points only to History.
+
+**Red run.**
+
+With .env.example, ran Vitest on SimpleTrade, messages, OrderRecovery and destinationNames at c8da91e. 18 failed and 106 passed. The result had no link named Funds or Markets, the halt used the closed-pair message and the saved refusal lacked a balance check. At ed03a5f, including copy and orderFailure, seven tests failed. The first link displaced Try again for both sides, the legacy halt still suggested another pair and the zero price and amount sentences exceeded the reading limit.
+
+**Green run.**
+
+All 1,932 focused tests and 6,492 Vitest tests across 289 files passed. TypeScript, yarn guards and yarn build passed with the existing chunk-size warning. Local Chrome passed 67 layout, 21 hosted, 17 independent static-site and one maintenance test. Rendered refusal coverage uses local fixtures.
+
+**Mutation probes.**
+
+Restored each deliberate break after observing the named Vitest failure.
+
+| Restored change | Failing test (substring) |
+| --- | --- |
+| Remove ZeroPrice guidance | gives a concrete remedy for ZeroPrice |
+| Remove PriceNotOnTick guidance | gives a concrete remedy for PriceNotOnTick |
+| Remove ZeroQty guidance | gives a concrete remedy for ZeroQty |
+| Remove QtyNotOnLot guidance | gives a concrete remedy for QtyNotOnLot |
+| Remove AlreadyExpired guidance | gives a concrete remedy for AlreadyExpired |
+| Remove InsufficientFunds guidance | gives a concrete remedy for InsufficientFunds |
+| Remove VenueHalted guidance | gives a concrete remedy for VenueHalted |
+| Remove MarketDisabled guidance | gives a concrete remedy for MarketDisabled |
+| Remove UnknownMarket guidance | gives a concrete remedy for UnknownMarket |
+| Lose the legacy halt | keeps a legacy halt |
+| Lose the legacy balance check | says a failure plainly |
+| Route balance checks to Add funds | points a refused buy to the right place for InsufficientFunds |
+| Route unavailable pairs to Funds | points a refused sell to the right place for UnknownMarket |
+| Trust an ambiguous refusal name | keeps a lost response unknown |
+| Remove amount editing | points a refused sell to the right place for InsufficientFunds |
+| Remove the saved refusal remedy | gives a next check |
+| Hardcode Funds in recovery | refused order report |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 805a37a, #56 and the History guidance in #223. Traced buy and sell from confirmation through result, the Advanced fallback, saved node reports and ambiguous replies. Added failing checks for lost editing access and the legacy halt. Restored the editable amount without resubmission, separated the halt and simplified both zero-value instructions. Rechecked the restored diff and all tests. No change to signing, submission or the classification of uncertain outcomes.
+
+**Remaining work.**
+
+The wider vocabulary and refusal review remains open. These fixtures do not qualify a live deployment. Next is large-text reflow on the Simple trade page (#89).
+
+- TDD-red: c8da91e | src/features/simpleTrade/messages.test.ts | src/copy/simpleTrade.ts
+- TDD-red: c8da91e | src/features/simpleTrade/messages.test.ts | src/lib/trade/orderFailure.ts
+- TDD-red: c8da91e | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: c8da91e | src/components/trading/OrderRecovery.test.tsx | src/copy/orderRecovery.ts
+- TDD-red: ed03a5f | src/features/simpleTrade/messages.test.ts | src/lib/trade/orderFailure.ts
+- TDD-red: ed03a5f | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+
 ## 2026-12-11 - Iteration 119, wallet setup on small touch screens (#89)
 
 Connect wallet keeps the two wallet links, Close, I have one now and More ways to add a key at least 44 CSS px high. The panel scrolls from the top on a short landscape screen. At large text sizes the instructions wrap and the buttons leave room for their labels. A background check of trading availability now reports failure beside its retry button. It no longer tells a visitor that a trade was not sent when they have only opened the page. Other query notices still appear, below active dialogs.
