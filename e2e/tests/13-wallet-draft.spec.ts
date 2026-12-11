@@ -213,6 +213,16 @@ test.describe("Market finder touch and reflow", () => {
         document.documentElement.style.fontSize = size + "%";
         await document.fonts.ready;
       }, scale);
+      const nav = page.getByRole("navigation", { name: "Main pages" });
+      const links = nav.getByRole("link");
+      await expect(links).toHaveCount(4);
+      // Even with all four labels stacked, the market controls need room above them.
+      expect.soft(await nav.evaluate(el => el.getBoundingClientRect().height / innerHeight),
+        "Bottom tabs leave most of the screen free").toBeLessThan(0.5);
+      for (const link of await links.all()) {
+        await link.focus();
+        await expect(link).toBeInViewport();
+      }
       await opener.tap();
       const finder = page.getByRole("group", { name: "Find a market" });
       const search = finder.getByRole("searchbox");
@@ -234,7 +244,7 @@ test.describe("Market finder touch and reflow", () => {
       await search.fill("absent");
       await expect(finder.getByRole("button")).toHaveCount(0);
       await search.clear();
-      await finder.locator("label").tap();
+      await finder.locator("label").tap({ timeout: 5000 });
       await expect(filter).toBeChecked();
       await filter.press("Escape");
       await expect(finder).toBeHidden();
