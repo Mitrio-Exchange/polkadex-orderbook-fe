@@ -529,3 +529,13 @@ it("records each transfer read when its own response arrives, including an empty
     expect(result.current.withdrawCheckedAt).toBeUndefined();
   } finally { clock.mockRestore(); }
 });
+
+it("never signs a manual collection that has no reviewed fee", async () => {
+  account.withdrawals.mockResolvedValue([{ snapshot_id: 2, index: 0, status: "READY: slow lane" }]);
+  const { result } = renderHook(() => useWithdrawsProvider(), {
+    wrapper: ({ children }) => <QueryClientProvider client={client}><WithdrawsProvider>{children}</WithdrawsProvider></QueryClientProvider>,
+  });
+  await act(async () => result.current.onFetchClaimWithdraw({ selectedWallet: funding as never, sid: 2 }));
+  expect(sent).toEqual([]);
+  expect(account.claim).not.toHaveBeenCalled();
+});
