@@ -1646,14 +1646,14 @@ describe("indexed deposits in Funds added", () => {
     }
     await userEvent.click(screen.getByRole("button", { name: "Apply dates" }));
   }
-  const rangeDeposits = () => screen.getByRole("button", { name: "Read all deposits for these dates" });
-  const depositsComplete = "All deposit pages from this source were read.";
+  const rangeDeposits = () => screen.getByRole("button", { name: "Read all records for these dates" });
+  const depositsComplete = "All pages from this source were read.";
   it("exports the requested deposit date range across all source pages", async () => {
     lists = { ...ROWS, deposits: [] };
     const older = { ...verified, id: "4789-0", blockNumber: "4789", timestamp: "2026-11-10T09:54:00Z" };
     const second = depositFixture.data.venueDeposits.nodes[1];
     const reads = mount([answer([older], "before", true), answer([verified], "inside", true), answer([second])]);
-    expect(screen.queryByRole("button", { name: "Read all deposits for these dates" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Read all records for these dates" })).toBeNull();
     await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
     expect(reads).not.toHaveBeenCalled();
     await userEvent.click(rangeDeposits());
@@ -1711,7 +1711,7 @@ describe("indexed deposits in Funds added", () => {
     }));
     await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
     await userEvent.click(rangeDeposits());
-    await screen.findByText("This read paused. Read again for more deposits.");
+    await screen.findByText("This read paused. Read again for more records.");
     expect(reads).toHaveBeenCalledTimes(20);
     expect(screen.queryByText(depositsComplete)).toBeNull();
     await userEvent.click(rangeDeposits());
