@@ -265,6 +265,16 @@ the old pages are withheld and the next read restarts from the first page. A
 source can consistently omit the optional deployment name. The venue handler
 still needs live qualification.
 
+**Network record links.** Each indexed deposit and collection links to a
+read-only page on the same app. Its URL holds the genesis, venue, pallet, kind,
+block number and public record ID. The page checks the configured chain and
+historical venue, resolves the finalized block, and reads its events through
+the configured RPC. A deposit ID selects the event position. A withdrawal ID
+selects the unique WithdrawalClaimed event for that snapshot and leaf. The
+page displays the chain's exact units, account, UTC time, transfer reference
+and transaction hash when one exists. Historical RPC data is required. The
+pallet definitions are in the [pinned venue source](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f/pallets/venue-settlement/src/lib.rs#L1135).
+
 **One collected withdrawal.** In Sends to wallet, a user can check a collected
 row by its account, snapshot and leaf index. The client checks the genesis in
 a health read before sending account details. The second query reads the

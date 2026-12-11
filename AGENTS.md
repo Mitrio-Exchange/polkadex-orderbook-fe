@@ -35,6 +35,10 @@ and Mutation probes sections. At sprint close, reconcile every changed behavior
 against that evidence. Leave any item with missing evidence open.
 Full rules: `docs/HANDOVER.md` section 7.
 
+Before opening each frontend iteration PR, review the final diff, address findings
+test-first and record the review in the PR and sprint notes. The standing
+iteration workflow is in `docs/HANDOVER.md` section 6.
+
 Before saying anything is done, run and report the counts:
 
 ```

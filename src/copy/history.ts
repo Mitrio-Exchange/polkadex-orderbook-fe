@@ -1,6 +1,21 @@
 import { TERMS } from "./terms";
 
 export const HISTORY = {
+  viewNetworkRecord: "View network record",
+  invalidRecordLink: "This link does not match a transfer on the configured network.",
+  recordReadFailed: "We could not check this transfer on the network.",
+  readingRecord: "Looking up this transfer...",
+  retryRecord: "Check again",
+  backToTransfers: "Back to transfers",
+  recordType: "Transfer",
+  recordDeposit: "Funds added",
+  recordCollection: "Collected send",
+  recordHeight: "Network height",
+  recordBlockHash: "Network record ID",
+  recordAccount: "Wallet address",
+  recordAsset: "Coin ID",
+  recordSnapshot: "Send group",
+  recordLeaf: "Place in the group",
   sourceUnknown: "Could not check the history source for this network.",
   sourceAtTarget: "History source has reached its target height.",
   sourceBehind: (gap: bigint) => `The history source is ${gap} behind its target height.`,

@@ -24,6 +24,7 @@ import { Transfer } from "@/pages/Transfer";
   The /swap buy entry is also loaded on demand. It lists real markets and
   opens the existing Simple form; it does not load a swap or bridge SDK.
 */
+const NetworkRecord = lazy(() => import("@/pages/NetworkRecord").then(m => ({ default: m.NetworkRecord })));
 const Bridge = lazy(() =>
   import("@/pages/Bridge").then((m) => ({ default: m.Bridge }))
 );
@@ -35,6 +36,7 @@ import { Faucet } from "@/pages/Faucet";
 import { Maintenance } from "@/components/layout/Maintenance";
 import { maintenanceState, reachableDuringMaintenance } from "@/lib/maintenance";
 import { legalRoutes } from "@/pages/legalRoutes";
+import { transferRecordRoute } from "@/lib/routes/transferRecord";
 import { LEGACY_ROUTES, WALLET } from "@/lib/routes/wallet";
 import { defaultConfig } from "@orderbook/core/config";
 
@@ -125,6 +127,7 @@ export function App() {
         <Route path={WALLET.transfer} element={<Transfer />} />
         <Route path={WALLET.bridge} element={<Bridge />} />
         <Route path={WALLET.activity} element={<History />} />
+        <Route path={transferRecordRoute} element={<NetworkRecord />} />
         <Route path={WALLET.accounts} element={<TradingAccounts />} />
         <Route path="/swap" element={<Swap />} />
 

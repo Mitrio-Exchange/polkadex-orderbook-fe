@@ -1,3 +1,4 @@
+import { TransferRecordLink } from "@/components/wallet/TransferRecordLink";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import type { Transaction } from "@orderbook/core/utils/orderbookService/types";
 import { textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
@@ -82,6 +83,7 @@ export function CollectionRecord({ query }: { query: CollectionQuery }) {
 export function CollectionDetails({ record }: { record: IndexedWithdrawal }) {
   const date = new Date(record.timeMs).toISOString();
   return <span className="block text-xs text-muted">
+    <TransferRecordLink kind="withdrawal" record={record} />
     <span>{HISTORY.collectedAt}</span>{" "}<time dateTime={date}>{HISTORY.utcTime(date)}</time>
     <span className="block">{HISTORY.collectionBlock(record.blockNumber)}</span>
     {record.extrinsicHash && <span className="block break-all">{HISTORY.collectionTransaction} <span>{record.extrinsicHash}</span></span>}

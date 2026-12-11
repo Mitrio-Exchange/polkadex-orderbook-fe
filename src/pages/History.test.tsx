@@ -1102,6 +1102,15 @@ describe("collection evidence in Sends to wallet", () => {
     }));
     return accountQueries;
   }
+  it("links a checked collection to its network record using the actual block and withdrawal reference", async () => {
+    serve([{ data: { ...healthFixture.data, venueWithdrawals: { ...withdrawalFixture.data.venueWithdrawals,
+      nodes: [{ ...source, amount: "9007199254740993000001" }] } } }]);
+    start();
+    expect(screen.queryByRole("link", { name: "View network record" })).toBeNull();
+    await userEvent.click(button());
+    const link = await screen.findByRole("link", { name: "View network record" });
+    expect(link).toHaveAttribute("href", `/wallet/activity/record/${healthFixture.data._metadata.genesisHash}/0/VenueSettlement/withdrawal/4826/12-0`);
+  });
   it("checks only the chosen collected row and displays its dated collection record with exact units", async () => {
     const calls = serve([{ data: { ...healthFixture.data, venueWithdrawals: { ...withdrawalFixture.data.venueWithdrawals,
       nodes: [{ ...source, amount: "9007199254740993000001" }] } } }]);
@@ -1581,6 +1590,14 @@ describe("indexed deposits in Funds added", () => {
   afterEach(() => {
     database.clear(); depositNonceRead.mockReset(); wallet.main = "5Main"; wallet.trade = "5Trade";
     historySource = { state: "none" }; vi.unstubAllGlobals();
+  });
+  it("links an indexed deposit to its network event even when it has no transaction hash", async () => {
+    const bridge = depositFixture.data.venueDeposits.nodes[1];
+    lists = { ...ROWS, deposits: [] };
+    mount([answer([bridge])]);
+    await userEvent.click(loadOlder());
+    const link = await screen.findByRole("link", { name: "View network record" });
+    expect(link).toHaveAttribute("href", `/wallet/activity/record/${healthFixture.data._metadata.genesisHash}/0/VenueSettlement/deposit/4801/4801-7`);
   });
   it.each([["9007199254740993", 1], ["9007199254740992", 2]] as const)("uses the network sequence %s to resolve equal amounts", async (nonce, expectedRows) => {
     lists = { ...ROWS, deposits: [log] };

@@ -25,6 +25,10 @@ documentation writes "No code changed (docs only)." in the red and mutation sect
 
 <!-- Each deliberate break of the new code, and the tests that failed because of it. Restore each one. -->
 
+## Pre-submission review
+
+<!-- Record the user flows and final diff reviewed, findings fixed and how those fixes were verified. -->
+
 ## Not done
 
 <!-- What this leaves, on whom it waits, and the self-review: the fastest assumption, the learnings
