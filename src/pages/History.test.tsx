@@ -2963,6 +2963,64 @@ describe("indexed order history for the selected dates", () => {
     } finally { vi.mocked(useOrderHistory).mockReset(); }
   });
 
+  it("scopes recent order history to the funding wallet when a device key is shared", async () => {
+    vi.mocked(useOrderHistory).mockImplementation(readOrders);
+    wallet.trade = "shared-device-key";
+    lists = { ...ROWS, orderHistory: [{ ...ROWS.orderHistory[0], timestamp: from, status: "CLOSED" }] };
+    const view = open([]);
+    try {
+      expect(await screen.findByText(MARKET.name)).toBeVisible();
+      wallet.main = fillsFixture.data.venueTrades.nodes[1].taker;
+      lists = { ...ROWS, orderHistory: [] };
+      view.rerender(tree());
+      expect(screen.queryByText(MARKET.name)).toBeNull();
+      expect(await screen.findByText("No recent orders to show.")).toBeVisible();
+    } finally {
+      view.unmount();
+      vi.mocked(useOrderHistory).mockReset();
+    }
+  });
+
+  it("retains exact exchange-only order amounts, skips unkeyed records and names missing coverage in the dated CSV", async () => {
+    wallet.trade = "5Trade";
+    const order = { ...ROWS.orderHistory[0], orderId: "9007199254740993", priceText: "9007199254740993.00014",
+      quantity: "9007199254740993.00012", filledQuantity: "0.00011", timestamp: from, type: "LIMIT",
+      market: { ...MARKET, baseAsset: { ticker: "UNIT" }, quoteAsset: { ticker: "Q" } } };
+    const sameTime = { ...order, orderId: "9007199254740992", type: "MARKET", price: Number.NaN, priceText: null };
+    vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [sameTime, order, { ...order }, { ...order, orderId: "" }],
+      hasUndated: true, isError: false, isLoading: false } as unknown as ReturnType<typeof useOrderHistory>);
+    try {
+      open([page([], null)]);
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      expect(await screen.findByText("The index returned no orders for these dates.")).toBeVisible();
+      const [head, ...lines] = await downloadHistoryCsv(combinedOrders);
+      const columns = head.split(",");
+      const records = lines.map(line => Object.fromEntries(line.split(",").map((value, i) => [columns[i], value])));
+      expect(records.map(row => row["Order ID"])).toEqual([order.orderId, sameTime.orderId]);
+      expect(records[0]).toMatchObject({ Amount: order.quantity, Price: order.priceText, "Amount traded": order.filledQuantity,
+        "Order type": "Limit", Status: "FILLED", "Base coin": "UNIT", "Quote coin": "Q", "Price (quote units per lot)": "",
+        "Fee (smallest units)": "", "Amount note": "Order records do not give fees or trade totals.",
+        "Exchange last read (UTC)": "", "Network record": "Network record not checked" });
+      expect(records[1]).toMatchObject({ "Order type": "Market", Price: "" });
+      expect(records[0]["Rows shown"]).toContain("Some records had no date");
+      expect(records[0]["Rows shown"]).toContain("See the recent orders CSV");
+      expect(await downloadHistoryCsv("Export recent orders")).toHaveLength(5);
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
+  it.each(["market", "amount"] as const)("withholds the combined download for conflicting recent order %s records", async difference => {
+    wallet.trade = "5Trade";
+    const order = { ...ROWS.orderHistory[0], orderId: "73", timestamp: from };
+    const conflict = difference === "market" ? { ...order, market: { ...MARKET, id: "other" } } : { ...order, filledQuantity: "0" };
+    lists = { ...ROWS, orderHistory: [order, conflict] };
+    open([page([first], "one")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Two exchange records disagree on the same order. Check the recent orders CSV.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+    expect(await downloadHistoryCsv("Export recent orders")).toHaveLength(3);
+    expect(await downloadHistoryCsv(save)).toHaveLength(2);
+  });
+
   it("marks only orders with withdrawn snapshots across account pages and exports the list check", async () => {
     open([page([first], "next", true), page([second], "last")], [first.snapshotId]);
     await userEvent.click(screen.getByRole("button", { name: read }));
