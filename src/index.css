@@ -195,8 +195,10 @@ button.history-csv {
   font-size: 0.8125rem;
 }
 
-/* Keep order and history actions large enough for touch, including on tablets with a mouse. */
+/* Keep trading and history actions large enough for touch, including on tablets with a mouse. */
 @media (any-pointer: coarse) {
+  .trade-actions :is(button, select, summary, input:not([type="checkbox"])),
+  .trade-actions details a,
   .order-history-controls :is(button, input),
   .history-csv,
   .waiting-trade-action,
