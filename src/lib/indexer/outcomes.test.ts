@@ -140,6 +140,8 @@ it("rejects later fills and resting sizes contradicted by the earlier signed exe
   const hash = (bytes: Uint8Array) => hexToU8a(blake2AsHex(bytes));
   const root = blake2AsHex(concat(hash(concat(hash(accepted), hash(resting))), hash(concat(hash(fill), hash(fill)))));
   const earlier = verifyOutcomes(concat(compact(3), accepted, resting, fill), { ...anchor, snapshotId: "46", blockNumber: "299", outcomesRoot: root });
+  // The same signed execution cannot be counted a second time via another snapshot ID.
+  expect(single(fill).walletOrders(trade.maker, 0, 1800000000000, earlier)).toEqual([]);
   const cancelled = bytesOf(6);
   cancelled[25] = 1;
   const [partial] = single(cancelled).walletOrders(trade.maker, 0, 1800000000000, earlier);
