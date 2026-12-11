@@ -127,3 +127,24 @@ test("keeps the wallet keyboard active when the current setup action disappears"
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
 });
+
+test("keeps the dialog keyboard active while the selected wallet button is disabled", async ({ page }) => {
+  await page.goto("/trading/UnitVQ?view=simple");
+  const opener = page.getByRole("button", { name: TERMS.connectWallet, exact: true }).first();
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+  const check = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+  await check.evaluate(button => button.addEventListener("click", () => {
+    Object.assign(window, { walletExtension: { isNovaWallet: true },
+      injectedWeb3: { "polkadot-js": { enable: () => new Promise(() => {}) } } });
+  }, { once: true, capture: true }));
+  await check.click();
+  const nova = dialog.getByRole("button", { name: /Nova Wallet/ });
+  await nova.press("Enter");
+  await expect(nova).toBeDisabled();
+  await expect(dialog.getByText(DEVICE_SETUP.walletAsking)).toBeVisible();
+  await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
