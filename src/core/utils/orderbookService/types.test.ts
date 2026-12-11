@@ -45,3 +45,7 @@ it("allows older transfer rows to omit the exact deposit log nonce", () => {
 it("allows older transfer rows to omit the finalized deposit log block hash", () => {
   expectTypeOf<Pick<Transaction, "logReadBlock">>().toEqualTypeOf<{ logReadBlock?: string }>();
 });
+
+it("allows older order records to omit the live remaining quantity", () => {
+  expectTypeOf<Pick<Order, "remainingQuantity">>().toEqualTypeOf<{ remainingQuantity?: string }>();
+});

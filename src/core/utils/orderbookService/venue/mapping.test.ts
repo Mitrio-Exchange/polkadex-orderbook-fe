@@ -313,3 +313,13 @@ it("keeps the decimal price of a fill and of a past limit order", () => {
   expect(toPastOrder(past({ price }), terms, market, TRADER).priceText).toBe("9007199254740993123.456");
   expect(toPastOrder(past({ price: null }), terms, market, TRADER).priceText).toBeNull();
 });
+
+it.each([true, false])("keeps the book's decimal price and remaining lots with history present: %s", hasHistory => {
+  const order = toOpenOrder(
+    { ...resting, price: "9007199254740993123456", remaining_lots: "9007199254740993001" },
+    hasHistory ? past({ qty: "9007199254740993002000000000" }) : undefined,
+    terms, market, TRADER
+  );
+  expect(order.priceText).toBe("9007199254740993123.456");
+  expect(order.remainingQuantity).toBe("9007199254740993.001");
+});
