@@ -492,7 +492,7 @@ it.each(dateCases)("shows the source time in UTC and identifies undated rows in 
   expect(screen.getByText("2026-12-09 23:59:58 UTC")).toHaveAttribute("datetime", eventTime);
   expect(screen.getAllByText("Date not known")).toHaveLength(2);
 });
-it.each(dateCases.slice(1))("exports exact UTC dates and leaves unknown dates blank in %s", async (tab, key) => {
+it.each(dateCases)("exports exact UTC dates and leaves unknown dates blank in %s", async (tab, key) => {
   withDates(key);
   await open(tab);
   const [header, ...rows] = await downloadHistoryCsv();
@@ -513,7 +513,7 @@ it.each(coverageCases)("explains the source of an empty %s list", async (tab, co
   await open(tab);
   expect(screen.getByText(coverage)).toBeVisible();
 });
-it.each(coverageCases.slice(1))("includes the visible source description in each %s CSV row", async (tab, coverage) => {
+it.each(coverageCases)("includes the visible source description in each %s CSV row", async (tab, coverage) => {
   await open(tab);
   expect(screen.getByText(coverage)).toBeVisible();
   const [header, ...rows] = await downloadHistoryCsv();
@@ -1014,5 +1014,57 @@ describe("transfer source read times", () => {
     expect(screen.queryByText(label)).toBeNull();
     const [header, row] = await downloadHistoryCsv();
     expect(row.split(",")[header.split(",").indexOf("Last read (UTC)")]).toBe("");
+  });
+});
+
+describe("waiting orders on screen and in CSV", () => {
+  const row = ROWS.openOrders[0];
+  const market = { ...MARKET, baseAsset: { ticker: "Unit" }, quoteAsset: { ticker: "VQ" } };
+  const price = "9007199254740993.000001";
+  const remaining = "9007199254740993.000000000001";
+  beforeEach(() => {
+    lists = { ...ROWS, openOrders: [
+      { ...row, market, price: Number(price), priceText: price, quantity: "9007199254740995", filledQuantity: "0", remainingQuantity: remaining, timestamp: new Date(eventTime) },
+      { ...row, market, orderId: "62", side: "Ask", price: 1.25, quantity: "9007199254740995.000000000001", filledQuantity: "9007199254740995" },
+      { ...row, market, orderId: "63", side: undefined, status: undefined, priceText: "broken", remainingQuantity: "broken" },
+      { ...row, market, orderId: "64", priceText: null, quantity: "1", filledQuantity: "2" },
+      { ...row, market, orderId: "65", filledQuantity: undefined },
+    ] };
+  });
+
+  it("shows the exact resting price and size, preserving the precision of older partial fills", async () => {
+    await open("Open Orders");
+    expect(screen.getByText("Still waiting")).toBeVisible();
+    const cells = (id: string) => Array.from(screen.getByRole("button", { name: "Cancel order " + id })
+      .closest("div.grid")!.querySelectorAll(".mono"), cell => cell.textContent);
+    expect(cells("61")).toEqual(["9,007,199,254,740,993.000001", "9,007,199,254,740,993.000000000001"]);
+    expect(cells("62")).toEqual(["1.250", "0.000000000001"]);
+    expect(cells("63")).toEqual([UNKNOWN_FIGURE, UNKNOWN_FIGURE]);
+    expect(cells("64")).toEqual([UNKNOWN_FIGURE, UNKNOWN_FIGURE]);
+    expect(cells("65")).toEqual(["0.500", UNKNOWN_FIGURE]);
+  });
+
+  it("exports only current waiting rows with their references, coin units, and exact values", async () => {
+    await open("Open Orders");
+    const [heading, ...rows] = await downloadHistoryCsv();
+    const columns = heading.replace(/^\uFEFF/, "").split(",");
+    const fields = ["Order ID", "Pair", "Side", "Price", "Still waiting", "Base coin", "Quote coin", "Status", "Date (UTC)", "Rows shown"];
+    expect(columns).toEqual(expect.arrayContaining(fields));
+    expect(rows.map(row => fields.map(field => row.split(",")[columns.indexOf(field)]))).toEqual([
+      ["61", "Unit/VQ", "Buy", price, remaining, "Unit", "VQ", "OPEN", eventTime, "Orders still on the book."],
+      ["62", "Unit/VQ", "Sell", "1.25", "0.000000000001", "Unit", "VQ", "OPEN", "", "Orders still on the book."],
+      ["63", "Unit/VQ", "", "", "", "Unit", "VQ", ORDER_STATUS.unknown, "", "Orders still on the book."],
+      ["64", "Unit/VQ", "Buy", "", "", "Unit", "VQ", "OPEN", "", "Orders still on the book."],
+      ["65", "Unit/VQ", "Buy", "0.5", "", "Unit", "VQ", "OPEN", "", "Orders still on the book."],
+    ]);
+  });
+
+  it.each(["empty", "loading", "failed"])("hides the waiting export when the list is %s", state => {
+    vi.mocked(useOpenOrders).mockReturnValueOnce({
+      openOrders: state === "empty" ? [] : [row], isLoading: state === "loading", isError: state === "failed",
+    } as ReturnType<typeof useOpenOrders>);
+    render(<MemoryRouter initialEntries={["/wallet/activity?tab=open"]}><History /></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+    if (state === "failed") expect(screen.getByRole("alert")).toBeVisible();
   });
 });

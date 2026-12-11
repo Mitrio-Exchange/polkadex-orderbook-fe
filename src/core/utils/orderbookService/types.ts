@@ -50,6 +50,7 @@ export interface Order {
   market: MarketBase;
   side: OrderSide;
   filledQuantity: string;
+  remainingQuantity?: string;
   quantity: string;
 }
 export type MaybePaginated<T> = {
