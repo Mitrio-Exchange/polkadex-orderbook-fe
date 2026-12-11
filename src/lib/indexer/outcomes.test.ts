@@ -81,6 +81,26 @@ const closedOrder: IndexedOrder = {
   outcome: "filled", reason: null, tsMs: 1700000021000, revoked: false,
 };
 
+it("rebuilds the wallet's signed orders from the file without an indexed order to check", () => {
+  const window = verifyOutcomes(file, anchor);
+  const time = closedOrder.tsMs;
+  const rows = window.walletOrders(trade.taker, time, time);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ id: "21", account: trade.taker, side: "buy", market: trade.market,
+    price: "250", lots: "4", filledLots: "4", outcome: "filled", tsMs: time });
+  expect(window.walletOrders(trade.taker, time - 1, time - 1)).toEqual([]);
+  expect(window.walletOrders("0x" + "ff".repeat(32), time, time)).toEqual([]);
+});
+
+it("does not attribute a close or a refused cancel to a wallet without signed order ownership", () => {
+  const time = closedOrder.tsMs;
+  const close = single(bytesOf(4));
+  const cancelRefusal = single(bytesOf(19));
+  expect(close.walletOrders(trade.taker, time, time)).toEqual([]);
+  expect(close.walletOrders(trade.maker, time, time)).toEqual([]);
+  expect(cancelRefusal.walletOrders(key(vector.records[19].record.main!), 0, time + 100000)).toEqual([]);
+});
+
 it("checks an indexed order against its acceptance, executions and final outcome in one signed file", () => {
   const window = verifyOutcomes(file, anchor);
   expect(window.orderEvidence(closedOrder)).toBe("matched");

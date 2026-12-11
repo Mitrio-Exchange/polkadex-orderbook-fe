@@ -3787,6 +3787,43 @@ describe("indexed order history for the selected dates", () => {
   const orderAnchor = { snapshotId: "47", blockNumber: "300", finalizedHash: "0x" + "33".repeat(32),
     finalizedHeight: "4850", outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example/venue",
     status: "accepted", governance: false };
+  it.each(["no index", "completed index"])("rebuilds a wallet order from a selected signed record with %s", async mode => {
+    wallet.main = orderOwner;
+    if (mode === "no index") historySource = { state: "none" };
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    const view = open([page([], null)]);
+    const indexFetch = globalThis.fetch;
+    const file = vi.fn(() => new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale))));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale" ? file() : indexFetch(input, init)));
+    const date = new Date(Number(signedOrder.tsMs));
+    view.rerender(tree(date, date));
+    if (mode === "completed index") {
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByText("The index returned no orders for these dates.");
+    }
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    const rebuilt = await screen.findByRole("list", { name: "Wallet orders in the checked file" });
+    const only = within(rebuilt).getByRole("listitem");
+    const check = mode === "no index" ? "No index result to check" : "Missing from the index";
+    expect(within(only).getByText(check)).toBeVisible();
+    const [head, line, ...others] = await downloadHistoryCsv("Export wallet orders from the checked file");
+    expect(others).toHaveLength(0);
+    const field = (name: string) => line.split(",")[head.split(",").indexOf(name)];
+    expect([field("Order ID"), field("Size (lots)"), field("Lots traded"), field("Wallet for this file"), field("Index check")])
+      .toEqual(["21", "4", "4", orderOwner, check]);
+    expect(field("Final network record ID")).toBe(orderAnchor.finalizedHash);
+    expect(file).toHaveBeenCalledTimes(1);
+    if (mode === "completed index") {
+      const source = readHealth(healthFixture.data._metadata, "health");
+      act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["47"])); });
+      await screen.findByText("Network record withdrawn");
+      expect(screen.queryByRole("button", { name: "Export wallet orders from the checked file" })).toBeNull();
+      expect(screen.queryByRole("list", { name: "Wallet orders in the checked file" })).toBeNull();
+    }
+  });
+
   async function showSignedOrders(rows = [signedOrder], bytes = hexToU8a(outcomeVector.outcomes_scale)) {
     wallet.main = orderOwner;
     const view = open([page(rows, "last")]);
