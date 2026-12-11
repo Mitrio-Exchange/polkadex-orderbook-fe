@@ -9,6 +9,7 @@ import type { IndexedOrder } from "@/lib/indexer/types";
 import { Button } from "@/ui";
 import type { TradeSnapshotAnchor } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { IndexedHistoryFields, IndexedHistoryList, type HistoryField } from "./IndexedHistoryList";
+import { NetworkRecordFinder } from "./NetworkRecordFinder";
 import { orderReceiptFields } from "./IndexedOrderList";
 import type { TradeSnapshotScope } from "./IndexedTradeList";
 import type { IndexRangeRead } from "./TradeCsv";
@@ -125,11 +126,15 @@ export function WalletSnapshotOrders({ scope, withdrawn, ...range }: WalletRange
     read?.anchor?.status === "disputed" ? H.snapshotDisputed : read?.anchor && !current ? H.emptyOrderFile : null;
   const priorStatus = priorRevoked ? H.earlierWithdrawn : priorRead?.pending ? H.checkingOrderFile :
     priorId && !prior ? H.earlierUnavailable : null;
+  function readCurrent(id: string) {
+    setCurrent(id);
+    setPrior("");
+    void scope.check({ snapshotId: id }, "file");
+  }
   return <section className="mt-4 space-y-3">
+    {scope.discover && <NetworkRecordFinder discover={scope.discover} withdrawn={withdrawn} reads={scope.reads} onRead={readCurrent} />}
     <RecordPicker label={H.snapshotNumber} action={H.readFileOrders} pending={read?.pending ? currentId : undefined}
-      onRead={id => {
-        setCurrent(id); setPrior(""); void scope.check({ snapshotId: id }, "file");
-      }} />
+      onRead={readCurrent} />
     {status && <p role="status">{status}</p>}
     {current && <>
       <OrderResults {...range} current={current} prior={prior} />

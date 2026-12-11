@@ -9,6 +9,7 @@ import type { IndexedTrade } from "@/lib/indexer/types";
 import { Button } from "@/ui";
 import { IndexedHistoryFields, IndexedHistoryList, type HistoryField } from "./IndexedHistoryList";
 import type { IndexRangeRead } from "./TradeCsv";
+import { NetworkRecordFinder } from "./NetworkRecordFinder";
 import type { TradeSnapshotScope } from "./IndexedTradeList";
 
 type WalletRange = {
@@ -90,6 +91,8 @@ export function WalletSnapshotTrades({ scope, withdrawn, ...range }: WalletRange
   const revoked = selected && (withdrawn.has(selected.snapshotId) || anchor?.status === "revoked");
   const status = selected?.manual && manualStatus(read, revoked);
   return <section className="mt-4 space-y-3">
+    {scope.discover && <NetworkRecordFinder discover={scope.discover} withdrawn={withdrawn} reads={scope.reads}
+      onRead={id => void scope.check({ snapshotId: id }, "file")} />}
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
       event.preventDefault();
       if (historyHeight(number)) void scope.check({ snapshotId: number }, "file");

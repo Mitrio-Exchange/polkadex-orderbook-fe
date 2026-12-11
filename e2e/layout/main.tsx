@@ -23,6 +23,7 @@ const trade = tradeFixture.data.venueTrades.nodes[1];
 const tradeDate = new Date(Number(params.get("date") ?? trade.tsMs));
 if (params.has("signed")) {
   // Playwright supplies the finalized storage response. The wallet reads and verifies the archive itself.
+  venueService().tradeSnapshotPage = async () => (await fetch("/layout-record-list")).json();
   venueService().tradeSnapshotAnchor = async () => (await fetch("/layout-network-record")).json();
 }
 const order = orderFixture.data.venueOrders.nodes[0];

@@ -83,8 +83,9 @@ vi.mock("@/components/trading/CancelOrderButton", () => ({
 // Its wallet extension assets do not load under jsdom, and no tab here reaches a wallet.
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: null }) }));
 const readTradeAnchor = vi.hoisted(() => vi.fn());
+const findTradeRecords = vi.hoisted(() => vi.fn());
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({
-  venueService: () => ({ tradeSnapshotAnchor: readTradeAnchor, account: () => ({
+  venueService: () => ({ tradeSnapshotAnchor: readTradeAnchor, tradeSnapshotPage: findTradeRecords, account: () => ({
     trades: async () => lists.trades, orders: async () => ({ history: lists.orderHistory, open: lists.openOrders }),
     deposits: async () => lists.deposits, withdrawals: async () => lists.allWithdrawals,
   }) }),
@@ -2335,6 +2336,104 @@ describe("indexed trade range export", () => {
     expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe("Trade matches the network file");
   });
 
+  it("removes an already checked wallet file when discovery observes a later dispute or withdrawal", async () => {
+    historySource = { state: "none" };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    const updated = (status: string, height: string, byte: string) => {
+      const anchor = { ...finalRecord, status, finalizedHash: "0x" + byte.repeat(32), finalizedHeight: height };
+      return { first: "47", last: "40", records: [anchor], finalizedHash: anchor.finalizedHash, finalizedHeight: height };
+    };
+    findTradeRecords.mockReset().mockResolvedValueOnce(updated("disputed", "4851", "ab"))
+      .mockResolvedValueOnce(updated("revoked", "4852", "cd"));
+    serveTradeFile(signedFill);
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read trades from this record" }));
+    await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    const find = screen.getByRole("button", { name: "Find network records" });
+    await userEvent.click(find);
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Wallet trades in the checked file" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "Read record 47" })).toBeNull();
+    await userEvent.click(find);
+    await waitFor(() => expect(screen.getAllByText("Network record withdrawn").length).toBeGreaterThan(0));
+    expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
+  });
+
+  it.each([["4849", "aa"], ["4850", "aa"], ["4851", "33"]])(
+    "rejects incompatible finalized observations on disjoint discovery pages (%s, %s)", async (height, byte) => {
+      historySource = { state: "none" };
+      const first = { first: "47", last: "40", finalizedHeight: finalRecord.finalizedHeight, finalizedHash: finalRecord.finalizedHash, records: [] };
+      findTradeRecords.mockReset().mockResolvedValueOnce(first).mockResolvedValueOnce({ ...first, first: "39", last: "32",
+        finalizedHash: "0x" + byte.repeat(32), finalizedHeight: height });
+      serveTradeFile(signedFill);
+      await userEvent.click(screen.getByRole("button", { name: "Find network records" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Find older records" }));
+      expect(await screen.findByText("Could not read the network records.")).toBeVisible();
+      expect(screen.queryByText("Checked records 39 to 32.")).toBeNull();
+    });
+
+  it("keeps a confirmed withdrawal when another discovered record conflicts with a previous read", async () => {
+    historySource = { state: "none" };
+    const nextHead = "0x" + "aa".repeat(32);
+    const other = { ...finalRecord, snapshotId: "46" };
+    const next = { finalizedHash: nextHead, finalizedHeight: "4851" };
+    const page = { first: "47", last: "40", finalizedHash: finalRecord.finalizedHash,
+      finalizedHeight: finalRecord.finalizedHeight, records: [finalRecord, other] };
+    findTradeRecords.mockReset().mockResolvedValueOnce(page).mockResolvedValueOnce({ ...page, ...next,
+      records: [{ ...finalRecord, ...next, status: "revoked" }, { ...other, ...next, outcomesRoot: "0x" + "de".repeat(32) }] });
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill);
+    const find = screen.getByRole("button", { name: "Find network records" });
+    await userEvent.click(find);
+    await userEvent.click(await screen.findByRole("button", { name: "Read record 47" }));
+    await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    await userEvent.click(find);
+    await screen.findByText("Could not read the network records.");
+    expect(screen.getByText("Network record withdrawn")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
+  });
+
+  it("withdraws the displayed proof when discovery contradicts its signed root at the same head", async () => {
+    historySource = { state: "none" };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    findTradeRecords.mockReset().mockResolvedValue({ first: "47", last: "40", finalizedHeight: finalRecord.finalizedHeight,
+      finalizedHash: finalRecord.finalizedHash, records: [{ ...finalRecord, outcomesRoot: "0x" + "de".repeat(32) }] });
+    serveTradeFile(signedFill);
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read trades from this record" }));
+    await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    await userEvent.click(screen.getByRole("button", { name: "Find network records" }));
+    await screen.findByText("Could not read the network records.");
+    expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
+  });
+
+  it("checks a chosen file against the record found at the finalized discovery head", async () => {
+    historySource = { state: "none" };
+    findTradeRecords.mockReset().mockResolvedValue({ first: "47", last: "40", finalizedHash: finalRecord.finalizedHash,
+      finalizedHeight: finalRecord.finalizedHeight, records: [finalRecord] });
+    readTradeAnchor.mockReset().mockResolvedValue({ ...finalRecord, finalizedHash: "0x" + "ff".repeat(32) });
+    const archive = serveTradeFile(signedFill);
+    await userEvent.click(screen.getByRole("button", { name: "Find network records" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Read record 47" }));
+    expect(await screen.findByText("Could not check the trade file.")).toBeVisible();
+    expect(archive).not.toHaveBeenCalled();
+  });
+
+  it("finds and reads a wallet trade file without entering a network record number", async () => {
+    historySource = { state: "none" };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    findTradeRecords.mockReset().mockResolvedValue({ first: "47", last: "40", finalizedHash: finalRecord.finalizedHash,
+      finalizedHeight: finalRecord.finalizedHeight, records: [finalRecord] });
+    const archive = serveTradeFile(signedFill);
+    await userEvent.click(screen.getByRole("button", { name: "Find network records" }));
+    const choose = await screen.findByRole("button", { name: "Read record 47" });
+    expect(archive).not.toHaveBeenCalled();
+    await userEvent.click(choose);
+    const list = await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    expect(within(list).getByText(signedFill.id)).toBeVisible();
+    expect(findTradeRecords).toHaveBeenCalledWith({ genesis: healthFixture.data._metadata.genesisHash });
+    expect(archive).toHaveBeenCalledOnce();
+  });
+
   it("reads a chosen snapshot with the index unconfigured and exports only this wallet's trades", async () => {
     historySource = { state: "none" };
     readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
@@ -3939,6 +4038,25 @@ describe("indexed order history for the selected dates", () => {
     const items = within(await screen.findByRole("list", { name: "Indexed orders" })).getAllByRole("listitem");
     return { items, archive };
   }
+
+  it("finds and reads a wallet order file without entering a network record number", async () => {
+    historySource = { state: "none" };
+    wallet.main = orderOwner;
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    findTradeRecords.mockReset().mockResolvedValue({ first: "47", last: "40", finalizedHash: orderAnchor.finalizedHash,
+      finalizedHeight: orderAnchor.finalizedHeight, records: [orderAnchor] });
+    const view = open([]);
+    const at = new Date(Number(signedOrder.tsMs)); view.rerender(tree(at, at));
+    const api = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale"
+        ? new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale))) : api(input, init)));
+    await userEvent.click(screen.getByRole("button", { name: "Find network records" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Read record 47" }));
+    const list = await screen.findByRole("list", { name: "Wallet orders in the checked file" });
+    expect(within(list).getByText("399")).toBeVisible();
+    expect(findTradeRecords).toHaveBeenCalledWith({ genesis: healthFixture.data._metadata.genesisHash });
+  });
 
   it("exports the exact signed order receipt even when no index was configured", async () => {
     historySource = { state: "none" };

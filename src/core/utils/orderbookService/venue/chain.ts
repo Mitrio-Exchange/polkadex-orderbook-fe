@@ -53,6 +53,10 @@ export type TradeSnapshotAnchor = {
   status: "accepted" | "disputed" | "revoked"; governance: false;
 };
 
+export type TradeSnapshotPage = {
+  first: string | null; last: string | null; finalizedHash: string; finalizedHeight: string; records: TradeSnapshotAnchor[];
+};
+
 // A codec can encode a large u64 as hexadecimal in JSON. Never round through a JS number.
 function snapshotInteger(value: unknown): string | null {
   if (typeof value === "number") return Number.isSafeInteger(value) && value >= 0 ? String(value) : null;
@@ -60,7 +64,24 @@ function snapshotInteger(value: unknown): string | null {
   return historyHeight(value) ? value : null;
 }
 
+function operatorRecord(stored: Codec, snapshotId: string, finalizedHash: string, finalizedHeight: string): TradeSnapshotAnchor | null {
+  const record = stored.toJSON() as { kind?: string; status?: string; acceptedAt?: unknown;
+    summary?: { snapshotId?: unknown; outcomesRoot?: unknown } } | null;
+  if (record === null || record?.kind?.toLowerCase() === "governance") return null;
+  const blockNumber = snapshotInteger(record?.acceptedAt);
+  const outcomesRoot = record?.summary?.outcomesRoot;
+  const status = record?.status?.toLowerCase();
+  if (record?.kind?.toLowerCase() !== "operator" || !historyHash(outcomesRoot) ||
+      (status !== "accepted" && status !== "disputed" && status !== "revoked") ||
+      snapshotInteger(record.summary?.snapshotId) !== snapshotId || blockNumber === null ||
+      BigInt(blockNumber) > BigInt(finalizedHeight)) {
+    throw new VenueError({ kind: "malformed", message: "No matching finalized operator snapshot." });
+  }
+  return { snapshotId, blockNumber, finalizedHash, finalizedHeight, outcomesRoot, status, governance: false };
+}
+
 export type ChainReader = {
+  tradeSnapshotPage: (target: { genesis: string; before?: string }) => Promise<TradeSnapshotPage>;
   tradeSnapshotAnchor: (target: TradeSnapshotTarget, options?: { archive: boolean }) => Promise<TradeSnapshotAnchor>;
   assetMeta: (id: bigint) => Promise<{ symbol: string; name: string; decimals: number } | null>;
   ownerOf: (proxy: string) => Promise<string | null>;
@@ -199,38 +220,56 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
       `for the ${name} call`
     );
 
+  async function finalizedVenue() {
+    const api = await ready();
+    const head = await api.rpc.chain.getFinalizedHead();
+    const finalizedHash = head.toHex();
+    if (!historyHash(finalizedHash)) throw new VenueError({ kind: "malformed", message: "Invalid finalized block hash." });
+    const at = await api.at(head);
+    if (String(named(at, "consts", "venueId")) !== String(expected.venueId)) {
+      throw new VenueError({ kind: "config", message: "The finalized block belongs to another venue." });
+    }
+    const finalizedHeight = (await at.query.system.number()).toString();
+    if (!historyHeight(finalizedHeight)) throw new VenueError({ kind: "malformed", message: "Invalid finalized block height." });
+    return { at, finalizedHeight, finalizedHash };
+  }
+
   const reader: ChainReader = {
+    async tradeSnapshotPage({ genesis, before }) {
+      if (!historyHash(genesis) || genesis.toLowerCase() !== expected.genesisHash.toLowerCase() ||
+          (before !== undefined && (!historyHeight(before) || BigInt(before) <= 1n))) {
+        throw new VenueError({ kind: "invalid", message: "Invalid snapshot search." });
+      }
+      return timed(finalizedVenue().then(async ({ at, finalizedHash, finalizedHeight }) => {
+        const tip = (await (named(at, "query", "snapshotNonce") as Storage)()).toString();
+        if (!historyHeight(tip) || (before !== undefined && BigInt(before) > BigInt(tip))) {
+          throw new VenueError({ kind: "malformed", message: "Invalid snapshot search range." });
+        }
+        const first = before === undefined ? BigInt(tip) : BigInt(before) - 1n;
+        if (first === 0n) return { first: null, last: null, finalizedHash, finalizedHeight, records: [] };
+        const last = first > 8n ? first - 7n : 1n;
+        const snapshots = named(at, "query", "snapshots") as Storage;
+        const reads: Promise<TradeSnapshotAnchor | null>[] = [];
+        for (let n = first; n >= last; n--) {
+          const id = n.toString();
+          reads.push(snapshots(id).then(row => operatorRecord(row, id, finalizedHash, finalizedHeight)));
+        }
+        const records = (await Promise.all(reads)).filter(row => row !== null);
+        return { first: first.toString(), last: last.toString(), finalizedHash, finalizedHeight, records };
+      }), "for the finalized snapshot list");
+    },
     async tradeSnapshotAnchor({ genesis, snapshotId, blockNumber }, options) {
       if (!historyHash(genesis) || genesis.toLowerCase() !== expected.genesisHash.toLowerCase() ||
           !historyHeight(snapshotId) || (blockNumber !== undefined && !historyHeight(blockNumber))) {
         throw new VenueError({ kind: "invalid", message: "Invalid indexed snapshot reference." });
       }
-      return timed(ready().then(async api => {
-        const head = await api.rpc.chain.getFinalizedHead();
-        const finalizedHash = head.toHex();
-        if (!historyHash(finalizedHash)) throw new VenueError({ kind: "malformed", message: "Invalid finalized block hash." });
-        const at = await api.at(head);
-        if (String(named(at, "consts", "venueId")) !== String(expected.venueId)) {
-          throw new VenueError({ kind: "config", message: "The finalized block belongs to another venue." });
-        }
-        const [stored, height] = await Promise.all([
-          (named(at, "query", "snapshots") as Storage)(snapshotId), at.query.system.number(),
-        ]);
-        const finalizedHeight = height.toString();
-        const record = stored.toJSON() as { kind?: string; status?: string; acceptedAt?: unknown;
-          summary?: { snapshotId?: unknown; outcomesRoot?: unknown } } | null;
-        const acceptedAt = snapshotInteger(record?.acceptedAt);
-        const outcomesRoot = record?.summary?.outcomesRoot;
-        const status = record?.status?.toLowerCase();
-        if (record?.kind?.toLowerCase() !== "operator" || !historyHash(outcomesRoot) ||
-            (status !== "accepted" && status !== "disputed" && status !== "revoked") ||
-            snapshotInteger(record.summary?.snapshotId) !== snapshotId || acceptedAt === null ||
-            (blockNumber !== undefined && acceptedAt !== blockNumber) ||
-            !historyHeight(finalizedHeight) || BigInt(acceptedAt) > BigInt(finalizedHeight)) {
+      return timed(finalizedVenue().then(async ({ at, finalizedHash, finalizedHeight }) => {
+        const stored = await (named(at, "query", "snapshots") as Storage)(snapshotId);
+        const anchor = operatorRecord(stored, snapshotId, finalizedHash, finalizedHeight);
+        if (!anchor || (blockNumber !== undefined && anchor.blockNumber !== blockNumber)) {
           throw new VenueError({ kind: "malformed", message: "No matching finalized operator snapshot." });
         }
-        const anchor: TradeSnapshotAnchor = { snapshotId, blockNumber: acceptedAt, finalizedHash, finalizedHeight, outcomesRoot, status, governance: false };
-        if (options?.archive && status === "accepted" && !/^0x0{64}$/i.test(outcomesRoot)) {
+        if (options?.archive && anchor.status === "accepted" && !/^0x0{64}$/i.test(anchor.outcomesRoot)) {
           const endpoints = await (named(at, "query", "venueEndpoints") as Storage)();
           const raw = (endpoints.toJSON() as { archiveUrl?: unknown } | null)?.archiveUrl;
           if (typeof raw === "string") anchor.archiveUrl = isHex(raw) ? hexToString(raw) : raw;

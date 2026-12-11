@@ -55,3 +55,18 @@ it("shows the signed receipt in the independent order list", () => {
   fireEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
   expect(screen.getByText("Coin received").nextElementSibling).toHaveTextContent("native");
 });
+
+it("hides a discovered file choice after a newer individual check finds a dispute", async () => {
+  const anchor = { snapshotId: "47", blockNumber: "300", finalizedHeight: "400", finalizedHash: "0x" + "ab".repeat(32),
+    outcomesRoot: "0x" + "cd".repeat(32), status: "accepted" as const, governance: false as const };
+  const page = { first: "47", last: "40", finalizedHeight: anchor.finalizedHeight, finalizedHash: anchor.finalizedHash, records: [anchor] };
+  const scope = { discover: vi.fn().mockResolvedValue(page), reads: new Map(), check: vi.fn() };
+  const props = { genesis: "network", account: "wallet", from: new Date(0), through: new Date(1), indexed: null, withdrawn: new Set<string>() };
+  const view = render(<WalletSnapshotOrders {...props} scope={scope} />);
+  fireEvent.click(screen.getByRole("button", { name: "Find network records" }));
+  expect(await screen.findByRole("button", { name: "Read record 47" })).toBeVisible();
+  const latest = { ...anchor, finalizedHeight: "401", finalizedHash: "0x" + "ef".repeat(32), status: "disputed" as const };
+  view.rerender(<WalletSnapshotOrders {...props} scope={{ ...scope, reads: new Map([["47/", { anchor: latest }]]) }} />);
+  expect(screen.queryByRole("button", { name: "Read record 47" })).toBeNull();
+  expect(screen.getByText("Record 47. This network record is in dispute.")).toBeVisible();
+});
