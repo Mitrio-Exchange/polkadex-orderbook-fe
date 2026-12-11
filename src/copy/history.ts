@@ -251,7 +251,7 @@ export const HISTORY = {
   earlierRecord: "Earlier record number",
   readEarlierTerms: "Read earlier order terms",
   earlierWithdrawn: "The network withdrew the file you chose for the terms.",
-  retryOutcome: "Check the outcome file again",
+  retryOutcome: "Check the outcome file once more",
   earlierUnavailable: "Could not use the earlier record for these terms.",
   walletFileOrders: "Wallet orders in the checked file",
   exportFileOrders: "Save wallet orders from this file",
