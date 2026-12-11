@@ -346,6 +346,21 @@ describe("a withdrawal's status, in words", () => {
     expect(text()).not.toContain(TRANSFER_STATUS.ready);
   });
 
+  it.each(["Deposits", "Withdrawals"] as const)("offers a balance check only for failed transfers in %s", async tab => {
+    const failed = "FAILED: internal detail";
+    lists = { ...ROWS,
+      deposits: [failed, "UNRECOGNIZED"].map(status => ({ ...ROWS.deposits[0], status })),
+      allWithdrawals: [withdrawal(failed), withdrawal("UNRECOGNIZED", 41)],
+    };
+    await open(tab);
+    const refusal = screen.getByText(TRANSFER_STATUS.failed);
+    expect(refusal).toHaveTextContent(/did not go through/i);
+    expect(refusal).toHaveTextContent(/check your balance in Funds/i);
+    expect(screen.getByText(TRANSFER_STATUS.unknown)).not.toHaveTextContent(/check your balance/i);
+    expect(text()).not.toContain("internal detail");
+    expect(screen.queryByRole("button", { name: COLLECT.collectYourself })).toBeNull();
+  });
+
   it("says an unknown or missing status as not known, never as a value", async () => {
     lists = { ...ROWS, allWithdrawals: [withdrawal("SOMETHING_NEW: a reason"), withdrawal(undefined, 41)] };
     await open("Withdrawals");
