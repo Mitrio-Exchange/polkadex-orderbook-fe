@@ -110,6 +110,8 @@ Iteration 124 checked guidance after a refused device removal and recovery from 
 
 Iteration 125 checked market search, the favourites filter and mobile tab focus at 320 CSS px with normal, double and quadruple text in Chrome. Physical device checks remain open (#89).
 
+Iteration 126 checked direct exit refusal guidance, rechecking coins and a new dispute. No second submission occurred. Live qualification and the broader copy audit remain open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
