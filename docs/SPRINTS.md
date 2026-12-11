@@ -7,6 +7,62 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 95, historical buy proceeds from the checked file (#64)
+
+Wallet > History > Trades calculates historical buy proceeds from a checked archive record, even when no recent exchange receipt exists. The receipt and both dated CSVs use the exact base amount and the fee for the wallet's side. They identify the source and explain any contradictory amounts. A withdrawal or new range read clears file-derived totals.
+
+**Red run.**
+
+At baeeb8c both funding-wallet and trading-key route tests failed to find the gross amount after a successful file check. At 5a5a3fa the verified window lacked matchingBaseAmount, three receipt cases failed on missing totals or reasons, and the route tests for excess fees and disagreeing sources lacked the expected messages. Chrome reached the matching record at both widths and could not find its 400-unit buy receipt. At 854f123 a valid disagreement in a group of repeated exchange records incorrectly produced a total, and two wallet tests failed to find the mixed-range disclosure.
+
+**Green run.**
+
+With Node 22 and the example settings, 6,042 Vitest cases passed in 281 files. TypeScript, repository guards and the production build passed. Eight Chrome checks passed across trades and orders at 320 px with 200% text and at 1280 px. The checked trade showed 400 units gross, 1 unit in fees and 399 net. The downloaded CSV contained the same amounts and named the source. The production build retains its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| substitute quote units for base units | returns the exact archived base amount only for the fully matched fill |
+| accept the right trade ID with different row fields | returns the exact archived base amount only for the fully matched fill |
+| round the archived unsigned 128-bit amount | returns the exact archived base amount only for the fully matched fill |
+| reuse a withdrawn file receipt | withholds file proceeds when inclusion or the finalized observation is missing or withdrawn |
+| release file amounts without a finalized anchor | withholds file proceeds when inclusion or the finalized observation is missing or withdrawn |
+| disconnect the verified window from wallet receipts | shows exact historical buy proceeds from a checked file for a trading key |
+| omit the finalized range evidence when calculating receipts | shows exact historical buy proceeds from a checked file for a trading key |
+| charge the taker fee to a maker buy | subtracts only the buyer's fee from an exact archive amount on a self-trade |
+| round gross before subtracting the wallet fee | subtracts only the buyer's fee from an exact archive amount on a self-trade |
+| discard a valid zero net receipt | retains exact zero net and rejects a file fee above the available base |
+| allow negative historical buy proceeds | retains exact zero net and rejects a file fee above the available base |
+| report a total despite an exchange disagreement | keeps conflicting archive and exchange receipts unresolved and accepts agreeing sources |
+| inspect only the first exchange receipt for a contradiction | keeps a valid disagreement visible alongside incomplete or repeated exchange receipts in either order |
+| treat an incomplete exchange receipt as a contradictory amount | keeps a valid disagreement visible alongside incomplete or repeated exchange receipts in either order |
+| attribute archived proceeds to the exchange receipt | shows exact historical buy proceeds from a checked file for a trading key |
+| hide the buy amount source on the receipt | shows exact historical buy proceeds from a checked file for a trading key |
+| omit amount provenance from the downloaded row | shows exact historical buy proceeds from a checked file for a trading key |
+| lose the reason the file fee prevents a total | explains unavailable historical buy totals when the fee values disagree |
+| lose the reason the exchange and file disagree | explains unavailable historical buy totals when the sources values disagree |
+| describe a contradictory receipt as missing in a mixed range | explains unavailable historical buy totals when the fee values disagree |
+
+**Pre-submission review.**
+
+Reviewed the final diff against main at 163f2eb, B3's date-range export acceptance, and the earlier archive, wallet-side and exchange-receipt checks. Followed the normal indexed and reconciled paths, verified exact arithmetic near the u128 limit, valid zero amounts, both sides of a self-trade, repeated exchange records, mismatched fields and withdrawal. A checked file with a contradictory valid exchange receipt or a fee above gross keeps the original fee visible and explains the missing totals. The review corrected a duplicate receipt masking a disagreement and a range summary implying a missing receipt when sources actually conflicted. The maintained external UX notes were unavailable for comparison, so the review used the tracked copy.
+
+**Not done.**
+
+B3 and FC-09 remain partial. A buy needs a matching checked file or a usable exchange receipt. Live venue-indexer responses, independent rebuilding, independent review and release-testnet qualification remain open. The Chrome fixture uses the venue's published vector and fixture network responses.
+
+- TDD-red: baeeb8c | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: baeeb8c | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: baeeb8c | src/pages/History.test.tsx | src/components/wallet/TradeCsv.tsx
+- TDD-red: baeeb8c | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 5a5a3fa | src/lib/indexer/outcomes.test.ts | src/lib/indexer/outcomes.ts
+- TDD-red: 5a5a3fa | src/lib/indexer/tradeReceipts.test.ts | src/lib/indexer/tradeFile.ts
+- TDD-red: 5a5a3fa | src/lib/indexer/tradeReceipts.test.ts | src/lib/indexer/tradeReceipts.ts
+- TDD-red: 854f123 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 854f123 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 854f123 | src/lib/indexer/tradeReceipts.test.ts | src/lib/indexer/tradeReceipts.ts
+
 ## 2026-12-11 - Iteration 94, verify a wallet trade against the signed archive (#65)
 
 Wallet > History > Trades can check an indexed trade against the archive named by the finalized venue record. The wallet verifies the whole file, compares the indexed fields and reads the finalized snapshot again. Both dated trade CSVs record inclusion with its observed block height and hash. Changing or rereading the range clears the check.

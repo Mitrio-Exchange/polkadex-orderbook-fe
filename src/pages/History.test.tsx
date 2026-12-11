@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { hexToU8a } from "@polkadot/util";
+import { blake2AsHex } from "@polkadot/util-crypto";
+import { compact, concat, u128 } from "@/venue/scale";
 import { format } from "date-fns";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as SessionContext } from "@orderbook/core/providers/user/sessionProvider/context";
@@ -2005,7 +2008,7 @@ describe("indexed trade range export", () => {
   const finalRecord = { snapshotId: "47", blockNumber: "300", finalizedHash: "0x" + "33".repeat(32), finalizedHeight: "4850",
     outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example/venue", status: "accepted", governance: false };
 
-  function serveTradeFile(fill: typeof signedFill, archiveResponse?: (signal: AbortSignal) => Response | Promise<Response>) {
+  function serveTradeFile(fill: typeof signedFill, archiveResponse?: (signal: AbortSignal) => Response | Promise<Response>, otherFills: typeof signedFill[] = []) {
     const archive = vi.fn();
     vi.stubGlobal("fetch", vi.fn(async (url, init) => {
       if (String(url) === finalRecord.archiveUrl + "/snapshots/47/outcomes.scale") {
@@ -2015,7 +2018,7 @@ describe("indexed trade range export", () => {
         return new Response(bytes, { status: 200 });
       }
       const { query } = JSON.parse(init.body);
-      const result = query.includes("venueTrades") ? page([fill], "end") :
+      const result = query.includes("venueTrades") ? page([fill, ...otherFills], "end") :
         query.includes("venueSnapshots") ? snapshotPage([], null, false) : healthFixture;
       return new Response(JSON.stringify(result));
     }));
@@ -2067,6 +2070,65 @@ describe("indexed trade range export", () => {
     await waitFor(() => expect(signal?.aborted).toBe(false));
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(signal?.aborted).toBe(true);
+  });
+
+  it.each(["funding wallet", "trading key"])("shows exact historical buy proceeds from a checked file for a %s", async route => {
+    if (route === "trading key") wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [] };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    const receipt = within(item).getByRole("group", { name: "Order that matched it" });
+    const gross = "Gross in the coin's smallest units";
+    const net = "Net in the coin's smallest units";
+    const source = "The buy totals come from the checked trade file.";
+    expect(within(receipt).queryByText(gross)).toBeNull();
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await within(item).findByText("Trade matches the network file");
+    expect(within(receipt).getByText(gross).nextElementSibling).toHaveTextContent(/^400$/);
+    expect(within(receipt).getByText(net).nextElementSibling).toHaveTextContent(/^399$/);
+    expect(within(receipt).getByText(source)).toBeVisible();
+    expect(screen.queryByText("Buy totals are blank in the CSV.")).toBeNull();
+    const labels = route === "trading key" ? [download, "Export trades for these dates"] : [download];
+    for (const label of labels) {
+      const [row] = csvRecords(await downloadHistoryCsv(label));
+      expect(row).toMatchObject({ [gross]: "400", [net]: "399", "Fee (smallest units)": "1", "Amount note": source });
+    }
+    readTradeAnchor.mockResolvedValue({ ...finalRecord, status: "revoked" });
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    expect(await within(item).findByText("Network record withdrawn")).toBeVisible();
+    expect(within(receipt).queryByText(gross)).toBeNull();
+    expect(csvRecords(await downloadHistoryCsv(download))[0]).toMatchObject({ [gross]: "", [net]: "" });
+  });
+
+  it.each(["fee", "sources"])("explains unavailable historical buy totals when the %s values disagree", async problem => {
+    const message = problem === "fee" ? "The fee is more than the buy amount in the trade file." :
+      "The exchange and the trade file show different buy totals.";
+    const record = hexToU8a(outcomeVector.records[3].scale);
+    record.set(u128(problem === "fee" ? 0n : 400n), 67);
+    readTradeAnchor.mockReset().mockResolvedValue({ ...finalRecord, outcomesRoot: blake2AsHex(record) });
+    wallet.trade = "5Trade";
+    const exchangeBuy = { ...matchedBuy().trade, tradeId: signedFill.id, timestamp: new Date(Number(signedFill.tsMs)),
+      execution: { role: "taker", price: "250", lots: "4" }, base_qty: "0.000000000401", quote_qty: "0.001",
+      received: { coin: "UNIT", gross: "0.000000000401", fee: "0.000000000001", net: "0.0000000004" } };
+    const second = { ...signedFill, id: "22:20:22", seq: "22", takerOrder: "22" };
+    lists = { ...ROWS, trades: [...(problem === "fee" ? [] : [exchangeBuy]), { ...exchangeBuy, tradeId: second.id }] };
+    serveTradeFile(signedFill, () => new Response(concat(compact(1), record)), [second]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    if (problem === "sources") expect(within(item).getByText("401")).toBeVisible();
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await within(item).findByText("Trade matches the network file");
+    expect(within(item).getByText(message)).toBeVisible();
+    expect(screen.getByText("Some buy totals are blank. See each trade for details.")).toBeVisible();
+    for (const label of [download, "Export trades for these dates"]) {
+      const row = csvRecords(await downloadHistoryCsv(label)).find(entry => entry["Trade ID"] === signedFill.id);
+      expect(row).toMatchObject({ "Amount note": message, "Network record": "Trade matches the network file",
+        "Gross in the coin's smallest units": "", "Net in the coin's smallest units": "", "Fee (smallest units)": "1" });
+    }
   });
 
   it("keeps an indexed fill unverified when its price differs from the signed file", async () => {

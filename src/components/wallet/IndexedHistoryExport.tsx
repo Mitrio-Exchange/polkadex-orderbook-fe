@@ -41,7 +41,7 @@ type RangeFormat<K extends RangeKind, R> = {
   kind: K; headers: string[]; read: string; save: string; file: string; note: (rows: R[]) => string | null;
   complete: string; empty: string; conflict: string; partial: string;
   count: (n: number) => string;
-  format: (rows: RowOf[K][], account: string, withdrawn: ReadonlySet<string>, recent?: Trade[]) => R[] | null;
+  format: (rows: RowOf[K][], account: string, withdrawn: ReadonlySet<string>, recent?: Trade[], reads?: SnapshotReads) => R[] | null;
   cells: (row: R, reads?: SnapshotReads) => string[];
   List: ComponentType<{ rows: R[]; snapshotScope?: TradeSnapshotScope }>;
 };
@@ -64,12 +64,14 @@ const trades: RangeFormat<"trades", WalletTradeLeg> = {
   note: rows => {
     const buys = rows.filter(leg => leg.side === "buy");
     if (!buys.some(leg => leg.gross === null)) return null;
-    return buys.some(leg => leg.gross !== null) ? H.unmatchedBuyCsvNote : H.buyCsvNote;
+    if (buys.every(leg => leg.gross === null)) return H.buyCsvNote;
+    return buys.some(leg => leg.buyEvidence === "conflict" || leg.buyEvidence === "excessFee")
+      ? H.conflictingBuyCsvNote : H.unmatchedBuyCsvNote;
   },
   kind: "trades", headers: tradeHeaders, read: H.readIndexedTrades, save: H.exportIndexedTrades, file: H.indexedFile,
   complete: H.indexedTradesComplete, empty: H.indexedTradesEmpty,
   conflict: H.indexedTradesConflict, partial: H.indexedTradesPartial, count: H.indexedTradeCount,
-  format: (rows, account, withdrawn, recent) => walletTradeLegs(withRevocations("trades", rows, withdrawn), account, recent),
+  format: (rows, account, withdrawn, recent, reads) => walletTradeLegs(withRevocations("trades", rows, withdrawn), account, recent, reads),
 };
 
 type HistoryRenderer<R> = (rows: R[] | null, indexRead: IndexRangeRead | null, snapshotScope?: TradeSnapshotScope) => ReactNode;
@@ -106,27 +108,23 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const withdrawals = chainWithdrawals.data?.size
     ? new Set([...(known.data ?? []), ...chainWithdrawals.data]) : known.data ?? noWithdrawals;
   const withdrawalNote = records.length ? (lastPage?.withdrawalsChecked ? H.withdrawnChecked : H.withdrawnGap) : "";
-  const rows = key.ok && complete ? view.format(records, key.hex, withdrawals, props.recent) : null;
-  const List = view.List;
-  const note = rows?.length ? view.note(rows) : null;
-  const count = view.kind === "trades" ? records.length : rows?.length ?? 0;
-  const gap = source ? blocksBehindTarget(source) : null;
-  const checkedAt = list.dataUpdatedAt ? new Date(list.dataUpdatedAt).toISOString() : "";
-  const indexRead = complete && rows ? {
-    from: from.toISOString(), through: through.toISOString(), checkedAt,
-    height: source?.lastProcessedHeight ?? "", target: source?.targetHeight ?? "",
-    gap: gap?.toString() ?? "", withdrawalNote,
-  } : null;
-  const status = sourceChanged ? H.collectionSourceChanged : list.isError ? H.depositPagesFailed
-    : complete ? (rows === null ? view.conflict : count ? view.count(count) : view.empty)
-    : paused ? H.depositRangePaused : list.hasNextPage ? view.partial : null;
-  return <div className="border-t border-border px-4 py-3">
-    <Button size="sm" variant="secondary" onClick={reading ? stopRange : () => void readRange(complete)}>
-      {reading ? H.stopReading : view.read}
-    </Button>
-    {status && <p role="status" className="text-sm text-muted">{status}</p>}
-    <TradeSnapshotReads network={network} key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime(),
-      ...chainWithdrawalsKey, source?.deployment, complete, list.dataUpdatedAt])}>{snapshotScope => <>
+  function content(snapshotScope?: TradeSnapshotScope) {
+    const rows = key.ok && complete ? view.format(records, key.hex, withdrawals, props.recent, snapshotScope?.reads) : null;
+    const List = view.List;
+    const note = rows?.length ? view.note(rows) : null;
+    const count = view.kind === "trades" ? records.length : rows?.length ?? 0;
+    const gap = source ? blocksBehindTarget(source) : null;
+    const checkedAt = list.dataUpdatedAt ? new Date(list.dataUpdatedAt).toISOString() : "";
+    const indexRead = complete && rows ? {
+      from: from.toISOString(), through: through.toISOString(), checkedAt,
+      height: source?.lastProcessedHeight ?? "", target: source?.targetHeight ?? "",
+      gap: gap?.toString() ?? "", withdrawalNote,
+    } : null;
+    const status = sourceChanged ? H.collectionSourceChanged : list.isError ? H.depositPagesFailed
+      : complete ? (rows === null ? view.conflict : count ? view.count(count) : view.empty)
+      : paused ? H.depositRangePaused : list.hasNextPage ? view.partial : null;
+    return <>
+      {status && <p role="status" className="text-sm text-muted">{status}</p>}
       {indexRead && rows && <>
         <p className="text-xs text-muted">{view.complete}</p>
         {checkedAt && <LastRead checkedAt={list.dataUpdatedAt} label={H.indexedLastRead} />}
@@ -140,7 +138,14 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
             indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
       </>}
       {props.renderHistory ? props.renderHistory(rows, indexRead, snapshotScope) : rows && <List rows={rows} snapshotScope={snapshotScope} />}
-    </>}</TradeSnapshotReads>
+    </>;
+  }
+  return <div className="border-t border-border px-4 py-3">
+    <Button size="sm" variant="secondary" onClick={reading ? stopRange : () => void readRange(complete)}>
+      {reading ? H.stopReading : view.read}
+    </Button>
+    <TradeSnapshotReads network={network} key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime(),
+      ...chainWithdrawalsKey, source?.deployment, complete, list.dataUpdatedAt])}>{content}</TradeSnapshotReads>
   </div>;
 }
 

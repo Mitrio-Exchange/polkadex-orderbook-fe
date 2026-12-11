@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { hasTradeFile, readTradeFile, sameFinalizedSnapshot, signedRecord, snapshotKey, type SnapshotRead, type SnapshotReads } from "@/lib/indexer/tradeFile";
+import { hasTradeFile, readTradeFile, sameFinalizedSnapshot, signedTrade, snapshotKey, type SnapshotRead, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import { Button } from "@/ui";
 import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
 import type { TradeSnapshotAnchor } from "@orderbook/core/utils/orderbookService/venue/chain";
@@ -8,7 +8,7 @@ import { fromAppTrade, mergeTrades } from "@/lib/indexer/merge";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
 import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import type { IndexedTrade } from "@/lib/indexer/types";
-import { ReconciledTradeCsv, type TradeCsvRange } from "./TradeCsv";
+import { buyAmountNote, ReconciledTradeCsv, type TradeCsvRange } from "./TradeCsv";
 import { IndexedHistoryFields, IndexedHistoryList, type HistoryField } from "./IndexedHistoryList";
 
 const roleName = (leg: WalletTradeLeg) => leg.role === "maker" ? H.maker : H.taker;
@@ -74,7 +74,7 @@ export function TradeSnapshotReads({ network, children }: {
       if (!sameFinalizedSnapshot(anchor, fresh)) return show({ failed: mode });
       if (fresh.status === "revoked") network.markWithdrawn(fresh.snapshotId);
       if (fresh.status !== "accepted") return show({ anchor: fresh });
-      show({ anchor: fresh, file: { matchesTrade: verified.matchesTrade } });
+      show({ anchor: fresh, file: { matchingBaseAmount: verified.matchingBaseAmount } });
     } catch {
       show({ failed: mode });
     } finally {
@@ -108,7 +108,7 @@ function TradeSnapshotCheck({ fill, scope }: { fill: IndexedTrade; scope: TradeS
       {anchor && anchor.status !== "revoked" && <>
         <IndexedHistoryFields fields={anchorFields} row={anchor} />
         {anchor.status === "disputed" ? <p>{H.snapshotDisputed}</p> : !hasTradeFile(anchor) ? <p>{H.emptySnapshot}</p>
-          : !read.file ? <p>{H.tradeFilePending}</p> : !read.file.matchesTrade(fill) && <p>{H.tradeFileMismatch}</p>}
+          : !read.file ? <p>{H.tradeFilePending}</p> : read.file.matchingBaseAmount(fill) === null && <p>{H.tradeFileMismatch}</p>}
       </>}
     </div>
   </div>;
@@ -128,7 +128,7 @@ export function IndexedTradeList({ rows, recent, csvRange, snapshotScope }: { ro
   const fills = merged.rows.reverse();
   const fields: HistoryField<IndexedTrade>[] = [...fillFields, {
     label: H.snapshotEvidence, live: true, value: fill => fill.revoked ? H.revoked :
-      signedRecord(fill, snapshotScope?.reads) ? H.tradeFileMatch : H.snapshotUnchecked,
+      signedTrade(fill, snapshotScope?.reads) ? H.tradeFileMatch : H.snapshotUnchecked,
   }];
   return <>
     {csvRange && <ReconciledTradeCsv reads={snapshotScope?.reads} fills={fills} receipts={receipts} range={csvRange} recent={recent?.trades ?? []} rejected={merged.rejected} />}
@@ -145,7 +145,7 @@ export function IndexedTradeList({ rows, recent, csvRange, snapshotScope }: { ro
             fill={row.trade} scope={snapshotScope} />}
           {receipts.get(row.id)!.map(leg => <div key={leg.role} role="group" aria-label={roleName(leg)} className="mt-3 border-l-2 border-border pl-3">
             <IndexedHistoryFields fields={receiptFields} row={leg} />
-            {leg.side === "buy" && <p className="mt-1 text-xs text-muted">{leg.gross === null ? H.buyReceiptsUnknown : H.matchedBuyTotals}</p>}
+            {leg.side === "buy" && <p className="mt-1 text-xs text-muted">{buyAmountNote(leg, H.buyReceiptsUnknown)}</p>}
           </div>)}
         </>;
       }} />
