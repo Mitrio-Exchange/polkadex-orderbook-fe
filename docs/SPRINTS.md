@@ -7,6 +7,29 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 59, History access with a funding wallet (#64)
+
+When a wallet is connected without a selected trading key, Waiting, Order History, Trade History and Sends to wallet now explain how to choose a key and link to This device. Selecting a key starts the read. Funds added still reads from the funding wallet alone. The embedded order and trade histories in Advanced Trade share the same behavior.
+
+**Red run.**
+
+At 3c94ae9, six new cases failed and 75 passed in src/pages/History.test.tsx. Before a key was selected the real readers produced the empty order and trade messages, a spinner for Waiting and a connection error for Sends to wallet. Both embedded histories lacked the This device link. The funding-only deposit control passed.
+
+**Green run.**
+
+All 5,233 tests across 273 files passed, including all 81 History tests. TypeScript and the production build passed.
+
+**Mutation probes.**
+
+The four tab cases caught bypassing the device check and replacing the prompt with a connection error. The funding-only deposit case caught applying the check to deposits. Both embedded panel cases caught prompting a signed-out wallet, and the embedded trade case failed when that panel bypassed the check. The four tab cases and both embedded cases caught a link pointing to the wallet overview. All six changes were restored.
+
+**Not done.**
+
+The tests used local venue fixtures. Complete indexed History, requested-range exports and live reconciliation remain open under #64. UX review used the repository copy because the maintained file was unavailable.
+
+- TDD-red: 3c94ae9 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 3c94ae9 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-10 - Iteration 58, transfer history page cursors (#63)
 
 The shared account-history reader checks each nonempty page against every cursor seen in the current read, including its starting cursor. A repeat keeps the earlier accepted pages and reports an incomplete read. An empty final page completes the read while retaining the cursor of the last accepted record. Distinct transfers in the same block can still span multiple pages.

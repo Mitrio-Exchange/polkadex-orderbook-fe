@@ -6,6 +6,7 @@ import { createIndexerClient } from "@/lib/indexer/client";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
 import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
+import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useSessionProvider } from "@orderbook/core/providers/user/sessionProvider";
 import { useEffect, useState, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -37,6 +38,7 @@ import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { WALLET } from "@/lib/routes/wallet";
 import { HISTORY_TAB, historyTab, type HistoryTab } from "@/lib/routes/history";
 import { orderStatusText } from "@/lib/trading/orderStatus";
 import { transferStatusKind, type TransferDirection } from "@/lib/wallet/transferStatus";
@@ -112,11 +114,7 @@ export function History() {
             </div>
           </div>
           <div className="min-h-[300px]">
-            {tab === HISTORY_TAB.open && <OpenOrders />}
-            {tab === HISTORY_TAB.orders && <OrderHistory />}
-            {tab === HISTORY_TAB.trades && <TradeHistory />}
-            {tab === HISTORY_TAB.deposits && <Deposits />}
-            {tab === HISTORY_TAB.withdrawals && <Withdrawals />}
+            <HistoryList tab={tab} />
           </div>
         </Card>
       </ConnectGate>
@@ -124,6 +122,33 @@ export function History() {
   );
 }
 
+const historyLists = {
+  open: OpenOrders,
+  orders: OrderHistoryRows,
+  trades: TradeHistoryRows,
+  deposits: Deposits,
+  withdrawals: Withdrawals,
+};
+
+function HistoryList({ tab }: { tab: HistoryTab }) {
+  const { selectedAddresses } = useProfile();
+  if (tab !== HISTORY_TAB.deposits && selectedAddresses?.mainAddress && !selectedAddresses.tradeAddress) {
+    return <p className="px-4 py-6 text-sm text-muted">
+      {HISTORY.keyNeeded}{" "}
+      <Link className="font-semibold text-accent-2 underline" to={WALLET.accounts}>{TERMS.thisDevice}</Link>
+    </p>;
+  }
+  const List = historyLists[tab];
+  return <List />;
+}
+
+export function OrderHistory() {
+  return <HistoryList tab={HISTORY_TAB.orders} />;
+}
+
+export function TradeHistory() {
+  return <HistoryList tab={HISTORY_TAB.trades} />;
+}
 
 function HistoryRange({ dateFrom, dateTo, dispatchUserSessionData }: ReturnType<typeof useSessionProvider>) {
   const [from, setFrom] = useState(() => format(dateFrom, "yyyy-MM-dd"));
@@ -257,7 +282,7 @@ function displayHistoryDecimal(value: string | null, places?: number): string {
   return decimal.toFormat(Math.max(minimum, decimal.decimalPlaces() ?? 0));
 }
 
-export function OrderHistory() {
+function OrderHistoryRows() {
   const { dateFrom, dateTo } = useSessionProvider();
   // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
@@ -328,7 +353,7 @@ export function OrderHistory() {
   );
 }
 
-export function TradeHistory() {
+function TradeHistoryRows() {
   const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
   const { trades, checkedAt, hasUndated, observedDates, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
