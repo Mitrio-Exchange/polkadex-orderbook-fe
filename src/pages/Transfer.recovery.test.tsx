@@ -64,10 +64,23 @@ it("restores an uncertain sent deposit after remount, with no resend action or w
   expect(screen.queryByRole("button", { name: T.done })).not.toBeInTheDocument();
   expect(mock.deposit).toHaveBeenCalledOnce(); expect(mock.check).not.toHaveBeenCalled();
 });
+it("shows the balance check for a restored refusal without submitting again", async () => {
+  mock.saved = { ...saved, outcome: { state: "failed", hash } };
+  open();
+  const refusal = await screen.findByText(P.failed);
+  expect(refusal).toHaveTextContent(/check your wallet balance in Funds and review the amount/i);
+  expect(screen.getByText(hash)).toBeVisible();
+  expect(screen.queryByRole("button", { name: M.confirm })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: T.done }));
+  await screen.findByPlaceholderText("0.00");
+  expect(mock.acknowledge).toHaveBeenCalledWith(hash);
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
 it("offers a bounded read-only search and leaves a failed check visibly unresolved", async () => {
   mock.saved = saved; mock.check.mockRejectedValueOnce(Error("offline")); open();
   await userEvent.click(await screen.findByRole("button", { name: T.more }));
   expect(await screen.findByText(T.checkFailed)).toBeInTheDocument();
+  expect(screen.queryByText(P.failed)).not.toBeInTheDocument();
   expect(screen.getByText(T.pending)).toBeInTheDocument(); expect(mock.deposit).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: T.more })).toBeEnabled();
 });
