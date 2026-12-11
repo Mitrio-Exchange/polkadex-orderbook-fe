@@ -2048,6 +2048,36 @@ describe("indexed trade range export", () => {
     expect(within(receipt).queryByText("The trade file still needs a check.")).toBeNull();
   });
 
+  it("reports an empty operator window for a selected fill without offering a file check", async () => {
+    readTradeAnchor.mockReset().mockResolvedValue({ status: "accepted", snapshotId: buy.snapshotId, blockNumber: buy.blockNumber,
+      finalizedHeight: "4850", finalizedHash: buy.taker, outcomesRoot: "0x" + "00".repeat(32), governance: false });
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const receipt = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("This network record has no trades.")).toBeVisible();
+    expect(within(receipt).getByText("4850")).toBeVisible();
+    expect(within(receipt).queryByText("The trade file still needs a check.")).toBeNull();
+  });
+
+  it("keeps finalized provenance with a dispute and clears it after a failed recheck", async () => {
+    readTradeAnchor.mockReset().mockResolvedValueOnce({ status: "disputed", snapshotId: buy.snapshotId, blockNumber: buy.blockNumber,
+      finalizedHeight: "4850", finalizedHash: buy.taker, outcomesRoot: buy.maker, governance: false })
+      .mockRejectedValueOnce(new Error("offline"));
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const receipt = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("This network record is in dispute.")).toBeVisible();
+    expect(within(receipt).getByText("4850")).toBeVisible();
+    expect(within(receipt).getByText(buy.taker)).toBeVisible();
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("Could not check this network record.")).toBeVisible();
+    expect(within(receipt).queryByText("4850")).toBeNull();
+  });
+
   it("keeps an indexed receipt readable when its network commitment cannot be confirmed", async () => {
     readTradeAnchor.mockReset().mockRejectedValue(new Error("network record unavailable"));
     serve([page([buy], "done")]);

@@ -521,6 +521,19 @@ describe("finalized trade snapshot", () => {
     expect(finalised.query.venueSettlement.snapshots).not.toHaveBeenCalled();
   });
 
+  it("rejects a rounded codec number even when the requested text equals its rounded value", async () => {
+    exit.base = { ...record, summary: { ...summary, snapshotId: 9007199254740992 } };
+    await expect(reader().reader.tradeSnapshotAnchor({ ...target, snapshotId: "9007199254740992" })).rejects.toThrow();
+  });
+
+  it("bounds a stalled finalized trade snapshot lookup", async () => {
+    vi.useFakeTimers();
+    chain.hang = true;
+    const rejection = expect(reader().reader.tradeSnapshotAnchor(target)).rejects.toThrow(/did not answer/);
+    await vi.advanceTimersByTimeAsync(20001);
+    await rejection;
+  });
+
   it("rejects a finalized runtime for another venue", async () => {
     api.at.mockResolvedValueOnce({ ...finalised, consts: { venueSettlement: { ...finalised.consts.venueSettlement, venueId: text(4) } } });
     exit.base = record;
