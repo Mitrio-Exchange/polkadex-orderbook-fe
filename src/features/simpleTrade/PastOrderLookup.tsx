@@ -41,7 +41,7 @@ function EarlierTerms({ order, current, scope, withdrawn }: {
 }) {
   const [id, setId] = useState("");
   const read = scope.reads.get(snapshotKey({ snapshotId: id }));
-  const { prior, status } = useEarlierOrderFile(current, id, read, withdrawn, scope);
+  const { prior, status, retryOutcome } = useEarlierOrderFile(current, id, read, withdrawn, scope);
   if (!current) return null;
   const row = prior ? current.file.walletOrders(order.account, order.tsMs, order.tsMs, prior.file)
     .find(item => item.id === order.id && item.termsSnapshotId === prior.anchor.snapshotId) : undefined;
@@ -52,6 +52,7 @@ function EarlierTerms({ order, current, scope, withdrawn }: {
     <OrderRecordPicker selected={id} onEdit={() => setId("")} label={H.earlierRecord} action={H.readEarlierTerms} before={order.snapshotId}
       pending={read?.pending ? id : undefined} onRead={number => { setId(number); void scope.check({ snapshotId: number }, "file"); }} />
     {status && <p role="status">{status}</p>}
+    {retryOutcome && <Button size="sm" variant="secondary" onClick={retryOutcome}>{H.retryOutcome}</Button>}
     {prior && (!row || !row.outcome || mismatch) && <p role="status">{mismatch ? H.orderFileMismatch : H.earlierUnavailable}</p>}
     {row?.outcome && prior && comparison && !mismatch && <>
       <p>{row.filledLots === null ? W.tradedUnknown : H.fileOrderGaps}</p>

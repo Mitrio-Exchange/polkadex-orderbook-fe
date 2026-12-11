@@ -69,8 +69,9 @@ export function useEarlierOrderFile(current: CheckedFile | undefined, id: string
     attempted.current = { currentId, read };
     void scope.check({ snapshotId: currentId }, "file");
   }, [needsConfirmation, currentId, read, scope]);
+  const retryOutcome = needsConfirmation && currentId ? () => scope.check({ snapshotId: currentId }, "file") : undefined;
   return { prior: needsConfirmation ? undefined : prior,
-    status: needsConfirmation ? H.earlierUnavailable : status, needsConfirmation };
+    status: needsConfirmation ? H.earlierUnavailable : status, retryOutcome };
 }
 
 export function compareEarlierOrder(row: ArchivedOrder, item: IndexedOrder) {
