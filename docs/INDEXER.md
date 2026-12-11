@@ -85,9 +85,13 @@ After the download it reads the snapshot again. The commitment must agree
 at the same finalized block or at a higher finalized height. A different
 block at the same height, inconsistent status at the same block, or a failed
 read leaves inclusion unresolved. A newly disputed or withdrawn snapshot
-cannot confer inclusion. The screen and both dated trade exports identify
-matching trades and the height and hash at which the match was observed.
-A new range read clears the file check. A later withdrawal takes precedence.
+cannot confer inclusion. The receipt and both dated trade exports show each fill's
+own result, including a match, mismatch, dispute or withdrawal. The height
+and hash identify the finalized observation that supports that result. They
+remain blank during pending or failed checks and for an index-only
+withdrawal. A later index withdrawal clears evidence of an earlier match.
+Each retry checks consistency with the last valid observation, including
+the head read after a download. A new range read clears the file check.
 
 Only finalised blocks: `unfinalizedBlocks: false` in the project, so a reorg
 never shows a deposit that did not happen.
