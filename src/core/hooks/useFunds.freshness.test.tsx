@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +40,7 @@ describe("Funds when a source silently stops reporting", () => {
     client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false, refetchOnWindowFocus: false } } });
   });
   afterEach(() => {
+    cleanup();
     client.clear();
     focusManager.setFocused(undefined);
     vi.useRealTimers();
@@ -55,37 +56,32 @@ describe("Funds when a source silently stops reporting", () => {
   it.each(["wallet", "exchange"] as const)("identifies only the old %s reading when Funds opens", source => {
     const now = Date.now(), old = now - 300_000;
     const view = open(source === "exchange" ? old : now, source === "wallet" ? old : now);
-    try {
-      expect(view.result.current.walletBalanceState).toBe(source === "wallet" ? "stale" : "ready");
-      expect(view.result.current.tradingBalanceState).toBe(source === "exchange" ? "stale" : "ready");
-    } finally { view.unmount(); }
+    expect(view.result.current.walletBalanceState).toBe(source === "wallet" ? "stale" : "ready");
+    expect(view.result.current.tradingBalanceState).toBe(source === "exchange" ? "stale" : "ready");
   });
 
   it("expires without another user action and restores only the source read again", async () => {
     const view = open(Date.now(), Date.now());
-    try {
-      expect(view.result.current.walletBalanceState).toBe("ready");
-      expect(view.result.current.tradingBalanceState).toBe("ready");
-      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
-      expect(view.result.current.walletBalanceState).toBe("stale");
-      expect(view.result.current.tradingBalanceState).toBe("stale");
+    expect(view.result.current.walletBalanceState).toBe("ready");
+    expect(view.result.current.tradingBalanceState).toBe("ready");
+    await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+    expect(view.result.current.walletBalanceState).toBe("stale");
+    expect(view.result.current.tradingBalanceState).toBe("stale");
 
-      await act(async () => {
-        client.setQueryData(QUERY_KEYS.tradingBalances(mainAddress), exchange);
-        await vi.advanceTimersByTimeAsync(1);
-      });
-      expect(view.result.current.tradingBalanceState).toBe("ready");
-      expect(view.result.current.walletBalanceState).toBe("stale");
-      expect(view.result.current.balances[0].freeText).toBe("5");
-    } finally { view.unmount(); }
+    await act(async () => {
+      client.setQueryData(QUERY_KEYS.tradingBalances(mainAddress), exchange);
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(view.result.current.tradingBalanceState).toBe("ready");
+    expect(view.result.current.walletBalanceState).toBe("stale");
+    expect(view.result.current.balances[0].freeText).toBe("5");
   });
+
   it.each(["wallet", "exchange"] as const)("withholds a future-dated %s read after the clock moves back", source => {
     const now = Date.now(), future = now + 120_000;
     const view = open(source === "exchange" ? future : now, source === "wallet" ? future : now);
-    try {
-      expect(view.result.current.walletBalanceState).toBe(source === "wallet" ? "stale" : "ready");
-      expect(view.result.current.tradingBalanceState).toBe(source === "exchange" ? "stale" : "ready");
-    } finally { view.unmount(); }
+    expect(view.result.current.walletBalanceState).toBe(source === "wallet" ? "stale" : "ready");
+    expect(view.result.current.tradingBalanceState).toBe(source === "exchange" ? "stale" : "ready");
   });
 
   it("keeps a silent pending refresh stale after a minute and recovers on a successful read", async () => {
@@ -93,38 +89,55 @@ describe("Funds when a source silently stops reporting", () => {
     let finish!: (rows: typeof exchange) => void;
     sources.balances.mockReturnValue(new Promise<typeof exchange>(resolve => { finish = resolve; }));
     const view = open(Date.now(), Date.now());
-    try {
-      await act(async () => { await vi.advanceTimersByTimeAsync(60_001); });
-      expect(sources.balances).toHaveBeenCalledTimes(1);
-      expect(view.result.current.tradingBalanceState).toBe("stale");
-      expect(view.result.current.walletBalanceState).toBe("stale");
-      await act(async () => { finish(exchange); await vi.advanceTimersByTimeAsync(5); });
-      expect(view.result.current.tradingBalanceState).toBe("ready");
-      expect(view.result.current.walletBalanceState).toBe("stale");
-    } finally { view.unmount(); }
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_001); });
+    expect(sources.balances).toHaveBeenCalledTimes(1);
+    expect(view.result.current.tradingBalanceState).toBe("stale");
+    expect(view.result.current.walletBalanceState).toBe("stale");
+    await act(async () => { finish(exchange); await vi.advanceTimersByTimeAsync(5); });
+    expect(view.result.current.tradingBalanceState).toBe("ready");
+    expect(view.result.current.walletBalanceState).toBe("stale");
   });
 
   it("stops timed exchange reads after the device reports a locked key", async () => {
     focusManager.setFocused(true);
     sources.balances.mockRejectedValue(new VenueError({ kind: "locked", message: "locked" }));
     const view = open(Date.now(), Date.now());
-    try {
-      await act(async () => { await vi.advanceTimersByTimeAsync(180_000); });
-      expect(sources.balances).toHaveBeenCalledTimes(1);
-      expect(view.result.current.tradingBalanceState).toBe("failed");
-    } finally { view.unmount(); }
+    await act(async () => { await vi.advanceTimersByTimeAsync(180_000); });
+    expect(sources.balances).toHaveBeenCalledTimes(1);
+    expect(view.result.current.tradingBalanceState).toBe("failed");
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await vi.advanceTimersByTimeAsync(5);
+    });
+    expect(sources.balances).toHaveBeenCalledTimes(1);
   });
 
   it("checks both sources when a suspended tab returns before its timers run", async () => {
     const view = open(Date.now(), Date.now());
-    try {
-      vi.setSystemTime(Date.now() + 120_000);
-      await act(async () => { focusManager.setFocused(true); await vi.advanceTimersByTimeAsync(5); });
-      expect(sources.holdings).toHaveBeenCalledTimes(1);
-      expect(sources.balances).toHaveBeenCalledTimes(1);
-      expect(view.result.current.walletBalanceState).toBe("stale");
-      expect(view.result.current.tradingBalanceState).toBe("stale");
-    } finally { view.unmount(); }
+    vi.setSystemTime(Date.now() + 120_000);
+    await act(async () => { focusManager.setFocused(true); await vi.advanceTimersByTimeAsync(5); });
+    expect(sources.holdings).toHaveBeenCalledTimes(1);
+    expect(sources.balances).toHaveBeenCalledTimes(1);
+    expect(view.result.current.walletBalanceState).toBe("stale");
+    expect(view.result.current.tradingBalanceState).toBe("stale");
   });
 
+  it("keeps a 59-second-old reading and expires each source at its own deadline", async () => {
+    const now = Date.now();
+    const view = open(now - 59_000, now - 30_000);
+    expect(view.result.current.tradingBalanceState).toBe("ready");
+    expect(view.result.current.walletBalanceState).toBe("ready");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_005); });
+    expect(view.result.current.tradingBalanceState).toBe("stale");
+    expect(view.result.current.walletBalanceState).toBe("ready");
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(view.result.current.walletBalanceState).toBe("stale");
+    await act(async () => {
+      client.setQueryData(QUERY_KEYS.onChainBalances(mainAddress), wallet);
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(view.result.current.walletBalanceState).toBe("ready");
+    expect(view.result.current.tradingBalanceState).toBe("stale");
+  });
 });
