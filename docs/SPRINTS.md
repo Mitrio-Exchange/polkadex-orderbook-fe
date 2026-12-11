@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 76, trade-history range export (#64)
+
+Trade History can read a funding wallet's trades between the selected dates, including both boundaries, without a trading key. The index must identify the configured network and its deployment. Each page is checked for the same source, account, dates and cursor order. Reads pause after 20 pages. The user can stop, resume after a failed page, or reread a completed range from the start. The new CSV is available only after all matching pages have arrived.
+
+The file includes UTC trade and read times, requested dates, market, role, side, price per lot, lots, quote amount, fees in the received coin, and exact sell proceeds before and after fees. Each side of a self-trade has its own fee. Size and quote volume appear once per trade. A revoked record is marked. Other records retain their unchecked status. Buy receipts stay blank because this index projection omits the historical base amount.
+
+**Red run.** Six tests failed at 36c3399 on the missing History control and client method. At 7b55b29 the client sent requests for unusable dates and an unidentified deployment. A completed conflicting read could not be refreshed, and the downloaded file lacked the buy-total explanation. Existing copy tests also rejected ten labels or sentences. At 8c01a55 the second side of a self-trade repeated 15 lots and 90071992547409930123 quote units. At 17ad00b the plain trade-size header was missing. At 4ad316c the offline read stayed pending and the retry message never appeared.
+
+**Green run.** With Node 22 and the tracked example settings, all 5,497 tests across 274 files passed. The three focused suites passed all 1,774 checks. TypeScript, repository guards and the production build passed. The build retains its existing large-chunk warning.
+
+**Mutation probes.** All 23 deliberate changes were caught and restored.
+
+| Test | Deliberate changes caught |
+| --- | --- |
+| Both inclusive boundaries and the downloaded CSV | Disconnect the Trades entry point, remove dates from the cache key, remove the wallet from the cache key, omit the second side of a self-trade, choose the wrong fee, subtract with Number, invent buy proceeds, hide revocation, repeat the quote volume, overstate coverage, change the trade-size label. |
+| 20-page pause and interrupted read | Offer export before exhaustion, or restart the failed cursor at page one. |
+| Reread a completed range | Keep the previous result instead of resetting the completed cursor. |
+| Date bounds and page identity | Make the upper bound exclusive in the query, omit response metadata, or accept a row outside the requested dates. |
+| Input and source checks | Allow invalid dates, accept an unpublished deployment, or skip the network preflight. |
+| Conflicting accounting | Accept duplicate fill IDs or a fee above the seller's proceeds. |
+| Offline read | Pause the request indefinitely when the browser reports it is offline. |
+
+**Pre-submission review.** Compared the full branch with main at a119433, the B3 acceptance criteria, the indexer contract, and the existing recent-trade and transfer flows. Review found that a completed conflicting range could not restart and that an initial self-trade export doubled trade volume. The regression tests above now cover recovery and distinct fees with a single fill total. The source and file say what the index returned. Downloading never signs a transaction. Reviewed the final code, tests and copy again after these corrections.
+
+**Still open.** This is fixture-based frontend evidence. Historical buy gross/net requires the actual base amount. Indexed orders, live venue-handler evidence and independent review remain open under #64 / FC-09. The maintained UX file was unavailable for a diff; the repository copy was used. PR #181 merged at c78f832 after its hosted checks passed. After integrating that commit, the combined change passed all 5,542 tests in 274 files, TypeScript, guards and the production build. Review confirmed the finalized transfer record links and trade export are both reachable.
+
+After main incorporated #181, all 14 trade-range regressions failed again on that base at 2d38beb. The indexed trade control and the scoped client method were missing. Bringing the reviewed implementation into that branch made all 14 pass. All 23 mutation probes also failed as expected on this combined branch and were restored. The original test-first commits remain in the history.
+
+- TDD-red: 2d38beb | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 2d38beb | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: 2d38beb | src/pages/History.test.tsx | src/components/wallet/IndexedTradeExport.tsx
+- TDD-red: 2d38beb | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+- TDD-red: 2d38beb | src/lib/indexer/client.test.ts | src/lib/indexer/queries.ts
+- TDD-red: 2d38beb | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 75, open finalized transfer records (#63)
 
 Funds added and Sends to wallet now link indexed transfers to a shareable page in the app. Opening it reads the event from the configured venue RPC without a wallet. Deposits resolve by block and event position. Collections resolve by block, snapshot and withdrawal index, including calls that collect multiple leaves. The link contains the network and venue identifiers and public record position.

@@ -211,6 +211,22 @@ query MyTrades($account: String!, $after: Cursor, $first: Int!) {
 }
 ```
 
+**Trade export for a date range.** The History page requests `TradeRange` for
+the connected funding wallet. It sends both the maker/taker filter above and
+`tsMs: { greaterThanOrEqualTo: $fromMs, lessThanOrEqualTo: $throughMs }`.
+Both bounds are UTC millisecond strings of GraphQL type `BigFloat!` and are
+inclusive. Each page returns the trade fields, including `revoked`, and the
+same metadata as the health query. Each read checks the genesis and deployment
+before sending the account and checks both again in the page response.
+
+The download becomes available when the last page arrives. Reads pause after
+20 pages and resume at the saved cursor. The file records the requested dates
+and read time. It reports the source's view of revocations. The file has one
+row per wallet side, with size and quote volume recorded once per trade ID.
+Fees are in the smallest units of the coin received. Sell proceeds are the
+reported quote amount less the wallet's fee. The proposed projection omits
+the historical base amount, so gross and net buy receipts stay blank.
+
 **My past orders:** `venueOrders` filtered by `account`, ordered by
 `[SNAPSHOT_ID_ASC, ID_ASC]`, with the same cursor paging. An order can appear in more
 than one snapshot's file as it changes; the newest row wins. Orders page by
