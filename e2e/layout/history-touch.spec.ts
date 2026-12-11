@@ -99,3 +99,70 @@ for (const [path, label] of [
     }
   });
 }
+
+test("shows and hides waiting trades from the keyboard on a touch phone", async ({ page }) => {
+  await page.goto("/e2e/layout/index.html?follow");
+  const show = page.getByRole("button", { name: "Show waiting trades" });
+  await expectTouchTarget(show);
+  await show.focus();
+  await page.keyboard.press("Enter");
+  const hide = page.getByRole("button", { name: "Hide waiting trades" });
+  await expect(hide).toBeFocused();
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  await expectTouchTarget(hide);
+  await page.keyboard.press("Space");
+  await expect(show).toHaveAttribute("aria-expanded", "false");
+});
+
+test("follows a waiting order by touch and keeps it after reload on a touch phone", async ({ page }) => {
+  await page.goto("/e2e/layout/index.html?follow");
+  const show = page.getByRole("button", { name: "Show waiting trades" });
+  await show.tap();
+  const item = page.getByRole("group", { name: "Trade 23" });
+  const follow = item.getByRole("button", { name: "Follow order" });
+  await expectTouchTarget(follow);
+  await follow.tap();
+  await page.reload();
+  await show.tap();
+  await expect(page.getByText("Followed order 23")).toBeVisible();
+});
+
+test("forgets a saved order by keyboard after it leaves the list on a touch phone", async ({ page }) => {
+  await page.goto("/e2e/layout/index.html?follow");
+  const show = page.getByRole("button", { name: "Show waiting trades" });
+  await show.tap();
+  await page.getByRole("group", { name: "Trade 23" }).getByRole("button", { name: "Follow order" }).tap();
+  await page.goto("/e2e/layout/index.html?follow&gone");
+  await show.tap();
+  await expect(page.getByRole("group", { name: "Trade 23" })).toHaveCount(0);
+  const forget = page.getByRole("button", { name: "Forget order" });
+  await expectTouchTarget(forget);
+  await forget.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Hide waiting trades" })).toBeFocused();
+  await page.reload();
+  await show.tap();
+  await expect(page.getByText("Followed order 23")).toHaveCount(0);
+});
+
+test("saved order actions grow with the reader's text size and fit on a touch phone", async ({ page }) => {
+  await page.goto("/e2e/layout/index.html?follow");
+  const show = page.getByRole("button", { name: "Show waiting trades" });
+  await show.tap();
+  await page.getByRole("group", { name: "Trade 23" }).getByRole("button", { name: "Follow order" }).tap();
+  const actions = ["Use order 23", "Forget order"].map(name => page.getByRole("button", { name }));
+  const sizes = () => Promise.all(actions.map(action => action.evaluate(el => parseFloat(getComputedStyle(el).fontSize))));
+  await expect(actions[0]).toBeVisible();
+  const normal = await sizes();
+  await expectTouchTarget(actions[0]);
+  for (const scale of [2, 4]) {
+    await page.goto(`/e2e/layout/index.html?follow&gone&text=${scale * 100}`);
+    await show.tap();
+    const enlarged = await sizes();
+    for (const [index, action] of actions.entries()) {
+      expect(enlarged[index]).toBeGreaterThanOrEqual(normal[index] * scale - 0.1);
+      await expectTouchTarget(action);
+      expect(await action.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    }
+  }
+});

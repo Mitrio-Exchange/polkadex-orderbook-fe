@@ -190,14 +190,17 @@ body {
 }
 
 .order-history-controls button,
+.saved-order-actions button,
 button.history-csv {
   font-size: 0.8125rem;
 }
 
-/* Keep history actions large enough for touch, including on tablets with a mouse. */
+/* Keep order and history actions large enough for touch, including on tablets with a mouse. */
 @media (any-pointer: coarse) {
   .order-history-controls :is(button, input),
-  .history-csv {
+  .history-csv,
+  .waiting-trade-action,
+  .saved-order-actions button {
     min-width: 44px;
     min-height: 44px;
   }

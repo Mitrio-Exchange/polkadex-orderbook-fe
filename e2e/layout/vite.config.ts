@@ -24,6 +24,7 @@ export default defineConfig((env) => {
   ]);
   return {
     ...config,
+    define: { ...config.define, "import.meta.env.VITE_INDEXER_URL": JSON.stringify("/layout-order-index") },
     resolve: { ...config.resolve, alias: [
       ...[...mocks].map(([id, mock]) => ({
         find: new RegExp(`^${id}$`),

@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 114, following waiting orders with touch and keyboard (#89)
+
+Simple gives the waiting-trades toggle, Follow order and both saved-order actions a touch target of at least 44 CSS px. Use order and Forget order follow the reader’s text size. Forgetting returns keyboard focus to the expanded waiting-trades toggle. If storage cannot remove the order, focus stays on Forget order so the user can retry.
+
+**Red run.**
+
+At f63514c the Chrome phone checks measured Show waiting trades and Follow order at 36 CSS px high and Forget order at 38. The target is 44. At ee2db1e the waiting-trades unit test found focus on the document body after forgetting. The initial enlarged-label fixture lacked an index, so it could not display Use order. At 2fc3ecc the fixture used the local index path and Chrome measured Use order at 38 CSS px. Once target sizes passed, the same test measured its label at 13 px with 200% text, below the expected 26 px. Commands: the waiting-trades Vitest file and history-touch.spec.ts under the layout Playwright config.
+
+**Green run.**
+
+6,370 Vitest tests in 285 files, TypeScript, repository guards, the production build and all 66 local Chrome layout checks passed. The phone fixture followed an order, reloaded, removed its live row and forgot the saved order by keyboard. Both saved actions stayed within a 320 CSS px viewport at 200% and 400% text. The waiting-trades unit tests covered a storage failure and retry, separate manual lookups and scope changes. Six deliberate mutations failed their regression tests and were restored. The build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test (name or unique substring) |
+| --- | --- |
+| Leave the panel toggle at desktop height | shows and hides waiting trades |
+| Leave the live follow button at desktop height | follows a waiting order by touch |
+| Exclude the saved-order buttons from the touch floor | forgets a saved order by keyboard |
+| Keep saved action labels at a fixed pixel size | saved order actions grow |
+| Drop focus after a successful removal | returns keyboard focus |
+| Move focus away when removing the saved order fails | retries a failed removal |
+
+**Pre-submission review.**
+
+Reviewed the full branch against main at 648c1f9, #89, the followed-order flow from #213 and the history controls from #218. Review found that successful removal lost keyboard focus and saved-action labels used fixed pixels. Added failing tests before fixing both. Checked successful and failed removal, access with and without an index, reload after an order leaves the list, scope changes, disabled management and the separate stop action. The CSS targets the follow controls and saved-order buttons. After restoring the probes, checked the final component, fixture and stylesheet diffs, then ran the complete suites.
+
+**Remaining work.**
+
+QUAL-2 stays partial. Live screen-reader sessions, supported physical devices, full browser zoom and representative-phone performance measurements remain open. The next iteration covers shared view names in the wallet instructions, draft handoff and review settings (#56).
+
+- TDD-red: f63514c | e2e/layout/history-touch.spec.ts | src/features/simpleTrade/WaitingTrades.tsx
+- TDD-red: f63514c | e2e/layout/history-touch.spec.ts | src/features/simpleTrade/FollowedOrderPanel.tsx
+- TDD-red: f63514c | e2e/layout/history-touch.spec.ts | src/index.css
+- TDD-red: ee2db1e | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+- TDD-red: ee2db1e | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/FollowedOrderPanel.tsx
+- TDD-red: 2fc3ecc | e2e/layout/history-touch.spec.ts | src/index.css
+
 ## 2026-12-11 - Iteration 113, mobile wallet market handoff (#57)
 
 On a phone, the Get a wallet sheet offers a link to the current market in Simple when no usable wallet is available. Copy the link and paste it into the wallet browser. If clipboard permission is denied, the link supports manual copying and opens in a separate tab. The connection sheet and the existing draft-file flow share the same market URL. On hash-routed releases that URL retains the release directory and drops the outer query. The spending amount and side remain in the optional draft file.
