@@ -47,6 +47,7 @@ export const HISTORY = {
   dateUnknown: "Date not known",
   subtitle: "Your orders, trades and transfers, newest first.",
   connect: `Connect your wallet to see your trades in ${TERMS.history}.`,
+  keyNeeded: "Choose a key on this device to read this list.",
   noWaiting: "No orders are waiting.",
   noOrders: "No recent orders to show.",
   noTrades: "No recent trades to show.",
