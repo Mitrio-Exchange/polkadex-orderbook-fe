@@ -1700,3 +1700,24 @@ it("keeps corrupt saved history intact even when storage accepts new writes", as
   expect(sign).not.toHaveBeenCalled();
   expect(called("POST", "/withdrawals")).toHaveLength(1);
 });
+
+it.each(["snapshot", "index", "coin", "amount"])("holds the collection call when the proof differs from the review (%s)", async kind => {
+  const original = routes["GET /withdrawals/2/0/proof"];
+  routes["GET /withdrawals/2/0/proof"] = call => {
+    const [status, proof] = original(call);
+    return [status, { ...(proof as object), ...(kind === "snapshot" ? { snapshot_id: 3 } : {}) }];
+  };
+  try {
+    const account = service().account(trader);
+    const expected = { snapshotId: 2, index: 0, asset: kind === "coin" ? "local:7" : "native", units: kind === "amount" ? "1" : "1000000000" };
+    if (kind === "index") {
+      routes["GET /withdrawals/2/1/proof"] = routes["GET /withdrawals/2/0/proof"];
+      expected.index = 1;
+    }
+    await expect(account.claim(expected)).rejects.toThrow();
+    expect(chainCalls.claimWithdrawal).not.toHaveBeenCalled();
+  } finally {
+    routes["GET /withdrawals/2/0/proof"] = original;
+    delete routes["GET /withdrawals/2/1/proof"];
+  }
+});
