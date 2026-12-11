@@ -73,25 +73,23 @@ export function TradeSnapshotReads({ network, children }: {
       const target = before === undefined ? { genesis: network.genesis } : { genesis: network.genesis, before };
       const page = await venueService().tradeSnapshotPage(target);
       job.signal.throwIfAborted();
-      let conflict = false;
-      for (const anchor of page.records) {
-        const previous = lastAnchor.current.get(anchor.snapshotId);
-        if (previous && !sameFinalizedSnapshot(previous, anchor)) {
-          conflict = true;
-          if (BigInt(anchor.finalizedHeight) >= BigInt(previous.finalizedHeight)) {
-            active.current.get(anchor.snapshotId)?.abort();
-            storeRead(anchor.snapshotId, { failed: "file" });
-          }
-        }
-      }
       const previousPage = lastSearch.current;
-      if (previousPage && (BigInt(page.finalizedHeight) < BigInt(previousPage.finalizedHeight) ||
-          (page.finalizedHeight === previousPage.finalizedHeight) !==
-          (page.finalizedHash.toLowerCase() === previousPage.finalizedHash.toLowerCase()))) conflict = true;
-      if (conflict) throw new Error("Conflicting finalized search");
-      lastSearch.current = { finalizedHeight: page.finalizedHeight, finalizedHash: page.finalizedHash };
+      const headConflict = previousPage && (BigInt(page.finalizedHeight) < BigInt(previousPage.finalizedHeight) ||
+        (page.finalizedHeight === previousPage.finalizedHeight) !==
+        (page.finalizedHash.toLowerCase() === previousPage.finalizedHash.toLowerCase()));
+      let recordConflict = false;
       for (const anchor of page.records) {
         const id = anchor.snapshotId;
+        const previous = lastAnchor.current.get(id);
+        if (previous && !sameFinalizedSnapshot(previous, anchor)) {
+          recordConflict = true;
+          if (BigInt(anchor.finalizedHeight) >= BigInt(previous.finalizedHeight)) {
+            active.current.get(id)?.abort();
+            storeRead(id, { failed: "file" });
+          }
+          continue;
+        }
+        if (headConflict) continue;
         lastAnchor.current.set(id, anchor);
         if (anchor.status === "revoked") network.markWithdrawn(id);
         if (anchor.status !== "accepted") {
@@ -99,6 +97,9 @@ export function TradeSnapshotReads({ network, children }: {
           storeRead(id, { anchor });
         }
       }
+      if (headConflict) throw new Error("Conflicting finalized head");
+      lastSearch.current = { finalizedHeight: page.finalizedHeight, finalizedHash: page.finalizedHash };
+      if (recordConflict) throw new Error("Conflicting finalized record");
       return page;
     } finally {
       if (active.current.get("discovery") === job) active.current.delete("discovery");
