@@ -1,7 +1,8 @@
 import { balanceText } from "./exactCapacity";
 import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import type { BalanceReadState } from "./balanceFreshness";
 
-export type ReadState = "ready" | "loading" | "failed";
+export type ReadState = BalanceReadState;
 type CoinBalance = {
   asset: { id: string; ticker: string; name: string; decimal: number };
   freeText?: unknown;

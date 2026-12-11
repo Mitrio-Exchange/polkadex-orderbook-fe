@@ -4,6 +4,8 @@ const HIDE_ZERO = "Hide zero balances";
 
 export const FUNDS = {
   title: TERMS.funds,
+  walletStale: "Your wallet balance is out of date.",
+  exchangeStale: "Your exchange balance is out of date.",
   subtitle: "Your coins on the exchange and in your wallet.",
   connect: "Connect your wallet to see your funds",
   inWallet: TERMS.inWallet,

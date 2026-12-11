@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 84, wallet and exchange balance freshness (#60)
+
+Funds ages the wallet and exchange readings separately. A cached reading goes out of date after one minute without a successful update. The other source can remain usable. Funds, its Advanced tab and Home indicate which reading is old. Add withholds its wallet remainder and Max, and Send and Simple stop offering balance-based sizing from an old exchange amount. An open Simple review after adding funds updates its balance line when the source changes.
+
+**Red run.** At b91721a, six tests failed and three passed. Five-minute-old cached amounts still appeared ready, a suspended read never expired, and Funds and the Add estimate lacked the stale message. At 036d165, 12 focused tests failed across the real balance observers, Home and Simple. These covered future timestamps, a quiet exchange, a pending refresh, a locked device and Max and percentage buttons using cached balances. At 74d6f45 a suspended-tab test failed because the app disabled refetch on focus. At 78b5ece two tests failed because Simple and an already-open funded review did not identify an expired exchange reading. The test also changes the amount after recovery. At 5ea53d7 a shortened cutoff and a locked-device focus retry each failed their new regression check.
+
+**Green run.** With Node 22 and the tracked configuration example, 5,793 tests passed in 277 files. TypeScript, the repository guards and the production build passed. The build retains its existing bundle-size warning.
+
+**Mutation probes.** 25 deliberate changes made targeted tests fail and were restored. One additional attempt removed only the Send Max eligibility guard. Max still rejected stale funds because its source amount had already been withheld. Bypassing both protections made the Send test fail. The equivalent Add test also caught provision of a stale wallet amount.
+
+| Targeted test | Changes caught |
+| --- | --- |
+| 59-second-old, identifies only the old | shorten or extend the cutoff, ignore expiry, set either source's cache lifetime to infinity, borrow the other source's age |
+| future-dated | accept a future timestamp generally, or ignore it for the exchange or wallet only |
+| keeps a silent pending | remove the exchange poll, hide expiry behind an in-flight request |
+| stops timed exchange | keep polling a locked device, retry it on focus |
+| suspended tab | skip either overdue read on return |
+| marks the silent, names a silent | show checking for cached stale funds, swap either source label on Home |
+| explains an aging, disables Send Max | lose the stale wallet explanation, enable Add or Send Max from stale inputs |
+| does not size Simple | reuse stale amounts for percentage buttons, lose the distinct stale message |
+| opens a fresh review for the original | drop the current balance from the funded review |
+
+**Pre-submission review.** Reviewed the final changes against main at 93d42b2, #60, the one-balance work in #188, the stream and query-cache writers, and the existing Home, Advanced, Simple, Add and Send flows. The application-wide focus policy left a resumed tab dependent on throttled timers. The suspended-tab test now makes the overdue reads refresh on focus. Simple's amount buttons were accepting cached values independently of the read status. The funded review retained a second copy of the old balance after the query recovered. Both now use the current source state. Confirmed that a pending read cannot mask an overdue value, identical successful amounts can restore freshness, different source ages remain independent and a locked device stops automatic exchange checks. Checked all changes again against the original transfer and trade tests. The maintained external UX notes were unavailable, so the review used the tracked copy.
+
+**Not done.** #60 and FC-08 remain partial. The minute is measured from the app's receipt of a successful reading. It does not date the underlying ledger event. The one-minute limit follows the existing order-book freshness interval and leaves time for the active wallet read every 12 seconds and the exchange check every 30 seconds. Locked native wallet units, in-flight reconciliation, independent review and release-testnet qualification still need work or evidence. The tests use fixture data and do not submit a live transaction.
+
+- TDD-red: b91721a | src/core/hooks/useFunds.freshness.test.tsx | src/core/hooks/useFunds.ts
+- TDD-red: b91721a | src/core/hooks/useFunds.freshness.test.tsx | src/core/hooks/useOnChainBalances.ts
+- TDD-red: b91721a | src/core/hooks/useFunds.freshness.test.tsx | src/lib/wallet/balanceFreshness.ts
+- TDD-red: b91721a | src/pages/Funds.test.tsx | src/lib/wallet/overview.ts
+- TDD-red: b91721a | src/pages/Funds.test.tsx | src/pages/Wallet.tsx
+- TDD-red: b91721a | src/pages/Transfer.fees.test.tsx | src/components/wallet/WalletRemainder.tsx
+- TDD-red: 036d165 | src/pages/Home.test.tsx | src/copy/funds.ts
+- TDD-red: 036d165 | src/pages/Home.test.tsx | src/pages/Home.tsx
+- TDD-red: 036d165 | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+
 ## 2026-12-11 - Iteration 83, indexed order exports for a wallet and date range (#64)
 
 Order History can export the connected wallet's indexed orders for the selected dates. Each CSV row gives the latest recorded outcome for one order in that range, its UTC date, exact lots, lots traded, optional limit price, reason and source snapshot. Order records do not contain fees or gross and net trade amounts. Those cells stay blank and the file explains why. The trade and order exports now include the last data page's processed height, target and gap.

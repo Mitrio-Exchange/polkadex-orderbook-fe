@@ -27,14 +27,14 @@ vi.mock("@/features/simpleTrade/WaitingTrades", () => ({ WaitingTrades: () => nu
 import type { SimpleDraft } from "@/lib/trade/draft";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 
-const mock = vi.hoisted(() => ({ recoveryFailed: false, ask: "0.8", readTrading: vi.fn(), connected: true, saved: null as { hash: string; outcome: { state: "unknown" } | { state: "finalized"; hash: string; blockHash: string; ingressNonce: string }; assetId?: string; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
+const mock = vi.hoisted(() => ({ recoveryFailed: false, tradingState: "ready", ask: "0.8", readTrading: vi.fn(), connected: true, saved: null as { hash: string; outcome: { state: "unknown" } | { state: "finalized"; hash: string; blockHash: string; ingressNonce: string }; assetId?: string; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
 const context = { mainAddress: "wallet-a", genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" };
 const assets = [ { id: "native", ticker: "PDEX", decimal: 12 }, { id: "local:7", ticker: "USDT", decimal: 6 } ];
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" } }, venueNative: { id: "native", symbol: "PDEX", decimals: 12 } }));
 vi.mock("@orderbook/core/hooks", () => ({
   useBookLevels: () => ({ asks: [[mock.ask, "1000"]], bids: [["0.79", "1000"]] }),
   useSimpleOrder: () => ({ mutateAsync: mock.order, isPending: false }),
-  useFunds: () => ({ balances: mock.funds, walletBalanceState: "ready", tradingBalanceState: "ready", refreshTradingBalance: mock.readTrading }),
+  useFunds: () => ({ balances: mock.funds, walletBalanceState: "ready", tradingBalanceState: mock.tradingState, refreshTradingBalance: mock.readTrading }),
   useDeposit: () => ({ mutateAsync: mock.deposit, loading: mock.pending }),
   useWithdraw: () => ({ mutateAsync: mock.withdraw, loading: false }),
   useTransactionFee: () => ({ fee: 0.0128, feeText: "0.0128", success: true, loading: false }),
@@ -54,7 +54,7 @@ vi.mock("@/lib/wallet/depositExtrinsic", () => ({ depositExtrinsic: vi.fn(() => 
 vi.mock("@orderbook/core/hooks/useDepositProgress", () => ({ useDepositProgress: () => ({ state: mock.progress, checking: mock.progressLoading, refresh: mock.refresh }) }));
 
 beforeEach(() => {
-  mock.recoveryFailed = false; mock.ask = "0.8"; mock.readTrading.mockReset(); mock.connected = true; mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
+  mock.recoveryFailed = false; mock.tradingState = "ready"; mock.ask = "0.8"; mock.readTrading.mockReset(); mock.connected = true; mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
   mock.funds = assets.map((asset) => ({ asset, free: 0, freeText: "0", onChainBalance: "100" }));
   mock.deposit.mockReset().mockResolvedValue(undefined); mock.withdraw.mockReset(); mock.order.mockReset();
 });
@@ -206,6 +206,14 @@ it("opens a fresh review for the original budget only after receipt progress and
   const review = await screen.findByRole("dialog", { name: S.reviewBuy("PDEX") });
   expect(within(review).getByText(M.ready)).toBeVisible();
   expect(within(review).getByText(S.youHave("60", "USDT"))).toBeVisible();
+  mock.tradingState = "stale";
+  view.redraw();
+  expect(within(review).getByText("Your exchange balance is out of date.")).toBeVisible();
+  expect(within(review).queryByText(S.youHave("60", "USDT"))).toBeNull();
+  mock.tradingState = "ready";
+  mock.funds = assets.map(asset => ({ asset, free: 61, freeText: "61", onChainBalance: "70" }));
+  view.redraw();
+  expect(within(review).getByText(S.youHave("61", "USDT"))).toBeVisible();
   expect(screen.getByDisplayValue("30")).toBeInTheDocument();
   expect(mock.order).not.toHaveBeenCalled();
   await userEvent.click(within(review).getByRole("button", { name: S.buyButton("PDEX") }));

@@ -13,6 +13,7 @@ import type { SimpleOrderResult } from "@orderbook/core/hooks/useSimpleOrder";
 import { Button, Card, Spinner, cn } from "@/ui";
 import { Sheet } from "@/ui/Sheet";
 import { TERMS } from "@/copy/terms";
+import { FUNDS } from "@/copy/funds";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { PRICE_DRAFT } from "@/copy/priceDraft";
 import { DEVICE_TRADE } from "@/copy/deviceTrade";
@@ -52,7 +53,7 @@ type Failure = TradeFailure;
 type Stage =
   | { at: "form" }
   | { at: "funding"; draft: FundingDraft; scope: string }
-  | { at: "review"; quote: Extract<Quote, { kind: "ok" }>; funded?: { scope: string; available: string } }
+  | { at: "review"; quote: Extract<Quote, { kind: "ok" }>; fundedScope?: string }
   | { at: "sending" }
   | { at: "result"; result: SimpleOrderResult | { error: Failure } };
 
@@ -141,13 +142,15 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const payAsset = side === "buy" ? market?.quoteAsset : market?.baseAsset;
   const payCoin = side === "buy" ? coins.quote : coins.base;
   const payPlaces = side === "buy" ? coins.quotePlaces : coins.basePlaces;
-  const available = connected ? freeText(balances as never, payAsset?.id) : null;
+  const available = connected && funds.tradingBalanceState === "ready" ? freeText(balances as never, payAsset?.id) : null;
+  const balanceLabel = !connected ? "" : funds.tradingBalanceState === "stale" ? FUNDS.exchangeStale
+    : available === null ? T.balanceUnknown : T.youHave(amountText(available, payPlaces, "down"), payCoin);
   const amount = normaliseTypedAmount(typed);
   const shortfall = fundingShortfall(amount, available);
   const fundingScope = JSON.stringify([connected, mainAddress, tradeAddress, config, market?.id, payAsset?.id, side, typed]);
   const funding = stage.at === "funding" && stage.scope === fundingScope ? stage.draft : null;
   const [fundingBusy, setFundingBusy] = useState(false);
-  const expiredReview = stage.at === "review" && !!stage.funded && stage.funded.scope !== fundingScope;
+  const expiredReview = stage.at === "review" && !!stage.fundedScope && stage.fundedScope !== fundingScope;
   useEffect(() => {
     if ((stage.at === "funding" && !funding) || expiredReview) setStage({ at: "form" });
   }, [stage, funding, expiredReview]);
@@ -163,7 +166,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
     const fresh = quoteAtBalance(market, side, amount, availableNow, book);
     if (fresh.kind !== "ok") return false;
     tracker.clear();
-    setStage({ at: "review", quote: fresh, funded: { scope: fundingScope, available: availableNow } });
+    setStage({ at: "review", quote: fresh, fundedScope: fundingScope });
     return true;
   };
 
@@ -285,7 +288,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
             </span>
           </label>
           <div className="text-xs text-muted">
-            {available === null ? (connected ? T.balanceUnknown : "") : T.youHave(amountText(available, payPlaces, "down"), payCoin)}
+            {balanceLabel}
           </div>
           <div className="grid grid-cols-4 gap-2">
             {CHIPS.map((p) => (
@@ -395,8 +398,8 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
                 : T.selling(coins.base)
         }
       >
-        {stage.at === "review" && stage.funded && !deviceProblem && readiness.ready && <p role="status" className="mb-3 text-sm text-muted">
-          <strong>{TERMS.readyToTrade}</strong>{" · "}<span>{T.youHave(amountText(stage.funded.available, payPlaces, "down"), payCoin)}</span>
+        {stage.at === "review" && stage.fundedScope && !deviceProblem && readiness.ready && <p role="status" className="mb-3 text-sm text-muted">
+          <strong>{TERMS.readyToTrade}</strong>{" · "}<span>{balanceLabel}</span>
         </p>}
         {stage.at === "review" && <Review quote={stage.quote} side={side} coins={coins} readiness={readiness}
           deviceProblem={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds}
