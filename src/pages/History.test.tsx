@@ -3973,7 +3973,12 @@ describe("indexed order history for the selected dates", () => {
       return ["Coin received", "Fee (smallest units)", "Gross in the coin's smallest units", "Net in the coin's smallest units"].map(field =>
         line.split(",")[head.split(",").indexOf(field)]);
     }
-    for (const label of [save, combinedOrders]) expect(await receipt(label)).toEqual(["native", "1", "400", "399"]);
+    for (const label of [save, combinedOrders]) {
+      expect(await receipt(label)).toEqual(["native", "1", "400", "399"]);
+      const [head, line] = await downloadHistoryCsv(label);
+      expect(line.split(",")[head.split(",").indexOf("Amount note")]).toBe("");
+    }
+    expect(screen.queryByText("Blank fees and trade totals mean the amounts are unknown.")).toBeNull();
     const source = readHealth(healthFixture.data._metadata, "health");
     act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["47"])); });
     await within(item).findByText("Network record withdrawn");
@@ -4298,7 +4303,7 @@ describe("indexed order history for the selected dates", () => {
       expect(records.map(row => row["Order ID"])).toEqual([order.orderId, sameTime.orderId]);
       expect(records[0]).toMatchObject({ Amount: order.quantity, Price: order.priceText, "Amount traded": order.filledQuantity,
         "Order type": "Limit", Status: "FILLED", "Base coin": "UNIT", "Quote coin": "Q", "Price (quote units per lot)": "",
-        "Fee (smallest units)": "", "Amount note": "Order records do not give fees or trade totals.",
+        "Fee (smallest units)": "", "Amount note": "Blank fees and trade totals mean the amounts are unknown.",
         "Exchange last read (UTC)": "", "Network record": "Network record not checked" });
       expect(records[1]).toMatchObject({ "Order type": "Market", Price: "" });
       expect(records[0]["Rows shown"]).toContain("Some records had no date");
@@ -4574,7 +4579,7 @@ describe("indexed order history for the selected dates", () => {
     open([page([initial], "next", true), last]);
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByRole("button", { name: save })).toBeVisible();
-    expect(screen.getByText("Order records do not give fees or trade totals.")).toBeVisible();
+    expect(screen.getByText("Blank fees and trade totals mean the amounts are unknown.")).toBeVisible();
     const [header, line, ...others] = await downloadHistoryCsv(save);
     expect(others).toHaveLength(0);
     const values = line.split(",");
@@ -4585,7 +4590,7 @@ describe("indexed order history for the selected dates", () => {
       "Network record ID": second.snapshotId, "Network record": "Network record withdrawn",
       "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
       "Rows shown": "Latest order per ID returned by the index for these dates.",
-      "Amount note": "Order records do not give fees or trade totals.",
+      "Amount note": "Blank fees and trade totals mean the amounts are unknown.",
     });
     expect(row["Last page height"]).toBe("4900");
     expect(row["Last page target height"]).toBe("4903");

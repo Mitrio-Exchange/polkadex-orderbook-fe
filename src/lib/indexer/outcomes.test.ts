@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import vector from "@/venue/fixtures/outcomes-vectors.json";
 import { compact, concat, u64, u128 } from "@/venue/scale";
 import { fromWireTrade, mergeTrades } from "./merge";
+import { projectOrders } from "./orderEvidence";
 import { verifyOutcomes } from "./outcomes";
 import type { IndexedOrder, IndexedTrade } from "./types";
 
@@ -171,6 +172,47 @@ it("withholds a signed order receipt for partial executions or conflicting terms
   const window = verifyOutcomes(file, anchor);
   expect(window.orderReceipt({ ...closedOrder, lots: "5" })).toBeNull();
   expect(window.orderReceipt({ ...closedOrder, revoked: true })).toBeNull();
+});
+
+const signedRecords = verifyOutcomes(file, anchor).records;
+const projection = (positions: number[], id: string) =>
+  projectOrders(positions.map(i => signedRecords[i]), id, "300");
+const makerRows = (current: ReturnType<typeof projectOrders>, earlier?: ReturnType<typeof projectOrders>) =>
+  current.walletOrders(trade.maker, 0, 1800000000000, earlier);
+
+it("combines exact receipt amounts across two signed order files only when every traded lot is accounted for", () => {
+  const earlier = projection([0, 1, 3], "46");
+  const later = projection([6, 7], "47");
+  const receipt = { coin: "local:1", fee: "2", gross: "2500", net: "2498" };
+  expect(makerRows(later, earlier)[0].receipt).toEqual(receipt);
+  expect(makerRows(later, projection([0, 1], "46"))[0].receipt).toBeNull();
+  expect(makerRows(later)[0].receipt).toBeNull();
+  expect(makerRows(projection([0, 1], "47"))[0].receipt).toEqual({ coin: "local:1", fee: "0", gross: "0", net: "0" });
+  expect(makerRows(projection([0], "47"))[0].receipt).toBeNull();
+});
+
+it("keeps each side's fee and exact units when one wallet owns both sides", () => {
+  const fill = signedRecords[3];
+  const accepted = signedRecords[2];
+  if (fill.outcome !== "filled" || accepted.outcome !== "accepted") throw new Error("fixture");
+  const records = [...signedRecords];
+  records[2] = { ...accepted, main: trade.maker };
+  records[3] = { ...fill, taker: trade.maker, base_amount: "9007199254741999", maker_fee: "16", taker_fee: "3" };
+  const rows = makerRows(projectOrders(records, "47", "300"));
+  expect(rows.find(row => row.id === "21")?.receipt).toEqual({ coin: "native", fee: "3", gross: "9007199254741999", net: "9007199254741996" });
+  expect(rows.find(row => row.id === "20")?.receipt).toEqual({ coin: "local:1", fee: "17", gross: "2500", net: "2483" });
+});
+
+it("withholds the receipt if a single fill charged more than it paid or had no lots", () => {
+  const fill = signedRecords[3];
+  if (fill.outcome !== "filled") throw new Error("fixture");
+  for (const change of [{ maker_fee: "1001" }, { lots: "0" }, { base_amount: "0" }, { quote_amount: "0" }]) {
+    const earlier = projectOrders([signedRecords[0], signedRecords[1], { ...fill, ...change }], "46", "300");
+    const later = projection([6, 7], "47");
+    expect(makerRows(later, earlier)[0]?.receipt ?? null).toBeNull();
+    const together = projectOrders([signedRecords[0], signedRecords[1], { ...fill, ...change }], "47", "300");
+    expect(makerRows(together)[0]?.receipt ?? null).toBeNull();
+  }
 });
 
 it("checks an indexed order against its acceptance, executions and final outcome in one signed file", () => {
