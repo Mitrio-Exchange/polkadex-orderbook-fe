@@ -1,4 +1,4 @@
-import { LEGACY_COLLECTED_NOTICE, LEGACY_EXPIRED_NOTICE, TRANSFER_STATUS } from "@/copy/transferStatus";
+import { LEGACY_COLLECTED_NOTICE, LEGACY_EXPIRED_NOTICE, LEGACY_FAILED_NOTICE, TRANSFER_STATUS } from "@/copy/transferStatus";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { scopedKey } from "@/config/activeNetwork";
 import { additionalNotifications } from "./notifications";
@@ -101,7 +101,13 @@ export const getNotifications = (account = ""): T.Notification[] => {
   )
     .filter((e) => e.message && e.category && e.description)
     .map(n => {
-      if (n.category !== "General" || n.href !== historyLink(HISTORY_TAB.withdrawals)) return n;
+      if (n.category !== "General") return n;
+      const withdrawal = n.href === historyLink(HISTORY_TAB.withdrawals);
+      if (n.type === "Error" && n.description === LEGACY_FAILED_NOTICE &&
+          (withdrawal || n.href === historyLink(HISTORY_TAB.deposits))) {
+        return { ...n, description: TRANSFER_STATUS.failed };
+      }
+      if (!withdrawal) return n;
       if (n.description === LEGACY_COLLECTED_NOTICE) return { ...n, type: "Information" as const, description: TRANSFER_STATUS.collected };
       if (n.description === LEGACY_EXPIRED_NOTICE) return { ...n, description: TRANSFER_STATUS.expired };
       return n;
