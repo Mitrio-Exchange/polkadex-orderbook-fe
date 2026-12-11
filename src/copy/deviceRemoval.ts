@@ -86,7 +86,7 @@ export const DEVICE_REMOVAL = {
   fileStoreFailed: "We could not confirm the file was saved. Check this browser's storage.",
   fileReview: "Use only a file you saved for this request. We will check its result with your node.",
   fileBlocks: "While its result is unknown, you cannot remove a key.",
-  failed: "The chain refused this request. Your key and backups were kept.",
+  failed: "The network refused this removal. Check your linked keys to see which still have access.",
   lag: "The trading node may take time to catch up. Waiting trades are not cancelled here.",
   kept: "Your key and backups were kept. Delete them only if you choose to.",
   check: "Check removal status",
