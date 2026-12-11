@@ -87,7 +87,8 @@ const emptyRangeHeaders = [H.historyList, H.archiveWallet, H.networkGenesis, H.r
 function EmptyRangeDetails({ view, account, genesis, from, through, index, indexGap, exchange }: HistorySources & {
   view: RangeKind; index?: IndexRangeRead; indexGap?: string;
 }) {
-  if (exchange?.hasRows) return null;
+  if (!(from.getTime() <= through.getTime())) return null;
+  if (index && exchange?.hasRows) return null;
   if (index && !index.checkedAt) return <p className="text-xs text-muted">{H.missingRangeTime}</p>;
   if (index && !index.height) return null;
   const time = exchange?.checkedAt;
@@ -95,15 +96,16 @@ function EmptyRangeDetails({ view, account, genesis, from, through, index, index
   const list = view === "orders" ? H.orderList : H.tradeList;
   const observed = time === undefined ? null : exchange?.observedDates;
   const scope = [index && time === undefined && H.indexOnly, exchange?.coverage].filter(Boolean).join(" ");
+  const skipped = view === "orders" ? H.skippedRecentOrders : H.skippedRecentTrades;
   const coverage = index
     ? [view === "orders" ? H.indexedOrdersComplete : H.indexedTradesComplete, scope].join(" ")
-    : [scope, indexGap, H.fullUnknown].join(" ");
+    : [scope, skipped, indexGap, H.fullUnknown].join(" ");
   const row = [list, account, genesis, from.toISOString(), through.toISOString(), index ? 0 : "",
     time === undefined ? "" : new Date(time).toISOString(), observed?.earliest, observed?.latest,
     index?.checkedAt, index?.height, index?.target, index?.gap, coverage];
   return <>
     {index && time === undefined && <p className="text-xs text-muted">{scope}</p>}
-    {!index && <p className="text-xs text-muted">{H.fullUnknown}</p>}
+    {!index && <div className="text-xs text-muted"><p>{skipped}</p><p>{H.fullUnknown}</p></div>}
     <ExportCsvButton rows={[row]} label={index ? H.saveRangeDetails : H.saveRecentDetails} filenameLabel={list}
       headers={index ? emptyRangeHeaders : [...emptyRangeHeaders, H.recentMatches]}
       toRow={cells => index ? cells : [...cells, 0]} />

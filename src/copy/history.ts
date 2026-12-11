@@ -193,6 +193,8 @@ export const HISTORY = {
   throughDate: "Through (local date)",
   showAllDates: "Show all dates",
   saveRecentDetails: "Save recent read details",
+  skippedRecentOrders: "This list skips waiting orders and orders that were rolled back.",
+  skippedRecentTrades: "This list skips trades that were rolled back.",
   recentMatches: "Recent matches",
   fullUnknown: "The full count is unknown.",
   indexNotRead: "No index read.",
