@@ -1,7 +1,7 @@
 import { venueConfig } from "@/config/venue";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { QUERY_KEYS } from "../constants";
@@ -250,6 +250,28 @@ describe("useWithdraw", () => {
 });
 
 describe("useTransactions", () => {
+  it.each([["DEPOSIT", "WITHDRAW"], ["WITHDRAW", "DEPOSIT"]] as const)(
+    "keeps the first offline %s read pending while preserving a completed %s read", async (waiting, cached) => {
+      client.setQueryData(QUERY_KEYS.transactions("5Main", cached), { data: [], checkedAt: 0 });
+      const online = onlineManager.isOnline();
+      onlineManager.setOnline(false);
+      const view = renderHook(() => useTransactions(), { wrapper });
+      try {
+        const state = () => view.result.current;
+        expect(state().isDepositLoading).toBe(waiting === "DEPOSIT");
+        expect(state().isWithdrawLoading).toBe(waiting === "WITHDRAW");
+        expect(cached === "DEPOSIT" ? state().depositCheckedAt : state().withdrawCheckedAt).toBe(0);
+        expect(account.deposits).not.toHaveBeenCalled();
+        expect(account.withdrawals).not.toHaveBeenCalled();
+        account.deposits.mockResolvedValue([]);
+        account.withdrawals.mockResolvedValue([]);
+        await act(async () => onlineManager.setOnline(true));
+        await waitFor(() => expect(state().loading).toBe(false));
+        expect(state().depositCheckedAt).toBeDefined();
+        expect(state().withdrawCheckedAt).toBeDefined();
+      } finally { view.unmount(); onlineManager.setOnline(online); }
+    });
+
   it("lists the venue's deposits and withdrawals", async () => {
     account.deposits.mockResolvedValue([{ txType: "DEPOSIT", amount: 5, status: "CONFIRMED", timestamp: new Date(Number.NaN) }]);
     account.withdrawals.mockResolvedValue([{ txType: "WITHDRAW", amount: 1, status: "READY: slow lane", timestamp: new Date(Number.NaN) }]);

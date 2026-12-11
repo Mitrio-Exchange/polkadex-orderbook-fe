@@ -1711,6 +1711,29 @@ describe("collection evidence in Sends to wallet", () => {
     expect((await downloadHistoryCsv(name))[1]).toContain("1970-01-01T00:00:00.000Z");
   });
 
+  it("withholds the index-only send report while its new read waits for a connection", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.isWithdrawError = true;
+    serve([pageOf([], null), pageOf([], null)]);
+    start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    const name = "Save index read details";
+    await screen.findByRole("button", { name });
+    const online = onlineManager.isOnline();
+    const key = ["account-collection-pages", "/history-index", healthFixture.data._metadata.genesisHash, source.account];
+    try {
+      onlineManager.setOnline(false);
+      await userEvent.click(loadCollections());
+      await waitFor(() => expect(history.getQueryState(key)?.fetchStatus).toBe("paused"));
+      await waitFor(() => expect(screen.queryByRole("button", { name })).toBeNull());
+      expect(screen.getByText("Waiting for a connection to read the index.")).toBeVisible();
+      await act(async () => onlineManager.setOnline(true));
+      expect(await screen.findByRole("button", { name })).toBeVisible();
+      expect(screen.queryByText("Waiting for a connection to read the index.")).toBeNull();
+    } finally { onlineManager.setOnline(online); }
+  });
+
   it("downloads coverage for a completed empty collected-send date range without creating a transfer", async () => {
     lists = { ...ROWS, allWithdrawals: [] };
     const timestamp = "2026-11-18T10:45:00.456Z";
@@ -2193,6 +2216,28 @@ describe("indexed deposits in Funds added", () => {
     await screen.findByText(depositsComplete);
     await expectIndexTransferDetails("Funds added", verified.account, day);
     expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+  });
+
+  it("withholds the index-only deposit report while its new read waits for a connection", async () => {
+    lists = { ...ROWS, deposits: [] };
+    transferReads.isDepositError = true;
+    mount([answer([]), answer([])]);
+    await chooseDepositDay(new Date("2026-11-18T12:00:00Z"));
+    await userEvent.click(rangeDeposits());
+    const name = "Save index read details";
+    await screen.findByRole("button", { name });
+    const online = onlineManager.isOnline();
+    const key = ["account-deposit-pages", "/history-index", healthFixture.data._metadata.genesisHash, verified.account];
+    try {
+      onlineManager.setOnline(false);
+      await userEvent.click(loadOlder());
+      await waitFor(() => expect(database.getQueryState(key)?.fetchStatus).toBe("paused"));
+      await waitFor(() => expect(screen.queryByRole("button", { name })).toBeNull());
+      expect(screen.getByText("Waiting for a connection to read the index.")).toBeVisible();
+      await act(async () => onlineManager.setOnline(true));
+      expect(await screen.findByRole("button", { name })).toBeVisible();
+      expect(screen.queryByText("Waiting for a connection to read the index.")).toBeNull();
+    } finally { onlineManager.setOnline(online); }
   });
 
   it("exports deposit coverage after a successful empty date filter and withholds it while the index read is incomplete", async () => {
