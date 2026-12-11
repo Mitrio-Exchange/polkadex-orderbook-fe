@@ -704,7 +704,7 @@ describe("getting a wallet", () => {
     const route = "/trading/native-local%3A7?view=advanced&side=sell&amount=123.45#draft";
     render(<MemoryRouter initialEntries={[route]}><ConnectWallet /><Where /></MemoryRouter>);
     const link = screen.getByRole("link", { name: "Market link for your wallet" }) as HTMLAnchorElement;
-    expect(link).toHaveAttribute("href", "/trading/native-local%3A7?view=simple");
+    expect(link.href).toBe(window.location.origin + "/trading/native-local%3A7?view=simple");
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText");
     await user.click(screen.getByRole("button", { name: "Copy the market link" }));
@@ -745,7 +745,7 @@ describe("getting a wallet", () => {
     await user.click(button);
     expect(await screen.findByText("Press and hold the market link to copy it.")).toBeVisible();
     const link = screen.getByRole("link", { name: "Market link for your wallet" }) as HTMLAnchorElement;
-    expect(link).toHaveAttribute("href", "/trading/DOTUSDT?view=simple");
+    expect(link.href).toBe(window.location.origin + "/trading/DOTUSDT?view=simple");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.relList.contains("noreferrer")).toBe(true);
     expect(screen.queryByText("You can paste the market link now.")).toBeNull();
