@@ -152,7 +152,9 @@ test("saved order actions grow with the reader's text size and fit on a touch ph
   await page.getByRole("group", { name: "Trade 23" }).getByRole("button", { name: "Follow order" }).tap();
   const actions = ["Use order 23", "Forget order"].map(name => page.getByRole("button", { name }));
   const sizes = () => Promise.all(actions.map(action => action.evaluate(el => parseFloat(getComputedStyle(el).fontSize))));
+  await expect(actions[0]).toBeVisible();
   const normal = await sizes();
+  await expectTouchTarget(actions[0]);
   for (const scale of [2, 4]) {
     await page.goto(`/e2e/layout/index.html?follow&gone&text=${scale * 100}`);
     await show.tap();
