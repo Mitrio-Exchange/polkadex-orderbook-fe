@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 121, Simple trade at large text sizes (#89)
+
+On Simple, the amount and coin can move to separate lines. The side tabs, shortcuts and market controls wrap as text grows. The view switch scales with text. The wallet button and open draft picker stay inside the phone width.
+
+**Red run.**
+
+In Chrome with .env.ipfs.example, ran `playwright test --config=e2e/wallet-draft.config.ts -g "Simple trade reflow"`. Both sizes failed at 42937d2 and 4945d6d. At 200% text the open file picker widened the 320 CSS px page to 604 px. At 400% the page already measured 562 px before opening the draft. The amount scrolled and Advanced stayed at 13 px. After fixing the trade area, the page still measured 562 px. At 05000bf the dedicated header assertion failed with Connect wallet ending at 411 px.
+
+**Green run.**
+
+Both focused Chrome cases passed. The full suite passed 6,492 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 23 hosted, 17 static-site and one maintenance test. The four class-only changes use the browser-test exception to the import check.
+
+**Mutation probes.**
+
+Each change below failed the 400% case in 13-wallet-draft.spec.ts and was restored before the full run.
+
+| Change | Failing measurement |
+| --- | --- |
+| Restore the single header action row | Connect wallet right edge |
+| Force amount and coin onto one line | Amount field overflow |
+| Restore the original file label and input widths | Open draft width |
+| Remove the relative text size | Advanced font size |
+
+Reverting the label alone still passed. Reverting both file widths reproduced the problem.
+
+**Pre-submission review.**
+
+Compared with main 1a89059 and #89, including wallet entry and focus from #225 and #222 and the draft handoff. Reviewed Simple amount entry, side and view controls, the shared market bar and header and keyboard access to the file picker. Isolated residual header overflow with a failing measurement before fixing it. Rechecked the diff after restoring probes. No changes to transfer, signing or draft handling.
+
+**Remaining work.**
+
+Keep #89 open. These tests change root text size in local Chrome. They do not qualify actual browser zoom, physical devices, app switching, screen readers or performance. At normal size Check again measured 16 px high and Buy and Sell were 40 px high, below the 44 px target. Next is network refusal guidance for transfers (#56).
+
+- TDD-red: 4945d6d | e2e/tests/13-wallet-draft.spec.ts | src/pages/Trade.tsx
+- TDD-red: 4945d6d | e2e/tests/13-wallet-draft.spec.ts | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 4945d6d | e2e/tests/13-wallet-draft.spec.ts | src/features/simpleTrade/WalletDraftFile.tsx
+- TDD-red: 05000bf | e2e/tests/13-wallet-draft.spec.ts | src/components/layout/Header.tsx
+
 ## 2026-12-11 - Iteration 120, next steps after a refused order (#56)
 
 Simple links to Funds after a balance refusal and keeps the amount available for editing. A closed or unknown pair leads to Markets. A halt across the exchange asks the user to check back. Price, amount, step and expiry refusals say what to review. A saved rejection suggests a balance and amount check without inferring the cause. A lost response still points only to History.
