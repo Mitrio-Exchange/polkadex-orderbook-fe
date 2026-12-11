@@ -396,11 +396,11 @@ const memoryStorage = () => {
   const values = new Map<string, string>();
   return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } } as Storage;
 };
-const service = (orderStorage = memoryStorage(), orderLock: OrderLock = async (_key, action) => action()) =>
+const service = (orderStorage = memoryStorage(), orderLock: OrderLock = async (_key, action) => action(), chain = fakeChain()) =>
   createVenueService({
     config: CONFIG,
     fetch: fakeFetch as typeof fetch,
-    chain: fakeChain(),
+    chain,
     calls: (chainCalls = fakeCalls()),
     transport: (url, token) => new FakeSocket(url, token) as never,
     orderStorage,
@@ -1253,6 +1253,64 @@ describe("funds (api.md §5.3, §7, §11)", () => {
       [2, 0, 0.001, "Unit", "READY: fast lane, paid at once"],
     ]);
     expect(socket.closed).toBe(true);
+  });
+
+  const pendingSend = (asset: string) => ({ asset, amount: "90071992547409931", status: "pending" });
+  const acceptedSend = (asset: string) => ({
+    asset, amount: "2001", snapshot_id: 2, index: 1, accepted: true, status: "accepted", slow_lane_opens_at: 1240,
+  });
+  const readSends = async (venue: ReturnType<typeof service>, withdrawals: ReturnType<typeof acceptedSend>[], pending: ReturnType<typeof pendingSend>[]) => {
+    const next = FakeSocket.made.length;
+    const read = venue.account(trader).withdrawals();
+    await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(next + 1));
+    FakeSocket.made[next].send({ stream: "withdrawals", seq: 40, main: state.granted, withdrawals, pending });
+    return read;
+  };
+
+  it("keeps pending and accepted sends for an asset outside the catalogue with exact chain units", async () => {
+    const chain = fakeChain();
+    const venue = service(undefined, undefined, chain);
+    await venue.markets();
+    const metadata = vi.mocked(chain.assetMeta);
+    metadata.mockClear().mockResolvedValue({ symbol: "OLD", name: "Former asset", decimals: 3 });
+    const rows = await readSends(venue, [
+      acceptedSend("local:42"), { ...acceptedSend("local:77"), accepted: false },
+    ], [pendingSend("local:42"), pendingSend("local:7")]);
+
+    expect(rows.map(r => [r.asset.ticker, r.amountText, r.snapshot_id, r.index, r.status])).toEqual([
+      ["OLD", "90071992547409.931", undefined, undefined, "PENDING: waiting for the next snapshot"],
+      ["VQ", "90071992547.409931", undefined, undefined, "PENDING: waiting for the next snapshot"],
+      ["OLD", "2.001", 2, 1, "READY: fast lane, paid at once"],
+    ]);
+    expect(metadata.mock.calls).toEqual([[42n]]);
+    expect(vi.mocked(chain.claimRecord).mock.calls).toEqual([[{ snapshotId: 2, index: 1, asset: "local:42" }]]);
+    expect(venue.loadedAsset("local:42")).toBeUndefined();
+  });
+
+  it("reads native sends before opening the market catalogue", async () => {
+    const chain = fakeChain();
+    const venue = service(undefined, undefined, chain);
+    const rows = await readSends(venue, [], [pendingSend("native")]);
+    expect(rows[0]).toMatchObject({ asset: { id: "native", ticker: "Unit" }, amountText: "90071.992547409931" });
+    expect(called("GET", "/markets")).toHaveLength(0);
+    expect(chain.allowlist).not.toHaveBeenCalled();
+    expect(chain.assetMeta).not.toHaveBeenCalled();
+  });
+
+  it.each(["pending", "accepted"])("rejects a partial read when metadata for a send is missing (%s) and recovers on refresh", async (kind) => {
+    const chain = fakeChain();
+    const venue = service(undefined, undefined, chain);
+    await venue.markets();
+    const pending = [pendingSend("native")];
+    const leaves = kind === "accepted" ? [acceptedSend("local:42")] : [];
+    if (kind === "pending") pending.push(pendingSend("local:42"));
+
+    const metadata = vi.mocked(chain.assetMeta);
+    metadata.mockClear().mockResolvedValueOnce(null).mockResolvedValueOnce({ symbol: "OLD", name: "Former asset", decimals: 3 });
+    await expect(readSends(venue, leaves, pending)).rejects.toMatchObject({ kind: "unavailable" });
+    const rows = await readSends(venue, leaves, pending);
+    expect(rows.map(r => r.asset.ticker)).toEqual(["Unit", "OLD"]);
+    expect(metadata.mock.calls).toEqual([[42n], [42n]]);
   });
 
   it("lists the deposits the pallet logs, each applied by the venue or not yet", async () => {

@@ -30,6 +30,7 @@ import { makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderL
 import { makeCancelJournal, cancelObservation, withBrowserCancelLock, type CancelAttempt, type CancelCheck } from "@/venue/cancelJournal";
 import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
+import { HOME } from "@/copy/home";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { STOP_TRADE } from "@/copy/stopTrade";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
@@ -194,6 +195,12 @@ export const createVenueService = (deps: {
   });
   const native: Asset = { id: config.nativeAssetId, ticker: config.nativeSymbol, name: config.nativeSymbol, decimal: config.nativeDecimals };
 
+  const readAsset = async (id: string): Promise<Asset | null> => {
+    if (id === native.id) return native;
+    const meta = await chain.assetMeta(BigInt(id.slice("local:".length)));
+    return meta && { id, ticker: meta.symbol, name: meta.name, decimal: meta.decimals };
+  };
+
   // api.md §8: the markets, and the assets the settlement pallet's registry takes, each with its
   // symbol and decimals from the chain's asset metadata, the native token's from settings.
   const load = async (): Promise<Catalogue> => {
@@ -201,10 +208,9 @@ export const createVenueService = (deps: {
     const ids = [...new Set([...allowed.map((a) => a.asset), ...listed.flatMap((m) => [m.base, m.quote])])];
     const found = await Promise.all(
       ids.map(async (id): Promise<Asset | null> => {
-        if (id === native.id) return native;
-        const meta = await chain.assetMeta(BigInt(id.slice("local:".length)));
-        if (!meta) console.warn(`[venue] ${id} has no metadata on chain, so it and its markets are left out`);
-        return meta && { id, ticker: meta.symbol, name: meta.name, decimal: meta.decimals };
+        const asset = await readAsset(id);
+        if (!asset) console.warn(`[venue] ${id} has no metadata on chain, so it and its markets are left out`);
+        return asset;
       })
     );
     const assets = new Map(found.flatMap((asset) => (asset ? [[asset.id, asset] as const] : [])));
@@ -390,30 +396,27 @@ export const createVenueService = (deps: {
   // each leaf of an accepted snapshot is then read on chain for its lane. A leaf whose snapshot is
   // not yet accepted is still among the pending requests, so it is listed once, as pending.
   const withdrawalsOf = async (t: Trader): Promise<Transaction[]> => {
-    const [c, view] = await Promise.all([
-      markets(),
-      readOnce({
-        name: "withdrawals",
-        url: url("withdrawals"),
-        transport,
-        token: (refused) => sessionOf(t).token(refused),
-      }),
-    ]);
-    const accepted = view.withdrawals.filter((leaf) => leaf.accepted);
-    const leaves = await Promise.all(
-      accepted.map(async (leaf) => {
-        const asset = assetOf(c, leaf.asset);
-        if (!asset) return [];
-        const record = await chain.claimRecord({ snapshotId: leaf.snapshot_id, index: leaf.index, asset: leaf.asset });
-        return [toWithdrawal(leaf, asset, record)];
-      })
-    );
-    const pending = view.pending.flatMap((p) => {
-      const asset = assetOf(c, p.asset);
-      return asset ? [toPendingWithdrawal(p.amount, asset)] : [];
+    const view = await readOnce({
+      name: "withdrawals",
+      url: url("withdrawals"),
+      transport,
+      token: (refused) => sessionOf(t).token(refused),
     });
-    // Newest first: the pending requests, then the leaves by snapshot.
-    return [...pending, ...leaves.flat().reverse()];
+    const accepted = view.withdrawals.filter((leaf) => leaf.accepted);
+    // An asset can leave the trading catalogue while the account still has a send to collect.
+    const ids = new Set([...view.pending, ...accepted].map((row) => row.asset));
+    const assets = new Map(await Promise.all([...ids].map(async (id) => {
+      const asset = loaded?.assets.find((a) => a.id === id) ?? await readAsset(id);
+      if (!asset) throw new VenueError({ kind: "unavailable", message: HOME.sendsFailed });
+      return [id, asset] as const;
+    })));
+
+    const pending = view.pending.map((p) => toPendingWithdrawal(p.amount, assets.get(p.asset)!));
+    const leaves = await Promise.all(accepted.map(async (leaf) => {
+      const record = await chain.claimRecord({ snapshotId: leaf.snapshot_id, index: leaf.index, asset: leaf.asset });
+      return toWithdrawal(leaf, assets.get(leaf.asset)!, record);
+    }));
+    return [...pending, ...leaves.reverse()];
   };
 
   // api.md §11: the venue keeps no deposit history; the pallet logs an account's deposits since

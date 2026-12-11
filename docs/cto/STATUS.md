@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-10, Iteration 62. PR #167 merged. Sends to wallet reads assets outside the market catalogue and rejects incomplete withdrawal reads (#63). Live indexed reconciliation remains open. History v2 (#64) is queued for December 11.
+
 2026-12-10, Iteration 61. PR #166 merged. History filters recent transfer rows and CSV by local date and explains omitted undated records (#64). Full indexed coverage and live reconciliation remain open. Chain transfers (#63) are queued for December 11.
 
 2026-12-10, Iteration 60. PR #165 merged. Funds added reads all asset logs at one finalized block and shows the read block in History and CSV (#63). Indexed transfers and live reconciliation remain open. History v2 (#64) is queued for December 11.
@@ -32,8 +34,6 @@
 
 2026-12-10, Iteration 46. PR #151 merged. Invalid calendar dates are refused on indexed transfers and damaged cached timestamps trigger a fresh read (#63). Live reconciliation and gateway overlap remain open.
 
-2026-12-09, Iteration 45. PR #150 merged. History shows configured indexer lag against its reported target after checking the venue genesis (#64). Live indexer qualification and indexed account history remain open.
-
-Iterations 3 through 44 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 45 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
