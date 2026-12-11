@@ -34,6 +34,8 @@ export const HISTORY = {
   buyCsvNote: "Buy totals are blank in the CSV.",
   buyReceiptsUnknown: "Buy totals are not known. The index gives the size in lots.",
   readIndexedTrades: "Read indexed trades for these dates",
+  exportRecentTrades: "Export recent trades",
+  unmatchedTrades: "Some exchange trades could not be matched by ID and time.",
   exportIndexedTrades: "Export indexed trades",
   indexedTradesComplete: "All trade pages returned by the index for these dates.",
   indexedTradesEmpty: "The index returned no trades for these dates.",

@@ -418,7 +418,7 @@ const recentTradeFields: HistoryField<RecentTrade>[] = [
   { label: HISTORY.snapshotEvidence, value: () => HISTORY.snapshotUnchecked },
 ];
 
-function TradeHistoryRows({ indexed = null }: { indexed?: WalletTradeLeg[] | null }) {
+function TradeHistoryRows({ indexed }: { indexed?: WalletTradeLeg[] | null }) {
   const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
   const { trades, checkedAt, hasUndated, observedDates, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
@@ -447,6 +447,7 @@ function TradeHistoryRows({ indexed = null }: { indexed?: WalletTradeLeg[] | nul
       <div className="flex justify-end px-3 pt-2">
         <ExportCsvButton
           rows={trades}
+          label={indexed !== undefined ? HISTORY.exportRecentTrades : undefined}
           filenameLabel="trade history"
           headers={["Pair", "Side", "Price", "Amount", HISTORY.baseCoin, HISTORY.quoteTotal, HISTORY.quoteCoin, HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
@@ -474,6 +475,7 @@ function TradeHistoryRows({ indexed = null }: { indexed?: WalletTradeLeg[] | nul
       </div>
       {indexed && <IndexedTradeList rows={indexed} recent={{ trades,
         render: trade => <IndexedHistoryFields fields={recentTradeFields} row={trade} /> }} />}
+      {indexed && separate.length > 0 && <p className="px-4 py-2 text-sm text-muted">{HISTORY.unmatchedTrades}</p>}
       {separate.length > 0 && <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount"]} />}
       {separate.map((t: RecentTrade, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
