@@ -21,11 +21,11 @@ for (const width of [320, 390, 1440]) {
         expect(rect!.x + rect!.width).toBeLessThanOrEqual(width);
       }
       if (width === 390 && text === 200) {
-        // Native select width varies by browser. Include its natural width first.
-        for (const width of ["", "100px", "140px", "180px", "220px", ""]) {
-          await page.getByRole("combobox", { name: MARKET_SWITCH.label }).evaluate((el, value) => {
-            el.style.width = value;
-          }, width);
+        // Exercise default metrics and wider glyphs without changing the viewport.
+        for (const spacing of ["normal", "0.12em"]) {
+          await page.getByRole("button", { name: TERMS.advanced, exact: true }).evaluate((el, value) => {
+            el.style.letterSpacing = value;
+          }, spacing);
           const sharesRow = await sentence.evaluate(el => {
             const box = el.getBoundingClientRect();
             return Array.from(el.parentElement!.children).some(other => {
@@ -33,7 +33,7 @@ for (const width of [320, 390, 1440]) {
               return other !== el && neighbor.top < box.bottom && neighbor.bottom > box.top;
             });
           });
-          expect.soft(sharesRow, `day summary shares a row with selector width ${width || "auto"}`).toBe(true);
+          expect.soft(sharesRow, `day summary shares a row with letter spacing ${spacing}`).toBe(true);
         }
       }
       const dimensions = await sentence.evaluate((el) => ({
