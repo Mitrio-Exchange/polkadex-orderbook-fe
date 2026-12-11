@@ -29,6 +29,7 @@ export function useTradeHistory(
 
   const {
     data,
+    isPaused,
     fetchNextPage: onFetchNextPage,
     isLoading: fetching,
     hasNextPage,
@@ -91,6 +92,7 @@ export function useTradeHistory(
     hasUndated: data?.pages[0]?.hasUndated,
     checkedAt: data?.pages[0]?.checkedAt,
     trades: updatedTradeList,
+    waitingForConnection: isPaused && !data,
     isLoading: fetching,
     hasNextPage,
     // consumers render this directly, so surface the message (not the Error)

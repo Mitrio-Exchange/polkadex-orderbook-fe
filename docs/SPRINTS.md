@@ -7,6 +7,61 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 101, empty order and trade range coverage (#64)
+
+In Wallet > History, choose dates and read the order or trade index. If the completed index read found no records for that wallet and range, **Save details for these dates** downloads one coverage row. It identifies the history list, wallet, network, dates, source read times, final index heights, lag and zero matching records. It includes the exchange's observed date window when available. An index-only report names its scope. A failed exchange read adds the failure to the report and leaves its time blank. The report has no transaction IDs, fees or amounts. A dated recent row keeps its normal record download.
+
+**Red run.**
+
+The red runs used `vitest run src/pages/History.test.tsx -t <case>` and `playwright test --config=e2e/layout.config.ts empty-history.spec.ts`. At 41ce7bd five wallet-route tests failed with “Unable to find an accessible element” for Save details for these dates. They covered both lists, an index-only read, a failed exchange read retaining an old timestamp, and a cache update. At 6345053 five more route cases failed on the missing action, as did two Chrome downloads at mobile and desktop sizes. At 1d82fa5 two real-hook tests found a false empty trade state and a combined download while the first exchange read was offline. A third test found that the screen described known page heights as unknown. At 88798fc the exchange window's earliest date in the order report was undefined. The full suite rejected the initial index-only label for its reading level. At 847389b the Wallet History route also failed on the plain count label. Each failure was observed before its corresponding fix.
+
+**Green run.**
+
+Node 22 with the tracked example settings passed 6,164 Vitest tests in 282 files, TypeScript, all guards and the production build. All 12 local Chrome history cases passed, including the new order download at 320 px with 200% text and trade download at 1280 px. Browser checks used fixture sources. The production build retained its existing chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| mislabel the order list as trades | saves the observed sources for an empty orders range without creating a history row |
+| swap the funding wallet and network | saves the observed sources for an empty trades range without creating a history row |
+| reverse the UTC range bounds | saves the observed sources for an empty orders range without creating a history row |
+| count the coverage record as a trade | saves the observed sources for an empty trades range without creating a history row |
+| attach an order-ID column to a report with no orders | saves the observed sources for an empty orders range without creating a history row |
+| drop the final page lag and reverse the heights | saves the observed sources for an empty trades range without creating a history row |
+| keep the zero report after a recent trade appears | qualifies undated exchange trades in empty range details and removes the report when a dated trade arrives |
+| copy an index timestamp into the unobserved exchange column | limits an empty trades report to the index when only the funding wallet is available |
+| publish a zero count for a page without an observation time | names the missing observation in a legacy empty order page and keeps known heights visible |
+| offer coverage without the last page source | names the missing observation in a legacy empty order page and keeps known heights visible |
+| use the query cache update time as a new index observation | uses the actual index page observation in an empty orders report after the cache timestamp changes |
+| omit the actual data page timestamp | saves the observed sources for an empty trades range without creating a history row |
+| treat a funding-wallet-only index read as covering both sources | limits an empty trades report to the index when only the funding wallet is available |
+| reuse a failed exchange response and its retained timestamp | keeps a failed exchange read out of the empty orders report even when the hook retains its old timestamp |
+| count a loading exchange read as observed | identifies index-only empty orders while the exchange has loading |
+| count a paused exchange read as observed | identifies index-only empty orders while the exchange has offline |
+| hide the excluded undated trades | qualifies undated exchange trades in empty range details and removes the report when a dated trade arrives |
+| report a first offline trade read as empty | keeps a first offline trade read unknown and adds the observed exchange window after reconnection |
+| advertise a combined CSV while the exchange read is paused | keeps an offline exchange trade read out of a combined CSV with nonempty index results |
+| substitute requested dates for observed exchange dates | records the observed recent order window even when all recent orders fall outside the selected dates |
+| describe a failed exchange read as a completed zero | keeps a failed exchange read out of the empty orders report even when the hook retains its old timestamp |
+
+**Pre-submission review.**
+
+Reviewed the complete diff against main at f55b189, B3's range and failure criteria, the earlier transfer coverage export, wallet account selection, actual recent-history hooks, index pagination and signed receipts. Checked both wallet modes and downloads, offline and failed reads, excluded undated rows, dates and wallet changes, and older cached pages without a page timestamp. A cache write could replace a clicked button and misdate the source observation. The view now follows the actual page read. The review also found a false empty trade list and combined export before a first offline exchange read. Reconnection now switches the report to the observed exchange time and date window. A missing page timestamp no longer hides known heights or labels them unknown. Rechecked the final diff after restoring every mutation. Used the tracked UX learnings because the maintained external copy was unavailable.
+
+**Not done.**
+
+B3 and FC-09 remain partial. The recent API returns a bounded history. A completed index query covers only the data indexed at its recorded height. The coverage file records what the observed sources returned. Fees and totals for nonempty historical orders still require complete execution evidence, and the venue handler, public release-testnet and independent review remain unqualified.
+
+- TDD-red: 41ce7bd | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 41ce7bd | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: 41ce7bd | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 41ce7bd | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 1d82fa5 | src/pages/History.test.tsx | src/core/hooks/useTradeHistory.ts
+- TDD-red: 1d82fa5 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 88798fc | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 847389b | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 100, signed past-order evidence (#65)
 
 In Wallet > History > Trades > Order History, **Check order file** now checks a past order against the finalized venue record and its committed outcomes file. The screen and both order CSVs show the individual result, acceptance height, finalized height and hash, and file root. A shared file checks each indexed order independently. The wallet distinguishes a full match, conflicting terms, an absent order, a prior-window update and a refused order whose original terms are unknown. Disputes and withdrawals stay visible. A retry clears the old evidence.

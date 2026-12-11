@@ -364,6 +364,21 @@ told that an earlier file is needed for the terms. A matching refused order
 reports only the refusal. Refused cancels and bulk cancels do not create past
 orders. The proposed aggregate mapping still requires a real handler response.
 
+When a completed order or trade range has zero indexed records, Wallet
+History can save a coverage CSV. The row names the wallet, network, UTC
+bounds, final page observation time, processed and target heights and
+their difference. The timestamp belongs to the data page itself. A cache
+update or a later withdrawal lookup does not advance it.
+
+If the recent exchange read also returned no dated matches, the report
+includes its read time, available earliest and latest observed record times,
+and the recent-window and undated-record disclosures. If only the index
+was available, the report says so and leaves exchange times blank. A failed
+exchange read retains its failure disclosure. An index failure, incomplete
+read or legacy page lacking a source or timestamp cannot produce this
+report. When there are dated matches, the ordinary row downloads remain
+available.
+
 Both range exports include the final data page's processed height, target and
 reported gap. These readings describe that page. The index can advance between
 pages, and the selected dates need not cover the order's entire lifetime.
