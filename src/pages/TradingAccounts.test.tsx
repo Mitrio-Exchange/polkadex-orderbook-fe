@@ -277,12 +277,30 @@ describe("linked keys page with its real query hook", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Remove from the exchange" })).toBeDisabled());
     expect(state.success).not.toHaveBeenCalled();
   });
+  it("helps check linked keys after a refused removal without another signature", async () => {
+    state.removal = { version: 1, main: state.main, proxy: state.proxy, hash: `0x${"ab".repeat(32)}`,
+      createdAt: 1, beforeBlock: "1000", observedBlock: null, state: "failed" };
+    open();
+    const refusal = await screen.findByText(R.failed);
+    expect(refusal).toHaveAttribute("role", "status");
+    expect(refusal).toHaveTextContent(/refused/i);
+    expect(refusal).toHaveTextContent(/check your linked keys/i);
+    expect(screen.getByText(R.kept)).toBeVisible();
+    expect(screen.queryByText(R.confirmed)).not.toBeInTheDocument();
+    const refresh = await screen.findByRole("button", { name: T.refresh });
+    const initialReads = state.read.mock.calls.length;
+    await userEvent.click(refresh);
+    await waitFor(() => expect(state.read.mock.calls.length).toBeGreaterThan(initialReads));
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.sign).not.toHaveBeenCalled();
+  });
   it("keeps removal recovery visible even if the key list cannot load", async () => {
     state.removal = { version: 1, main: state.main, proxy: state.proxy, hash: `0x${"ab".repeat(32)}`, createdAt: 1, beforeBlock: "1000", observedBlock: null, state: "pending" };
     state.read.mockRejectedValueOnce(new Error("offline"));
     open();
     expect(await screen.findByText(R.pending)).toBeInTheDocument();
     expect(await screen.findByText(T.failed)).toBeInTheDocument();
+    expect(screen.queryByText(R.failed)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: R.check })).toBeEnabled();
   });
   it("shows an export failure in the backup form without a success toast", async () => {
