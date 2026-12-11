@@ -2110,6 +2110,70 @@ describe("indexed order history for the selected dates", () => {
     client.clear(); wallet.main = "5Main"; wallet.trade = "5Trade";
     historySource = { state: "none" }; vi.unstubAllGlobals();
   });
+  it("shows the indexed orders in the selected dates with exact terms and visible UTC times", async () => {
+    const size = "90071992547409930001";
+    open([page([{ ...first, lots: size }], "next", true), page([second], "last")]);
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const shown = await screen.findByRole("list", { name: "Indexed orders" });
+    const items = within(shown).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items.map(item => item.querySelector("time")?.dateTime)).toEqual([through.toISOString(), from.toISOString()]);
+    for (const item of items) {
+      const time = item.querySelector("time");
+      expect(time).toBeVisible();
+      expect(time?.textContent?.trim()).toBeTruthy();
+    }
+    expect(within(items[0]).getByText(second.id, { exact: true })).toBeVisible();
+    expect(items[0]).toHaveTextContent("Done");
+    expect(items[0]).toHaveTextContent("Market");
+    expect(within(items[1]).getByText(first.id, { exact: true })).toBeVisible();
+    expect(items[1]).toHaveTextContent(first.market);
+    expect(items[1]).toHaveTextContent("Limit");
+    expect(items[1]).toHaveTextContent("Buy");
+    expect(items[1]).toHaveTextContent(first.price!);
+    expect(items[1]).toHaveTextContent(size);
+    expect(items[1]).toHaveTextContent(first.reason!);
+    expect(items[1]).toHaveTextContent("Network record not checked");
+    expect(calls).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows one indexed order's latest recorded outcome and keeps its withdrawn mark on screen", async () => {
+    const executed = "90071992547409930001";
+    const initial = { ...first, lots: "90071992547409930002", reason: null, outcome: "resting" };
+    const last = { ...initial, filledLots: executed, tsMs: second.tsMs, snapshotId: second.snapshotId,
+      revoked: true, reason: "closed by the exchange", outcome: "closed" };
+    open([page([initial], "next", true), page([last, last], "last")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const shown = await screen.findByRole("list", { name: "Indexed orders" });
+    const items = within(shown).getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent("Closed");
+    expect(items[0]).toHaveTextContent(executed);
+    expect(items[0]).toHaveTextContent(last.reason);
+    expect(items[0]).toHaveTextContent("Network record withdrawn");
+    expect(items[0].querySelector("time")?.dateTime).toBe(through.toISOString());
+    expect(await downloadHistoryCsv(save)).toHaveLength(2);
+  });
+
+  it("clears the displayed indexed orders when the wallet, date range or tab changes", async () => {
+    const view = open([page([first], "one")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("list", { name: "Indexed orders" })).toBeVisible();
+    view.rerender(tree(through, through));
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
+    view.rerender(tree());
+    expect(await screen.findByRole("list", { name: "Indexed orders" })).toBeVisible();
+    await userEvent.click(screen.getByRole("link", { name: "Trade History" }));
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
+    await userEvent.click(screen.getByRole("link", { name: "Order History" }));
+    expect(await screen.findByRole("list", { name: "Indexed orders" })).toBeVisible();
+    wallet.main = "0x" + "11".repeat(32);
+    view.rerender(tree());
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
   it("reads both inclusive boundaries for the wallet and exports the exact indexed order values", async () => {
     const lots = "90071992547409930001";
     open([page([{ ...first, lots }], "one", true), page([second], "two")]);
