@@ -143,7 +143,7 @@ function Lookup({ url, genesis, account, market, choice }: Props) {
     }
   }
 
-  return <div className="min-w-0 space-y-2 border-t border-border py-3">
+  return <div className="order-history-controls min-w-0 space-y-2 border-t border-border py-3">
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void lookup(); }}>
       <label htmlFor={field} className="min-w-0">{H.orderId}
         <input id={field} inputMode="numeric" value={id} className="block w-full rounded border border-border bg-surface px-2 py-1"

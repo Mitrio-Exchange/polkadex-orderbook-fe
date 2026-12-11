@@ -189,6 +189,15 @@ body {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* Keep history actions large enough for touch, including on tablets with a mouse. */
+@media (any-pointer: coarse) {
+  .order-history-controls :is(button, input),
+  .history-csv {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 /* High-resolution font scaling (same rule as hestia's globals.scss):
    Tailwind sizes are rem-based, so scaling the root font upsizes the whole
    app proportionally. Fluid from 16px at 1680px viewports to 21px at 4K,

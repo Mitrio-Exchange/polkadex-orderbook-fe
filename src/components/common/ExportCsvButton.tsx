@@ -48,7 +48,7 @@ export function ExportCsvButton<T>({
   };
 
   return (
-    <Button variant="secondary" size="sm" onClick={download}>
+    <Button className="history-csv" variant="secondary" size="sm" onClick={download}>
       {label ?? "Export CSV"}
     </Button>
   );

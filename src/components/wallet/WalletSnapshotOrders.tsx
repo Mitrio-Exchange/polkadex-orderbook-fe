@@ -73,7 +73,7 @@ export function WalletSnapshotOrders({ scope, withdrawn, ...range }: WalletRange
     setPrior("");
     void scope.check({ snapshotId: id }, "file");
   }
-  return <section className="mt-4 space-y-3">
+  return <section className="order-history-controls mt-4 space-y-3">
     {scope.discover && <NetworkRecordFinder discover={scope.discover} withdrawn={withdrawn} reads={scope.reads} onRead={readCurrent} />}
     <OrderRecordPicker selected={currentId} onEdit={() => { setCurrent(""); setPrior(""); }}
       label={H.snapshotNumber} action={H.readFileOrders} pending={read?.pending ? currentId : undefined}
