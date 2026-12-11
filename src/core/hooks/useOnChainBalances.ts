@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { BALANCE_MAX_AGE_MS, balanceReadStale } from "@/lib/wallet/balanceFreshness";
 import { QUERY_KEYS } from "../constants";
 import { useProfile } from "../providers/user/profile";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
@@ -17,6 +18,8 @@ export const useOnChainBalances = () => {
   const {
     isLoading,
     isSuccess,
+    isStale,
+    dataUpdatedAt,
     data: onChainBalances,
     isError,
     status,
@@ -24,13 +27,16 @@ export const useOnChainBalances = () => {
     queryKey: QUERY_KEYS.onChainBalances(mainAddress),
     queryFn: () => venueService().holdings(mainAddress),
     enabled: shouldFetchChainBalance,
+    staleTime: BALANCE_MAX_AGE_MS,
     refetchOnMount: false,
+    refetchOnWindowFocus: true,
     refetchInterval: 12 * 1000,
   });
 
   return {
     isOnChainBalanceLoading: isLoading,
     isOnChainBalanceSuccess: isSuccess,
+    isOnChainBalanceStale: balanceReadStale(isStale, dataUpdatedAt),
     onChainBalances: onChainBalances,
     isOnChainBalanceError: isError,
     onChainBalanceStatus: status,

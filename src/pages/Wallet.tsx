@@ -41,6 +41,7 @@ export function Wallet() {
 }
 
 function readMessage(state: ReadState, cached: boolean) {
+  if (state === "stale") return T.stale;
   if (state === "loading") return T.checking;
   if (state === "failed") return cached ? T.stale : T.failed;
   return null;

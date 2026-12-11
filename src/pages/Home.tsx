@@ -78,6 +78,8 @@ function HomeAccount({ main, hasKey }: { main: string; hasKey: boolean }) {
   return <>
     <Panel title={T.holdings}>
       {!hasKey && setup}
+      {funds.walletBalanceState === "stale" && <p role="status">{FUNDS.walletStale}</p>}
+      {hasKey && funds.tradingBalanceState === "stale" && <p role="status">{FUNDS.exchangeStale}</p>}
       {funds.walletBalanceState === "failed" && <p role="alert">{T.walletFailed}</p>}
       {hasKey && funds.tradingBalanceState === "failed" && <p role="alert">{T.tradingFailed}</p>}
       {funds.assetsState === "failed" ? <p role="alert">{T.coinsFailed}</p>

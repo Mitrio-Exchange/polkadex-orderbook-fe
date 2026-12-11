@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeEvent, useMemo, useState } from "react";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
+import { BALANCE_MAX_AGE_MS, balanceReadStale, type BalanceReadState } from "@/lib/wallet/balanceFreshness";
 import { QUERY_KEYS } from "../constants";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
@@ -9,6 +10,8 @@ import { useOrderbookService } from "../providers/public/orderbookServiceProvide
 import { useOnChainBalances } from "./useOnChainBalances";
 import { matchTradingBalance } from "./matchTradingBalance";
 import { retryRead, useTrader } from "./venueQueries";
+
+const canRefreshBalance = (error: Error | null) => !error || retryRead(0, error);
 
 export function useFunds() {
   const queryClient = useQueryClient();
@@ -31,6 +34,8 @@ export function useFunds() {
   const {
     isLoading: isTradingBalanceLoading,
     isSuccess: isTradingBalanceSuccess,
+    isStale: tradingStale,
+    dataUpdatedAt: tradingUpdatedAt,
     isError: isTradingBalanceError,
     error: tradingBalanceError,
     isFetching: isTradingBalanceFetching,
@@ -41,12 +46,18 @@ export function useFunds() {
     queryFn: () => venueService().account(trader).balances(),
     enabled: shouldFetchTradingBalance,
     retry: retryRead,
+    staleTime: BALANCE_MAX_AGE_MS,
+    // Streams can be quiet when holdings stay unchanged. Refresh active tabs
+    // before expiry, and wait for the user after a permanent device refusal.
+    refetchInterval: query => canRefreshBalance(query.state.error) ? 30_000 : false,
+    refetchOnWindowFocus: query => canRefreshBalance(query.state.error),
   });
 
   const {
     onChainBalances,
     isOnChainBalanceLoading,
     isOnChainBalanceSuccess,
+    isOnChainBalanceStale,
     isOnChainBalanceError,
   } = useOnChainBalances();
 
@@ -115,6 +126,14 @@ export function useFunds() {
     });
   };
 
+  const walletState: BalanceReadState = !isAssetsFetched || !mainAddress ? "loading"
+    : isOnChainBalanceError ? "failed" : !isOnChainBalanceSuccess ? "loading"
+    : isOnChainBalanceStale ? "stale" : "ready";
+  const tradingState: BalanceReadState = !shouldFetchTradingBalance ? "loading"
+    : isTradingBalanceError ? "failed"
+    : isTradingBalanceSuccess && balanceReadStale(tradingStale, tradingUpdatedAt) ? "stale"
+    : isTradingBalanceFetching || !isTradingBalanceSuccess ? "loading" : "ready";
+
   return {
     balances,
     assetsState: catalogueFailed ? "failed" as const : isReady ? "ready" as const : "loading" as const,
@@ -125,13 +144,8 @@ export function useFunds() {
     success: isTradingBalanceSuccess || isOnChainBalanceSuccess,
     // Either read failing leaves its column unknown; the screen says so rather than list zeros.
     isError: isTradingBalanceError || isOnChainBalanceError,
-    // A failed refresh can retain cached values. Projections must use this
-    // wallet-specific state rather than the unrelated trading-read status.
-    walletBalanceState: isOnChainBalanceError ? "failed" as const
-      : isOnChainBalanceSuccess && isAssetsFetched && !!mainAddress ? "ready" as const : "loading" as const,
-    // Keep a failed trading refresh distinct from cached values and chain reads.
-    tradingBalanceState: !shouldFetchTradingBalance || isTradingBalanceFetching ? "loading" as const
-      : isTradingBalanceError ? "failed" as const : isTradingBalanceSuccess ? "ready" as const : "loading" as const,
+    walletBalanceState: walletState,
+    tradingBalanceState: tradingState,
     tradingBalanceError,
     refreshTradingBalance: async () => {
       if (!shouldFetchTradingBalance) return null;
