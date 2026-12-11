@@ -114,6 +114,8 @@ Iteration 126 checked direct exit refusal guidance, rechecking coins and a new d
 
 Iteration 127 checked both motion settings for Simple trade and wallet setup in Chrome, including Escape and focus return. Loading indicators and physical devices need separate checks.
 
+Iteration 128 checked failed deposits and withdrawals in History and notifications, including saved notices after reload. Unknown outcomes keep their own message. The wider copy audit remains open (#56).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

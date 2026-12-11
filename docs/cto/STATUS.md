@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 128. History and matching new and saved notifications suggest checking Funds after a failed transfer. Unknown outcomes remain unresolved. The wider copy audit stays open (#56). Next is reduced motion for loading indicators (#89).
+
 2026-12-11, Iteration 127. With reduced motion, the price sheet and wallet dialog fade without moving. Control transitions stop. Loading indicators and device qualification remain open (#89). Next is failed transfer guidance in History (#56).
 
 2026-12-11, Iteration 126. Direct exit refusals explain how to recheck coins when available. A dispute blocks lookup and an uncertain payment stays unknown. The wider copy audit remains open (#56). Next is reduced motion (#89).
