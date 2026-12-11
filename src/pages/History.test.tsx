@@ -14,6 +14,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import type { IndexerSetting } from "@/config/indexer";
 import healthFixture from "@/lib/indexer/fixtures/health.json";
+import depositFixture from "@/lib/indexer/fixtures/myDeposits.json";
 import withdrawalFixture from "@/lib/indexer/fixtures/myWithdrawals.json";
 import { History, OrderHistory, TradeHistory } from "./History";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
@@ -1549,5 +1550,43 @@ describe("collection evidence in Sends to wallet", () => {
     start();
     expect(screen.queryByRole("button", { name: "Check collection record" })).toBeNull();
     expect(screen.getByText("Send reference 12-0")).toBeVisible();
+  });
+});
+
+describe("indexed deposits in Funds added", () => {
+  it("reads older deposits for the funding wallet after the recent log is empty", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const row = depositFixture.data.venueDeposits.nodes[0];
+    const reads = vi.fn();
+    lists = { ...ROWS, deposits: [] };
+    wallet.main = row.account;
+    wallet.trade = "";
+    historySource = { state: "ready", url: "/history-index" };
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (!query.includes("venueDeposits")) return new Response(JSON.stringify(healthFixture));
+      reads(variables.account);
+      return new Response(JSON.stringify({ data: { ...healthFixture.data, ...depositFixture.data } }));
+    }));
+    try {
+      render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/wallet/activity?tab=deposits"]}>
+        <History />
+      </MemoryRouter></QueryClientProvider>);
+      expect(reads).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Read older records" }));
+      expect(await screen.findByText("2026-11-18 09:54:00 UTC")).toBeVisible();
+      expect(screen.getByText("2026-11-18 09:56:12 UTC")).toBeVisible();
+      expect(screen.getByText(row.extrinsicHash!)).toBeVisible();
+      expect(reads.mock.calls).toEqual([[row.account]]);
+      const [head, ...lines] = await downloadHistoryCsv();
+      const column = head.split(",").indexOf("Date (UTC)");
+      expect(lines.map(line => line.split(",")[column])).toEqual(["2026-11-18T09:56:12.000Z", "2026-11-18T09:54:00.000Z"]);
+    } finally {
+      wallet.main = "5Main";
+      wallet.trade = "5Trade";
+      historySource = { state: "none" };
+      client.clear();
+      vi.unstubAllGlobals();
+    }
   });
 });
