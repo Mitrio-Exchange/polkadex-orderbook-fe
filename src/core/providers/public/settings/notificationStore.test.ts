@@ -178,13 +178,16 @@ it("updates only saved transfer failures on reload and preserves their links and
   const add = { id: "add", message: "Add funds: 2 VQ", description: "This did not go through.",
     category: "General", type: "Error", active: false, date: 200, href: "/wallet/activity?tab=deposits" };
   const send = { ...add, id: "send", message: "Send to wallet: 1 UNIT", active: true, href: "/wallet/activity?tab=withdrawals" };
+  const announcement = { ...add, id: "notice", category: "Announcements" as const, type: "Error" as const };
   const others = [
+    announcement,
     { ...add, id: "order", href: "/wallet/activity?tab=orders" },
     { ...send, id: "info", type: "Information" },
     { ...add, id: "different", description: "This did not go through. More details." },
   ];
   const original = JSON.stringify([add, send, ...others]);
   localStorage.setItem(key, original);
+  setRemoteAnnouncements([announcement]);
   try {
     for (let reload = 0; reload < 2; reload++) {
       const records = getNotifications(account);
@@ -196,5 +199,8 @@ it("updates only saved transfer failures on reload and preserves their links and
       for (const entry of others) expect(records.find(row => row.id === entry.id)).toEqual(entry);
     }
     expect(localStorage.getItem(key)).toBe(original);
-  } finally { localStorage.removeItem(key); }
+  } finally {
+    setRemoteAnnouncements([]);
+    localStorage.removeItem(key);
+  }
 });
