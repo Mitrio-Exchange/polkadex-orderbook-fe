@@ -169,7 +169,12 @@ test.describe("Simple trade touch targets", () => {
         document.documentElement.style.fontSize = size + "%";
         await document.fonts.ready;
       }, scale);
+      const draft = main.getByText("Move a draft to your wallet browser");
+      await draft.tap();
       const actions = [
+        main.getByRole("combobox"), main.locator("summary").filter({ hasText: /we stop if the price moves/ }),
+        draft, main.getByRole("link", { name: /market link/i }),
+        main.getByRole("button", { name: "Save draft file" }), main.getByLabel("Open draft file"),
         buy, sell, main.getByRole("textbox").first(),
         ...["Find a market", TERMS.simple, TERMS.advanced, "Check prices", "Check again",
           "25%", "50%", "75%", SIMPLE_TRADE.max, PRICE_DRAFT.title, TERMS.advancedView,
@@ -187,6 +192,7 @@ test.describe("Simple trade touch targets", () => {
         expect.soft(size.left, size.name).toBeGreaterThanOrEqual(-1);
         expect.soft(size.right, size.name).toBeLessThanOrEqual(width + 1);
       }
+      await draft.tap();
       await sell.tap();
       await expect(sell).toHaveAttribute("aria-selected", "true");
       await buy.tap();
