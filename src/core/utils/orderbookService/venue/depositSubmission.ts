@@ -6,6 +6,16 @@ import { palletKey, type Extrinsic } from "./chain";
 type Target = { main: string; assetId: string; units: string; pallet: string };
 const hashLike = (value: string) => /^0x[0-9a-f]{64}$/i.test(value);
 
+export function depositEventNonce(data: ArrayLike<{ toString(): string }>, target: Pick<Target, "main" | "assetId" | "units">): string | null {
+  if (data.length !== 4 || !sameAccount(data[0].toString(), target.main)) return null;
+  const asset = data[1] as unknown as { type: string; value: { toString(): string } };
+  const id = asset.type === "Native" ? "native" : asset.type === "Local" ? `local:${asset.value.toString()}` : null;
+  const nonce = data[3].toString();
+  if (id !== target.assetId || data[2].toString() !== target.units ||
+    !/^[1-9][0-9]{0,19}$/.test(nonce) || BigInt(nonce) >= (1n << 64n)) return null;
+  return nonce;
+}
+
 export function depositReceipt(result: ISubmittableResult, hash: string, target: Target): TransferOutcome {
   const unknown: TransferOutcome = { state: "unknown", hash };
   try {
@@ -21,12 +31,8 @@ export function depositReceipt(result: ISubmittableResult, hash: string, target:
     if (failures.length === 1 && passes.length === 0 && deposits.length === 0) return { state: "failed", hash };
     if (result.dispatchError || failures.length || passes.length !== 1 || deposits.length !== 1) return unknown;
     const data = deposits[0].event.data;
-    if (data.length !== 4 || !sameAccount(data[0].toString(), target.main)) return unknown;
-    const asset = data[1] as unknown as { type: string; value: { toString(): string } };
-    const id = asset.type === "Native" ? "native" : asset.type === "Local" ? `local:${asset.value.toString()}` : null;
-    const nonce = data[3].toString();
-    if (id !== target.assetId || data[2].toString() !== target.units ||
-      !/^[1-9][0-9]{0,19}$/.test(nonce) || BigInt(nonce) >= (1n << 64n)) return unknown;
+    const nonce = depositEventNonce(data, target);
+    if (nonce === null) return unknown;
     return { state: "finalized", hash, blockHash, ingressNonce: nonce };
   } catch { return unknown; } // Missing evidence cannot establish completion.
 }

@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 70, older deposits in Funds added (#63)
+
+Funds added can read the funding wallet's older deposits when its recent log is empty, unavailable or incomplete. Rows and CSV use the event's UTC date and carry the event ID, optional transaction ID and exact smallest units. An indexed event alone says that the network received funds. The exchange log supplies trading-credit status.
+
+Potential overlaps stay out of the export until the finalized event proves the ingress sequence. The wallet can retry an unavailable network record or indexer page. Page reads check the network before sending the account and verify network, deployment and owner in the answer.
+
+**Red run.**
+
+- At edb722e the History test could not find “Read older records” after an empty recent log.
+- At 99b2f15 the History and indexer suites reported 11 failures and 202 passes. The older-record action and transfer-page reader were missing. The finalized-event suite failed to import its reader.
+- At 52e4678 the mismatched finalized-head test returned a nonce. Sixteen other event checks passed.
+
+**Green run.**
+
+Node 22 with the tracked example settings. All 5,411 tests across 274 files passed along with TypeScript, repository guards and the production build. The three focused suites passed all 230 cases.
+
+**Mutation probes.**
+
+Eleven deliberate changes failed their named regression cases and were restored.
+
+- The equal-amount sequence tests caught comparing u64 nonces as numbers and assigning trading credit to an indexed-only deposit.
+- The unresolved-match CSV test caught removing the partial-coverage message. The unknown-coin export test caught losing the raw units.
+- The empty-log test caught hiding indexed deposits. The failed-page retry test caught restarting the cursor.
+- Client checks caught accepting another wallet's deposit and omitting deposit page metadata from the query.
+- The finalized-event tests caught dropping the head-hash check at the same height, ignoring the transaction hash and ignoring the event amount.
+
+**Remaining scope and review.**
+
+Evidence uses the published handler contract, synthetic indexer replies and mocked venue RPC. Live handler and funded-wallet qualification remain open. This change exports loaded deposit pages. Complete deposit date-range exports and indexed trades and orders remain on #64. The production build reported its existing large-chunk warning. The maintained external UX notes were unavailable, so review used the repository copy.
+
+- TDD-red: edb722e | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: edb722e | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 99b2f15 | src/pages/History.test.tsx | src/components/wallet/CollectionRecord.tsx
+- TDD-red: 99b2f15 | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: 99b2f15 | src/pages/History.test.tsx | src/components/wallet/indexedDeposits.ts
+- TDD-red: 99b2f15 | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+- TDD-red: 99b2f15 | src/lib/indexer/client.test.ts | src/lib/indexer/queries.ts
+- TDD-red: 99b2f15 | src/lib/indexer/depositEvent.test.ts | src/lib/indexer/depositEvent.ts
+- TDD-red: 99b2f15 | src/lib/indexer/depositEvent.test.ts | src/core/utils/orderbookService/venue/depositSubmission.ts
+
 ## 2026-12-11 - Iteration 69, collection date-range exports (#64)
 
 With dates applied in Sends to wallet, users can read all collection pages for their CSV. The read keeps the existing pages, follows validated cursors and stops at the last page, a failure or the 20-page budget. A further click resumes a paused read. Stop, a new date range or wallet, and leaving the page cancel the active request. The list and CSV report when all pages were read from this source, while preserving gateway coverage and undated omissions. Conflicting records withhold the completion message.

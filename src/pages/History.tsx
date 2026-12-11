@@ -38,7 +38,9 @@ import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
-import { mergeCollectedSends, stillUncollected, useCollectedSends } from "@/components/wallet/collectedSends";
+import { useIndexedDeposits } from "@/components/wallet/indexedDeposits";
+import type { VenueConfig } from "@/venue/config";
+import { mergeCollectedSends, stillUncollected, useIndexedTransferPages } from "@/components/wallet/collectedSends";
 import { CollectionDetails, CollectionRecord, hasSendReference, transferDate, useCheckedSends, type CheckedSend } from "@/components/wallet/CollectionRecord";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
@@ -492,12 +494,15 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
   const lastRead = (listState === "empty" || listState === "ready") && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} label={HISTORY.transferLastRead} /> : null;
   const account = selectedAddresses?.mainAddress;
-  if (isSend && connected && indexerSetting.state === "ready" && venueConfig.ok && account) {
+  if (connected && indexerSetting.state === "ready" && venueConfig.ok && account) {
     return <>{lastRead}
       {listState !== "ready" && listState !== "empty" && state}
-      <IndexedSends items={listState === "ready" ? items : []} emptyState={listState === "empty" ? state : null}
+      {isSend ? <IndexedSends items={listState === "ready" ? items : []} emptyState={listState === "empty" ? state : null}
         recentAvailable={listState === "ready" || listState === "empty"}
         range={range} checkedAt={listState === "ready" ? checkedAt : undefined} url={indexerSetting.url} genesis={venueConfig.config.genesisHash} account={account} />
+        : <IndexedDeposits items={listState === "ready" ? items : []} range={range} checkedAt={checkedAt}
+          url={indexerSetting.url} config={venueConfig.config} account={account} recentFailed={state.props.isError}
+          emptyState={listState === "empty" ? state : null} />}
     </>;
   }
   if (listState !== "ready") return <>{lastRead}{state}</>;
@@ -510,11 +515,41 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
 
 type TransferRowsProps = { items: CheckedSend[]; tab: TransferTab; range: DateRange | null; checkedAt?: number; coverage?: string };
 
+function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyState, recentFailed }: {
+  items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; config: VenueConfig; account: string;
+  emptyState: ReactElement | null; recentFailed?: boolean;
+}) {
+  const { list, readPage, sourceChanged } = useIndexedTransferPages("deposits", url, config.genesisHash, account);
+  const { assets } = useOrderbookService();
+  const data = sourceChanged ? undefined : list.data;
+  const events = data?.pages.flatMap(page => page.rows) ?? [];
+  const { rows, checks, unresolved } = useIndexedDeposits(items, events, assets, url, config, account);
+  const hasMore = !sourceChanged && list.hasNextPage;
+  const messages = [data && HISTORY.depositPagesRead, recentFailed && HISTORY.depositLogFailed, hasMore && HISTORY.depositsRemain,
+    list.isError && (sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.depositPagesFailed),
+    data && !events.length && !list.isError && HISTORY.depositsEmpty, unresolved && HISTORY.depositMatches].filter(Boolean);
+  return <>
+    <div className="px-4 py-2">
+      <Button size="sm" variant="secondary" disabled={list.isFetching} onClick={() => void readPage()}>
+        {hasMore ? HISTORY.moreDeposits : HISTORY.olderDeposits}
+      </Button>
+      <div role="status" className="text-sm text-muted">{messages.map(m => <p key={String(m)}>{m}</p>)}</div>
+      {checks.map(({ id, proof }) => <div key={id} role="group" aria-label={HISTORY.depositEvent + " " + id} className="text-sm">
+        <span>{HISTORY.depositEvent} {id} </span>
+        <Button size="sm" variant="secondary" disabled={proof.isFetching} onClick={() => void proof.refetch()}>{HISTORY.checkDeposit}</Button>
+        {proof.isError && <span role="status">{HISTORY.collectionFailed}</span>}
+      </div>)}
+    </div>
+    {rows.length ? <TransferRows items={rows} tab="deposits" range={range} checkedAt={checkedAt}
+      coverage={[HISTORY.coverage.deposits, ...messages].join(" ")} /> : emptyState}
+  </>;
+}
+
 function IndexedSends({ items, range, checkedAt, url, genesis, account, emptyState, recentAvailable }: {
   items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; genesis: string; account: string; emptyState?: ReactElement | null; recentAvailable: boolean;
 }) {
   const recent = useCheckedSends(items, url, genesis, account);
-  const { list, readPage, readRange, stopRange, reading, paused, sourceChanged } = useCollectedSends(url, genesis, account,
+  const { list, readPage, readRange, stopRange, reading, paused, sourceChanged } = useIndexedTransferPages("withdrawals", url, genesis, account,
     range?.dateFrom.getTime(), range?.dateTo.getTime());
   const { assets } = useOrderbookService();
   const data = sourceChanged ? undefined : list.data;
@@ -589,6 +624,7 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
   const isSend = tab === HISTORY_TAB.withdrawals;
   const direction = isSend ? "withdrawal" : "deposit";
+  const hasDepositEvents = !isSend && items.some(t => t.depositRecord);
   const referenceLabel = isSend ? HISTORY.sendReference : HISTORY.depositReference;
   const referenceOf = (row: { networkRecord?: { id: string }; ingressNonce?: string; snapshot_id?: number; index?: number }) => {
     if (isSend && row.networkRecord) return row.networkRecord.id;
@@ -598,14 +634,14 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
   };
   const logBlockOf = (row: { logReadBlock?: string }) =>
     !isSend && depositHash(row.logReadBlock) ? row.logReadBlock : null;
-  const statusText = (t: any) => TRANSFER_STATUS[transferStatusKind(t?.status, direction)];
+  const statusText = (t: CheckedSend) => t.depositRecord && t.sourceIndex === undefined ? HISTORY.depositReceipt : TRANSFER_STATUS[transferStatusKind(t?.status, direction)];
   return (
     <Table cols="3">
       <div className="flex justify-end px-3 pt-2">
         <ExportCsvButton
           rows={items}
           filenameLabel={tab}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn, HISTORY.unitsColumn] : [])]}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn, HISTORY.unitsColumn] : hasDepositEvents ? [HISTORY.depositEvent, HISTORY.collectionTransaction, HISTORY.unitsColumn] : [])]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
@@ -616,8 +652,8 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
             ...(isSend ? [] : [logBlockOf(t)]),
             historyDate(range?.dateFrom),
             historyDate(range?.dateTo),
-            t.networkRecord && t.sourceIndex === undefined ? undefined : readTime,
-            ...(isSend ? [historyDate(t.collectedAt), t.networkRecord?.amount] : []),
+            (t.networkRecord || t.depositRecord) && t.sourceIndex === undefined ? undefined : readTime,
+            ...(isSend ? [historyDate(t.collectedAt), t.networkRecord?.amount] : hasDepositEvents ? [t.depositRecord?.id, t.depositRecord?.extrinsicHash, t.depositRecord?.amount] : []),
           ]}
         />
       </div>
@@ -626,14 +662,19 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
         const reference = referenceOf(t);
         const logBlock = logBlockOf(t);
         return (
-          <div key={t.sourceIndex ?? t.networkRecord?.id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
+          <div key={t.sourceIndex ?? t.networkRecord?.id ?? t.depositRecord?.id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
             <span className="min-w-0">{t.asset?.ticker ?? t.asset ?? t.ticker}
               {(!t.collectedAt || historyDate(t.timestamp)) && <RowDate timestamp={t.timestamp} />}
               {reference && <small className="block text-muted">{referenceLabel} {reference}</small>}
               {logBlock && <small className="block break-all text-muted">{HISTORY.depositLogBlock} {logBlock}</small>}
+              {t.depositRecord && <small className="block break-all text-muted">
+                {HISTORY.depositEvent} {t.depositRecord.id}
+                <span className="block">{HISTORY.collectionBlock(t.depositRecord.blockNumber)}</span>
+                {t.depositRecord.extrinsicHash && <span className="block">{HISTORY.collectionTransaction} <span>{t.depositRecord.extrinsicHash}</span></span>}
+              </small>}
               {t.networkRecord ? <CollectionDetails record={t.networkRecord} /> : t.collection && <CollectionRecord query={t.collection} />}
             </span>
-            <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || (t.networkRecord ? HISTORY.rawUnits(t.networkRecord.amount) : UNKNOWN_FIGURE)}</span>
+            <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || ((t.networkRecord || t.depositRecord) ? HISTORY.rawUnits((t.networkRecord ?? t.depositRecord).amount) : UNKNOWN_FIGURE)}</span>
             <span className="text-right text-muted">{statusText(t)}</span>
           </div>
         );
