@@ -177,7 +177,8 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   );
 
   const onBalanceUpdate = useCallback(
-    (balances: Balance[]) => {
+    (sourceWallet: string, balances: Balance[]) => {
+      if (sourceWallet !== mainAddress) return;
       // Every balances message is the account's whole list (venue api.md §12).
       queryClient.setQueryData(QUERY_KEYS.tradingBalances(mainAddress), balances);
     },
@@ -300,8 +301,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
     };
     const stream = venueService().watch.balances(
       trader,
-      (...args: Parameters<typeof onBalanceUpdate>) =>
-        onBalanceUpdateRef.current(...args),
+      balances => onBalanceUpdateRef.current(mainAddress, balances),
       (error) => onStreamFailureRef.current(error)
     );
     return () => stream.close();

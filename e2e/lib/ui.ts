@@ -74,7 +74,7 @@ const T = TRANSFER_PROGRESS;
 export const RESULT = anyOf(T.finalized, T.failed, T.unknown, T.requested, T.refused);
 // A coin's row of the wallet page's asset table, as text.
 export const assetRow = async (page: Page, ticker: string) => {
-  const row = page.locator("div.grid").filter({ has: page.getByText(ticker, { exact: true }) }).last();
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: ticker, exact: true }) });
   return (await row.innerText()).replace(/\s+/g, " ");
 };
 // An Activity tab once its list has answered: its rows (with their export) or its empty sentence.
