@@ -34,6 +34,8 @@ const WITHDRAWALS: [string, keyof typeof TRANSFER_STATUS][] = [
   ["FAILED", "failed"],
 ];
 const DEPOSITS: [string, keyof typeof TRANSFER_STATUS][] = [
+  ["EXPIRED: claims closed", "unknown"],
+  ["RETURNED: credited back to your trading balance", "unknown"],
   ["CONFIRMED", "added"],
   ["PENDING: the venue has not applied it yet", "adding"],
   ["FAILED", "failed"],

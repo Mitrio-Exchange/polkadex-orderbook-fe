@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { NOTIFICATION_PUSH } from "./constants";
-import { notificationKey, getNotifications } from "./helpers";
+import { notificationKey, getNotifications, setRemoteAnnouncements } from "./helpers";
 import { initialState, settingReducer } from "./reducer";
 import {
   NOTIFICATION_CAP,
@@ -141,16 +141,19 @@ it("corrects the saved expiry notice on reload and preserves unrelated entries a
     type: "Information", active: false, date: 200, href: "/wallet/activity?tab=withdrawals" };
   const other = { ...original, id: "other", description: "Your coins are in your wallet.", active: true, date: 190 };
   const elsewhere = { ...original, id: "elsewhere", href: "/wallet/activity?tab=deposits", date: 180 };
+  const announcement = { ...original, id: "notice-for-everyone", category: "Announcements" as const, type: "Information" as const, date: 170 };
   const key = notificationKey(account);
-  localStorage.setItem(key, JSON.stringify([original, other, elsewhere]));
+  setRemoteAnnouncements([announcement]);
+  localStorage.setItem(key, JSON.stringify([original, other, elsewhere, announcement]));
   try {
     for (let reload = 0; reload < 2; reload++) {
       const records = getNotifications(account);
-      expect(records.filter(row => [original.id, other.id, elsewhere.id].includes(row.id))).toEqual([
-        { ...original, description: expected }, other, elsewhere,
+      expect(records.filter(row => [original.id, other.id, elsewhere.id, announcement.id].includes(row.id))).toEqual([
+        { ...original, description: expected }, other, elsewhere, announcement,
       ]);
     }
   } finally {
+    setRemoteAnnouncements([]);
     localStorage.removeItem(key);
   }
 });
