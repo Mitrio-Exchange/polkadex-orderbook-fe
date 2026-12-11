@@ -242,6 +242,28 @@ describe("trade drafts across views", () => {
       expect(state.place).not.toHaveBeenCalled();
     },
   );
+  it("keeps same-side sell terms on Back and replaces them on Use draft", async () => {
+    open(); await toPro();
+    await userEvent.click(screen.getByRole("button", { name: "Sell", exact: true }));
+    await enterPro();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: O.expires }), "1h");
+    await toSimple();
+    await userEvent.click(screen.getByRole("tab", { name: S.sell }));
+    await userEvent.type(screen.getByRole("textbox"), "7");
+    let dialog = await startPrice();
+    expect(dialog.getByText(L.replace)).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: P.back }));
+    await toPro();
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("12.3");
+    expect(screen.getByRole("combobox", { name: O.expires })).toHaveValue("1h");
+    await toSimple(); dialog = await startPrice();
+    await userEvent.type(dialog.getByRole("textbox", { name: P.price("PDEX", "USDT") }), "2");
+    await userEvent.click(dialog.getByRole("button", { name: P.apply }));
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("7");
+    expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("2");
+    expect(screen.getByRole("combobox", { name: O.expires })).toHaveValue("never");
+    expect(state.place).not.toHaveBeenCalled();
+  });
   it("keeps the handoff quiet when the destination draft is back at its defaults", async () => {
     open(); await toPro();
     const postOnly = screen.getByRole("checkbox", { name: O.postOnly });

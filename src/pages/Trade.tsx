@@ -40,6 +40,7 @@ import { OrderOptions } from "@/components/trading/OrderOptions";
 import { captureOrder, reviewMatches, reviewMarketKey, REVIEW_MAX_AGE_MS, type AdvancedReview } from "@/lib/trade/advancedReview";
 import { skipAdvancedReview } from "@/lib/trade/orderReviewPreference";
 import { AdvancedOrderReview } from "@/components/trading/AdvancedOrderReview";
+import { DEFAULT_OPTIONS, settleOptions } from "@/lib/trade/orderOptions";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { failureOf } from "@orderbook/core/utils/orderbookService/venue/service";
 import type { Market } from "@orderbook/core/utils/orderbookService";
@@ -157,7 +158,7 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
         </>
       )}
       {handoff && <ErrorBoundary label={PRICE_DRAFT.title} onReset={() => setHandoff(null)}>
-        <SetPriceTrade market={market} source={handoff} replaces={Object.values(drafts).some(d => d.amount.trim() || d.price.trim())}
+        <SetPriceTrade market={market} source={handoff} replaces={hasDraftToReplace(drafts[handoff.side === "buy" ? "Bid" : "Ask"])}
           onDone={() => { setHandoff(null); setSimple(current => ({ ...current, typed: "" })); }}
           onClose={() => setHandoff(null)} onApply={draft => {
             editDraft(draft.side, draft); setSide(draft.side); setHandoff(null); setFocusAmount(true); setMode("pro");
@@ -223,6 +224,14 @@ function ProGate({
 type Side = AdvancedDraft["side"];
 type Drafts = Partial<Record<Side, AdvancedDraft>>;
 const emptyDraft = (side: Side): AdvancedDraft => ({ side, price: "", amount: "", type: "LIMIT" });
+
+function hasDraftToReplace(draft?: AdvancedDraft): boolean {
+  if (!draft) return false;
+  const options = settleOptions(draft);
+  return Boolean(draft.amount.trim() || draft.price.trim()) || draft.type === "MARKET" ||
+    options.tif !== DEFAULT_OPTIONS.tif || options.postOnly || options.expiry !== DEFAULT_OPTIONS.expiry;
+}
+
 type TerminalProps = { drafts: Drafts; side: Side; editDraft: (side: Side, update: SetStateAction<AdvancedDraft>) => void;
   chooseSide: (side: Side, carry: boolean) => void; onBusyChange: (busy: boolean) => void; focusAmount?: boolean };
 type AdvancedFormProps = { draft: AdvancedDraft; setDraft: Dispatch<SetStateAction<AdvancedDraft>>;
