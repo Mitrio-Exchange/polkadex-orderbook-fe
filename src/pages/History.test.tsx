@@ -1321,6 +1321,28 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByRole("button", { name: COLLECT.collectYourself })).toBeNull();
     expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
   });
+  it("can read collected sends with just the funding wallet and reports the limited coverage in CSV", async () => {
+    wallet.trade = "";
+    serve([pageOf([source], "last")]);
+    try {
+      start();
+      expect(screen.getByRole("link", { name: "This device" })).toBeVisible();
+      await userEvent.click(loadCollections());
+      expect(await screen.findByText("Network height 4826")).toBeVisible();
+      const [header, row] = await downloadHistoryCsv();
+      expect(row.split(",")[header.split(",").indexOf("Rows shown")]).toBe("Collection records only. Recent sends could not be read.");
+    } finally { wallet.trade = "5Trade"; }
+  });
+
+  it("keeps both recent entries unverified when their send reference is ambiguous", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected, { ...collected, amountText: "2" }] };
+    serve([collectionResult]);
+    start();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByText("Some records disagree with the recent sends.")).toBeVisible();
+    expect(await exportedDates()).toEqual([["12-0", "", ""], ["12-0", "", ""]]);
+  });
+
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
     start();
