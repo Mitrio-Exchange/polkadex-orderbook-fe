@@ -225,6 +225,7 @@ it.each(["failed", "short", "rounded", "wrong coin"])("keeps the funding result 
   await waitFor(() => expect(mock.readTrading).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("dialog", { name: S.reviewBuy("PDEX") })).toBeNull();
   expect(form.getByText(P.finalized)).toBeVisible();
+  expect(await form.findByText(kind === "short" ? S.fundedBalanceShort : S.fundedBalanceUnknown)).toBeVisible();
   expect(mock.order).not.toHaveBeenCalled();
   expect(mock.deposit).toHaveBeenCalledOnce();
 });
