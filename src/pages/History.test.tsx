@@ -3669,38 +3669,78 @@ describe("indexed order history for the selected dates", () => {
   });
   const combinedOrders = "Export orders for these dates";
 
-  it("checks a past order from Wallet History and exports the finalized evidence for that order", async () => {
-    const owner = "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403";
-    const row = { ...second, id: "21", snapshotId: "47", account: owner, side: "buy", type: "limit",
-      price: "250", lots: "4", filledLots: "4", outcome: "filled", reason: null, tsMs: "1700000021000" };
-    const anchor = { snapshotId: row.snapshotId, blockNumber: "300", finalizedHash: "0x" + "33".repeat(32),
-      finalizedHeight: "4850", outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example/venue",
-      status: "accepted", governance: false };
-    readTradeAnchor.mockReset().mockResolvedValue(anchor);
-    wallet.main = owner;
-    const view = open([page([row], "last")]);
+  const orderOwner = "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403";
+  const signedOrder = { ...second, id: "21", snapshotId: "47", account: orderOwner, side: "buy", type: "limit",
+    price: "250", lots: "4", filledLots: "4", outcome: "filled", reason: null, tsMs: "1700000021000" };
+  const orderAnchor = { snapshotId: "47", blockNumber: "300", finalizedHash: "0x" + "33".repeat(32),
+    finalizedHeight: "4850", outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example/venue",
+    status: "accepted", governance: false };
+  async function showSignedOrders(rows = [signedOrder], bytes = hexToU8a(outcomeVector.outcomes_scale)) {
+    wallet.main = orderOwner;
+    const view = open([page(rows, "last")]);
     const indexFetch = globalThis.fetch;
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") {
-        return new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale)));
-      }
-      return indexFetch(input, init);
-    }));
-    const at = new Date(Number(row.tsMs));
+    const archive = vi.fn(() => new Response(Uint8Array.from(bytes)));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale" ? archive() : indexFetch(input, init)));
+    const at = new Date(Number(signedOrder.tsMs));
     view.rerender(tree(at, at));
     await userEvent.click(screen.getByRole("button", { name: read }));
-    const item = within(await screen.findByRole("list", { name: "Indexed orders" })).getByRole("listitem");
+    const items = within(await screen.findByRole("list", { name: "Indexed orders" })).getAllByRole("listitem");
+    return { items, archive };
+  }
+
+  it.each(["funding wallet", "trading key"])("checks a past order from Wallet History and exports the finalized evidence (%s)", async mode => {
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    if (mode === "trading key") wallet.trade = "5Trade";
+    const { items: [item], archive } = await showSignedOrders();
     expect(within(item).getByText("Network record not checked")).toBeVisible();
     await userEvent.click(within(item).getByRole("button", { name: "Check order file" }));
     const result = "Order matches the network file";
     expect(await within(item).findByText(result)).toBeVisible();
-    expect(within(item).getByText(anchor.finalizedHash)).toBeVisible();
-    const [headers, record] = await downloadHistoryCsv(save);
-    const field = (header: string) => record.split(",")[headers.split(",").indexOf(header)];
-    expect([field("Network record"), field("Final network record ID"), field("Final network height")])
-      .toEqual([result, anchor.finalizedHash, anchor.finalizedHeight]);
+    expect(within(item).getByText(orderAnchor.finalizedHash)).toBeVisible();
+    expect(archive).toHaveBeenCalledTimes(1);
+    expect(readTradeAnchor.mock.calls.at(-1)?.[0].blockNumber).toBe(orderAnchor.blockNumber);
+    for (const label of mode === "trading key" ? [save, combinedOrders] : [save]) {
+      const [headers, record] = await downloadHistoryCsv(label);
+      const field = (header: string) => record.split(",")[headers.split(",").indexOf(header)];
+      expect([field("Network record"), field("Final network record ID"), field("Final network height"),
+        field("Trade file root"), field("Network height")])
+        .toEqual([result, orderAnchor.finalizedHash, orderAnchor.finalizedHeight, orderAnchor.outcomesRoot, orderAnchor.blockNumber]);
+    }
   });
 
+  it.each([
+    ["mismatch", "This order differs from the network file."],
+    ["missing", "No record for this order in the file."],
+    ["earlier", "Check an earlier file for the order terms."],
+    ["dispute", "This network record is in dispute."],
+    ["withdrawal", "Network record withdrawn"],
+    ["empty", "This network record has no orders."],
+    ["failure", "Could not check the order file."],
+  ])("preserves a distinct %s order check on screen and in CSV", async (kind, label) => {
+    const close = hexToU8a(outcomeVector.records[4].scale);
+    const anchor = { ...orderAnchor, outcomesRoot: kind === "empty" ? "0x" + "00".repeat(32)
+      : kind === "earlier" ? blake2AsHex(close) : orderAnchor.outcomesRoot };
+    readTradeAnchor.mockReset().mockResolvedValue(anchor);
+    if (kind === "dispute" || kind === "withdrawal") {
+      readTradeAnchor.mockResolvedValueOnce(anchor).mockResolvedValueOnce({ ...anchor,
+        finalizedHash: "0x" + "44".repeat(32), finalizedHeight: "4851", status: kind === "dispute" ? "disputed" : "revoked" });
+    }
+    if (kind === "failure") readTradeAnchor.mockRejectedValueOnce(new Error("offline"));
+    const row = { ...signedOrder, id: kind === "missing" ? "999" : signedOrder.id,
+      price: kind === "mismatch" ? "251" : signedOrder.price };
+    const { items: [item], archive } = await showSignedOrders([row], kind === "earlier" ? concat(compact(1), close) : undefined);
+    await userEvent.click(within(item).getByRole("button", { name: "Check order file" }));
+    expect(await within(item).findByText(label)).toBeVisible();
+    expect(archive).toHaveBeenCalledTimes(kind === "failure" || kind === "empty" ? 0 : 1);
+    const [head, line] = await downloadHistoryCsv(save);
+    const columns = head.split(","), cells = line.split(",");
+    expect(cells[columns.indexOf("Network record")]).toBe(label);
+    expect(cells[columns.indexOf("Final network height")]).toBe(kind === "failure" ? "" :
+      kind === "dispute" || kind === "withdrawal" ? "4851" : anchor.finalizedHeight);
+    expect(within(item).queryByText("Order matches the network file")).toBeNull();
+    if (kind === "withdrawal") expect(within(item).queryByRole("button", { name: "Check order file" })).toBeNull();
+  });
 
   it("exports one order per ID across both date-range sources with the latest indexed outcome and separate read times", async () => {
     wallet.trade = "5Trade";

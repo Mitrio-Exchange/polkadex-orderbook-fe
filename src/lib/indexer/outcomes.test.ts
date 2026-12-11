@@ -97,6 +97,35 @@ it("distinguishes an order updated without its acceptance in this window from an
   expect(closeOnly.orderEvidence({ ...closedOrder, id: "999" })).toBe("missing");
 });
 
+it("replays maker and taker fills, market remainders and later closures in the official window", () => {
+  const window = verifyOutcomes(file, anchor);
+  const orders: IndexedOrder[] = [
+    { ...closedOrder, id: "20", account: trade.maker, side: "sell", lots: "10", filledLots: "10", tsMs: 1700000022000 },
+    { ...closedOrder, id: "22", account: key(vector.records[5].record.main!), type: "market", price: null,
+      lots: "8", filledLots: "6", outcome: "closed", reason: "Remainder", tsMs: 1700000022000 },
+    { ...closedOrder, id: "23", account: trade.maker, side: "sell", price: "300", filledLots: "0",
+      outcome: "closed", reason: "Expired", tsMs: 1700000025000 },
+    { ...closedOrder, id: "26", price: "260", filledLots: "0", outcome: "cancelled", reason: "Cancelled", tsMs: 1700000028000 },
+  ];
+  for (const row of orders) {
+    expect(window.orderEvidence(row), row.id).toBe("matched");
+    for (const change of [{ side: row.side === "buy" ? "sell" as const : "buy" as const }, { market: "native_local:2" },
+      { type: row.type === "market" ? "limit" as const : "market" as const }, { reason: "unsupported" }]) {
+      expect(window.orderEvidence({ ...row, ...change }), row.id).toBe("mismatch");
+    }
+  }
+});
+
+it("distinguishes a refused order without its terms from a refused cancel request", () => {
+  const window = verifyOutcomes(file, anchor);
+  const rejected: IndexedOrder = { ...closedOrder, id: "28", account: key(vector.records[18].record.main!),
+    outcome: "rejected", reason: "QtyNotOnLot", filledLots: "0", tsMs: 1700000029000 };
+  expect(window.orderEvidence(rejected)).toBe("refused");
+  expect(window.orderEvidence({ ...rejected, account: trade.maker })).toBe("mismatch");
+  expect(window.orderEvidence({ ...rejected, reason: null })).toBe("mismatch");
+  for (const id of ["29", "30"]) expect(window.orderEvidence({ ...rejected, id })).toBe("missing");
+});
+
 it("reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds", () => {
   const window = verifyOutcomes(file, anchor);
   const next = trade.tsMs + 1000;
