@@ -38,8 +38,7 @@ export function useIndexedHistoryPages<K extends HistoryKind>(
       if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);
       if (page.error) throw new Error(page.error.detail);
       if (page.rows.length && page.endCursor && pageParam.previous.includes(page.endCursor)) throw new Error("Repeated collection cursor");
-      const observed = { ...page, readAt: Date.now() };
-      if (!range || !page.source) return { ...observed, withdrawalsChecked: null };
+      if (!range || !page.source) return { ...page, readAt: Date.now(), withdrawalsChecked: null };
 
       const complete = !page.hasMore && (page.rows.length > 0 || pageParam.after !== null);
       const result = complete ? await client.revokedSnapshots(signal, page.source) : null;
@@ -53,7 +52,7 @@ export function useIndexedHistoryPages<K extends HistoryKind>(
         const evidenceKey = withdrawnSnapshotKey(url, page.source.genesisHash, page.source.deployment);
         queryClient.setQueryData<Set<string>>(evidenceKey, previous => new Set([...(previous ?? []), ...learned]));
       }
-      return { ...observed, withdrawalsChecked: result?.ok ?? null };
+      return { ...page, withdrawalsChecked: result?.ok ?? null };
     },
     getNextPageParam: (last, _pages, resume): Resume | undefined => {
       if (!last.hasMore || !last.endCursor || !last.rows.length) return undefined;

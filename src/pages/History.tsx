@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { indexerSetting } from "@/config/indexer";
 import { venueConfig } from "@/config/venue";
 import { createIndexerClient } from "@/lib/indexer/client";
+import type { IndexerHealth } from "@/lib/indexer/types";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
 import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
@@ -550,9 +551,11 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
 }
 
 type TransferPager = ReturnType<typeof useIndexedHistoryPages>;
-function transferPageRead(range: DateRange | null, pages: NonNullable<TransferPager["list"]["data"]>["pages"] | undefined) {
+function transferPageRead(pages?: readonly { source?: IndexerHealth; readAt?: number }[]) {
   const page = pages?.[pages.length - 1];
-  if (!range || !page?.source) return undefined;
+  if (!page) return undefined;
+  // Cached pages from before source coverage was retained still supply their transfer rows.
+  if (!page.source) return null;
   return { readAt: page.readAt, height: page.source.lastProcessedHeight,
     target: page.source.targetHeight, gap: blocksBehindTarget(page.source) };
 }
@@ -574,6 +577,7 @@ function TransferReadButtons({ pager, pageRead, firstLabel, nextLabel, rangeLabe
       disabled={!reading && list.isFetching} onClick={reading ? stopRange : () => void readRange()}>
       {reading ? HISTORY.stopReading : rangeLabel}
     </Button>}
+    {pageRead === null && <p className="text-xs text-muted">{HISTORY.lastPageUnknown}</p>}
     {pageRead && <>
       {pageRead.readAt !== undefined && <LastRead checkedAt={pageRead.readAt} label={HISTORY.indexedLastRead} />}
       <p className="text-xs text-muted">{pageRead.gap === 0n ? HISTORY.lastPageAtTarget : HISTORY.lastPageBehind(pageRead.gap)}</p>
@@ -589,7 +593,7 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
   const { list, sourceChanged, paused } = pager;
   const { assets } = useOrderbookService();
   const data = sourceChanged ? undefined : list.data;
-  const pageRead = transferPageRead(range, data?.pages);
+  const pageRead = transferPageRead(data?.pages);
   const events = data?.pages.flatMap(page => page.rows) ?? [];
   const { rows, checks, unresolved } = useIndexedDeposits(items, events, assets, url, config, account);
   const hasMore = !sourceChanged && list.hasNextPage;
@@ -622,7 +626,7 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   const { list, paused, sourceChanged } = pager;
   const { assets } = useOrderbookService();
   const data = sourceChanged ? undefined : list.data;
-  const pageRead = transferPageRead(range, data?.pages);
+  const pageRead = transferPageRead(data?.pages);
   const hasMore = !sourceChanged && list.hasNextPage;
   const issue = sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.collectionsFailed;
   const events = data?.pages.flatMap(page => page.rows) ?? [];
@@ -682,8 +686,9 @@ function transferAmount(row: { amountText?: string; amount: unknown }): string |
  * missing status reads as not known (story R1, sprint 10).
  */
 function TxList({ items, tab, range, hasUndated, checkedAt, coverage, pageRead }: TransferRowsProps & { hasUndated: boolean }) {
-  const pageHeaders = range ? [HISTORY.indexReadColumn, HISTORY.lastPageHeight, HISTORY.lastPageTarget, HISTORY.lastPageGap] : [];
-  const pageCells = range ? [pageRead?.readAt === undefined ? undefined : new Date(pageRead.readAt).toISOString(),
+  const includePage = range !== null || pageRead !== undefined;
+  const pageHeaders = includePage ? [HISTORY.indexReadColumn, HISTORY.lastPageHeight, HISTORY.lastPageTarget, HISTORY.lastPageGap] : [];
+  const pageCells = includePage ? [pageRead?.readAt === undefined ? undefined : new Date(pageRead.readAt).toISOString(),
     pageRead?.height, pageRead?.target, pageRead?.gap.toString()] : [];
   const readTime = checkedAt === undefined ? undefined : new Date(checkedAt).toISOString();
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
