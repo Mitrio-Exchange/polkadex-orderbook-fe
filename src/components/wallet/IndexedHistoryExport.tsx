@@ -12,6 +12,7 @@ import { venueConfig } from "@/config/venue";
 import { snapshotKey, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import { IndexedTradeList, TradeSnapshotReads, type TradeSnapshotScope } from "./IndexedTradeList";
 import { tradeHeaders, tradeCsvCells, type IndexRangeRead } from "./TradeCsv";
+import { WalletSnapshotOrders } from "./WalletSnapshotOrders";
 import { WalletSnapshotTrades } from "./WalletSnapshotTrades";
 import { LastRead } from "./HistoryLastRead";
 import { checkedOrder, IndexedOrderList, orderFields } from "./IndexedOrderList";
@@ -186,7 +187,9 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
 }
 
 export function IndexedOrderExport(props: HistorySources & { renderDownload?: ExportProps<"orders", IndexedOrder>["renderDownload"] }) {
-  return <RangeExport {...props} view={orders} />;
+  return <RangeExport {...props} view={orders} renderFile={(scope, rows, account, withdrawn, indexRead) =>
+    <WalletSnapshotOrders genesis={props.genesis} scope={scope} account={account} from={props.from} through={props.through}
+      indexRead={indexRead} indexed={rows} withdrawn={withdrawn} />} />;
 }
 export function IndexedTradeExport(props: HistorySources & {
   recent?: Trade[]; renderHistory?: HistoryRenderer<WalletTradeLeg>;

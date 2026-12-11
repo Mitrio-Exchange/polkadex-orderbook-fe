@@ -3885,7 +3885,7 @@ describe("indexed order history for the selected dates", () => {
     await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
     const expected = { match: "Matches the index", conflict: "Differs from the index", "other snapshot": "The index shows another record.",
       behind: "The index had not reached this record.", "failed file": "Could not check the order file.", dispute: "This network record is in dispute." }[mode];
-    await screen.findByText(expected);
+    await screen.findAllByText(expected);
     const name = "Export wallet orders from the checked file";
     if (mode === "failed file" || mode === "dispute") {
       expect(screen.queryByRole("button", { name })).toBeNull();

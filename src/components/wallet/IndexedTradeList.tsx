@@ -97,8 +97,7 @@ export function TradeSnapshotReads({ network, children }: {
       const fresh = await venue.tradeSnapshotAnchor({ ...target, blockNumber: anchor.blockNumber });
       observe(fresh);
       if (fresh.status !== "accepted") return show({ anchor: fresh });
-      show({ anchor: fresh, file: { matchingBaseAmount: verified.matchingBaseAmount, walletFills: verified.walletFills,
-        orderEvidence: verified.orderEvidence } });
+      show({ anchor: fresh, file: verified });
     } catch {
       show({ failed: mode });
     } finally {

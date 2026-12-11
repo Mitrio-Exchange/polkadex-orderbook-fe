@@ -6,7 +6,7 @@ import type { IndexedTrade } from "./types";
 
 export type SnapshotRead = {
   anchor?: TradeSnapshotAnchor;
-  file?: Pick<VerifiedOutcomeWindow, "matchingBaseAmount" | "walletFills" | "orderEvidence">;
+  file?: Omit<VerifiedOutcomeWindow, "records" | "matchesTrade">;
   pending?: "network" | "file";
   failed?: "network" | "file";
 };

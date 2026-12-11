@@ -118,7 +118,7 @@ export function History() {
   const isTransfer = tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals;
   const range = isTransfer ? transferRange : session;
   const account = selectedAddresses?.mainAddress;
-  const canReadSnapshot = tab === HISTORY_TAB.trades && account && accountHex(account).ok;
+  const canReadSnapshot = (tab === HISTORY_TAB.trades || tab === HISTORY_TAB.orders) && account && accountHex(account).ok;
   const indexedRange = account && venueConfig.ok && (indexerSetting.state === "ready" || canReadSnapshot)
     ? {
         url: indexerSetting.state === "ready" ? indexerSetting.url : undefined,
