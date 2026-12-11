@@ -1545,6 +1545,91 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText("The last page's read time and heights are unknown.")).toBeNull();
   });
 
+  it("downloads coverage for a completed empty collected-send date range without creating a transfer", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const timestamp = "2026-11-18T10:45:00.456Z";
+    transferReads.withdrawCheckedAt = Date.parse(timestamp);
+    serve([pageOf([], null)]);
+    start();
+    const day = new Date(collectionTime);
+    await applyDay(day);
+    const name = "Save details for these dates";
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    const checked = screen.getByText("Last read from the index").nextElementSibling?.getAttribute("datetime");
+    const [header, line, ...extra] = await downloadHistoryCsv(name);
+    expect(extra).toHaveLength(0);
+    const field = (name: string) => line.split(",")[header.split(",").indexOf(name)];
+    const startOfDay = new Date(day); startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(day); endOfDay.setHours(23, 59, 59, 999);
+    expect([field("Range start (UTC)"), field("Range end (UTC)"), field("Matching transfers")])
+      .toEqual([startOfDay.toISOString(), endOfDay.toISOString(), "0"]);
+    expect([field("Last read (UTC)"), field("Index last read (UTC)"), field("Last page height"), field("Last page height gap")])
+      .toEqual([timestamp, checked, "4840", "2"]);
+    expect(field("Rows shown")).toContain(readComplete);
+    expect([field("Transfer list"), field("Wallet for this file"), field("Network genesis hash"), field("Last page target height")])
+      .toEqual(["Sends to wallet", source.account, healthFixture.data._metadata.genesisHash, "4842"]);
+    expect(header.split(",")).not.toContain("Amount");
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+  });
+
+  it("requires a successful recent send read and page observation before saving a zero match", async () => {
+    const name = "Save details for these dates";
+    const missing = "A read time is missing for this range.";
+    lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.withdrawCheckedAt = undefined;
+    serve([pageOf([], null), pageOf([], null)]);
+    const view = start();
+    const update = () => view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByText(missing)).toBeVisible();
+    transferReads.withdrawCheckedAt = Date.now();
+    update();
+    expect(screen.getByRole("button", { name })).toBeVisible();
+    transferReads.isWithdrawError = true;
+    update();
+    expect(screen.getByRole("alert")).toBeVisible();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByText("No records in this read match these dates.")).toBeNull();
+    transferReads.isWithdrawError = false;
+    update();
+    const key = ["account-collection-pages", "/history-index", healthFixture.data._metadata.genesisHash, source.account];
+    type Cached = { pages: { readAt?: number }[] };
+    act(() => { history.setQueryData<Cached>(key, old => old && { ...old, pages: old.pages.map(page => ({ ...page, readAt: undefined })) }); });
+    expect(await screen.findByText(missing)).toBeVisible();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByRole("button", { name })).toBeVisible();
+    wallet.main = "0x" + "22".repeat(32);
+    update();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("keeps undated sends outside the zero count, discloses them and switches back to transfer rows", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    transferReads.withdrawCheckedAt = Date.now();
+    const older = { ...eventAt(10), timestamp: "2026-11-10T10:00:00Z" };
+    serve([pageOf([older], "last")]);
+    start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    const name = "Save details for these dates";
+    const [head, row] = await downloadHistoryCsv(name);
+    const cells = row.split(",");
+    expect(cells[head.split(",").indexOf("Matching transfers")]).toBe("0");
+    expect(cells[head.split(",").indexOf("Rows shown")]).toContain("Some records had no date and were left out of this range.");
+    await applyDay(new Date(older.timestamp));
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    expect((await downloadHistoryCsv())[1]).toContain("10-0");
+    await userEvent.click(screen.getByRole("button", { name: "Show all dates" }));
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
   it("preserves partial collection coverage and read age across a failed next page and cache update", async () => {
     lists = { ...ROWS, allWithdrawals: [] };
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T10:00:00Z"));
@@ -1883,6 +1968,39 @@ describe("indexed deposits in Funds added", () => {
     const when = screen.getByText("Last read from the index").nextElementSibling?.getAttribute("datetime");
     const source = [when, "4840", "4842", "2"];
     expect(await cells()).toEqual(expect.arrayContaining([[exchangeRead, ...source], ["", ...source]]));
+  });
+
+  it("exports deposit coverage after a successful empty date filter and withholds it while the index read is incomplete", async () => {
+    lists = { ...ROWS, deposits: [] };
+    transferReads.depositCheckedAt = Date.parse("2026-11-18T11:12:00.111Z");
+    const older = { ...verified, timestamp: "2026-11-10T09:54:00Z" };
+    mount([answer([older], "older", true), { errors: [{ message: "offline" }] }, answer([])]);
+    await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
+    await userEvent.click(rangeDeposits());
+    await screen.findByText("Could not read these records. Try again.");
+    const name = "Save details for these dates";
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    await userEvent.click(rangeDeposits());
+    await screen.findByText(depositsComplete);
+    const [header, line] = await downloadHistoryCsv(name);
+    expect(line.split(",")[header.split(",").indexOf("Matching transfers")]).toBe("0");
+    expect(line.split(",")[header.split(",").indexOf("Rows shown")]).toContain(depositsComplete);
+    expect(line.split(",")[header.split(",").indexOf("Transfer list")]).toBe("Funds added");
+    expect(header.split(",")).not.toContain("Event ID");
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+  });
+
+  it.each(["time missing", "failed", "loading"])("withholds an empty deposit report when the recent log is %s", async state => {
+    lists = { ...ROWS, deposits: [] };
+    transferReads.depositCheckedAt = state === "time missing" ? undefined : Date.now();
+    transferReads.isDepositError = state === "failed";
+    transferReads.isDepositLoading = state === "loading";
+    mount([answer([])]);
+    await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
+    await userEvent.click(rangeDeposits());
+    await screen.findByText(depositsComplete);
+    expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+    if (state === "time missing") expect(screen.getByText("A read time is missing for this range.")).toBeVisible();
   });
 
   it("resumes a failed deposit range read and withholds completion for an unresolved overlap", async () => {
