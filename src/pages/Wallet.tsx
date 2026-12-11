@@ -106,10 +106,20 @@ export function WalletOverview() {
               {row.total === null && <p className="mb-2 text-xs text-muted">{T.partial}</p>}
               {tradingMessage && <p className="mb-2 text-xs text-muted">{tradingMessage}</p>}
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border/60 pt-2 text-sm">
-                <span className="text-muted">{T.inWallet}</span>
-                <span className="min-w-0 break-all font-mono">{walletMessage ?? row.wallet ?? UNKNOWN_FIGURE}</span>
+                <dl className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
+                  <div className="min-w-0">
+                    <dt className="text-muted">{T.inWallet}</dt>
+                    <dd className="break-all font-mono">{walletMessage ?? row.wallet ?? UNKNOWN_FIGURE}</dd>
+                  </div>
+                  {row.id === "native" && walletBalanceState === "ready" && <div className="min-w-0">
+                    <dt className="text-muted">{T.unlocked}</dt>
+                    <dd className="break-all font-mono">{row.unlocked ?? UNKNOWN_FIGURE}</dd>
+                  </div>}
+                </dl>
                 <Link to={transferLink("to-trading", row.id)} aria-label={T.addCoin(coinName)} className="inline-flex min-h-11 items-center text-accent-2 underline">{T.add}</Link>
               </div>
+              {row.id === "native" && walletBalanceState === "ready" && row.wallet === null &&
+                <p className="text-xs text-muted">{T.walletTotalUnknown}</p>}
             </li>;
           })}
         </ul>}

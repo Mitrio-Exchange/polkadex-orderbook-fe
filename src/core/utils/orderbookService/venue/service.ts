@@ -935,6 +935,7 @@ export const createVenueService = (deps: {
     // The chain's record of trading keys, in the SS58 format the app's address was written in.
     fundingAccount: (tradeAddress: string) => chain.ownerOf(tradeAddress),
     tradingAccounts: (mainAddress: string) => chain.proxiesOf(mainAddress),
+    walletHoldings: async (mainAddress: string) => chain.walletHoldings(mainAddress, (await markets()).assets),
     holdings: async (mainAddress: string) => chain.holdings(mainAddress, (await markets()).assets),
   };
 };
