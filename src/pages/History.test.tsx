@@ -2218,7 +2218,9 @@ describe("indexed trade range export", () => {
     const saved = csvRecords(await downloadHistoryCsv("Export wallet trades from the checked file"));
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ "Trade ID": signedFill.id, "Index comparison": "Index comparison unavailable",
-      "Base amount (smallest units)": "400", "Final network record ID": finalRecord.finalizedHash });
+      "Base amount (smallest units)": "400", "Final network record ID": finalRecord.finalizedHash,
+      "Wallet account": signedFill.taker, "Maker account": signedFill.maker, "Taker account": signedFill.taker,
+      "Network genesis hash": healthFixture.data._metadata.genesisHash, "Role": "Order that matched it" });
     expect(file).toHaveBeenCalledTimes(1);
   });
 
@@ -2245,6 +2247,30 @@ describe("indexed trade range export", () => {
     });
     expect(csvRecords(await downloadHistoryCsv(download))).toHaveLength(1);
     expect(file).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses a known withdrawal on a manual lookup without rereading its file", async () => {
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    const file = serveTradeFile({ ...signedFill, revoked: true });
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText("Network record withdrawn");
+    await userEvent.type(screen.getByLabelText("Snapshot number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    await waitFor(() => expect(screen.getAllByText("Network record withdrawn")).toHaveLength(2));
+    expect(readTradeAnchor).not.toHaveBeenCalled();
+    expect(file).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
+  });
+
+  it("pins the discovered acceptance height on the second read of a manual file", async () => {
+    historySource = { state: "none" };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill);
+    await userEvent.type(screen.getByLabelText("Snapshot number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    expect(readTradeAnchor.mock.calls.at(-1)?.[0]).toEqual({ genesis: healthFixture.data._metadata.genesisHash,
+      snapshotId: "47", blockNumber: "300" });
   });
 
   it("compares a conflicting index row with the original file and removes the rebuilt download on withdrawal", async () => {

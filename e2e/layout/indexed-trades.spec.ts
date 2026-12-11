@@ -83,7 +83,8 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/e2e/layout/index.html?trades&signed&text=${text}&account=${fill.taker}&date=${fill.tsMs}`);
     await page.getByRole("button", { name: "Read indexed trades for these dates" }).click();
-    const receipt = page.getByRole("listitem").filter({ hasText: fill.id });
+    const index = page.getByRole("list", { name: "Indexed trades" });
+    const receipt = index.getByRole("listitem").filter({ hasText: fill.id });
     await receipt.getByRole("button", { name: "Check network record" }).click();
     const checkFile = receipt.getByRole("button", { name: "Check trade file" });
     await checkFile.click();
@@ -109,6 +110,27 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     expect(csv).toContain("The buy totals come from the checked trade file.");
     expect(await receipt.evaluate(el => [el, ...el.querySelectorAll("dd,button")].every(node =>
       node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
+
+    await page.reload();
+    await page.getByLabel("Snapshot number").fill("47");
+    await page.getByRole("button", { name: "Read wallet trades from snapshot" }).click();
+    const rebuilt = page.getByRole("list", { name: "Wallet trades in the checked file" });
+    await expect(rebuilt.getByText("Index comparison unavailable")).toBeVisible();
+    await expect(rebuilt.getByText(fill.taker, { exact: true })).toBeVisible();
+    await expect(rebuilt.getByRole("listitem")).toHaveCount(1);
+    const exportFile = page.getByRole("button", { name: "Export wallet trades from the checked file" });
+    const [walletFile] = await Promise.all([page.waitForEvent("download"), exportFile.click()]);
+    const [head, row] = (await readFile((await walletFile.path())!, "utf8")).trim().split("\r\n");
+    const column = (label: string) => row.split(",")[head.split(",").indexOf(label)];
+    expect(column("Network genesis hash")).toBe(health.data._metadata.genesisHash);
+    expect(column("Wallet account")).toBe(fill.taker);
+    expect(column("Base amount (smallest units)")).toBe("400");
+    expect(column("Final network record ID")).toBe(finalizedHash);
+    expect(fileReads).toBe(2);
+    for (const element of [rebuilt, exportFile, page.getByRole("button", { name: "Read wallet trades from snapshot" })]) {
+      expect(await element.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+        el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
+    }
   });
 
 }
