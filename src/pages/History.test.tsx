@@ -3155,6 +3155,7 @@ describe("indexed trade range export", () => {
     render(tree());
     await userEvent.click(screen.getByRole("button", { name: read }));
     await screen.findByText("The index returned no trades for these dates.");
+    expect(screen.getByText("The count in this file comes from the index only.")).toBeVisible();
     const row = await emptyRangeReport();
     expect(row["Matching records"]).toBe("0");
     expect(row["Exchange last read (UTC)"]).toBe("");
