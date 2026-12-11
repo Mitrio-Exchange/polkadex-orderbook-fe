@@ -71,6 +71,8 @@ export function TradeSnapshotReads({ network, children }: {
       setReads(previous => {
         const next = new Map(previous);
         for (const other of next.keys()) if (other.startsWith(id + "/")) next.delete(other);
+        // An indexed order references the snapshot by ID alone. Trades also require the exact acceptance block.
+        next.set(snapshotKey({ snapshotId: id }), read);
         return next.set(key, read);
       });
     };
@@ -95,15 +97,15 @@ export function TradeSnapshotReads({ network, children }: {
       const fresh = await venue.tradeSnapshotAnchor({ ...target, blockNumber: anchor.blockNumber });
       observe(fresh);
       if (fresh.status !== "accepted") return show({ anchor: fresh });
-      show({ anchor: fresh, file: { matchingBaseAmount: verified.matchingBaseAmount, walletFills: verified.walletFills } });
+      show({ anchor: fresh, file: { matchingBaseAmount: verified.matchingBaseAmount, walletFills: verified.walletFills,
+        orderEvidence: verified.orderEvidence } });
     } catch {
       show({ failed: mode });
     } finally {
       if (active.current.get(id) === job) active.current.delete(id);
     }
   }
-  const selected = selection && { ...selection, read: Array.from(reads).find(([key]) =>
-    key.startsWith(selection.snapshotId + "/"))?.[1] };
+  const selected = selection && { ...selection, read: reads.get(snapshotKey(selection)) };
   return children({ reads, check, selected });
 }
 

@@ -6,7 +6,8 @@ import { readAsset } from "@/venue/codec";
 import { merkleLevels } from "@/venue/exit";
 import { reader, type Reader } from "@/venue/scale";
 import { tradeId } from "./tradeId";
-import type { IndexedTrade } from "./types";
+import { projectOrders, type OrderEvidence } from "./orderEvidence";
+import type { IndexedOrder, IndexedTrade } from "./types";
 
 type Snapshot = { snapshotId: string; blockNumber: string; outcomesRoot: string; governance: boolean };
 
@@ -64,9 +65,10 @@ function readRecord(r: Reader) {
   }
 }
 
-type OutcomeRecord = ReturnType<typeof readRecord>;
+export type OutcomeRecord = ReturnType<typeof readRecord>;
 export type ArchivedFill = Omit<IndexedTrade, "revoked"> & { baseAmount: string };
 export type VerifiedOutcomeWindow = {
+  orderEvidence: (row: IndexedOrder) => OrderEvidence;
   walletFills: (account: string, fromMs: number, throughMs: number) => ArchivedFill[];
   records: ReadonlyArray<Readonly<OutcomeRecord>>;
   matchingBaseAmount: (row: IndexedTrade) => string | null;
@@ -131,5 +133,5 @@ export function verifyOutcomes(bytes: Uint8Array, snapshot: Snapshot): VerifiedO
     }
     return rows;
   }
-  return { records, matchingBaseAmount, walletFills, matchesTrade: row => matchingBaseAmount(row) !== null };
+  return { records, orderEvidence: projectOrders(records, snapshot.snapshotId), matchingBaseAmount, walletFills, matchesTrade: row => matchingBaseAmount(row) !== null };
 }
