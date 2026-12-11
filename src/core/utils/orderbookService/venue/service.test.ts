@@ -320,6 +320,7 @@ const called = (method: string, path: string) => calls.filter((c) => c.method ==
 
 const fakeChain = (): ChainReader => ({
   tradeSnapshotAnchor: vi.fn(),
+  tradeSnapshotPage: vi.fn(),
   assetMeta: vi.fn(async (id: bigint) =>
     id === 7n ? { symbol: "VQ", name: "Venue Quote", decimals: 6 } : id === 8n ? { symbol: "VE", name: "Venue Eight", decimals: 6 } : null
   ),
@@ -1784,6 +1785,17 @@ it.each(["snapshot", "index", "coin", "amount", "revoked"])("holds the collectio
     routes["GET /withdrawals/2/0/proof"] = original;
     delete routes["GET /withdrawals/2/1/proof"];
   }
+});
+
+it("uses the configured chain to find signed records without a wallet or gateway call", async () => {
+  const chain = fakeChain();
+  const target = { genesis: G, before: "48" };
+  const page = { first: "47", last: "40", finalizedHash: G, finalizedHeight: "495", records: [] };
+  vi.mocked(chain.tradeSnapshotPage).mockResolvedValue(page);
+  await expect(service(undefined, undefined, chain).tradeSnapshotPage(target)).resolves.toBe(page);
+  expect(chain.tradeSnapshotPage).toHaveBeenCalledWith(target);
+  expect(chain.registered).not.toHaveBeenCalled();
+  expect(fakeFetch).not.toHaveBeenCalled();
 });
 
 it("uses the configured reader for a selected trade snapshot without requesting a wallet session", async () => {

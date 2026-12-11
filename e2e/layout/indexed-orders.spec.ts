@@ -51,8 +51,15 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/e2e/layout/index.html?orders&signed&account=${owner}&text=${text}&date=1700000021000`);
     await page.getByRole("button", { name: "Read indexed orders for these dates" }).click();
-    await page.getByLabel("Network record number").fill("47");
-    await page.getByRole("button", { name: "Read orders from this record" }).click();
+    await page.route("**/layout-record-list", route => route.fulfill({ json: { first: "47", last: "40", finalizedHeight: "500",
+      finalizedHash: hash, records: [{ snapshotId: "47", blockNumber: "300", finalizedHeight: "500", finalizedHash: hash,
+        outcomesRoot: vector.outcomes_root, status: "accepted", governance: false }] } }));
+    await page.getByRole("button", { name: "Find network records" }).click();
+    const choose = page.getByRole("button", { name: "Read record 47" });
+    const group = page.getByRole("group", { name: "Find network records" });
+    expect(await group.getByText(hash).evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+      el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
+    await choose.click();
     const row = page.getByRole("list", { name: "Wallet orders in the checked file" }).getByRole("listitem");
     await expect(row.getByText("Missing from the index")).toBeVisible();
     expect(await row.evaluate(el => [el, ...el.querySelectorAll("dd")].every(f => f.scrollWidth <= f.clientWidth + 1 &&

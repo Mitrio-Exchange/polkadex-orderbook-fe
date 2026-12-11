@@ -512,6 +512,47 @@ describe("finalized trade snapshot", () => {
     } finally { storage.mockReset().mockImplementation(() => json(exit.base)); }
   });
 
+  it("scans at most eight record numbers per action and pages older without rounding u64 IDs", async () => {
+    const highest = "18446744073709551615";
+    const cells = finalised.query.venueSettlement;
+    const read = reader().reader;
+    cells.snapshotNonce.mockResolvedValue(text(highest));
+    cells.snapshots.mockImplementation(() => json(null));
+    try {
+      const top = await read.tradeSnapshotPage({ genesis: target.genesis });
+      expect(top).toMatchObject({ first: highest, last: "18446744073709551608", records: [] });
+      expect(cells.snapshots).toHaveBeenCalledTimes(8);
+      const older = await read.tradeSnapshotPage({ genesis: target.genesis, before: top.last! });
+      expect(older).toMatchObject({ first: "18446744073709551607", last: "18446744073709551600" });
+      expect(cells.snapshots).toHaveBeenCalledTimes(16);
+    } finally {
+      cells.snapshotNonce.mockReset().mockImplementation(() => answer(text(chain.nonce)));
+      cells.snapshots.mockReset().mockImplementation(() => json(exit.base));
+    }
+  });
+
+  it("reports an empty venue tip without querying record zero", async () => {
+    chain.nonce = 0;
+    expect(await reader().reader.tradeSnapshotPage({ genesis: target.genesis })).toMatchObject({ first: null, last: null, records: [] });
+    expect(finalised.query.venueSettlement.snapshots).not.toHaveBeenCalled();
+  });
+
+  it.each(["00", "0", "1", "18446744073709551616", "7"])("rejects an invalid discovery cursor %s", async before => {
+    await expect(reader().reader.tradeSnapshotPage({ genesis: target.genesis, before })).rejects.toThrow();
+    expect(finalised.query.venueSettlement.snapshots).not.toHaveBeenCalled();
+  });
+
+  it("checks the discovery network, operator data and finalized height even on an empty page", async () => {
+    const read = reader().reader;
+    await expect(read.tradeSnapshotPage({ genesis: headHash })).rejects.toThrow();
+    expect(finalised.query.venueSettlement.snapshotNonce).not.toHaveBeenCalled();
+    exit.base = { ...record, summary: { ...summary, snapshotId: "1" } };
+    await expect(read.tradeSnapshotPage({ genesis: target.genesis })).rejects.toThrow();
+    chain.nonce = 0;
+    finalised.query.system.number.mockResolvedValueOnce(text("bad"));
+    await expect(read.tradeSnapshotPage({ genesis: target.genesis })).rejects.toThrow();
+  });
+
   it("discovers the accepted block from finalized storage when a wallet supplies only the snapshot number", async () => {
     exit.base = record;
     const found = await reader().reader.tradeSnapshotAnchor({ genesis: target.genesis, snapshotId: target.snapshotId }, { archive: true });
