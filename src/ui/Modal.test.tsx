@@ -122,3 +122,17 @@ it("leaves focus on the next screen when finishing a dialog opens that screen", 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("textbox", { name: "Trade amount" })).toHaveFocus();
 });
+
+it("moves focus off a disabled action before the browser delivers its delayed blur", async () => {
+  function PendingWallet() {
+    const [pending, setPending] = useState(false);
+    return <Modal open title="Wallet" onClose={() => {}}>
+      <button disabled={pending} onClick={() => setPending(true)}>Ask wallet</button>
+    </Modal>;
+  }
+  render(<PendingWallet />);
+  const action = screen.getByRole("button", { name: "Ask wallet" });
+  await userEvent.click(action);
+  expect(action).toBeDisabled();
+  await waitFor(() => expect(screen.getByRole("dialog", { name: "Wallet" })).toHaveFocus());
+});
