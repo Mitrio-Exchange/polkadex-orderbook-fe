@@ -364,6 +364,33 @@ told that an earlier file is needed for the terms. A matching refused order
 reports only the refusal. Refused cancels and bulk cancels do not create past
 orders. The proposed aggregate mapping still requires a real handler response.
 
+In Order History, **Read orders from this record** checks the full operator
+file directly against the finalized venue record before and after download.
+The order projection tracks both sides of each fill by order ID. An accepted
+order names its owner. A fill can identify an owner, side and market even when
+the original terms predate the file. A refused order supplies its own wallet
+and reason. A refused cancellation or an unattributed close alone supplies
+no wallet order. The date filter applies to the latest effect on each order
+in the selected file.
+
+**Read earlier order terms** can supply ownership, original size and price.
+The source must have an earlier ID and an acceptance block no later than the
+selected record. Both files need accepted observations. Equal finalized
+heights and hashes must agree. Known earlier executions count toward the
+minimum filled quantity. An inverted or overlapping execution range or an
+impossible remaining size excludes the conflicting reconstruction. A signed
+full close or exact remaining quantity can establish the lifetime fill with
+the original size. Otherwise the lifetime field stays blank when a gap could
+contain other executions. The receipt distinguishes the fills actually seen
+from the lifetime total. A withdrawn earlier file loses its attribution; a
+withdrawn primary file retains the withdrawal notice and loses its export.
+
+The independent CSV includes the wallet, chain genesis, dates, source record,
+root and finalized observation, and the terms source where used. An index
+comparison needs a completed date range covering the acceptance block.
+Unavailable, behind, missing, matching, conflicting and different-snapshot
+results stay distinct. A fresh range read clears earlier file evidence.
+
 When a completed order or trade range has zero indexed records, Wallet
 History can save a coverage CSV. The row names the wallet, network, UTC
 bounds, final page observation time, processed and target heights and

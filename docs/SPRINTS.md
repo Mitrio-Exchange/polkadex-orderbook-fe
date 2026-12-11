@@ -7,6 +7,74 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 102, rebuilding signed wallet orders (#65)
+
+Wallet > History > Order History now accepts a network record number. A funding wallet can read its orders for the chosen dates directly from the checked public outcomes file, even when the index is unconfigured or omits an order. The receipt and CSV show the signed order ID, terms, outcome, known fills and finalized evidence. An earlier record can supply original terms for later activity. Both records' evidence stays identifiable. Refusals and partial updates leave unsupported amounts and terms blank.
+
+**Red run.**
+
+At 60a0a15, focused Vitest runs failed with walletOrders is not a function and a missing Network record number field. At dbaa807, tests required signed earlier terms, partial and refused orders, and loss of earlier attribution on withdrawal. At 9aea465, six Wallet History index and archive scenarios failed on the missing picker and the picker component test failed to import the component. Review tests at 3751d60, 6294fe9 and 6955e6f exposed incompatible prior fills, a repeated execution, inconsistent finalized heads and unreadable source labels. At b329e47 a route test required plain wording for a withdrawn source. Both new Chrome download cases and the route test at 175aee2 showed the selected number disappeared as the first index request completed. Commands were focused Vitest runs of outcomes.test.ts, WalletSnapshotOrders.test.tsx and History.test.tsx, and Playwright's indexed-orders.spec.ts.
+
+**Green run.**
+
+With Node 22 and the repository's example settings, 6,200 Vitest tests in 283 files passed, as did TypeScript, the guards and the production build. Fourteen local Chrome order, trade and empty-range checks passed. At 320 px with 200% text and at 1280 px, Chrome rebuilt a missing wallet order from the published vector, checked the receipt width and downloaded the CSV. Browser tests used fixture index and finalized RPC responses. The build retained its existing chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| require an index for independent wallet orders | rebuilds a wallet order from a selected signed record with no index |
+| write the wallet address as the source network | rebuilds a wallet order from a selected signed record with no index |
+| discard the checked outcomes file before reconstruction | rebuilds a wallet order from a selected signed record with no index |
+| include later orders outside the requested dates | rebuilds the wallet's signed orders from the file without an indexed order to check |
+| attribute another wallet’s order to the selected address | rebuilds the wallet's signed orders from the file without an indexed order to check |
+| drop signed original order size | rebuilds the wallet's signed orders from the file without an indexed order to check |
+| replace the executed order quantity with zero | rebuilds the wallet's signed orders from the file without an indexed order to check |
+| present a refusal as a closed accepted order | keeps refused order details unknown and preserves signed fill ownership without original terms |
+| rebuild a refused cancellation as a wallet order | does not attribute a close or a refused cancel to a wallet without signed order ownership |
+| invent limit terms for a refusal | keeps refused order details unknown and preserves signed fill ownership without original terms |
+| source earlier terms from a future record | links signed earlier acceptance to a later close without filling gaps in the traded size |
+| treat fills in a gapped window as the lifetime total | links signed earlier acceptance to a later close without filling gaps in the traded size |
+| lose the exact total established by a signed full close | links signed earlier acceptance to a later close without filling gaps in the traded size |
+| discard earlier observed executions | rejects later fills and resting sizes contradicted by the earlier signed executions |
+| count the same signed fill in both windows | rejects later fills and resting sizes contradicted by the earlier signed executions |
+| preserve order terms after their record is withdrawn | loads earlier signed order terms and removes their attribution from the download after withdrawal |
+| continue exporting a withdrawn primary order file | rebuilds a wallet order from a selected signed record with completed index |
+| combine an earlier record accepted after the current record | refuses to join signed order sources with earlier file accepted later |
+| ignore incompatible finalized heads across the two sources | refuses to join signed order sources with same height on different forks |
+| export the observation hash instead of the order terms root | loads earlier signed order terms and removes their attribution from the download after withdrawal |
+| claim an absent index result for an unconfigured index | rebuilds a wallet order from a selected signed record with no index |
+| label a missing indexed order as matching | rebuilds a wallet order from a selected signed record with completed index |
+| report an order missing before the index has caught up | compares a rebuilt order only with the covered index record (behind) |
+| treat a different indexed snapshot as a conflict in this one | compares a rebuilt order only with the covered index record (other snapshot) |
+| call an exact indexed order a mismatch | compares a rebuilt order only with the covered index record (match) |
+| treat conflicting order terms as matching | compares a rebuilt order only with the covered index record (conflict) |
+| report a failed archive as an empty order list | compares a rebuilt order only with the covered index record (failed file) |
+| hide a disputed order source | compares a rebuilt order only with the covered index record (dispute) |
+| erase an independent order check when its index response arrives | keeps a signed order read in progress while the first index response arrives and clears it on a new range read |
+| accept malformed snapshot numbers | accepts only a canonical record number and keeps an already withdrawn order file visible as withdrawn |
+
+**Pre-submission review.**
+
+Reviewed the final diff against main at 7dfffc2, B4, the existing signed fill and order checks, and B3's empty-range export. Traced the independent read, both wallet modes, withdrawal handling, numeric ID and date bounds, index catch-up, source comparison, and the downloaded evidence. Cross-window review found that an earlier signed fill must bound later remaining size and cannot count twice. Tests also uncovered a same-height fork, inconsistent heights for one hash, and an earlier ID accepted later than the selected record. Those observations cannot establish earlier terms. On mobile and desktop the index response could discard a number or a file check already in progress. Fixed the race and preserved invalidation at the next explicit index read. Rechecked the copy deck and the complete restored diff. A mutation initially escaped because a separate indexed row displayed the same failure; the test now checks the independent file panel itself. Used the repository's format description, published vector and tracked UX learnings. The maintained external UX copy was unavailable.
+
+**Not done.**
+
+B4 and FC-09 remain partial. This reconstructs one selected window with an optional earlier source of accepted terms. Missing intervening executions can leave the lifetime traded size unknown. A later index snapshot can legitimately have different state. The CSV records finalized observations as of the read. Public deployment qualification, independent review, and discovery or replay of longer sets of public windows remain open. Exact receipt amounts for nonempty historical orders are next under B3.
+
+- TDD-red: 60a0a15 | src/lib/indexer/outcomes.test.ts | src/lib/indexer/orderEvidence.ts
+- TDD-red: 60a0a15 | src/lib/indexer/outcomes.test.ts | src/lib/indexer/outcomes.ts
+- TDD-red: 60a0a15 | src/pages/History.test.tsx | src/lib/indexer/tradeFile.ts
+- TDD-red: 60a0a15 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 60a0a15 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 60a0a15 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 60a0a15 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 9aea465 | src/components/wallet/WalletSnapshotOrders.test.tsx | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: 6955e6f | src/lib/indexer/outcomes.test.ts | src/lib/indexer/orderEvidence.ts
+- TDD-red: 6294fe9 | src/components/wallet/WalletSnapshotOrders.test.tsx | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: 175aee2 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: b329e47 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 101, empty order and trade range coverage (#64)
 
 In Wallet > History, choose dates and read the order or trade index. If the completed index read found no records for that wallet and range, **Save details for these dates** downloads one coverage row. It identifies the history list, wallet, network, dates, source read times, final index heights, lag and zero matching records. It includes the exchange's observed date window when available. An index-only report names its scope. A failed exchange read adds the failure to the report and leaves its time blank. The report has no transaction IDs, fees or amounts. A dated recent row keeps its normal record download.
