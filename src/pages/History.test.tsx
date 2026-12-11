@@ -3669,6 +3669,39 @@ describe("indexed order history for the selected dates", () => {
   });
   const combinedOrders = "Export orders for these dates";
 
+  it("checks a past order from Wallet History and exports the finalized evidence for that order", async () => {
+    const owner = "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403";
+    const row = { ...second, id: "21", snapshotId: "47", account: owner, side: "buy", type: "limit",
+      price: "250", lots: "4", filledLots: "4", outcome: "filled", reason: null, tsMs: "1700000021000" };
+    const anchor = { snapshotId: row.snapshotId, blockNumber: "300", finalizedHash: "0x" + "33".repeat(32),
+      finalizedHeight: "4850", outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example/venue",
+      status: "accepted", governance: false };
+    readTradeAnchor.mockReset().mockResolvedValue(anchor);
+    wallet.main = owner;
+    const view = open([page([row], "last")]);
+    const indexFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") {
+        return new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale)));
+      }
+      return indexFetch(input, init);
+    }));
+    const at = new Date(Number(row.tsMs));
+    view.rerender(tree(at, at));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = within(await screen.findByRole("list", { name: "Indexed orders" })).getByRole("listitem");
+    expect(within(item).getByText("Network record not checked")).toBeVisible();
+    await userEvent.click(within(item).getByRole("button", { name: "Check order file" }));
+    const result = "Order matches the network file";
+    expect(await within(item).findByText(result)).toBeVisible();
+    expect(within(item).getByText(anchor.finalizedHash)).toBeVisible();
+    const [headers, record] = await downloadHistoryCsv(save);
+    const field = (header: string) => record.split(",")[headers.split(",").indexOf(header)];
+    expect([field("Network record"), field("Final network record ID"), field("Final network height")])
+      .toEqual([result, anchor.finalizedHash, anchor.finalizedHeight]);
+  });
+
+
   it("exports one order per ID across both date-range sources with the latest indexed outcome and separate read times", async () => {
     wallet.trade = "5Trade";
     const readAt = through.getTime() + 2500;

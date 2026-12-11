@@ -7,7 +7,7 @@ import vector from "@/venue/fixtures/outcomes-vectors.json";
 import { compact, concat, u64, u128 } from "@/venue/scale";
 import { fromWireTrade, mergeTrades } from "./merge";
 import { verifyOutcomes } from "./outcomes";
-import type { IndexedTrade } from "./types";
+import type { IndexedOrder, IndexedTrade } from "./types";
 
 const anchor = { snapshotId: "47", blockNumber: "300", outcomesRoot: vector.outcomes_root, governance: false };
 const file = hexToU8a(vector.outcomes_scale);
@@ -74,6 +74,28 @@ const trade: IndexedTrade = {
   makerSide: "sell", makerFee: "1", takerFee: "1",
   maker: key(vector.records[3].record.maker!), taker: key(vector.records[3].record.taker!), revoked: false,
 };
+
+const closedOrder: IndexedOrder = {
+  id: "21", snapshotId: "47", account: trade.taker, market: "native_local:1",
+  side: "buy", type: "limit", price: "250", lots: "4", filledLots: "4",
+  outcome: "filled", reason: null, tsMs: 1700000021000, revoked: false,
+};
+
+it("checks an indexed order against its acceptance, executions and final outcome in one signed file", () => {
+  const window = verifyOutcomes(file, anchor);
+  expect(window.orderEvidence(closedOrder)).toBe("matched");
+  for (const change of [{ account: trade.maker }, { price: "251" }, { lots: "5" }, { filledLots: "3" },
+    { tsMs: 1700000021001 }, { snapshotId: "46" }, { outcome: "resting" as const }]) {
+    expect(window.orderEvidence({ ...closedOrder, ...change })).toBe("mismatch");
+  }
+});
+
+it("distinguishes an order updated without its acceptance in this window from an absent order", () => {
+  // This single-record window has the close for order 21 without its original terms or owner.
+  const closeOnly = single(bytesOf(4));
+  expect(closeOnly.orderEvidence(closedOrder)).toBe("earlier-window");
+  expect(closeOnly.orderEvidence({ ...closedOrder, id: "999" })).toBe("missing");
+});
 
 it("reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds", () => {
   const window = verifyOutcomes(file, anchor);
