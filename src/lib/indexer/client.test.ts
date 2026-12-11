@@ -415,3 +415,26 @@ describe("reading the funding wallet's collected sends", () => {
     expect(got.error).toBeTruthy();
   });
 });
+
+describe("deposit history for a funding wallet", () => {
+  const meta = healthFixture.data._metadata;
+  const genesis = meta.genesisHash;
+  const result = (m: unknown, wallet = ALICE) => ({ data: { _metadata: m, venueDeposits: {
+    nodes: [{ ...myDeposits.data.venueDeposits.nodes[0], account: wallet }], pageInfo: { endCursor: "c", hasNextPage: false } } } });
+  it("checks the origin before sending an account and verifies identity in the deposit page", async () => {
+    const fetch = vi.fn<FetchLike>().mockImplementationOnce(one(healthFixture)).mockImplementationOnce(one(result(meta)));
+    const got = await createIndexerClient({ url: URL, fetch }).transferPages("deposits", ALICE, genesis, null, null);
+    expect(got).toMatchObject({ error: null, rows: [{ id: "4790-3" }] });
+    const query = JSON.parse(fetch.mock.calls[1][1].body);
+    expect(query.query).toMatch(/_metadata\s*\{[^}]*genesisHash[^}]*deployments/);
+    expect(query.variables.account).toBe(ALICE);
+  });
+  it.each(["preflight","page","owner","deployment"])("rejects a different %s", async damage => {
+    const fetch = vi.fn<FetchLike>().mockImplementationOnce(one({ data: { _metadata: damage === "preflight" ? { ...meta, genesisHash: CAROL } : meta } }))
+      .mockImplementationOnce(one(result(damage === "page" ? { ...meta, genesisHash: CAROL } :
+        damage === "deployment" ? { ...meta, deployments: { "1": "other" } } : meta, damage === "owner" ? CAROL : ALICE)));
+    const got = await createIndexerClient({ url: URL, fetch }).transferPages("deposits", ALICE, genesis, null, null);
+    expect(got.rows).toEqual([]); expect(got.error).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(damage === "preflight" ? 1 : 2);
+  });
+});
