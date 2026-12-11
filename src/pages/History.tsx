@@ -514,25 +514,36 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; genesis: string; account: string; emptyState?: ReactElement | null; recentAvailable: boolean;
 }) {
   const recent = useCheckedSends(items, url, genesis, account);
-  const list = useCollectedSends(url, genesis, account);
+  const { list, readPage, readRange, stopRange, reading, paused, sourceChanged } = useCollectedSends(url, genesis, account,
+    range?.dateFrom.getTime(), range?.dateTo.getTime());
   const { assets } = useOrderbookService();
-  const events = list.data?.pages.flatMap(page => page.rows) ?? [];
+  const data = sourceChanged ? undefined : list.data;
+  const hasMore = !sourceChanged && list.hasNextPage;
+  const issue = sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.collectionsFailed;
+  const events = data?.pages.flatMap(page => page.rows) ?? [];
   const { rows, confirmed, conflict } = mergeCollectedSends(recent, events, [...assets, ...items.map(row => row.asset)]);
   const source = recentAvailable ? HISTORY.collectionsCoverage : HISTORY.onlyCollections;
-  const coverage = list.data || list.isError ? [list.data ? source : HISTORY.coverage.withdrawals, list.hasNextPage && HISTORY.collectionsRemain,
-    list.isError && HISTORY.collectionsFailed, conflict && HISTORY.collectionsConflict].filter(Boolean).join(" ") : undefined;
+  const allRead = range && data && !hasMore && !list.isError && !list.isFetching && !conflict;
+  const coverage = data || list.isError ? [data ? source : HISTORY.coverage.withdrawals, hasMore && HISTORY.collectionsRemain,
+    list.isError && issue, conflict && HISTORY.collectionsConflict, allRead && HISTORY.allCollectionPages].filter(Boolean).join(" ") : undefined;
   return <>
     <ReadyToClaim withdrawals={items.filter(row => stillUncollected(row, confirmed))} />
     <div className="px-4 py-2">
-      <Button size="sm" variant="secondary" disabled={list.isFetching}
-        onClick={() => void (list.hasNextPage ? list.fetchNextPage() : list.refetch())}>
-        {list.hasNextPage ? HISTORY.moreCollections : HISTORY.loadCollections}
+      <Button size="sm" variant="secondary" disabled={list.isFetching || reading}
+        onClick={() => void readPage()}>
+        {hasMore ? HISTORY.moreCollections : HISTORY.loadCollections}
       </Button>
+      {range && (reading || !data || hasMore) && <Button size="sm" variant="secondary" className="ml-2"
+        disabled={!reading && list.isFetching} onClick={reading ? stopRange : () => void readRange()}>
+        {reading ? HISTORY.stopReading : HISTORY.readRangeCollections}
+      </Button>}
       <div role="status" className="text-sm text-muted">
-        {list.data && <p>{source}</p>}
-        {list.hasNextPage && <p>{HISTORY.collectionsRemain}</p>}
-        {list.isError && <p>{HISTORY.collectionsFailed}</p>}
-        {list.data && !events.length && !list.isError && <p>{HISTORY.collectionsEmpty}</p>}
+        {data && <p>{source}</p>}
+        {hasMore && <p>{HISTORY.collectionsRemain}</p>}
+        {paused && <p>{HISTORY.rangeReadPaused}</p>}
+        {allRead && <p>{HISTORY.allCollectionPages}</p>}
+        {list.isError && <p>{issue}</p>}
+        {data && !events.length && !list.isError && <p>{HISTORY.collectionsEmpty}</p>}
         {conflict && <p>{HISTORY.collectionsConflict}</p>}
       </div>
     </div>

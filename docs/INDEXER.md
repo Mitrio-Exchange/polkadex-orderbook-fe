@@ -235,8 +235,13 @@ A leaf joins a recent send only when its reference, coin and exact smallest-unit
 amount agree. Repeated or conflicting references are disclosed. For a coin
 without known decimals, the row and CSV retain the raw units. Indexed collection
 rows never carry the gateway list's read time unless they also match a recent
-row. Date filters and CSV use the pages loaded so far. The venue handler still
-needs live qualification.
+row. Date filters and CSV use the pages loaded so far. With dates applied, the
+user can follow all remaining pages in batches of 20 and stop or resume the
+read. Completion applies to pages returned by this source. The source reports
+its deployment in preflight and page metadata. If it changes during traversal,
+the old pages are withheld and the next read restarts from the first page. A
+source can consistently omit the optional deployment name. The venue handler
+still needs live qualification.
 
 **One collected withdrawal.** In Sends to wallet, a user can check a collected
 row by its account, snapshot and leaf index. The client checks the genesis in

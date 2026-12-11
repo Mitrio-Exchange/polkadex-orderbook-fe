@@ -9,6 +9,7 @@ import { accountHex } from "./account";
 import { follows, positionOf, type Position } from "./order";
 import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, REVOKED_SNAPSHOTS } from "./queries";
 import { RowProblem, readDeposit, readHealth, readOrder, readTrade, readWithdrawal } from "./rows";
+import { CollectionSourceChanged } from "./types";
 import type { HistoryKind, IndexerFailure, IndexerHealth, IndexedTrade, Result, RowOf } from "./types";
 
 export type CollectionTarget = {
@@ -228,6 +229,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     try {
       return { ok: true, value: read(data as Record<string, unknown>) };
     } catch (error) {
+      if (error instanceof CollectionSourceChanged) return fail("deploymentChanged", error.message);
       return fail("malformed", short(error instanceof Error ? error.message : "a row is not as the contract says"));
     }
   };
@@ -267,13 +269,18 @@ export const createIndexerClient = (options: ClientOptions) => {
     account: string,
     after: string | null,
     signal?: AbortSignal,
-    collectionGenesis?: string
+    collectionGenesis?: string,
+    collectionDeployment?: string | null
   ): Promise<Result<Page<RowOf[K]>>> => {
     const key = accountHex(account);
     if (!key.ok) return fail("malformed", `the account is ${key.problem}`);
     return request(MY_QUERY[kind], { account: key.hex, after, first: pageSize }, (data) => {
-      if (collectionGenesis !== undefined && readHealth(data._metadata, "_metadata").genesisHash !== collectionGenesis) {
-        throw new RowProblem("_metadata.genesisHash", "does not match the collection network");
+      if (collectionGenesis !== undefined) {
+        const source = readHealth(data._metadata, "_metadata");
+        if (source.genesisHash !== collectionGenesis) throw new RowProblem("_metadata.genesisHash", "does not match the collection network");
+        if (collectionDeployment !== undefined && source.deployment !== collectionDeployment) {
+          throw new CollectionSourceChanged("the collection page came from another deployment");
+        }
       }
       const got = readConnection(data, CONNECTION[kind], READERS[kind], pageSize);
       // An indexer that ignored the filter would show someone else's rows as this account's.
@@ -292,7 +299,8 @@ export const createIndexerClient = (options: ClientOptions) => {
     after: string | null,
     since: Position | null,
     signal?: AbortSignal,
-    collectionGenesis?: string
+    collectionGenesis?: string,
+    collectionDeployment?: string | null
   ): Promise<Collected<RowOf[K]>> => {
     const rows: RowOf[K][] = [];
     let cursor = after;
@@ -300,7 +308,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     let last = since;
     let count = 0;
     while (count < maxPages) {
-      const result = await page(kind, account, cursor, signal, collectionGenesis);
+      const result = await page(kind, account, cursor, signal, collectionGenesis, collectionDeployment);
       if (!result.ok) return { rows, endCursor: cursor, hasMore: true, pages: count, error: result.error };
       const got = result.value;
       for (let i = 0; i < got.rows.length; i++) {
@@ -326,14 +334,19 @@ export const createIndexerClient = (options: ClientOptions) => {
   };
 
   const collectionPages = async (account: string, genesis: string, after: string | null, since: Position | null,
-    signal?: AbortSignal): Promise<Collected<RowOf["withdrawals"]>> => {
+    signal?: AbortSignal, previousDeployment?: string | null): Promise<Collected<RowOf["withdrawals"]> & { deployment: string | null }> => {
     const expected = genesis.toLowerCase();
     const source = await health(signal);
-    if (!source.ok || source.value.genesisHash !== expected) {
-      const error = source.ok ? fail("wrongChain", "the collection source did not confirm the selected chain").error : source.error;
-      return { rows: [], endCursor: after, hasMore: true, pages: 0, error };
+    const unread = { rows: [], endCursor: after, hasMore: true, pages: 0, deployment: null };
+    if (!source.ok) return { ...unread, error: source.error };
+    if (source.value.genesisHash !== expected) {
+      return { ...unread, error: fail("wrongChain", "the collection source did not confirm the selected chain").error };
     }
-    return pages("withdrawals", account, after, since, signal, expected);
+    const deployment = source.value.deployment;
+    if (previousDeployment !== undefined && previousDeployment !== deployment) {
+      return { ...unread, error: fail("deploymentChanged", "the collection source changed since the previous page").error };
+    }
+    return { ...await pages("withdrawals", account, after, since, signal, expected, deployment), deployment };
   };
 
   // Every revoked snapshot's id, read in full on each refresh (revokes are rare and permanent). A
