@@ -24,6 +24,7 @@ import {
   unlockToSignMessage,
 } from "@/lib/account/signingGate";
 import { toastTitle } from "@/lib/notify/toastTitle";
+import { FUNDS } from "@/copy/funds";
 import { sameAccount, ss58, toBinding } from "@/venue/codec";
 import type { VenueConfig } from "@/venue/config";
 import { VenueError, definiteOrderFailure, rejection, rejectionText } from "@/venue/errors";
@@ -252,7 +253,11 @@ export const createVenueService = (deps: {
     if (!hit) unknown.add(market);
     return hit ? [make(hit)] : [];
   };
-  const balancesOf = (c: Catalogue, balances: WireBalance[]): Balance[] => {
+  const balancesOf = (c: Catalogue, main: string, snapshot: { main: string; balances: WireBalance[] }): Balance[] => {
+    const { balances } = snapshot;
+    if (!sameAccount(snapshot.main, main) || new Set(balances.map(row => row.asset)).size !== balances.length) {
+      throw new VenueError({ kind: "unavailable", message: FUNDS.failedBalances });
+    }
     const assets = new Map(c.assets.map((asset) => [asset.id, asset]));
     return balances.flatMap((b) => {
       const asset = assets.get(b.asset);
@@ -541,7 +546,7 @@ export const createVenueService = (deps: {
     },
     balances: async (): Promise<Balance[]> => {
       const c = await markets();
-      return balancesOf(c, (await read(t, (token) => rest.balances(token))).balances);
+      return balancesOf(c, t.mainAddress, await read(t, (token) => rest.balances(token)));
     },
     resultBalances: async (marketId: string, orderId: number, signal?: AbortSignal) => {
       signal?.throwIfAborted();
@@ -846,8 +851,15 @@ export const createVenueService = (deps: {
           url: url("balances"),
           token: (refused) => sessionOf(t).token(refused),
           resync: () => read(t, (token) => rest.balances(token)),
-          onChange: ({ state }) => {
-            if (state && loaded) onBalances(balancesOf(loaded, state.balances));
+          onChange: ({ state, stale, status }) => {
+            if (!state || !loaded || stale || status !== "live") return;
+            let balances: Balance[];
+            try { balances = balancesOf(loaded, t.mainAddress, state); }
+            catch (error) {
+              if (error instanceof VenueError) { onFailure?.(error); return; }
+              throw error;
+            }
+            onBalances(balances);
           },
         },
         onFailure

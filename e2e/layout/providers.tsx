@@ -13,14 +13,18 @@ export const useMarkets = () => ({ list: [market], loading: false, tickersRead: 
 export const useProfile = () => ({
   selectedAddresses: {
     mainAddress: new URLSearchParams(location.search).has("connected") ? "fixture-wallet-address" : "",
-    tradeAddress: "",
+    tradeAddress: new URLSearchParams(location.search).has("funds") ? "fixture-trader" : "",
   },
 });
 export const useSettingsProvider = () => ({ notifications: [], onToogleConnectExtension() {} });
 export const useConnectWalletProvider = () => ({ localTradingAccounts: [], onLogout() {} });
 export const useBookLevels = () => ({ asks: [], bids: [] });
 export const useDepthBook = () => ({ data: { asks: [], bids: [] }, isPending: false, isError: false });
-export const useFunds = () => ({ balances: [], tradingBalanceState: "loading" });
+export const useFunds = () => new URLSearchParams(location.search).has("funds") ? {
+  assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
+  balances: ["native", "local:7"].map(id => ({ asset: { id, ticker: "UNIT", name: "Unit", decimal: 18 },
+    freeText: "9007199254740993.000000000000000001", reservedText: "0.000000000000000009", onChainBalance: "3" })),
+} : { balances: [], tradingBalanceState: "loading" };
 export const useRecentTrades = () => ({ list: [] });
 export const useOpenOrders = () => ({ openOrders: [] });
 

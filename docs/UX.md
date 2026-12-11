@@ -485,6 +485,8 @@ URL-bearing provider diagnostics as well as mask inputs; local browser logs
 are a separate exposure. See `UX-IMPLEMENTATION-21.md` for reporting boundaries,
 acceptance criteria and real-browser qualification.
 
+Funds shows one exchange total per coin, with **Ready to trade** and **In waiting trades** underneath. **In your wallet** has a separate **Add** link for that coin. Coins with the same ticker show their IDs. A missing part leaves the exchange total unknown. A failed read with a saved figure says **Out of date**.
+
 Target flow once the remaining work has landed: Funds > **Add funds**: pick
 the coin (only coins you hold are shown first),
 amount with **Max**, "Left in your wallet after: 20 USDT", **Confirm in wallet**,

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { Wallet } from "./Wallet";
@@ -18,13 +18,26 @@ import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
  * no test at all.
  */
 
-const state = { connected: true, balances: [] as unknown[] };
+type ReadState = "ready" | "loading" | "failed";
+const state = {
+  connected: true,
+  device: true,
+  catalogue: "ready" as ReadState,
+  balances: [] as unknown[],
+  trading: "ready" as ReadState,
+  wallet: "ready" as ReadState,
+};
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useFunds: () => ({ balances: state.balances, loading: false, isError: false }),
+  useFunds: () => ({
+    balances: state.balances, assetsState: state.catalogue,
+    tradingBalanceState: state.trading, walletBalanceState: state.wallet,
+    loading: state.trading === "loading" || state.wallet === "loading",
+    isError: state.trading === "failed" || state.wallet === "failed",
+  }),
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
-  useProfile: () => ({ selectedAddresses: { mainAddress: state.connected ? "5Main" : "" } }),
+  useProfile: () => ({ selectedAddresses: { mainAddress: state.connected ? "5Main" : "", tradeAddress: state.device ? "5Trade" : "" } }),
 }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({
   useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }),
@@ -34,7 +47,7 @@ vi.mock("@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookS
 }));
 
 const BALANCES = [
-  { asset: { id: "1", ticker: "USDT", name: "Tether" }, onChainBalance: "10", free: "5", inOrders: "1" },
+  { asset: { id: "1", ticker: "USDT", name: "Tether", decimal: 6 }, onChainBalance: "10", freeText: "5", reservedText: "1" },
 ];
 
 const page = (path: string, element: JSX.Element) =>
@@ -45,11 +58,15 @@ const TWO_ACCOUNT_WORDS = ["funding", "trading account", "deposit", "withdraw", 
 
 beforeEach(() => {
   state.connected = true;
+  state.device = true;
+  state.catalogue = "ready";
   state.balances = BALANCES;
+  state.trading = "ready";
+  state.wallet = "ready";
 });
 
 describe("the Funds page", () => {
-  it("is called Funds and names both panels as docs/UX.md does", () => {
+  it("is called Funds and names the wallet, ready and held parts of a coin", () => {
     page(WALLET.root, <Wallet />);
     expect(screen.getByRole("heading", { name: FUNDS.title })).toBeInTheDocument();
     expect(FUNDS.title).toBe(TERMS.funds);
@@ -69,11 +86,9 @@ describe("the Funds page", () => {
   it("links Add funds, Send to wallet, Trade and History", () => {
     page(WALLET.root, <Wallet />);
     const href = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
-    // The panel's button opens the choices; the one between the panels goes
-    // straight to the form. Both are Add funds (review of sprint 2).
     const adds = screen.getAllByRole("link", { name: TERMS.addFunds }).map((l) => l.getAttribute("href"));
     expect(adds).toContain(WALLET.deposit);
-    expect(adds).toContain(transferLink("to-trading"));
+    expect(screen.getByRole("link", { name: /^Add USDT/ })).toHaveAttribute("href", transferLink("to-trading", "1"));
     expect(screen.queryByRole("link", { name: "Move coins" })).toBeNull();
     expect(href(TERMS.sendToWallet)).toBe("/wallet/send");
     expect(href(TERMS.trade)).toBe(TRADE.markets);
@@ -83,26 +98,23 @@ describe("the Funds page", () => {
     expect(href(FUNDS.device)).toBe(WALLET.accounts);
   });
 
-  it("says a total of more than one coin in words, never as the unknown mark (review of #42)", () => {
-    state.balances = [...BALANCES, { asset: { id: "2", ticker: "VQ", name: "Test coin" }, onChainBalance: "3", free: "2", inOrders: "0" }];
+  it("gives each coin its own exchange total with the wallet amount on its own line", () => {
+    state.balances = [...BALANCES, { asset: { id: "2", ticker: "VQ", name: "Quote", decimal: 6 }, onChainBalance: "3", freeText: "2", reservedText: "0.4" }];
     page(WALLET.root, <Wallet />);
-    expect(screen.getAllByText(FUNDS.mixed)).toHaveLength(2);
+    const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText("6 USDT")).toBeVisible();
+    expect(within(rows[0]).getByText("10")).toBeVisible();
+    expect(within(rows[1]).getByText("2.4 VQ")).toBeVisible();
+    expect(within(rows[1]).getByText("3")).toBeVisible();
     expect(screen.queryByText(UNKNOWN_FIGURE)).toBeNull();
   });
 
-  it("gives one coin's total as a figure with its ticker", () => {
-    // Positive twin of the sentence: one coin has a total.
+  it("shows a partial total for a read that supplied no exact amounts", () => {
+    state.balances = [{ asset: { id: "1", ticker: "USDT", name: "Tether", decimal: 6 }, free: 5, reserved: 1 }];
     page(WALLET.root, <Wallet />);
-    expect(screen.getByText("10 USDT")).toBeInTheDocument();
-    expect(screen.queryByText(FUNDS.mixed)).toBeNull();
-  });
-
-  it("shows the unknown mark for a total it could not read", () => {
-    // Positive twin of the mark's absence above: the query finds it when it is drawn.
-    state.balances = [{ asset: { id: "1", ticker: "USDT", name: "Tether" } }];
-    page(WALLET.root, <Wallet />);
-    expect(screen.getAllByText(UNKNOWN_FIGURE).length).toBeGreaterThan(0);
-    expect(screen.queryByText(FUNDS.mixed)).toBeNull();
+    expect(screen.getByText(/total.*(?:unknown|not complete)|could not read.*total/i)).toBeVisible();
+    expect(screen.queryByText("6 USDT")).toBeNull();
   });
 
   it("says why the list is empty in the deck's words", () => {
@@ -130,4 +142,118 @@ it("offers direct recovery from Funds before connecting a wallet",()=>{
   state.connected=false;
   render(<MemoryRouter><Wallet /></MemoryRouter>);
   expect(screen.getByRole("link",{name:"Take coins out directly"})).toHaveAttribute("href","/exit");
+});
+
+
+describe("per-coin holdings on Funds", () => {
+  const unit = {
+    asset: { id: "native", ticker: "UNIT", name: "Native unit", decimal: 18 },
+    freeText: "9007199254740993.000000000000000001", reservedText: "0.000000000000000009",
+    free: 9007199254740992, reserved: 9e-18, onChainBalance: "5.000000000000000003",
+  };
+  const local = {
+    asset: { id: "local:7", ticker: "UNIT", name: "Local unit", decimal: 6 },
+    freeText: "1.2", reservedText: "0.23", free: 1.2, reserved: 0.23, onChainBalance: "99",
+  };
+  // Accept either grouped or ungrouped figures, with or without a ticker.
+  const figure = (value: string) => (text: string) =>
+    text.replace(/,/g, "").split(/\s+/)[0] === value;
+
+  it("shows the full exchange total and its exact ready and held parts", () => {
+    state.balances = [unit, local];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(figure("9007199254740993.00000000000000001"))).toBeVisible();
+    expect(screen.getByText(figure(unit.freeText))).toBeVisible();
+    expect(screen.getByText(figure(unit.reservedText))).toBeVisible();
+    expect(screen.getByText(figure(unit.onChainBalance))).toBeVisible();
+    expect(screen.getByText(figure("1.43"))).toBeVisible();
+    expect(screen.queryAllByText(figure("100.43"))).toHaveLength(0);
+  });
+
+  it("opens Add for each wallet coin by its own id even when tickers match", () => {
+    state.balances = [unit, local];
+    page(WALLET.root, <Wallet />);
+    const links = screen.getAllByRole("link", { name: /^Add(?: |$)/ });
+    for (const coin of [unit, local]) {
+      const add = links.filter(link => link.getAttribute("href") === transferLink("to-trading", coin.asset.id));
+      expect(add, coin.asset.name).toHaveLength(1);
+      expect(add[0]).toBeVisible();
+    }
+  });
+
+  it("keeps a partially unknown coin visible with Hide zero on", () => {
+    state.balances = [{ ...local, free: 0, freeText: "0", reserved: NaN, reservedText: undefined, onChainBalance: "0" }];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(local.asset.name)).toBeVisible();
+    expect(screen.getByText(/total.*(?:unknown|not complete)|could not read.*total/i)).toBeVisible();
+    expect(screen.queryByText(FUNDS.allZero)).toBeNull();
+  });
+
+  it("keeps the healthy wallet amount separate when a trading refresh fails", () => {
+    state.trading = "failed";
+    state.balances = [local];
+    page(WALLET.root, <Wallet />);
+    expect(screen.queryAllByText(figure("1.2"))).toHaveLength(0);
+    expect(screen.queryAllByText(figure("1.43"))).toHaveLength(0);
+    expect(screen.getByText(figure("99"))).toBeVisible();
+  });
+
+  it("keeps the exchange total when a wallet refresh fails", () => {
+    state.wallet = "failed";
+    state.balances = [local];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(figure("1.43"))).toBeVisible();
+    expect(screen.queryAllByText(figure("99"))).toHaveLength(0);
+  });
+});
+
+it.each(["loading", "failed"] as const)("does not claim an empty wallet when the coin list is %s", status => {
+  state.catalogue = status;
+  state.balances = [];
+  page(WALLET.root, <Wallet />);
+  expect(screen.queryByText(FUNDS.empty)).toBeNull();
+  expect(screen.getByText(status === "loading" ? "Checking coins..." : "Could not read the coin list.")).toBeVisible();
+});
+
+it.each([
+  ["loading", undefined, "Checking..."],
+  ["failed", undefined, "Could not read"],
+  ["failed", "12", "Out of date"],
+] as const)("names a %s wallet read with cached value %s", (status, saved, message) => {
+  state.wallet = status;
+  state.balances = [{ ...BALANCES[0], onChainBalance: saved }];
+  page(WALLET.root, <Wallet />);
+  expect(screen.getByText(message)).toBeVisible();
+  expect(screen.getByText("6 USDT")).toBeVisible();
+});
+
+it("keeps exchange figures unknown without promising a read when the device is absent", () => {
+  state.device = false;
+  state.trading = "loading";
+  page(WALLET.root, <Wallet />);
+  expect(screen.getByText("Set up this device to see your exchange balance.")).toBeVisible();
+  expect(screen.queryByText("Checking...")).toBeNull();
+  expect(screen.queryByText("6 USDT")).toBeNull();
+});
+
+it("hides only a fully known zero and reveals its measured zero total on request", () => {
+  state.balances = [{ ...BALANCES[0], freeText: "0", reservedText: "0", onChainBalance: "0" }];
+  page(WALLET.root, <Wallet />);
+  expect(screen.getByText(FUNDS.allZero)).toBeVisible();
+  expect(screen.getByText("The wallet amount can leave out locked coins.")).toBeVisible();
+  expect(screen.queryByText(/you have zero of each coin/i)).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: FUNDS.hideZero }));
+  expect(screen.getByText("0 USDT")).toBeVisible();
+});
+
+it("shows the coin IDs and names Add unambiguously when coin names collide", () => {
+  state.balances = [
+    { ...BALANCES[0], asset: { ...BALANCES[0].asset, id: "native" } },
+    { ...BALANCES[0], asset: { ...BALANCES[0].asset, id: "local:7" } },
+  ];
+  page(WALLET.root, <Wallet />);
+  for (const id of ["native", "local:7"]) {
+    const row = screen.getByText(id).closest("li")!;
+    expect(within(row).getByRole("link", { name: `Add USDT (${id})` })).toHaveAttribute("href", transferLink("to-trading", id));
+  }
 });

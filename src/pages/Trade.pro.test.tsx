@@ -76,7 +76,9 @@ vi.mock("@orderbook/core/hooks", () => ({
   useDepthBook: () => ({ data: { asks: [["1","4"],["3","2"]], bids: [["23","1"]] }, isError: data.deepError, isPending: data.deepLoading }),
   useOrderHistory: () => ({orderHistory: [], isLoading: false, isError: false}),
   useTradeHistory: () => ({trades: [], isLoading: false, isError: false}),
-  useFunds: () => ({ balances: [] }),
+  useFunds: () => ({ assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
+    balances: [{ asset: { id: "local:7", ticker: "VQ", name: "Venue quote", decimal: 6 },
+      freeText: "4.5", reservedText: "0.125", onChainBalance: "9" }] }),
   useCancelOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelAllOrders: () => ({ mutateAsync: data.bulk, isPending: false }),
 }));
@@ -321,6 +323,8 @@ it("embeds recent orders, trades and account funds under the chart", async () =>
   expect(await screen.findByText("No recent trades to show.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Funds", exact: true }));
   expect((await screen.findAllByText("In your wallet", { exact: true }))[0]).toBeVisible();
+  expect(screen.getByText("4.625 VQ")).toBeVisible();
+  expect(screen.getByRole("link", { name: /^Add VQ/ })).toHaveAttribute("href", "/wallet/transfer?direction=to-trading&asset=local%3A7");
 });
 
 it("names the account-wide scope and count before confirmation and hides unsafe actions on a failed read", async () => {

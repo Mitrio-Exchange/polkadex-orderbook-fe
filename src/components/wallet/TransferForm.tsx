@@ -54,9 +54,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const direction = fixedDirection ?? parseDirection(params.get("direction"));
   const copy = directionCopy(direction);
 
-  const { balances, loading, walletBalanceState } = useFunds() as {
-    balances?: unknown[]; loading?: boolean; walletBalanceState?: "ready" | "failed" | "loading";
-  };
+  const { balances, loading, walletBalanceState, tradingBalanceState } = useFunds();
   const { localTradingAccounts, selectedWallet } = useConnectWalletProvider() as {
     localTradingAccounts?: unknown[];
     selectedWallet?: unknown;
@@ -71,8 +69,9 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       ((balances ?? []) as { asset?: { id: string; ticker: string; decimal?: number }; onChainBalance?: string; freeText?: string }[])
         .filter((b) => b?.asset)
         .map((b) => ({ id: b.asset!.id, ticker: b.asset!.ticker, decimals: b.asset!.decimal,
-          funding: balanceText(b.onChainBalance), trading: balanceText(b.freeText) })),
-    [balances]
+          funding: walletBalanceState === "ready" ? balanceText(b.onChainBalance) : null,
+          trading: tradingBalanceState === "ready" ? balanceText(b.freeText) : null })),
+    [balances, walletBalanceState, tradingBalanceState]
   );
 
   const [{ value: assetId, exact: exactAsset }, setAssetChoice] = useState({
@@ -91,19 +90,16 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const withdrawal = direction === "to-funding";
   const byTicker = useMemo(() => {
     const matches = new Map<string, (typeof rows)[number] | null>();
-    if (withdrawal) {
-      for (const item of rows) matches.set(item.ticker, matches.has(item.ticker) ? null : item);
-    }
+    for (const item of rows) matches.set(item.ticker, matches.has(item.ticker) ? null : item);
     return matches;
-  }, [withdrawal, rows]);
+  }, [rows]);
   const tickerMatch = !exactAsset && !/^(native|local:[0-9]+)$/.test(assetId) ? byTicker.get(assetId) : undefined;
-  let row = assetId ? rows.find(r => r.id === assetId || (!withdrawal && !draft && r.ticker === assetId)) : rows[0];
-  if (!row && withdrawal) row = tickerMatch ?? undefined;
+  const row = assetId ? rows.find(r => r.id === assetId) ?? tickerMatch ?? undefined : rows[0];
   const selectedId = row?.id;
   // Bind a bookmark or default to the ID before a balance refresh can repoint the entered amount.
   useEffect(() => {
-    if (withdrawal && selectedId && !exactAsset) setAssetChoice({ value: selectedId, exact: true });
-  }, [withdrawal, selectedId, exactAsset]);
+    if (selectedId && !exactAsset) setAssetChoice({ value: selectedId, exact: true });
+  }, [selectedId, exactAsset]);
   const metadata = (balances as { asset?: { id?: string; decimal?: number } }[] | undefined)?.find((b) => b.asset?.id === row?.id)?.asset;
   const { api } = useNativeApi();
   const senderAddress = (selectedWallet as { address?: string } | undefined)?.address ?? "";
@@ -137,7 +133,9 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const capacityInput = { isNative: row?.id === venueNative?.id, source: needsLocalLimit ? localMax : available,
     native: nativeRow?.funding ?? null, reserve: existential, fromWallet: direction === "to-trading" };
   const capacity = row ? exactCapacity({ ...capacityInput, fee }) : null;
-  const maxCapacity = row ? exactCapacity({ ...capacityInput, fee: quotedFeeText(maxQuote) }) : null;
+  const maxReady = withdrawal ? tradingBalanceState === "ready"
+    : walletBalanceState === "ready" && nativeRow?.funding != null;
+  const maxCapacity = row && maxReady ? exactCapacity({ ...capacityInput, fee: quotedFeeText(maxQuote) }) : null;
   const localReason = localLimit?.blocked === "minimum" ? L.keep(amountText(localMinimum, 38, "up"), row!.ticker)
     : localLimit?.blocked === "empty" ? T.noCoins : localLimit?.blocked ? L[localLimit.blocked] : null;
   const limitReason = localReason ?? (capacity?.blocked === "empty" ? T.noCoins

@@ -7,6 +7,51 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 82, one exchange holding per coin (#60)
+
+Funds and the Advanced trading screen show one exchange holding per coin. Its total is the exact sum of ready and held amounts. A separate line shows the wallet reading and opens Add with that coin selected. Coin IDs distinguish shared tickers. Only three measured zeros hide a coin. Loading, an unreadable component, a failed read with an older value and an absent trading device have distinct messages. No pending transfer amount contributes to the total.
+
+The Add and Send forms retain the selected coin across balance updates. Max waits for a current source balance and Add also needs a known native fee-coin balance. The wallet balance cache checks which wallet supplied a read, rejects duplicate assets and ignores closed or lagging stream updates.
+
+**Red run.** At 4ebc11e, five Funds tests failed on exact totals, coin-specific Add links, partially unknown holdings and failed refreshes. At 3e687f2, 33 tests failed across Funds, the Advanced Funds tab, Add and Send, and the balance calculations. The old overview rounded amounts, omitted reserved units, hid an unknown coin and reused cached amounts. At f1d7cb2 the snapshot tests exposed foreign-wallet reads, duplicate assets and cache publication from a foreign stream. At 9567dc5, three tests still failed after preserving the existing wire decoder's malformed-amount error. At f762ccb, three review tests failed on a wallet switch, a missing fee-coin amount and identical coin names. Both Chrome sizes also failed to find the Add action for a specific coin ID. At 3d541ac a failing filter test showed the zero state needed to disclose the scope of the native wallet read.
+
+**Green run.** With Node 22 and the tracked configuration example, 5,721 tests across 276 files passed. TypeScript, all repository guards and the production build passed. Chrome passed both Funds checks at 320 px with 200% text and 1280 px with 100% text. The build retains its existing bundle-size warning.
+
+**Mutation probes.** All 34 distinct mutations were caught and restored. One test initially checked the stale exchange total without checking its individual parts. Commit 1c81650 checked each amount and exercised a lagged stream. Closing a stream during that gap masked a missing close guard, so 336f702 tested a live close and a gap separately.
+
+| Test name or pattern | Changes caught |
+| --- | --- |
+| adds only | omit held coins, count wallet twice, use floating-point total |
+| invalid, ignores rounded | fall back to the rounded balance, ignore the u128 range, drop precision below one unit, report a partial total as known |
+| keeps the two sources | trust stale exchange amounts, trust stale wallet amounts |
+| hides known zero, ignores rounded | hide a partly unread coin |
+| shows the full exchange, embeds recent, gives each coin | display held as ready, place wallet amount in total |
+| opens Add for each | use ticker in Add link |
+| names Add unambiguously | remove duplicate IDs, omit id from accessible action |
+| names a .* wallet read | report stale as failed, omit loading state, label stale wallet value as loading |
+| without promising a read | show indefinite checking when no device |
+| does not claim an empty | empty on bad catalogue |
+| hides only a fully known zero | ignore Hide zero toggle, omit wallet scope with hidden rows, claim all coins are zero |
+| partially unknown coin | omit partial explanation |
+| disables Send Max | use cached send balance |
+| disables Add Max, holds local Add Max | allow failed wallet Max, ignore unknown native fee balance |
+| opens the exact Add coin | match ticker before exact ID |
+| keeps the same selected coin | switch to a ticker after exact coin disappears |
+| refuses a balance snapshot, keeps foreign and closed | accept another wallet balance, accept duplicate assets |
+| refuses a balance snapshot, keeps foreign and closed, reported stream gap | publish during a reported stream gap, republish a closed stream |
+| a late balance | cache an old wallet response under the new wallet |
+
+**Pre-submission review.** Reviewed the final branch against main at 4b2c8fb, #60, the previous Funds panels, direct send flow and fee/remainder behavior. Traced wallet and exchange reads through the venue adapter, cache, Funds page, Advanced tab and transfer form. The old exchange column used a numeric field and omitted the reserved field produced by the adapter. A matching ticker could also select another coin in Add. Review found that a late callback could replace wallet B's balances with wallet A's, Max could use a missing fee-coin amount, and duplicate names made two Add links indistinguishable. Failing tests preceded each fix. Rechecked the final changes, earlier transfer and cache tests, navigation, unknown and zero cases, and overflow at large text sizes. The zero filter now discloses that the wallet read can omit locked coins. The maintained external UX notes were unavailable, so this review used the tracked copy.
+
+**Not done.** #60 stays open for independent review and release-testnet evidence, including reconciliation during in-flight transfers and a disconnect or reconnect. The wallet line uses the existing chain read: native free balance less the frozen amount and the local asset account balance. A wallet ledger total including locked native coins, source age during a silent outage, USD estimates (A7-USD) and live qualification are outside this increment. Browser verification used fixture data and no transaction was sent.
+
+- TDD-red: 4ebc11e | src/pages/Funds.test.tsx | src/pages/Wallet.tsx
+- TDD-red: 3e687f2 | src/pages/Funds.test.tsx | src/copy/funds.ts
+- TDD-red: 3e687f2 | src/lib/wallet/overview.test.ts | src/lib/wallet/overview.ts
+- TDD-red: 3e687f2 | src/pages/Transfer.fees.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 9567dc5 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: f762ccb | src/core/providers/user/subscription/balanceWallet.test.tsx | src/core/providers/user/subscription/provider.tsx
+
 ## 2026-12-11 - Iteration 81, verify the destination of a collection (#59)
 
 History and CSV distinguish a live collection marker from an indexed record. Home keeps the observed send linked to History. Current and saved wallet notices use informational wording while the payment is unverified. The network-record page checks the finalized event and the transaction at that event's position. It identifies direct signed or unsigned wallet payments, sends to another exchange, zero amounts and collections whose destination cannot be established.

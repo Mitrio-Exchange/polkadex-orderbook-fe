@@ -40,7 +40,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useDeposit: () => ({ mutateAsync: depositMutate, loading: false }),
   useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed, retrySaved }),
   useFunds: () => ({
-    balances: funds,
+    walletBalanceState: "ready", tradingBalanceState: "ready", balances: funds,
   }),
   // A SUCCEEDED quote, so these tests exercise the normal path. The states
   // where the fee is unknown are covered in feeQuote.test.ts and
@@ -297,7 +297,7 @@ it("uses the plain send wording before opening the wallet", () => {
   for (const word of ["withdraw", "funding", "trading account", "chain", "bridge"]) expect(text).not.toContain(word);
 });
 
-it.each(["/wallet/send", "/wallet/send?asset=Unit", "/wallet/transfer?direction=to-funding"])("keeps the same send coin through balance refreshes (%s)", async path => {
+it.each(["/wallet/send", "/wallet/send?asset=Unit", "/wallet/transfer?direction=to-funding", "/wallet/transfer?direction=to-trading&asset=native"])("keeps the same selected coin through balance refreshes (%s)", async path => {
   funds = [nativeFunds, localFunds];
   const view = render(path);
   expect(screen.getByRole("combobox")).toHaveValue("native");
@@ -404,4 +404,10 @@ it("keeps the confirmation above older requests when this device has saved sends
   const confirm = screen.getByRole("button", { name: M.confirm });
   const saved = screen.getByRole("heading", { name: "Sends saved on this device" });
   expect(confirm.compareDocumentPosition(saved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("opens the exact Add coin when another ticker matches its id", () => {
+  funds = [{ ...localFunds, asset: { ...localFunds.asset, ticker: "native" } }, nativeFunds];
+  render("/wallet/transfer?direction=to-trading&asset=native");
+  expect(screen.getByRole("combobox")).toHaveValue("native");
 });
