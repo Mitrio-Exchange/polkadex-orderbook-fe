@@ -476,13 +476,13 @@ it.each([
   ["deposits", "deposits", "DEPOSIT"],
   ["withdrawals", "allWithdrawals", "WITHDRAW"],
 ] as const)("orders dated %s newest first and preserves the source order for ties and unknown dates", async (read, list, txType) => {
-  const times = [0, NaN, 200, 200, NaN, 100];
-  const rows = times.map((time, stid) => ({ txType, stid, timestamp: new Date(time) }));
+  const dates = [new Date(0), undefined, new Date(200), new Date(200), new Date(NaN), new Date(100), null];
+  const rows = dates.map((timestamp, stid) => ({ txType, stid, timestamp }));
   account[read].mockResolvedValueOnce(rows);
   const { result } = renderHook(() => useTransactions(), { wrapper });
   await waitFor(() => expect(result.current[list]).toHaveLength(rows.length));
-  expect(result.current[list].map(row => row.stid)).toEqual([2, 3, 5, 0, 1, 4]);
+  expect(result.current[list].map(row => row.stid)).toEqual([2, 3, 5, 0, 1, 4, 6]);
   const key = QUERY_KEYS.transactions("5Main", txType);
   const cached = client.getQueryData<{ data: typeof rows }>(key);
-  expect(cached?.data.map(row => row.stid)).toEqual([0, 1, 2, 3, 4, 5]);
+  expect(cached?.data.map(row => row.stid)).toEqual([0, 1, 2, 3, 4, 5, 6]);
 });

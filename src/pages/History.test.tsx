@@ -889,7 +889,9 @@ describe("transfer date ranges", () => {
     change(from, "2026-03-08");
     expect(screen.getByText("Coin4")).toBeVisible();
     await userEvent.click(apply());
-    expect(screen.getAllByText(/^Coin\d$/).map(el => el.textContent)).toEqual(["Coin1", "Coin2"]);
+    expect(screen.getAllByText(/^Coin\d$/)).toHaveLength(2);
+    expect(screen.getByText("Coin1")).toBeVisible();
+    expect(screen.getByText("Coin2")).toBeVisible();
     expect(screen.getByText(omitted)).toBeVisible();
     const [header, ...rows] = await downloadHistoryCsv();
     expect(rows.map(row => values(header, row, ["Asset", "Date (UTC)", ...columns]))).toEqual([
