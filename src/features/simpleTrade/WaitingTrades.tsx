@@ -23,17 +23,18 @@ type Props = { marketId: string; base: string; quote: string; disabled?: boolean
 
 export function WaitingTrades({ disabled = false, onBusyChange, ...props }: Props) {
   const [open, setOpen] = useState(false); const id = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
   const [managing, setManaging] = useState(false);
   const report = useRef(onBusyChange); report.current = onBusyChange;
   const reportBusy = useCallback((busy: boolean) => { setManaging(busy); report.current?.(busy); }, []);
   return <section aria-labelledby={`${id}-title`} className="border-t border-border pt-3 text-sm min-w-0">
     <h2 id={`${id}-title`} className="font-semibold">{T.title}</h2>
     <p className="text-xs text-muted mt-1">{T.intro}</p>
-    <button type="button" aria-expanded={open} aria-controls={`${id}-body`} disabled={disabled || managing}
-      className="text-accent-2 underline py-2 disabled:opacity-50" onClick={() => setOpen(value => !value)}>{open ? T.hide : T.show}</button>
+    <button ref={toggle} type="button" aria-expanded={open} aria-controls={`${id}-body`} disabled={disabled || managing}
+      className="waiting-trade-action text-accent-2 underline py-2 disabled:opacity-50" onClick={() => setOpen(value => !value)}>{open ? T.hide : T.show}</button>
     <div id={`${id}-body`}>
       {open && (disabled ? <p>{T.finish}</p> :
-        <FollowedOrderPanel market={venueMarketId(props.marketId)} visible={!managing}>{onFollow =>
+        <FollowedOrderPanel market={venueMarketId(props.marketId)} visible={!managing} onForget={() => toggle.current?.focus()}>{onFollow =>
           <WaitingTradesGate {...props} onFollow={onFollow} onBusyChange={reportBusy} />}
         </FollowedOrderPanel>)}
     </div>
@@ -95,7 +96,7 @@ function WaitingTradesList({ marketId, base, quote, gate, onFollow, onBusyChange
             <div className="flex justify-between gap-2"><dt>{T.held}</dt><dd className="mono text-right">{amountText(row.held, 38)} {row.side === "buy" ? quote : base}</dd></div>
           </dl>
           {!row.progress && <p className="text-xs text-muted">{T.progressUnavailable}</p>}
-          {onFollow && <button type="button" className="mr-3 text-accent-2 underline py-2 disabled:opacity-50"
+          {onFollow && <button type="button" className="waiting-trade-action mr-3 text-accent-2 underline py-2 disabled:opacity-50"
             disabled={managing || !waitingTradeCurrent(row.id, query.data)} onClick={() => onFollow(row.id)}>{T.follow}</button>}
           <button type="button" className="text-accent-2 underline py-2 disabled:opacity-50"
             disabled={managing || query.isFetching || !!gate.unlockFor || recovery.loading || recovery.failed ||
