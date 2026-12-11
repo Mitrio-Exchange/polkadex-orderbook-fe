@@ -260,6 +260,14 @@ describe("waiting trades inside Simple", () => {
       } finally { vi.unstubAllGlobals(); }
     });
 
+    it("returns keyboard focus to waiting trades after forgetting an order", async () => {
+      mount(); await follow(14);
+      const remove = screen.getByRole("button", { name: T.forget });
+      remove.focus();
+      fireEvent.click(remove);
+      expect(screen.getByRole("button", { name: T.hide })).toHaveFocus();
+    });
+
     it("keeps an order usable when saving fails and retries a failed removal", async () => {
       mount(); await follow(14);
       const save = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
@@ -269,7 +277,10 @@ describe("waiting trades inside Simple", () => {
       save.mockRestore();
       await follow(13);
       const forget = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("blocked"); });
-      fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+      const retry = screen.getByRole("button", { name: T.forget });
+      retry.focus();
+      fireEvent.click(retry);
+      expect(retry).toHaveFocus();
       expect(screen.getByText("Could not forget this order. Try again.")).toBeVisible();
       expect(screen.getByLabelText("Order ID")).toHaveValue("13");
       forget.mockRestore();
