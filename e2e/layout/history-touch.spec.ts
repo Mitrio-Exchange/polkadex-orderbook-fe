@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator } from "@playwright/test";
+import vector from "../../src/venue/fixtures/outcomes-vectors.json" with { type: "json" };
 import health from "../../src/lib/indexer/fixtures/health.json" with { type: "json" };
 
 test.use({ hasTouch: true, viewport: { width: 320, height: 800 } });
@@ -10,7 +11,7 @@ async function expectTouchTarget(control: Locator) {
   expect(rect!.width).toBeGreaterThanOrEqual(44);
   expect(rect!.height).toBeGreaterThanOrEqual(44);
   expect(rect!.x).toBeGreaterThanOrEqual(0);
-  expect(rect!.x + rect!.width).toBeLessThanOrEqual(320);
+  expect(rect!.x + rect!.width).toBeLessThanOrEqual(await control.page().evaluate(() => document.documentElement.clientWidth));
 }
 
 test("past order lookup has reachable touch targets and submits by keyboard", async ({ page }) => {
@@ -44,4 +45,33 @@ test("transfer index report has a reachable touch target and downloads by keyboa
   const columns = header.split(",");
   expect(row.split(",")[columns.indexOf("Index matches")]).toBe("0");
   expect(row.split(",")[columns.indexOf("Matching transfers")]).toBe("");
+});
+
+test("a tablet user can find a wallet record and move between its file controls", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 900 });
+  const anchor = { snapshotId: "47", blockNumber: "300", finalizedHeight: "500", finalizedHash: "0x" + "ab".repeat(32),
+    outcomesRoot: vector.outcomes_root, status: "accepted", governance: false };
+  await page.route("**/layout-record-list", route => route.fulfill({ json: { first: "47", last: "40",
+    finalizedHeight: anchor.finalizedHeight, finalizedHash: anchor.finalizedHash, records: [anchor] } }));
+  await page.route("**/layout-network-record", route => route.fulfill({ json: { ...anchor,
+    archiveUrl: new URL("/layout-archive", route.request().url()).href } }));
+  await page.route("**/layout-archive/snapshots/47/outcomes.scale", route =>
+    route.fulfill({ body: Buffer.from(vector.outcomes_scale.slice(2), "hex"), contentType: "application/octet-stream" }));
+  await page.goto("/e2e/layout/index.html?orders&signed&date=1700000021000");
+  const find = page.getByRole("button", { name: "Find network records" });
+  await expectTouchTarget(find);
+  await find.tap();
+  const choose = page.getByRole("button", { name: "Read record 47" });
+  await expectTouchTarget(choose);
+  await choose.tap();
+  const current = page.getByLabel("Network record number");
+  await expect(current).toHaveValue("47");
+  const earlier = page.getByLabel("Earlier record number");
+  await expectTouchTarget(current);
+  await expectTouchTarget(earlier);
+  await earlier.fill("44");
+  await earlier.press("Tab");
+  const read = page.getByRole("button", { name: "Read earlier order terms" });
+  await expect(read).toBeFocused();
+  await expectTouchTarget(read);
 });
