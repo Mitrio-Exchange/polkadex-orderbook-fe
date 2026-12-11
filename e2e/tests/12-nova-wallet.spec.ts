@@ -207,3 +207,23 @@ test.describe("wallet setup touch targets", () => {
     });
   }
 });
+
+test("reduced motion keeps Simple controls and wallet setup still and usable", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/trading/UnitVQ?view=simple");
+  const main = page.getByRole("main");
+  const sell = main.getByRole("tab", { name: "Sell", exact: true });
+  const connect = main.getByRole("button", { name: TERMS.connectWallet, exact: true });
+  await sell.click();
+  await expect(sell).toHaveAttribute("aria-selected", "true");
+  for (const control of [sell, connect]) {
+    await expect.soft(control).toHaveCSS("transition-duration", "0s");
+  }
+  await connect.click();
+  const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+  await expect(dialog.getByRole("heading", { name: CONNECT_WALLET.getWallet })).toBeVisible();
+  await expect.soft(dialog).toHaveCSS("animation-name", "none");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(connect).toBeFocused();
+});
