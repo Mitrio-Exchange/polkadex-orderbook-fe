@@ -25,7 +25,7 @@ vi.mock("@/features/simpleTrade/WaitingTrades", () => ({ WaitingTrades: () => nu
 import type { SimpleDraft } from "@/lib/trade/draft";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 
-const mock = vi.hoisted(() => ({ saved: null as { hash: string; outcome: { state: "unknown" }; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
+const mock = vi.hoisted(() => ({ connected: true, saved: null as { hash: string; outcome: { state: "unknown" }; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
 const context = { mainAddress: "wallet-a", genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" };
 const assets = [ { id: "native", ticker: "PDEX", decimal: 12 }, { id: "local:7", ticker: "USDT", decimal: 6 } ];
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" } }, venueNative: { id: "native", symbol: "PDEX", decimals: 12 } }));
@@ -38,7 +38,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useTransactionFee: () => ({ fee: 0.0128, feeText: "0.0128", success: true, loading: false }),
 }));
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({ state: "open", ready: true, canSubmit: () => true, refresh: vi.fn() }) }));
-vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => true }));
+vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => mock.connected }));
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ run: (fn: () => Promise<void>) => fn(), unlockFor: null }) }));
 vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
 vi.mock("@orderbook/core/hooks/useResultBalances", () => ({ useResultBalances: vi.fn() }));
@@ -52,7 +52,7 @@ vi.mock("@/lib/wallet/depositExtrinsic", () => ({ depositExtrinsic: vi.fn(() => 
 vi.mock("@orderbook/core/hooks/useDepositProgress", () => ({ useDepositProgress: () => ({ state: mock.progress, checking: mock.progressLoading, refresh: mock.refresh }) }));
 
 beforeEach(() => {
-  mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
+  mock.connected = true; mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
   mock.funds = assets.map((asset) => ({ asset, free: 0, freeText: "0", onChainBalance: "100" }));
   mock.deposit.mockReset().mockResolvedValue(undefined); mock.withdraw.mockReset(); mock.order.mockReset();
 });
@@ -117,6 +117,16 @@ it("keeps signing progress in the funding sheet and prevents dismissal or a dupl
   expect(form.getByText(P.waiting)).toBeVisible();
   expect(form.queryByText(P.applied)).toBeNull();
   expect(mock.order).not.toHaveBeenCalled();
+});
+it("closes funding immediately on disconnect even if the wallet provider still holds its old addresses", async () => {
+  const { view } = await openFunding();
+  mock.connected = false;
+  view.redraw();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(mock.deposit).not.toHaveBeenCalled();
+  mock.connected = true;
+  view.redraw();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 it("invalidates an open funding sheet and its pending wallet callback when the account changes", async () => {
   let finish!: (receipt: unknown) => void;
