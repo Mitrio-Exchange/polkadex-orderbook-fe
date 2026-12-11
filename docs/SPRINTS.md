@@ -7,6 +7,54 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 107, following an order across reload in Simple (#92)
+
+A person using Simple can follow a waiting order, reload the tab, and check the same ID after the order leaves the open list. Follow order keeps one reference per wallet and pair in tab storage. Its key includes the network genesis, pallet and venue. The stored value is the order number. Use order restores that number in the lookup. Check past order starts a fresh index and finalized-file check. Forget order removes the reference. These actions preserve the stop journal.
+
+**Red run.**
+
+At cebb1fa the Simple flow failed to find Follow order in Trade 23. At 28f07ea ten component cases failed at the missing row action. They covered reload, scope changes, replacing the selected ID, manual input, missing device keys or index, damaged storage, write errors and failed removal. At c92101e the direct lookup case expected a prefilled 23 and got an empty string. Chrome initially had no waiting panel route. After connecting the shipping panel to read-only providers and isolating the unused signing dependency, both browser widths reached Trade 23 and failed on its missing Follow order button. At 454400e review cases failed because damaged storage had no removal action and forgetting one order erased a different manual lookup.
+
+**Green run.**
+
+Node 22 with .env.example passed 6,322 Vitest tests in 285 files, TypeScript, repository guards and the production build. Twenty local Chrome checks passed across Simple and wallet history. The two new checks exercised real tab storage, reload, removal from the open list and forgetting, at 320 px with 200% text and 1280 px. The integration test also checked an expired order against the tracked SCALE file after remount. These reads used fixture data. The build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| save to permanent storage instead of this tab | saves only the selected ID in tab storage and can use it again after an unrelated manual lookup |
+| reuse a reference on a different chain | isolates a followed order when the chain changes |
+| reuse a reference in another pallet | isolates a followed order when the pallet changes |
+| reuse a reference for another venue | isolates a followed order when the venue changes |
+| reuse another funding wallet reference | isolates a followed order when the wallet changes |
+| reuse a reference for another pair | isolates a followed order when the market changes |
+| load a noncanonical order number | rejects a damaged saved ID on reload and leaves manual checking available |
+| prevent removal of an unreadable ID | can forget damaged storage without clearing another manual order ID |
+| hide a storage write failure | keeps an order usable when saving fails and retries a failed removal |
+| claim to forget an order after removal failed | keeps an order usable when saving fails and retries a failed removal |
+| leave the forgotten ID in storage | follows a waiting order across reload and rechecks its signed outcome after the open row disappears |
+| restore a blank instead of the followed order | saves only the selected ID in tab storage and can use it again after an unrelated manual lookup |
+| follow a different order from the chosen row | follows a waiting order across reload and rechecks its signed outcome after the open row disappears |
+| clear an unrelated manual result | forgetting a followed order preserves another manual result and the separate stop journal |
+| clear the field on selection | using a followed order clears the previous proof while retaining finalized checks on retry |
+| keep another order proof after using the shortcut | using a followed order clears the previous proof while retaining finalized checks on retry |
+
+**Pre-submission review.**
+
+Reviewed the complete diff against main at 4952412, #92, the saved-stop protections and #211's signed outcome checks. Traced follow, restore, manual edit, file check and forget using the funding wallet and selected venue. Checked the normal signing and review boundaries, failed storage reads and writes, session scope, duplicate actions and the previous finalized observations. The first version could neither forget a damaged saved value nor preserve an unrelated manual result when forgetting a different ID. Added failing tests first, fixed both and reran the restored branch. The copy and browser checks include the single-order scope. The maintained external UX notes were unavailable. Review used the tracked copy.
+
+**Not done.**
+
+#92 and FC-02 remain partial. The stored reference supplies an ID to check. It does not attest to an order outcome or recover an unsigned or lost stop receipt. Orders that cross file windows can still lack proven terms. Portable recovery, live fill/cancel race qualification, deployed index evidence and independent review remain open. Dated recent-only transfer coverage in Wallet History (#64) is next.
+
+- TDD-red: cebb1fa | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+- TDD-red: cebb1fa | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+- TDD-red: 28f07ea | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/FollowedOrderPanel.tsx
+- TDD-red: c92101e | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: 454400e | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/FollowedOrderPanel.tsx
+- TDD-red: 454400e | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+
 ## 2026-12-11 - Iteration 106, saving a recent-only empty history read (#64)
 
 Wallet Order History and Trade History can save coverage for a successful recent read that returned no visible matches within the chosen dates. The action appears when the index is unset or the indexed range read failed. The file includes the funding wallet, network, UTC dates, exchange read time and available observed dates. Recent matches is zero. The full count and unread index fields are blank, with the reason in the file. A successful index retry replaces the recent-only download with the measured indexed result.

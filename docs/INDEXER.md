@@ -337,6 +337,13 @@ held funds. A signed order closure cannot identify the particular stop request
 that caused it. The deployed GraphQL filter and venue runtime still need
 qualification together.
 
+In Simple, Follow order saves a single order ID for the funding wallet and
+pair in the current tab. The key includes the genesis, pallet, venue and
+canonical funding account. Reopening the panel or reloading the tab restores
+the ID. Checking the index is an explicit action. The app stores no signature,
+balance, order terms or outcome in that reference. Forget order also clears a
+damaged reference and preserves unrelated manual checks and stop requests.
+
 **Order export for a date range.** `OrderRange` adds the same inclusive UTC
 millisecond filter as `TradeRange` to the account filter and uses the past-order
 cursor order above. The client verifies genesis and deployment before sending

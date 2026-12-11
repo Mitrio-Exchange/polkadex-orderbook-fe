@@ -13,11 +13,9 @@ import { STOP_TRADE } from "@/copy/stopTrade";
 import type { WaitingTrade } from "@/lib/trade/waitingTrades";
 import { waitingTradeCurrent } from "@/lib/trade/stopTrade";
 import { StopWaitingTrade } from "./StopWaitingTrade";
-import { useTrader } from "@orderbook/core/hooks/venueQueries";
 import { venueMarketId } from "@orderbook/core/utils/orderbookService/venue/mapping";
-import { venueConfig } from "@/config/venue";
 import { indexerSetting } from "@/config/indexer";
-import { PastOrderLookup } from "./PastOrderLookup";
+import { FollowedOrderPanel } from "./FollowedOrderPanel";
 import { CancelRecovery } from "./CancelRecovery";
 import { useCancelRecovery } from "@orderbook/core/hooks/useCancelRecovery";
 
@@ -34,25 +32,18 @@ export function WaitingTrades({ disabled = false, onBusyChange, ...props }: Prop
     <button type="button" aria-expanded={open} aria-controls={`${id}-body`} disabled={disabled || managing}
       className="text-accent-2 underline py-2 disabled:opacity-50" onClick={() => setOpen(value => !value)}>{open ? T.hide : T.show}</button>
     <div id={`${id}-body`}>
-      {open && !disabled && !managing && venueConfig.ok &&
-        <WalletPastOrder genesis={venueConfig.config.genesisHash} market={venueMarketId(props.marketId)} />}
-      {open && (disabled ? <p>{T.finish}</p> : <WaitingTradesGate key={props.marketId} {...props} onBusyChange={reportBusy} />)}
+      {open && (disabled ? <p>{T.finish}</p> :
+        <FollowedOrderPanel market={venueMarketId(props.marketId)} visible={!managing}>{onFollow =>
+          <WaitingTradesGate {...props} onFollow={onFollow} onBusyChange={reportBusy} />}
+        </FollowedOrderPanel>)}
     </div>
     <CancelRecovery disabled={disabled || managing} />
   </section>;
 }
 
-function WalletPastOrder(props: { genesis: string; market: string }) {
-  const { mainAddress } = useTrader();
-  if (!mainAddress) return null;
-  if (indexerSetting.state !== "ready") return <div className="space-y-2 py-2">
-    <p>{T.pastNoIndex}</p>
-    <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>
-  </div>;
-  return <PastOrderLookup {...props} url={indexerSetting.url} account={mainAddress} />;
-}
+type ListProps = Props & { onFollow?: (id: number) => void };
 
-function WaitingTradesGate(props: Props) {
+function WaitingTradesGate(props: ListProps) {
   const gate = useSigningGate();
   const { onToogleConnectExtension } = useSettingsProvider();
   // Do not mount the private reader before the user opens the panel, or when
@@ -65,7 +56,7 @@ function WaitingTradesGate(props: Props) {
   return <WaitingTradesList {...props} gate={gate} />;
 }
 
-function WaitingTradesList({ marketId, base, quote, gate, onBusyChange }: Props & { gate: ReturnType<typeof useSigningGate> }) {
+function WaitingTradesList({ marketId, base, quote, gate, onFollow, onBusyChange }: ListProps & { gate: ReturnType<typeof useSigningGate> }) {
   const { state: readState, query, refresh, identity } = useWaitingTrades(marketId);
   const recovery = useCancelRecovery();
   const savedFloor = recovery.attempts.reduce((seq, a) => Math.max(seq, a.reply?.seq ?? 0), 0);
@@ -104,6 +95,8 @@ function WaitingTradesList({ marketId, base, quote, gate, onBusyChange }: Props 
             <div className="flex justify-between gap-2"><dt>{T.held}</dt><dd className="mono text-right">{amountText(row.held, 38)} {row.side === "buy" ? quote : base}</dd></div>
           </dl>
           {!row.progress && <p className="text-xs text-muted">{T.progressUnavailable}</p>}
+          {onFollow && <button type="button" className="mr-3 text-accent-2 underline py-2 disabled:opacity-50"
+            disabled={managing || !waitingTradeCurrent(row.id, query.data)} onClick={() => onFollow(row.id)}>{T.follow}</button>}
           <button type="button" className="text-accent-2 underline py-2 disabled:opacity-50"
             disabled={managing || query.isFetching || !!gate.unlockFor || recovery.loading || recovery.failed ||
               recovery.attempts.some(a => a.orderId === row.id && ["pending", "stopped"].includes(a.state)) || !waitingTradeCurrent(row.id, query.data)}

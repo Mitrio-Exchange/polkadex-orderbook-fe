@@ -14,7 +14,8 @@ import { snapshotKey } from "@/lib/indexer/tradeFile";
 import type { IndexedOrder, IndexerHealth } from "@/lib/indexer/types";
 import { Button } from "@/ui";
 
-type Props = { url: string; genesis: string; account: string; market: string };
+export type PastOrderChoice = { id: string; clearIf?: string };
+type Props = { url: string; genesis: string; account: string; market: string; choice?: PastOrderChoice };
 type Found = { order: IndexedOrder | null; source: IndexerHealth };
 
 function IndexCoverage({ source }: { source: IndexerHealth }) {
@@ -50,9 +51,9 @@ function OrderResult({ order, source, scope, withdrawn }: {
   </section>;
 }
 
-function Lookup({ url, genesis, account, market }: Props) {
+function Lookup({ url, genesis, account, market, choice }: Props) {
   const field = useId();
-  const [id, setId] = useState("");
+  const [id, setId] = useState(choice?.id ?? "");
   const [result, setResult] = useState<Found | "loading" | "failed" | "changed">();
   const found = typeof result === "object" ? result : undefined;
   const { network } = useSnapshotWithdrawals(url, genesis, found?.source);
@@ -61,6 +62,13 @@ function Lookup({ url, genesis, account, market }: Props) {
   const positions = useRef(new Map<string, { height: bigint; snapshot?: bigint }>());
   const active = useRef<AbortController>();
   useLayoutEffect(() => () => active.current?.abort(), []);
+  useLayoutEffect(() => {
+    // A shortcut is a user action. Forget only clears the input it referred to.
+    if (!choice || (choice.clearIf !== undefined && choice.clearIf !== id)) return;
+    active.current?.abort(); active.current = undefined;
+    setId(choice.id);
+    setResult(undefined);
+  }, [choice]);
 
   async function lookup() {
     if (!historyHeight(id) || active.current) return;

@@ -19,7 +19,7 @@ const mock = vi.hoisted(() => ({
   issue: null as null | "connect" | "missingKey" | "chooseKey",
   pending: null as null | (() => Promise<void>), defer: false,
 }));
-const config = vi.hoisted(() => ({ gatewayUrl: "https://node-a.test", genesisHash: "0xchain", venueId: 0 }));
+const config = vi.hoisted(() => ({ gatewayUrl: "https://node-a.test", genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" }));
 const index = vi.hoisted(() => ({ state: "ready", url: "/waiting-history-index" }));
 vi.mock("@/config/indexer", () => ({ indexerSetting: index }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config } }));
@@ -118,6 +118,165 @@ describe("waiting trades inside Simple", () => {
       expect(screen.queryByRole("button", { name: "Check past order" })).toBeNull();
       expect(mock.read).not.toHaveBeenCalled();
     } finally { index.state = "ready"; }
+  });
+
+  it("follows a waiting order across reload and rechecks its signed outcome after the open row disappears", async () => {
+    const beforeGenesis = config.genesisHash;
+    const owner = "0x507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d";
+    config.genesisHash = healthFixture.data._metadata.genesisHash; mock.trader.mainAddress = owner;
+    const row = { ...sample().rows[0], id: 23 };
+    mock.read.mockResolvedValue({ ...sample(), rows: [row] });
+    const indexed = { id: "23", account: owner, market: "native_local:1", snapshotId: "47", side: "sell", type: "limit",
+      price: "300", lots: "4", filledLots: "0", tsMs: "1700000025000", outcome: "closed", reason: "Expired", revoked: false };
+    const anchor = { snapshotId: "47", blockNumber: "300", finalizedHeight: "500", finalizedHash: "0x" + "ab".repeat(32),
+      status: "accepted", governance: false, outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example" };
+    mock.readAnchor.mockReset().mockResolvedValue(anchor);
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale)));
+      const order = JSON.parse(String(init?.body)).query.includes("venueOrders");
+      return new Response(JSON.stringify({ data: { ...healthFixture.data,
+        ...(order && { venueOrders: { nodes: [indexed], pageInfo: { hasNextPage: false, endCursor: "end" } } }) } }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    sessionStorage.clear();
+    try {
+      const first = render(tree("native-local:1"));
+      fireEvent.click(screen.getByRole("button", { name: T.show }));
+      const trade = within(await screen.findByRole("group", { name: "Trade 23" }));
+      fireEvent.click(trade.getByRole("button", { name: "Follow order" }));
+      expect(screen.getByLabelText("Order ID")).toHaveValue("23");
+      expect(fetch).not.toHaveBeenCalled();
+      first.unmount(); client.clear(); client = new QueryClient();
+      mock.read.mockResolvedValue({ ...sample(), rows: [] });
+      const second = render(tree("native-local:1")); fireEvent.click(screen.getByRole("button", { name: T.show }));
+      await screen.findByText(T.empty);
+      expect(screen.getByLabelText("Order ID")).toHaveValue("23");
+      expect(screen.queryByText("Recorded outcome")).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+      expect(await screen.findByText("This order matches the file.")).toBeVisible();
+      expect(screen.getByText("Expired")).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+      second.unmount(); client.clear(); client = new QueryClient();
+      render(tree("native-local:1")); fireEvent.click(screen.getByRole("button", { name: T.show }));
+      expect(screen.getByLabelText("Order ID")).toHaveValue("");
+      expect(screen.queryByText("Recorded outcome")).toBeNull();
+      expect(mock.cancel).not.toHaveBeenCalled();
+      expect(mock.gate).not.toHaveBeenCalled();
+    } finally { sessionStorage.clear(); config.genesisHash = beforeGenesis; vi.unstubAllGlobals(); }
+  });
+
+  describe("the followed order in this tab", () => {
+    const owner = "0x" + "ab".repeat(32);
+    const genesis = healthFixture.data._metadata.genesisHash;
+    const follow = async (id: number) => fireEvent.click(within(await screen.findByRole("group", { name: "Trade " + id }))
+      .getByRole("button", { name: "Follow order" }));
+    beforeEach(() => {
+      sessionStorage.clear(); mock.trader.mainAddress = owner; config.genesisHash = genesis;
+      mock.read.mockResolvedValue(sample());
+    });
+    afterEach(() => {
+      vi.restoreAllMocks(); sessionStorage.clear(); config.genesisHash = "0xchain"; config.venueId = 0; config.pallet = "VenueSettlement";
+    });
+
+    it("saves only the selected ID in tab storage and can use it again after an unrelated manual lookup", async () => {
+      const view = mount(); await follow(14); await follow(13);
+      expect(sessionStorage.length).toBe(1);
+      expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe("13");
+      expect(screen.getByText("Follow one order per pair in this tab.")).toBeVisible();
+      fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "7" } });
+      expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe("13");
+      fireEvent.click(screen.getByRole("button", { name: "Use order 13" }));
+      expect(screen.getByLabelText("Order ID")).toHaveValue("13");
+      view.unmount();
+    });
+
+    it.each(["wallet", "market", "chain", "venue", "pallet"])("isolates a followed order when the %s changes", async scope => {
+      const view = mount(); await follow(14);
+      const swap = (away: boolean) => {
+        if (scope === "wallet") mock.trader.mainAddress = away ? "0x" + "cd".repeat(32) : owner;
+        if (scope === "chain") config.genesisHash = away ? "0x" + "12".repeat(32) : genesis;
+        if (scope === "venue") config.venueId = away ? 2 : 0;
+        if (scope === "pallet") config.pallet = away ? "OtherVenue" : "VenueSettlement";
+        view.rerender(tree(scope === "market" && away ? "native-local:9" : "native-local:7"));
+      };
+      swap(true); expect(screen.getByLabelText("Order ID")).toHaveValue("");
+      expect(screen.queryByRole("button", { name: "Forget order" })).toBeNull();
+      swap(false); expect(screen.getByLabelText("Order ID")).toHaveValue("14");
+    });
+
+    it("preserves the followed ID and public file route when no index or device key is available", async () => {
+      const view = mount(); await follow(14);
+      index.state = "none"; mock.issue = "missingKey";
+      try {
+        view.rerender(tree());
+        expect(screen.getByText("Followed order 14")).toBeVisible();
+        expect(screen.getByRole("link", { name: T.history })).toHaveAttribute("href", "/wallet/activity?tab=orders");
+        fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+        expect(screen.queryByText("Followed order 14")).toBeNull();
+        expect(sessionStorage.length).toBe(0);
+      } finally { index.state = "ready"; }
+    });
+
+    it("rejects a damaged saved ID on reload and leaves manual checking available", async () => {
+      const view = mount(); await follow(14); view.unmount();
+      sessionStorage.setItem(sessionStorage.key(0)!, "014");
+      mount();
+      expect(screen.getByLabelText("Order ID")).toHaveValue("");
+      expect(screen.getByText("Could not read the saved order ID.")).toBeVisible();
+      fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "14" } });
+      expect(screen.getByRole("button", { name: "Check past order" })).toBeEnabled();
+    });
+
+    it("can forget damaged storage without clearing another manual order ID", async () => {
+      const view = mount(); await follow(14); view.unmount();
+      sessionStorage.setItem(sessionStorage.key(0)!, "bad");
+      mount(); fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "13" } });
+      fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+      expect(sessionStorage.length).toBe(0);
+      expect(screen.getByLabelText("Order ID")).toHaveValue("13");
+      expect(screen.queryByText("Could not read the saved order ID.")).toBeNull();
+    });
+
+    it("forgetting a followed order preserves another manual result and the separate stop journal", async () => {
+      mock.attempts.mockReturnValue([{ id: "lost", orderId: 77, createdAt: 1000, state: "pending", reply: null, acknowledged: false }]);
+      const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+        const order = JSON.parse(String(init?.body)).query.includes("venueOrders");
+        return new Response(JSON.stringify({ data: { ...healthFixture.data,
+          ...(order && { venueOrders: { nodes: [], pageInfo: { endCursor: null, hasNextPage: false } } }) } }));
+      });
+      vi.stubGlobal("fetch", fetch);
+      try {
+        mount(); await follow(14);
+        fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "13" } });
+        fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+        await screen.findByText(T.pastMissing);
+        fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+        expect(screen.getByLabelText("Order ID")).toHaveValue("13");
+        expect(screen.getByText(T.pastMissing)).toBeVisible();
+        expect(screen.getByText(R.pending)).toBeVisible();
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(mock.cancel).not.toHaveBeenCalled();
+      } finally { vi.unstubAllGlobals(); }
+    });
+
+    it("keeps an order usable when saving fails and retries a failed removal", async () => {
+      mount(); await follow(14);
+      const save = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+      await follow(13);
+      expect(screen.getByLabelText("Order ID")).toHaveValue("13");
+      expect(screen.getByText("This ID could not be saved. Keep a copy before you reload.")).toBeVisible();
+      save.mockRestore();
+      await follow(13);
+      const forget = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("blocked"); });
+      fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+      expect(screen.getByText("Could not forget this order. Try again.")).toBeVisible();
+      expect(screen.getByLabelText("Order ID")).toHaveValue("13");
+      forget.mockRestore();
+      fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+      expect(screen.getByLabelText("Order ID")).toHaveValue("");
+      expect(sessionStorage.length).toBe(0);
+    });
   });
 
   it("shows saved requests before opening the list and blocks repeating an unknown stop", async () => {
