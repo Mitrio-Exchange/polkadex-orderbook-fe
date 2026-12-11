@@ -734,6 +734,28 @@ describe("getting a wallet", () => {
     }
   });
 
+  it("keeps the phone market link usable when copying is denied and lets the reader retry", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("clipboard refused"));
+    render(<MemoryRouter initialEntries={["/trading/DOTUSDT"]}><ConnectWallet /></MemoryRouter>);
+    const button = screen.getByRole("button", { name: "Copy the market link" });
+    await user.click(button);
+    expect(await screen.findByText("Press and hold the market link to copy it.")).toBeVisible();
+    const link = screen.getByRole("link", { name: "Market link for your wallet" }) as HTMLAnchorElement;
+    expect(link).toHaveAttribute("href", "/trading/DOTUSDT?view=simple");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.relList.contains("noreferrer")).toBe(true);
+    expect(screen.queryByText("You can paste the market link now.")).toBeNull();
+    await user.click(button);
+    expect(await screen.findByText("You can paste the market link now.")).toBeVisible();
+    expect(screen.queryByText("Press and hold the market link to copy it.")).toBeNull();
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(wallet.connect).not.toHaveBeenCalled();
+  });
+
   it("offers mobile wallets with honest browser instructions", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
     wallet.status = {};
@@ -744,6 +766,7 @@ describe("getting a wallet", () => {
     expect(screen.getByText(C.mobileNote)).toHaveTextContent(/save your draft before you switch browsers/i);
     expect(screen.getByRole("link", { name: "SubWallet" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Talisman" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Market link for your wallet" })).toBeNull();
   });
 });
 

@@ -54,3 +54,41 @@ test("a late Nova bridge can refuse and then share an account on the same market
   expect(requests).toBe(2);
   expect(page.url()).toBe(route);
 });
+
+test("a phone can copy its market without sending a draft to the wallet browser", async ({ page, context, browser }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/trading/UnitVQ?view=simple&source=private#draft");
+  const amount = page.getByRole("textbox").first();
+  await amount.fill("123.456");
+  await page.getByRole("button", { name: TERMS.connectWallet, exact: true }).first().click();
+  const link = page.getByRole("link", { name: "Market link for your wallet" });
+  const copy = page.getByRole("button", { name: "Copy the market link" });
+  await expect(link).toBeVisible();
+  const expected = new URL("/trading/UnitVQ?view=simple", page.url()).href;
+  expect(await link.evaluate(el => (el as HTMLAnchorElement).href)).toBe(expected);
+  for (const target of [link, copy]) {
+    const box = (await target.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await link.focus();
+  await page.keyboard.press("Tab");
+  await expect(copy).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "You can paste the market link now." })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe(expected);
+  const fresh = await browser.newContext();
+  try {
+    const destination = await fresh.newPage();
+    await destination.goto(copied);
+    await expect(destination.getByRole("tab", { name: "Buy", exact: true })).toBeVisible();
+    await expect(destination.getByRole("textbox").first()).toHaveValue("");
+  } finally {
+    await fresh.close();
+  }
+  await page.keyboard.press("Escape");
+  await expect(amount).toHaveValue("123.456");
+});
