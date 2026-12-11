@@ -2131,17 +2131,26 @@ describe("indexed trade range export", () => {
     }
   });
 
-  it("keeps an indexed fill unverified when its price differs from the signed file", async () => {
-    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
-    serveTradeFile({ ...signedFill, price: "251" });
+  it.each(["mismatch", "disputed"])("labels a checked %s consistently in the receipt and both trade downloads", async problem => {
+    const mismatch = problem === "mismatch";
+    const message = mismatch ? "This trade does not match the network file." : "This network record is in dispute.";
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [] };
+    readTradeAnchor.mockReset().mockResolvedValue({ ...finalRecord, status: mismatch ? "accepted" : "disputed" });
+    serveTradeFile({ ...signedFill, price: mismatch ? "251" : signedFill.price });
     await userEvent.click(screen.getByRole("button", { name: read }));
-    const item = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    const evidence = () => within(item).getByText("Network record").nextElementSibling;
+    expect(evidence()).toHaveTextContent("Network record not checked");
     await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
-    await within(item).findByText(finalRecord.outcomesRoot);
-    await userEvent.click(within(item).getByRole("button", { name: "Check trade file" }));
-    expect(await within(item).findByText("This trade does not match the network file.")).toBeVisible();
-    expect(within(item).getByText(signedFill.id)).toBeVisible();
-    expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe("Network record not checked");
+    if (mismatch) await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await within(item).findByText(message);
+    for (const label of [download, "Export trades for these dates"]) {
+      const [row] = csvRecords(await downloadHistoryCsv(label));
+      expect(row).toMatchObject({ "Network record": message, "Final network height": finalRecord.finalizedHeight,
+        "Final network record ID": finalRecord.finalizedHash, "Gross in the coin's smallest units": "", "Net in the coin's smallest units": "" });
+    }
+    expect(evidence()).toHaveTextContent(message);
   });
 
   it.each(["revoked", "disputed", "changed root", "older head", "fork at same height", "stale withdrawal", "forked dispute", "same block withdrawal", "same hash at another height", "offline"])(
