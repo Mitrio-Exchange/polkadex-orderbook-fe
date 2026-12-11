@@ -7,6 +7,53 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 113, mobile wallet market handoff (#57)
+
+On a phone, the Get a wallet sheet offers a link to the current market in Simple when no usable wallet is available. Copy the link and paste it into the wallet browser. If clipboard permission is denied, the link supports manual copying and opens in a separate tab. The connection sheet and the existing draft-file flow share the same market URL. On hash-routed releases that URL retains the release directory and drops the outer query. The spending amount and side remain in the optional draft file.
+
+**Red run.**
+
+At 22c2c68 two connection-sheet tests failed to find the market link. At f0326cd local Chrome reproduced the missing link and the denied-clipboard test failed to find the copy action. At 5d27059 the destination checks still failed. Review found that the existing draft-file link copied an outer amount query on a hash-routed host, and a keyboard user lost focus during a clipboard request. At 8a53796 both tests failed and Chrome confirmed the lost focus. At 96e2287 the mixed-case trade path returned an empty market and the standalone release rendered no link on that path.
+
+**Green run.**
+
+6,369 Vitest tests across 285 files passed. TypeScript, repository guards, the production build, 12 hosted-app Chrome checks and 17 standalone IPFS Chrome checks passed. A fresh browser opened the copied market with an empty amount and the original browser kept its draft. The IPFS check copied from a nested release directory with external HTTP and WebSocket services blocked. All 12 deliberate mutations were detected and restored. The production build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| Omit the current market from mobile setup | gives a phone user a clean market link to copy into a wallet browser |
+| Link to a different market | gives a phone user a clean market link to copy into a wallet browser |
+| Retain an outer draft query in the shared hash link | opens only the release path and market from a draft on a hash-routed host |
+| Drop the nested hosted file path | keeps the hosted path and only the market when a wallet opens a hash-routed link |
+| Copy the current address in place of the public market URL | gives a phone user a clean market link to copy into a wallet browser |
+| Announce success after the clipboard refuses | keeps the phone market link usable when copying is denied and lets the reader retry |
+| Request a second write while the first is pending | keeps the keyboard on the copy button and sends one write while permission is pending |
+| Disable the focused control during clipboard approval | keeps the keyboard on the copy button and sends one write while permission is pending |
+| Open the fallback link over the original draft | keeps the phone market link usable when copying is denied and lets the reader retry |
+| Remove referrer protection from the fallback link | keeps the phone market link usable when copying is denied and lets the reader retry |
+| Use the spending asset in place of the selected market | opens only the release path and market from a draft on a hash-routed host |
+| Drop market identity for a mixed-case trade route | uses the market when the trade path has mixed case or a trailing slash |
+
+**Pre-submission review.**
+
+Compared the full diff with main at a1d2512, the A4 market and draft requirements, W1 wallet choices and earlier wallet discovery and draft-file changes. Traced URL construction for ordinary and hash routes, encoded market IDs, caller-supplied query and fragment, nested hosting, target-tab behavior, rejected and pending clipboard writes, keyboard focus and recovery of the original draft. Fixed the three review findings test-first. The final review covered both handoff links, copy feedback and route matching after restoration of the mutation probes. Used the tracked UX notes because the external copy was unavailable.
+
+**Remaining work.**
+
+A4 and FC-04 stay partial. This is a manual handoff using a market link. Opening the published app directly in each wallet, and qualification on real Nova and SubWallet devices, remain open. The next iteration covers touch and keyboard use of waiting-order controls (#89).
+
+- TDD-red: 22c2c68 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 22c2c68 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/WalletMarketLink.tsx
+- TDD-red: 22c2c68 | src/features/connect/ConnectWallet.test.tsx | src/copy/connectWallet.ts
+- TDD-red: f0326cd | src/features/connect/ConnectWallet.test.tsx | src/features/connect/WalletMarketLink.tsx
+- TDD-red: 5d27059 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/WalletMarketLink.tsx
+- TDD-red: 8a53796 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/WalletMarketLink.tsx
+- TDD-red: 8a53796 | src/features/simpleTrade/WalletDraftFile.test.tsx | src/features/simpleTrade/WalletDraftFile.tsx
+- TDD-red: 8a53796 | src/features/simpleTrade/WalletDraftFile.test.tsx | src/lib/routes/useWalletMarketHref.ts
+- TDD-red: 96e2287 | src/lib/connect/afterConnect.test.ts | src/lib/connect/afterConnect.ts
+
 ## 2026-12-11 - Iteration 112, touch and keyboard access to order history (#89)
 
 Simple order lookup, Wallet History order-file controls and shared CSV downloads have touch targets at least 44 CSS px wide and high when the browser reports a coarse pointing device. This includes touch tablets. Their action labels follow the reader’s text size.
