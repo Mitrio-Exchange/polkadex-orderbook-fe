@@ -392,21 +392,23 @@ function MarketBar({
         </div>
         {switcher.note && <span role="status" className="text-[11px] text-muted">{switcher.note}</span>}
       </div>
-      <Stat label="Last" value={tickerNumber(market?.last)} />
-      {day === "shown" && <>
-        <Stat
-          label="24h"
-          value={change.text}
-          // "unknown" and "flat" both fall through to the neutral tone. The old
-          // expression was `>= 0 ? "up" : "down"`, and `undefined >= 0` is false,
-          // so a market with no ticker data was painted as a loss.
-          tone={change.tone === "up" ? "up" : change.tone === "down" ? "down" : undefined}
-        />
-        <Stat label="24h Volume" value={tickerNumber(market?.volume, 0)} />
-      </>}
-      {day === "none" && (
-        <span className="flex-[1_1_12ch] max-w-48 text-[11px] text-muted">{DAY_FIGURES.notYet}</span>
-      )}
+      <div className={day === "none" ? "flex min-w-0 items-center gap-x-3 sm:gap-x-6" : "contents"}>
+        <Stat label="Last" value={tickerNumber(market?.last)} />
+        {day === "shown" && <>
+          <Stat
+            label="24h"
+            value={change.text}
+            // "unknown" and "flat" both fall through to the neutral tone. The old
+            // expression was `>= 0 ? "up" : "down"`, and `undefined >= 0` is false,
+            // so a market with no ticker data was painted as a loss.
+            tone={change.tone === "up" ? "up" : change.tone === "down" ? "down" : undefined}
+          />
+          <Stat label="24h Volume" value={tickerNumber(market?.volume, 0)} />
+        </>}
+        {day === "none" && (
+          <span className="flex-[1_1_12ch] max-w-48 text-[11px] text-muted">{DAY_FIGURES.notYet}</span>
+        )}
+      </div>
       <fieldset disabled={busy} aria-label={TRADE_VIEW.title} className="ml-auto min-w-0 max-w-full disabled:opacity-50">
         <Segmented
           className="flex-wrap [&>button]:basis-auto [&>button]:px-[12px] [&>button]:text-[0.8125rem]"
