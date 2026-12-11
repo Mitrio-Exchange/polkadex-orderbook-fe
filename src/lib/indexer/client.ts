@@ -333,8 +333,8 @@ export const createIndexerClient = (options: ClientOptions) => {
     return { rows, endCursor: cursor, hasMore: true, pages: count, error: null };
   };
 
-  const collectionPages = async (account: string, genesis: string, after: string | null, since: Position | null,
-    signal?: AbortSignal, previousDeployment?: string | null): Promise<Collected<RowOf["withdrawals"]> & { deployment: string | null }> => {
+  const transferPages = async <K extends "withdrawals" | "deposits">(kind: K, account: string, genesis: string, after: string | null, since: Position | null,
+    signal?: AbortSignal, previousDeployment?: string | null): Promise<Collected<RowOf[K]> & { deployment: string | null }> => {
     const expected = genesis.toLowerCase();
     const source = await health(signal);
     const unread = { rows: [], endCursor: after, hasMore: true, pages: 0, deployment: null };
@@ -346,8 +346,12 @@ export const createIndexerClient = (options: ClientOptions) => {
     if (previousDeployment !== undefined && previousDeployment !== deployment) {
       return { ...unread, error: fail("deploymentChanged", "the collection source changed since the previous page").error };
     }
-    return { ...await pages("withdrawals", account, after, since, signal, expected, deployment), deployment };
+    return { ...await pages(kind, account, after, since, signal, expected, deployment), deployment };
   };
+
+  const collectionPages = (account: string, genesis: string, after: string | null, since: Position | null,
+    signal?: AbortSignal, previousDeployment?: string | null) =>
+    transferPages("withdrawals", account, genesis, after, since, signal, previousDeployment);
 
   // Every revoked snapshot's id, read in full on each refresh (revokes are rare and permanent). A
   // failure is returned as such: the caller then shows nothing as proven, never as unrevoked.
@@ -385,7 +389,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     }, signal);
   };
 
-  return { health, collectionRecord, collectionPages, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
+  return { health, collectionRecord, collectionPages, transferPages, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
 };
 
 export type IndexerClient = ReturnType<typeof createIndexerClient>;

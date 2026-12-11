@@ -227,6 +227,21 @@ never taken back. When this read fails, the app shows nothing as proven.
 **My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
 ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.
 
+In Funds added, the funding wallet can read deposit pages even if the recent
+log is empty or unavailable. Each page checks genesis and deployment before
+and after the account query. Dates, event IDs, optional transaction IDs and
+smallest-unit amounts are available for the loaded rows. A deposit event
+establishes network receipt. The recent log supplies the trading-credit status.
+
+The indexer gives a deposit's block and event index. To reconcile a possible
+overlap with the recent log, the user can ask the venue RPC for that finalized
+event. The client checks the historical pallet, venue, timestamp, event,
+account, asset, amount and any transaction hash, then reads the event's u64
+ingress nonce. Equal amounts alone cannot identify an overlap. Until a match
+can be resolved, the recent row stays visible and the possible duplicate is
+withheld from the list and CSV. An RPC failure can be retried. These checks
+have been exercised with contract fixtures.
+
 In Sends to wallet, a funding wallet can load collection records one page at a
 time. Each page checks the source genesis before sending the account and again
 in the page response. The client validates ownership, row order and cursor

@@ -10,9 +10,11 @@ import { hasSendReference, transferDate, type CheckedSend } from "./CollectionRe
 
 type Resume = { after: string | null; since: Position | null; previous: string[]; deployment?: string | null };
 
-export function useCollectedSends(url: string, genesis: string, account: string, from?: number, through?: number) {
+export function useIndexedTransferPages<K extends "deposits" | "withdrawals">(
+  kind: K, url: string, genesis: string, account: string, from?: number, through?: number,
+) {
   const queryClient = useQueryClient();
-  const queryKey = useMemo(() => ["account-collection-pages", url, genesis, account], [url, genesis, account]);
+  const queryKey = useMemo(() => [kind === "withdrawals" ? "account-collection-pages" : "account-deposit-pages", url, genesis, account], [kind, url, genesis, account]);
   const list = useInfiniteQuery({
     queryKey,
     enabled: false,
@@ -20,7 +22,7 @@ export function useCollectedSends(url: string, genesis: string, account: string,
     initialPageParam: { after: null, since: null, previous: [] } as Resume,
     queryFn: async ({ pageParam, signal }) => {
       const client = createIndexerClient({ url, maxPages: 1 });
-      const page = await client.collectionPages(account, genesis, pageParam.after, pageParam.since, signal, pageParam.deployment);
+      const page = await client.transferPages(kind, account, genesis, pageParam.after, pageParam.since, signal, pageParam.deployment);
       if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);
       if (page.error) throw new Error(page.error.detail);
       if (page.rows.length && page.endCursor && pageParam.previous.includes(page.endCursor)) throw new Error("Repeated collection cursor");
@@ -28,7 +30,7 @@ export function useCollectedSends(url: string, genesis: string, account: string,
     },
     getNextPageParam: (last, _pages, resume): Resume | undefined => {
       if (!last.hasMore || !last.endCursor || !last.rows.length) return undefined;
-      return { after: last.endCursor, since: positionOf("withdrawals", last.rows[last.rows.length - 1]),
+      return { after: last.endCursor, since: positionOf(kind, last.rows[last.rows.length - 1]),
         deployment: last.deployment, previous: [...resume.previous, last.endCursor] };
     },
   });
@@ -84,6 +86,16 @@ export function useCollectedSends(url: string, genesis: string, account: string,
   return { list, readPage, readRange, sourceChanged, stopRange: () => active.current?.abort(), reading, paused };
 }
 
+export function transferAssetMetadata(assets: Asset[]) {
+  const metadata = new Map<string, Asset | null>();
+  for (const asset of assets) {
+    if (!asset || !Number.isInteger(asset.decimal) || asset.decimal < 0 || asset.decimal > 255) continue;
+    const previous = metadata.get(asset.id);
+    metadata.set(asset.id, previous === undefined || previous?.decimal === asset.decimal ? asset : null);
+  }
+  return metadata;
+}
+
 export function mergeCollectedSends(recent: CheckedSend[], events: IndexedWithdrawal[], assets: Asset[]) {
   const records = new Map<string, IndexedWithdrawal>();
   const conflicts = new Set<string>();
@@ -93,12 +105,7 @@ export function mergeCollectedSends(recent: CheckedSend[], events: IndexedWithdr
     if (records.has(event.id)) conflicts.add(event.id);
     records.set(event.id, event);
   }
-  const metadata = new Map<string, Asset | null>();
-  for (const asset of assets) {
-    if (!asset || !Number.isInteger(asset.decimal) || asset.decimal < 0 || asset.decimal > 255) continue;
-    const previous = metadata.get(asset.id);
-    metadata.set(asset.id, previous === undefined || previous?.decimal === asset.decimal ? asset : null);
-  }
+  const metadata = transferAssetMetadata(assets);
   const seen = new Set<string>();
   for (const row of recent) {
     if (!hasSendReference(row)) continue;

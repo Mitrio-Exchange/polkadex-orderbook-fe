@@ -40,6 +40,7 @@ export const MY_ORDERS = `query MyOrders($account: String!, $after: Cursor, $fir
 }`;
 
 export const MY_DEPOSITS = `query MyDeposits($account: String!, $after: Cursor, $first: Int!) {
+  _metadata { genesisHash lastProcessedHeight targetHeight deployments }
   venueDeposits(
     first: $first
     after: $after

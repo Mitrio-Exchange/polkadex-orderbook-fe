@@ -14,6 +14,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import type { IndexerSetting } from "@/config/indexer";
 import healthFixture from "@/lib/indexer/fixtures/health.json";
+import depositFixture from "@/lib/indexer/fixtures/myDeposits.json";
 import withdrawalFixture from "@/lib/indexer/fixtures/myWithdrawals.json";
 import { History, OrderHistory, TradeHistory } from "./History";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
@@ -1549,5 +1550,127 @@ describe("collection evidence in Sends to wallet", () => {
     start();
     expect(screen.queryByRole("button", { name: "Check collection record" })).toBeNull();
     expect(screen.getByText("Send reference 12-0")).toBeVisible();
+  });
+});
+
+const depositNonceRead = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/indexer/depositEvent", () => ({ readIndexedDepositNonce: depositNonceRead }));
+
+describe("indexed deposits in Funds added", () => {
+  const verified = depositFixture.data.venueDeposits.nodes[0];
+  const log = { ...ROWS.deposits[0], asset: { id: verified.asset, decimal: 6, ticker: "Coin" },
+    amountText: "500", amount: 500, status: "PENDING", ingressNonce: "9007199254740993" };
+  const database = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const loadOlder = () => screen.getByRole("button", { name: "Read older records" });
+  function mount(pages: unknown[]) {
+    wallet.main = verified.account;
+    historySource = { state: "ready", url: "/history-index" };
+    const reads = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (!query.includes("venueDeposits")) return new Response(JSON.stringify(healthFixture));
+      reads(variables);
+      return new Response(JSON.stringify(pages.shift()));
+    }));
+    render(<QueryClientProvider client={database}><MemoryRouter initialEntries={["/wallet/activity?tab=deposits"]}><History /></MemoryRouter></QueryClientProvider>);
+    return reads;
+  }
+  const answer = (nodes: unknown[], endCursor = "last", hasNextPage = false) => ({ data: { ...healthFixture.data,
+    venueDeposits: { nodes, pageInfo: { endCursor, hasNextPage } } } });
+  afterEach(() => {
+    database.clear(); depositNonceRead.mockReset(); wallet.main = "5Main"; wallet.trade = "5Trade";
+    historySource = { state: "none" }; vi.unstubAllGlobals();
+  });
+  it.each([["9007199254740993", 1], ["9007199254740992", 2]] as const)("uses the network sequence %s to resolve equal amounts", async (nonce, expectedRows) => {
+    lists = { ...ROWS, deposits: [log] };
+    depositNonceRead.mockResolvedValue(nonce);
+    mount([answer([verified])]);
+    await userEvent.click(loadOlder());
+    const check = await screen.findByRole("button", { name: "Check network record" });
+    expect(depositNonceRead).not.toHaveBeenCalled();
+    expect((await downloadHistoryCsv()).length).toBe(2);
+    await userEvent.click(check);
+    expect(await screen.findByText(verified.extrinsicHash!)).toBeVisible();
+    const [head, ...rows] = await downloadHistoryCsv();
+    const cols = head.split(",");
+    expect(rows.length).toBe(expectedRows);
+    expect(rows[0].split(",")[cols.indexOf("Funds added reference")]).toBe(nonce);
+    expect(rows[0].split(",")[cols.indexOf("Date (UTC)")]).toBe("2026-11-18T09:54:00.000Z");
+    expect(rows[0].split(",")[cols.indexOf("Status")]).toBe(expectedRows === 1 ? TRANSFER_STATUS.adding : "The network has it. Check your trading balance.");
+    expect(rows[0].split(",")[cols.indexOf("Event ID")]).toBe(verified.id);
+    expect(rows[0].split(",")[cols.indexOf("Transaction ID")]).toBe(verified.extrinsicHash);
+  });
+  it("preserves recent rows and discloses unresolved overlaps when the network record cannot be checked", async () => {
+    lists = { ...ROWS, deposits: [log] };
+    depositNonceRead.mockRejectedValue(new Error("pruned"));
+    mount([answer([verified])]);
+    await userEvent.click(loadOlder());
+    await userEvent.click(await screen.findByRole("button", { name: "Check network record" }));
+    await screen.findByText("Could not check this record. Try again.");
+    const [head, row] = await downloadHistoryCsv();
+    expect(row.split(",")[head.split(",").indexOf("Rows shown")]).toContain("Some older records still need a match.");
+    expect(screen.queryByText(verified.extrinsicHash!)).toBeNull();
+  });
+  it("keeps raw units for unknown coins and leaves gateway read time and credit status unclaimed", async () => {
+    lists = { ...ROWS, deposits: [] };
+    transferReads.depositCheckedAt = Date.now();
+    mount([answer([{ ...verified, amount: "900719925474099300001" }])]);
+    await userEvent.click(loadOlder());
+    await screen.findByText("900719925474099300001 smallest units");
+    const [head,row] = await downloadHistoryCsv();
+    const cols = head.replace(/^\uFEFF/, "").split(",");
+    expect(["Asset","Amount","Amount in the coin's smallest units","Status","Last read (UTC)","Event ID"].map(k => row.split(",")[cols.indexOf(k)]))
+      .toEqual([verified.asset, "", "900719925474099300001", "The network has it. Check your trading balance.", "", verified.id]);
+  });
+  it("keeps an independent indexer read accessible on log failure and retries the failed next page", async () => {
+    lists = { ...ROWS, deposits: [] }; transferReads.isDepositError = true;
+    const calls = mount([answer([verified], "p1", true), { errors: [{ message: "offline" }] },
+      answer([depositFixture.data.venueDeposits.nodes[1]])]);
+    await userEvent.click(loadOlder());
+    const more = () => screen.getByRole("button", { name: "Read more records" });
+    await screen.findByText(verified.extrinsicHash!);
+    await userEvent.click(more());
+    await screen.findByText("Could not read these records. Try again.");
+    expect(screen.getByText(verified.extrinsicHash!)).toBeVisible();
+    await userEvent.click(more());
+    await screen.findByText("2026-11-18 09:56:12 UTC");
+    expect(calls.mock.calls.map(([v]) => v.after)).toEqual([null, "p1", "p1"]);
+    const [head,row] = await downloadHistoryCsv();
+    expect(row.split(",")[head.split(",").indexOf("Rows shown")]).toContain("Could not read the recent log.");
+  });
+  it("reads older deposits for the funding wallet after the recent log is empty", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const row = depositFixture.data.venueDeposits.nodes[0];
+    const reads = vi.fn();
+    lists = { ...ROWS, deposits: [] };
+    wallet.main = row.account;
+    wallet.trade = "";
+    historySource = { state: "ready", url: "/history-index" };
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (!query.includes("venueDeposits")) return new Response(JSON.stringify(healthFixture));
+      reads(variables.account);
+      return new Response(JSON.stringify({ data: { ...healthFixture.data, ...depositFixture.data } }));
+    }));
+    try {
+      render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/wallet/activity?tab=deposits"]}>
+        <History />
+      </MemoryRouter></QueryClientProvider>);
+      expect(reads).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Read older records" }));
+      expect(await screen.findByText("2026-11-18 09:54:00 UTC")).toBeVisible();
+      expect(screen.getByText("2026-11-18 09:56:12 UTC")).toBeVisible();
+      expect(screen.getByText(row.extrinsicHash!)).toBeVisible();
+      expect(reads.mock.calls).toEqual([[row.account]]);
+      const [head, ...lines] = await downloadHistoryCsv();
+      const column = head.split(",").indexOf("Date (UTC)");
+      expect(lines.map(line => line.split(",")[column])).toEqual(["2026-11-18T09:56:12.000Z", "2026-11-18T09:54:00.000Z"]);
+    } finally {
+      wallet.main = "5Main";
+      wallet.trade = "5Trade";
+      historySource = { state: "none" };
+      client.clear();
+      vi.unstubAllGlobals();
+    }
   });
 });

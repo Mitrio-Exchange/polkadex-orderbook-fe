@@ -1,7 +1,7 @@
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import type { Transaction } from "@orderbook/core/utils/orderbookService/types";
 import { textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
-import type { IndexedWithdrawal, Result } from "@/lib/indexer/types";
+import type { IndexedDeposit, IndexedWithdrawal, Result } from "@/lib/indexer/types";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { transferStatusKind } from "@/lib/wallet/transferStatus";
 import { HISTORY } from "@/copy/history";
@@ -9,7 +9,9 @@ import { createIndexerClient, type CollectionTarget } from "@/lib/indexer/client
 import { Button } from "@/ui";
 
 type CollectionQuery = UseQueryResult<Result<IndexedWithdrawal | null>>;
-export type CheckedSend = Pick<Transaction, "status" | "snapshot_id" | "index" | "amountText"> & {
+export type CheckedSend = Pick<Transaction, "snapshot_id" | "index" | "amountText" | "ingressNonce" | "logReadBlock"> & {
+  status?: Transaction["status"];
+  depositRecord?: IndexedDeposit;
   asset: { id: string; ticker: string };
   timestamp?: Date;
   amount?: number;
