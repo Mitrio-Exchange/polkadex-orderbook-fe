@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 87. PR #192 merged at ba6b18a. Trade History shows dated indexed fills, separate wallet receipts and exact sell proceeds (#64). Historical buy receipts and live indexer qualification remain open. Reconciling recent and indexed trades (#65) is next.
+
 2026-12-11, Iteration 86. PR #191 merged at c2bf858. Funds distinguishes total native wallet holdings from unlocked funds (#60). Home shows the wallet total and Add keeps its own sizing rules. Live reconciliation and independent review remain open. Indexed trades on the History screen (#64) are next.
 
 2026-12-11, Iteration 85. PR #190 merged at f8c307c. Wallet History shows dated indexed orders, their recorded outcomes and the age of the range read (#64). Live qualification and historical buy receipts remain open. Distinguishing locked native wallet holdings from spendable funds (#60) is next.
@@ -35,5 +37,3 @@
 2026-12-11, Iteration 70. PR #175 merged. Funds added reads older deposits and reconciles possible recent matches by finalized event sequence (#63). Deposit date-range export (#64) is next. Live venue-handler qualification remains open.
 
 2026-12-11, Iteration 69. PR #174 merged. History can finish a collection date-range read for export and restart after an indexer rebuild (#64). Indexed deposits (#63) are next. Live venue-handler qualification remains open.
-
-2026-12-10, Iteration 68. PR #173 merged. History reads older collected sends by funding wallet and merges exact recent overlaps (#63). Full range export (#64) is next. Indexed deposits and live venue-handler qualification remain open.
