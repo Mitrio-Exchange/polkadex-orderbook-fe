@@ -7,6 +7,39 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 125, market finder and stacked tabs (#89)
+
+The Favourites only label in the market finder now has a minimum height of 44 CSS px. On narrow screens the bottom tabs can scroll inside 40% of the current viewport height when enlarged labels stack. All four destinations remain available.
+
+**Red run.**
+
+With local Chrome and .env.ipfs.example, ran `playwright test --config=e2e/wallet-draft.config.ts -g "Market finder touch and reflow"`. All three cases failed at e9bcd85. At 320 CSS px the filter was 20 px high at normal text and 40 px at double text. At 400% text the bottom tabs intercepted the filter tap. At 67328ce all three failed again. The stacked tabs occupied 91.1% of the viewport.
+
+**Green run.**
+
+All three cases passed at 320 by 844 with 100%, 200% and 400% text. They check tab focus, finder bounds, touch sizes, search, a filter tap and Escape returning focus. The full suite passed 6,495 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 29 hosted, 17 static-site and one maintenance test. Both layout-only modules use the browser-test exception to the import check.
+
+**Mutation probes.**
+
+Each change failed the market finder case in 13-wallet-draft.spec.ts and was restored before the full run.
+
+| Removed | Failing measurement |
+| --- | --- |
+| Minimum label height | Favourites only at 100% text |
+| Tab height limit | At 400% text the tabs cover most of the screen and intercept the tap |
+| Vertical scrolling | At 400% text the focused Trade tab is outside the viewport, ratio 0 |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main b390ec0 and #89, the earlier #227 reflow work and #229 touch sizing. Traced the finder shared by Simple and Advanced, the label, search results and keyboard dismissal. The first failure at 400% came from shared mobile navigation. Added a failing check of the space it occupies and verified focus on all four links before changing the layout. Rechecked the final diff and the static site navigation tests. No changes to routes, filtering or trade logic.
+
+**Remaining work.**
+
+Keep #89 open. These Chrome tests simulate touch and change root text size. Actual browser zoom, mobile keyboards, physical devices, screen readers, app switching and performance need separate evidence. Next is guidance on direct exit payment refusal (#56). Used the repository UX learnings because the maintained Mitrio file was absent. Obtain the current file before release.
+
+- TDD-red: e9bcd85 | e2e/tests/13-wallet-draft.spec.ts | src/components/trading/MarketFinder.tsx
+- TDD-red: 67328ce | e2e/tests/13-wallet-draft.spec.ts | src/components/layout/AppShell.tsx
+
 ## 2026-12-11 - Iteration 124, refused device removal (#56)
 
 A refused device removal now directs the user to check which linked keys still have access. The existing note about keeping the key and backups appears once. Pending requests keep their own status check.

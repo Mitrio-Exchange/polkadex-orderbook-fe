@@ -200,3 +200,55 @@ test.describe("Simple trade touch targets", () => {
     });
   }
 });
+
+test.describe("Market finder touch and reflow", () => {
+  test.use({ viewport: { width: 320, height: 844 }, hasTouch: true, isMobile: true });
+
+  for (const scale of [100, 200, 400]) {
+    test(`search and filter at 320px with ${scale}% text`, async ({ page }) => {
+      await page.goto("/trading/UnitVQ?view=simple");
+      const opener = page.getByRole("button", { name: "Find a market" });
+      await expect(opener).toBeVisible();
+      await page.evaluate(async size => {
+        document.documentElement.style.fontSize = size + "%";
+        await document.fonts.ready;
+      }, scale);
+      const nav = page.getByRole("navigation", { name: "Main pages" });
+      const links = nav.getByRole("link");
+      await expect(links).toHaveCount(4);
+      // Even with all four labels stacked, the market controls need room above them.
+      expect.soft(await nav.evaluate(el => el.getBoundingClientRect().height / innerHeight),
+        "Bottom tabs leave most of the screen free").toBeLessThan(0.5);
+      for (const link of await links.all()) {
+        await link.focus();
+        await expect(link).toBeInViewport();
+      }
+      await opener.tap();
+      const finder = page.getByRole("group", { name: "Find a market" });
+      const search = finder.getByRole("searchbox");
+      const filter = finder.getByRole("checkbox", { name: "Favourites only" });
+      await expect(search).toBeFocused();
+      await expect(finder.getByRole("button").first()).toBeVisible();
+      for (const control of [search, finder.locator("label"), ...await finder.getByRole("button").all()]) {
+        const box = await control.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return { name: el.getAttribute("aria-label") || el.textContent, left: r.left, right: r.right,
+            width: r.width, height: r.height };
+        });
+        expect.soft(box.left, box.name).toBeGreaterThanOrEqual(-1);
+        expect.soft(box.right, box.name).toBeLessThanOrEqual(321);
+        expect.soft(box.width, box.name).toBeGreaterThanOrEqual(44);
+        expect.soft(box.height, box.name).toBeGreaterThanOrEqual(44);
+      }
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+      await search.fill("absent");
+      await expect(finder.getByRole("button")).toHaveCount(0);
+      await search.clear();
+      await finder.locator("label").tap({ timeout: 5000 });
+      await expect(filter).toBeChecked();
+      await filter.press("Escape");
+      await expect(finder).toBeHidden();
+      await expect(opener).toBeFocused();
+    });
+  }
+});
