@@ -235,3 +235,9 @@ describe("a dispute hold (venue ruling 82, sprint 10)", () => {
 it.each([null, "", "2", -1, 1.5, Number.MAX_SAFE_INTEGER + 1])("does not offer collection for an invalid snapshot reference %s", sid => {
   expect(claimState([{ snapshot_id: sid, status: "READY" }])).toEqual({ kind: "none" });
 });
+
+it("does not assume the size of a collection fee before pricing it", () => {
+  for (const count of [1, 2]) for (const symbol of ["UNIT", ""]) {
+    expect(claimHint(count, symbol)).not.toMatch(/small/i);
+  }
+});
