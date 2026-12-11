@@ -91,7 +91,7 @@ export function WalletSnapshotTrades({ scope, withdrawn, ...range }: WalletRange
   const revoked = selected && (withdrawn.has(selected.snapshotId) || anchor?.status === "revoked");
   const status = selected?.manual && manualStatus(read, revoked);
   return <section className="mt-4 space-y-3">
-    {scope.discover && <NetworkRecordFinder discover={scope.discover} withdrawn={withdrawn}
+    {scope.discover && <NetworkRecordFinder discover={scope.discover} withdrawn={withdrawn} reads={scope.reads}
       onRead={id => void scope.check({ snapshotId: id }, "file")} />}
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
       event.preventDefault();

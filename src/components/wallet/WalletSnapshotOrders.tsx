@@ -132,7 +132,7 @@ export function WalletSnapshotOrders({ scope, withdrawn, ...range }: WalletRange
     void scope.check({ snapshotId: id }, "file");
   }
   return <section className="mt-4 space-y-3">
-    {scope.discover && <NetworkRecordFinder discover={scope.discover} withdrawn={withdrawn} onRead={readCurrent} />}
+    {scope.discover && <NetworkRecordFinder discover={scope.discover} withdrawn={withdrawn} reads={scope.reads} onRead={readCurrent} />}
     <RecordPicker label={H.snapshotNumber} action={H.readFileOrders} pending={read?.pending ? currentId : undefined}
       onRead={readCurrent} />
     {status && <p role="status">{status}</p>}

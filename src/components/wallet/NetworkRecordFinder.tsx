@@ -1,16 +1,17 @@
 import { useState } from "react";
 import type { TradeSnapshotPage } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { HISTORY as H } from "@/copy/history";
-import { hasTradeFile } from "@/lib/indexer/tradeFile";
+import { hasTradeFile, snapshotKey, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import { Button } from "@/ui";
 
 type Props = {
   discover: (before?: string) => Promise<TradeSnapshotPage>;
   withdrawn: ReadonlySet<string>;
+  reads?: SnapshotReads;
   onRead: (id: string) => void;
 };
 
-export function NetworkRecordFinder({ discover, withdrawn, onRead }: Props) {
+export function NetworkRecordFinder({ discover, withdrawn, reads, onRead }: Props) {
   const [page, setPage] = useState<TradeSnapshotPage>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<{ before?: string }>();
@@ -35,8 +36,10 @@ export function NetworkRecordFinder({ discover, withdrawn, onRead }: Props) {
       </dl>
       {page.first && <p className="text-xs text-muted">{H.recordSearchScope}</p>}
       {page.first && !page.records.length && <p>{H.noRangeFiles}</p>}
-      {page.records.map(anchor => {
-        const id = anchor.snapshotId;
+      {page.records.map(found => {
+        const id = found.snapshotId;
+        const checked = reads?.get(snapshotKey({ snapshotId: id }))?.anchor;
+        const anchor = checked && BigInt(checked.finalizedHeight) >= BigInt(found.finalizedHeight) ? checked : found;
         const reason = withdrawn.has(id) || anchor.status === "revoked" ? H.revoked : anchor.status === "disputed"
           ? H.snapshotDisputed : !hasTradeFile(anchor) ? H.emptyRecordFile : null;
         return reason ? <p key={id}>{H.recordLabel(id)}. {reason}</p> :

@@ -47,6 +47,7 @@ export function TradeSnapshotReads({ network, children }: {
   const [selection, setSelection] = useState<{ snapshotId: string; manual: boolean }>();
   const [reads, setReads] = useState<SnapshotReads>(new Map());
   // A pending or failed retry clears the displayed result. Its next read still has to follow the last valid block.
+  const lastSearch = useRef<Pick<TradeSnapshotPage, "finalizedHash" | "finalizedHeight">>();
   const lastAnchor = useRef(new Map<string, TradeSnapshotAnchor>());
   const active = useRef(new Map<string, AbortController>());
   useEffect(() => {
@@ -72,10 +73,23 @@ export function TradeSnapshotReads({ network, children }: {
       const target = before === undefined ? { genesis: network.genesis } : { genesis: network.genesis, before };
       const page = await venueService().tradeSnapshotPage(target);
       job.signal.throwIfAborted();
+      let conflict = false;
       for (const anchor of page.records) {
         const previous = lastAnchor.current.get(anchor.snapshotId);
-        if (previous && !sameFinalizedSnapshot(previous, anchor)) throw new Error("Conflicting finalized snapshot");
+        if (previous && !sameFinalizedSnapshot(previous, anchor)) {
+          conflict = true;
+          if (BigInt(anchor.finalizedHeight) >= BigInt(previous.finalizedHeight)) {
+            active.current.get(anchor.snapshotId)?.abort();
+            storeRead(anchor.snapshotId, { failed: "file" });
+          }
+        }
       }
+      const previousPage = lastSearch.current;
+      if (previousPage && (BigInt(page.finalizedHeight) < BigInt(previousPage.finalizedHeight) ||
+          (page.finalizedHeight === previousPage.finalizedHeight) !==
+          (page.finalizedHash.toLowerCase() === previousPage.finalizedHash.toLowerCase()))) conflict = true;
+      if (conflict) throw new Error("Conflicting finalized search");
+      lastSearch.current = { finalizedHeight: page.finalizedHeight, finalizedHash: page.finalizedHash };
       for (const anchor of page.records) {
         const id = anchor.snapshotId;
         lastAnchor.current.set(id, anchor);

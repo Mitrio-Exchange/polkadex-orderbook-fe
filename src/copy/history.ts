@@ -233,7 +233,7 @@ export const HISTORY = {
   emptyRecordFile: "This record has no order or trade file.",
   readRecord: (id: string) => `Read record ${id}`,
   recordLabel: (id: string) => `Record ${id}`,
-  recordSearchScope: "These records cover all wallets. Read a file to see your activity for the dates you chose.",
+  recordSearchScope: "These records cover all wallets. Read a file to check your wallet for these dates.",
   readWalletSnapshot: "Read trades from this record",
   readFileOrders: "Read orders from this record",
   earlierRecord: "Earlier record number",
