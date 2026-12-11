@@ -1594,6 +1594,7 @@ describe("collection evidence in Sends to wallet", () => {
     update();
     expect(screen.getByRole("alert")).toBeVisible();
     expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByText("No records in this read match these dates.")).toBeNull();
     transferReads.isWithdrawError = false;
     update();
     const key = ["account-collection-pages", "/history-index", healthFixture.data._metadata.genesisHash, source.account];
