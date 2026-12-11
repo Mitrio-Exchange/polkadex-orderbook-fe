@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { HashRouter, MemoryRouter, useLocation } from "react-router-dom";
 import { CONNECT_WALLET as C } from "@/copy/connectWallet";
 import { defaultConfig } from "@orderbook/core/config";
 import { TRADE } from "@/lib/routes/wallet";
@@ -697,6 +697,87 @@ describe("getting a wallet", () => {
     await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
     expect(await screen.findByRole("button", { name: /My wallet/ })).toBeVisible();
   });
+  it("gives a phone user a clean market link to copy into a wallet browser", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    const route = "/trading/native-local%3A7?view=advanced&side=sell&amount=123.45#draft";
+    render(<MemoryRouter initialEntries={[route]}><ConnectWallet /><Where /></MemoryRouter>);
+    const link = screen.getByRole("link", { name: "Market link for your wallet" }) as HTMLAnchorElement;
+    expect(link.href).toBe(window.location.origin + "/trading/native-local%3A7?view=simple");
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    await user.click(screen.getByRole("button", { name: "Copy the market link" }));
+    expect(write).toHaveBeenCalledWith(link.href);
+    expect(await screen.findByText("You can paste the market link now.")).toBeVisible();
+    expect(screen.getByTestId("where")).toHaveTextContent("/trading/native-local%3A7?view=advanced&side=sell&amount=123.45");
+    expect(wallet.connect).not.toHaveBeenCalled();
+  });
+
+  it("keeps the hosted path and only the market when a wallet opens a hash-routed link", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    const original = window.location.href;
+    try {
+      window.history.replaceState(null, "", "/app/index.html?draft=private#/trading/native-local%3A7?amount=123.45");
+      render(<HashRouter><ConnectWallet /></HashRouter>);
+      const link = screen.getByRole("link", { name: "Market link for your wallet" }) as HTMLAnchorElement;
+      const destination = new URL(link.href);
+      expect(destination.origin).toBe(window.location.origin);
+      expect(destination.pathname).toBe("/app/index.html");
+      expect(destination.search).toBe("");
+      expect(destination.hash).toBe("#/trading/native-local%3A7?view=simple");
+      expect(wallet.connect).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "", original);
+    }
+  });
+
+  it("keeps the phone market link usable when copying is denied and lets the reader retry", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("clipboard refused"));
+    render(<MemoryRouter initialEntries={["/trading/DOTUSDT"]}><ConnectWallet /></MemoryRouter>);
+    const button = screen.getByRole("button", { name: "Copy the market link" });
+    await user.click(button);
+    expect(await screen.findByText("Press and hold the market link to copy it.")).toBeVisible();
+    const link = screen.getByRole("link", { name: "Market link for your wallet" }) as HTMLAnchorElement;
+    expect(link.href).toBe(window.location.origin + "/trading/DOTUSDT?view=simple");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.relList.contains("noreferrer")).toBe(true);
+    expect(screen.queryByText("You can paste the market link now.")).toBeNull();
+    await user.click(button);
+    expect(await screen.findByText("You can paste the market link now.")).toBeVisible();
+    expect(screen.queryByText("Press and hold the market link to copy it.")).toBeNull();
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(wallet.connect).not.toHaveBeenCalled();
+  });
+
+  it("keeps the keyboard on the copy button and sends one write while permission is pending", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockImplementation(
+      () => new Promise<void>(resolve => { finish = resolve; }));
+    render(<MemoryRouter initialEntries={["/trading/DOTUSDT"]}><ConnectWallet /></MemoryRouter>);
+    const button = screen.getByRole("button", { name: "Copy the market link" });
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(write).toHaveBeenCalledOnce();
+    await act(async () => finish());
+    expect(screen.getByText("You can paste the market link now.")).toBeVisible();
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute("aria-disabled", "true");
+  });
+
   it("offers mobile wallets with honest browser instructions", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
     wallet.status = {};
@@ -707,6 +788,7 @@ describe("getting a wallet", () => {
     expect(screen.getByText(C.mobileNote)).toHaveTextContent(/save your draft before you switch browsers/i);
     expect(screen.getByRole("link", { name: "SubWallet" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Talisman" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Market link for your wallet" })).toBeNull();
   });
 });
 

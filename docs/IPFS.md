@@ -189,6 +189,10 @@ and [CIDv1 guidance](https://docs.ipfs.tech/how-to/best-practices-for-ipfs-build
 5. Test the supported desktop and mobile wallet browsers for secure-context
    support, writable local storage and Web Locks. A browser missing a required
    capability must explain the block, not send an unrecorded order.
+   From a market on a phone with no available wallet, copy the market link in
+   Get a wallet. Paste it into the wallet browser and verify the origin, release
+   directory and market. The URL carries only the Simple market route after
+   the hash. Use the optional draft file to restore the side, amount and units.
 6. Exercise reviewed device setup, a lost trade reply, reload, two tabs, a
    gateway restart and a status check on the same origin. Do not automatically
    replay a write or infer failure from missing recent history.

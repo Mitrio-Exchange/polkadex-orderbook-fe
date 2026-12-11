@@ -27,6 +27,10 @@ describe("the market someone came from", () => {
     expect(originMarket(TRADE.trading("local%3A2-local%3A7"), "PDEXUSDT")).toBe("local:2-local:7");
   });
 
+  it("uses the market when the trade path has mixed case or a trailing slash", () => {
+    expect(originMarket("/Trading/native-local%3A7/", "")).toBe("native-local:7");
+  });
+
   it("is the landing market from any page that names no market", () => {
     for (const path of ["/", "/trading", "/trading/", WALLET.root, TRADE.markets]) {
       expect(originMarket(path, "PDEXUSDT")).toBe("PDEXUSDT");

@@ -16,6 +16,7 @@ import { sameAddress } from "@/lib/account/sameAddress";
 import { getCurrentMarket } from "@orderbook/core/helpers/getCurrentMarket";
 import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { TERMS } from "@/copy/terms";
+import { WalletMarketLink } from "./WalletMarketLink";
 import { DeviceSetup } from "./DeviceSetup";
 import { SaveBackup } from "./SaveBackup";
 import { ImportKey } from "./ImportKey";
@@ -109,6 +110,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const [checked, setChecked] = useState(false);
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const market = originMarket(location.pathname, "");
   function recheckWallets() {
     const injected = injectedWallets();
     const next: Record<string, string> = {};
@@ -241,6 +243,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
               <a href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">SubWallet</a>
             </div>
             {mobile && <p>{C.mobileNote}</p>}
+            {mobile && market && <WalletMarketLink key={market} market={market} />}
             <Button onClick={recheckWallets}>{C.recheck}</Button>
             {checked && <p role="status">{C.notFound}</p>}
           </section>

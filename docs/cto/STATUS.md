@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 113. Mobile wallet setup can copy a clean market link on hosted and independent hash routes (#57). The optional draft file carries the amount and side. Local Chrome covered both release forms. Actual wallet launch links and physical-device qualification remain open. Waiting-order touch controls are next (#89).
+
 2026-12-11, Iteration 112. Simple order lookup, Wallet History order files and CSV downloads meet the 44 CSS px touch target in the tested phone and tablet layouts. Chrome covered keyboard use and enlarged history labels (#89). Physical-device, assistive-technology and performance qualification remain open. Next is the wallet-browser market link in #57.
 
 2026-12-11, Iteration 111. Wallet History rechecks an outcome observed before its terms and withholds the order export while that check is pending, behind or withdrawn (#65). Simple and Wallet History support an explicit retry. The next iteration covers mobile and keyboard access to history controls (#89). Public-source replay and release-testnet qualification remain open.

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { HashRouter, MemoryRouter } from "react-router-dom";
 import FileSaver from "file-saver";
 import { describe, expect, it, vi } from "vitest";
 import { WalletDraftFile } from "./WalletDraftFile";
@@ -21,6 +21,21 @@ const choose = (text: () => Promise<string>, size = 250) =>
   fireEvent.change(screen.getByLabelText("Open draft file"), { target: { files: [{ size, text }] } });
 
 describe("restoring an unsigned draft", () => {
+  it("opens only the release path and market from a draft on a hash-routed host", async () => {
+    const original = window.location.href;
+    try {
+      window.history.replaceState(null, "", "/release/index.html?amount=123.45#/trading/base-quote?side=sell");
+      render(<HashRouter><WalletDraftFile venue={venue} market={market} draft={{ side: "sell", typed: "123.45" }}
+        onApply={vi.fn()} /></HashRouter>);
+      await userEvent.click(screen.getByText("Move a draft to your wallet browser"));
+      const link = screen.getByRole("link", { name: /market link/i }) as HTMLAnchorElement;
+      expect(link.href).toBe(window.location.origin + "/release/index.html#/trading/base-quote?view=simple");
+      expect(link.target).toBe("_blank");
+    } finally {
+      window.history.replaceState(null, "", original);
+    }
+  });
+
   it("shows the exact amount and unit for review, then applies only on an explicit click", async () => {
     const apply = await open();
     choose(async () => JSON.stringify(file));
