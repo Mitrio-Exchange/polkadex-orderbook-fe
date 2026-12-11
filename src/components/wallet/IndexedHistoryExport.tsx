@@ -85,11 +85,16 @@ const trades: RangeFormat<"trades", WalletTradeLeg> = {
   },
   kind: "trades", headers: tradeHeaders, read: H.readIndexedTrades, save: H.exportIndexedTrades, file: H.indexedFile,
   complete: H.indexedTradesComplete, empty: H.indexedTradesEmpty,
-  conflict: H.indexedTradesConflict, partial: H.indexedTradesPartial, count: H.indexedTradeCount, format: (rows, account, withdrawn, recent) => walletTradeLegs(withRevocations("trades", rows, withdrawn), account, recent),
+  conflict: H.indexedTradesConflict, partial: H.indexedTradesPartial, count: H.indexedTradeCount,
+  format: (rows, account, withdrawn, recent) => walletTradeLegs(withRevocations("trades", rows, withdrawn), account, recent),
 };
 
 type HistoryRenderer<R> = (rows: R[] | null) => ReactNode;
-type ExportProps<K extends RangeKind, R> = IndexedHistoryRange & { view: RangeFormat<K, R>; renderHistory?: HistoryRenderer<R>; recent?: Trade[] };
+type ExportProps<K extends RangeKind, R> = IndexedHistoryRange & {
+  view: RangeFormat<K, R>;
+  renderHistory?: HistoryRenderer<R>;
+  recent?: Trade[];
+};
 
 function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const { url, genesis, account, from, through, view } = props;
