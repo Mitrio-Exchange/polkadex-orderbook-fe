@@ -23,9 +23,11 @@ let client: QueryClient;
 beforeEach(() => { client = new QueryClient(); chain.mockReset().mockResolvedValue(anchor); });
 afterEach(() => { vi.unstubAllGlobals(); client.clear(); });
 
-function responses(rows: typeof closed[], fails = false, height = 4840, archive = hexToU8a(vector.outcomes_scale)) {
+function responses(rows: typeof closed[], fails = false, height = 4840, archive = hexToU8a(vector.outcomes_scale),
+  earlier?: Uint8Array) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (String(url) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(archive));
+    if (earlier && String(url) === anchor.archiveUrl + "/snapshots/44/outcomes.scale") return new Response(Uint8Array.from(earlier));
     if (fails) return new Response(null, { status: 503 });
     const meta = { ...health.data._metadata, lastProcessedHeight: height };
     const query = JSON.parse(String(init?.body)).query;
@@ -182,4 +184,105 @@ it("using a followed order clears the previous proof while retaining finalized c
   chain.mockResolvedValue({ ...anchor, finalizedHash: "0x" + "cd".repeat(32) });
   check();
   expect(await screen.findByText("Could not check the order file.")).toBeVisible();
+});
+
+// Order 23 opens in record 44 and expires in record 47. The two intervening files are unknown.
+function splitOrderFiles(indexed = closed, earlierChanges: Partial<typeof anchor> = {},
+  windows = { terms: vector.records.slice(9, 11), outcome: vector.records.slice(11, 12) }) {
+  function file(snapshotId: string, blockNumber: string, records: typeof vector.records) {
+    const levels = merkleLevels(records.map(record => hexToU8a(record.leaf_hash)));
+    return {
+      observation: { ...anchor, snapshotId, blockNumber, outcomesRoot: u8aToHex(levels[levels.length - 1][0]) },
+      bytes: concat(compact(records.length), ...records.map(record => hexToU8a(record.scale))),
+    };
+  }
+  const earlier = file("44", "290", windows.terms);
+  const later = file("47", "300", windows.outcome);
+  chain.mockImplementation(async ({ snapshotId }) => snapshotId === "44" ? { ...earlier.observation, ...earlierChanges } : later.observation);
+  responses([indexed], false, 4840, later.bytes, earlier.bytes);
+}
+
+async function readEarlierOrder() {
+  await screen.findByText("Check an earlier file for the order terms.");
+  fireEvent.change(screen.getByLabelText("Earlier record number"), { target: { value: "44" } });
+  fireEvent.click(screen.getByRole("button", { name: "Read earlier order terms" }));
+}
+
+it("checks an expired Simple order across two files and keeps unobserved fills unknown", async () => {
+  // The indexed one-lot fill could be in an intervening window. Neither checked file proves it.
+  splitOrderFiles({ ...closed, filledLots: "1" });
+  render(tree()); check();
+  await readEarlierOrder();
+  const group = within(screen.getByRole("group", { name: "Past order 23" }));
+  expect(await group.findByText("Expired")).toBeVisible();
+  expect(group.getByText("Order terms record").nextElementSibling).toHaveTextContent(/^44$/);
+  expect(group.getByText("Lots traded in the checked files").nextElementSibling).toHaveTextContent(/^0$/);
+  expect(group.queryByText("Lots traded")).toBeNull();
+  expect(group.getByText("Lots still waiting").nextElementSibling).toHaveTextContent(/^0$/);
+  expect(group.queryByText("This order matches the file.")).toBeNull();
+  act(() => { client.setQueryData(withdrawnSnapshotKey(props.url, props.genesis, source.deployment), new Set(["44"])); });
+  await group.findByText("The network withdrew the file you chose for the terms.");
+  expect(group.queryByText("Expired")).toBeNull();
+});
+
+it("withholds an indexed outcome when the earlier file contradicts the order terms", async () => {
+  splitOrderFiles({ ...closed, price: "301" });
+  render(tree()); check();
+  await readEarlierOrder();
+  await screen.findByText("This order and the file do not match.");
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
+
+it.each([
+  ["a conflicting finalized head", { finalizedHash: "0x" + "ed".repeat(32) }],
+  ["a later acceptance block", { blockNumber: "301" }],
+  ["a disputed earlier file", { status: "disputed" }],
+])("refuses to show cross-file Simple terms from %s", async (_, changes) => {
+  splitOrderFiles(closed, changes as Partial<typeof anchor>); render(tree()); check();
+  await readEarlierOrder();
+  expect(await screen.findByText("Could not use the earlier record for these terms.")).toBeVisible();
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
+
+it("uses an explicit filled close for lifetime lots without fabricating an unobserved receipt", async () => {
+  const indexed = { ...closed, id: "20", price: "250", lots: "10", filledLots: "10", tsMs: "1700000022000",
+    outcome: "filled", reason: "Filled" };
+  splitOrderFiles(indexed, {}, { terms: vector.records.slice(0, 2), outcome: [vector.records[6]] });
+  render(tree()); check("20"); await readEarlierOrder();
+  await screen.findByText("Order terms record");
+  expect(screen.getByText("Lots traded").nextElementSibling).toHaveTextContent(/^10$/);
+  expect(screen.getByText("Lots traded in the checked files").nextElementSibling).toHaveTextContent(/^0$/);
+  expect(screen.queryByText("Fee (smallest units)")).toBeNull();
+  act(() => { client.setQueryData(withdrawnSnapshotKey(props.url, props.genesis, source.deployment), new Set(["47"])); });
+  await screen.findByText("Network record withdrawn");
+  expect(screen.queryByText("Order terms record")).toBeNull();
+});
+
+it("clears the displayed earlier proof when a different record is typed", async () => {
+  splitOrderFiles(); render(tree()); check(); await readEarlierOrder();
+  await screen.findByText("Expired");
+  expect(screen.queryByText("Check an earlier file for the order terms.")).toBeNull();
+  expect(screen.getByText("The total number of lots traded is unknown.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Earlier record number"), { target: { value: "43" } });
+  expect(screen.queryByText("Expired")).toBeNull();
+  expect(screen.queryByText("Order terms record")).toBeNull();
+  expect(screen.getByText("Check an earlier file for the order terms.")).toBeVisible();
+});
+
+it.each(["accepted", "revoked", "stale"])("rechecks the closing file after a newer terms observation (%s)", async outcome => {
+  const newer = { finalizedHeight: "505", finalizedHash: "0x" + "cd".repeat(32) };
+  splitOrderFiles(closed, newer);
+  const observe = chain.getMockImplementation()!;
+  let currentReads = 0;
+  chain.mockImplementation(async (target, ...args) => {
+    const result = await observe(target, ...args);
+    if (target.snapshotId !== "47" || ++currentReads <= 2 || outcome === "stale") return result;
+    return { ...result, ...newer, status: outcome };
+  });
+  render(tree()); check(); await readEarlierOrder();
+  const expected = outcome === "revoked" ? "Network record withdrawn" :
+    outcome === "stale" ? "Could not use the earlier record for these terms." : "Expired";
+  expect(await screen.findByText(expected)).toBeVisible();
+  expect(currentReads).toBe(outcome === "revoked" ? 3 : 4);
+  if (outcome !== "accepted") expect(screen.queryByText("Recorded outcome")).toBeNull();
 });

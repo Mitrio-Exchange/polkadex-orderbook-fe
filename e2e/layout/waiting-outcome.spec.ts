@@ -51,3 +51,42 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     await expect(page.getByText("Followed order 23")).toHaveCount(0);
   });
 }
+
+for (const [width, text] of [[320, 200], [1280, 100]]) {
+  test(`checks earlier signed order terms at ${width}px and ${text}% text`, async ({ page }) => {
+    const owner = "0x507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d";
+    const record = (id: string) => vector.records[id === "44" ? 9 : 11];
+    await page.route("**/layout-order-index", route => {
+      const { query } = route.request().postDataJSON();
+      return route.fulfill({ json: { data: { ...health.data, ...(query.includes("venueOrders") && { venueOrders: {
+        nodes: [{ account: owner, market: "native_local:1", id: "23", snapshotId: "47", side: "sell", type: "limit", price: "300",
+          lots: "4", filledLots: "1", tsMs: "1700000025000", outcome: "closed", reason: "Expired", revoked: false }],
+        pageInfo: { hasNextPage: false, endCursor: "end" } } }) } } });
+    });
+    await page.route("**/layout-network-record*", route => {
+      const url = new URL(route.request().url());
+      const id = url.searchParams.get("id") ?? "47";
+      return route.fulfill({ json: { snapshotId: id, blockNumber: id === "44" ? "290" : "300",
+        finalizedHeight: "500", finalizedHash: "0x" + "ab".repeat(32), status: "accepted", governance: false,
+        outcomesRoot: record(id).leaf_hash, archiveUrl: new URL("/layout-archive", url).href } });
+    });
+    await page.route("**/layout-archive/snapshots/*/outcomes.scale", route => {
+      const id = new URL(route.request().url()).pathname.split("/").at(-2)!;
+      return route.fulfill({ body: Buffer.from("04" + record(id).scale.slice(2), "hex"), contentType: "application/octet-stream" });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/e2e/layout/index.html?waitingOutcome&signed&splitOrder&account=${owner}&text=${text}`);
+    await page.getByLabel("Order ID").fill("23");
+    await page.getByRole("button", { name: "Check past order" }).click();
+    await expect(page.getByText("Check an earlier file for the order terms.")).toBeVisible();
+    const terms = page.getByLabel("Earlier record number");
+    await expect(terms).toBeVisible();
+    await terms.fill("44");
+    await page.getByRole("button", { name: "Read earlier order terms" }).click();
+    const group = page.getByRole("group", { name: "Past order 23" });
+    await expect(group.getByText("Expired", { exact: true })).toBeVisible();
+    await expect(group.getByText("Lots traded", { exact: true })).toHaveCount(0);
+    expect(await group.evaluate(el => [el, ...el.querySelectorAll("input,button,dd")].every(node => node.scrollWidth <= node.clientWidth + 1 &&
+      node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
+  });
+}

@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 109. Simple can check an earlier signed file for order terms when a later record reports the outcome (#92). Missing fills remain unknown. A newer terms observation triggers a fresh check of the closing file. Verified against local signed-file fixtures. Independent and deployed-source qualification remain open. Index-only dated transfer coverage (#64) is next.
+
 2026-12-11, Iteration 108. Funds added and Sends to wallet can export a dated zero from a successful recent read when the index is unavailable (#64). The historical count stays unknown. Browser fixtures cover mixed source results and recovery. Deployed-source qualification and independent review remain open. Next is the earlier-file check for Simple orders (#92).
 
 2026-12-11, Iteration 107. PR #212 merged at 4952412. Simple now follows one waiting order per wallet and pair across tab reloads (#92). A fresh check can verify its signed outcome after the order leaves the book. The stop journal stays separate. Dated recent-only transfer coverage (#64) is next. Live race qualification, multi-file outcomes and independent review remain open.

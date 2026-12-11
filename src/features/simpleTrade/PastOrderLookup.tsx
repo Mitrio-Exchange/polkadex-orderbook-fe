@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { IndexedHistoryFields } from "@/components/wallet/IndexedHistoryList";
+import { archivedOrderFields, orderFileSourceFields, OrderRecordPicker, checkedFile,
+  earlierOrderFile, compareEarlierOrder, type CheckedFile } from "@/components/wallet/OrderFileDetails";
 import { checkedOrder, orderFields } from "@/components/wallet/IndexedOrderList";
 import { TradeSnapshotReads, type TradeSnapshotScope } from "@/components/wallet/IndexedTradeList";
 import { useSnapshotWithdrawals, withdrawnSnapshotKey } from "@/components/wallet/collectedSends";
@@ -11,6 +13,7 @@ import { historyHeight } from "@/lib/account/removalHistory";
 import { createIndexerClient } from "@/lib/indexer/client";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
 import { snapshotKey } from "@/lib/indexer/tradeFile";
+import type { ArchivedOrder } from "@/lib/indexer/orderEvidence";
 import type { IndexedOrder, IndexerHealth } from "@/lib/indexer/types";
 import { Button } from "@/ui";
 
@@ -26,27 +29,75 @@ function IndexCoverage({ source }: { source: IndexerHealth }) {
   </>;
 }
 
-function OrderResult({ order, source, scope, withdrawn }: {
-  order: IndexedOrder; source: IndexerHealth; scope?: TradeSnapshotScope; withdrawn: boolean;
+function lotsStillWaiting(row: Pick<ArchivedOrder, "outcome" | "lots" | "filledLots">) {
+  if (!row.outcome) return null;
+  if (row.outcome !== "resting") return "0";
+  if (row.lots === null || row.filledLots === null) return null;
+  return (BigInt(row.lots) - BigInt(row.filledLots)).toString();
+}
+
+function EarlierTerms({ order, current, scope, withdrawn }: {
+  order: IndexedOrder; current?: CheckedFile; scope: TradeSnapshotScope; withdrawn: ReadonlySet<string>;
 }) {
+  const [id, setId] = useState("");
+  const read = scope.reads.get(snapshotKey({ snapshotId: id }));
+  const { prior, status } = earlierOrderFile(current, id, read, withdrawn);
+  const refresh = Boolean(prior && current && BigInt(prior.anchor.finalizedHeight) > BigInt(current.anchor.finalizedHeight));
+  const attempted = useRef<typeof read>();
+  useLayoutEffect(() => {
+    if (refresh && attempted.current !== read) {
+      // The earlier terms were observed later. Check that the closing file still stands at that head.
+      attempted.current = read;
+      void scope.check({ snapshotId: order.snapshotId }, "file");
+    }
+  }, [refresh, read, order.snapshotId, scope]);
+  if (!current) return null;
+  const row = !refresh && prior ? current.file.walletOrders(order.account, order.tsMs, order.tsMs, prior.file)
+    .find(item => item.id === order.id && item.termsSnapshotId === prior.anchor.snapshotId) : undefined;
+  const comparison = row && compareEarlierOrder(row, order);
+  const mismatch = comparison === H.fileDiffersIndex;
+  return <>
+    {!id && <p role="status">{H.orderFileEarlier}</p>}
+    <OrderRecordPicker initialNumber={id} onEdit={() => setId("")} label={H.earlierRecord} action={H.readEarlierTerms} before={order.snapshotId}
+      pending={read?.pending ? id : undefined} onRead={number => { setId(number); void scope.check({ snapshotId: number }, "file"); }} />
+    {status && <p role="status">{status}</p>}
+    {prior && (!row || !row.outcome || mismatch) && <p role="status">{mismatch ? H.orderFileMismatch : H.earlierUnavailable}</p>}
+    {row?.outcome && prior && comparison && !mismatch && <>
+      <p>{row.filledLots === null ? W.tradedUnknown : H.fileOrderGaps}</p>
+      <p>{W.pastHold}</p>
+      <IndexedHistoryFields row={{ ...row, comparison, termsAnchor: prior.anchor }} fields={[...archivedOrderFields, {
+        label: W.lotsWaiting, value: lotsStillWaiting,
+      }]} />
+      <IndexedHistoryFields row={current.anchor} fields={orderFileSourceFields} />
+    </>}
+  </>;
+}
+
+function OrderResult({ order, source, scope, withdrawn }: {
+  order: IndexedOrder; source: IndexerHealth; scope?: TradeSnapshotScope; withdrawn: ReadonlySet<string>;
+}) {
+  const revoked = order.revoked || withdrawn.has(order.snapshotId);
   const check = useRef(scope?.check);
   check.current = scope?.check;
   useLayoutEffect(() => {
-    if (!withdrawn) void check.current?.({ snapshotId: order.snapshotId }, "file");
-  }, [order, withdrawn]);
-  const row = checkedOrder(order, scope?.reads.get(snapshotKey(order)));
+    if (!revoked) void check.current?.({ snapshotId: order.snapshotId }, "file");
+  }, [order, revoked]);
+  const read = scope?.reads.get(snapshotKey(order));
+  const row = checkedOrder(order, read);
   const anchor = row.check?.anchor;
   const behind = anchor && BigInt(source.lastProcessedHeight) < BigInt(anchor.blockNumber);
-  const status = withdrawn ? H.revoked : behind ? W.pastBehind : row.check?.label;
+  const status = revoked ? H.revoked : behind ? W.pastBehind : row.check?.label;
+  const current = status === H.orderFileEarlier ? checkedFile(order.snapshotId, read) : undefined;
   return <section role="group" aria-label={W.pastGroup(order.id)} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
     {status === H.orderFileMatch ? <>
       <p>{W.pastScope}</p>
       <p>{W.pastHold}</p>
       <IndexedHistoryFields row={row} fields={[...orderFields, {
-        label: W.lotsWaiting, value: value => value.outcome === "resting"
-          ? (BigInt(value.lots) - BigInt(value.filledLots)).toString() : "0",
+        label: W.lotsWaiting, value: lotsStillWaiting,
       }]} />
-    </> : <p role="status">{status}</p>}
+    </> : !current && <p role="status">{status}</p>}
+    {scope && <EarlierTerms key={order.snapshotId + "/" + order.id}
+      order={order} current={current} scope={scope} withdrawn={withdrawn} />}
     <IndexCoverage source={source} />
   </section>;
 }
@@ -117,7 +168,7 @@ function Lookup({ url, genesis, account, market, choice }: Props) {
     <TradeSnapshotReads network={venueConfig.ok ? network : undefined}>{scope => found && <>
       {!found.order && <><p role="status">{W.pastMissing}</p><IndexCoverage source={found.source} /></>}
       {found.order && <OrderResult order={found.order} source={found.source} scope={scope}
-        withdrawn={found.order.revoked || network.withdrawn.has(found.order.snapshotId)} />}
+        withdrawn={network.withdrawn} />}
     </>}</TradeSnapshotReads>
   </div>;
 }
