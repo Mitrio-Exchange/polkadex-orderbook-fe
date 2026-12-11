@@ -1,3 +1,4 @@
+import FileSaver from "file-saver";
 import { HISTORY } from "@/copy/history";
 import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
@@ -6,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import healthFixture from "@/lib/indexer/fixtures/health.json";
 import outcomeVector from "@/venue/fixtures/outcomes-vectors.json";
 import { hexToU8a } from "@polkadot/util";
+import { FollowedOrderPanel } from "./FollowedOrderPanel";
 import { WaitingTrades } from "./WaitingTrades";
 import { WAITING_TRADES as T } from "@/copy/waitingTrades";
 import { STOP_TRADE as C } from "@/copy/stopTrade";
@@ -14,6 +16,7 @@ import { VenueError } from "@/venue/errors";
 import { STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
 import { CANCEL_RECOVERY as R } from "@/copy/cancelRecovery";
 
+vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
 const mock = vi.hoisted(() => ({
   read: vi.fn(), readAnchor: vi.fn(), connect: vi.fn(), gate: vi.fn(), cancel: vi.fn(), attempts: vi.fn(),
   trader: { mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined },
@@ -178,6 +181,200 @@ describe("waiting trades inside Simple", () => {
     });
     afterEach(() => {
       vi.restoreAllMocks(); sessionStorage.clear(); config.genesisHash = "0xchain"; config.venueId = 0; config.pallet = "VenueSettlement";
+    });
+
+    describe("a portable order reference", () => {
+      const record = { format: "orderbook-followed-order-v1", genesisHash: genesis, pallet: "VenueSettlement",
+        venueId: 0, account: owner, market: "native_local:7", orderId: "14" };
+      const open = () => fireEvent.click(screen.getByText("Order reference file"));
+      const choose = (text: () => Promise<string>, size = 300) =>
+        fireEvent.change(screen.getByLabelText("Choose order file"), { target: { files: [{ size, text }] } });
+      const read = (blob: Blob) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsText(blob);
+      });
+      beforeEach(() => { vi.mocked(FileSaver.saveAs).mockReset(); });
+      afterEach(() => { vi.unstubAllGlobals(); });
+
+      it("carries only the scoped ID to a fresh tab and checks there without replaying a lost stop", async () => {
+        const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+          const order = JSON.parse(String(init?.body)).query.includes("venueOrders");
+          return new Response(JSON.stringify({ data: { ...healthFixture.data,
+            ...(order && { venueOrders: { nodes: [], pageInfo: { endCursor: null, hasNextPage: false } } }) } }));
+        });
+        vi.stubGlobal("fetch", fetch);
+        const source = mount();
+        await follow(14);
+        open();
+        expect(screen.getByText(/file shows your wallet address/i)).toBeVisible();
+        fireEvent.click(screen.getByRole("button", { name: "Save order reference" }));
+        const [file, name] = vi.mocked(FileSaver.saveAs).mock.calls[0];
+        expect(name).toBe("orderbook-order.json");
+        const text = await read(file as Blob);
+        expect(JSON.parse(text)).toStrictEqual(record);
+        source.unmount(); sessionStorage.clear(); client.clear(); client = new QueryClient();
+
+        mock.attempts.mockReturnValue([{ id: "lost", orderId: 14, createdAt: 1000, state: "pending", reply: null, acknowledged: false }]);
+        mock.read.mockResolvedValue({ ...sample(), rows: [] });
+        mount(); open();
+        choose(async () => text);
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        expect(screen.getByLabelText("Order ID")).toHaveValue("");
+        expect(sessionStorage.length).toBe(0);
+        expect(fetch).not.toHaveBeenCalled();
+        fireEvent.click(apply);
+        expect(screen.getByLabelText("Order ID")).toHaveValue("14");
+        expect(screen.getByText("Followed order 14")).toBeVisible();
+        expect(screen.queryByText("Recorded outcome")).toBeNull();
+        expect(fetch).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+        expect(await screen.findByText(T.pastMissing)).toBeVisible();
+        expect(screen.getByText(R.pending)).toBeVisible();
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(mock.cancel).not.toHaveBeenCalled();
+        expect(mock.gate).not.toHaveBeenCalled();
+      });
+
+      it("requires a choice before replacing a follow and preserves all digits without a trading key", async () => {
+        const view = mount(); await follow(13);
+        mock.issue = "missingKey"; view.rerender(tree());
+        open();
+        const orderId = "18446744073709551615";
+        choose(async () => JSON.stringify({ ...record, orderId }));
+        const apply = await screen.findByRole("button", { name: "Follow order " + orderId });
+        expect(screen.getByText("You will stop following order 13 in this tab.")).toBeVisible();
+        expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe("13");
+        expect(screen.getByLabelText("Order ID")).toHaveValue("13");
+        fireEvent.click(apply);
+        expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe(orderId);
+        expect(screen.getByLabelText("Order ID")).toHaveValue(orderId);
+        expect(apply).not.toBeInTheDocument();
+        expect(mock.gate).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ["wallet", { account: "0x" + "12".repeat(32) }], ["network", { genesisHash: "0x" + "cd".repeat(32) }],
+        ["pallet", { pallet: "OtherVenue" }], ["venue", { venueId: 3 }], ["pair", { market: "native_local:8" }],
+        ["format", { format: "orderbook-followed-order-v2" }], ["outcome", { outcome: "Expired" }],
+        ["signed request", { signature: "private" }], ["numeric ID", { orderId: 14 }], ["zero", { orderId: "0" }],
+        ["padded ID", { orderId: "014" }], ["overflow", { orderId: "18446744073709551616" }],
+      ] as const)("rejects a mismatched or unsafe %s without changing the selected order", async (_field, patch) => {
+        mount(); await follow(13); open();
+        choose(async () => JSON.stringify({ ...record, ...patch }));
+        expect(await screen.findByRole("alert")).toHaveTextContent(/file/i);
+        expect(screen.queryByRole("button", { name: /^Follow order [0-9]/ })).toBeNull();
+        expect(screen.getByLabelText("Order ID")).toHaveValue("13");
+        expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe("13");
+        expect(mock.gate).not.toHaveBeenCalled();
+        expect(mock.cancel).not.toHaveBeenCalled();
+      });
+
+      it("keeps an imported number without an index and explains when a download fails", async () => {
+        index.state = "none";
+        try {
+          render(<MemoryRouter><FollowedOrderPanel visible market={record.market} onForget={vi.fn()}>
+            {() => null}
+          </FollowedOrderPanel></MemoryRouter>);
+          open();
+          expect(screen.queryByRole("button", { name: "Save order reference" })).toBeNull();
+          choose(async () => JSON.stringify(record));
+          fireEvent.click(await screen.findByRole("button", { name: "Follow order 14" }));
+          expect(screen.getByText("Order reference file")).toHaveFocus();
+          expect(screen.getByText("Followed order 14")).toBeVisible();
+          expect(screen.getByRole("link", { name: T.history })).toHaveAttribute("href", "/wallet/activity?tab=orders");
+          vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("disk"); });
+          fireEvent.click(screen.getByRole("button", { name: "Save order reference" }));
+          expect(screen.getByRole("alert")).toHaveTextContent(/could not save.*file/i);
+          expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe("14");
+        } finally { index.state = "ready"; }
+      });
+
+      it("clears the preview when another live row is followed and discards a late file after a wallet switch", async () => {
+        const view = mount(); open();
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        await follow(13);
+        expect(apply).not.toBeInTheDocument();
+        let finish!: (text: string) => void;
+        choose(() => new Promise(resolve => { finish = resolve; }));
+        mock.trader.mainAddress = "0x" + "cd".repeat(32);
+        view.rerender(tree());
+        open();
+        await act(async () => finish(JSON.stringify(record)));
+        expect(screen.queryByRole("button", { name: "Follow order 14" })).toBeNull();
+        expect(screen.getByLabelText("Order ID")).toHaveValue("");
+        expect(sessionStorage.length).toBe(1);
+      });
+
+      it("drops an unconfirmed order when the file section closes, including a read still in progress", async () => {
+        mount(); open();
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        open();
+        await waitFor(() => expect(apply).not.toBeInTheDocument());
+        open();
+        let finish!: (text: string) => void;
+        choose(() => new Promise(resolve => { finish = resolve; }));
+        const loading = await screen.findByText("Reading your file...");
+        open();
+        await waitFor(() => expect(loading).not.toBeInTheDocument());
+        await act(async () => finish(JSON.stringify(record)));
+        open();
+        expect(screen.queryByRole("button", { name: "Follow order 14" })).toBeNull();
+        expect(sessionStorage.length).toBe(0);
+      });
+
+      it("reads a pre-update tab key and leaves a manual lookup intact until the user confirms", async () => {
+        const key = "orderbook.followed-order.v1:" + JSON.stringify([genesis, "VenueSettlement", 0, owner, record.market]);
+        sessionStorage.setItem(key, "13");
+        mount(); open();
+        expect(screen.getByText("Followed order 13")).toBeVisible();
+        fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "7" } });
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        expect(screen.getByLabelText("Order ID")).toHaveValue("7");
+        expect(screen.getByText("This changes only the ID you follow. It sends no trade and stops no order.")).toBeVisible();
+        fireEvent.click(apply);
+        expect(screen.getByLabelText("Order ID")).toHaveValue("14");
+        expect(sessionStorage.getItem(key)).toBe("14");
+        expect(mock.cancel).not.toHaveBeenCalled();
+      });
+
+      it("clears a preview on malformed input and lets the same file be picked again", async () => {
+        mount(); open();
+        const input = screen.getByLabelText("Choose order file") as HTMLInputElement;
+        Object.defineProperty(input, "value", { writable: true, value: "order.json" });
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        expect(input.value).toBe("");
+        choose(async () => "{");
+        expect(apply).not.toBeInTheDocument();
+        expect(await screen.findByRole("alert")).toHaveTextContent(/file/i);
+        choose(async () => JSON.stringify(record));
+        expect(await screen.findByRole("button", { name: "Follow order 14" })).toBeVisible();
+        expect(screen.queryByRole("alert")).toBeNull();
+      });
+
+      it("drops an old read after another choice and never offers a stale ID for an unreadable file", async () => {
+        mount(); open();
+        let complete!: (text: string) => void;
+        choose(() => new Promise(resolve => { complete = resolve; }));
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        await act(async () => complete(JSON.stringify({ ...record, orderId: "13" })));
+        expect(apply).toHaveAccessibleName("Follow order 14");
+        const large = vi.fn();
+        choose(large, 1_000_000);
+        expect(large).not.toHaveBeenCalled();
+        expect(apply).not.toBeInTheDocument();
+        expect(await screen.findByRole("alert")).toHaveTextContent(/file/i);
+        choose(async () => { throw Error("disk"); });
+        expect(await screen.findByRole("alert")).toHaveTextContent(/file/i);
+        expect(screen.queryByRole("button", { name: /^Follow order [0-9]/ })).toBeNull();
+        expect(sessionStorage.length).toBe(0);
+      });
     });
 
     it("saves only the selected ID in tab storage and can use it again after an unrelated manual lookup", async () => {
