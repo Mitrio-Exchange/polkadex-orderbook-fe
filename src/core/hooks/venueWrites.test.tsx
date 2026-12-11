@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ADVANCED_ORDER } from "@/copy/advancedOrder";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
@@ -140,6 +141,41 @@ describe("useCreateOrder", () => {
     );
     expect(toast.onHandleAlert).toHaveBeenCalledWith(ORDER_OPTIONS.result.restingPart);
     expect(toast.onPushNotification).toHaveBeenCalledWith(expect.objectContaining({ href: historyLink(HISTORY_TAB.open) }));
+  });
+
+  it.each([
+    ["InsufficientFunds", {}, /reduce the amount/i],
+    ["PostOnlyWouldCross", { postOnly: true }, /change the (limit )?price/i],
+    ["FillOrKillUnfillable", { tif: "fok" }, /smaller amount/i],
+    ["AlreadyExpired", { expiresAtMs: 1 }, /choose a later (expiry )?time/i],
+  ] as const)("gives a next step for the confirmed Advanced refusal %s", async (reason, options, remedy) => {
+    const refused = rejection(reason, "POST /v1/orders");
+    trade.mockRejectedValueOnce(refused);
+    const { result } = renderHook(() => useCreateOrder(), { wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync({
+        symbol: [], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 1, market: MARKET, ...options,
+      })).rejects.toBe(refused);
+    });
+    expect(toast.onHandleError).toHaveBeenCalledWith(expect.stringMatching(remedy));
+    expect(toast.onHandleError).toHaveBeenCalledWith(ADVANCED_ORDER.refused[reason]);
+    expect(toast.onHandleAlert).not.toHaveBeenCalled();
+    expect(toast.onPushNotification).not.toHaveBeenCalled();
+    expect(trade).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a lost Advanced reply unknown even when the error text resembles a refusal", async () => {
+    const lost = new TypeError("InsufficientFunds");
+    trade.mockRejectedValueOnce(lost);
+    const { result } = renderHook(() => useCreateOrder(), { wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync({
+        symbol: [], side: "Bid", price: "1.5", orderType: "LIMIT", amount: 1, market: MARKET,
+      })).rejects.toBe(lost);
+    });
+    expect(toast.onHandleError).toHaveBeenCalledWith(SIMPLE_TRADE.unknownResult);
+    expect(trade).toHaveBeenCalledTimes(1);
+    expect(toast.onPushNotification).not.toHaveBeenCalled();
   });
 
   it("reports a refused order in the deck's words, never the venue's sentence, and never as placed", async () => {
