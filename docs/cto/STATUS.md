@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 126. Direct exit refusals explain how to recheck coins when available. A dispute blocks lookup and an uncertain payment stays unknown. The wider copy audit remains open (#56). Next is reduced motion (#89).
+
 2026-12-11, Iteration 125. The market finder filter now meets the 44 CSS px touch target. Stacked navigation scrolls so the filter remains reachable at 400% text. Device qualification remains open (#89). Next is direct exit refusal guidance (#56).
 
 2026-12-11, Iteration 124. A refused removal directs users to check linked keys. A failed lookup can be retried without signing again. The broader refusal audit remains open (#56). Next is the open market finder on touch screens (#89).

@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 126, direct exit refusal guidance (#56)
+
+After a confirmed direct exit refusal, the status explains how to check for coins again. It uses the existing Check again and Find my coins labels. The second step only applies if it is available. A missing reply keeps its own warning.
+
+**Red run.**
+
+Ran Vitest on src/pages/ExitRecovery.test.tsx. At 73346ef the receipt distinct filter had one failure and one pass. At d89134e the filter `receipt distinct|refused exit` had two failures and one pass. Both refusal cases received only "The network turned down this request." They expected the next steps, including "if available" when the next check finds a dispute. At d7ed144 the full copy suite rejected the long word "available". At f5457a6 the shorter wording check failed with "if available" instead of "if shown".
+
+**Green run.**
+
+All three focused cases passed. With "if shown", all 1,805 exit page and copy tests passed without changing the copy rules. The full suite passed 6,496 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 29 hosted, 17 static-site and one maintenance test.
+
+**Mutation probes.**
+
+Repeated all probes with the final wording. Each change failed a case in ExitRecovery.test.tsx and was restored before the full run.
+
+| Change | Failing case |
+| --- | --- |
+| Remove the suggested actions | failed receipt distinct from payment |
+| Remove the availability condition | dispute blocks the next check |
+| Show the refusal on an unknown receipt | unknown receipt distinct from payment |
+| Clear the result without reading the gate | dispute blocks the next check |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main c1fcd94 and #56, including earlier refusal work in #228 and #230. Traced the exit receipt, the review and wallet prompt, the status and the read-only lookup. A dispute can block the lookup after a refusal. Added that failing case before editing the message. With an open gate the address can be checked again and the next step is review. With a closed gate the reason is shown. Both paths submit once. Rechecked the final diff after restoring probes. Signing and receipt classification are unchanged.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Next is reduced motion in Simple and wallet setup (#89). The tests use fixtures and provide no live payment or release qualification. Used the repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 73346ef | src/pages/ExitRecovery.test.tsx | src/copy/exitRecovery.ts
+- TDD-red: d89134e | src/pages/ExitRecovery.test.tsx | src/copy/exitRecovery.ts
+- TDD-red: f5457a6 | src/pages/ExitRecovery.test.tsx | src/copy/exitRecovery.ts
+
 ## 2026-12-11 - Iteration 125, market finder and stacked tabs (#89)
 
 The Favourites only label in the market finder now has a minimum height of 44 CSS px. On narrow screens the bottom tabs can scroll inside 40% of the current viewport height when enlarged labels stack. All four destinations remain available.
