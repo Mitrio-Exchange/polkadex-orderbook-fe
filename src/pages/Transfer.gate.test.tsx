@@ -346,7 +346,7 @@ it("restores a saved send on entry with its exact units, coin ID and original re
   expect(screen.getByText("Sends saved on this device")).toBeVisible();
   expect(screen.getByText("9007199254.740993 OLD (local:7)")).toBeVisible();
   expect(screen.getByText("Request 17")).toBeVisible();
-  expect(screen.getByText("The reply is missing. Check History before sending this amount again.")).toBeVisible();
+  expect(screen.getByText("We have no clear reply. Check History before you send the same coins again.")).toBeVisible();
   expect(withdrawMutate).not.toHaveBeenCalled();
 });
 
@@ -355,8 +355,8 @@ it("distinguishes a received request and a refusal from arrival in the wallet", 
   savedRequests = [{ ...common, nonce: 3, state: "requested", seq: 40 }, { ...common, nonce: 4, state: "refused", seq: null }];
   render("/wallet/transfer?direction=to-funding");
   expect(screen.getByText("Exchange record 40")).toBeVisible();
-  expect(screen.getByText("The exchange received this request. Arrival in your wallet is still unconfirmed.")).toBeVisible();
-  expect(screen.getByText("The exchange refused this request.")).toBeVisible();
+  expect(screen.getByText("The exchange got your request. Check your wallet to see if the coins arrived.")).toBeVisible();
+  expect(screen.getByText("The exchange said no to this request.")).toBeVisible();
   expect(screen.getByRole("link", { name: "View transfers" })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
 });
 
