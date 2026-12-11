@@ -7,6 +7,55 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 116, keyboard focus in the wallet dialog (#89)
+
+Opening Connect wallet with the keyboard moves focus into the dialog. Tab and Shift+Tab stay inside. Escape closes the current dialog and returns focus to its opener. If setup removes the selected action or disables it while waiting for a wallet, keyboard navigation stays in the dialog. Wallet dialogs and transaction sheets now share the same keyboard behavior.
+
+**Red run.**
+
+At 293ae30 four modal unit tests failed on entry, reverse Tab, nested Escape and focus return. Chrome also found focus outside Get a wallet immediately after opening. At 67dc144 Escape reached the parent of a pending sheet, reverse Tab skipped its collapsed details summary, and Chrome lost focus when More ways to add a key disappeared. At 5aeab15 StrictMode moved focus off the password input and closing a wallet step with a removed trigger left the underlying review without focus. At 3d5c1a7 Chrome lost focus while the selected Nova button waited for the simulated wallet. Observing only the page body missed the interval between disabling the button and the browser delivering blur. Ran the UI Vitest files and the Nova Playwright fixture.
+
+**Green run.**
+
+6,401 Vitest tests in 287 files passed, along with TypeScript, repository guards and the production build. All 16 hosted-app Chrome tests and 66 layout tests passed. The wallet tests covered keyboard open and close, both tab directions, removing the setup action, and a pending wallet selection. Unit tests also covered nested dismissal, password autofocus, collapsed details, and returning focus when the opener has gone or a new screen has already taken focus. Sixteen deliberate mutations were caught and restored. The build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test (unique substring) |
+| --- | --- |
+| Skip initial focus | moves focus into the wallet |
+| Drop keyboard trapping | cycles from either end |
+| Let reverse Tab escape from the first button | cycles from either end |
+| Let forward Tab escape from the last button | cycles from either end |
+| Include disabled buttons in the cycle | cycles from either end |
+| Bubble Escape from a pending dialog | keeps Escape in a pending sheet |
+| Skip the inner Escape action | keeps the parent open |
+| Omit the details summary | closed details summary |
+| Include controls inside collapsed details | closed details summary |
+| Skip return to the opener | after closing with the close button |
+| Restore focus during StrictMode effect cleanup | under StrictMode |
+| Lose focus when the underlying trigger is gone | if the initiating control disappears |
+| Steal focus from the new screen | on the next screen |
+| Leave focus on the page when the action disappears | when the current setup action disappears |
+| Wait for the deferred blur of a disabled wallet button | before the browser delivers |
+| Ignore a disabled attribute change without replacing the button | before the browser delivers |
+
+**Pre-submission review.**
+
+Reviewed the complete diff against main 366b6b7, #89, the connection sheet from #219 and waiting-order focus from #220. Traced the shared panel through Connect wallet, Unlock, settings, cancel confirmation and transaction sheets. Review reproduced lost focus on removed and disabled controls, StrictMode password autofocus and returning from a replaced trigger. Added failing tests before the fixes. A browser mutation that waited for blur sometimes passed because a later render also ran the focus check. At b04b3c1 an isolated disabled-button test caught that mutation deterministically and caught ignoring the disabled attribute. Rechecked effect cleanup, the underlying dialog, focus arriving on a new screen, the restored diff and both browser suites.
+
+**Remaining work.**
+
+QUAL-2 remains open. The Chrome wallet provider is a local fixture. Physical devices, screen-reader sessions, mobile app switching and representative-phone performance measurements still require evidence. The next iteration covers Funds and History wording in Help and recovery (#56).
+
+- TDD-red: 293ae30 | src/ui/Modal.test.tsx | src/ui/index.tsx
+- TDD-red: 293ae30 | src/ui/Modal.test.tsx | src/ui/DialogPanel.tsx
+- TDD-red: 67dc144 | src/ui/Sheet.test.tsx | src/ui/Sheet.tsx
+- TDD-red: 67dc144 | src/ui/Sheet.test.tsx | src/ui/DialogPanel.tsx
+- TDD-red: 67dc144 | e2e/tests/12-nova-wallet.spec.ts | src/ui/DialogPanel.tsx
+- TDD-red: 5aeab15 | src/ui/Modal.test.tsx | src/ui/DialogPanel.tsx
+- TDD-red: 3d5c1a7 | e2e/tests/12-nova-wallet.spec.ts | src/ui/DialogPanel.tsx
+
 ## 2026-12-11 - Iteration 115, shared view names and draft replacement warnings (#56)
 
 When handing a draft from Simple to Advanced, the warning now describes the draft that will actually be replaced. A saved sell draft survives a buy handoff and vice versa. The warning includes changes to price, amount, order type, time in force, post only and expiry. Wallet instructions, review settings and the chosen-price handoff now use the same view names as the toggle. The handoff guidance also uses the button’s own label.
