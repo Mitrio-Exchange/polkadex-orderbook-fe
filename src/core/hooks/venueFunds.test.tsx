@@ -559,3 +559,8 @@ it("never signs a manual collection that has no reviewed fee", async () => {
   expect(sent).toEqual([]);
   expect(account.claim).not.toHaveBeenCalled();
 });
+
+it("returns an unavailable fee when the collection provider is missing", async () => {
+  const { result } = renderHook(() => useWithdrawsProvider());
+  await expect(result.current.onQuoteClaimFee({ main: funding.address, sid: 1, leaves: [] })).rejects.toThrow();
+});

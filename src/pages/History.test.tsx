@@ -1972,3 +1972,11 @@ describe("manual collection fee review", () => {
     expect(collectReview.submit).not.toHaveBeenCalled();
   });
 });
+
+it("keeps exact manual collection amounts visible when the floating balance is rounded", async () => {
+  lists = { ...ROWS, allWithdrawals: [{ ...ROWS.allWithdrawals[0], asset: { id: "native", ticker: "UNIT", decimal: 12 },
+    amountText: "9007.199254740993", amount: 9007.199254740992 }] };
+  await open("Withdrawals");
+  const card = screen.getByRole("button", { name: COLLECT.collectYourself }).parentElement!.parentElement!;
+  expect(within(card).getByText("9007.199254740993")).toBeVisible();
+});
