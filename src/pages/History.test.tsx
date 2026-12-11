@@ -1638,6 +1638,65 @@ describe("indexed deposits in Funds added", () => {
     const [head,row] = await downloadHistoryCsv();
     expect(row.split(",")[head.split(",").indexOf("Rows shown")]).toContain("Could not read the recent log.");
   });
+  async function chooseDepositDay(instant: Date) {
+    const day = format(instant, "yyyy-MM-dd");
+    for (const label of ["From (local date)", "Through (local date)"]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: day } });
+    }
+    await userEvent.click(screen.getByRole("button", { name: "Apply dates" }));
+  }
+  const rangeDeposits = () => screen.getByRole("button", { name: "Read all deposits for these dates" });
+  const depositsComplete = "All deposit pages from this source were read.";
+  it("exports the requested deposit date range across all source pages", async () => {
+    lists = { ...ROWS, deposits: [] };
+    const older = { ...verified, id: "4789-0", blockNumber: "4789", timestamp: "2026-11-10T09:54:00Z" };
+    const second = depositFixture.data.venueDeposits.nodes[1];
+    const reads = mount([answer([older], "before", true), answer([verified], "inside", true), answer([second])]);
+    expect(screen.queryByRole("button", { name: "Read all deposits for these dates" })).toBeNull();
+    await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
+    expect(reads).not.toHaveBeenCalled();
+    await userEvent.click(rangeDeposits());
+    expect(await screen.findByText(depositsComplete)).toBeVisible();
+    const [head, ...rows] = await downloadHistoryCsv();
+    const columns = head.split(",");
+    expect(rows.map(row => row.split(",")[columns.indexOf("Event ID")])).toEqual([second.id, verified.id]);
+    expect(rows.every(row => row.split(",")[columns.indexOf("Rows shown")].includes(depositsComplete))).toBe(true);
+    expect(reads.mock.calls.map(([args]) => args.after)).toEqual([null, "before", "inside"]);
+  });
+  it("resumes a failed deposit range read and withholds completion for an unresolved overlap", async () => {
+    lists = { ...ROWS, deposits: [log] };
+    const reads = mount([answer([verified], "valid", true), { errors: [{ message: "offline" }] },
+      answer([depositFixture.data.venueDeposits.nodes[1]])]);
+    await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
+    await userEvent.click(rangeDeposits());
+    expect(await screen.findByText("Could not read these records. Try again.")).toBeVisible();
+    expect(screen.queryByText(depositsComplete)).toBeNull();
+    await userEvent.click(rangeDeposits());
+    await screen.findByText("2026-11-18 09:56:12 UTC");
+    expect(reads.mock.calls.map(([args]) => args.after)).toEqual([null, "valid", "valid"]);
+    const [, row] = await downloadHistoryCsv();
+    expect(row).toContain("Some older records still need a match.");
+    expect(row).not.toContain(depositsComplete);
+    depositNonceRead.mockResolvedValue(log.ingressNonce);
+    await userEvent.click(screen.getByRole("button", { name: "Check network record" }));
+    expect(await screen.findByText(depositsComplete)).toBeVisible();
+  });
+  it("pauses deposit range export at the page budget and preserves its resume point", async () => {
+    lists = { ...ROWS, deposits: [] };
+    const reads = mount(Array.from({ length: 21 }, (_, n) => {
+      const height = String(4790 + n);
+      return answer([{ ...verified, id: height + "-3", blockNumber: height }], "p" + n, n < 20);
+    }));
+    await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
+    await userEvent.click(rangeDeposits());
+    await screen.findByText("This read paused. Read again for more deposits.");
+    expect(reads).toHaveBeenCalledTimes(20);
+    expect(screen.queryByText(depositsComplete)).toBeNull();
+    await userEvent.click(rangeDeposits());
+    expect(await screen.findByText(depositsComplete)).toBeVisible();
+    expect(reads.mock.calls[20][0].after).toBe("p19");
+    expect((await downloadHistoryCsv()).slice(1)).toHaveLength(21);
+  });
   it("reads older deposits for the funding wallet after the recent log is empty", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const row = depositFixture.data.venueDeposits.nodes[0];
