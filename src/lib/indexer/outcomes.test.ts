@@ -206,7 +206,7 @@ it("keeps each side's fee and exact units when one wallet owns both sides", () =
 it("withholds the receipt if a single fill charged more than it paid or had no lots", () => {
   const fill = signedRecords[3];
   if (fill.outcome !== "filled") throw new Error("fixture");
-  for (const change of [{ maker_fee: "1001" }, { lots: "0" }, { base_amount: "0" }, { quote_amount: "0" }]) {
+  for (const change of [{ maker_fee: "1001" }, { lots: "0" }, { base_amount: "0" }, { quote_amount: "0", maker_fee: "0" }]) {
     const earlier = projectOrders([signedRecords[0], signedRecords[1], { ...fill, ...change }], "46", "300");
     const later = projection([6, 7], "47");
     expect(makerRows(later, earlier)[0].receipt).toBeNull();
