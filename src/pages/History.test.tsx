@@ -1220,6 +1220,31 @@ describe("collection evidence in Sends to wallet", () => {
     expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
   });
 
+  it("loads older collected sends and combines an exact overlap with the recent list once", async () => {
+    const pending = { ...collected, index: 1, status: "PENDING" };
+    lists = { ...ROWS, allWithdrawals: [pending, collected] };
+    const older = { ...source, id: "10-0", snapshotId: "10", blockNumber: "4500",
+      timestamp: "2026-11-15T10:00:00Z", amount: "120000001" };
+    const accountReads = serve([{ data: { ...healthFixture.data, venueWithdrawals: {
+      nodes: [older, { ...source, amount: "9007199254740993000001" }],
+      pageInfo: { endCursor: "last", hasNextPage: false },
+    } } }]);
+    start();
+    expect(accountReads).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Load collected sends" }));
+    expect(await screen.findByText("Send reference 10-0")).toBeVisible();
+    expect(screen.getAllByText("Send reference 12-0")).toHaveLength(1);
+    expect(screen.getByText("Send reference 12-1")).toBeVisible();
+    expect(await exportedDates()).toEqual([
+      ["12-0", collectionTime, collectionTime],
+      ["10-0", "2026-11-15T10:00:00.000Z", "2026-11-15T10:00:00.000Z"],
+      ["12-1", "", ""],
+    ]);
+    const [header, ...records] = await downloadHistoryCsv();
+    const index = header.split(",").indexOf("Amount");
+    expect(records[1].split(",")[index]).toBe("120.000001");
+  });
+
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
     start();
