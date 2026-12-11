@@ -14,7 +14,8 @@ import { snapshotKey } from "@/lib/indexer/tradeFile";
 import type { IndexedOrder, IndexerHealth } from "@/lib/indexer/types";
 import { Button } from "@/ui";
 
-type Props = { url: string; genesis: string; account: string; market: string; choice?: { id: string } };
+export type PastOrderChoice = { id: string; clearIf?: string };
+type Props = { url: string; genesis: string; account: string; market: string; choice?: PastOrderChoice };
 type Found = { order: IndexedOrder | null; source: IndexerHealth };
 
 function IndexCoverage({ source }: { source: IndexerHealth }) {
@@ -62,7 +63,8 @@ function Lookup({ url, genesis, account, market, choice }: Props) {
   const active = useRef<AbortController>();
   useLayoutEffect(() => () => active.current?.abort(), []);
   useLayoutEffect(() => {
-    if (!choice) return;
+    // A shortcut is a user action. Forget only clears the input it referred to.
+    if (!choice || (choice.clearIf !== undefined && choice.clearIf !== id)) return;
     active.current?.abort(); active.current = undefined;
     setId(choice.id);
     setResult(undefined);

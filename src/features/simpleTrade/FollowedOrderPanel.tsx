@@ -8,10 +8,10 @@ import { historyHeight } from "@/lib/account/removalHistory";
 import { accountHex } from "@/lib/indexer/account";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { Button } from "@/ui";
-import { PastOrderLookup } from "./PastOrderLookup";
+import { PastOrderLookup, type PastOrderChoice } from "./PastOrderLookup";
 
 type PanelProps = { market: string; visible: boolean; children: (follow?: (id: number) => void) => ReactNode };
-type Reference = { id: string; notice?: string };
+type Reference = { id: string; unreadable?: boolean; notice?: string };
 
 function readReference(key: string | null): Reference {
   if (!key) return { id: "" };
@@ -20,14 +20,14 @@ function readReference(key: string | null): Reference {
     if (id === null) return { id: "" };
     if (historyHeight(id) && id !== "0") return { id };
   } catch { /* A tab can disable storage. Manual lookup still works. */ }
-  return { id: "", notice: T.followReadFailed };
+  return { id: "", unreadable: true, notice: T.followReadFailed };
 }
 
 function ScopedPanel({ storageKey, account, genesis, market, visible, children }: PanelProps & {
   storageKey: string | null; account: string; genesis?: string;
 }) {
   const [reference, setReference] = useState(() => readReference(storageKey));
-  const [choice, choose] = useState({ id: reference.id });
+  const [choice, choose] = useState<PastOrderChoice>({ id: reference.id });
   function follow(number: number) {
     if (!storageKey || !Number.isSafeInteger(number) || number < 1) return;
     const id = String(number);
@@ -42,14 +42,14 @@ function ScopedPanel({ storageKey, account, genesis, market, visible, children }
     try { sessionStorage.removeItem(storageKey); }
     catch { setReference({ ...reference, notice: T.followForgetFailed }); return; }
     setReference({ id: "" });
-    choose({ id: "" });
+    choose({ id: "", clearIf: reference.id });
   }
   return <>
     {visible && account && genesis && <div className="min-w-0 space-y-2 py-2">
       {storageKey && <p className="text-xs text-muted">{T.followScope}</p>}
-      {reference.id && <div className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
-        <p>{T.followed(reference.id)}</p>
-        {indexerSetting.state === "ready" && <Button size="sm" variant="secondary" onClick={() => choose({ id: reference.id })}>
+      {(reference.id || reference.unreadable) && <div className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
+        {reference.id && <p>{T.followed(reference.id)}</p>}
+        {reference.id && indexerSetting.state === "ready" && <Button size="sm" variant="secondary" onClick={() => choose({ id: reference.id })}>
           {T.useOrder(reference.id)}
         </Button>}
         <Button size="sm" variant="secondary" onClick={forget}>{T.forget}</Button>
