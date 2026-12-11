@@ -1,3 +1,4 @@
+import { WALLET } from "@/lib/routes/wallet";
 import { WALLET_REMAINDER } from "@/copy/walletRemainder";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
@@ -623,7 +624,12 @@ it("shows each signing stage and discards a late result after the wallet changes
 it("keeps a definitively refused amount editable only after returning to the form", async () => {
   mock.deposit.mockResolvedValue({ state: "failed", hash: `0x${"ab".repeat(32)}` });
   open({ path: "/wallet/transfer" }); await userEvent.click(screen.getByRole("button", { name: M.confirm }));
-  expect(screen.getByText(P.failed)).toBeInTheDocument();
+  const refusal = screen.getByText(P.failed);
+  expect(refusal).toHaveAttribute("role", "status");
+  expect(refusal).toHaveTextContent(/network refused this transfer/i);
+  expect(refusal).toHaveTextContent(/network fee may still apply/i);
+  expect(refusal).toHaveTextContent(/check your wallet balance in Funds and review the amount/i);
+  expect(screen.getByRole("link", { name: P.funds })).toHaveAttribute("href", WALLET.root);
   expect(screen.queryByText(P.finalized)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: P.again }));
   expect(screen.getByPlaceholderText("0.00")).toHaveValue("17.7");
@@ -634,6 +640,9 @@ it("does not call an uncertain send a failure or offer a resend", async () => {
   open({ path: "/wallet/transfer" }); await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByText(P.unknown)).toBeInTheDocument(); expect(screen.getByText(P.noRepeat)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: P.again })).not.toBeInTheDocument();
+  expect(screen.queryByText(P.failed)).not.toBeInTheDocument();
+  expect(screen.queryByText(/review the amount/i)).not.toBeInTheDocument();
+  expect(mock.deposit).toHaveBeenCalledOnce();
   // An uncertain add is looked for where adds are listed, not on the first tab.
   expect(screen.getByRole("link", { name: P.activity })).toHaveAttribute("href", historyLink(HISTORY_TAB.deposits));
 });
