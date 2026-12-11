@@ -23,10 +23,11 @@ export function hasTradeFile(anchor: TradeSnapshotAnchor) {
 }
 
 export function sameFinalizedSnapshot(before: TradeSnapshotAnchor, after: TradeSnapshotAnchor) {
-  return hasTradeFile(after) && before.snapshotId === after.snapshotId && before.blockNumber === after.blockNumber &&
-    before.outcomesRoot.toLowerCase() === after.outcomesRoot.toLowerCase() &&
-    (BigInt(after.finalizedHeight) > BigInt(before.finalizedHeight) ||
-      (after.finalizedHeight === before.finalizedHeight && after.finalizedHash.toLowerCase() === before.finalizedHash.toLowerCase()));
+  if (after.governance || before.snapshotId !== after.snapshotId || before.blockNumber !== after.blockNumber ||
+      before.outcomesRoot.toLowerCase() !== after.outcomesRoot.toLowerCase()) return false;
+  const sameHead = after.finalizedHash.toLowerCase() === before.finalizedHash.toLowerCase();
+  if (sameHead) return after.finalizedHeight === before.finalizedHeight && after.status === before.status;
+  return BigInt(after.finalizedHeight) > BigInt(before.finalizedHeight);
 }
 
 async function fileBytes(response: Response) {

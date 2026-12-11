@@ -71,9 +71,9 @@ export function TradeSnapshotReads({ network, children }: {
       job.signal.throwIfAborted();
       const fresh = await venue.tradeSnapshotAnchor(target);
       job.signal.throwIfAborted();
+      if (!sameFinalizedSnapshot(anchor, fresh)) return show({ failed: mode });
       if (fresh.status === "revoked") network.markWithdrawn(fresh.snapshotId);
       if (fresh.status !== "accepted") return show({ anchor: fresh });
-      if (!sameFinalizedSnapshot(anchor, fresh)) return show({ failed: mode });
       show({ anchor: fresh, file: { matchesTrade: verified.matchesTrade } });
     } catch {
       show({ failed: mode });
