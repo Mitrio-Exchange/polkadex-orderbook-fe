@@ -1570,7 +1570,8 @@ describe("indexed deposits in Funds added", () => {
       const { query, variables } = JSON.parse(init.body);
       if (!query.includes("venueDeposits")) return new Response(JSON.stringify(healthFixture));
       reads(variables);
-      return new Response(JSON.stringify(pages.shift()));
+      const page = pages.shift();
+      return new Response(JSON.stringify(typeof page === "function" ? await page(init.signal) : page));
     }));
     render(<QueryClientProvider client={database}><MemoryRouter initialEntries={["/wallet/activity?tab=deposits"]}><History /></MemoryRouter></QueryClientProvider>);
     return reads;
@@ -1680,6 +1681,27 @@ describe("indexed deposits in Funds added", () => {
     depositNonceRead.mockResolvedValue(log.ingressNonce);
     await userEvent.click(screen.getByRole("button", { name: "Check network record" }));
     expect(await screen.findByText(depositsComplete)).toBeVisible();
+  });
+  it.each(["stop", "dates"])("cancels a deposit range read on %s", async action => {
+    lists = { ...ROWS, deposits: [] };
+    let finish!: () => void;
+    let signal!: AbortSignal;
+    const pending = async (requestSignal: AbortSignal) => {
+      signal = requestSignal;
+      await new Promise<void>(resolve => { finish = resolve; });
+      return answer([depositFixture.data.venueDeposits.nodes[1]], "delayed", true);
+    };
+    const reads = mount([answer([verified], "saved", true), pending]);
+    await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
+    await userEvent.click(rangeDeposits());
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+    const button = action === "stop" ? "Stop reading" : "Show all dates";
+    await userEvent.click(screen.getByRole("button", { name: button }));
+    expect(signal.aborted).toBe(true);
+    await act(async () => finish());
+    expect(reads).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(verified.extrinsicHash!)).toBeVisible();
+    expect(screen.queryByText(depositsComplete)).toBeNull();
   });
   it("pauses deposit range export at the page budget and preserves its resume point", async () => {
     lists = { ...ROWS, deposits: [] };
