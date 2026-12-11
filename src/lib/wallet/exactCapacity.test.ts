@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { exactCapacity, balanceText } from "./exactCapacity";
+import { toAssetRow } from "./overview";
+import { exactCapacity, balanceText, coinUnits } from "./exactCapacity";
 
 const base = { isNative: true, source: "10", native: "10", fee: "0.0128", reserve: "0.001", fromWallet: true };
 describe("exact transfer limits", () => {
@@ -40,4 +41,18 @@ describe("exact transfer limits", () => {
     expect(balanceText("0001.000001")).toBe("1.000001");
     for (const bad of [undefined, null, 1, "", "-1", "1e8", "1".repeat(101), `0.${"0".repeat(38)}1`]) expect(balanceText(bad)).toBeNull();
   });
+});
+
+it("converts exact receipt and wallet amounts at the u128 boundary", () => {
+  const max = (1n << 128n) - 1n;
+  expect(coinUnits(max.toString(), 0)).toBe(max);
+  expect(coinUnits(String(max + 1n), 0)).toBeNull();
+  expect(coinUnits("0.000001", 6)).toBe(1n);
+  expect(coinUnits("0.0000001", 6)).toBeNull();
+  expect(coinUnits(1, 0)).toBeNull();
+  const asset = { id: "local:1", decimal: 0, ticker: "Q", name: "Quote" };
+  const row = toAssetRow({ asset, freeText: max.toString(), reservedText: "0",
+    onChainBalance: String(max + 1n) }, "ready", "ready");
+  expect(row).toMatchObject({ ready: String(coinUnits(max.toString(), 0)), wallet: null });
+
 });

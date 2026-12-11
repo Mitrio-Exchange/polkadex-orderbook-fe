@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 89. PR #194 merged at 2223ffa. Wallet History and its date-range CSV include exact buy proceeds when a matching exchange receipt supplies them (#64). Historical gaps and live qualification remain open. Refreshing withdrawn snapshot status in History (#65) is next.
+
 2026-12-11, Iteration 88. PR #193 merged at 5470074. Wallet Trade History reconciles recent and indexed fills, retains withdrawn records and scopes the recent cache to the funding wallet (#65). Live indexer qualification, independent proof and review remain open. Matching exact buy receipts (#64) is next.
 
 2026-12-11, Iteration 87. PR #192 merged at ba6b18a. Trade History shows dated indexed fills, separate wallet receipts and exact sell proceeds (#64). Historical buy receipts and live indexer qualification remain open. Reconciling recent and indexed trades (#65) is next.

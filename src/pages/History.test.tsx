@@ -19,6 +19,7 @@ import ordersFixture from "@/lib/indexer/fixtures/myOrders.json";
 import depositFixture from "@/lib/indexer/fixtures/myDeposits.json";
 import withdrawalFixture from "@/lib/indexer/fixtures/myWithdrawals.json";
 import { History, OrderHistory, TradeHistory } from "./History";
+import { toMarket, toUserTrade } from "@orderbook/core/utils/orderbookService/venue/mapping";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { ORDER_STATUS } from "@/copy/orderStatus";
 import { COLLECT } from "@/copy/collect";
@@ -2076,6 +2077,97 @@ describe("indexed trade range export", () => {
     expect(await downloadHistoryCsv(recentDownload)).toHaveLength(12);
     expect(await downloadHistoryCsv(download)).toHaveLength(2);
     expect(accountCalls).toHaveBeenCalledTimes(1);
+  });
+
+  // Build the recent receipt through the gateway mapper. The index reports raw units and lot
+  // counts, while the gateway's wallet receipt reports decimal strings in the received coin.
+  function matchedBuy() {
+    const base = { id: "native", ticker: "UNIT", name: "Unit", decimal: 12 };
+    const quote = { id: "local:1", ticker: "Q", name: "Quote", decimal: 6 };
+    const lot = 2251799813685248251n;
+    const gross = String(lot * BigInt(buy.lots));
+    const net = String(BigInt(gross) - BigInt(buy.takerFee));
+    const { terms, market } = toMarket({ id: buy.market, base: base.id, quote: quote.id, tick: "1",
+      lot: String(lot), min_notional: "1", maker_fee_bps: 10, taker_fee_bps: 20, enabled: true }, base, quote);
+    const trade = toUserTrade({ seq: Number(buy.seq), ts_ms: from.getTime(), market: buy.market, price: buy.price,
+      lots: buy.lots, base_amount: gross, quote_amount: buy.quoteAmount, maker_order_id: Number(buy.makerOrder),
+      taker_order_id: Number(buy.takerOrder), maker_side: "sell", maker: buy.maker, taker: buy.taker,
+      maker_fee: buy.makerFee, taker_fee: buy.takerFee }, terms, market, buy.taker);
+    return { trade, gross, net };
+  }
+
+  it("shows exact buy proceeds from a matched wallet receipt and identifies the source", async () => {
+    wallet.trade = "5Trade";
+    const { trade, gross, net } = matchedBuy();
+    lists = { ...ROWS, trades: [trade] };
+    serve([page([buy], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Trades for these dates" });
+    const receipt = within(list).getByRole("group", { name: "Order that matched it" });
+    expect(within(receipt).getByText(gross)).toBeVisible();
+    expect(within(receipt).getByText(net)).toBeVisible();
+    expect(within(receipt).getByText("The buy totals come from the exchange receipt for this trade.")).toBeVisible();
+    expect(within(receipt).getByText(buy.takerFee)).toBeVisible();
+    expect(screen.queryByText("Buy totals are blank in the CSV.")).toBeNull();
+    expect(within(list).getByText("Network record not checked")).toBeVisible();
+  });
+
+  it.each(["failed", "loading"])("removes matched amounts from the list and download when the exchange read is %s", async state => {
+    wallet.trade = "5Trade";
+    const { trade, gross } = matchedBuy();
+    let ready = true;
+    vi.mocked(useTradeHistory).mockImplementation(() => ({
+      trades: [trade], isLoading: !ready && state === "loading", isError: !ready && state === "failed",
+    } as ReturnType<typeof useTradeHistory>));
+    serve([page([{ ...buy, revoked: true }], "one")]);
+    const view = render(tree());
+    try {
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      expect(await screen.findByText(gross)).toBeVisible();
+      expect(screen.getByText("Network record withdrawn")).toBeVisible();
+      ready = false;
+      view.rerender(tree());
+      expect(screen.queryByText(gross)).toBeNull();
+      const [header, row] = await downloadHistoryCsv(download);
+      expect(row.split(",")[header.split(",").indexOf("Gross in the coin's smallest units")]).toBe("");
+      expect(screen.getByText("Network record withdrawn")).toBeVisible();
+    } finally {
+      view.unmount();
+      vi.mocked(useTradeHistory).mockReset();
+    }
+  });
+
+  it.each(["price", "lots", "role"] as const)("withholds buy totals when the gateway execution disagrees on %s", async field => {
+    wallet.trade = "5Trade";
+    const { trade, gross } = matchedBuy();
+    lists = { ...ROWS, trades: [trade] };
+    const changed = field === "role"
+      ? { ...buy, maker: buy.taker, taker: buy.maker, makerSide: "buy", makerFee: buy.takerFee }
+      : { ...buy, [field]: String(BigInt(buy[field]) + 1n) };
+    serve([page([changed], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Trades for these dates" });
+    expect(within(list).queryByText(gross)).toBeNull();
+    expect(within(list).getByText("Buy totals are not known. The index gives the size in lots.")).toBeVisible();
+  });
+
+  it("exports only matched buy proceeds and keeps an unrelated buy explicitly unknown", async () => {
+    wallet.trade = "5Trade";
+    const { trade, gross, net } = matchedBuy();
+    const other = { ...buy, id: "101:97:101", seq: "101", takerOrder: "101", tsMs: String(from.getTime()+1) };
+    lists = { ...ROWS, trades: [trade, { ...trade, tradeId: other.id, side: "Ask", timestamp: new Date(Number(other.tsMs)) }] };
+    serve([page([buy, other], "both")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Trades for these dates" });
+    expect(screen.getByText("Buy totals are blank for trades without a matching receipt.")).toBeVisible();
+    const [header, known, unknown] = await downloadHistoryCsv(download);
+    const receiptCells = (line: string) => ["Gross in the coin's smallest units", "Net in the coin's smallest units", "Amount note"]
+      .map(label => line.split(",")[header.split(",").indexOf(label)]);
+    expect(receiptCells(known)).toEqual([gross, net, "The buy totals come from the exchange receipt for this trade."]);
+    expect(receiptCells(unknown)).toEqual(["", "", "Buy totals are blank. The index gives the size in lots."]);
   });
 
   it("reconciles overlapping recent and indexed trades into one dated entry per fill", async () => {

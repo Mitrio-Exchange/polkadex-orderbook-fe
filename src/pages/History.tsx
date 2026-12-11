@@ -48,7 +48,7 @@ import { fromAppTrade } from "@/lib/indexer/merge";
 import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { IndexedTradeList } from "@/components/wallet/IndexedTradeList";
 import { IndexedHistoryFields, type HistoryField } from "@/components/wallet/IndexedHistoryList";
-import { IndexedOrderExport, IndexedTradeExport } from "@/components/wallet/IndexedHistoryExport";
+import { IndexedOrderExport, IndexedTradeExport, type IndexedHistoryRange } from "@/components/wallet/IndexedHistoryExport";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
@@ -151,7 +151,7 @@ export function History() {
           </div>
           <div className="min-h-[300px]">
             {tab === HISTORY_TAB.trades && indexedRange && selectedAddresses.tradeAddress
-              ? <IndexedTradeExport {...indexedRange} renderHistory={rows => <TradeHistoryRows indexed={rows} />} />
+              ? <TradeHistoryRows range={indexedRange} />
               : <>
                 <HistoryList tab={tab} transferRange={transferRange} />
                 {tab === HISTORY_TAB.trades && indexedRange && <IndexedTradeExport {...indexedRange} />}
@@ -423,10 +423,19 @@ const recentTradeFields: HistoryField<RecentTrade>[] = [
   { label: HISTORY.snapshotEvidence, value: () => HISTORY.snapshotUnchecked },
 ];
 
-function TradeHistoryRows({ indexed }: { indexed?: WalletTradeLeg[] | null }) {
+function TradeHistoryRows({ range }: { range?: IndexedHistoryRange }) {
+  const recent = useTradeHistory(DEFAULT_BATCH_LIMIT);
+  if (!range) return <TradeHistoryContent recent={recent} />;
+  return <IndexedTradeExport {...range} recent={recent.isError || recent.isLoading ? undefined : recent.trades}
+    renderHistory={indexed => <TradeHistoryContent recent={recent} indexed={indexed} />} />;
+}
+
+function TradeHistoryContent({ recent, indexed }: {
+  recent: ReturnType<typeof useTradeHistory>; indexed?: WalletTradeLeg[] | null;
+}) {
   const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
-  const { trades, checkedAt, hasUndated, observedDates, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
+  const { trades, checkedAt, hasUndated, observedDates, isLoading, isError } = recent;
   const state = (
     <ListState
       // Account-scoped. Without this the panel spins forever for a

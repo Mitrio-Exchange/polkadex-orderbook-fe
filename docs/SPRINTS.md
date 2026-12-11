@@ -7,6 +7,62 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 89, matched buy receipts in wallet History (#64)
+
+Wallet Trade History shows exact gross and net buy proceeds when a recent exchange receipt matches the indexed fill for that wallet. The date-range CSV carries the same smallest-unit amounts and identifies the exchange receipt in its amount note. The index supplies the fee and snapshot status. The receipt can establish an amount even when the snapshot is marked withdrawn. A failed or loading exchange read removes the extra amounts from both outputs.
+
+**Red run.** The two route tests at 1ef1c6b failed on a missing gross value of 90071992547409930040 and two blank CSV cells. At d2d2f56, 20 focused tests failed on the missing matching behavior, shared unit converter and mixed-range notice. Review tests at 42d0f80 exposed false matches on price, lots and wallet role, identical receipts discarded as ambiguous, and an unreadable date that threw. The mapper lacked the exact execution terms. At 2cdb856, removing the source-state guard exposed stale totals in two route tests. At 59932ab, the screen and export failed their revised wording assertions. Removing the optional execution declaration also failed the TypeScript contract test.
+
+**Green run.** With Node 22 and the tracked example settings, 5,900 tests passed in 280 files. Application TypeScript, the separate trade type contract check, repository guards and the production build passed. Four local Chrome layout checks passed for indexed trades and orders at 320 px with 200% text and 1280 px with default text. The matched-receipt screen and CSV were exercised through the wallet History route using a trade produced by the gateway mapper. The build retained the existing chunk-size warning.
+
+**Mutation probes.**
+
+| Deliberate change, restored | Test that failed |
+| --- | --- |
+| ignore the trade ID | withholds a receipt with a mismatched trade ID |
+| ignore trade time | withholds a receipt with a mismatched timestamp |
+| ignore the wallet side | withholds a receipt with a mismatched wallet side |
+| admit a reverted exchange fill | withholds a receipt with a mismatched reverted exchange fill |
+| ignore the exchange market ID | withholds a receipt with a mismatched market ID |
+| ignore the asset pair | withholds a receipt with a mismatched base coin ID |
+| ignore the received ticker | withholds a receipt with a mismatched received coin |
+| ignore the executed base amount | withholds a receipt with a mismatched gross and executed base |
+| ignore the quote sum | withholds a receipt with a mismatched quote sum |
+| accept the other wallet fee | withholds a receipt with a mismatched wallet fee |
+| ignore gross minus fee | withholds a receipt with a mismatched receipt arithmetic |
+| round a large net | shows exact buy proceeds |
+| round a large gross | shows exact buy proceeds |
+| drop an exact zero net | matches taker and maker |
+| assign a self-trade buy receipt | refuses ambiguous repeats |
+| ignore the gateway maker or taker | withholds buy totals when the gateway execution disagrees on role |
+| ignore the execution price | withholds buy totals when the gateway execution disagrees on price |
+| ignore the execution lots | withholds buy totals when the gateway execution disagrees on lots |
+| select a conflicting repeated receipt | accepts equivalent repeated |
+| discard a conflicting duplicate | accepts equivalent repeated |
+| swap the mapped execution role | reads my side and my fee |
+| allow an amount beyond u128 | converts exact receipt |
+| omit the current exchange read | shows exact buy proceeds |
+| label a partially known CSV as all unknown | exports only matched buy proceeds |
+| remove the source from CSV rows | exports only matched buy proceeds |
+| remove the receipt source on screen | shows exact buy proceeds |
+| keep a failed cached read | removes matched amounts from the list and download when the exchange read is failed |
+| keep a loading cached read | removes matched amounts from the list and download when the exchange read is loading |
+| remove optional execution terms from the public trade type | keeps gateway execution terms exact and optional (TypeScript) |
+
+**Pre-submission review.** Compared the final diff with main at 2223ffa, #64 and the gateway receipt, indexed export and reconciliation work in #143, #182, #193 and #194. Checked both wallet sides, self-trades, exact zero, u128 bounds, matching fields, old records, ambiguous duplicates, wallet and date changes, outages, and pure-index and recent-only views. The first version rejected matching duplicate receipts and did not detect a disagreement in the raw execution terms. Matching now accepts equivalent repeats and checks the role, unit price and lots retained by the gateway mapper. The shared trade-key reader rejects an unreadable date. A second review added checks for stale receipts and the optional public type. The source notice failed the reading-level test at 1.57 syllables per word. The shorter words in the final notice passed. The external UX file was unavailable, so the review used its tracked copy.
+
+#64 and FC-09 remain partial. Buys outside the recent source window and self-trades without a separate wallet-side buy receipt keep their indexed fee and unknown totals. Old mapped records can be matched by wallet side, ID, time, coin pair, amounts and fee. New records also check the execution role, price and lots. Testnet handler qualification, independent rebuilding and independent review remain open. The two source downloads retain their respective coverage.
+
+- TDD-red: 1ef1c6b | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 1ef1c6b | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 1ef1c6b | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: d2d2f56 | src/lib/indexer/tradeReceipts.test.ts | src/lib/indexer/tradeReceipts.ts
+- TDD-red: d2d2f56 | src/lib/wallet/exactCapacity.test.ts | src/lib/wallet/exactCapacity.ts
+- TDD-red: d2d2f56 | src/lib/wallet/exactCapacity.test.ts | src/lib/wallet/overview.ts
+- TDD-red: 42d0f80 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/venue/mapping.ts
+- TDD-red: 42d0f80 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/types.ts
+- TDD-red: 59932ab | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 88, reconcile exchange and indexed wallet trades (#65)
 
 Wallet Trade History now shows one dated entry for each identifiable fill after the index returns the complete selected range. The list matches the exchange and index by trade ID, orders fills newest first and retains the index record for an overlap, including withdrawn records. A self-trade keeps both wallet receipts. Each row in the combined list identifies its source. An exchange row without a usable ID or time stays visible separately if the recent read returned it. Each download keeps its original source coverage and units.

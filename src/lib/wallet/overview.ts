@@ -1,5 +1,5 @@
-import { balanceText } from "./exactCapacity";
-import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { coinUnits } from "./exactCapacity";
+import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import type { BalanceReadState } from "./balanceFreshness";
 
 export type ReadState = BalanceReadState;
@@ -10,13 +10,6 @@ type CoinBalance = {
   onChainBalance?: unknown;
   walletTotalText?: unknown;
 };
-
-function coinUnits(value: unknown, decimals: number): bigint | null {
-  if (!Number.isSafeInteger(decimals) || decimals < 0 || decimals > 38) return null;
-  const exact = balanceText(value);
-  const units = exact === null ? null : textUnits(exact, decimals);
-  return units !== null && units < (1n << 128n) ? units : null;
-}
 
 export function walletHoldingText(balance: CoinBalance): string | null {
   const { id, decimal } = balance.asset;
