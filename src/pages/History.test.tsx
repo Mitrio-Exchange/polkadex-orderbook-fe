@@ -1993,3 +1993,17 @@ it("keeps exact manual collection amounts visible when the floating balance is r
   const card = screen.getByRole("button", { name: COLLECT.collectYourself }).parentElement!.parentElement!;
   expect(within(card).getByText("9007.199254740993")).toBeVisible();
 });
+
+it("describes only the fees of the selected collection group and leaves missing amounts unknown", async () => {
+  lists = { ...ROWS, allWithdrawals: [38, 39].map(snapshot_id => ({ ...ROWS.allWithdrawals[0], snapshot_id,
+    asset: { id: "native", ticker: "UNIT", decimal: 12 }, amount: 0 })) };
+  await open("Withdrawals");
+  const buttons = screen.getAllByRole("button", { name: COLLECT.collectYourself });
+  expect(buttons).toHaveLength(2);
+  for (const button of buttons) {
+    const group = button.parentElement!;
+    expect(within(group).getByText(/once\./i)).toBeVisible();
+    expect(within(group).getByText(UNKNOWN_FIGURE)).toBeVisible();
+    expect(button).toBeDisabled();
+  }
+});
