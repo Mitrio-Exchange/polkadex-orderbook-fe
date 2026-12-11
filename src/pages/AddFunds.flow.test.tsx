@@ -7,7 +7,7 @@ vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLi
   const balance = row ? textUnits(row.onChainBalance, row.asset.decimal) : null;
   return { limit: balance === null ? null : { balance, minimum: 1n, max: balance > 1n ? balance - 1n : 0n, blocked: balance === 0n ? "empty" : balance === 1n ? "minimum" : null }, loading: false, failed: false };
 } }));
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HashRouter, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -69,6 +69,36 @@ function open({ amount = "17.7", asset = "local:7", path = "/wallet/deposit", st
   </MemoryRouter>;
   const view = render(ui()); return { ...view, redraw: () => view.rerender(ui()) };
 }
+it("opens funding over the original Simple trade with the exact shortfall and one wallet confirmation", async () => {
+  mock.funds = assets.map(asset => ({ asset, free: 12.3, freeText: "12.3", onChainBalance: "100" }));
+  open({ path: "/trading", state: {} });
+  await userEvent.type(screen.getByRole("textbox"), "30");
+  await userEvent.click(screen.getByRole("button", { name: S.addFunds }));
+  const sheet = await screen.findByRole("dialog", { name: S.addFunds });
+  const form = within(sheet);
+  expect(form.getByDisplayValue("17.7")).toBeVisible();
+  expect(sheet).toHaveTextContent("USDT");
+  expect(form.getByText(T.feeEstimate("0.0128", "PDEX"))).toBeVisible();
+  expect(form.getByRole("button", { name: M.confirm })).toBeEnabled();
+  expect(screen.getByDisplayValue("30")).toBeInTheDocument();
+  expect(mock.deposit).not.toHaveBeenCalled();
+  expect(mock.order).not.toHaveBeenCalled();
+});
+
+it("returns from the funding sheet to the same unsubmitted trade", async () => {
+  open({ path: "/trading", state: {} });
+  await userEvent.type(screen.getByRole("textbox"), "30.25");
+  await userEvent.click(screen.getByRole("button", { name: S.addFunds }));
+  const sheet = await screen.findByRole("dialog", { name: S.addFunds });
+  expect(within(sheet).getByDisplayValue("30.25")).toBeVisible();
+  fireEvent.keyDown(sheet, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("textbox")).toHaveValue("30.25");
+  expect(screen.getByRole("button", { name: S.addFunds })).toBeVisible();
+  expect(mock.deposit).not.toHaveBeenCalled();
+  expect(mock.order).not.toHaveBeenCalled();
+});
+
 it("carries the coin and amount through Add funds, without sending until the user acts", async () => {
   open(); expect(screen.getByRole("heading", { name: T.title })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("link", { name: new RegExp(T.inWallet) }));
