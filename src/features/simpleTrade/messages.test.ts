@@ -137,6 +137,11 @@ describe("the result", () => {
       .not.toBe(plainReason({ kind: "rejected", reason: "MarketDisabled", message: "server" }));
   });
 
+  it("keeps a legacy halt separate from a closed pair when the reason name is missing", () => {
+    expect(plainReason({ kind: "rejected", message: "The venue is halted and takes no new orders." })).toBe(T.why.stopped);
+    expect(plainReason({ kind: "rejected", message: "This market is not trading at the moment." })).toBe(T.why.marketClosed);
+  });
+
   it("does not misclassify a new named refusal using an old sentence", () => {
     expect(plainReason({ kind: "rejected", reason: "FutureReason", message: "Your trading balance does not cover this order." }))
       .toBe(T.why.other);

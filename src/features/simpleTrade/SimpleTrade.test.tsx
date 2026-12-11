@@ -204,6 +204,10 @@ describe("buying with the Simple view", () => {
     const result = within((await screen.findByText(side === "buy" ? T.failedBuy : T.failedSell)).closest('[role="status"]') as HTMLElement);
     expect(result.getByRole("link", { name: new RegExp(destination) })).toHaveAttribute("href", href);
     expect(result.queryByText(/still updating|internal detail/i)).toBeNull();
+    if (reason === "InsufficientFunds") {
+      await userEvent.click(result.getByRole("button", { name: T.tryAgain }));
+      expect(screen.getByRole("textbox")).toHaveValue("30");
+    }
     expect(state.mutateAsync).toHaveBeenCalledOnce();
   });
 
