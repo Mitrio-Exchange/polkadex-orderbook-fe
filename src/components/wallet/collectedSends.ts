@@ -35,7 +35,19 @@ export function useIndexedHistoryPages<K extends HistoryKind>(
       if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);
       if (page.error) throw new Error(page.error.detail);
       if (page.rows.length && page.endCursor && pageParam.previous.includes(page.endCursor)) throw new Error("Repeated collection cursor");
-      return page;
+      if (!range || !page.source || page.hasMore || (!page.rows.length && !pageParam.after)) {
+        return { ...page, withdrawalsCheck: null };
+      }
+
+      // A completed list can establish a withdrawal for future reads of this deployment.
+      // A partial or cancelled list contributes no new IDs.
+      const result = await client.revokedSnapshots(signal, page.source);
+      signal.throwIfAborted();
+      const evidenceKey = ["withdrawn-snapshot-ids", url, page.source.genesisHash, page.source.deployment];
+      const ids = result.ok
+        ? queryClient.setQueryData<Set<string>>(evidenceKey, previous => new Set([...(previous ?? []), ...result.value]))
+        : queryClient.getQueryData<Set<string>>(evidenceKey);
+      return { ...page, withdrawalsCheck: { checked: result.ok, ids } };
     },
     getNextPageParam: (last, _pages, resume): Resume | undefined => {
       if (!last.hasMore || !last.endCursor || !last.rows.length) return undefined;

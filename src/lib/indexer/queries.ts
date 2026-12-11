@@ -121,6 +121,7 @@ export const HEALTH = `query Health {
 // Every revoked snapshot's id, so rows the browser cached before a revoke are marked too: the
 // indexer marks a revoked snapshot's rows in place, and a list's cursor has usually passed them.
 export const REVOKED_SNAPSHOTS = `query RevokedSnapshots($after: Cursor, $first: Int!) {
+  _metadata { genesisHash lastProcessedHeight targetHeight deployments }
   venueSnapshots(
     first: $first
     after: $after
