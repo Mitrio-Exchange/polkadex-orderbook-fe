@@ -294,6 +294,21 @@ describe("linked keys page with its real query hook", () => {
     expect(state.remove).not.toHaveBeenCalled();
     expect(state.sign).not.toHaveBeenCalled();
   });
+  it("keeps a refused removal distinct from a failed linked key lookup", async () => {
+    state.removal = { version: 1, main: state.main, proxy: state.proxy, hash: `0x${"ab".repeat(32)}`,
+      createdAt: 1, beforeBlock: "1000", observedBlock: null, state: "failed" };
+    state.read.mockRejectedValueOnce(new Error("offline"));
+    open();
+    expect(await screen.findByText(T.failed)).toBeVisible();
+    expect(await screen.findByText(R.failed)).toHaveTextContent(/check your linked keys/i);
+    expect(screen.getAllByText(/your key and backups were kept/i)).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: T.retry }));
+    expect(await screen.findByRole("button", { name: T.refresh })).toBeEnabled();
+    expect(screen.getByText(R.failed)).toBeVisible();
+    expect(screen.queryByText(R.pending)).not.toBeInTheDocument();
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.sign).not.toHaveBeenCalled();
+  });
   it("keeps removal recovery visible even if the key list cannot load", async () => {
     state.removal = { version: 1, main: state.main, proxy: state.proxy, hash: `0x${"ab".repeat(32)}`, createdAt: 1, beforeBlock: "1000", observedBlock: null, state: "pending" };
     state.read.mockRejectedValueOnce(new Error("offline"));
