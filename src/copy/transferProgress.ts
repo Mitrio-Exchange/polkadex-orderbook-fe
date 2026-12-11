@@ -19,7 +19,7 @@ export const TRANSFER_PROGRESS = {
   /* Shown after a send to the wallet is received. */
   claim: COLLECT.afterSend,
   claimFallback: COLLECT.fallback,
-  failed: "The network refused this transfer. A network fee may still apply.",
+  failed: `The network refused this transfer. A network fee may still apply. Check your wallet balance in ${TERMS.funds} and review the amount.`,
   refused: SEND_TO_WALLET.refused,
   unknown: `We could not confirm what happened. Check ${TERMS.history} before sending any more coins.`,
   noRepeat: "Do not send this transfer again based on this screen.",
