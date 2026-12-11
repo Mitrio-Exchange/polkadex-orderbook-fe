@@ -2174,6 +2174,52 @@ describe("indexed order history for the selected dates", () => {
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
+  it("labels exact indexed order terms, units and evidence and omits fields absent from a market order", async () => {
+    const limit = { ...first, price: "90071992547409930005", lots: "90071992547409930004", filledLots: "90071992547409930003" };
+    open([page([limit, second], "last")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed orders" });
+    const [market, order] = within(list).getAllByRole("listitem");
+    const fields = (item: HTMLElement) => Object.fromEntries(Array.from(item.querySelectorAll("dt")).map(term =>
+      [term.textContent, term.nextElementSibling?.textContent]));
+    expect(fields(order)).toMatchObject({
+      "Order ID": first.id, Market: first.market, Side: "Buy", "Order type": "Limit",
+      "Price (quote units per lot)": limit.price, "Size (lots)": limit.lots, "Lots traded": limit.filledLots,
+      "Recorded outcome": "Cancelled", Reason: first.reason, "Network record ID": first.snapshotId,
+      "Network record": "Network record not checked",
+    });
+    expect(fields(market)).toMatchObject({ "Order ID": second.id, "Order type": "Market", "Recorded outcome": "Done" });
+    expect(fields(market)).not.toHaveProperty("Price (quote units per lot)");
+    expect(fields(market)).not.toHaveProperty("Reason");
+    expect(within(order).getByText("Date (UTC)")).toBeVisible();
+    expect(order.querySelector("time")?.textContent).toContain(from.toISOString().slice(11, 19));
+    expect(order.querySelector("time")?.textContent).toContain(from.toISOString().slice(0, 10));
+  });
+
+  it("pages indexed order details locally and still exports the whole selected range", async () => {
+    const records = Array.from({ length: 12 }, (_, i) => ({ ...first, id: String(1000 + i), tsMs: String(Number(first.tsMs) + i) }));
+    open([page(records, "last")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed orders" });
+    const items = () => within(list).getAllByRole("listitem");
+    const forward = screen.getByRole("button", { name: "Older orders" });
+    const back = screen.getByRole("button", { name: "Newer orders" });
+    expect(items()).toHaveLength(10);
+    expect(within(items()[0]).getByText("1011")).toBeVisible();
+    expect(back).toBeDisabled();
+    expect(screen.getByText("Orders 1 to 10 of 12")).toBeVisible();
+    await userEvent.click(forward);
+    expect(items()).toHaveLength(2);
+    expect(within(items()[0]).getByText("1001")).toBeVisible();
+    expect(within(items()[1]).getByText("1000")).toBeVisible();
+    expect(forward).toBeDisabled();
+    expect(screen.getByText("Orders 11 to 12 of 12")).toBeVisible();
+    expect(await downloadHistoryCsv(save)).toHaveLength(13);
+    await userEvent.click(back);
+    expect(within(items()[0]).getByText("1011")).toBeVisible();
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
   it("reads both inclusive boundaries for the wallet and exports the exact indexed order values", async () => {
     const lots = "90071992547409930001";
     open([page([{ ...first, lots }], "one", true), page([second], "two")]);
@@ -2243,6 +2289,7 @@ describe("indexed order history for the selected dates", () => {
     open([page([first], "next", true), page([{ ...first, ...(change as object) }], "last"), page([second], "new")]);
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("The order records do not match. Try the read again.")).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
     expect(screen.queryByRole("button", { name: save })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByRole("button", { name: save })).toBeVisible();
@@ -2252,6 +2299,7 @@ describe("indexed order history for the selected dates", () => {
     open(Array.from({ length: 21 }, (_, i) => page([{ ...first, id: String(100+i), snapshotId: String(20+i) }], String(i+1), i<20)));
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("This read paused. Read again for more records.")).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
     expect(screen.queryByRole("button", { name: save })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByRole("button", { name: save })).toBeVisible();
@@ -2262,6 +2310,7 @@ describe("indexed order history for the selected dates", () => {
     open([{ errors: [{ message: "offline" }] }]);
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText(/could not read.*try again/i)).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
     expect(screen.getByRole("button", { name: read })).toBeEnabled();
     expect(screen.queryByRole("button", { name: save })).toBeNull();
     expect(screen.queryByText("The index returned no orders for these dates.")).toBeNull();
@@ -2302,6 +2351,7 @@ describe("indexed order history for the selected dates", () => {
     open([page([first], "one", true), changed, page([second], "new")]);
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("The history source changed. Read the list again.")).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
     expect(screen.queryByRole("button", { name: save })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByRole("button", { name: save })).toBeVisible();
@@ -2322,6 +2372,7 @@ describe("indexed order history for the selected dates", () => {
     await waitFor(() => expect(started).toBe(true));
     await userEvent.click(screen.getByRole("button", { name: "Stop reading" }));
     expect(await screen.findByText("Read more pages to get all orders.")).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
     expect(screen.queryByRole("button", { name: save })).toBeNull();
     view.unmount();
   });
@@ -2331,6 +2382,7 @@ describe("indexed order history for the selected dates", () => {
     open([empty]);
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("The index returned no orders for these dates.")).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
     expect(screen.getByText("The last page had reached its target.")).toBeVisible();
     expect(screen.queryByRole("button", { name: save })).toBeNull();
   });
