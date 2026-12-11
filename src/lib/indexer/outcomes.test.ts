@@ -141,6 +141,18 @@ it("uses the side, owner, market and minimum traded size known from a cross-wind
   }
 });
 
+it("checks the quantity left by a signed resting update even if acceptance was earlier", () => {
+  // The maker rested ten lots, then traded four in a later entry of this file.
+  const resting = bytesOf(1), fill = bytesOf(3);
+  const root = blake2AsHex(concat(hexToU8a(blake2AsHex(resting)), hexToU8a(blake2AsHex(fill))));
+  const window = verifyOutcomes(concat(compact(2), resting, fill), { ...anchor, outcomesRoot: root });
+  const row: IndexedOrder = { ...closedOrder, id: "20", account: trade.maker, side: "sell",
+    lots: "12", filledLots: "6", outcome: "resting" };
+  expect(window.orderEvidence(row)).toBe("earlier-window");
+  expect(window.orderEvidence({ ...row, filledLots: "5" })).toBe("mismatch");
+  expect(single(bytesOf(4)).orderEvidence({ ...closedOrder, filledLots: "2" })).toBe("mismatch");
+});
+
 it("checks a resting size and exact lot totals above the safe integer limit", () => {
   const accepted = bytesOf(0), resting = bytesOf(1), size = 9007199254740993n;
   accepted.set(u128(size), 88);
