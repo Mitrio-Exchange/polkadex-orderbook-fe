@@ -120,6 +120,52 @@ describe("waiting trades inside Simple", () => {
     } finally { index.state = "ready"; }
   });
 
+  it("follows a waiting order across reload and rechecks its signed outcome after the open row disappears", async () => {
+    const beforeGenesis = config.genesisHash;
+    const owner = "0x507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d";
+    config.genesisHash = healthFixture.data._metadata.genesisHash; mock.trader.mainAddress = owner;
+    const row = { ...sample().rows[0], id: 23 };
+    mock.read.mockResolvedValue({ ...sample(), rows: [row] });
+    const indexed = { id: "23", account: owner, market: "native_local:1", snapshotId: "47", side: "sell", type: "limit",
+      price: "300", lots: "4", filledLots: "0", tsMs: "1700000025000", outcome: "closed", reason: "Expired", revoked: false };
+    const anchor = { snapshotId: "47", blockNumber: "300", finalizedHeight: "500", finalizedHash: "0x" + "ab".repeat(32),
+      status: "accepted", governance: false, outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example" };
+    mock.readAnchor.mockReset().mockResolvedValue(anchor);
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale)));
+      const order = JSON.parse(String(init?.body)).query.includes("venueOrders");
+      return new Response(JSON.stringify({ data: { ...healthFixture.data,
+        ...(order && { venueOrders: { nodes: [indexed], pageInfo: { hasNextPage: false, endCursor: "end" } } }) } }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    sessionStorage.clear();
+    try {
+      const first = render(tree("native-local:1"));
+      fireEvent.click(screen.getByRole("button", { name: T.show }));
+      const trade = within(await screen.findByRole("group", { name: "Trade 23" }));
+      fireEvent.click(trade.getByRole("button", { name: "Follow order" }));
+      expect(screen.getByLabelText("Order ID")).toHaveValue("23");
+      expect(fetch).not.toHaveBeenCalled();
+      first.unmount(); client.clear(); client = new QueryClient();
+      mock.read.mockResolvedValue({ ...sample(), rows: [] });
+      const second = render(tree("native-local:1")); fireEvent.click(screen.getByRole("button", { name: T.show }));
+      await screen.findByText(T.empty);
+      expect(screen.getByLabelText("Order ID")).toHaveValue("23");
+      expect(screen.queryByText("Recorded outcome")).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+      expect(await screen.findByText("This order matches the file.")).toBeVisible();
+      expect(screen.getByText("Expired")).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+      second.unmount(); client.clear(); client = new QueryClient();
+      render(tree("native-local:1")); fireEvent.click(screen.getByRole("button", { name: T.show }));
+      expect(screen.getByLabelText("Order ID")).toHaveValue("");
+      expect(screen.queryByText("Recorded outcome")).toBeNull();
+      expect(mock.cancel).not.toHaveBeenCalled();
+      expect(mock.gate).not.toHaveBeenCalled();
+    } finally { sessionStorage.clear(); config.genesisHash = beforeGenesis; vi.unstubAllGlobals(); }
+  });
+
   it("shows saved requests before opening the list and blocks repeating an unknown stop", async () => {
     mock.attempts.mockReturnValue([{ id: "attempt", orderId: 13, createdAt: 1000, state: "pending", reply: null, acknowledged: false }]);
     mock.read.mockResolvedValue(sample()); render(tree());
