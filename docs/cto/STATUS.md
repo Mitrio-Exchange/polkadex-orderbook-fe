@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 112. Simple order lookup, Wallet History order files and CSV downloads meet the 44 CSS px touch target in the tested phone and tablet layouts. Chrome covered keyboard use and enlarged history labels (#89). Physical-device, assistive-technology and performance qualification remain open. Next is the wallet-browser market link in #57.
+
 2026-12-11, Iteration 111. Wallet History rechecks an outcome observed before its terms and withholds the order export while that check is pending, behind or withdrawn (#65). Simple and Wallet History support an explicit retry. The next iteration covers mobile and keyboard access to history controls (#89). Public-source replay and release-testnet qualification remain open.
 
 2026-12-11, Iteration 110. Wallet History can export zero dated matches from a completed index read while the recent transfer source is unavailable (#64). The full count stays unknown. Offline retries withhold the report until the request finishes. Next is newer finalized evidence for Wallet History order exports (#65). Deployed-source qualification remains open.

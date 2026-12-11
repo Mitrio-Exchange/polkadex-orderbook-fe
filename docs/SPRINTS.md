@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 112, touch and keyboard access to order history (#89)
+
+Simple order lookup, Wallet History order-file controls and shared CSV downloads have touch targets at least 44 CSS px wide and high when the browser reports a coarse pointing device. This includes touch tablets. Their action labels follow the reader’s text size.
+
+**Red run.**
+
+At 8c8a826 the order lookup and transfer report buttons each measured 37.5 CSS px high on a 320 CSS px touch viewport. At 51cdce3 the tablet record finder measured 38 CSS px. At f594aa9 both labels stayed 13 px at 200% text. The first text-size fix also enlarged unrelated header buttons and the phone menu extended to x=355.48 on a 320 CSS px screen. The existing header and market-summary checks caught the regression. At 34c0efd both history flows reproduced the unreachable menu before the scope fix.
+
+**Green run.**
+
+6,359 Vitest tests in 285 files passed. TypeScript, repository guards, the production build and all 62 local Chrome layout checks passed. Keyboard input submitted a past order lookup and downloaded the transfer index report. The CSV kept zero index matches and a blank full count. On an 820 CSS px touch tablet the user could find and select a record and tab to its earlier-file action. Both primary action labels scaled at 200% and 400% text on the 320 CSS px viewport. The TDD guard used the documented layout-only exception for the three component class changes. Each had measured browser red and green runs. Nine deliberate mutations were detected and restored. The build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing Chrome check |
+| --- | --- |
+| Remove the Simple order controls from touch sizing | past order lookup has reachable touch targets and submits by keyboard |
+| Remove the shared CSV download from touch sizing | transfer index report has a reachable touch target and downloads by keyboard |
+| Leave the tablet record finder and pickers at desktop size | a tablet user can find a wallet record and move between its file controls |
+| Size only the submit button and leave the order input too short | past order lookup has reachable touch targets and submits by keyboard |
+| Limit touch sizing to narrow phone viewports | a tablet user can find a wallet record and move between its file controls |
+| Allow a download target one CSS pixel under the floor | transfer index report has a reachable touch target and downloads by keyboard |
+| Make the order controls narrower than the floor | past order lookup has reachable touch targets and submits by keyboard |
+| Fix action text in pixels when the reader enlarges it | the Check past order label follows large text and stays within 320 CSS pixels |
+| Enlarge the navigation buttons with history text | the Check past order label follows large text and stays within 320 CSS pixels |
+
+**Pre-submission review.**
+
+Compared the full diff with main at 94d99a2, the QUAL-2 acceptance criteria, the responsive header from #48, transfer reports from #216 and the order-file flow from #217. Checked keyboard tab order, actual element bounds and overlap, lookup and download contents, tablet discovery, large text and the existing market-summary and header tests. Review found that the fixed-pixel labels stayed small as text increased. Broadening their size globally caused a header overflow. Added failing browser checks before each correction and limited label scaling to the affected controls. Reviewed the final scoped CSS and its callers after restoring every mutation. The tracked UX notes served as the reference. The external copy was unavailable.
+
+**Remaining work.**
+
+QUAL-2 stays open. The browser fixtures cover these controls locally. Assistive-technology sessions, full browser zoom on supported devices, the other trading and funding paths and representative-phone performance measurements remain open. The next iteration covers the mobile market-link handoff in #57.
+
+- TDD-red: 8c8a826 | e2e/layout/history-touch.spec.ts | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: 8c8a826 | e2e/layout/history-touch.spec.ts | src/components/common/ExportCsvButton.tsx
+- TDD-red: 8c8a826 | e2e/layout/history-touch.spec.ts | src/index.css
+- TDD-red: 51cdce3 | e2e/layout/history-touch.spec.ts | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: f594aa9 | e2e/layout/history-touch.spec.ts | src/index.css
+- TDD-red: 34c0efd | e2e/layout/history-touch.spec.ts | src/index.css
+
 ## 2026-12-11 - Iteration 111, confirming wallet order exports (#65)
 
 Wallet History checks the outcome file again when the earlier terms were read at a newer finalized height. It withholds the wallet rows and their CSV until the outcome catches up. The exported order carries the finalized observations and roots of the two checked sources. A withdrawal removes the outcome. If the network still reports an older height, Wallet History and Simple both let the reader retry the outcome while keeping the checked terms. Editing a record number clears the results derived from that selection.
