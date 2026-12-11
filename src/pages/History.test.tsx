@@ -3256,6 +3256,20 @@ describe("indexed trade range export", () => {
     } finally { vi.mocked(useTradeHistory).mockReset(); }
   });
 
+  it("explains which recent trades the history tab skips when its visible count is zero", async () => {
+    historySource = { state: "none" }; wallet.trade = "5Trade";
+    vi.mocked(useTradeHistory).mockImplementation(readTrades);
+    lists = { ...ROWS, trades: [{ ...recentFill(buy.id, from.getTime()), isReverted: true }] };
+    const view = render(tree());
+    try {
+      await screen.findByRole("button", { name: "Save recent read details" });
+      const [, row] = await downloadHistoryCsv("Save recent read details");
+      expect(row).toContain(from.toISOString());
+      expect(row).toContain("This list skips trades that were rolled back.");
+      expect(screen.getByText("This list skips trades that were rolled back.")).toBeVisible();
+    } finally { view.unmount(); vi.mocked(useTradeHistory).mockReset(); }
+  });
+
   it("saves the observed sources for an empty trades range without creating a history row", async () => {
     wallet.trade = "5Trade";
     const recent = through.getTime() + 2000;
@@ -4261,6 +4275,18 @@ describe("indexed order history for the selected dates", () => {
     } finally { vi.mocked(useOrderHistory).mockReset(); }
   });
 
+  it("withholds recent-only order details for reversed dates in a restored session", async () => {
+    historySource = { state: "none" }; wallet.trade = "5Trade";
+    vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [], checkedAt: from.getTime(),
+      isLoading: false, isError: false } as unknown as ReturnType<typeof useOrderHistory>);
+    try {
+      const view = render(tree(through, from));
+      expect(screen.queryByRole("button", { name: "Save recent read details" })).toBeNull();
+      view.rerender(tree(from, from));
+      expect(screen.getByRole("button", { name: "Save recent read details" })).toBeVisible();
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
   it("offers the recent-only order file only for a completed and timestamped recent read", async () => {
     historySource = { state: "none" };
     wallet.trade = "5Trade";
@@ -4293,6 +4319,21 @@ describe("indexed order history for the selected dates", () => {
       expect(screen.queryByRole("button", { name: "Save recent read details" })).toBeNull();
       expect((await emptyRangeReport())["Matching records"]).toBe("0");
     } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
+  it("explains which recent orders the history tab skips when its visible count is zero", async () => {
+    historySource = { state: "none" }; wallet.trade = "5Trade";
+    vi.mocked(useOrderHistory).mockImplementation(readOrders);
+    lists = { ...ROWS, orderHistory: [{ ...ROWS.orderHistory[0], timestamp: from, status: "OPEN" },
+      { ...ROWS.orderHistory[1], timestamp: through, isReverted: true }] };
+    const view = render(tree());
+    try {
+      await screen.findByRole("button", { name: "Save recent read details" });
+      const [, row] = await downloadHistoryCsv("Save recent read details");
+      expect(row).toContain(from.toISOString());
+      expect(row).toContain("This list skips waiting orders and orders that were rolled back.");
+      expect(screen.getByText("This list skips waiting orders and orders that were rolled back.")).toBeVisible();
+    } finally { view.unmount(); vi.mocked(useOrderHistory).mockReset(); }
   });
 
   it("saves the observed sources for an empty orders range without creating a history row", async () => {
