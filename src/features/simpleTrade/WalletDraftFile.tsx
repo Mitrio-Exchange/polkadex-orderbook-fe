@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import FileSaver from "file-saver";
 import type { Market } from "@orderbook/core/utils/orderbookService/types";
 import { TRADE_VIEW } from "@/copy/tradeView";
-import { TRADE } from "@/lib/routes/wallet";
+import { useWalletMarketHref } from "@/lib/routes/useWalletMarketHref";
 import type { SimpleDraft } from "@/lib/trade/draft";
 import { makeWalletDraftFile, MAX_DRAFT_FILE_BYTES, readWalletDraftFile, type DraftVenue } from "@/lib/trade/walletDraftFile";
 import { Button } from "@/ui";
@@ -14,6 +13,7 @@ export function WalletDraftFile({ venue, market, draft, onApply }: {
   venue: DraftVenue; market: Pick<Market, "id" | "baseAsset" | "quoteAsset">;
   draft: SimpleDraft; onApply: (draft: SimpleDraft) => void;
 }) {
+  const href = useWalletMarketHref(market.id);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -50,9 +50,9 @@ export function WalletDraftFile({ venue, market, draft, onApply }: {
     <div className="mt-2 flex flex-col items-start gap-2">
       <p>{T.help}</p>
       <p>{T.privacy}</p>
-      <Link className="underline" target="_blank" rel="noopener noreferrer" to={TRADE.buy(market.id)}>
+      <a className="underline" target="_blank" rel="noopener noreferrer" href={href}>
         {T.marketLink(market.baseAsset.ticker, market.quoteAsset.ticker)}
-      </Link>
+      </a>
       <Button size="sm" variant="secondary" onClick={save}>{T.save}</Button>
       <label className="flex flex-col gap-1">{T.open}
         <input type="file" accept=".json,application/json" className="max-w-full" onChange={e => {

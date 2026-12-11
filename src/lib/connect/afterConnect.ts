@@ -30,7 +30,7 @@ export const afterConnectPath = (pathname: string, landingMarket: string): strin
  * list and says "not known" when it is not there.
  */
 export const originMarket = (pathname: string, landingMarket: string): string => {
-  const match = /^\/trading\/([^/]+)\/?$/.exec(pathname);
+  const match = /^\/trading\/([^/]+)\/?$/i.exec(pathname);
   if (!match) return landingMarket;
   try { return decodeURIComponent(match[1]); } catch { return match[1]; }
 };
