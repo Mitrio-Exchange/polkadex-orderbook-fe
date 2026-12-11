@@ -25,14 +25,14 @@ vi.mock("@/features/simpleTrade/WaitingTrades", () => ({ WaitingTrades: () => nu
 import type { SimpleDraft } from "@/lib/trade/draft";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 
-const mock = vi.hoisted(() => ({ connected: true, saved: null as { hash: string; outcome: { state: "unknown" }; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
+const mock = vi.hoisted(() => ({ ask: "0.8", readTrading: vi.fn(), connected: true, saved: null as { hash: string; outcome: { state: "unknown" } | { state: "finalized"; hash: string; blockHash: string; ingressNonce: string }; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
 const context = { mainAddress: "wallet-a", genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" };
 const assets = [ { id: "native", ticker: "PDEX", decimal: 12 }, { id: "local:7", ticker: "USDT", decimal: 6 } ];
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" } }, venueNative: { id: "native", symbol: "PDEX", decimals: 12 } }));
 vi.mock("@orderbook/core/hooks", () => ({
-  useBookLevels: () => ({ asks: [["0.8", "1000"]], bids: [["0.79", "1000"]] }),
+  useBookLevels: () => ({ asks: [[mock.ask, "1000"]], bids: [["0.79", "1000"]] }),
   useSimpleOrder: () => ({ mutateAsync: mock.order, isPending: false }),
-  useFunds: () => ({ balances: mock.funds, walletBalanceState: "ready" }),
+  useFunds: () => ({ balances: mock.funds, walletBalanceState: "ready", tradingBalanceState: "ready", refreshTradingBalance: mock.readTrading }),
   useDeposit: () => ({ mutateAsync: mock.deposit, loading: mock.pending }),
   useWithdraw: () => ({ mutateAsync: mock.withdraw, loading: false }),
   useTransactionFee: () => ({ fee: 0.0128, feeText: "0.0128", success: true, loading: false }),
@@ -52,7 +52,7 @@ vi.mock("@/lib/wallet/depositExtrinsic", () => ({ depositExtrinsic: vi.fn(() => 
 vi.mock("@orderbook/core/hooks/useDepositProgress", () => ({ useDepositProgress: () => ({ state: mock.progress, checking: mock.progressLoading, refresh: mock.refresh }) }));
 
 beforeEach(() => {
-  mock.connected = true; mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
+  mock.ask = "0.8"; mock.readTrading.mockReset(); mock.connected = true; mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
   mock.funds = assets.map((asset) => ({ asset, free: 0, freeText: "0", onChainBalance: "100" }));
   mock.deposit.mockReset().mockResolvedValue(undefined); mock.withdraw.mockReset(); mock.order.mockReset();
 });
@@ -153,6 +153,69 @@ it("shows the saved transfer on reopening in one expandable status and prevents 
   await userEvent.click(summary);
   expect(form.getByRole("button", { name: R.check })).toBeVisible();
   expect(mock.deposit).not.toHaveBeenCalled();
+  expect(mock.order).not.toHaveBeenCalled();
+});
+const fundedReceipt = { state: "finalized", hash: "0x" + "ab".repeat(32), blockHash: "0x" + "cd".repeat(32), ingressNonce: "4" };
+it("opens a fresh review for the original budget only after receipt progress and a new spendable balance read", async () => {
+  let finish!: (rows: unknown) => void;
+  mock.readTrading.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  mock.deposit.mockResolvedValue(fundedReceipt);
+  mock.order.mockReturnValue(new Promise(() => undefined));
+  const { form, view } = await openFunding();
+  await userEvent.click(form.getByRole("button", { name: M.confirm }));
+  expect(await form.findByText(P.finalized)).toBeVisible();
+  expect(form.getByText(P.waiting)).toBeVisible();
+  expect(mock.readTrading).not.toHaveBeenCalled();
+  mock.ask = "2";
+  mock.funds = assets.map(asset => ({ asset, free: 60, freeText: "60", onChainBalance: "70" }));
+  mock.progress = "applied";
+  view.redraw();
+  await waitFor(() => expect(mock.readTrading).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole("dialog", { name: S.reviewBuy("PDEX") })).toBeNull();
+  await act(async () => finish(mock.funds));
+  const review = await screen.findByRole("dialog", { name: S.reviewBuy("PDEX") });
+  expect(screen.getByDisplayValue("30")).toBeInTheDocument();
+  expect(mock.order).not.toHaveBeenCalled();
+  await userEvent.click(within(review).getByRole("button", { name: S.buyButton("PDEX") }));
+  expect(mock.order).toHaveBeenCalledWith(expect.objectContaining({ side: "Bid", price: "2.02", amount: "14.8" }));
+});
+it.each(["failed", "short", "rounded", "wrong coin"])("keeps the funding result open after a %s balance read", async kind => {
+  mock.deposit.mockResolvedValue(fundedReceipt);
+  const { form, view } = await openFunding();
+  await userEvent.click(form.getByRole("button", { name: M.confirm }));
+  expect(await form.findByText(P.finalized)).toBeVisible();
+  // A cached, apparently sufficient balance must not stand in for the fresh result.
+  mock.funds = assets.map(asset => ({ asset, free: 60, freeText: "60", onChainBalance: "70" }));
+  mock.readTrading.mockResolvedValue(kind === "failed" ? null : [{
+    asset: assets[kind === "wrong coin" ? 0 : 1], free: 30, freeText: kind === "rounded" ? undefined : kind === "short" ? "29.999999" : "30",
+  }]);
+  mock.progress = "applied";
+  view.redraw();
+  await waitFor(() => expect(mock.readTrading).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole("dialog", { name: S.reviewBuy("PDEX") })).toBeNull();
+  expect(form.getByText(P.finalized)).toBeVisible();
+  expect(mock.order).not.toHaveBeenCalled();
+  expect(mock.deposit).toHaveBeenCalledOnce();
+});
+
+it.each([true, false])("offers a trade handoff from a saved receipt only when it belongs to this move (%s)", async same => {
+  const { view, form } = await openFunding();
+  mock.deposit.mockResolvedValue(fundedReceipt);
+  await userEvent.click(form.getByRole("button", { name: M.confirm }));
+  await form.findByText(P.finalized);
+  const hash = same ? fundedReceipt.hash : "0x" + "ee".repeat(32);
+  mock.saved = { hash, outcome: { ...fundedReceipt, state: "finalized", hash }, units: "30000000", decimals: 6, ticker: "USDT" };
+  mock.progress = "applied";
+  mock.funds = assets.map(asset => ({ asset, free: 35, freeText: "35", onChainBalance: "70" }));
+  mock.readTrading.mockResolvedValue(mock.funds);
+  view.redraw();
+  if (same) expect(await screen.findByRole("dialog", { name: S.reviewBuy("PDEX") })).toBeVisible();
+  else {
+    await userEvent.click(form.getByText(R.title, { selector: "summary" }));
+    expect(form.getByText(P.applied)).toBeVisible();
+    expect(mock.readTrading).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: S.reviewBuy("PDEX") })).toBeNull();
+  }
   expect(mock.order).not.toHaveBeenCalled();
 });
 it("returns from the funding sheet to the same unsubmitted trade", async () => {
