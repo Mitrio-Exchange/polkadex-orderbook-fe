@@ -2069,6 +2069,37 @@ describe("indexed trade range export", () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it.each(["funding wallet", "trading key"])("shows exact historical buy proceeds from a checked file for a %s", async route => {
+    if (route === "trading key") wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [] };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    const receipt = within(item).getByRole("group", { name: "Order that matched it" });
+    const gross = "Gross in the coin's smallest units";
+    const net = "Net in the coin's smallest units";
+    const source = "The buy totals come from the checked trade file.";
+    expect(within(receipt).queryByText(gross)).toBeNull();
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await within(item).findByText("Trade matches the network file");
+    expect(within(receipt).getByText(gross).nextElementSibling).toHaveTextContent(/^400$/);
+    expect(within(receipt).getByText(net).nextElementSibling).toHaveTextContent(/^399$/);
+    expect(within(receipt).getByText(source)).toBeVisible();
+    expect(screen.queryByText("Buy totals are blank in the CSV.")).toBeNull();
+    const labels = route === "trading key" ? [download, "Export trades for these dates"] : [download];
+    for (const label of labels) {
+      const [row] = csvRecords(await downloadHistoryCsv(label));
+      expect(row).toMatchObject({ [gross]: "400", [net]: "399", "Fee (smallest units)": "1", "Amount note": source });
+    }
+    readTradeAnchor.mockResolvedValue({ ...finalRecord, status: "revoked" });
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    expect(await within(item).findByText("Network record withdrawn")).toBeVisible();
+    expect(within(receipt).queryByText(gross)).toBeNull();
+    expect(csvRecords(await downloadHistoryCsv(download))[0]).toMatchObject({ [gross]: "", [net]: "" });
+  });
+
   it("keeps an indexed fill unverified when its price differs from the signed file", async () => {
     readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
     serveTradeFile({ ...signedFill, price: "251" });
