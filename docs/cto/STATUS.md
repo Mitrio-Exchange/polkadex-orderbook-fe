@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 124. A refused removal directs users to check linked keys. A failed lookup can be retried without signing again. The broader refusal audit remains open (#56). Next is the open market finder on touch screens (#89).
+
 2026-12-11, Iteration 123. Simple trade, market and draft controls measured at least 44 CSS px in the tested touch layouts. Physical device and accessibility qualification remain open (#89). Next is guidance for refused device removal (#56).
 
 2026-12-11, Iteration 122. A confirmed network refusal directs users to check the wallet balance in Funds and review the transfer amount, including after reload. Uncertain sends remain unresolved. The wider copy audit stays open (#56). Next are Simple touch targets (#89).

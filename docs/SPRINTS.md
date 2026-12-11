@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 124, refused device removal (#56)
+
+A refused device removal now directs the user to check which linked keys still have access. The existing note about keeping the key and backups appears once. Pending requests keep their own status check.
+
+**Red run.**
+
+Ran Vitest on src/pages/TradingAccounts.test.tsx with filter `refused removal|removal recovery visible`. At b45ed55 one case failed and one passed. At f0e1c80 two failed and one passed. Both refusal cases expected "check your linked keys" but received "The chain refused this request. Your key and backups were kept." The first full run at a85f20a then failed the copy check. It counted 27 device removal strings with jargon against the previous limit of 28.
+
+**Green run.**
+
+All three focused cases passed. Replacing chain with network let us tighten the jargon limit to 27. The combined page and copy run passed 1,833 tests. The full suite passed 6,495 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 26 hosted, 17 static-site and one maintenance test.
+
+**Mutation probes.**
+
+Restored each change before running the full suite.
+
+| Change | Failing case |
+| --- | --- |
+| Remove the suggested check | helps check linked keys |
+| Replace the refusal with a receipt | helps check linked keys |
+| Repeat the retention note | keeps a refused removal distinct from a failed linked key lookup |
+| Display a pending request as refused | keeps removal recovery visible |
+| Remove the retention note | helps check linked keys |
+| Restore chain in the refusal | copy.test.ts freezes how many strings in each deck use it |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main dde2433 and #56, including the refusal guidance in #228 and #226. Traced the removal receipt and saved record through DeviceRemovalStatus and the linked keys page. The earlier message duplicated the retention note. Review also found that a failed lookup replaces Check for changes with Try again. Added the offline test before editing copy. Both paths reread access without another signature or removal. Rechecked the final diff with probes restored. No changes to permissions, storage or wallet calls.
+
+**Remaining work.**
+
+Keep #56 open. Exit recovery still needs guidance on a network refusal. Next is the open market finder on touch screens (#89). Fixture checks do not qualify a release deployment. Used the repository UX learnings because the maintained Mitrio file was absent. Obtain the current file before release.
+
+- TDD-red: b45ed55 | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+- TDD-red: f0e1c80 | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+
 ## 2026-12-11 - Iteration 123, Simple trade touch targets (#89)
 
 On touch devices the shared market controls, Simple trade form and wallet draft actions now have a minimum target of 44 by 44 CSS px. The rule also works with a mouse attached to a touch screen.

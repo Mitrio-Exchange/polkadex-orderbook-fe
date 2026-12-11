@@ -106,6 +106,8 @@ Iteration 122 checked transfer refusal guidance on return from the wallet and af
 
 Iteration 123 measured Simple trade controls and the open wallet draft at 320, 390 and 768 CSS px with simulated touch. Physical device checks remain open (#89).
 
+Iteration 124 checked guidance after a refused device removal and recovery from a failed linked key lookup. Pending requests stay distinct. Broader refusal coverage remains open (#56).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
