@@ -105,7 +105,8 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const withdrawals = chainWithdrawals.data?.size
     ? new Set([...(known.data ?? []), ...chainWithdrawals.data]) : known.data ?? noWithdrawals;
   const network = view.kind === "trades" && key.ok && venueConfig.ok ? {
-    genesis, withdrawn: withdrawals,
+    genesis,
+    withdrawn: withdrawals,
     markWithdrawn: (id: string) => queryClient.setQueryData<Set<string>>(chainWithdrawalsKey,
       previous => new Set([...(previous ?? []), id])),
   } : undefined;
