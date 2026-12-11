@@ -1,6 +1,6 @@
 import { HISTORY as H } from "@/copy/history";
 import type { TradeSnapshotScope } from "./IndexedTradeList";
-import { hasTradeFile, type SnapshotRead } from "@/lib/indexer/tradeFile";
+import { hasTradeFile, snapshotKey, type SnapshotRead } from "@/lib/indexer/tradeFile";
 import { Button } from "@/ui";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import type { IndexedOrder } from "@/lib/indexer/types";
@@ -14,6 +14,7 @@ const fileLabels = {
 
 function orderFileCheck(row: IndexedOrder, read?: SnapshotRead) {
   const anchor = read?.anchor;
+  if (anchor && anchor.snapshotId !== row.snapshotId) return { label: row.revoked ? H.revoked : H.snapshotUnchecked };
   if (row.revoked || anchor?.status === "revoked") return { label: H.revoked, anchor: anchor?.status === "revoked" ? anchor : undefined };
   if (read?.pending) return { label: H.checkingOrderFile };
   if (read?.failed) return { label: H.orderFileFailed };
@@ -52,7 +53,7 @@ export function IndexedOrderList({ rows, snapshotScope }: { rows: CheckedOrder[]
   return <IndexedHistoryList rows={rows} title={H.indexedOrders} newer={H.newerOrders} older={H.olderOrders}
     pageLabel={H.orderPage} renderRow={row => <>
       <IndexedHistoryFields fields={orderFields} row={row} />
-      {snapshotScope && !row.revoked && <Button size="sm" variant="secondary" disabled={row.check?.label === H.checkingOrderFile}
+      {snapshotScope && !row.revoked && <Button size="sm" variant="secondary" disabled={!!snapshotScope.reads.get(snapshotKey(row))?.pending}
         onClick={() => void snapshotScope.check({ snapshotId: row.snapshotId }, "file")}>{H.checkOrderFile}</Button>}
     </>} />;
 }

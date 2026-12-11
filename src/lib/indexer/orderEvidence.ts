@@ -5,6 +5,7 @@ export type OrderEvidence = "matched" | "mismatch" | "missing" | "earlier-window
 type RecordOf<K extends OutcomeRecord["outcome"]> = Extract<OutcomeRecord, { outcome: K }>;
 type OrderFacts = {
   terms?: RecordOf<"accepted">;
+  party?: Pick<IndexedOrder, "account" | "side" | "market">;
   refusal?: RecordOf<"refused">;
   close?: RecordOf<"closed">;
   resting: boolean;
@@ -29,8 +30,8 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
 
   function addFill(id: string, owner: string, side: IndexedOrder["side"], fill: RecordOf<"filled">) {
     const facts = entry(id, fill.ts_ms);
-    const terms = facts.terms;
-    if ((terms && (terms.main !== owner || terms.side !== side || terms.market !== fill.market)) ||
+    const party = facts.party ??= { account: owner, side, market: fill.market };
+    if (party.account !== owner || party.side !== side || party.market !== fill.market ||
         (facts.close && facts.close.seq !== fill.seq) || fill.maker_order_id === fill.taker_order_id) {
       facts.conflict = true;
     }
@@ -44,6 +45,7 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
         const facts = entry(record.seq, record.ts_ms);
         facts.conflict ||= alreadySeen;
         facts.terms = { ...record };
+        facts.party = { account: record.main, side: record.side, market: record.market };
         break;
       }
       case "resting": {
@@ -79,26 +81,33 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
     if (row.snapshotId !== snapshotId) return "mismatch";
     const facts = orders.get(row.id);
     if (!facts) return "missing";
-    if (facts.conflict) return "mismatch";
+    if (facts.conflict || String(row.tsMs) !== facts.ts) return "mismatch";
+    const party = facts.party;
+    if (party && (row.account !== party.account || row.side !== party.side || row.market !== party.market)) return "mismatch";
     if (facts.refusal) {
       const refused = facts.refusal;
       return !facts.close && !facts.resting && facts.filled === 0n && row.outcome === "rejected" &&
-        row.account === refused.main && row.reason === refused.reason && String(row.tsMs) === refused.ts_ms &&
+        row.account === refused.main && row.reason === refused.reason &&
         row.filledLots === "0" ? "refused" : "mismatch";
     }
-    const terms = facts.terms;
-    if (!terms) return "earlier-window";
     const reason = facts.close?.reason;
     const outcome = reason === "Filled" ? "filled" : reason === "Cancelled" ? "cancelled" :
       reason ? "closed" : facts.resting ? "resting" : null;
     const reasonMatches = row.reason === (reason ?? null) ||
       (row.reason === null && (outcome === "filled" || outcome === "cancelled"));
+    if (outcome && (row.outcome !== outcome || !reasonMatches)) return "mismatch";
+    const terms = facts.terms;
+    if (!terms) {
+      // Without acceptance, the file establishes a lower bound on the order's lifetime fills.
+      const minimum = facts.filled.toString();
+      if (row.filledLots.length < minimum.length ||
+          (row.filledLots.length === minimum.length && row.filledLots < minimum)) return "mismatch";
+      return "earlier-window";
+    }
     const lots = BigInt(terms.lots);
     const sizeMatches = facts.filled <= lots && (outcome !== "filled" || facts.filled === lots);
-    const matches = row.account === terms.main && row.market === terms.market && row.side === terms.side &&
-      row.type === (terms.order_type === "market" ? "market" : "limit") && row.price === (terms.price ?? null) &&
-      row.lots === terms.lots && row.filledLots === facts.filled.toString() && String(row.tsMs) === facts.ts &&
-      row.outcome === outcome && reasonMatches && sizeMatches;
+    const matches = row.type === (terms.order_type === "market" ? "market" : "limit") && row.price === (terms.price ?? null) &&
+      row.lots === terms.lots && row.filledLots === facts.filled.toString() && outcome !== null && sizeMatches;
     return matches ? "matched" : "mismatch";
   };
 }
