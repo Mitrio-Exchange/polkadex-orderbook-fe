@@ -2015,6 +2015,46 @@ describe("indexed trade range export", () => {
         quoteAsset: { id: "local:1", ticker: "Q" } } };
   }
 
+  it("reads a new funding wallet even when both wallets select the same device key", async () => {
+    vi.mocked(useTradeHistory).mockImplementation(readTrades);
+    wallet.trade = "shared-device-key";
+    lists = { ...ROWS, trades: [recentFill(buy.id, from.getTime())] };
+    serve([]);
+    const view = render(tree());
+    try {
+      await screen.findByText("UNIT/Q");
+      wallet.main = sell.taker;
+      lists = { ...ROWS, trades: [] };
+      view.rerender(tree());
+      expect(screen.queryByText("UNIT/Q")).toBeNull();
+      expect(await screen.findByText("No recent trades to show.")).toBeVisible();
+    } finally {
+      view.unmount();
+      vi.mocked(useTradeHistory).mockReset();
+    }
+  });
+
+  it("labels the source of each trade and retains unmatched legacy records and both source exports", async () => {
+    wallet.trade = "5Trade";
+    const unmatched = { ...recentFill("old-format", from.getTime()), market: { ...MARKET, name: "Older pair" } };
+    const onlyRecent = recentFill("103:21:103", from.getTime() + 200);
+    lists = { ...ROWS, trades: [recentFill(buy.id, from.getTime()), onlyRecent, unmatched] };
+    serve([page([buy], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const combined = await screen.findByRole("list", { name: "Trades for these dates" });
+    const [recent, indexed] = within(combined).getAllByRole("listitem");
+    expect(within(recent).getByText("Exchange record")).toBeVisible();
+    expect(within(recent).getByText("UNIT/Q")).toBeVisible();
+    expect(within(recent).getByText("0.800")).toBeVisible();
+    expect(within(recent).getByText("0.004")).toBeVisible();
+    expect(within(indexed).getByText("Index record")).toBeVisible();
+    expect(screen.getByText("Older pair")).toBeVisible();
+    expect(await downloadHistoryCsv()).toHaveLength(4);
+    const [, ...exported] = await downloadHistoryCsv(download);
+    expect(exported.map(line => line.split(",")[0])).toEqual([buy.id]);
+  });
+
   it("reconciles overlapping recent and indexed trades into one dated entry per fill", async () => {
     wallet.trade = "5Trade";
     const middle = Number(buy.tsMs) + 1000, recentOnly = "102:20:102";
