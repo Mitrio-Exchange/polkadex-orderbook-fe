@@ -2050,9 +2050,32 @@ describe("indexed trade range export", () => {
     expect(within(recent).getByText("0.004")).toBeVisible();
     expect(within(indexed).getByText("Index record")).toBeVisible();
     expect(screen.getByText("Older pair")).toBeVisible();
-    expect(await downloadHistoryCsv()).toHaveLength(4);
+    expect(screen.getByText("Some exchange trades could not be matched by ID and time.")).toBeVisible();
+    expect(await downloadHistoryCsv("Export recent trades")).toHaveLength(4);
     const [, ...exported] = await downloadHistoryCsv(download);
     expect(exported.map(line => line.split(",")[0])).toEqual([buy.id]);
+  });
+
+  it("keeps recent and indexed downloads distinct across a mixed page boundary", async () => {
+    wallet.trade = "5Trade";
+    const recent = Array.from({ length: 10 }, (_, i) =>
+      recentFill(`${200+i}:1:2`, from.getTime() + 1 + i));
+    lists = { ...ROWS, trades: [recentFill(buy.id, from.getTime()), ...recent] };
+    serve([page([buy], "all")]);
+    render(tree());
+    const recentDownload = "Export recent trades";
+    expect(screen.getByRole("button", { name: recentDownload })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Trades for these dates" });
+    expect(list.children).toHaveLength(10);
+    expect(list.children[0]).toHaveTextContent(recent[9].tradeId);
+    expect(screen.queryByText("Some exchange trades could not be matched by ID and time.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Older trades" }));
+    expect(list.children).toHaveLength(1);
+    expect(list.children[0]).toHaveTextContent(buy.id);
+    expect(await downloadHistoryCsv(recentDownload)).toHaveLength(12);
+    expect(await downloadHistoryCsv(download)).toHaveLength(2);
+    expect(accountCalls).toHaveBeenCalledTimes(1);
   });
 
   it("reconciles overlapping recent and indexed trades into one dated entry per fill", async () => {
