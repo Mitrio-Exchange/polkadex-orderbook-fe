@@ -7,6 +7,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 import { Transfer } from "./Transfer";
+import { venueConfig } from "@/config/venue";
+import { fundingContext, fundingState } from "@/lib/wallet/fundingDraft";
 import { CHAIN } from "@/config/brand";
 import { ADD_FUNDS } from "@/copy/addFunds";
 import { DEVICE_ACCESS } from "@/copy/deviceAccess";
@@ -262,4 +264,29 @@ describe("canonical Send to wallet", () => {
     expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
     expect(withdrawMutate).not.toHaveBeenCalled();
   });
+});
+
+it("ignores a valid Add funds draft on Send to wallet and keeps the requested coin", () => {
+  const context = fundingContext(addresses.mainAddress, venueConfig.ok ? venueConfig.config : null);
+  expect(context).not.toBeNull();
+  const state = fundingState(context, "local:2", "9");
+  rtlRender(<MemoryRouter initialEntries={[{ pathname: "/wallet/send", search: "?asset=native", state }]}><Transfer /></MemoryRouter>);
+  expect(screen.getByRole("combobox")).toHaveValue("native");
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("");
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+  expect(screen.queryByText(ADD_FUNDS.ignored)).toBeNull();
+});
+
+it("asks a signed-out visitor to connect their wallet before showing send controls", () => {
+  addresses.mainAddress = "";
+  render("/wallet/send");
+  expect(screen.getByText("Connect your wallet to send coins to it")).toBeVisible();
+  expect(screen.queryByRole("button", { name: M.confirm })).toBeNull();
+});
+
+it("uses the plain send wording before opening the wallet", () => {
+  render("/wallet/send");
+  expect(screen.getByText("Goes to your wallet")).toBeVisible();
+  const text = (document.body.textContent ?? "").toLowerCase();
+  for (const word of ["withdraw", "funding", "trading account", "chain", "bridge"]) expect(text).not.toContain(word);
 });
