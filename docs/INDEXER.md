@@ -312,6 +312,16 @@ snapshot, not by time: a newly indexed row always belongs to a later snapshot
 than every row already read, so it always comes after the cursor, while a row
 sharing the cursor's time could sort before it and be skipped.
 
+**Recent-only empty ranges.** Save recent read details is available in Order
+History and Trade History when the dated exchange read succeeded, the tab has
+zero matching rows, and the index is unset or its range read failed. The file
+records both requested UTC bounds, wallet and genesis, the exchange read time
+and the earliest and latest observed records when available. The recent count
+is zero. The full count and index fields stay blank. The coverage text names
+the missing source, undated omissions and the tab's exclusions. A later
+successful index read supplies its own coverage. Pending, failed and untimed
+recent reads cannot supply a recent-only download.
+
 **Check past order in Simple.** The OrderRecord query verifies the deployment
 and genesis before sending the funding wallet, pair and exact order ID. It reads
 at most two revisions by descending snapshot ID, checks identity and immutable
