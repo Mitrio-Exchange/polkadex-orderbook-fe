@@ -1,3 +1,5 @@
+import { TERMS, inSentence } from "./terms";
+
 /**
  * The market switcher in the trading bar (review 2026-11-18, 3.1 C4).
  *
@@ -12,6 +14,10 @@ export const MARKET_SWITCH = {
   favourites: "Favourites only",
   noMatch: "No markets match.",
   loading: "Finding more markets...",
-  failed: "We could not load other markets. You are still on this one.",
+  failed: `We could not load the list of ${inSentence(TERMS.markets)}.`,
+  browse: `Browse ${inSentence(TERMS.markets)}`,
+  lookupFailed: "We could not check this market. Check your connection and try again.",
+  unavailable: (id: string) =>
+    `We could not find the market "${id}". It may have been delisted. Check the link or browse ${inSentence(TERMS.markets)}.`,
   none: "No other markets are listed.",
 } as const;

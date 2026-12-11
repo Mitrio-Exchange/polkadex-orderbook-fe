@@ -90,13 +90,13 @@ export function Trade() {
   // Reset drafts, reviews and held actions as one unit when their context changes.
   // Only the preferred view survives, so a storage failure cannot reset it mid-visit.
   return <TradeWorkspace key={current.version}
-    market={market} id={id} marketsLoading={marketsLoading} mode={preference.view}
+    market={market} id={id} marketsLoading={marketsLoading} marketsFailed={!!marketsFailed} mode={preference.view}
     switcher={marketOptions({ list, current: market, id, loading: marketsLoading, failed: !!marketsFailed })}
     setMode={setMode} preferenceFailed={preference.failed} day={dayFiguresState({ markets: list, tickersRead: tickersRead ?? 0 })} />;
 }
 
-function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceFailed, switcher, day }: {
-  market: ReturnType<typeof getCurrentMarket>; id: string; marketsLoading: boolean; switcher: MarketOptions; day: DayFiguresState;
+function TradeWorkspace({ market, id, marketsLoading, marketsFailed, mode, setMode, preferenceFailed, switcher, day }: {
+  market: ReturnType<typeof getCurrentMarket>; id: string; marketsLoading: boolean; marketsFailed: boolean; switcher: MarketOptions; day: DayFiguresState;
   mode: TradeView; setMode: (view: TradeView) => void; preferenceFailed: boolean;
 }) {
   const [simple, setSimple] = useState<SimpleDraft>({ side: "buy", typed: "" });
@@ -137,7 +137,7 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
       </div>
       <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery /></ErrorBoundary>
       {unknown ? (
-        <MarketUnavailable id={id} />
+        <MarketUnavailable id={id} failed={marketsFailed} />
       ) : (
         <>
           {/*
@@ -169,14 +169,14 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
 }
 
 /** A link to a market that does not exist: say so, and offer the way out. */
-function MarketUnavailable({ id }: { id: string }) {
+function MarketUnavailable({ id, failed }: { id: string; failed: boolean }) {
   return (
     <div className="flex-1 px-6 py-20 text-center">
       <p role="alert" className="text-sm text-down">
-        {marketUnavailableMessage(id)}
+        {failed ? MARKET_SWITCH.lookupFailed : marketUnavailableMessage(id)}
       </p>
-      <Link to="/markets" className="inline-block mt-4 text-sm text-accent-2 hover:underline">
-        Browse markets
+      <Link to={TRADE.markets} className="inline-block mt-4 text-sm text-accent-2 hover:underline">
+        {MARKET_SWITCH.browse}
       </Link>
     </div>
   );

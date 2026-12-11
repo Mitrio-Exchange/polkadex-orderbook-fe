@@ -1,3 +1,5 @@
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
+
 /**
  * Is this market ready to render a trading terminal for?
  *
@@ -57,5 +59,4 @@ export const marketReadiness = (
   return { state: "unknown", id };
 };
 
-export const marketUnavailableMessage = (id: string): string =>
-  `We could not find the market "${id}". It may have been delisted, or the link may be wrong.`;
+export const marketUnavailableMessage = MARKET_SWITCH.unavailable;
