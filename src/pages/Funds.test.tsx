@@ -196,6 +196,33 @@ describe("per-coin holdings on Funds", () => {
     expect(screen.queryByText(FUNDS.allZero)).toBeNull();
   });
 
+  it("labels the wallet total and unlocked amount independently of the exchange", () => {
+    state.balances = [{ ...unit, walletTotalText: "84" }, local];
+    page(WALLET.root, <Wallet />);
+    const [nativeRow, localRow] = screen.getAllByRole("listitem");
+    expect(within(nativeRow).getByText(FUNDS.inWallet).nextElementSibling).toHaveTextContent(/^84$/);
+    expect(within(nativeRow).getByText("Unlocked in wallet").nextElementSibling).toHaveTextContent(unit.onChainBalance);
+    expect(within(localRow).getByText(FUNDS.inWallet).nextElementSibling).toHaveTextContent(/^99$/);
+    expect(within(localRow).queryByText("Unlocked in wallet")).toBeNull();
+  });
+
+  it("explains a missing native wallet total without hiding unlocked funds", () => {
+    state.balances = [unit];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText("Could not read the wallet total.")).toBeVisible();
+    expect(screen.getByText(FUNDS.inWallet).nextElementSibling).toHaveTextContent(UNKNOWN_FIGURE);
+    expect(screen.getByText("Unlocked in wallet").nextElementSibling).toHaveTextContent(unit.onChainBalance);
+  });
+
+  it.each(["stale", "failed"] as const)("withholds a cached native wallet total on a %s read", status => {
+    state.wallet = status;
+    state.balances = [{ ...unit, walletTotalText: "83", onChainBalance: undefined }];
+    page(WALLET.root, <Wallet />);
+    expect(screen.queryByText(figure("83"))).toBeNull();
+    expect(screen.getByText("Out of date")).toBeVisible();
+    expect(screen.getByText(figure(unit.freeText))).toBeVisible();
+  });
+
   it("opens Add for each wallet coin by its own id even when tickers match", () => {
     state.balances = [unit, local];
     page(WALLET.root, <Wallet />);
@@ -266,7 +293,7 @@ it("hides only a fully known zero and reveals its measured zero total on request
   state.balances = [{ ...BALANCES[0], freeText: "0", reservedText: "0", onChainBalance: "0" }];
   page(WALLET.root, <Wallet />);
   expect(screen.getByText(FUNDS.allZero)).toBeVisible();
-  expect(screen.getByText("The wallet amount can leave out locked coins.")).toBeVisible();
+  expect(screen.getByText("Some wallet coins may be locked.")).toBeVisible();
   expect(screen.queryByText(/you have zero of each coin/i)).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: FUNDS.hideZero }));
   expect(screen.getByText("0 USDT")).toBeVisible();

@@ -330,6 +330,7 @@ const fakeChain = (): ChainReader => ({
     { asset: "local:7", cap: 0n, enabled: true },
   ]),
   holdings: vi.fn(async () => new Map()),
+  walletHoldings: vi.fn(async () => ({ total: new Map(), spendable: new Map() })),
   depositLog: vi.fn(async () => [
     { asset: "local:7", ingressNonce: 30n, amount: 5_000_000n },
     { asset: "native", ingressNonce: 41n, amount: 1_000_000_000_000n },
@@ -425,6 +426,17 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+it("reads both wallet figures for the funding address and the active asset catalogue", async () => {
+  const chain = fakeChain();
+  const observed = { total: new Map([["native", "29"]]), spendable: new Map([["native", "4"]]) };
+  vi.mocked(chain.walletHoldings).mockResolvedValue(observed);
+  const venue = service(undefined, undefined, chain);
+  const { assets } = await venue.markets();
+  expect(await venue.walletHoldings(main.address)).toBe(observed);
+  expect(chain.walletHoldings).toHaveBeenCalledWith(main.address, assets);
+  expect(chain.holdings).not.toHaveBeenCalled();
 });
 
 describe("the catalogue (api.md §8)", () => {

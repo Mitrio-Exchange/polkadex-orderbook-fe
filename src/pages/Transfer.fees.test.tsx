@@ -36,7 +36,7 @@ vi.mock("@orderbook/core/hooks", async () => ({
   useDeposit: () => ({ mutateAsync: mock.deposit, loading: false }),
   useWithdraw: () => ({ mutateAsync: vi.fn(), loading: false }),
   useFunds: () => ({ walletBalanceState: mock.walletState, tradingBalanceState: mock.tradingState,
-    balances: assets.map(asset => ({ asset, free: 5, freeText: "5", onChainBalance: asset.id === "native" ? mock.native : mock.local })) }),
+    balances: assets.map(asset => ({ asset, free: 5, freeText: "5", walletTotalText: asset.id === "native" ? "100" : mock.local, onChainBalance: asset.id === "native" ? mock.native : mock.local })) }),
 }));
 vi.mock("@orderbook/core/providers/public/nativeApi", () => ({ useNativeApi: () => ({ api, connected: mock.connected }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: mock.main, tradeAddress: "key" } }) }));
@@ -114,6 +114,14 @@ it("subtracts the native fee once and shows the reserve still in the wallet afte
   fireEvent.click(screen.getByRole("button", { name: "Max" }));
   expect(await screen.findByText(W.about("0.001", "Unit"))).toBeInTheDocument();
 });
+it("keeps locked wallet holdings out of the native Add Max amount", async () => {
+  open("to-trading", "native");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Max" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("9.986201");
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
 it("preserves the last unit of a large local balance after Max", async () => {
   mock.local = "9007199254740993.000001"; open(); type("9007199254740993");
   expect(await screen.findByText(W.about("0.000001", "VQ"))).toBeInTheDocument();

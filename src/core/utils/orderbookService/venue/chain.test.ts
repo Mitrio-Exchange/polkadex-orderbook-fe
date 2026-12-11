@@ -390,6 +390,24 @@ it("leaves the native total unknown if reserved is missing while keeping spendab
   expect(wallet.spendable.get("native")).toBe("2");
 });
 
+it("keeps the native total when the frozen field is unavailable", async () => {
+  const { reader: r } = reader();
+  api.query.system.account.mockResolvedValueOnce({ data: {
+    free: { toBigInt: () => 4n }, reserved: { toBigInt: () => 1n },
+  } } as never);
+  const wallet = await r.walletHoldings(ALICE, [UNIT]);
+  expect(wallet.total.get("native")).toBe("0.000000000005");
+  expect(wallet.spendable.has("native")).toBe(false);
+});
+
+it.each([[-1n, 4n], [(1n << 128n) - 1n, 4n]])("withholds invalid or overflowing native totals for reserved %s", async (reserved, free) => {
+  const { reader: r } = reader();
+  chain.native = { reserved, free, frozen: 1n };
+  const result = await r.walletHoldings(ALICE, [UNIT]);
+  expect(result.total.has("native")).toBe(false);
+  expect(result.spendable.get("native")).toBe("0.000000000003");
+});
+
 it("keeps every smallest unit when reading a large chain balance", async () => {
   const { reader: r } = reader();
   chain.held.set("7", 9007199254740993000001n);
