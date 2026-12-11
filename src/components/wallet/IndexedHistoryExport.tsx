@@ -15,7 +15,7 @@ import { tradeHeaders, tradeCsvCells, type IndexRangeRead } from "./TradeCsv";
 import { WalletSnapshotOrders } from "./WalletSnapshotOrders";
 import { WalletSnapshotTrades } from "./WalletSnapshotTrades";
 import { LastRead } from "./HistoryLastRead";
-import { checkedOrder, IndexedOrderList, orderFields } from "./IndexedOrderList";
+import { checkedOrder, IndexedOrderList, orderFields, type CheckedOrder } from "./IndexedOrderList";
 import { Button } from "@/ui";
 import { useIndexedHistoryPages, withdrawnSnapshotKey } from "./collectedSends";
 
@@ -48,12 +48,12 @@ type RangeFormat<K extends RangeKind, R> = {
   List: ComponentType<{ rows: R[]; snapshotScope?: TradeSnapshotScope }>;
 };
 
-const orders: RangeFormat<"orders", IndexedOrder> = {
+const orders: RangeFormat<"orders", CheckedOrder> = {
   kind: "orders",
-  headers: [...orderFields.map(field => field.label), H.feeUnits, H.grossUnits, H.netUnits, H.amountNote],
-  cells: row => [...orderFields.map(field => field.value(row) ?? ""), "", "", "", H.orderAmountsUnknown],
+  headers: [...orderFields.map(field => field.label), H.amountNote],
+  cells: row => [...orderFields.map(field => field.value(row) ?? ""), row.receipt ? "" : H.orderAmountsUnknown],
   List: IndexedOrderList,
-  read: H.readIndexedOrders, save: H.exportIndexedOrders, file: H.indexedOrderFile, note: () => H.orderAmountsUnknown,
+  read: H.readIndexedOrders, save: H.exportIndexedOrders, file: H.indexedOrderFile, note: rows => rows.some(row => !row.receipt) ? H.orderAmountsUnknown : null,
   complete: H.indexedOrdersComplete, empty: H.indexedOrdersEmpty, conflict: H.indexedOrdersConflict,
   partial: H.indexedOrdersPartial, count: H.indexedOrderCount,
   format: (rows, _account, withdrawn, _recent, reads) => {
@@ -191,7 +191,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   </div>;
 }
 
-export function IndexedOrderExport(props: HistorySources & { renderDownload?: ExportProps<"orders", IndexedOrder>["renderDownload"] }) {
+export function IndexedOrderExport(props: HistorySources & { renderDownload?: ExportProps<"orders", CheckedOrder>["renderDownload"] }) {
   return <RangeExport {...props} view={orders} renderFile={(scope, rows, account, withdrawn, indexRead) =>
     <WalletSnapshotOrders genesis={props.genesis} scope={scope} account={account} from={props.from} through={props.through}
       indexRead={indexRead} indexed={rows} withdrawn={withdrawn} />} />;

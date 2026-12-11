@@ -42,3 +42,16 @@ it.each(["same height on different forks", "same hash at different heights", "ea
     expect(screen.getByText("Could not use the earlier record for these terms.")).toBeVisible();
     expect(screen.queryByRole("list", { name: "Wallet orders in the checked file" })).toBeNull();
 });
+
+it("shows the signed receipt in the independent order list", () => {
+  const anchor = { snapshotId: "47", blockNumber: "300", finalizedHeight: "400", finalizedHash: "0x" + "ab".repeat(32),
+    status: "accepted" as const, governance: false as const, outcomesRoot: vector.outcomes_root };
+  const file = verifyOutcomes(hexToU8a(vector.outcomes_scale), anchor);
+  const account = "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403";
+  const at = new Date(1700000021000);
+  render(<WalletSnapshotOrders genesis="network" account={account} from={at} through={at} indexed={null}
+    withdrawn={new Set()} scope={{ reads: new Map([["47/", { anchor, file }]]), check: vi.fn() }} />);
+  fireEvent.change(screen.getByLabelText("Network record number"), { target: { value: "47" } });
+  fireEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+  expect(screen.getByText("Coin received").nextElementSibling).toHaveTextContent("native");
+});

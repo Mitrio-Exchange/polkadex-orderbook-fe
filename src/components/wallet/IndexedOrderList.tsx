@@ -3,10 +3,12 @@ import type { TradeSnapshotScope } from "./IndexedTradeList";
 import { hasTradeFile, snapshotKey, type SnapshotRead } from "@/lib/indexer/tradeFile";
 import { Button } from "@/ui";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
+import type { OrderReceipt } from "@/lib/indexer/orderEvidence";
 import type { IndexedOrder } from "@/lib/indexer/types";
 import { IndexedHistoryFields, IndexedHistoryList, type HistoryField } from "./IndexedHistoryList";
 
-type CheckedOrder = IndexedOrder & { check?: ReturnType<typeof orderFileCheck> };
+type ReceiptRow = { receipt?: OrderReceipt | null };
+export type CheckedOrder = IndexedOrder & ReceiptRow & { check?: ReturnType<typeof orderFileCheck> };
 const fileLabels = {
   matched: H.orderFileMatch, mismatch: H.orderFileMismatch, missing: H.orderFileMissing,
   "earlier-window": H.orderFileEarlier, refused: H.orderFileRefused,
@@ -22,15 +24,24 @@ function orderFileCheck(row: IndexedOrder, read?: SnapshotRead) {
   if (anchor.status === "disputed") return { label: H.snapshotDisputed, anchor };
   if (!hasTradeFile(anchor)) return { label: H.emptyOrderFile, anchor };
   if (!read?.file) return { label: H.snapshotUnchecked };
-  return { label: fileLabels[read.file.orderEvidence(row)], anchor };
+  const evidence = read.file.orderEvidence(row);
+  return { label: fileLabels[evidence], anchor, receipt: evidence === "matched" ? read.file.orderReceipt(row) : null };
 }
 
 export function checkedOrder(row: IndexedOrder, read?: SnapshotRead): CheckedOrder {
-  return { ...row, check: orderFileCheck(row, read) };
+  const check = orderFileCheck(row, read);
+  return { ...row, check, receipt: check.receipt };
 }
 
 // Keep the labels and units in the order list and the CSV in step.
-export const orderFields: HistoryField<CheckedOrder>[] = [
+export const orderReceiptFields: HistoryField<ReceiptRow>[] = [
+  { label: H.receivedCoin, value: row => row.receipt?.coin ?? null },
+  { label: H.feeUnits, value: row => row.receipt?.fee ?? null },
+  { label: H.grossUnits, value: row => row.receipt?.gross ?? null },
+  { label: H.netUnits, value: row => row.receipt?.net ?? null },
+];
+
+export const orderRecordFields: HistoryField<CheckedOrder>[] = [
   { label: H.orderId, value: row => row.id },
   { label: H.dateColumn, value: row => new Date(row.tsMs).toISOString(), time: true },
   { label: H.market, value: row => row.market },
@@ -48,6 +59,7 @@ export const orderFields: HistoryField<CheckedOrder>[] = [
   { label: H.finalizedHash, value: row => row.check?.anchor?.finalizedHash ?? null },
   { label: H.orderFileRoot, value: row => row.check?.anchor?.outcomesRoot ?? null },
 ];
+export const orderFields = [...orderRecordFields, ...orderReceiptFields];
 
 export function IndexedOrderList({ rows, snapshotScope }: { rows: CheckedOrder[]; snapshotScope?: TradeSnapshotScope }) {
   return <IndexedHistoryList rows={rows} title={H.indexedOrders} newer={H.newerOrders} older={H.olderOrders}

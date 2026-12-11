@@ -60,6 +60,8 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save wallet orders from this file" }).click()]);
     const [head, record] = (await readFile((await download.path())!, "utf8")).trim().split("\r\n");
     const field = (label: string) => record.split(",")[head.split(",").indexOf(label)];
+    expect([field("Coin received"), field("Fee (smallest units)"), field("Gross in the coin's smallest units"), field("Net in the coin's smallest units")])
+      .toEqual(["native", "1", "400", "399"]);
     expect([field("Order ID"), field("Order terms record"), field("Wallet for this file"), field("Final network record ID")])
       .toEqual(["21", "47", owner, hash]);
   });
@@ -92,12 +94,15 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     await item.getByRole("button", { name: "Check order file" }).click();
     await expect(item.getByText("This order matches the file.")).toBeVisible();
     await expect(item.getByText(hash)).toBeVisible();
+    await expect(item.getByText("399", { exact: true })).toBeVisible();
     expect(await item.evaluate(el => [el, ...el.querySelectorAll("dd,button")].every(node =>
       node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
     for (const label of ["Export indexed orders", "Export orders for these dates"]) {
       const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: label }).click()]);
       const [head, record] = (await readFile((await download.path())!, "utf8")).trim().split("\r\n");
       const field = (name: string) => record.split(",")[head.split(",").indexOf(name)];
+      expect([field("Coin received"), field("Fee (smallest units)"), field("Gross in the coin's smallest units"), field("Net in the coin's smallest units")])
+        .toEqual(["native", "1", "400", "399"]);
       expect([field("Network record"), field("Final network record ID"), field("Final network height"), field("Order file root")])
         .toEqual(["This order matches the file.", hash, "501", vector.outcomes_root]);
     }

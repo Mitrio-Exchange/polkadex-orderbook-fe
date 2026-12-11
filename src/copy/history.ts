@@ -29,7 +29,7 @@ export const HISTORY = {
   indexedOrdersConflict: "The order records do not match. Try the read again.",
   indexedOrdersPartial: "Read more pages to get all orders.",
   indexedOrderCount: (n: number) => n === 1 ? "1 indexed order." : `${n} indexed orders.`,
-  orderAmountsUnknown: "Order records do not give fees or trade totals.",
+  orderAmountsUnknown: "Blank fees and trade totals mean the amounts are unknown.",
   filledLots: "Lots traded",
   recordedOutcome: "Recorded outcome",
   orderReason: "Reason",

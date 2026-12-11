@@ -9,6 +9,7 @@ import type { IndexedOrder } from "@/lib/indexer/types";
 import { Button } from "@/ui";
 import type { TradeSnapshotAnchor } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { IndexedHistoryFields, IndexedHistoryList, type HistoryField } from "./IndexedHistoryList";
+import { orderReceiptFields } from "./IndexedOrderList";
 import type { TradeSnapshotScope } from "./IndexedTradeList";
 import type { IndexRangeRead } from "./TradeCsv";
 
@@ -27,6 +28,7 @@ const fields: HistoryField<ComparedOrder>[] = [
   { label: H.unitPrice, value: row => row.price }, { label: H.lots, value: row => row.lots },
   { label: H.filledLots, value: row => row.filledLots },
   { label: H.fileTradedLots, value: row => row.knownFilledLots },
+  ...orderReceiptFields,
   { label: H.recordedOutcome, value: row => row.outcome && H.outcomes[row.outcome] },
   { label: H.orderReason, value: row => row.reason },
   { label: H.termsRecord, value: row => row.termsSnapshotId },

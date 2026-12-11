@@ -3940,6 +3940,56 @@ describe("indexed order history for the selected dates", () => {
     return { items, archive };
   }
 
+  it("exports the exact signed order receipt even when no index was configured", async () => {
+    historySource = { state: "none" };
+    wallet.main = orderOwner;
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    const view = open([]);
+    const date = new Date(Number(signedOrder.tsMs)); view.rerender(tree(date, date));
+    const api = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale"
+        ? new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale))) : api(input, init)));
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    const list = await screen.findByRole("list", { name: "Wallet orders in the checked file" });
+    const row = within(list).getByRole("listitem");
+    expect(within(row).getByText("Net in the coin's smallest units").nextElementSibling).toHaveTextContent("399");
+    const [head, line] = await downloadHistoryCsv("Save wallet orders from this file");
+    const field = (label: string) => line.split(",")[head.split(",").indexOf(label)];
+    expect([field("Coin received"), field("Fee (smallest units)"), field("Gross in the coin's smallest units"),
+      field("Net in the coin's smallest units")]).toEqual(["native", "1", "400", "399"]);
+    expect(field("Final network record ID")).toBe(orderAnchor.finalizedHash);
+  });
+
+  it("includes the proven coin and execution totals in both wallet order CSVs and drops them on withdrawal", async () => {
+    wallet.trade = "5Trade";
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    const { items: [item] } = await showSignedOrders();
+    await userEvent.click(within(item).getByRole("button", { name: "Check order file" }));
+    await within(item).findByText("This order matches the file.");
+    async function receipt(label: string) {
+      const [head, line] = await downloadHistoryCsv(label);
+      return ["Coin received", "Fee (smallest units)", "Gross in the coin's smallest units", "Net in the coin's smallest units"].map(field =>
+        line.split(",")[head.split(",").indexOf(field)]);
+    }
+    for (const label of [save, combinedOrders]) {
+      expect(await receipt(label)).toEqual(["native", "1", "400", "399"]);
+      const [head, line] = await downloadHistoryCsv(label);
+      expect(line.split(",")[head.split(",").indexOf("Amount note")]).toBe("");
+      const headers = head.split(",");
+      expect(new Set(headers).size).toBe(headers.length);
+      if (label === combinedOrders) {
+        expect(headers.indexOf("Quote coin")).toBeLessThan(headers.indexOf("Fee (smallest units)"));
+      }
+    }
+    expect(screen.queryByText("Blank fees and trade totals mean the amounts are unknown.")).toBeNull();
+    const source = readHealth(healthFixture.data._metadata, "health");
+    act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["47"])); });
+    await within(item).findByText("Network record withdrawn");
+    for (const label of [save, combinedOrders]) expect(await receipt(label)).toEqual(["", "", "", ""]);
+  });
+
   it.each(["funding wallet", "trading key"])("checks a past order from Wallet History and exports the finalized evidence (%s)", async mode => {
     readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
     if (mode === "trading key") wallet.trade = "5Trade";
@@ -4258,7 +4308,7 @@ describe("indexed order history for the selected dates", () => {
       expect(records.map(row => row["Order ID"])).toEqual([order.orderId, sameTime.orderId]);
       expect(records[0]).toMatchObject({ Amount: order.quantity, Price: order.priceText, "Amount traded": order.filledQuantity,
         "Order type": "Limit", Status: "FILLED", "Base coin": "UNIT", "Quote coin": "Q", "Price (quote units per lot)": "",
-        "Fee (smallest units)": "", "Amount note": "Order records do not give fees or trade totals.",
+        "Fee (smallest units)": "", "Amount note": "Blank fees and trade totals mean the amounts are unknown.",
         "Exchange last read (UTC)": "", "Network record": "Network record not checked" });
       expect(records[1]).toMatchObject({ "Order type": "Market", Price: "" });
       expect(records[0]["Rows shown"]).toContain("Some records had no date");
@@ -4534,7 +4584,7 @@ describe("indexed order history for the selected dates", () => {
     open([page([initial], "next", true), last]);
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByRole("button", { name: save })).toBeVisible();
-    expect(screen.getByText("Order records do not give fees or trade totals.")).toBeVisible();
+    expect(screen.getByText("Blank fees and trade totals mean the amounts are unknown.")).toBeVisible();
     const [header, line, ...others] = await downloadHistoryCsv(save);
     expect(others).toHaveLength(0);
     const values = line.split(",");
@@ -4545,7 +4595,7 @@ describe("indexed order history for the selected dates", () => {
       "Network record ID": second.snapshotId, "Network record": "Network record withdrawn",
       "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
       "Rows shown": "Latest order per ID returned by the index for these dates.",
-      "Amount note": "Order records do not give fees or trade totals.",
+      "Amount note": "Blank fees and trade totals mean the amounts are unknown.",
     });
     expect(row["Last page height"]).toBe("4900");
     expect(row["Last page target height"]).toBe("4903");
