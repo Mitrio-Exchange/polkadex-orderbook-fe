@@ -286,3 +286,22 @@ it.each(["accepted", "revoked", "stale"])("rechecks the closing file after a new
   expect(currentReads).toBe(outcome === "revoked" ? 3 : 4);
   if (outcome !== "accepted") expect(screen.queryByText("Recorded outcome")).toBeNull();
 });
+
+it("lets the reader retry a stale closing file while keeping the checked terms", async () => {
+  const newer = { finalizedHeight: "505", finalizedHash: "0x" + "cd".repeat(32) };
+  splitOrderFiles(closed, newer);
+  const observe = chain.getMockImplementation()!;
+  let caughtUp = false;
+  chain.mockImplementation(async (target, ...args) => {
+    const result = await observe(target, ...args);
+    return caughtUp && target.snapshotId === "47" ? { ...result, ...newer } : result;
+  });
+  render(tree()); check(); await readEarlierOrder();
+  await screen.findByText("Could not use the earlier record for these terms.");
+  caughtUp = true;
+  fireEvent.click(screen.getByRole("button", { name: "Check outcome record again" }));
+  expect(await screen.findByText("Expired")).toBeVisible();
+  expect(screen.getByLabelText("Earlier record number")).toHaveValue("44");
+  expect(chain.mock.calls.filter(([target]) => target.snapshotId === "44")).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Check outcome record again" })).toBeNull();
+});
