@@ -12,6 +12,7 @@ import type { SimpleOrderResult } from "@orderbook/core/hooks/useSimpleOrder";
 
 import { Button, Card, Spinner, cn } from "@/ui";
 import { Sheet } from "@/ui/Sheet";
+import { TERMS } from "@/copy/terms";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { PRICE_DRAFT } from "@/copy/priceDraft";
 import { DEVICE_TRADE } from "@/copy/deviceTrade";
@@ -34,6 +35,7 @@ import type { SimpleDraft } from "@/lib/trade/draft";
 import { actionLabel, fieldLine, resultView, reviewLines, uncertainResult, type Coins, type TradeFailure } from "./messages";
 import { ResultBalances } from "./ResultBalances";
 import { DeviceTradeHelp } from "./DeviceTradeHelp";
+import { FundedTradeCheck } from "./FundedTradeCheck";
 import { RecentPrices } from "./RecentPrices";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { RECENT_PRICES } from "@/copy/recentPrices";
@@ -48,7 +50,7 @@ type Failure = TradeFailure;
 type Stage =
   | { at: "form" }
   | { at: "funding"; draft: FundingDraft; scope: string }
-  | { at: "review"; quote: Extract<Quote, { kind: "ok" }> }
+  | { at: "review"; quote: Extract<Quote, { kind: "ok" }>; funded?: { scope: string; available: string } }
   | { at: "sending" }
   | { at: "result"; result: SimpleOrderResult | { error: Failure } };
 
@@ -66,6 +68,25 @@ const freeText = (balances: { asset: { id: string }; free: number; freeText?: st
  */
 /** A market as the markets list carries it: the market plus its ticker figures. */
 type ListedMarket = Market & { last?: string | number | null; price_change_percent_num?: number | null };
+
+function quoteAtBalance(market: ListedMarket | undefined, side: Side, amount: string | null,
+  available: string | null, book: ReturnType<typeof useBookLevels>): Quote {
+  if (!market) return { kind: "loading" };
+  if (amount === null) return { kind: "invalid" };
+  return simpleQuote({
+    side,
+    amount,
+    available,
+    book,
+    market: {
+      tick: numberText(market.price_tick_size) ?? "0",
+      lot: numberText(market.qty_step_size) ?? "0",
+      minNotional: market.minNotionalText ?? numberText(market.minVolume) ?? "0",
+      takerFeeBps: market.takerFeeBps ?? null,
+    },
+    guardBps: GUARD_BPS,
+  });
+}
 
 export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, onBusyChange, pauseReads = false }: {
   market: ListedMarket | undefined; onAdvanced: () => void;
@@ -121,32 +142,24 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const fundingScope = JSON.stringify([connected, mainAddress, tradeAddress, config, market?.id, payAsset?.id, side, typed]);
   const funding = stage.at === "funding" && stage.scope === fundingScope ? stage.draft : null;
   const [fundingBusy, setFundingBusy] = useState(false);
+  const expiredReview = stage.at === "review" && !!stage.funded && stage.funded.scope !== fundingScope;
   useEffect(() => {
-    if (stage.at === "funding" && !funding) setStage({ at: "form" });
-  }, [stage, funding]);
+    if ((stage.at === "funding" && !funding) || expiredReview) setStage({ at: "form" });
+  }, [stage, funding, expiredReview]);
   const addFunds = () => {
     const state = fundingState(fundingContext(mainAddress, config), payAsset?.id ?? "", shortfall);
     if (market && state) setStage({ at: "funding", scope: fundingScope, draft: state.addFunds });
     else navigate(depositLink(payAsset?.id), { state });
   };
 
-  const quote: Quote = useMemo(() => {
-    if (!market) return { kind: "loading" };
-    if (amount === null) return { kind: "invalid" };
-    return simpleQuote({
-      side,
-      amount,
-      available,
-      book,
-      market: {
-        tick: numberText(market.price_tick_size) ?? "0",
-        lot: numberText(market.qty_step_size) ?? "0",
-        minNotional: market.minNotionalText ?? numberText(market.minVolume) ?? "0",
-        takerFeeBps: market.takerFeeBps ?? null,
-      },
-      guardBps: GUARD_BPS,
-    });
-  }, [market, amount, side, available, book]);
+  const quote = useMemo(() => quoteAtBalance(market, side, amount, available, book), [market, side, amount, available, book]);
+  const reviewFundedTrade = (availableNow: string) => {
+    if (!funding || current.current.stage !== stage || deviceProblem || !readiness.canSubmit()) return false;
+    const fresh = quoteAtBalance(market, side, amount, availableNow, book);
+    if (fresh.kind !== "ok") return false;
+    setStage({ at: "review", quote: fresh, funded: { scope: fundingScope, available: availableNow } });
+    return true;
+  };
 
   const line =
     fieldLine(quote, side, coins) ?? (tried && quote.kind === "empty" ? { text: T.typeANumber, blocks: true } : null);
@@ -168,7 +181,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const send = useSimpleOrder();
 
   const confirm = (q: Extract<Quote, { kind: "ok" }>) => {
-    if (deviceProblem || !readiness.canSubmit()) return;
+    if (deviceProblem || expiredReview || !readiness.canSubmit()) return;
     setUnlockPurpose(T.unlockPurpose);
     return gate.run(async () => {
       if (submitting.current || current.current.deviceProblem || current.current.stage.at !== "review" ||
@@ -353,14 +366,16 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           <h2 className="text-xl font-bold">{T.addFunds}</h2>
           <ErrorBoundary label={T.addFunds}>
             <Suspense fallback={<Spinner className="w-5 h-5" />}>
-              <FundingForm draft={funding} mainAddress={mainAddress} onFundingBusy={setFundingBusy} />
+              <FundingForm draft={funding} mainAddress={mainAddress} onFundingBusy={setFundingBusy}
+                afterApplied={amount && <FundedTradeCheck assetId={funding.assetId} budget={amount}
+                  read={funds.refreshTradingBalance} review={reviewFundedTrade} />} />
             </Suspense>
           </ErrorBoundary>
           <Button variant="secondary" disabled={fundingBusy} onClick={() => setStage({ at: "form" })}>{T.back}</Button>
         </div>
       </Sheet>}
       <Sheet
-        open={stage.at !== "form" && stage.at !== "funding"}
+        open={stage.at !== "form" && stage.at !== "funding" && !expiredReview}
         onClose={stage.at === "sending" || gate.unlockFor !== null ? undefined : () => finish(stage.at === "review")}
         label={
           stage.at === "review"
@@ -372,6 +387,9 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
                 : T.selling(coins.base)
         }
       >
+        {stage.at === "review" && stage.funded && !deviceProblem && readiness.ready && <p role="status" className="mb-3 text-sm text-muted">
+          <strong>{TERMS.readyToTrade}</strong>{" · "}<span>{T.youHave(amountText(stage.funded.available, payPlaces, "down"), payCoin)}</span>
+        </p>}
         {stage.at === "review" && <Review quote={stage.quote} side={side} coins={coins} readiness={readiness}
           deviceProblem={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds}
           unlocking={gate.unlockFor !== null}

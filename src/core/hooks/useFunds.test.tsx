@@ -52,6 +52,23 @@ beforeEach(() => {
 });
 
 describe("useFunds on the venue", () => {
+  it("returns fresh account rows after a successful refresh and withholds cached rows on failure", async () => {
+    const initial = [{ asset: VQ, free: 2, freeText: "2", reserved: 0 }];
+    const funded = [{ asset: VQ, free: 30, freeText: "30.000001", reserved: 0 }];
+    balances.mockResolvedValueOnce(initial);
+    const { result } = renderHook(() => useFunds(), { wrapper });
+    await waitFor(() => expect(result.current.tradingBalanceState).toBe("ready"));
+    balances.mockResolvedValueOnce(funded);
+    await act(async () => expect(await result.current.refreshTradingBalance()).toEqual(funded));
+    balances.mockRejectedValue(new VenueError({ kind: "locked", message: "locked" }));
+    await act(async () => expect(await result.current.refreshTradingBalance()).toBeNull());
+  });
+  it("returns no fresh balance without a trading account", async () => {
+    addresses.tradeAddress = "";
+    const { result } = renderHook(() => useFunds(), { wrapper });
+    expect(await result.current.refreshTradingBalance()).toBeNull();
+    expect(balances).not.toHaveBeenCalled();
+  });
   it("shows a balance not read yet as unknown, never as 0", () => {
     balances.mockReturnValue(new Promise(() => undefined));
     const { result } = renderHook(() => useFunds(), { wrapper });

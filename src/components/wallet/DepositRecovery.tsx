@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Card, Button } from "@/ui";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
@@ -12,7 +13,7 @@ import { TransferReference, TransferResult } from "./TransferResult";
 import { DepositFileDetails, DepositRecoveryFile } from "./DepositRecoveryFile";
 import { DepositNodeChoice } from "./DepositNodeChoice";
 
-export function DepositRecovery({ recovery: r, onDone }: { recovery: ReturnType<typeof useDepositRecovery>; onDone: () => void }) {
+export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recovery: ReturnType<typeof useDepositRecovery>; onDone: () => void; afterApplied?: ReactNode }) {
   const withdraw = <Link className="text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
   const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p>
     {r.nodeHost && <div><p>{T.nodeSelected}</p><code className="break-all">{r.nodeHost}</code><p>{T.nodeUnverified}</p></div>}
@@ -25,7 +26,7 @@ export function DepositRecovery({ recovery: r, onDone }: { recovery: ReturnType<
   if (a.outcome.state !== "unknown") {
     const config = venueConfig.ok ? venueConfig.config : null;
     return <div className="flex flex-col gap-3">
-      <TransferResult title={T.title} scope={scope} backLabel={T.done} busy={r.busy}
+      <TransferResult afterApplied={afterApplied} title={T.title} scope={scope} backLabel={T.done} busy={r.busy}
         result={{ amount: unitsText(BigInt(a.units), a.decimals), ticker: a.ticker, outcome: a.outcome,
           // Journal reads already compare wallet bytes. Use its current display
           // address for the existing progress hook's strict UI identity guard.
