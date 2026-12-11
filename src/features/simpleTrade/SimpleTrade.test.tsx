@@ -109,6 +109,47 @@ beforeEach(() => {
   state.entryReady = true; state.busy.mockReset();
 });
 
+describe("Simple keyboard navigation", () => {
+  it("moves focus and selection together without submitting an order", async () => {
+    const user = userEvent.setup();
+    open();
+    const buy = screen.getByRole("tab", { name: T.buy });
+    const sell = screen.getByRole("tab", { name: T.sell });
+    buy.focus();
+    for (const [key, selected, other] of [
+      ["ArrowRight", sell, buy], ["ArrowRight", buy, sell],
+      ["ArrowLeft", sell, buy], ["ArrowLeft", buy, sell],
+      ["End", sell, buy], ["Home", buy, sell],
+    ] as const) {
+      await user.keyboard(`{${key}}`);
+      expect(selected).toHaveFocus();
+      expect(selected).toHaveAttribute("aria-selected", "true");
+      expect(selected.tabIndex).toBe(0);
+      expect(other).toHaveAttribute("aria-selected", "false");
+      expect(other.tabIndex).toBe(-1);
+    }
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("tabs directly to the amount and returns to the selected side", async () => {
+    const user = userEvent.setup();
+    open();
+    const buy = screen.getByRole("tab", { name: T.buy });
+    const sell = screen.getByRole("tab", { name: T.sell });
+    buy.focus();
+    await user.tab();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(buy).toHaveFocus();
+    await user.click(sell);
+    await user.tab();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(sell).toHaveFocus();
+    expect(buy.tabIndex).toBe(-1);
+  });
+});
+
 describe("buying with the Simple view", () => {
   it("keeps its draft during stop review, including when new orders are paused", async () => {
     state.entryReady = false; open(); await userEvent.type(screen.getByRole("textbox"), "30");

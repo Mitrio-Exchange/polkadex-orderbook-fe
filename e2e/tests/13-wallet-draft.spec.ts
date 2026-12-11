@@ -155,6 +155,24 @@ test.describe("Simple trade reflow on a phone", () => {
   }
 });
 
+test("Simple keyboard users can change side and reach the amount directly", async ({ page }) => {
+  await page.goto("/trading/UnitVQ?view=simple");
+  const main = page.getByRole("main");
+  const buy = main.getByRole("tab", { name: SIMPLE_TRADE.buy, exact: true });
+  const sell = main.getByRole("tab", { name: SIMPLE_TRADE.sell, exact: true });
+  const amount = main.getByRole("textbox").first();
+  await buy.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(sell).toBeFocused();
+  await expect(sell).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Home");
+  await expect(buy).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(amount).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(buy).toBeFocused();
+});
+
 test.describe("Simple trade touch targets", () => {
   test.use({ hasTouch: true, isMobile: true });
   for (const [width, scale] of [[320, 100], [390, 200], [768, 100]]) {
