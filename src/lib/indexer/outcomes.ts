@@ -65,7 +65,9 @@ function readRecord(r: Reader) {
 }
 
 type OutcomeRecord = ReturnType<typeof readRecord>;
+export type ArchivedFill = Omit<IndexedTrade, "revoked"> & { baseAmount: string };
 export type VerifiedOutcomeWindow = {
+  walletFills: (account: string, fromMs: number, throughMs: number) => ArchivedFill[];
   records: ReadonlyArray<Readonly<OutcomeRecord>>;
   matchingBaseAmount: (row: IndexedTrade) => string | null;
   matchesTrade: (row: IndexedTrade) => boolean;
@@ -118,5 +120,16 @@ export function verifyOutcomes(bytes: Uint8Array, snapshot: Snapshot): VerifiedO
       indexed[field] === (field === "tsMs" ? String(row.tsMs) : row[field]));
     return matches ? baseAmount : null;
   }
-  return { records, matchingBaseAmount, matchesTrade: row => matchingBaseAmount(row) !== null };
+  function walletFills(account: string, fromMs: number, throughMs: number) {
+    const rows: ArchivedFill[] = [];
+    for (const { indexed, baseAmount } of fills.values()) {
+      if (indexed.maker !== account && indexed.taker !== account) continue;
+      const tsMs = Number(indexed.tsMs);
+      if (Number.isSafeInteger(tsMs) && tsMs >= fromMs && tsMs <= throughMs) {
+        rows.push({ ...indexed, tsMs, baseAmount });
+      }
+    }
+    return rows;
+  }
+  return { records, matchingBaseAmount, walletFills, matchesTrade: row => matchingBaseAmount(row) !== null };
 }

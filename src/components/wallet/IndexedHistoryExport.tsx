@@ -12,6 +12,7 @@ import { venueConfig } from "@/config/venue";
 import type { SnapshotReads } from "@/lib/indexer/tradeFile";
 import { IndexedTradeList, TradeSnapshotReads, type TradeSnapshotScope } from "./IndexedTradeList";
 import { tradeHeaders, tradeCsvCells, type IndexRangeRead } from "./TradeCsv";
+import { WalletSnapshotTrades } from "./WalletSnapshotTrades";
 import { LastRead } from "./HistoryLastRead";
 import { IndexedOrderList, orderFields } from "./IndexedOrderList";
 import { Button } from "@/ui";
@@ -34,7 +35,7 @@ function orderRows(orders: IndexedOrder[]) {
   return mergeRows("orders", [], orders).reverse();
 }
 
-export type IndexedHistoryRange = { url: string; genesis: string; account: string; from: Date; through: Date };
+export type IndexedHistoryRange = { url?: string; genesis: string; account: string; from: Date; through: Date };
 const noWithdrawals = new Set<string>();
 type RangeKind = "orders" | "trades";
 type RangeFormat<K extends RangeKind, R> = {
@@ -80,12 +81,13 @@ type ExportProps<K extends RangeKind, R> = IndexedHistoryRange & {
   renderHistory?: HistoryRenderer<R>;
   renderDownload?: (rows: R[], index: IndexRangeRead) => ReactNode;
   recent?: Trade[];
+  renderFile?: (scope: TradeSnapshotScope, rows: R[] | null, wallet: string, withdrawn: ReadonlySet<string>) => ReactNode;
 };
 
 function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const { url, genesis, account, from, through, view } = props;
   const { list, readRange, reading, stopRange, paused, sourceChanged } =
-    useIndexedHistoryPages(view.kind, url, genesis, account, from.getTime(), through.getTime());
+    useIndexedHistoryPages(view.kind, url ?? "", genesis, account, from.getTime(), through.getTime());
   const complete = list.isSuccess && !list.hasNextPage && !list.isFetching;
   const records = complete ? list.data.pages.flatMap(page => page.rows) : [];
   const key = accountHex(account);
@@ -93,14 +95,14 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const lastPage = pages?.[pages.length - 1];
   const source = lastPage?.source;
   const known = useQuery<Set<string>>({
-    queryKey: withdrawnSnapshotKey(url, source?.genesisHash, source?.deployment),
+    queryKey: withdrawnSnapshotKey(url ?? "", source?.genesisHash, source?.deployment),
     queryFn: skipToken,
   });
   const queryClient = useQueryClient();
   const chainWithdrawalsKey = ["finalized-withdrawn-snapshots", genesis.toLowerCase(),
     venueConfig.ok && venueConfig.config.pallet, venueConfig.ok && venueConfig.config.venueId];
   const chainWithdrawals = useQuery<Set<string>>({ queryKey: chainWithdrawalsKey, queryFn: skipToken });
-  const network = view.kind === "trades" && source && venueConfig.ok ? {
+  const network = view.kind === "trades" && key.ok && venueConfig.ok ? {
     genesis,
     markWithdrawn: (id: string) => queryClient.setQueryData<Set<string>>(chainWithdrawalsKey,
       previous => new Set([...(previous ?? []), id])),
@@ -138,12 +140,13 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
             indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
       </>}
       {props.renderHistory ? props.renderHistory(rows, indexRead, snapshotScope) : rows && <List rows={rows} snapshotScope={snapshotScope} />}
+      {key.ok && snapshotScope && props.renderFile?.(snapshotScope, rows, key.hex, withdrawals)}
     </>;
   }
   return <div className="border-t border-border px-4 py-3">
-    <Button size="sm" variant="secondary" onClick={reading ? stopRange : () => void readRange(complete)}>
+    {url && <Button size="sm" variant="secondary" onClick={reading ? stopRange : () => void readRange(complete)}>
       {reading ? H.stopReading : view.read}
-    </Button>
+    </Button>}
     <TradeSnapshotReads network={network} key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime(),
       ...chainWithdrawalsKey, source?.deployment, complete, list.dataUpdatedAt])}>{content}</TradeSnapshotReads>
   </div>;
@@ -155,5 +158,7 @@ export function IndexedOrderExport(props: IndexedHistoryRange & { renderDownload
 export function IndexedTradeExport(props: IndexedHistoryRange & {
   recent?: Trade[]; renderHistory?: HistoryRenderer<WalletTradeLeg>;
 }) {
-  return <RangeExport {...props} view={trades} />;
+  return <RangeExport {...props} view={trades} renderFile={(scope, rows, account, withdrawn) =>
+    <WalletSnapshotTrades scope={scope} account={account} from={props.from} through={props.through}
+      indexed={rows?.map(leg => leg.fill) ?? null} withdrawn={withdrawn} />} />;
 }

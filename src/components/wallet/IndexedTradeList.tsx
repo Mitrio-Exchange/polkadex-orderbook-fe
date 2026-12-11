@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hasTradeFile, readTradeFile, sameFinalizedSnapshot, snapshotKey, type SnapshotRead, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import { Button } from "@/ui";
 import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
-import type { TradeSnapshotAnchor } from "@orderbook/core/utils/orderbookService/venue/chain";
+import type { TradeSnapshotAnchor, TradeSnapshotTarget } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { HISTORY as H } from "@/copy/history";
 import { fromAppTrade, mergeTrades } from "@/lib/indexer/merge";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
@@ -31,16 +31,19 @@ const receiptFields: HistoryField<WalletTradeLeg>[] = [
   { label: H.grossUnits, value: leg => leg.gross }, { label: H.netUnits, value: leg => leg.net },
 ];
 
+type SnapshotReference = Omit<TradeSnapshotTarget, "genesis">;
 type NetworkScope = { genesis: string; markWithdrawn: (id: string) => void };
 export type TradeSnapshotScope = {
   reads: SnapshotReads;
-  check: (fill: IndexedTrade, mode: "network" | "file") => Promise<void>;
+  selected?: { snapshotId: string; manual: boolean; read?: SnapshotRead };
+  check: (fill: SnapshotReference, mode: "network" | "file") => Promise<void>;
 };
 
 // Both downloads and every visible receipt use the same observations for this range.
 export function TradeSnapshotReads({ network, children }: {
   network?: NetworkScope; children: (scope?: TradeSnapshotScope) => ReactNode;
 }) {
+  const [selection, setSelection] = useState<{ snapshotId: string; manual: boolean }>();
   const [reads, setReads] = useState<SnapshotReads>(new Map());
   // A pending or failed retry clears the displayed result. Its next read still has to follow the last valid block.
   const lastAnchor = useRef(new Map<string, TradeSnapshotAnchor>());
@@ -50,14 +53,23 @@ export function TradeSnapshotReads({ network, children }: {
     return () => { for (const request of requests.values()) request.abort(); };
   }, []);
   if (!network) return children();
-  async function check(fill: IndexedTrade, mode: "network" | "file") {
+  async function check(fill: SnapshotReference, mode: "network" | "file") {
     if (!network) return;
-    const id = snapshotKey(fill);
+    const id = fill.snapshotId;
+    if (mode === "file") setSelection({ snapshotId: id, manual: fill.blockNumber === undefined });
     active.current.get(id)?.abort();
     const job = new AbortController();
     active.current.set(id, job);
     const show = (read: SnapshotRead) => {
-      if (!job.signal.aborted) setReads(previous => new Map(previous).set(id, read));
+      if (job.signal.aborted) return;
+      // An independent lookup and an indexed row can refer to the same snapshot.
+      // Invalidate the earlier result, then bind any new evidence to the actual acceptance block.
+      const key = snapshotKey(read.anchor ?? fill);
+      setReads(previous => {
+        const next = new Map(previous);
+        for (const other of next.keys()) if (other.startsWith(id + "/")) next.delete(other);
+        return next.set(key, read);
+      });
     };
     show({ pending: mode });
     const target = { genesis: network.genesis, snapshotId: fill.snapshotId, blockNumber: fill.blockNumber };
@@ -80,14 +92,16 @@ export function TradeSnapshotReads({ network, children }: {
       const fresh = await venue.tradeSnapshotAnchor(target);
       observe(fresh);
       if (fresh.status !== "accepted") return show({ anchor: fresh });
-      show({ anchor: fresh, file: { matchingBaseAmount: verified.matchingBaseAmount } });
+      show({ anchor: fresh, file: { matchingBaseAmount: verified.matchingBaseAmount, walletFills: verified.walletFills } });
     } catch {
       show({ failed: mode });
     } finally {
       if (active.current.get(id) === job) active.current.delete(id);
     }
   }
-  return children({ reads, check });
+  const selected = selection && { ...selection, read: Array.from(reads).find(([key]) =>
+    key.startsWith(selection.snapshotId + "/"))?.[1] };
+  return children({ reads, check, selected });
 }
 
 const anchorFields: HistoryField<TradeSnapshotAnchor>[] = [

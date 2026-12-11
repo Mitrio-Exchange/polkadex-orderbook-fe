@@ -6,6 +6,7 @@ import { indexerSetting } from "@/config/indexer";
 import { venueConfig } from "@/config/venue";
 import { createIndexerClient } from "@/lib/indexer/client";
 import type { IndexerHealth } from "@/lib/indexer/types";
+import { accountHex } from "@/lib/indexer/account";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
 import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
@@ -116,11 +117,13 @@ export function History() {
   const [transferRange, setTransferRange] = useState<DateRange | null>(null);
   const isTransfer = tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals;
   const range = isTransfer ? transferRange : session;
-  const indexedRange = selectedAddresses?.mainAddress && indexerSetting.state === "ready" && venueConfig.ok
+  const account = selectedAddresses?.mainAddress;
+  const canReadSnapshot = tab === HISTORY_TAB.trades && account && accountHex(account).ok;
+  const indexedRange = account && venueConfig.ok && (indexerSetting.state === "ready" || canReadSnapshot)
     ? {
-        url: indexerSetting.url,
+        url: indexerSetting.state === "ready" ? indexerSetting.url : undefined,
         genesis: venueConfig.config.genesisHash,
-        account: selectedAddresses.mainAddress,
+        account,
         from: session.dateFrom,
         through: session.dateTo,
       }

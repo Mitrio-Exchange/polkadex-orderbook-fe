@@ -6,12 +6,12 @@ import type { IndexedTrade } from "./types";
 
 export type SnapshotRead = {
   anchor?: TradeSnapshotAnchor;
-  file?: Pick<VerifiedOutcomeWindow, "matchingBaseAmount">;
+  file?: Pick<VerifiedOutcomeWindow, "matchingBaseAmount" | "walletFills">;
   pending?: "network" | "file";
   failed?: "network" | "file";
 };
 export type SnapshotReads = ReadonlyMap<string, SnapshotRead>;
-export const snapshotKey = (fill: IndexedTrade) => `${fill.snapshotId}/${fill.blockNumber}`;
+export const snapshotKey = (ref: { snapshotId: string; blockNumber?: string }) => `${ref.snapshotId}/${ref.blockNumber ?? ""}`;
 
 export function signedTrade(fill: IndexedTrade, reads?: SnapshotReads) {
   const read = reads?.get(snapshotKey(fill));

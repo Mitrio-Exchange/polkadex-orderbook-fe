@@ -46,8 +46,9 @@ const isBalanceUnit = (value: bigint | undefined): value is bigint =>
   typeof value === "bigint" && value >= 0n && value < (1n << 128n);
 
 // The reads this module makes, so a test can stand in for a node.
-export type TradeSnapshotTarget = { genesis: string; snapshotId: string; blockNumber: string };
-export type TradeSnapshotAnchor = Omit<TradeSnapshotTarget, "genesis"> & {
+export type TradeSnapshotTarget = { genesis: string; snapshotId: string; blockNumber?: string };
+export type TradeSnapshotAnchor = {
+  snapshotId: string; blockNumber: string;
   outcomesRoot: string; finalizedHash: string; finalizedHeight: string; archiveUrl?: string;
   status: "accepted" | "disputed" | "revoked"; governance: false;
 };
@@ -201,7 +202,7 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
   const reader: ChainReader = {
     async tradeSnapshotAnchor({ genesis, snapshotId, blockNumber }, options) {
       if (!historyHash(genesis) || genesis.toLowerCase() !== expected.genesisHash.toLowerCase() ||
-          !historyHeight(snapshotId) || !historyHeight(blockNumber)) {
+          !historyHeight(snapshotId) || (blockNumber !== undefined && !historyHeight(blockNumber))) {
         throw new VenueError({ kind: "invalid", message: "Invalid indexed snapshot reference." });
       }
       return timed(ready().then(async api => {
@@ -218,15 +219,17 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
         const finalizedHeight = height.toString();
         const record = stored.toJSON() as { kind?: string; status?: string; acceptedAt?: unknown;
           summary?: { snapshotId?: unknown; outcomesRoot?: unknown } } | null;
+        const acceptedAt = snapshotInteger(record?.acceptedAt);
         const outcomesRoot = record?.summary?.outcomesRoot;
         const status = record?.status?.toLowerCase();
         if (record?.kind?.toLowerCase() !== "operator" || !historyHash(outcomesRoot) ||
             (status !== "accepted" && status !== "disputed" && status !== "revoked") ||
-            snapshotInteger(record.summary?.snapshotId) !== snapshotId || snapshotInteger(record.acceptedAt) !== blockNumber ||
-            !historyHeight(finalizedHeight) || BigInt(blockNumber) > BigInt(finalizedHeight)) {
+            snapshotInteger(record.summary?.snapshotId) !== snapshotId || acceptedAt === null ||
+            (blockNumber !== undefined && acceptedAt !== blockNumber) ||
+            !historyHeight(finalizedHeight) || BigInt(acceptedAt) > BigInt(finalizedHeight)) {
           throw new VenueError({ kind: "malformed", message: "No matching finalized operator snapshot." });
         }
-        const anchor: TradeSnapshotAnchor = { snapshotId, blockNumber, finalizedHash, finalizedHeight, outcomesRoot, status, governance: false };
+        const anchor: TradeSnapshotAnchor = { snapshotId, blockNumber: acceptedAt, finalizedHash, finalizedHeight, outcomesRoot, status, governance: false };
         if (options?.archive && status === "accepted" && !/^0x0{64}$/i.test(outcomesRoot)) {
           const endpoints = await (named(at, "query", "venueEndpoints") as Storage)();
           const raw = (endpoints.toJSON() as { archiveUrl?: unknown } | null)?.archiveUrl;
