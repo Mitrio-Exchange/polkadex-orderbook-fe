@@ -22,6 +22,8 @@ import fillsFixture from "@/lib/indexer/fixtures/myTrades.page1.json";
 import ordersFixture from "@/lib/indexer/fixtures/myOrders.json";
 import depositFixture from "@/lib/indexer/fixtures/myDeposits.json";
 import withdrawalFixture from "@/lib/indexer/fixtures/myWithdrawals.json";
+import { withdrawnSnapshotKey } from "@/components/wallet/collectedSends";
+import { readHealth } from "@/lib/indexer/rows";
 import { History, OrderHistory, TradeHistory } from "./History";
 import { toMarket, toPastOrder, toUserTrade } from "@orderbook/core/utils/orderbookService/venue/mapping";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
@@ -2096,7 +2098,7 @@ describe("indexed trade range export", () => {
       const [row] = csvRecords(await downloadHistoryCsv(label));
       expect(row).toMatchObject({ [gross]: "400", [net]: "399", "Fee (smallest units)": "1", "Amount note": source });
     }
-    readTradeAnchor.mockResolvedValue({ ...finalRecord, status: "revoked" });
+    readTradeAnchor.mockResolvedValue({ ...finalRecord, status: "revoked", finalizedHeight: "4851", finalizedHash: "0x" + "44".repeat(32) });
     await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
     expect(await within(item).findByText("Network record withdrawn")).toBeVisible();
     expect(within(receipt).queryByText(gross)).toBeNull();
@@ -2187,6 +2189,75 @@ describe("indexed trade range export", () => {
     const [row] = csvRecords(await downloadHistoryCsv(download));
     expect(row).toMatchObject({ "Network record": feedback, "Final network height": current ? after.finalizedHeight : "",
       "Final network record ID": current ? after.finalizedHash : "" });
+  });
+
+  it.each(["older withdrawal", "same height fork", "changed root", "retry after failure", "after file advances"])(
+    "refuses a conflicting finalized observation across manual checks (%s)", async problem => {
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    const archive = serveTradeFile(signedFill);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    const network = () => within(item).getByRole("button", { name: "Check network record" });
+    await userEvent.click(network());
+    await within(item).findByText(finalRecord.finalizedHeight);
+    if (problem === "after file advances") {
+      readTradeAnchor.mockResolvedValueOnce(finalRecord).mockResolvedValueOnce({
+        ...finalRecord, finalizedHeight: "4854", finalizedHash: "0x" + "77".repeat(32),
+      });
+      await userEvent.click(within(item).getByRole("button", { name: "Check trade file" }));
+      await within(item).findByText("Trade matches the network file");
+    }
+    if (problem === "retry after failure") {
+      readTradeAnchor.mockRejectedValueOnce(new Error("offline"));
+      await userEvent.click(network());
+      await within(item).findByText("Could not check this network record.");
+    }
+    const stale = { ...finalRecord, finalizedHash: "0x" + "55".repeat(32) };
+    if (problem === "changed root") {
+      stale.finalizedHeight = "4851";
+      stale.outcomesRoot = "0x" + "ac".repeat(32);
+    } else {
+      stale.status = "revoked";
+      if (problem !== "same height fork") stale.finalizedHeight = problem === "after file advances" ? "4852" : "4849";
+    }
+    readTradeAnchor.mockResolvedValueOnce(stale);
+    const file = problem === "changed root";
+    await userEvent.click(file ? within(item).getByRole("button", { name: "Check trade file" }) : network());
+    const fail = file ? "Could not check the trade file." : "Could not check this network record.";
+    expect(await within(item).findByText(fail)).toBeVisible();
+    expect(archive).toHaveBeenCalledTimes(problem === "after file advances" ? 1 : 0);
+    expect(csvRecords(await downloadHistoryCsv(download))[0]).toMatchObject({
+      "Network record": fail, "Final network height": "", "Final network record ID": "",
+    });
+    const newer = { ...finalRecord, status: "disputed", finalizedHeight: "4855", finalizedHash: "0x" + "66".repeat(32) };
+    readTradeAnchor.mockResolvedValueOnce(newer);
+    await userEvent.click(network());
+    expect(await within(item).findByText("This network record is in dispute.")).toBeVisible();
+    expect(csvRecords(await downloadHistoryCsv(download))[0]["Final network record ID"]).toBe(newer.finalizedHash);
+  });
+
+  it("keeps a later index withdrawal separate from the block that previously proved inclusion", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [] };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await within(item).findByText("Trade matches the network file");
+    const source = readHealth(healthFixture.data._metadata, "index");
+    await act(async () => {
+      db.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set([signedFill.snapshotId]));
+    });
+    expect(await within(item).findByText("Network record withdrawn")).toBeVisible();
+    expect(within(item).queryByText(finalRecord.finalizedHash)).toBeNull();
+    for (const label of [download, "Export trades for these dates"]) {
+      expect(csvRecords(await downloadHistoryCsv(label))[0]).toMatchObject({
+        "Network record": "Network record withdrawn", "Final network height": "", "Final network record ID": "",
+        "Gross in the coin's smallest units": "", "Net in the coin's smallest units": "",
+      });
+    }
   });
 
   it.each(["network", "file"])("clears prior evidence in both downloads while a new %s check is running", async mode => {
