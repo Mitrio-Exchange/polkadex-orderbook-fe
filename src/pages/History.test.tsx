@@ -3977,6 +3977,11 @@ describe("indexed order history for the selected dates", () => {
       expect(await receipt(label)).toEqual(["native", "1", "400", "399"]);
       const [head, line] = await downloadHistoryCsv(label);
       expect(line.split(",")[head.split(",").indexOf("Amount note")]).toBe("");
+      const headers = head.split(",");
+      expect(new Set(headers).size).toBe(headers.length);
+      if (label === combinedOrders) {
+        expect(headers.indexOf("Quote coin")).toBeLessThan(headers.indexOf("Fee (smallest units)"));
+      }
     }
     expect(screen.queryByText("Blank fees and trade totals mean the amounts are unknown.")).toBeNull();
     const source = readHealth(healthFixture.data._metadata, "health");
