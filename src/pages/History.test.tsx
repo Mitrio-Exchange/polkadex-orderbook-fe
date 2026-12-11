@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { format } from "date-fns";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as SessionContext } from "@orderbook/core/providers/user/sessionProvider/context";
 import { useOrderHistory as readOrders } from "@orderbook/core/hooks/useOrderHistory";
@@ -1129,6 +1130,96 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText("No matching record in this read.")).toBeNull();
     expect(screen.getByText("Send reference 12-0")).toBeVisible();
   });
+  const collectionTime = "2026-11-18T10:01:24.000Z";
+  const collectionResult = { data: { ...healthFixture.data, venueWithdrawals: { ...withdrawalFixture.data.venueWithdrawals,
+    nodes: [{ ...source, amount: "9007199254740993000001" }] } } };
+
+  async function exportedDates() {
+    const [header, ...rows] = await downloadHistoryCsv();
+    const columns = header.split(",");
+    return rows.map(row => ["Send reference", "Date (UTC)", "Collected at (UTC)"].map(name => row.split(",")[columns.indexOf(name)]));
+  }
+
+  async function applyDay(instant: Date) {
+    const day = format(instant, "yyyy-MM-dd");
+    for (const label of ["From (local date)", "Through (local date)"]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: day } });
+    }
+    await userEvent.click(screen.getByRole("button", { name: "Apply dates" }));
+  }
+
+  it("uses a checked date for undated sends in newest-first order, date ranges and CSV", async () => {
+    const older = { ...collected, index: 1, status: "PENDING", timestamp: new Date("2026-11-15T10:00:00Z") };
+    lists = { ...ROWS, allWithdrawals: [older, collected] };
+    const calls = serve([collectionResult]);
+    start();
+    await userEvent.click(button());
+    await screen.findByText("Collected at");
+    expect(screen.queryByText("Date not known")).toBeNull();
+    expect(screen.getAllByText(/^Send reference 12-/).map(el => el.textContent)).toEqual(["Send reference 12-0", "Send reference 12-1"]);
+    expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime], ["12-1", older.timestamp.toISOString(), ""]]);
+    await applyDay(new Date(collectionTime));
+    expect(screen.getByText("Send reference 12-0")).toBeVisible();
+    expect(screen.queryByText("Some records had no date and were left out of this range.")).toBeNull();
+    expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
+    await applyDay(older.timestamp);
+    expect(screen.queryByText("Send reference 12-0")).toBeNull();
+    expect(await exportedDates()).toEqual([["12-1", older.timestamp.toISOString(), ""]]);
+    await applyDay(new Date(collectionTime));
+    expect(screen.getByText("Send reference 12-0")).toBeVisible();
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the original send date when a separate collection date is known", async () => {
+    const timestamp = new Date("2026-11-16T10:00:00Z");
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, timestamp }] };
+    serve([collectionResult]);
+    start();
+    await userEvent.click(button());
+    await screen.findByText("Collected at");
+    await applyDay(timestamp);
+    expect(await exportedDates()).toEqual([["12-0", timestamp.toISOString(), collectionTime]]);
+    await applyDay(new Date(collectionTime));
+    expect(screen.getByText("No records in this read match these dates.")).toBeVisible();
+  });
+
+  it("clears the date after a failed recheck and isolates it across funding wallets", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    serve([collectionResult, { errors: [{ message: "unavailable" }] }, collectionResult]);
+    const view = start();
+    await userEvent.click(button());
+    await screen.findByText("Collected at");
+    await userEvent.click(button());
+    await screen.findByText("Could not check this record. Try again.");
+    expect(await exportedDates()).toEqual([["12-0", "", ""]]);
+    expect(screen.getByText("Date not known")).toBeVisible();
+    await userEvent.click(button());
+    await screen.findByText("Collected at");
+    wallet.main = "0x" + "22".repeat(32);
+    view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
+    expect(await exportedDates()).toEqual([["12-0", "", ""]]);
+  });
+
+  it("keeps the same check button when the checked row moves above a dated send", async () => {
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, index: 1, status: "PENDING", timestamp: new Date("2020-01-01") }, collected] };
+    serve([collectionResult]);
+    start();
+    const action = button();
+    await userEvent.click(action);
+    await screen.findByText("Collected at");
+    expect(button()).toBe(action);
+  });
+
+  it("treats a damaged send date as unknown until a collection date is verified", async () => {
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, timestamp: "broken" }] };
+    serve([collectionResult]);
+    start();
+    expect(screen.getByText("Date not known")).toBeVisible();
+    await userEvent.click(button());
+    await screen.findByText("Collected at");
+    expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
+  });
+
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
     start();
