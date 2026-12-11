@@ -3704,7 +3704,7 @@ describe("indexed order history for the selected dates", () => {
       const [headers, record] = await downloadHistoryCsv(label);
       const field = (header: string) => record.split(",")[headers.split(",").indexOf(header)];
       expect([field("Network record"), field("Final network record ID"), field("Final network height"),
-        field("Trade file root"), field("Network height")])
+        field("Order file root"), field("Network height")])
         .toEqual([result, orderAnchor.finalizedHash, orderAnchor.finalizedHeight, orderAnchor.outcomesRoot, orderAnchor.blockNumber]);
     }
   });
