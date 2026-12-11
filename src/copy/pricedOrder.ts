@@ -1,3 +1,4 @@
+import { PRICE_DRAFT } from "./priceDraft";
 import { TERMS, inSentence } from "./terms";
 
 export const PRICED_ORDER = {
@@ -13,8 +14,8 @@ export const PRICED_ORDER = {
   held: "Funds for the part that waits stay held until it trades or you cancel.",
   priceNote: "This is not a stop price. It may trade right away.",
   noSend: "Review trade does not place it. You choose Place trade on the next screen.",
-  advanced: "Use draft in Advanced only opens a draft. Changes there can change your trade.",
-  replace: "Use draft in Advanced will replace your old draft for this market.",
+  advanced: `${PRICE_DRAFT.apply} only opens a draft. Changes there can change your trade.`,
+  replace: `${PRICE_DRAFT.apply} will replace your old draft for this market.`,
   connect: TERMS.connectWallet,
   funds: "We could not check your funds. Check them before you place this trade.",
   checkFunds: "Check funds",

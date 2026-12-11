@@ -20,7 +20,7 @@ export const CONNECT_WALLET = {
   accountStep: "Follow the steps in your wallet to set it up.",
   returnStep: "Come back here and check for your wallet.",
   mobileStep: "Open this site in your wallet's browser, then connect.",
-  mobileNote: "On the Simple trade page, save your draft before you switch browsers. Review it there before you confirm.",
+  mobileNote: `On the ${TERMS.simple} trade page, save your draft before you switch browsers. Review it there before you confirm.`,
   marketLink: "Market link for your wallet",
   copyMarket: "Copy the market link",
   marketCopied: "You can paste the market link now.",
