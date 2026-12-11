@@ -65,12 +65,12 @@ it("retries a still-older outcome without exporting or rereading the selected te
   fireEvent.click(screen.getByRole("button", { name: "Read earlier order terms" }));
   expect(check).toHaveBeenCalledTimes(3);
   expect(screen.queryByRole("button", save)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Check the outcome file again" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check the outcome file once more" }));
   expect(check.mock.calls.slice(2)).toEqual([[{ snapshotId: "47" }, "file"], [{ snapshotId: "47" }, "file"]]);
   reads.set("47/", source("47", "405", "cd"));
   rerender(view());
   expect(screen.getByLabelText("Earlier record number")).toHaveValue("44");
-  expect(screen.queryByRole("button", { name: "Check the outcome file again" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Check the outcome file once more" })).toBeNull();
   expect(screen.getByRole("button", save)).toBeVisible();
 });
 
