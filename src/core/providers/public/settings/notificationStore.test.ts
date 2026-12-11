@@ -132,3 +132,25 @@ describe("the real reducer", () => {
     }
   });
 });
+
+it("corrects the saved expiry notice on reload and preserves unrelated entries and read state", () => {
+  const account = "expiry-reader";
+  const old = "This send was undone. The coins are back in Ready to trade.";
+  const expected = "Time to collect has run out. We do not know if the coins are back in your funds.";
+  const original = { id: "old-send", message: "Send to wallet: 2 VQ", description: old, category: "General",
+    type: "Information", active: false, date: 200, href: "/wallet/activity?tab=withdrawals" };
+  const other = { ...original, id: "other", description: "Your coins are in your wallet.", active: true, date: 190 };
+  const elsewhere = { ...original, id: "elsewhere", href: "/wallet/activity?tab=deposits", date: 180 };
+  const key = notificationKey(account);
+  localStorage.setItem(key, JSON.stringify([original, other, elsewhere]));
+  try {
+    for (let reload = 0; reload < 2; reload++) {
+      const records = getNotifications(account);
+      expect(records.filter(row => [original.id, other.id, elsewhere.id].includes(row.id))).toEqual([
+        { ...original, description: expected }, other, elsewhere,
+      ]);
+    }
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
