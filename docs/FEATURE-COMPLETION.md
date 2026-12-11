@@ -79,6 +79,11 @@ Chrome checked keyboard lookup and CSV download at 320 CSS px, file discovery on
 820 CSS px touch viewport, and 200% and 400% text on the two primary actions.
 The full device, assistive-technology and performance gates below remain open.
 
+Iteration 114 checked the waiting-order toggle and follow, use and forget controls.
+At 320 CSS px, a keyboard user could forget a saved order after its live row
+disappeared and continue from the waiting-trades toggle. The two saved-order
+actions fit at 200% and 400% text. Physical-device qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
