@@ -172,6 +172,20 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+/* The usual fade also moves the panel. Keep only its opacity change. */
+@keyframes opacity-only {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [role="dialog"]:is(.animate-fade, .animate-sheet) {
+    animation-name: opacity-only;
+  }
+  .transition {
+    transition-duration: 0s;
+  }
+}
+
 .spinner {
   width: 38px;
   height: 38px;
