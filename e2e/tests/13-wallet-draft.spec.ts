@@ -143,7 +143,7 @@ test.describe("Simple trade reflow on a phone", () => {
         if (i > 0) expect.soft(measured.font, measured.label).toBeGreaterThanOrEqual(normal[i] * scale - 0.1);
       }
       await expect(amount).toHaveValue("12.3");
-      await main.getByText("Move a draft to your wallet browser").click();
+      await main.getByText("Move a draft to your wallet browser").press("Enter");
       const picker = main.getByLabel("Open draft file");
       await expect(picker).toBeVisible();
       expect.soft(await picker.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(321);
