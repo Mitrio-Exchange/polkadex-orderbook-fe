@@ -60,3 +60,20 @@ test("a phone user can search the only listed market and dismiss the finder by k
   await expect(search).toBeHidden();
   await expect(opener).toBeFocused();
 });
+
+test("the market loading indicator respects motion changes without losing its status", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/e2e/layout/index.html?loadingMarkets");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const loading = page.getByRole("status", { name: "Loading", exact: true });
+  await expect(loading).toBeVisible();
+  await expect(loading).toHaveCSS("animation-name", "spin");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.soft(loading).toHaveCSS("animation-name", "opacity-only");
+  await expect.soft(loading).toHaveCSS("animation-iteration-count", "1");
+  await expect(loading).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(loading).toHaveCSS("animation-name", "spin");
+  await page.getByRole("button", { name: TERMS.simple, exact: true }).click();
+  await expect(loading).toBeHidden();
+});
