@@ -187,7 +187,8 @@ it("using a followed order clears the previous proof while retaining finalized c
 });
 
 // Order 23 opens in record 44 and expires in record 47. The two intervening files are unknown.
-function splitOrderFiles(indexed = closed) {
+function splitOrderFiles(indexed = closed, earlierChanges: Partial<typeof anchor> = {},
+  windows = { terms: vector.records.slice(9, 11), outcome: vector.records.slice(11, 12) }) {
   function file(snapshotId: string, blockNumber: string, records: typeof vector.records) {
     const levels = merkleLevels(records.map(record => hexToU8a(record.leaf_hash)));
     return {
@@ -195,9 +196,9 @@ function splitOrderFiles(indexed = closed) {
       bytes: concat(compact(records.length), ...records.map(record => hexToU8a(record.scale))),
     };
   }
-  const earlier = file("44", "290", vector.records.slice(9, 11));
-  const later = file("47", "300", vector.records.slice(11, 12));
-  chain.mockImplementation(async ({ snapshotId }) => snapshotId === "44" ? earlier.observation : later.observation);
+  const earlier = file("44", "290", windows.terms);
+  const later = file("47", "300", windows.outcome);
+  chain.mockImplementation(async ({ snapshotId }) => snapshotId === "44" ? { ...earlier.observation, ...earlierChanges } : later.observation);
   responses([indexed], false, 4840, later.bytes, earlier.bytes);
 }
 
@@ -230,4 +231,29 @@ it("withholds an indexed outcome when the earlier file contradicts the order ter
   await readEarlierOrder();
   await screen.findByText("This order and the file do not match.");
   expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
+
+it.each([
+  ["a conflicting finalized head", { finalizedHash: "0x" + "ed".repeat(32) }],
+  ["a later acceptance block", { blockNumber: "301" }],
+  ["a disputed earlier file", { status: "disputed" }],
+])("refuses to show cross-file Simple terms from %s", async (_, changes) => {
+  splitOrderFiles(closed, changes as Partial<typeof anchor>); render(tree()); check();
+  await readEarlierOrder();
+  expect(await screen.findByText("Could not use the earlier record for these terms.")).toBeVisible();
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
+
+it("uses an explicit filled close for lifetime lots without fabricating an unobserved receipt", async () => {
+  const indexed = { ...closed, id: "20", price: "250", lots: "10", filledLots: "10", tsMs: "1700000022000",
+    outcome: "filled", reason: "Filled" };
+  splitOrderFiles(indexed, {}, { terms: vector.records.slice(0, 2), outcome: [vector.records[6]] });
+  render(tree()); check("20"); await readEarlierOrder();
+  await screen.findByText("Order terms record");
+  expect(screen.getByText("Lots traded").nextElementSibling).toHaveTextContent(/^10$/);
+  expect(screen.getByText("Lots traded in the checked files").nextElementSibling).toHaveTextContent(/^0$/);
+  expect(screen.queryByText("Fee (smallest units)")).toBeNull();
+  act(() => { client.setQueryData(withdrawnSnapshotKey(props.url, props.genesis, source.deployment), new Set(["47"])); });
+  await screen.findByText("Network record withdrawn");
+  expect(screen.queryByText("Order terms record")).toBeNull();
 });
