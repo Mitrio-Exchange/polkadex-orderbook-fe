@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format } from "date-fns";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as SessionContext } from "@orderbook/core/providers/user/sessionProvider/context";
 import { useOrderHistory as readOrders } from "@orderbook/core/hooks/useOrderHistory";
 import { useTradeHistory as readTrades } from "@orderbook/core/hooks/useTradeHistory";
@@ -1879,6 +1879,22 @@ describe("indexed trade range export", () => {
     expect(await screen.findByText("The index returned no trades for these dates.")).toBeVisible();
     expect(screen.queryByRole("button", { name: download })).toBeNull();
     expect(accountCalls.mock.calls.map(([v]) => v.after)).toEqual([null, null, null]);
+  });
+
+  it("finishes an offline read with a retry and no empty claim", async () => {
+    const online = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    try {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+      render(tree());
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      expect(await screen.findByText("Could not read these records. Try again.")).toBeVisible();
+      expect(screen.getByRole("button", { name: read })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: download })).toBeNull();
+      expect(screen.queryByText("The index returned no trades for these dates.")).toBeNull();
+    } finally {
+      onlineManager.setOnline(online);
+    }
   });
 
   it("distinguishes a successful empty range from unavailable chain evidence", async () => {
