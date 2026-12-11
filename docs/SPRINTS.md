@@ -15,13 +15,15 @@ On Simple, the amount and coin can move to separate lines. The side tabs, shortc
 
 In Chrome with .env.ipfs.example, ran `playwright test --config=e2e/wallet-draft.config.ts -g "Simple trade reflow"`. Both sizes failed at 42937d2 and 4945d6d. At 200% text the open file picker widened the 320 CSS px page to 604 px. At 400% the page already measured 562 px before opening the draft. The amount scrolled and Advanced stayed at 13 px. After fixing the trade area, the page still measured 562 px. At 05000bf the dedicated header assertion failed with Connect wallet ending at 411 px.
 
+The first CI layout run on b1c90ab stranded the missing day summary at 390 px and 200% text. Varying selector widths locally did not reproduce it. At cf18f0c the same row check failed with 0.12em spacing on Advanced. Kept the original default metrics check as well.
+
 **Green run.**
 
-Both focused Chrome cases passed. The full suite passed 6,492 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 23 hosted, 17 static-site and one maintenance test. The four class-only changes use the browser-test exception to the import check.
+Both focused Chrome cases and the day summary case passed after grouping Last with the missing summary. Repeated all local checks after the fix. The full suite passed 6,492 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 23 hosted, 17 static-site and one maintenance test. The four layout-only modules use the browser-test exception to the import check.
 
 **Mutation probes.**
 
-Each change below failed the 400% case in 13-wallet-draft.spec.ts and was restored before the full run.
+The first four changes failed the 400% case in 13-wallet-draft.spec.ts. The last failed market-summary.spec.ts. All were restored before the full run.
 
 | Change | Failing measurement |
 | --- | --- |
@@ -29,12 +31,13 @@ Each change below failed the 400% case in 13-wallet-draft.spec.ts and was restor
 | Force amount and coin onto one line | Amount field overflow |
 | Restore the original file label and input widths | Open draft width |
 | Remove the relative text size | Advanced font size |
+| Ungroup Last and the missing day summary | Wider labels at 390 px and 200% text |
 
 Reverting the label alone still passed. Reverting both file widths reproduced the problem.
 
 **Pre-submission review.**
 
-Compared with main 1a89059 and #89, including wallet entry and focus from #225 and #222 and the draft handoff. Reviewed Simple amount entry, side and view controls, the shared market bar and header and keyboard access to the file picker. Isolated residual header overflow with a failing measurement before fixing it. Rechecked the diff after restoring probes. No changes to transfer, signing or draft handling.
+Compared with main 1a89059 and #89, including wallet entry and focus from #225 and #222 and the draft handoff. Reviewed Simple amount entry, side and view controls, the shared market bar and header and keyboard access to the file picker. Isolated residual header overflow with a failing measurement before fixing it. Rechecked the diff after restoring probes. Rechecked the CI fix against the market bar with and without day data. With data the wrapper uses display contents. No changes to transfer, signing or draft handling.
 
 **Remaining work.**
 
@@ -43,6 +46,7 @@ Keep #89 open. These tests change root text size in local Chrome. They do not qu
 - TDD-red: 4945d6d | e2e/tests/13-wallet-draft.spec.ts | src/pages/Trade.tsx
 - TDD-red: 4945d6d | e2e/tests/13-wallet-draft.spec.ts | src/features/simpleTrade/SimpleTrade.tsx
 - TDD-red: 4945d6d | e2e/tests/13-wallet-draft.spec.ts | src/features/simpleTrade/WalletDraftFile.tsx
+- TDD-red: cf18f0c | e2e/layout/market-summary.spec.ts | src/pages/Trade.tsx
 - TDD-red: 05000bf | e2e/tests/13-wallet-draft.spec.ts | src/components/layout/Header.tsx
 
 ## 2026-12-11 - Iteration 120, next steps after a refused order (#56)
