@@ -30,7 +30,7 @@ export function Button({
   const base =
     "inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed";
   const sizes: Record<BtnSize, string> = {
-    sm: "px-3 py-2 text-[13px]",
+    sm: "px-3 py-2 text-[0.8125rem]",
     md: "px-4 py-2.5 text-sm",
     lg: "px-5 py-3.5 text-sm",
   };
