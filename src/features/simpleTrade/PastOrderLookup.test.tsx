@@ -163,3 +163,23 @@ it("shows a partial fill at the record and explains where to check current holds
   expect(screen.getByText("Lots traded").nextElementSibling).toHaveTextContent(/^4$/);
   expect(screen.getByText("Check waiting trades for funds held now.")).toBeVisible();
 });
+
+it("using a followed order clears the previous proof while retaining finalized checks on retry", async () => {
+  responses([closed]);
+  const withChoice = (id: string) => <QueryClientProvider client={client}>
+    <PastOrderLookup {...props} choice={{ id }} />
+  </QueryClientProvider>;
+  const page = render(withChoice("23"));
+  expect(screen.getByLabelText("Order ID")).toHaveValue("23");
+  expect(chain).not.toHaveBeenCalled();
+  check();
+  await screen.findByText("This order matches the file.");
+  page.rerender(withChoice("20"));
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+  expect(screen.getByLabelText("Order ID")).toHaveValue("20");
+  expect(chain).toHaveBeenCalledTimes(2);
+  page.rerender(withChoice("23"));
+  chain.mockResolvedValue({ ...anchor, finalizedHash: "0x" + "cd".repeat(32) });
+  check();
+  expect(await screen.findByText("Could not check the order file.")).toBeVisible();
+});
