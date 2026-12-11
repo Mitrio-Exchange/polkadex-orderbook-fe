@@ -13,7 +13,7 @@ import { TransferReference, TransferResult } from "./TransferResult";
 import { DepositFileDetails, DepositRecoveryFile } from "./DepositRecoveryFile";
 import { DepositNodeChoice } from "./DepositNodeChoice";
 
-export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recovery: ReturnType<typeof useDepositRecovery>; onDone: () => void; afterApplied?: ReactNode }) {
+export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recovery: ReturnType<typeof useDepositRecovery>; onDone?: () => void; afterApplied?: ReactNode }) {
   const withdraw = <Link className="text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
   const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p>
     {r.nodeHost && <div><p>{T.nodeSelected}</p><code className="break-all">{r.nodeHost}</code><p>{T.nodeUnverified}</p></div>}
@@ -31,7 +31,7 @@ export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recover
           // Journal reads already compare wallet bytes. Use its current display
           // address for the existing progress hook's strict UI identity guard.
           context: config ? { mainAddress: r.main, genesisHash: config.genesisHash, venueId: config.venueId, pallet: config.pallet, gatewayUrl: config.gatewayUrl } : null }}
-        back={() => { onDone(); void r.acknowledge(a.hash); }} />
+        back={onDone && (() => { onDone(); void r.acknowledge(a.hash); })} />
       {r.error && <p role="alert">{r.error}</p>}
       {r.closeError && <p role="alert">{r.closeError}</p>}{withdraw}
       <DepositRecoveryFile recovery={r} />

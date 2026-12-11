@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 74. PR #179 merged. Reloading the Simple trade restores the signed transfer tracker and original budget (#58). Live credit evidence and independent review remain open. Network record links in transfer History (#63) are next.
+
 2026-12-11, Iteration 73. PR #178 merged. Simple checks the spendable balance after funding and opens a current review for the original budget (#58). Restoring the tracker after reload is next. Correlated live credit evidence remains open.
 
 2026-12-11, Iteration 72. PR #177 merged. Simple now opens Add funds in place and retains the budget while the wallet signs (#58). Reopening a fresh review after a current trading-balance read is next. Live trading-credit evidence remains outstanding.
@@ -35,5 +37,3 @@
 2026-12-10, Iteration 57. PR #162 merged. Saved indexed orders and trades are checked against the account and indexer format before reuse (#64). Live reconciliation remains open. Chain transfers (#63) are queued for December 11.
 
 2026-12-10, Iteration 56. PR #161 merged. Saved indexed transfers with damaged evidence or an account mismatch trigger a full reread (#63). Live indexed reconciliation remains open. History v2 (#64) is queued for December 11.
-
-2026-12-10, Iteration 55. PR #160 merged. Order and trade history show and export the earliest and latest dates returned by the exchange (#64). Full indexed coverage remains open. Chain transfers (#63) are queued for December 11.

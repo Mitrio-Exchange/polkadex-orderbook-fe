@@ -7,6 +7,37 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 74, restore the Simple funding tracker (#58)
+
+Reloading the Simple trade while a deposit is being broadcast or after its receipt returns reopens the funding tracker with the original buy or sell budget. The current history entry keeps the signed reference, draft and venue, market and account scope. The URL stays shareable without those values.
+
+The tracker reads the wallet's saved deposit. A matching transfer shows its status in one expandable line. An unreadable journal offers a retry. A missing or different record leaves the outcome unconfirmed and links to transfer history. Reloading offers no send, order or receipt acknowledgement. Back keeps the draft and dismisses the tracker for that entry. A wallet change clears the restored view and budget.
+
+**Red run.**
+
+At 1032bbb two reload flows could not find the funding dialog. With c83b7f0, the combined reload and broadcast checks reported seven failures and two passes, including a signed reference that never reached the caller before broadcast. At c91b13e two tests failed because the live result still said the details would be lost and the restored view offered to dismiss the receipt. At c9c67be the restored budget still showed 30 after disconnecting. The reload test waits for the panel's lazy import.
+
+**Green run.**
+
+All 5,454 tests in 274 files, TypeScript, guards and the production build passed with Node 22 and the tracked example settings. The focused funding suites passed all 94 tests.
+
+**Mutation probes.**
+
+Fifteen changes were caught and restored. The hook tests caught dropping the signed reference or exposing it before the journal accepted the transfer. The funding flows caught missing broadcast or returned-receipt persistence, retaining a dismissed tracker, exposing another wallet's tracker, changing the restored amount or side, matching the wrong hash or coin, ignoring a failed journal read, linking to the wrong history tab, reintroducing receipt acknowledgement, showing the old reload guidance, and retaining the restored amount on disconnect.
+
+**Not done.**
+
+#58 stays open for correlated live credit evidence and independent review. These tests use simulated wallet, chain and journal responses. Another browser or origin cannot reopen a tab's funding tracker. If browser history is unavailable the existing wallet recovery flow remains available. The production build retains its large-chunk warning. Review used the repository UX notes because the external copy was unavailable.
+
+- TDD-red: 1032bbb | src/pages/AddFunds.flow.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 1032bbb | src/pages/AddFunds.flow.test.tsx | src/features/simpleTrade/useFundingTracker.ts
+- TDD-red: 1032bbb | src/pages/AddFunds.flow.test.tsx | src/components/wallet/RestoredFundingTracker.tsx
+- TDD-red: c83b7f0 | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: c83b7f0 | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useDeposit.ts
+- TDD-red: c91b13e | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferResult.tsx
+- TDD-red: c91b13e | src/pages/AddFunds.flow.test.tsx | src/components/wallet/DepositRecovery.tsx
+- TDD-red: c91b13e | src/pages/AddFunds.flow.test.tsx | src/copy/transferProgress.ts
+
 ## 2026-12-11 - Iteration 73, review the original trade after funding (#58)
 
 After the network confirms a Simple funding transfer and the exchange reports processing its sequence, the app reads the account's spendable balance again. If that exact balance covers the original budget, it opens a new review using the current book. The review shows the checked amount. Only the user's trade confirmation places an order.

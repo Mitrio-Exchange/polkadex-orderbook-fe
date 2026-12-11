@@ -33,7 +33,7 @@ export function TransferReference({ hash }: { hash: string }) {
 }
 
 export function TransferResult({ result, back, scope, title = T.title, backLabel = T.again, busy = false, tab, afterApplied }: {
-  result: TransferResultValue; back: () => void; scope?: ReactNode; title?: string; backLabel?: string; busy?: boolean;
+  result: TransferResultValue; back?: () => void; scope?: ReactNode; title?: string; backLabel?: string; busy?: boolean;
   /** The History tab this move appears on. Without it, a received send goes to withdrawals and anything else to deposits. */
   tab?: HistoryTab; afterApplied?: ReactNode;
 }) {
@@ -57,6 +57,6 @@ export function TransferResult({ result, back, scope, title = T.title, backLabel
     {/* Lands on the list the result is about: a send is collected from the
         withdrawals tab, an add appears on the deposits tab (review of sprint 2). */}
     <Link className="text-accent-2 font-semibold" to={historyLink(tab ?? (outcome.state === "requested" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits))}>{T.activity}</Link>
-    {outcome.state !== "unknown" && <Button variant="secondary" disabled={busy} onClick={back}>{backLabel}</Button>}
+    {outcome.state !== "unknown" && back && <Button variant="secondary" disabled={busy} onClick={back}>{backLabel}</Button>}
   </Card>;
 }
