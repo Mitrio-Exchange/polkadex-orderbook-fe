@@ -67,6 +67,7 @@ function readRecord(r: Reader) {
 type OutcomeRecord = ReturnType<typeof readRecord>;
 export type VerifiedOutcomeWindow = {
   records: ReadonlyArray<Readonly<OutcomeRecord>>;
+  matchingBaseAmount: (row: IndexedTrade) => string | null;
   matchesTrade: (row: IndexedTrade) => boolean;
 };
 
@@ -91,7 +92,7 @@ export function verifyOutcomes(bytes: Uint8Array, snapshot: Snapshot): VerifiedO
   const root = u8aToHex(levels[levels.length - 1][0] ?? new Uint8Array(32));
   if (root !== snapshot.outcomesRoot.toLowerCase()) throw new Error("Outcomes root differs from the chain");
 
-  const fills = new Map<string, FillEvidence>();
+  const fills = new Map<string, { indexed: FillEvidence; baseAmount: string }>();
   let lastSeq: string | undefined;
   let fill = 0;
   for (const record of records) {
@@ -100,21 +101,22 @@ export function verifyOutcomes(bytes: Uint8Array, snapshot: Snapshot): VerifiedO
     lastSeq = record.seq;
     const id = tradeId(record.seq, record.maker_order_id, record.taker_order_id);
     if (fills.has(id)) throw new Error(`Duplicate trade id ${id} in outcomes file`);
-    fills.set(id, {
+    const indexed: FillEvidence = {
       id, seq: record.seq, fill, snapshotId: snapshot.snapshotId, blockNumber: snapshot.blockNumber,
       tsMs: record.ts_ms, market: record.market, price: record.price, lots: record.lots, quoteAmount: record.quote_amount,
       makerOrder: record.maker_order_id, maker: record.maker, makerSide: record.maker_side, makerFee: record.maker_fee,
       takerOrder: record.taker_order_id, taker: record.taker, takerFee: record.taker_fee,
-    });
+    };
+    fills.set(id, { indexed, baseAmount: record.base_amount });
     fill++;
   }
-  return {
-    records,
-    matchesTrade(row) {
-      const expected = fills.get(row.id);
-      if (!expected) return false;
-      return (Object.keys(expected) as (keyof FillEvidence)[]).every(field =>
-        expected[field] === (field === "tsMs" ? String(row.tsMs) : row[field]));
-    },
-  };
+  function matchingBaseAmount(row: IndexedTrade) {
+    const entry = fills.get(row.id);
+    if (!entry) return null;
+    const { indexed, baseAmount } = entry;
+    const matches = (Object.keys(indexed) as (keyof FillEvidence)[]).every(field =>
+      indexed[field] === (field === "tsMs" ? String(row.tsMs) : row[field]));
+    return matches ? baseAmount : null;
+  }
+  return { records, matchingBaseAmount, matchesTrade: row => matchingBaseAmount(row) !== null };
 }

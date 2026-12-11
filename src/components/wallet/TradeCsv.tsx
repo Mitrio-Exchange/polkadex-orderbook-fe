@@ -2,7 +2,7 @@ import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
 import { fromAppTrade, type MergedTrade } from "@/lib/indexer/merge";
-import { signedRecord, type SnapshotReads } from "@/lib/indexer/tradeFile";
+import { signedTrade, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { marketLabel } from "@/lib/trading/marketRef";
 import { balanceText } from "@/lib/wallet/exactCapacity";
@@ -41,9 +41,18 @@ export const tradeHeaders = [
 
 type CsvRecord = Record<string, string | null | undefined>;
 
+export function buyAmountNote(leg: WalletTradeLeg, unknown: string) {
+  switch (leg.buyEvidence) {
+    case "file": return H.fileBuyTotals;
+    case "excessFee": return H.fileFeeExceedsBuy;
+    case "conflict": return H.buyReceiptConflict;
+    default: return leg.gross === null ? unknown : H.matchedBuyTotals;
+  }
+}
+
 function indexRecord(leg: WalletTradeLeg, reads?: SnapshotReads): CsvRecord {
   const { fill } = leg;
-  const signed = signedRecord(fill, reads);
+  const signed = signedTrade(fill, reads)?.anchor;
   const secondLeg = leg.role === "taker" && fill.maker === fill.taker;
   return {
     [H.tradeId]: fill.id, [H.dateColumn]: new Date(fill.tsMs).toISOString(), [H.market]: fill.market,
@@ -52,7 +61,7 @@ function indexRecord(leg: WalletTradeLeg, reads?: SnapshotReads): CsvRecord {
     [H.receivedCoin]: leg.coin, [H.feeUnits]: leg.fee, [H.grossUnits]: leg.gross, [H.netUnits]: leg.net,
     [H.snapshot]: fill.snapshotId, [H.block]: fill.blockNumber, [H.snapshotEvidence]: fill.revoked ? H.revoked : signed ? H.tradeFileMatch : H.snapshotUnchecked,
     [H.finalizedHeight]: signed?.finalizedHeight, [H.finalizedHash]: signed?.finalizedHash,
-    [H.amountNote]: leg.side === "buy" ? (leg.gross === null ? H.buyTotalsUnknown : H.matchedBuyTotals) : "",
+    [H.amountNote]: leg.side === "buy" ? buyAmountNote(leg, H.buyTotalsUnknown) : "",
     [H.fillNote]: secondLeg ? H.fillReportedOnce : "",
   };
 }
