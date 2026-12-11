@@ -515,24 +515,41 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
 
 type TransferRowsProps = { items: CheckedSend[]; tab: TransferTab; range: DateRange | null; checkedAt?: number; coverage?: string };
 
+function TransferReadButtons({ pager, firstLabel, nextLabel, rangeLabel }: {
+  pager: ReturnType<typeof useIndexedTransferPages>; firstLabel: string; nextLabel: string; rangeLabel?: string;
+}) {
+  const { list, readPage, readRange, reading, stopRange, sourceChanged } = pager;
+  const more = !sourceChanged && list.hasNextPage;
+  return <>
+    <Button size="sm" variant="secondary" disabled={list.isFetching || reading} onClick={() => void readPage()}>
+      {more ? nextLabel : firstLabel}
+    </Button>
+    {rangeLabel && (reading || sourceChanged || !list.data || more) && <Button size="sm" variant="secondary" className="ml-2"
+      disabled={!reading && list.isFetching} onClick={reading ? stopRange : () => void readRange()}>
+      {reading ? HISTORY.stopReading : rangeLabel}
+    </Button>}
+  </>;
+}
+
 function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyState, recentFailed }: {
   items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; config: VenueConfig; account: string;
   emptyState: ReactElement | null; recentFailed?: boolean;
 }) {
-  const { list, readPage, sourceChanged } = useIndexedTransferPages("deposits", url, config.genesisHash, account);
+  const pager = useIndexedTransferPages("deposits", url, config.genesisHash, account, range?.dateFrom.getTime(), range?.dateTo.getTime());
+  const { list, sourceChanged, paused } = pager;
   const { assets } = useOrderbookService();
   const data = sourceChanged ? undefined : list.data;
   const events = data?.pages.flatMap(page => page.rows) ?? [];
   const { rows, checks, unresolved } = useIndexedDeposits(items, events, assets, url, config, account);
   const hasMore = !sourceChanged && list.hasNextPage;
-  const messages = [data && HISTORY.depositPagesRead, recentFailed && HISTORY.depositLogFailed, hasMore && HISTORY.depositsRemain,
+  const allRead = range && data && !hasMore && !list.isFetching && !list.isError && !unresolved;
+  const messages = [allRead && HISTORY.allDepositPages, paused && HISTORY.depositRangePaused, data && HISTORY.depositPagesRead, recentFailed && HISTORY.depositLogFailed, hasMore && HISTORY.depositsRemain,
     list.isError && (sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.depositPagesFailed),
     data && !events.length && !list.isError && HISTORY.depositsEmpty, unresolved && HISTORY.depositMatches].filter(Boolean);
   return <>
     <div className="px-4 py-2">
-      <Button size="sm" variant="secondary" disabled={list.isFetching} onClick={() => void readPage()}>
-        {hasMore ? HISTORY.moreDeposits : HISTORY.olderDeposits}
-      </Button>
+      <TransferReadButtons pager={pager} firstLabel={HISTORY.olderDeposits} nextLabel={HISTORY.moreDeposits}
+        rangeLabel={range ? HISTORY.readRangeDeposits : undefined} />
       <div role="status" className="text-sm text-muted">{messages.map(m => <p key={String(m)}>{m}</p>)}</div>
       {checks.map(({ id, proof }) => <div key={id} role="group" aria-label={HISTORY.depositEvent + " " + id} className="text-sm">
         <span>{HISTORY.depositEvent} {id} </span>
@@ -549,8 +566,9 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; genesis: string; account: string; emptyState?: ReactElement | null; recentAvailable: boolean;
 }) {
   const recent = useCheckedSends(items, url, genesis, account);
-  const { list, readPage, readRange, stopRange, reading, paused, sourceChanged } = useIndexedTransferPages("withdrawals", url, genesis, account,
+  const pager = useIndexedTransferPages("withdrawals", url, genesis, account,
     range?.dateFrom.getTime(), range?.dateTo.getTime());
+  const { list, paused, sourceChanged } = pager;
   const { assets } = useOrderbookService();
   const data = sourceChanged ? undefined : list.data;
   const hasMore = !sourceChanged && list.hasNextPage;
@@ -564,14 +582,8 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   return <>
     <ReadyToClaim withdrawals={items.filter(row => stillUncollected(row, confirmed))} />
     <div className="px-4 py-2">
-      <Button size="sm" variant="secondary" disabled={list.isFetching || reading}
-        onClick={() => void readPage()}>
-        {hasMore ? HISTORY.moreCollections : HISTORY.loadCollections}
-      </Button>
-      {range && (reading || !data || hasMore) && <Button size="sm" variant="secondary" className="ml-2"
-        disabled={!reading && list.isFetching} onClick={reading ? stopRange : () => void readRange()}>
-        {reading ? HISTORY.stopReading : HISTORY.readRangeCollections}
-      </Button>}
+      <TransferReadButtons pager={pager} firstLabel={HISTORY.loadCollections} nextLabel={HISTORY.moreCollections}
+        rangeLabel={range ? HISTORY.readRangeCollections : undefined} />
       <div role="status" className="text-sm text-muted">
         {data && <p>{source}</p>}
         {hasMore && <p>{HISTORY.collectionsRemain}</p>}
