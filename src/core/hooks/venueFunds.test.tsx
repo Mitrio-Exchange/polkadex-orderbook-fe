@@ -357,17 +357,31 @@ describe("reviewed collection calls", () => {
   });
   let price = 4n;
   let funds = 100n;
-  const claim = (index: number) => ({
-    ...extrinsic(`claim-${index}`), method: { toHex: () => "0x" + index.toString(16).padStart(2, "0") },
-    paymentInfo: vi.fn(async () => ({ partialFee: price })),
-  });
+  let approved: (() => Promise<void>) | undefined;
+  let finalEvents: { event: { section: string; method: string } }[] = [];
+  const claim = (index: number) => {
+    const tx = extrinsic(`claim-${index}`);
+    return { ...tx, method: { toHex: () => "0x" + index.toString(16).padStart(2, "0") },
+      paymentInfo: vi.fn(async () => ({ partialFee: price })),
+      signAsync: vi.fn(async (address: string) => {
+        const signed = await tx.signAsync(address);
+        await approved?.();
+        return { ...signed, send: (cb: (value: unknown) => void) => {
+          sent.push(`claim-${index}`);
+          cb({ status: { isFinalized: true }, events: finalEvents });
+          return Promise.resolve(() => {});
+        } };
+      }),
+    };
+  };
   function panel() {
     return renderHook(() => useWithdrawsProvider(), {
       wrapper: ({ children }) => <QueryClientProvider client={client}><WithdrawsProvider>{children}</WithdrawsProvider></QueryClientProvider>,
     });
   }
   beforeEach(() => {
-    price = 4n; funds = 100n;
+    price = 4n; funds = 100n; approved = undefined;
+    finalEvents = [{ event: { section: "system", method: "ExtrinsicSuccess" } }];
     profile.selectedAddresses.mainAddress = main;
     const config = venueConfig.ok ? venueConfig.config : null;
     venue.connection.mockReturnValue({ isReady: Promise.resolve({
@@ -404,6 +418,25 @@ describe("reviewed collection calls", () => {
     const selectedWallet = kind === "wallet" ? { ...payer, address: "0x" + "33".repeat(32) } : payer;
     await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: selectedWallet as never, sid: 2, review }));
     expect(sent).toEqual([]); expect(toast.onHandleError).toHaveBeenCalled();
+  });
+  it("holds a late wallet approval after the collector leaves the page", async () => {
+    account.withdrawals.mockResolvedValue([ready(2, 1)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1)] });
+    let current = true;
+    approved = async () => { current = false; };
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review, isCurrent: () => current }));
+    expect(signedBy).toEqual([main]);
+    expect(sent).toEqual([]);
+  });
+  it("keeps a missing finalized receipt uncertain and leaves the other reviewed leaf alone", async () => {
+    finalEvents = [];
+    account.withdrawals.mockResolvedValue([ready(2, 1), ready(2, 2)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1), leaf(2)] });
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review }));
+    expect(sent).toEqual(["claim-1"]);
+    expect(toast.onHandleError).toHaveBeenCalledWith("We could not confirm the call. Check History before you try again.");
   });
   it("checks the next leaf again after a partial collection and stops when its fee rises", async () => {
     account.withdrawals.mockResolvedValue([ready(2, 0), ready(2, 3)]);

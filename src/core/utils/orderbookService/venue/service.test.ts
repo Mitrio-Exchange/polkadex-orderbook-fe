@@ -1701,11 +1701,11 @@ it("keeps corrupt saved history intact even when storage accepts new writes", as
   expect(called("POST", "/withdrawals")).toHaveLength(1);
 });
 
-it.each(["snapshot", "index", "coin", "amount"])("holds the collection call when the proof differs from the review (%s)", async kind => {
+it.each(["snapshot", "index", "coin", "amount", "revoked"])("holds the collection call when the proof differs from the review (%s)", async kind => {
   const original = routes["GET /withdrawals/2/0/proof"];
   routes["GET /withdrawals/2/0/proof"] = call => {
     const [status, proof] = original(call);
-    return [status, { ...(proof as object), ...(kind === "snapshot" ? { snapshot_id: 3 } : {}) }];
+    return [status, { ...(proof as object), ...(kind === "snapshot" ? { snapshot_id: 3 } : kind === "revoked" ? { status: "revoked" } : {}) }];
   };
   try {
     const account = service().account(trader);
