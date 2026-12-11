@@ -1485,3 +1485,69 @@ it("orders adjacent large deposit nonces across assets without losing either ref
     ["native", "9007199254740993"], ["local:7", "9007199254740992"],
   ]);
 });
+
+describe("durable Send to wallet requests", () => {
+  it("records the public request before dispatch and restores the exact amount after a lost reply", async () => {
+    const storage = memoryStorage();
+    const written = vi.spyOn(storage, "setItem");
+    const atDispatch = vi.fn();
+    const route = routes["POST /withdrawals"];
+    routes["POST /withdrawals"] = call => {
+      atDispatch(written.mock.calls.map(([, json]) => json), call.body);
+      throw new Error("reply lost");
+    };
+    try {
+      const send = { asset: "local:7", amount: "9007199254.740993" };
+      await expect(service(storage).account(trader).withdraw(send, keyFromPair(main))).rejects.toThrow();
+      expect(atDispatch).toHaveBeenCalledOnce();
+      const [writes, body] = atDispatch.mock.calls[0];
+      expect(writes.join(" ")).toContain("9007199254740993");
+      expect(writes.join(" ")).not.toContain(body.signature);
+      const reloaded = service(storage).account(trader);
+      expect(reloaded.withdrawalAttempts()).toEqual([expect.objectContaining({
+        main: ss58(main.address), asset: "local:7", amount: "9007199254740993",
+        nonce: 5, state: "pending", seq: null,
+      })]);
+      expect(service(storage).account({ ...trader, mainAddress: proxy.address }).withdrawalAttempts()).toEqual([]);
+      const secondKey = keyFromPair(main);
+      const signAgain = vi.spyOn(secondKey, "sign");
+      await expect(reloaded.withdraw(send, secondKey)).rejects.toMatchObject({ reason: "withdrawal_pending" });
+      expect(signAgain).not.toHaveBeenCalled();
+      expect(called("POST", "/withdrawals")).toHaveLength(1);
+    } finally {
+      routes["POST /withdrawals"] = route;
+    }
+  });
+
+  it("stops before sending when this browser cannot save the public request", async () => {
+    const storage = memoryStorage();
+    storage.setItem = () => { throw new Error("storage full"); };
+    await expect(service(storage).account(trader).withdraw({ asset: "native", amount: "1" }, keyFromPair(main)))
+      .rejects.toMatchObject({ reason: "withdrawal_storage" });
+    expect(called("POST", "/withdrawals")).toHaveLength(0);
+  });
+
+  it("keeps a received request through reload and distinguishes equal amounts by signed nonce", async () => {
+    const storage = memoryStorage();
+    const account = service(storage).account(trader);
+    const send = { asset: "local:7", amount: "2" };
+    const original = routes["POST /withdrawals"];
+    let seq = 34;
+    routes["POST /withdrawals"] = () => [202, { seq: seq++, logged: true, rejected: null, outcome: [] }];
+    try {
+      await account.withdraw(send, keyFromPair(main));
+      await account.withdraw(send, keyFromPair(main));
+      const restored = service(storage).account(trader).withdrawalAttempts();
+      expect(restored).toHaveLength(2);
+      expect(restored).toEqual(expect.arrayContaining([[5, 34], [6, 35]].map(([nonce, seq]) => expect.objectContaining({
+        nonce, asset: "local:7", amount: "2000000", state: "requested", seq,
+      }))));
+      for (const item of restored) {
+        expect(item).not.toHaveProperty("withdrawalId");
+        expect(item).not.toHaveProperty("signature");
+      }
+    } finally {
+      routes["POST /withdrawals"] = original;
+    }
+  });
+});
