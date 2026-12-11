@@ -4000,6 +4000,26 @@ describe("indexed order history for the selected dates", () => {
     expect(screen.queryByText("The last page's read time and heights are unknown.")).toBeNull();
   });
 
+  it("records the observed recent order window even when all recent orders fall outside the selected dates", async () => {
+    wallet.trade = "5Trade";
+    vi.mocked(useOrderHistory).mockImplementation(readOrders);
+    const before = new Date(from.getTime() - 1000), after = new Date(through.getTime() + 1000);
+    lists = { ...ROWS, orderHistory: [
+      { ...ROWS.orderHistory[0], timestamp: after }, { ...ROWS.orderHistory[1], timestamp: before },
+    ] };
+    const view = open([page([], null)]);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByText("Last read from the exchange");
+      const row = await emptyRangeReport();
+      expect(row["Earliest record read (UTC)"]).toBe(before.toISOString());
+      expect(row["Latest record read (UTC)"]).toBe(after.toISOString());
+      expect(row["Range start (UTC)"]).toBe(from.toISOString());
+      expect(row["Range end (UTC)"]).toBe(through.toISOString());
+      expect(row["Rows shown"]).toContain("Some past orders may be left out.");
+    } finally { view.unmount(); vi.mocked(useOrderHistory).mockReset(); }
+  });
+
   it("exports one order per ID across both date-range sources with the latest indexed outcome and separate read times", async () => {
     wallet.trade = "5Trade";
     const readAt = through.getTime() + 2500;
