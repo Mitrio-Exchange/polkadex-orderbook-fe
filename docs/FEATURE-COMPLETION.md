@@ -74,6 +74,11 @@ implementation later, but is not a prerequisite for the existing Simple flow.
 
 ## 4. Release qualification after feature implementation
 
+Iteration 112 recorded local QUAL-2 evidence for order lookup and history downloads.
+Chrome checked keyboard lookup and CSV download at 320 CSS px, file discovery on an
+820 CSS px touch viewport, and 200% and 400% text on the two primary actions.
+The full device, assistive-technology and performance gates below remain open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
