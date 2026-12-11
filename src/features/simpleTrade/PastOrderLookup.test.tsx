@@ -5,6 +5,7 @@ import health from "@/lib/indexer/fixtures/health.json";
 import vector from "@/venue/fixtures/outcomes-vectors.json";
 import { readHealth } from "@/lib/indexer/rows";
 import { withdrawnSnapshotKey } from "@/components/wallet/collectedSends";
+import { IndexedOrderExport } from "@/components/wallet/IndexedHistoryExport";
 import { PastOrderLookup } from "./PastOrderLookup";
 
 const chain = vi.hoisted(() => vi.fn());
@@ -87,4 +88,28 @@ it("drops an unfinished lookup when the wallet or pair changes", async () => {
   expect(screen.getByLabelText("Order ID")).toHaveValue("");
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(chain).not.toHaveBeenCalled();
+});
+
+it("shares a finalized withdrawal learned in Simple with Wallet History", async () => {
+  responses([closed]); chain.mockResolvedValue({ ...anchor, status: "revoked" });
+  render(<QueryClientProvider client={client}>
+    <PastOrderLookup {...props} />
+    <IndexedOrderExport url={props.url} genesis={props.genesis} account={props.account}
+      from={new Date(0)} through={new Date(1800000000000)} />
+  </QueryClientProvider>);
+  check();
+  await screen.findByText("Network record withdrawn");
+  fireEvent.change(screen.getByLabelText("Network record number"), { target: { value: "47" } });
+  fireEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+  expect(screen.getAllByText("Network record withdrawn")).toHaveLength(2);
+  expect(chain).toHaveBeenCalledTimes(1);
+});
+
+it("keeps an affirmative index withdrawal across a retry that returns an unflagged row", async () => {
+  responses([{ ...closed, revoked: true }]); render(tree()); check();
+  await screen.findByText("Network record withdrawn");
+  responses([closed]); check();
+  await screen.findByText("Network record withdrawn");
+  expect(chain).not.toHaveBeenCalled();
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
 });
