@@ -47,7 +47,9 @@ const ROWS = {
 const EMPTY = { openOrders: [], orderHistory: [], trades: [], deposits: [], allWithdrawals: [] };
 let lists: Record<keyof typeof ROWS, unknown[]> = ROWS;
 
-const transferReads = { isDepositLoading: false, isWithdrawLoading: false, isDepositError: false, isWithdrawError: false };
+const transferReads = {
+  depositCheckedAt: undefined as number | undefined, withdrawCheckedAt: undefined as number | undefined,
+  isDepositLoading: false, isWithdrawLoading: false, isDepositError: false, isWithdrawError: false };
 
 vi.mock("@orderbook/core/hooks", () => ({
   useOpenOrders: vi.fn(() => ({ openOrders: lists.openOrders, isLoading: false, isError: false })),
@@ -108,7 +110,7 @@ const text = () => document.body.textContent ?? "";
 
 beforeEach(() => {
   lists = ROWS;
-  Object.assign(transferReads, { isDepositLoading: false, isWithdrawLoading: false, isDepositError: false, isWithdrawError: false });
+  Object.assign(transferReads, { depositCheckedAt: undefined, withdrawCheckedAt: undefined, isDepositLoading: false, isWithdrawLoading: false, isDepositError: false, isWithdrawError: false });
 });
 
 describe("each Activity tab shows its rows once the list is ready", () => {
@@ -958,5 +960,59 @@ describe("transfer date ranges", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Could not load.");
     expect(screen.queryByText(noMatch)).toBeNull();
     expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+  });
+});
+
+describe("transfer source read times", () => {
+  const depositRead = "2026-12-09T04:00:10.456Z";
+  const sendRead = "2026-12-09T04:02:10.789Z";
+  const label = "Last read of this list";
+  const cases = [
+    ["Deposits", "deposits", depositRead, "3 min ago", "isDepositError", "isDepositLoading"],
+    ["Withdrawals", "allWithdrawals", sendRead, "1 min ago", "isWithdrawError", "isWithdrawLoading"],
+  ] as const;
+
+  beforeEach(() => {
+    transferReads.depositCheckedAt = Date.parse(depositRead);
+    transferReads.withdrawCheckedAt = Date.parse(sendRead);
+  });
+
+  it.each(cases)("shows and exports the successful %s read separately from event dates", async (tab, key, read, age) => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-09T04:03:30Z"));
+    try {
+      withDates(key);
+      await open(tab);
+      expect(screen.getByText(label)).toBeVisible();
+      expect(screen.getByText(age)).toBeVisible();
+      expect(screen.getByText(read.slice(0, 19).replace("T", " ") + " UTC")).toHaveAttribute("datetime", read);
+      const [header, ...rows] = await downloadHistoryCsv();
+      const columns = header.split(",");
+      expect(rows.map(row => row.split(",")[columns.indexOf("Last read (UTC)")])).toEqual([read, read, read]);
+      expect(rows.map(row => row.split(",")[columns.indexOf("Date (UTC)")])).toEqual([eventTime, "", ""]);
+    } finally { clock.mockRestore(); }
+  });
+
+  it.each(cases)("shows a successful empty %s read and hides cached time on error or loading", async (tab, _key, _read, _age, error, loading) => {
+    lists = EMPTY;
+    const view = await open(tab);
+    expect(screen.getByText(label)).toBeVisible();
+    view.unmount();
+    transferReads[error] = true;
+    const failed = await open(tab);
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load.");
+    expect(screen.queryByText(label)).toBeNull();
+    failed.unmount();
+    transferReads[error] = false;
+    transferReads[loading] = true;
+    await open(tab);
+    expect(screen.queryByText(label)).toBeNull();
+  });
+
+  it("leaves the read time blank for older cached transfer rows", async () => {
+    transferReads.depositCheckedAt = undefined;
+    await open("Deposits");
+    expect(screen.queryByText(label)).toBeNull();
+    const [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Last read (UTC)")]).toBe("");
   });
 });

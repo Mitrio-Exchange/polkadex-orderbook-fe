@@ -486,3 +486,37 @@ it.each([
   const cached = client.getQueryData<{ data: typeof rows }>(key);
   expect(cached?.data.map(row => row.stid)).toEqual([0, 1, 2, 3, 4, 5, 6]);
 });
+
+it("records each transfer read when its own response arrives, including an empty response", async () => {
+  const clock = vi.spyOn(Date, "now");
+  let finishDeposit!: (rows: unknown[]) => void;
+  let finishSend!: (rows: unknown[]) => void;
+  account.deposits.mockReturnValueOnce(new Promise(resolve => { finishDeposit = resolve; }));
+  account.withdrawals.mockReturnValueOnce(new Promise(resolve => { finishSend = resolve; })).mockResolvedValueOnce([]);
+  const start = Date.parse("2026-12-09T08:00:00Z");
+  try {
+    clock.mockReturnValue(start);
+    const { result, rerender } = renderHook(() => useTransactions(), { wrapper });
+    expect(result.current.depositCheckedAt).toBeUndefined();
+    expect(result.current.withdrawCheckedAt).toBeUndefined();
+    clock.mockReturnValue(start + 1000);
+    await act(async () => finishSend([]));
+    await waitFor(() => expect(result.current.isWithdrawLoading).toBe(false));
+    expect(result.current.withdrawCheckedAt).toBe(start + 1000);
+    expect(result.current.depositCheckedAt).toBeUndefined();
+    clock.mockReturnValue(start + 2000);
+    await act(async () => finishDeposit([]));
+    await waitFor(() => expect(result.current.isDepositLoading).toBe(false));
+    expect(result.current.depositCheckedAt).toBe(start + 2000);
+    expect(result.current.withdrawCheckedAt).toBe(start + 1000);
+    clock.mockReturnValue(start + 3000);
+    await act(async () => { await client.refetchQueries({ queryKey: QUERY_KEYS.transactions("5Main", "WITHDRAW") }); });
+    await waitFor(() => expect(result.current.withdrawCheckedAt).toBe(start + 3000));
+    expect(result.current.depositCheckedAt).toBe(start + 2000);
+    profile.selectedAddresses = { mainAddress: "5Other", tradeAddress: "" };
+    account.deposits.mockReturnValueOnce(new Promise(() => {}));
+    rerender();
+    expect(result.current.depositCheckedAt).toBeUndefined();
+    expect(result.current.withdrawCheckedAt).toBeUndefined();
+  } finally { clock.mockRestore(); }
+});

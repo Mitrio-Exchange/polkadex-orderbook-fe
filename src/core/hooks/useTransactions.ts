@@ -14,7 +14,7 @@ const TRANSFER_REFRESH_MS = 30_000;
 
 const timeOf = (row: Transaction) => row.timestamp instanceof Date ? row.timestamp.getTime() : NaN;
 
-const page = (data: Transaction[]): MaybePaginated<Transaction[]> => ({ data, nextToken: null });
+const page = (data: Transaction[]) => ({ data, nextToken: null, checkedAt: Date.now() });
 
 export function useTransactions() {
   const {
@@ -94,6 +94,8 @@ export function useTransactions() {
     // deposits tab, and vice versa.
     isDepositError,
     isWithdrawError: isWithdrawReadError || (Boolean(mainAddress?.length) && !readsWithdrawals),
+    depositCheckedAt: depositTransactions?.checkedAt,
+    withdrawCheckedAt: withdrawTransactions?.checkedAt,
     allWithdrawals: withdrawalsList,
     deposits,
 

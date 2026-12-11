@@ -204,8 +204,9 @@ function historyDate(timestamp: unknown): string | undefined {
   return timestamp instanceof Date && Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : undefined;
 }
 
-function LastRead({ checkedAt, hasUndated, observedDates }: {
+function LastRead({ checkedAt, label = HISTORY.lastRead, hasUndated, observedDates }: {
   checkedAt: number;
+  label?: string;
   hasUndated?: boolean;
   observedDates?: { earliest: string; latest: string } | null;
 }) {
@@ -217,7 +218,7 @@ function LastRead({ checkedAt, hasUndated, observedDates }: {
   const iso = new Date(checkedAt).toISOString();
   const minutes = Math.max(0, Math.floor((now - checkedAt) / 60_000));
   return <p className="px-3 py-2 text-xs text-muted">
-    <span>{HISTORY.lastRead}</span>{" · "}<time dateTime={iso}>{HISTORY.utcTime(iso)}</time>{" · "}<span>{HISTORY.readAge(minutes)}</span>
+    <span>{label}</span>{" · "}<time dateTime={iso}>{HISTORY.utcTime(iso)}</time>{" · "}<span>{HISTORY.readAge(minutes)}</span>
     {observedDates && <>
       <span className="block">{HISTORY.earliestRead} <time dateTime={observedDates.earliest}>{HISTORY.utcTime(observedDates.earliest)}</time></span>
       <span className="block">{HISTORY.latestRead} <time dateTime={observedDates.latest}>{HISTORY.utcTime(observedDates.latest)}</time></span>
@@ -448,15 +449,20 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
     count={items?.length ?? 0}
     emptyText={range ? HISTORY.noMatchingTransfers : isSend ? HISTORY.noRecentSends : HISTORY.noRecentAdds}
   />;
-  if (notReady(state)) return state;
+  const listState = resolveListState(state.props);
+  const checkedAt = isSend ? transfers.withdrawCheckedAt : transfers.depositCheckedAt;
+  const lastRead = (listState === "empty" || listState === "ready") && checkedAt !== undefined
+    ? <LastRead checkedAt={checkedAt} label={HISTORY.transferLastRead} /> : null;
+  if (listState !== "ready") return <>{lastRead}{state}</>;
   const rows = range ? items.filter(({ timestamp }) =>
     timestamp instanceof Date && timestamp >= range.dateFrom && timestamp <= range.dateTo) : items;
   const hasUndated = range !== null && items.some(({ timestamp }) => !historyDate(timestamp));
   return <>
+    {lastRead}
     {isSend && <ReadyToClaim withdrawals={items} />}
     {hasUndated && <p className="px-4 py-2 text-sm text-muted">{HISTORY.undatedOmitted}</p>}
     {rows.length > 0
-      ? <TxList items={rows} tab={tab} range={range} hasUndated={hasUndated} />
+      ? <TxList items={rows} tab={tab} range={range} hasUndated={hasUndated} checkedAt={checkedAt} />
       : <p className="px-4 py-6 text-sm text-muted">{HISTORY.noMatchingTransfers}</p>}
   </>;
 }
@@ -484,7 +490,10 @@ function sendReference({ snapshot_id, index }: { snapshot_id?: number; index?: n
  * for a dispute on an earlier snapshot" is never shown, and an unknown or
  * missing status reads as not known (story R1, sprint 10).
  */
-function TxList({ items, tab, range, hasUndated }: { items: any[]; tab: TransferTab; range: DateRange | null; hasUndated: boolean }) {
+function TxList({ items, tab, range, hasUndated, checkedAt }: {
+  items: any[]; tab: TransferTab; range: DateRange | null; hasUndated: boolean; checkedAt?: number;
+}) {
+  const readTime = checkedAt === undefined ? undefined : new Date(checkedAt).toISOString();
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
   const isSend = tab === HISTORY_TAB.withdrawals;
   const direction = isSend ? "withdrawal" : "deposit";
@@ -503,7 +512,7 @@ function TxList({ items, tab, range, hasUndated }: { items: any[]; tab: Transfer
         <ExportCsvButton
           rows={items}
           filenameLabel={tab}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd]}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
@@ -514,6 +523,7 @@ function TxList({ items, tab, range, hasUndated }: { items: any[]; tab: Transfer
             ...(isSend ? [] : [logBlockOf(t)]),
             historyDate(range?.dateFrom),
             historyDate(range?.dateTo),
+            readTime,
           ]}
         />
       </div>
