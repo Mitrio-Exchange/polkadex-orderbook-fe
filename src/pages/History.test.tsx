@@ -1877,6 +1877,8 @@ describe("indexed trade range export", () => {
     expect(within(bought).getByText("Order that matched it")).toBeVisible();
     expect(within(bought).getByText("Buy", { exact: true })).toBeVisible();
     expect(within(bought).getByText(buy.takerFee)).toBeVisible();
+    expect(within(bought).queryByRole("group", { name: "Order on the book" })).toBeNull();
+    expect(within(bought).queryByText(buy.makerFee)).toBeNull();
     expect(within(bought).getByText("Network record not checked")).toBeVisible();
     expect(within(bought).getByText(/buy totals|buy receipts|amount received.*(unknown|not known)/i)).toBeVisible();
   });
@@ -1888,6 +1890,7 @@ describe("indexed trade range export", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     const list = await screen.findByRole("list", { name: "Indexed trades" });
     expect(list.children).toHaveLength(1);
+    expect(screen.getByText("1 indexed trade.")).toBeVisible();
     expect(within(list).getAllByText(sell.id)).toHaveLength(1);
     expect(within(list).getByText("Order on the book")).toBeVisible();
     expect(within(list).getByText("Order that matched it")).toBeVisible();
