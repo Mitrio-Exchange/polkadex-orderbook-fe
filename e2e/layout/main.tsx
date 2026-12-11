@@ -1,3 +1,4 @@
+import { TransferRangeDetails } from "../../src/components/wallet/TransferRangeDetails";
 import { RecentTransferDetails } from "../../src/components/wallet/RecentTransferDetails";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -61,6 +62,10 @@ createRoot(document.getElementById("root")!).render(
               renderHistory={(rows, index, snapshotScope) => rows && index && <IndexedTradeList rows={rows} snapshotScope={snapshotScope}
                 csvRange={{ index, exchangeTime: tradeDate.toISOString(), exchangeCoverage: HISTORY.coverage.trades }} />} />
           </QueryClientProvider>
+        ) : params.has("indexOnly") ? (
+          <TransferRangeDetails scope={{ account: order.account, genesis: health.data._metadata.genesisHash, indexOnly: true }}
+            tab={params.has("deposits") ? "deposits" : "withdrawals"} range={{ dateFrom: orderDate, dateTo: orderDate }}
+            pageRead={{ readAt: orderDate.getTime(), height: "4840", target: "4842", gap: 2n }} hasUndated={false} />
         ) : params.has("deposits") || params.has("withdrawals") ? (
           <RecentTransferDetails items={[]} tab={params.has("deposits") ? "deposits" : "withdrawals"}
             range={{ dateFrom: orderDate, dateTo: orderDate }} account={order.account}

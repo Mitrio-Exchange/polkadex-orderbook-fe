@@ -488,6 +488,26 @@ async function downloadHistoryCsv(label = "Export CSV") {
   }
 }
 
+async function expectIndexTransferDetails(list: string, account: string, day: Date) {
+  const [header, row, ...extra] = await downloadHistoryCsv("Save index read details");
+  expect(extra).toEqual([]);
+  const fields = header.split(",");
+  const cell = (label: string) => {
+    expect(fields).toContain(label);
+    return row.split(",")[fields.indexOf(label)];
+  };
+  const from = new Date(day); from.setHours(0, 0, 0, 0);
+  const through = new Date(day); through.setHours(23, 59, 59, 999);
+  const read = screen.getByText("Last read from the index").nextElementSibling!.getAttribute("datetime");
+  expect(read).toBeTruthy();
+  expect(["Transfer list", "Wallet for this file", "Network genesis hash", "Range start (UTC)", "Range end (UTC)"].map(cell))
+    .toEqual([list, account, healthFixture.data._metadata.genesisHash, from.toISOString(), through.toISOString()]);
+  expect(["Index matches", "Matching transfers", "Last read (UTC)", "Index last read (UTC)", "Last page height",
+    "Last page target height", "Last page height gap"].map(cell)).toEqual(["0", "", "", read, "4840", "4842", "2"]);
+  expect(cell("Rows shown")).toContain("The full count is unknown.");
+  expect(fields).not.toContain("Amount");
+}
+
 async function expectRecentTransferDetails(list: string, account: string, mode: string, day: Date,
   time: number, earlier: Date, later: Date) {
   const [head, line, ...rest] = await downloadHistoryCsv("Save recent read details");
@@ -1125,6 +1145,7 @@ describe("collection evidence in Sends to wallet", () => {
   afterEach(() => {
     history.clear();
     wallet.main = "5Main";
+    wallet.trade = "5Trade";
     historySource = { state: "none" };
     vi.unstubAllGlobals();
   });
@@ -1619,6 +1640,100 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.getByRole("button", { name: "Export CSV" })).toBeVisible();
   });
 
+  it.each(["recent read failed", "device key unavailable"])("saves index-only send coverage after all pages when %s", async reason => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.withdrawCheckedAt = Date.now();
+    if (reason === "recent read failed") transferReads.isWithdrawError = true;
+    else wallet.trade = "";
+    serve([pageOf([], null)]);
+    start();
+    const day = new Date(collectionTime);
+    await applyDay(day);
+    expect(screen.queryByRole("button", { name: "Save index read details" })).toBeNull();
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    await expectIndexTransferDetails("Sends to wallet", source.account, day);
+    expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+  });
+
+  it("replaces index-only send details when the recent list recovers or the dates change", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.isWithdrawLoading = true;
+    const day = new Date(collectionTime);
+    const earlier = { ...eventAt(10), timestamp: "2026-11-10T09:54:00Z" };
+    serve([pageOf([earlier], "last")]);
+    const view = start();
+    const update = () => view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
+    await applyDay(day);
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    const label = "Save index read details";
+    expect(await screen.findByRole("button", { name: label })).toBeVisible();
+    expect(screen.getByText("No dated transfers matched in the index.")).toBeVisible();
+    expect(screen.getByText("The full count is unknown.")).toBeVisible();
+    await applyDay(new Date(earlier.timestamp));
+    expect(screen.queryByRole("button", { name: label })).toBeNull();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeVisible();
+    await applyDay(day);
+    transferReads.isWithdrawLoading = false;
+    transferReads.withdrawCheckedAt = 0;
+    update();
+    expect(screen.queryByRole("button", { name: label })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save details for these dates" })).toBeVisible();
+    transferReads.isWithdrawError = true;
+    update();
+    wallet.main = "0x" + "ab".repeat(32);
+    update();
+    expect(screen.queryByRole("button", { name: label })).toBeNull();
+  });
+
+  it("requires a valid observed page time for an index-only zero and accepts the epoch", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.isWithdrawError = true;
+    serve([pageOf([], null)]);
+    start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    const name = "Save index read details";
+    await screen.findByRole("button", { name });
+    const key = ["account-collection-pages", "/history-index", healthFixture.data._metadata.genesisHash, source.account];
+    type Cached = { pages: { readAt?: number }[] };
+    const time = (readAt?: number) => act(() => {
+      history.setQueryData<Cached>(key, old => old && { ...old, pages: old.pages.map(page => ({ ...page, readAt })) });
+    });
+    for (const bad of [undefined, NaN, Infinity]) {
+      time(bad);
+      await waitFor(() => expect(screen.queryByRole("button", { name })).toBeNull());
+      expect(screen.getByText("A read time is missing for this range.")).toBeVisible();
+    }
+    time(0);
+    await screen.findByRole("button", { name });
+    expect((await downloadHistoryCsv(name))[1]).toContain("1970-01-01T00:00:00.000Z");
+  });
+
+  it("withholds the index-only send report while its new read waits for a connection", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.isWithdrawError = true;
+    serve([pageOf([], null), pageOf([], null)]);
+    start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    const name = "Save index read details";
+    await screen.findByRole("button", { name });
+    const online = onlineManager.isOnline();
+    const key = ["account-collection-pages", "/history-index", healthFixture.data._metadata.genesisHash, source.account];
+    try {
+      onlineManager.setOnline(false);
+      await userEvent.click(loadCollections());
+      await waitFor(() => expect(history.getQueryState(key)?.fetchStatus).toBe("paused"));
+      await waitFor(() => expect(screen.queryByRole("button", { name })).toBeNull());
+      expect(screen.getByText("Waiting for a connection to read the index.")).toBeVisible();
+      await act(async () => onlineManager.setOnline(true));
+      expect(await screen.findByRole("button", { name })).toBeVisible();
+      expect(screen.queryByText("Waiting for a connection to read the index.")).toBeNull();
+    } finally { onlineManager.setOnline(online); }
+  });
+
   it("downloads coverage for a completed empty collected-send date range without creating a transfer", async () => {
     lists = { ...ROWS, allWithdrawals: [] };
     const timestamp = "2026-11-18T10:45:00.456Z";
@@ -2084,6 +2199,45 @@ describe("indexed deposits in Funds added", () => {
     await userEvent.click(rangeDeposits());
     expect(await screen.findByRole("button", { name: "Save details for these dates" })).toBeVisible();
     expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("saves only the completed index scope for deposits after a failed recent read", async () => {
+    lists = { ...ROWS, deposits: [] };
+    transferReads.isDepositError = true;
+    transferReads.depositCheckedAt = Date.now();
+    const day = new Date("2026-11-18T12:00:00Z");
+    mount([answer([{ ...verified, timestamp: "2026-11-10T09:54:00Z" }], "older", true),
+      { errors: [{ message: "offline" }] }, answer([])]);
+    await chooseDepositDay(day);
+    await userEvent.click(rangeDeposits());
+    await screen.findByText("Could not read these records. Try again.");
+    expect(screen.queryByRole("button", { name: "Save index read details" })).toBeNull();
+    await userEvent.click(rangeDeposits());
+    await screen.findByText(depositsComplete);
+    await expectIndexTransferDetails("Funds added", verified.account, day);
+    expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+  });
+
+  it("withholds the index-only deposit report while its new read waits for a connection", async () => {
+    lists = { ...ROWS, deposits: [] };
+    transferReads.isDepositError = true;
+    mount([answer([]), answer([])]);
+    await chooseDepositDay(new Date("2026-11-18T12:00:00Z"));
+    await userEvent.click(rangeDeposits());
+    const name = "Save index read details";
+    await screen.findByRole("button", { name });
+    const online = onlineManager.isOnline();
+    const key = ["account-deposit-pages", "/history-index", healthFixture.data._metadata.genesisHash, verified.account];
+    try {
+      onlineManager.setOnline(false);
+      await userEvent.click(loadOlder());
+      await waitFor(() => expect(database.getQueryState(key)?.fetchStatus).toBe("paused"));
+      await waitFor(() => expect(screen.queryByRole("button", { name })).toBeNull());
+      expect(screen.getByText("Waiting for a connection to read the index.")).toBeVisible();
+      await act(async () => onlineManager.setOnline(true));
+      expect(await screen.findByRole("button", { name })).toBeVisible();
+      expect(screen.queryByText("Waiting for a connection to read the index.")).toBeNull();
+    } finally { onlineManager.setOnline(online); }
   });
 
   it("exports deposit coverage after a successful empty date filter and withholds it while the index read is incomplete", async () => {
