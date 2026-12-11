@@ -604,6 +604,34 @@ describe("account reads (api.md §4, §9)", () => {
     expect(called("POST", "/auth/challenge")).toHaveLength(1);
   });
 
+  it.each(["wallet", "duplicate", "free", "reserved"])("refuses a balance snapshot with an invalid %s", async problem => {
+    const row = { asset: "local:7", free: "2", reserved: "1" };
+    const rows = problem === "duplicate" ? [row, row] : [{ ...row,
+      ...(problem === "free" || problem === "reserved" ? { [problem]: (1n << 128n).toString() } : {}) }];
+    const original = routes["GET /balances"];
+    routes["GET /balances"] = () => [200, { seq: 9, main: problem === "wallet" ? ss58(proxy.address) : state.granted, balances: rows }];
+    try {
+      await expect(service().account(trader).balances()).rejects.toMatchObject({ kind: "unavailable" });
+    } finally { routes["GET /balances"] = original; }
+  });
+
+  it("keeps foreign and closed stream snapshots out of the current wallet balance cache", async () => {
+    const venue = service();
+    await venue.markets();
+    const publish = vi.fn(), failed = vi.fn();
+    const stream = venue.watch.balances(trader, publish, failed);
+    await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+    const snapshot = { stream: "balances", seq: 5, main: state.granted, balances: [{ asset: "local:7", free: "7000000", reserved: "0" }] };
+    FakeSocket.made[0].send({ ...snapshot, main: ss58(proxy.address) });
+    expect(publish).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledTimes(1);
+    FakeSocket.made[0].send({ ...snapshot, seq: 6 });
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish.mock.calls[0][0][0].freeText).toBe("7");
+    stream.close();
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
   it("shows balances of the assets it knows, and my side of each fill", async () => {
     const venue = service();
     const balances = await venue.account(trader).balances();
