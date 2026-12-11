@@ -26,3 +26,11 @@ it("keeps a plain-text reason intact and names a sell order's side", () => {
   expect(within(item).getByText("Sell")).toBeVisible();
   expect(within(item).getByText("Price < 2 & size > 5")).toBeVisible();
 });
+
+it("keeps the order labels and page count independent of trade paging", () => {
+  render(<IndexedOrderList rows={byId(11)} />);
+  expect(screen.getByText("Orders 1 to 10 of 11")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Older trades" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Older orders" }));
+  expect(screen.getByText("Orders 11 to 11 of 11")).toBeVisible();
+});

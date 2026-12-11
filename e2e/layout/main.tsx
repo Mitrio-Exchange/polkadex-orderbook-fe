@@ -4,8 +4,9 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Header } from "../../src/components/layout/Header";
 import { Trade } from "../../src/pages/Trade";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { IndexedOrderExport } from "../../src/components/wallet/IndexedHistoryExport";
+import { IndexedOrderExport, IndexedTradeExport } from "../../src/components/wallet/IndexedHistoryExport";
 import orderFixture from "../../src/lib/indexer/fixtures/myOrders.json";
+import tradeFixture from "../../src/lib/indexer/fixtures/myTrades.page1.json";
 import health from "../../src/lib/indexer/fixtures/health.json";
 import { Wallet } from "../../src/pages/Wallet";
 import "../../src/index.css";
@@ -14,6 +15,8 @@ const params = new URLSearchParams(location.search);
 const textSize = params.get("text") ?? "100";
 document.documentElement.style.fontSize = `${textSize}%`;
 
+const trade = tradeFixture.data.venueTrades.nodes[1];
+const tradeDate = new Date(Number(trade.tsMs));
 const order = orderFixture.data.venueOrders.nodes[0];
 const orderDate = new Date(Number(order.tsMs));
 
@@ -22,7 +25,12 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("orders") ? (
+        {params.has("trades") ? (
+          <QueryClientProvider client={new QueryClient()}>
+            <IndexedTradeExport url="/layout-trade-index" genesis={health.data._metadata.genesisHash}
+              account={trade.maker} from={tradeDate} through={tradeDate} />
+          </QueryClientProvider>
+        ) : params.has("orders") ? (
           <QueryClientProvider client={new QueryClient()}>
             <IndexedOrderExport url="/layout-order-index" genesis={health.data._metadata.genesisHash}
               account={order.account} from={orderDate} through={orderDate} />

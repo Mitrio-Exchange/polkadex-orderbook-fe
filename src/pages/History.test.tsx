@@ -1912,6 +1912,54 @@ describe("indexed trade range export", () => {
     expect(accountCalls).toHaveBeenCalledTimes(1);
   });
 
+  it("pairs exact trade terms and each wallet receipt with its units", async () => {
+    const gross = "90071992547409930123", fee = "90071992547409930122";
+    serve([page([{ ...sell, makerFee: fee, quoteAmount: gross, revoked: true }], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    const item = within(list).getByRole("listitem");
+    const fields = Object.fromEntries(Array.from(item.querySelectorAll("dt")).map(term => [term.textContent, term.nextElementSibling?.textContent]));
+    expect(fields).toMatchObject({
+      "Trade ID": sell.id, Market: sell.market, "Size (lots)": sell.lots, "Price (quote units per lot)": sell.price,
+      "Quote sum in the coin's smallest units": gross, "Network record ID": sell.snapshotId, "Network height": sell.blockNumber,
+      "Network record": "Network record withdrawn", Role: "Order on the book", Side: "Sell", "Coin received": "local:1",
+      "Fee (smallest units)": fee, "Gross in the coin's smallest units": gross, "Net in the coin's smallest units": "1",
+    });
+    expect(fields["Date (UTC)"]).toContain(through.toISOString().slice(0, 10));
+    expect(fields["Date (UTC)"]).toContain(through.toISOString().slice(11, 23));
+    expect(within(item).queryByText(/buy totals|buy receipts/i)).toBeNull();
+  });
+
+  it("pages ten distinct fills locally and keeps the full range in its original CSV order", async () => {
+    const records = Array.from({ length: 12 }, (_, i) => {
+      const seq = String(200 + i);
+      // Ascending log position with descending trade time. The final two are tied.
+      return { ...buy, seq, id: `${seq}:${buy.makerOrder}:${buy.takerOrder}`, tsMs: String(Number(buy.tsMs) + Math.max(1, 12 - i - 1)),
+        maker: i === 11 ? buy.taker : buy.maker };
+    });
+    serve([page(records, "all")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    expect(list.children).toHaveLength(10);
+    expect(list.children[0]).toHaveTextContent(records[0].id);
+    expect(screen.getByText("Trades 1 to 10 of 12")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Newer trades" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Older trades" }));
+    expect(list.children).toHaveLength(2);
+    expect(list.children[0]).toHaveTextContent(records[11].id);
+    expect(list.children[1]).toHaveTextContent(records[10].id);
+    expect(screen.getByText("Trades 11 to 12 of 12")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Older trades" })).toBeDisabled();
+    const [header, ...lines] = await downloadHistoryCsv(download);
+    const column = header.split(",").indexOf("Trade ID");
+    expect(lines.map(line => line.split(",")[column])).toEqual([...records.map(r => r.id), records[11].id]);
+    await userEvent.click(screen.getByRole("button", { name: "Newer trades" }));
+    expect(list.children[0]).toHaveTextContent(records[0].id);
+    expect(accountCalls).toHaveBeenCalledTimes(1);
+  });
+
   it("reads both inclusive boundaries on demand without a trading key and exports the exact legs and coverage", async () => {
     const gross = "90071992547409930123";
     serve([page([buy], "one", true), page([{ ...sell, taker: sell.maker, quoteAmount: gross, revoked: true }], "two")]);
@@ -1943,10 +1991,12 @@ describe("indexed trade range export", () => {
     expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
     view.rerender(tree(through, through));
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
     view.rerender(tree());
     wallet.main = sell.taker;
     view.rerender(tree());
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
   });
 
   it("withholds the export on an interrupted range and resumes at the failed cursor", async () => {
@@ -1956,6 +2006,7 @@ describe("indexed trade range export", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("Could not read these records. Try again.")).toBeVisible();
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByRole("button", { name: download })).toBeVisible();
     expect(accountCalls.mock.calls.map(([v]) => v.after)).toEqual([null, "one", "one"]);
@@ -1970,6 +2021,7 @@ describe("indexed trade range export", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("The trade records do not match. Try the read again.")).toBeVisible();
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
   });
 
   it("pauses after 20 pages and exports only after the last page", async () => {
@@ -1982,6 +2034,7 @@ describe("indexed trade range export", () => {
     expect(await screen.findByText("This read paused. Read again for more records.")).toBeVisible();
     expect(accountCalls).toHaveBeenCalledTimes(20);
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByRole("button", { name: download })).toBeVisible();
     expect(await downloadHistoryCsv(download)).toHaveLength(22);
@@ -1998,6 +2051,7 @@ describe("indexed trade range export", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("The index returned no trades for these dates.")).toBeVisible();
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
     expect(accountCalls.mock.calls.map(([v]) => v.after)).toEqual([null, null, null]);
   });
 
@@ -2011,6 +2065,7 @@ describe("indexed trade range export", () => {
       expect(await screen.findByText("Could not read these records. Try again.")).toBeVisible();
       expect(screen.getByRole("button", { name: read })).toBeEnabled();
       expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
       expect(screen.queryByText("The index returned no trades for these dates.")).toBeNull();
     } finally {
       onlineManager.setOnline(online);
@@ -2027,6 +2082,7 @@ describe("indexed trade range export", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("The index returned no trades for these dates.")).toBeVisible();
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
   });
 });
 
