@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 118. Simple can save a followed order ID for another browser. The receiving browser checks the wallet, network, venue and pair and asks before replacing the follow. It checks the outcome separately. Lost stops, live races and independent qualification remain open (#92). Next is mobile wallet touch targets (#89).
+
 2026-12-11, Iteration 117. Help, order lookup and transfer messages use the navigation names. A refused send points to the amount and balance in Funds. Uncertain replies still direct users to History before another send. The wider copy audit remains open (#56). Next is a read-only order reference for another browser (#92).
 
 2026-12-11, Iteration 116. Connect wallet keeps keyboard focus through setup changes and returns it on close. The shared dialog and sheet behavior passed the UI, hosted-app and layout suites. Physical-device and screen-reader qualification remain open (#89). Next is Funds and History wording in the help and recovery paths (#56).

@@ -7,6 +7,72 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 118, taking a followed order to another browser (#92)
+
+In Simple, open Waiting trades, follow an order and save its reference from Order reference file. In another browser, choose the file with the same wallet, network and pair. Review the ID and confirm before replacing a follow. Check past order then uses the new browser’s sources. Without an index, the order ID and Order History link are still available.
+
+The unencrypted file contains a format tag, the public wallet key, genesis hash, pallet, venue ID, pair and decimal order ID. Keep it private. It carries no keys for signing, order terms, result, stop request or service address. Loading it starts no query or trade.
+
+**Red run.**
+
+With .env.example, ran `node_modules/.bin/vitest run src/features/simpleTrade/WaitingTrades.test.tsx` at 4719995. 15 failed and 62 passed. The tests reported "Unable to find an element with the text: Order reference file". Chrome also failed to find that section in `playwright test --config=e2e/layout.config.ts -g 'moves a followed order'`. At b9d1702 all 18 new cases failed, including a file read during a wallet change and a browser without an index.
+
+The first implementation passed the flow tests but copy.test.ts flagged "open order" in the file label. At 6d6ea5b the combined run failed 19 tests, including "Unable to find a label with the text of: Choose order file". The new label passes the existing copy check. At 6f2ddeb three review tests failed and 79 passed. Dismissing a preview left its confirmation in the document, the replacement warning implied a change to the order itself, and the preview did not explain that it sends no trade or stop.
+
+**Green run.**
+
+The two focused Vitest files passed 1,871 tests. The full suite passed 6,468 tests in 288 files. TypeScript, yarn guards and yarn build passed. The existing chunk-size warning remains. Local Chrome passed 67 layout tests, 16 hosted-app tests, 17 independent static-site tests and one maintenance test. The new case downloaded a real file and opened it in a fresh 320 CSS px browser context at 200% text after the waiting row disappeared. It checked keyboard selection, 44 CSS px targets, explicit confirmation and reload.
+
+**Mutation probes.**
+
+All 26 deliberate changes failed and were restored before the full run. The last probe used Chrome. The others used WaitingTrades.test.tsx.
+
+| Restored change | Failing test (substring) |
+| --- | --- |
+| Include an outcome in the download | carries only the scoped ID |
+| Remove the privacy warning | carries only the scoped ID |
+| Follow before confirmation | carries only the scoped ID |
+| Round a 64-bit ID through Number | requires a choice before replacing |
+| Keep a different manual ID after confirmation | reads a pre-update tab key |
+| Lose the previous tab key | reads a pre-update tab key |
+| Accept additional fields | rejects a mismatched or unsafe signed request |
+| Skip the format check | rejects a mismatched or unsafe format |
+| Skip the wallet check | rejects a mismatched or unsafe wallet |
+| Skip the network check | rejects a mismatched or unsafe network |
+| Skip the pallet check | rejects a mismatched or unsafe pallet |
+| Skip the venue check | rejects a mismatched or unsafe venue |
+| Skip the pair check | rejects a mismatched or unsafe pair |
+| Allow an out-of-range ID | rejects a mismatched or unsafe overflow |
+| Accept zero | rejects a mismatched or unsafe zero |
+| Read an oversized file | drops an old read after another choice |
+| Let an older file overwrite a new choice | drops an old read after another choice |
+| Prevent choosing the same file again | clears a preview on malformed |
+| Hide a failed download | keeps an imported number without an index |
+| Drop focus on confirmation | keeps an imported number without an index |
+| Leave a preview after following a live row | clears the preview when another live |
+| Keep a dismissed preview | drops an unconfirmed order |
+| Omit the read-only explanation | reads a pre-update tab key |
+| Imply replacement of a real order | requires a choice before replacing |
+| Require an index to import a reference | keeps an imported number without an index |
+| Shrink the picker to 20 CSS px | moves a followed order into a fresh phone browser |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 3c9c432 and #92. Traced the tab key from #213, earlier terms and signed outcome checks from #215 and #217, and the touch controls from #220. The file only supplies an ID to the existing lookup. Rechecked wallet and pair changes, invalid and oversized files, late reads, maximum unsigned 64-bit IDs, manual lookup, storage, no index and pending stops. Review found the ambiguous replacement warning and stale dismissed preview. Added failing tests, cleared pending choices on dismissal, explained the effect and checked the exact name after a late read. Repeated the review on the restored diff. The stop journal, order verification, trading and venue code are unchanged.
+
+**Remaining work.**
+
+Keep #92 open. An order reference cannot resolve a lost stop receipt or show live amounts held. Missing records stay unknown. Live fill and cancel races, independent review and release wallet and browser qualification remain open. Next is the mobile wallet setup touch targets under #89.
+
+- TDD-red: 4719995 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/FollowedOrderPanel.tsx
+- TDD-red: 4719995 | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+- TDD-red: 4719995 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/OrderReferenceFile.tsx
+- TDD-red: 4719995 | e2e/layout/waiting-outcome.spec.ts | src/features/simpleTrade/OrderReferenceFile.tsx
+- TDD-red: b9d1702 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/OrderReferenceFile.tsx
+- TDD-red: 6d6ea5b | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+- TDD-red: 6f2ddeb | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/OrderReferenceFile.tsx
+- TDD-red: 6f2ddeb | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+
 ## 2026-12-11 - Iteration 117, Funds and History in Help and recovery (#56)
 
 Help and recovery now use the same Funds, History and Send to wallet names as navigation. A waiting or priced trade points to View Order History. Advanced uses the list names from History. A refused send suggests checking the amount and balance in Funds. When the reply is unclear, check History before sending more coins. The saved request links to the withdrawals list.
