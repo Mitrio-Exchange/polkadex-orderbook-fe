@@ -442,6 +442,26 @@ describe("deposit history for a funding wallet", () => {
 describe("indexed trade range export", () => {
   const range = { fromMs: Number(T1.tsMs), throughMs: Number(T2.tsMs) };
   const genesis = healthFixture.data._metadata.genesisHash;
+  it.each([
+    { fromMs: NaN, throughMs: range.throughMs },
+    { fromMs: range.throughMs, throughMs: range.fromMs },
+    { fromMs: 0, throughMs: 8640000000000001 },
+  ])("refuses unusable dates before requesting history", async invalid => {
+    const fetch = vi.fn(one(healthFixture));
+    const client = createIndexerClient({ url: URL, fetch });
+    const result = await client.accountPages("trades", ALICE, genesis, null, null, { range: invalid });
+    expect(result.error?.kind).toBe("malformed");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([null, {}])("requires an identified deployment before disclosing the account for a range (%j)", async deployments => {
+    const fetch = vi.fn(one({ data: { _metadata: { ...healthFixture.data._metadata, deployments } } }));
+    const result = await createIndexerClient({ url: URL, fetch }).accountPages("trades", ALICE, genesis, null, null, { range });
+    expect(result.error).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).variables).toEqual({});
+  });
+
   it("requests both date bounds, account roles and source identity, refusing a row outside the dates", async () => {
     const calls: { query: string; variables: Record<string, unknown> }[] = [];
     const client = createIndexerClient({ url: URL, fetch: (_url, init) => {
@@ -450,7 +470,7 @@ describe("indexed trade range export", () => {
       return reply(call.query.includes("venueTrades")
         ? { data: { ...healthFixture.data, ...tradeConn([T3], false, "tail").data } } : healthFixture);
     } });
-    const result = await client.accountPages("trades", ALICE, genesis, null, null, undefined, undefined, range);
+    const result = await client.accountPages("trades", ALICE, genesis, null, null, { range });
     expect(result).toMatchObject({ rows: [], error: { kind: "malformed" } });
     expect(calls[1].query).toMatch(/tsMs:\s*\{\s*greaterThanOrEqualTo:\s*\$fromMs,?\s+lessThanOrEqualTo:\s*\$throughMs/);
     expect(calls[1].query).toContain("or: [{ maker: { equalTo: $account } }, { taker: { equalTo: $account } }]");

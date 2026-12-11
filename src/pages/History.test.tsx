@@ -1809,16 +1809,16 @@ describe("indexed trade range export", () => {
     const records = lines.map(line => Object.fromEntries(line.split(",").map((v, i) => [fields[i], v])));
     expect(records).toHaveLength(3);
     const find = (id: string, role: string) => records.find(r => r["Trade ID"] === id && r.Role === role);
-    expect(find(buy.id, "Taker")).toMatchObject({ Side: "Buy", "Date (UTC)": from.toISOString(), "Size (lots)": buy.lots,
-      "Price (quote units per lot)": buy.price, "Quote total (smallest units)": buy.quoteAmount, "Coin received": "native",
-      "Fee (smallest units)": buy.takerFee, "Gross received (smallest units)": "", "Net received (smallest units)": "",
-      "Network record": "Network record not checked", "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
+    expect(find(buy.id, "Order that matched it")).toMatchObject({ Side: "Buy", "Date (UTC)": from.toISOString(), "Size (lots)": buy.lots,
+      "Price (quote units per lot)": buy.price, "Quote sum in the coin's smallest units": buy.quoteAmount, "Coin received": "native",
+      "Fee (smallest units)": buy.takerFee, "Gross in the coin's smallest units": "", "Net in the coin's smallest units": "",
+      "Network record": "Network record not checked", "Amount note": "Buy totals are blank. The index gives the size in lots.", "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
       "Rows shown": "All trade pages returned by the index for these dates." });
-    expect(find(sell.id, "Maker")).toMatchObject({ Side: "Sell", "Coin received": "local:1", "Fee (smallest units)": sell.makerFee,
-      "Gross received (smallest units)": gross, "Net received (smallest units)": (BigInt(gross) - BigInt(sell.makerFee)).toString(),
-      "Network record": "Snapshot revoked" });
-    expect(find(sell.id, "Taker")).toMatchObject({ Side: "Buy", "Fee (smallest units)": sell.takerFee, "Coin received": "native" });
-    expect(screen.getByText(/buy totals are unavailable/i)).toBeVisible();
+    expect(find(sell.id, "Order on the book")).toMatchObject({ Side: "Sell", "Coin received": "local:1", "Fee (smallest units)": sell.makerFee,
+      "Gross in the coin's smallest units": gross, "Net in the coin's smallest units": (BigInt(gross) - BigInt(sell.makerFee)).toString(),
+      "Network record": "Network record withdrawn" });
+    expect(find(sell.id, "Order that matched it")).toMatchObject({ Side: "Buy", "Fee (smallest units)": sell.takerFee, "Coin received": "native" });
+    expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
     view.rerender(tree(through, through));
     expect(screen.queryByRole("button", { name: download })).toBeNull();
     view.rerender(tree());
@@ -1846,8 +1846,21 @@ describe("indexed trade range export", () => {
     serve([page(nodes as unknown[], "one")]);
     render(tree());
     await userEvent.click(screen.getByRole("button", { name: read }));
-    expect(await screen.findByText("The trade records disagree. Export is unavailable.")).toBeVisible();
+    expect(await screen.findByText("The trade records do not match. Try the read again.")).toBeVisible();
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+  });
+
+  it("can re-read a finished range from the start and replace a conflicting or stale result", async () => {
+    serve([page([buy, { ...buy, fill: buy.fill + 1 }], "one"), page([sell], "two"), page([], null)]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText("The trade records do not match. Try the read again.");
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: download })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The index returned no trades for these dates.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(accountCalls.mock.calls.map(([v]) => v.after)).toEqual([null, null, null]);
   });
 
   it("distinguishes a successful empty range from unavailable chain evidence", async () => {
