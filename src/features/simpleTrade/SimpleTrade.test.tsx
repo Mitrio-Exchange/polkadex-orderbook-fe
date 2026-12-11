@@ -53,6 +53,7 @@ const state = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   issue: null as LocalDeviceProblem | null,
   balanceError: null as unknown,
+  balanceState: "ready",
   refresh: vi.fn(),
   chartFails: false,
   waitingFails: false,
@@ -72,7 +73,7 @@ vi.mock("./RecentPrices", () => ({ RecentPrices: ({ marketId, base, quote }: { m
 } }));
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useFunds: () => ({ balances: state.balances, tradingBalanceState: state.balanceError ? "failed" : "ready",
+  useFunds: () => ({ balances: state.balances, tradingBalanceState: state.balanceError ? "failed" : state.balanceState,
     tradingBalanceError: state.balanceError, refreshTradingBalance: state.refresh }),
   useBookLevels: () => ({ asks: [["0.8000", "1000"]], bids: [["0.7900", "1000"]] }),
   useSimpleOrder: () => ({ mutateAsync: state.mutateAsync, isPending: false }),
@@ -99,6 +100,7 @@ const open = () =>
 
 beforeEach(() => {
   state.connected = true;
+  state.balanceState = "ready";
   state.balances = usdt(120);
   state.mutateAsync = vi.fn();
   state.issue = null; state.balanceError = null; state.refresh = vi.fn();
@@ -364,4 +366,14 @@ describe("the Simple view's 24-hour change (issue #52)", () => {
     expect(screen.queryByText(UNKNOWN_FIGURE)).toBeNull();
     expect(screen.queryByText(/^[+-]?\d+\.\d\d%$/)).toBeNull();
   });
+});
+
+
+it.each(["stale", "loading", "failed"])("does not size Simple orders from a %s cached balance", async status => {
+  state.balanceState = status;
+  open();
+  expect(screen.getByText(T.balanceUnknown)).toBeVisible();
+  for (const label of ["25%", "50%", "75%", "Max"]) expect(screen.getByRole("button", { name: label })).toBeDisabled();
+  expect(screen.getByRole("textbox")).toHaveValue("");
+  expect(state.mutateAsync).not.toHaveBeenCalled();
 });

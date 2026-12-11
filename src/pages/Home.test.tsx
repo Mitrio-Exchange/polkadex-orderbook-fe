@@ -146,3 +146,14 @@ it("keeps a live collection accessible from Home while a wallet payment is uncon
   expect(activity.getByRole("link", { name: /91\.000000000000000001 PAID/ })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
   expect(activity.getByText("A collection was seen. The wallet payment still needs a check.")).toBeVisible();
 });
+
+it.each(["wallet", "exchange"])("names a silent %s source on Home and preserves the independent read", source => {
+  connect();
+  if (source === "wallet") balances.walletBalanceState = "stale";
+  else balances.tradingBalanceState = "stale";
+  render(ui());
+  const coins = section("Your coins");
+  expect(coins.getByText(source === "wallet" ? "Your wallet balance is out of date." : "Your exchange balance is out of date.")).toBeVisible();
+  expect(coins.getByText(source === "wallet" ? "0" : "9007199254740993.1")).toBeVisible();
+  expect(coins.queryByText(source === "wallet" ? "9007199254740993.1" : "0")).toBeNull();
+});

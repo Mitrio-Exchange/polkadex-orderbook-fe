@@ -3,6 +3,7 @@ import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { VenueError } from "@/venue/errors";
 import { QUERY_KEYS } from "../constants";
 import { useFunds } from "./useFunds";
 
@@ -78,4 +79,40 @@ describe("Funds when a source silently stops reporting", () => {
       expect(view.result.current.balances[0].freeText).toBe("5");
     } finally { view.unmount(); }
   });
+  it.each(["wallet", "exchange"] as const)("withholds a future-dated %s read after the clock moves back", source => {
+    const now = Date.now(), future = now + 120_000;
+    const view = open(source === "exchange" ? future : now, source === "wallet" ? future : now);
+    try {
+      expect(view.result.current.walletBalanceState).toBe(source === "wallet" ? "stale" : "ready");
+      expect(view.result.current.tradingBalanceState).toBe(source === "exchange" ? "stale" : "ready");
+    } finally { view.unmount(); }
+  });
+
+  it("keeps a silent pending refresh stale after a minute and recovers on a successful read", async () => {
+    focusManager.setFocused(true);
+    let finish!: (rows: typeof exchange) => void;
+    sources.balances.mockReturnValue(new Promise<typeof exchange>(resolve => { finish = resolve; }));
+    const view = open(Date.now(), Date.now());
+    try {
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_001); });
+      expect(sources.balances).toHaveBeenCalledTimes(1);
+      expect(view.result.current.tradingBalanceState).toBe("stale");
+      expect(view.result.current.walletBalanceState).toBe("stale");
+      await act(async () => { finish(exchange); await vi.advanceTimersByTimeAsync(5); });
+      expect(view.result.current.tradingBalanceState).toBe("ready");
+      expect(view.result.current.walletBalanceState).toBe("stale");
+    } finally { view.unmount(); }
+  });
+
+  it("stops timed exchange reads after the device reports a locked key", async () => {
+    focusManager.setFocused(true);
+    sources.balances.mockRejectedValue(new VenueError({ kind: "locked", message: "locked" }));
+    const view = open(Date.now(), Date.now());
+    try {
+      await act(async () => { await vi.advanceTimersByTimeAsync(180_000); });
+      expect(sources.balances).toHaveBeenCalledTimes(1);
+      expect(view.result.current.tradingBalanceState).toBe("failed");
+    } finally { view.unmount(); }
+  });
+
 });
