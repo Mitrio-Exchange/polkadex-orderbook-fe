@@ -115,8 +115,13 @@ export function History() {
   const isTransfer = tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals;
   const range = isTransfer ? transferRange : session;
   const indexedRange = selectedAddresses?.mainAddress && indexerSetting.state === "ready" && venueConfig.ok
-    ? { url: indexerSetting.url, genesis: venueConfig.config.genesisHash, account: selectedAddresses.mainAddress,
-        from: session.dateFrom, through: session.dateTo }
+    ? {
+        url: indexerSetting.url,
+        genesis: venueConfig.config.genesisHash,
+        account: selectedAddresses.mainAddress,
+        from: session.dateFrom,
+        through: session.dateTo,
+      }
     : null;
   return (
     <Page>
