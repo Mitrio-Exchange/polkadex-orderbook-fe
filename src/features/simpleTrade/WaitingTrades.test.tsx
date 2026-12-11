@@ -85,6 +85,29 @@ describe("waiting trades inside Simple", () => {
     } finally { config.genesisHash = beforeGenesis; vi.unstubAllGlobals(); }
   });
 
+  it("checks the public order index without a trading key or a private waiting-list read", async () => {
+    const old = config.genesisHash;
+    mock.trader.mainAddress = "0x" + "ab".repeat(32);
+    config.genesisHash = healthFixture.data._metadata.genesisHash;
+    mock.issue = "missingKey";
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      const order = JSON.parse(String(init?.body)).query.includes("venueOrders");
+      return new Response(JSON.stringify({ data: { ...healthFixture.data,
+        ...(order && { venueOrders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } }) } }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    try {
+      mount();
+      expect(screen.getByText(T.keyHelp)).toBeVisible();
+      fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "26" } });
+      fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+      await screen.findByText("The index has no match for this order.");
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(mock.read).not.toHaveBeenCalled();
+      expect(mock.gate).not.toHaveBeenCalled();
+    } finally { config.genesisHash = old; vi.unstubAllGlobals(); }
+  });
+
   it("shows saved requests before opening the list and blocks repeating an unknown stop", async () => {
     mock.attempts.mockReturnValue([{ id: "attempt", orderId: 13, createdAt: 1000, state: "pending", reply: null, acknowledged: false }]);
     mock.read.mockResolvedValue(sample()); render(tree());

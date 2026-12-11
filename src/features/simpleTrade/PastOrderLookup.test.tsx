@@ -113,3 +113,22 @@ it("keeps an affirmative index withdrawal across a retry that returns an unflagg
   expect(chain).not.toHaveBeenCalled();
   expect(screen.queryByText("Recorded outcome")).toBeNull();
 });
+
+it("removes a previous receipt when a retry contradicts its finalized block", async () => {
+  responses([closed]); render(tree()); check();
+  await screen.findByText("This order matches the file.");
+  chain.mockResolvedValue({ ...anchor, finalizedHash: "0x" + "cd".repeat(32) });
+  check();
+  await screen.findByText("Could not check the order file.");
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
+
+it("clears a checked result on edit and requires an exact u64 order ID", async () => {
+  responses([closed]); render(tree()); check();
+  await screen.findByText("This order matches the file.");
+  for (const id of ["023", "-1", "18446744073709551616", ""]) {
+    fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: id } });
+    expect(screen.getByRole("button", { name: "Check past order" })).toBeDisabled();
+    expect(screen.queryByText("Recorded outcome")).toBeNull();
+  }
+});
