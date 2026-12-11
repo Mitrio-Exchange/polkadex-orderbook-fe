@@ -7,6 +7,58 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 96, trade check results in wallet history and exports (#65)
+
+Wallet History shows the result of each trade check in the receipt and in both dated trade downloads. Two fills in the same snapshot can now show different file results. When a finalized observation supports a result, all three views identify its height and block hash. A later withdrawal supersedes an earlier match.
+
+**Red run.**
+
+At 35aade2 the wallet route exported an unchecked result for a mismatching fill or disputed window. At 7bbbcc1 the focused History tests produced 19 failures for missing or mislabeled results and observations. Both viewport cases in the indexed-trades Chrome spec downloaded an unchecked result for the mismatching fill. At 151bcbc the focused History run exposed four stale rechecks, including a changed commitment that triggered an archive request. A separate test failed when a manual recheck regressed behind the post-download head.
+
+**Green run.**
+
+With Node 22 and the tracked example settings, the full Vitest suite passed 6,051 cases in 281 files. TypeScript, repository guards and the production build passed. Eight Chrome tests passed across wallet trades and orders at 320 px with 200% text and at 1280 px. The downloaded rows for two trades in one window carried the correct individual result and observation after one archive read. The production build retains its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| attribute an index withdrawal to an older accepted block | keeps a later index withdrawal separate from the block that previously proved inclusion |
+| drop the block that actually recorded a withdrawal | carries a finalized withdrawal into the indexed receipt and download |
+| ignore a later index withdrawal | keeps a later index withdrawal separate from the block that previously proved inclusion |
+| lose the in-progress network read result | clears prior evidence in both downloads while a new network check is running |
+| mislabel a file lookup as a network lookup | clears prior evidence in both downloads while a new file check is running |
+| report failed network reads as unchecked | exports signed inclusion and its observation height in the combined wallet CSV and clears them on recheck |
+| mislabel a failed file comparison | withholds a signed match when the final read changes after downloading (changed root) |
+| treat a disputed record as an ordinary accepted window | labels a checked disputed consistently in the receipt and both trade downloads |
+| offer a file-pending result for an empty window | reports an empty operator window for a selected fill without offering a file check |
+| discard an accepted block while the file still needs a check | reads the selected indexed trade's finalized commitment on demand and keeps file inclusion unchecked |
+| promote an archive mismatch to a match | labels a checked mismatch consistently in the receipt and both trade downloads |
+| disconnect CSV evidence from the wallet receipt | labels a checked mismatch consistently in the receipt and both trade downloads |
+| export acceptance height instead of the observation height | labels a checked disputed consistently in the receipt and both trade downloads |
+| export a file root as the finalized block ID | labels a checked mismatch consistently in the receipt and both trade downloads |
+| lose the per-fill result from the on-screen record | labels a checked mismatch consistently in the receipt and both trade downloads |
+| hide the finalized observation on a withdrawn receipt | carries a finalized withdrawal into the indexed receipt and download |
+| allow a regressing finalized withdrawal on recheck | refuses a conflicting finalized observation across manual checks (older withdrawal) |
+| fetch an archive despite a changed prior commitment | refuses a conflicting finalized observation across manual checks (changed root) |
+| forget the newer head observed after the file download | refuses a conflicting finalized observation across manual checks (after file advances) |
+| forget the last valid observation on a failed retry | refuses a conflicting finalized observation across manual checks (retry after failure) |
+| leave finalized withdrawals actionable on the receipt | carries a finalized withdrawal into the indexed receipt and download |
+
+**Pre-submission review.**
+
+Compared the final diff with main at d77509e, B4's proof-status and withdrawal requirements, and the earlier history, download and verified-buy changes. Followed the funding wallet and trading-key routes, both dated exports, archive lookup, failed reads, manual retries and later withdrawals. Review found that sequential checks could accept an older withdrawal, a conflicting commitment or a fork at the same height. The fix retains the last valid observation for the active range and validates both reads before using them. A withdrawal reported only by the index clears any earlier evidence of inclusion. A fresh range clears the scope. Verified these findings with failing route tests first, then the final diff and restored probes. The review used the tracked UX notes because the external maintained copy was unavailable.
+
+**Not done.**
+
+B4 and FC-09 remain partial. These checks use the venue's published file vector and fixture network replies. The deployed handler, independent public-source rebuild and review, and release-testnet qualification still need evidence.
+
+- TDD-red: 35aade2 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 35aade2 | src/pages/History.test.tsx | src/components/wallet/TradeCsv.tsx
+- TDD-red: 7bbbcc1 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 7bbbcc1 | src/pages/History.test.tsx | src/components/wallet/TradeCsv.tsx
+- TDD-red: 151bcbc | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+
 ## 2026-12-11 - Iteration 95, historical buy proceeds from the checked file (#64)
 
 Wallet > History > Trades calculates historical buy proceeds from a checked archive record, even when no recent exchange receipt exists. The receipt and both dated CSVs use the exact base amount and the fee for the wallet's side. They identify the source and explain any contradictory amounts. A withdrawal or new range read clears file-derived totals.

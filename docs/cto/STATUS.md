@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 96. PR #201 merged at d77509e. Wallet History and both dated exports now distinguish a matching fill, a mismatch, a dispute and a withdrawal (#65). Manual retries reject stale observations. Next is the age and height gap of the last indexed page in dated deposit and collected-send history (#64). Live handler qualification and independent rebuilding and review remain open.
+
 2026-12-11, Iteration 95. PR #200 merged at 163f2eb. Wallet Trade History and both dated CSVs now use the verified file for historical buy proceeds (#64). A conflicting receipt or excessive fee leaves both totals blank with a reason. Preserving the results of individual file checks in CSV (#65) is next. Deployed handler qualification and independent review remain open.
 
 2026-12-11, Iteration 94. PR #199 merged at c5c773a. Wallet Trade History checks an indexed receipt against the archived outcomes file and includes the finalized height and hash in both dated CSVs (#65). Exact historical buy proceeds (#64) are next. The deployed venue handler, independent rebuild and release qualification remain open.
