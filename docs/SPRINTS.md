@@ -7,6 +7,52 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 109, earlier signed order terms in Simple (#92)
+
+In Simple, a past or followed order can use an earlier finalized file for its original terms. When the outcome file lacks those terms, enter the earlier record number. Simple checks the order, wallet, pair, terms, source observations and known fills before showing the result. The display identifies both records, separates observed fills from lifetime lots traded, and keeps an unknown total explicit.
+
+**Red run.**
+
+At c774ec6 two lookup tests reached the signed closing file and failed to find “Earlier record number.” At 89e3fb7 four more source and fill cases failed on the missing field. Chrome failed to find the same control at both widths. At 79ac7ab the first display retained its earlier-file prompt after success, and the closing file had only its initial two reads when newer terms required rechecking. A subsequently withdrawn closing file and a persistently stale observation both failed to replace the old result.
+
+**Green run.**
+
+6,340 Vitest tests in 285 files passed with Node 22 and the tracked example profile. TypeScript, repository guards and the production build passed. All 24 local Chrome checks passed, including checks of two constructed SCALE files at 320 px with 200% text and 1280 px with standard text. The build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| Drop the earlier acceptance from the verified projection | checks an expired Simple order across two files and keeps unobserved fills unknown |
+| Trust contradictory indexed terms | withholds an indexed outcome when the earlier file contradicts the order terms |
+| Join conflicting finalized heads | refuses to show cross-file Simple terms from a conflicting finalized head |
+| Accept a later acceptance block for earlier terms | refuses to join signed order sources with earlier file accepted later |
+| Keep terms after another history view observes withdrawal | checks an expired Simple order across two files and keeps unobserved fills unknown |
+| Keep the closing outcome after its withdrawal | uses an explicit filled close for lifetime lots without fabricating an unobserved receipt |
+| Display an index total absent from the signed windows | checks an expired Simple order across two files and keeps unobserved fills unknown |
+| Hide the explicit unknown lifetime total | clears the displayed earlier proof when a different record is typed |
+| Leave a previous signed result visible while editing the record | clears the displayed earlier proof when a different record is typed |
+| Skip the closing-file refresh at a newer finalized head | rechecks the closing file after a newer terms observation (accepted) |
+| Accept a closing proof still behind the earlier observation | rechecks the closing file after a newer terms observation (stale) |
+| Report original lots as still waiting after expiry | checks an expired Simple order across two files and keeps unobserved fills unknown |
+| Treat inferred lifetime size as observed executions | uses an explicit filled close for lifetime lots without fabricating an unobserved receipt |
+
+**Pre-submission review.**
+
+Compared the full change against main at 1842722, #92, the Wallet file and revocation checks, and the Simple lookup and followed-order flows introduced in #211 and #213. Traced finalized source identity, account and order matching, index coverage, missing executions, manual edits, retries and learned withdrawals. The first version could combine newer terms with a closing observation that had since gone stale, and kept an old prompt or proof visible. Added failing cases first. Simple now rechecks the closing file once when necessary, withholds a stale or withdrawn result, clears the previous proof on an edit and names unknown lifetime fills. Reviewed the restored diff and unit, route and browser results. Used the tracked UX notes because the external copy was unavailable.
+
+**Remaining work.**
+
+FC-02 stays partial. File evidence describes the checked records. Current holds still come from Waiting trades. Missing cancellation receipts, portable recovery, live fill/cancel races and independent review remain open. The next increment is index-only coverage in dated transfer reports (#64).
+
+- TDD-red: c774ec6 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: c774ec6 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/components/wallet/OrderFileDetails.tsx
+- TDD-red: 89e3fb7 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: 89e3fb7 | e2e/layout/waiting-outcome.spec.ts | e2e/layout/main.tsx
+- TDD-red: 79ac7ab | src/features/simpleTrade/PastOrderLookup.test.tsx | src/copy/waitingTrades.ts
+- TDD-red: 79ac7ab | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: 79ac7ab | src/features/simpleTrade/PastOrderLookup.test.tsx | src/components/wallet/OrderFileDetails.tsx
+
 ## 2026-12-11 - Iteration 108, dated recent transfer coverage (#64)
 
 Funds added and Sends to wallet can save the results of a successful recent read when no dated transfer matches the selected days. The report identifies the wallet, network, inclusive UTC bounds, read time and earliest and latest observed dates. It records zero recent matches, explains any undated omissions and leaves the full count and index observations blank. A completed index retry replaces this report.

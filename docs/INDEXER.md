@@ -344,6 +344,15 @@ the ID. Checking the index is an explicit action. The app stores no signature,
 balance, order terms or outcome in that reference. Forget order also clears a
 damaged reference and preserves unrelated manual checks and stop requests.
 
+A Simple lookup that finds an outcome without its original order terms also
+offers **Read earlier order terms**. The entered record must precede the
+outcome. Together the files must tie the order to the funding account and pair.
+Their finalized observations must be compatible. Simple rechecks the closing
+file once if the terms were observed at a newer finalized head. A stale or
+withdrawn result cannot supply the outcome. Known fills, lifetime lots traded
+and receipts have separate evidence requirements. The two file identities
+stay visible, and editing the earlier record clears the previous result.
+
 **Order export for a date range.** `OrderRange` adds the same inclusive UTC
 millisecond filter as `TradeRange` to the account filter and uses the past-order
 cursor order above. The client verifies genesis and deployment before sending
