@@ -1,3 +1,4 @@
+import { encodeAddress } from "@polkadot/util-crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readIndexedDepositNonce } from "./depositEvent";
 import { readDeposit } from "./rows";
@@ -91,3 +92,9 @@ describe("opening public transfer records", () => {
   });
 });
 
+
+it("compares the chain's decoded account bytes across address display prefixes", async () => {
+  const { event } = provider();
+  event.data[0] = encodeAddress(record.account, 2);
+  expect(await readIndexedDepositNonce(config, record)).toBe(nonce);
+});
