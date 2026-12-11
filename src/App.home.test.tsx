@@ -113,7 +113,7 @@ describe("network record links", () => {
     if (problem === "wrong leaf") events[1].event.data[1] = "3";
     if (problem === "repeated leaf") events.push(events[1]);
     openRecord(problem.endsWith("leaf") ? recordPath("withdrawal", "9007199254740993-2") : recordPath("deposit", "4790-0"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not verify this transfer in the finalized network records.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not check this transfer on the network.");
     expect(screen.queryByText(account)).toBeNull();
     expect(screen.queryByText(transaction)).toBeNull();
   });
@@ -138,7 +138,7 @@ it("shows a retry when the browser is offline and the record cannot be read", as
   onlineManager.setOnline(false);
   try {
     openRecord(recordPath("deposit", "4790-0"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not verify this transfer");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not check this transfer");
     expect(screen.getByRole("button", { name: "Check again" })).toBeEnabled();
   } finally { onlineManager.setOnline(true); }
 });
