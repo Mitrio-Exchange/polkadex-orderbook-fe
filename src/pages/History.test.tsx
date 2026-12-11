@@ -1585,6 +1585,35 @@ describe("collection evidence in Sends to wallet", () => {
     expect(fields).not.toContain("Amount");
   });
 
+  it("offers an empty recent send report only while the selected wallet has a measured zero", async () => {
+    historySource = { state: "none" };
+    lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.withdrawCheckedAt = 0;
+    const view = start();
+    const update = () => view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
+    await applyDay(new Date(collectionTime));
+    const name = "Save recent read details";
+    expect((await downloadHistoryCsv(name))[1]).toContain("1970-01-01T00:00:00.000Z");
+    for (const time of [undefined, NaN, Infinity]) {
+      transferReads.withdrawCheckedAt = time;
+      update();
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    transferReads.withdrawCheckedAt = 0;
+    transferReads.isWithdrawError = true;
+    update();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    transferReads.isWithdrawError = false;
+    transferReads.isWithdrawLoading = true;
+    update();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    transferReads.isWithdrawLoading = false;
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, timestamp: new Date(collectionTime) }] };
+    update();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeVisible();
+  });
+
   it("downloads coverage for a completed empty collected-send date range without creating a transfer", async () => {
     lists = { ...ROWS, allWithdrawals: [] };
     const timestamp = "2026-11-18T10:45:00.456Z";
@@ -2045,6 +2074,19 @@ describe("indexed deposits in Funds added", () => {
     expect(cell("Rows shown")).toContain("Some records had no date and were left out of this range.");
     expect(cell("Rows shown")).toContain(mode === "unset" ? "No index read." : "The index read failed.");
     expect(fields).not.toContain("Amount");
+  });
+
+  it("replaces recent deposit details with completed coverage after retry", async () => {
+    lists = { ...ROWS, deposits: [] };
+    transferReads.depositCheckedAt = Date.now();
+    mount([{ errors: [{ message: "unavailable" }] }, answer([])]);
+    await chooseDepositDay(new Date("2026-11-18T12:00:00Z"));
+    const name = "Save recent read details";
+    await userEvent.click(rangeDeposits());
+    expect(await screen.findByRole("button", { name })).toBeVisible();
+    await userEvent.click(rangeDeposits());
+    expect(await screen.findByRole("button", { name: "Save details for these dates" })).toBeVisible();
+    expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("exports deposit coverage after a successful empty date filter and withholds it while the index read is incomplete", async () => {

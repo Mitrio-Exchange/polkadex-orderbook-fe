@@ -31,7 +31,7 @@ for (const [kind, entity, width, zoom] of [
   });
 }
 
-for (const [kind, width, text] of [["orders", 320, 200], ["trades", 1280, 100]] as const) {
+for (const [kind, width, text] of [["orders", 320, 200], ["trades", 1280, 100], ["deposits", 320, 200], ["withdrawals", 1280, 100]] as const) {
   test(`downloads a recent-only empty ${kind} read at ${width}px and ${text}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto(`/e2e/layout/index.html?${kind}&recentOnly&text=${text}`);
@@ -44,7 +44,9 @@ for (const [kind, width, text] of [["orders", 320, 200], ["trades", 1280, 100]] 
     expect(extra).toHaveLength(0);
     const columns = header.split(",");
     expect(line.split(",")[columns.indexOf("Recent matches")]).toBe("0");
-    expect(line.split(",")[columns.indexOf("Matching records")]).toBe("");
+    const count = kind === "deposits" || kind === "withdrawals" ? "Matching transfers" : "Matching records";
+    expect(columns).toContain(count);
+    expect(line.split(",")[columns.indexOf(count)]).toBe("");
     expect(line).toContain("The full count is unknown.");
   });
 }
