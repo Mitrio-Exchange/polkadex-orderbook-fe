@@ -49,3 +49,13 @@ it("allows older transfer rows to omit the finalized deposit log block hash", ()
 it("allows older order records to omit the live remaining quantity", () => {
   expectTypeOf<Pick<Order, "remainingQuantity">>().toEqualTypeOf<{ remainingQuantity?: string }>();
 });
+
+it("accepts current and historical expiry words on a withdrawal without announcing a credit", () => {
+  const statuses: Transaction["status"][] = ["EXPIRED: claims closed", "RETURNED: credited back to your trading balance"];
+  for (const status of statuses) {
+    const tx: Transaction = { txType: "WITHDRAW", status, asset: { id: "native", ticker: "UNIT", name: "Unit", decimal: 12 },
+      amountText: "2", amount: 2, fee: NaN, timestamp: new Date(NaN), stid: 2, isReverted: false };
+    expect(NOTIFICATIONS.transferToFundingAccount(tx).description).toBe(
+      "Time to collect has run out. We do not know if the coins are back in your funds.");
+  }
+});
