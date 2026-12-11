@@ -15,7 +15,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
 import { fillAmounts } from "@orderbook/core/helpers/fillReport";
-import type { Market, Order, Transaction } from "@orderbook/core/utils/orderbookService/types";
+import type { Market, Order, Trade, Transaction } from "@orderbook/core/utils/orderbookService/types";
 import {
   useOpenOrders,
   useOrderHistory,
@@ -44,6 +44,10 @@ import { useIndexedDeposits } from "@/components/wallet/indexedDeposits";
 import type { VenueConfig } from "@/venue/config";
 import { mergeCollectedSends, stillUncollected, useIndexedHistoryPages } from "@/components/wallet/collectedSends";
 import { CollectionDetails, CollectionRecord, hasSendReference, transferDate, useCheckedSends, type CheckedSend } from "@/components/wallet/CollectionRecord";
+import { fromAppTrade } from "@/lib/indexer/merge";
+import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
+import { IndexedTradeList } from "@/components/wallet/IndexedTradeList";
+import { IndexedHistoryFields, type HistoryField } from "@/components/wallet/IndexedHistoryList";
 import { IndexedOrderExport, IndexedTradeExport } from "@/components/wallet/IndexedHistoryExport";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
@@ -110,7 +114,10 @@ export function History() {
   const [transferRange, setTransferRange] = useState<DateRange | null>(null);
   const isTransfer = tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals;
   const range = isTransfer ? transferRange : session;
-  const RangeExport = tab === HISTORY_TAB.orders ? IndexedOrderExport : tab === HISTORY_TAB.trades ? IndexedTradeExport : null;
+  const indexedRange = selectedAddresses?.mainAddress && indexerSetting.state === "ready" && venueConfig.ok
+    ? { url: indexerSetting.url, genesis: venueConfig.config.genesisHash, account: selectedAddresses.mainAddress,
+        from: session.dateFrom, through: session.dateTo }
+    : null;
   return (
     <Page>
       {/* Named as the Funds page links it (docs/UX.md 1). The rest of this
@@ -138,11 +145,13 @@ export function History() {
             </div>
           </div>
           <div className="min-h-[300px]">
-            <HistoryList tab={tab} transferRange={transferRange} />
-            {RangeExport && selectedAddresses?.mainAddress && indexerSetting.state === "ready" && venueConfig.ok && (
-              <RangeExport url={indexerSetting.url} genesis={venueConfig.config.genesisHash}
-                account={selectedAddresses.mainAddress} from={session.dateFrom} through={session.dateTo} />
-            )}
+            {tab === HISTORY_TAB.trades && indexedRange && selectedAddresses.tradeAddress
+              ? <IndexedTradeExport {...indexedRange} renderHistory={rows => <TradeHistoryRows indexed={rows} />} />
+              : <>
+                <HistoryList tab={tab} transferRange={transferRange} />
+                {tab === HISTORY_TAB.trades && indexedRange && <IndexedTradeExport {...indexedRange} />}
+                {tab === HISTORY_TAB.orders && indexedRange && <IndexedOrderExport {...indexedRange} />}
+              </>}
           </div>
         </Card>
       </ConnectGate>
@@ -394,7 +403,22 @@ function OrderHistoryRows() {
   );
 }
 
-function TradeHistoryRows() {
+type RecentTrade = Trade & {
+  market: Trade["market"] & Partial<Pick<Market, "basePrecision" | "quotePrecision">>;
+  symbol?: string;
+};
+
+const recentTradeFields: HistoryField<RecentTrade>[] = [
+  { label: HISTORY.tradeId, value: trade => trade.tradeId },
+  { label: HISTORY.dateColumn, value: trade => historyDate(trade.timestamp) ?? null, time: true },
+  { label: HISTORY.market, value: trade => marketLabel(trade.market, trade.symbol) },
+  { label: HISTORY.side, value: trade => trade.side === "Bid" ? HISTORY.buy : HISTORY.sell },
+  { label: HISTORY.tradePrice, value: trade => displayHistoryDecimal(historyPrice(trade), trade.market?.quotePrecision) },
+  { label: HISTORY.recordedFill, value: trade => displayHistoryDecimal(executedAmount(trade), trade.market?.basePrecision) },
+  { label: HISTORY.snapshotEvidence, value: () => HISTORY.snapshotUnchecked },
+];
+
+function TradeHistoryRows({ indexed = null }: { indexed?: WalletTradeLeg[] | null }) {
   const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
   const { trades, checkedAt, hasUndated, observedDates, isLoading, isError } = useTradeHistory(DEFAULT_BATCH_LIMIT);
@@ -412,7 +436,10 @@ function TradeHistoryRows() {
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} observedDates={observedDates} /> : null;
-  if (notReady(state)) return <>{lastRead}{state}</>;
+  if (notReady(state)) return <>{lastRead}{state}{indexed && <IndexedTradeList rows={indexed} />}</>;
+  // The recent export retains the entire exchange response. Rows with an unreadable ID or
+  // time stay in the original table because they cannot safely be matched to an indexed fill.
+  const separate = indexed ? trades.filter(trade => !fromAppTrade(trade)) : trades;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr]";
   return (
     <Table cols="4">
@@ -445,11 +472,14 @@ function TradeHistoryRows() {
           ]}
         />
       </div>
-      <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount"]} />
-      {trades.map((t: any, i: number) => (
+      {indexed && <IndexedTradeList rows={indexed} recent={{ trades,
+        render: trade => <IndexedHistoryFields fields={recentTradeFields} row={trade} /> }} />}
+      {separate.length > 0 && <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount"]} />}
+      {separate.map((t: RecentTrade, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span className="min-w-0">
             <span>{marketLabel(t.market, t.symbol)}</span>
+            {t.tradeId && <small className="block text-muted [overflow-wrap:anywhere]">{t.tradeId}</small>}
             <RowDate timestamp={t.timestamp} />
             <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
           </span>

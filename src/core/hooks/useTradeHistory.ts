@@ -35,13 +35,14 @@ export function useTradeHistory(
     error,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: QUERY_KEYS.tradeHistory(
+    // A device key can be selected for different funding wallets. The service reads the wallet's fills.
+    queryKey: [...QUERY_KEYS.tradeHistory(
       dateFrom,
       dateTo,
       address,
       rowsPerPage,
       basedOnFundingAccount
-    ),
+    ), mainAddress],
     enabled: shouldFetchTradeHistory,
     // venue api.md §9: the account's recent fills arrive whole, so there is one page and no token.
     queryFn: async () => historyRangePage(await venueService().account(trader).trades(), dateFrom, dateTo),
