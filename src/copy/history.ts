@@ -192,6 +192,7 @@ export const HISTORY = {
   throughDate: "Through (local date)",
   showAllDates: "Show all dates",
   saveRangeDetails: "Save details for these dates",
+  missingRangeTime: "A read time is missing for this range.",
   matchingTransfers: "Matching transfers",
   transferList: "Transfer list",
   noMatchingTransfers: "No records in this read match these dates.",

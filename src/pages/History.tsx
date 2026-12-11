@@ -603,6 +603,7 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
   const { rows, checks, unresolved } = useIndexedDeposits(items, events, assets, url, config, account);
   const hasMore = !sourceChanged && list.hasNextPage;
   const allRead = range && data && !hasMore && !list.isFetching && !list.isError && !unresolved;
+  const reportFor = allRead && recentAvailable ? { account, genesis: config.genesisHash } : undefined;
   const messages = [allRead && HISTORY.allDepositPages, paused && HISTORY.depositRangePaused, data && HISTORY.depositPagesRead, recentFailed && HISTORY.depositLogFailed, hasMore && HISTORY.depositsRemain,
     list.isError && (sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.depositPagesFailed),
     data && !events.length && !list.isError && HISTORY.depositsEmpty, unresolved && HISTORY.depositMatches].filter(Boolean);
@@ -617,8 +618,8 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
         {proof.isError && <span role="status">{HISTORY.collectionFailed}</span>}
       </div>)}
     </div>
-    {rows.length || (allRead && recentAvailable) ? <TransferRows items={rows} pageRead={pageRead} tab="deposits" range={range} checkedAt={checkedAt}
-      reportFor={allRead && recentAvailable ? { account, genesis: config.genesisHash } : undefined}
+    {rows.length || reportFor ? <TransferRows items={rows} pageRead={pageRead} tab="deposits" range={range} checkedAt={checkedAt}
+      reportFor={reportFor}
       coverage={[HISTORY.coverage.deposits, ...messages].join(" ")} /> : emptyState}
   </>;
 }
@@ -639,6 +640,7 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   const { rows, confirmed, conflict } = mergeCollectedSends(recent, events, [...assets, ...items.map(row => row.asset)]);
   const source = recentAvailable ? HISTORY.collectionsCoverage : HISTORY.onlyCollections;
   const allRead = range && data && !hasMore && !list.isError && !list.isFetching && !conflict;
+  const reportFor = allRead && recentAvailable ? { account, genesis } : undefined;
   const coverage = data || list.isError ? [data ? source : HISTORY.coverage.withdrawals, hasMore && HISTORY.collectionsRemain,
     list.isError && issue, conflict && HISTORY.collectionsConflict, allRead && HISTORY.allCollectionPages].filter(Boolean).join(" ") : undefined;
   return <>
@@ -656,8 +658,8 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
         {conflict && <p>{HISTORY.collectionsConflict}</p>}
       </div>
     </div>
-    {rows.length || (allRead && recentAvailable) ? <TransferRows items={rows} pageRead={pageRead} tab="withdrawals" range={range} checkedAt={checkedAt}
-      reportFor={allRead && recentAvailable ? { account, genesis } : undefined} coverage={coverage} /> : emptyState}
+    {rows.length || reportFor ? <TransferRows items={rows} pageRead={pageRead} tab="withdrawals" range={range} checkedAt={checkedAt}
+      reportFor={reportFor} coverage={coverage} /> : emptyState}
   </>;
 }
 
@@ -673,19 +675,22 @@ function TransferRows({ items, tab, range, checkedAt, coverage, pageRead, report
     return date && date >= range.dateFrom && date <= range.dateTo;
   }) : items;
   const hasUndated = range !== null && items.some(row => !transferDate(row));
+  const missingTime = checkedAt === undefined || pageRead?.readAt === undefined;
   return <>
     {hasUndated && <p className="px-4 py-2 text-sm text-muted">{HISTORY.undatedOmitted}</p>}
     {rows.length > 0
       ? <TxList items={rows} pageRead={pageRead} tab={tab} range={range} coverage={coverage} hasUndated={hasUndated} checkedAt={checkedAt} />
       : <div className="space-y-2 px-4 py-6">
           <p className="text-sm text-muted">{HISTORY.noMatchingTransfers}</p>
-          {range && reportFor && pageRead?.readAt !== undefined && <ExportCsvButton
+          {range && reportFor && (missingTime ? <p className="text-sm text-muted">{HISTORY.missingRangeTime}</p> : <ExportCsvButton
             rows={[reportFor]} label={HISTORY.saveRangeDetails} filenameLabel={HISTORY[tab]}
-            headers={[HISTORY.transferList, HISTORY.archiveWallet, HISTORY.networkGenesis, HISTORY.rangeStart, HISTORY.rangeEnd,
-              HISTORY.matchingTransfers, HISTORY.coverageColumn, HISTORY.lastReadColumn, ...transferPageHeaders]}
+            headers={[HISTORY.transferList, HISTORY.archiveWallet, HISTORY.networkGenesis,
+              HISTORY.rangeStart, HISTORY.rangeEnd,
+              HISTORY.matchingTransfers, HISTORY.coverageColumn,
+              HISTORY.lastReadColumn, ...transferPageHeaders]}
             toRow={scope => [HISTORY[tab], scope.account, scope.genesis, historyDate(range.dateFrom), historyDate(range.dateTo),
               rows.length, [coverage, hasUndated && HISTORY.undatedOmitted].filter(Boolean).join(" "),
-              checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(), ...transferPageCells(pageRead)]} />}
+              new Date(checkedAt).toISOString(), ...transferPageCells(pageRead)]} />)}
         </div>}
   </>;
 }

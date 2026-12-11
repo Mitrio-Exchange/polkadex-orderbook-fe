@@ -1599,8 +1599,8 @@ describe("collection evidence in Sends to wallet", () => {
     const key = ["account-collection-pages", "/history-index", healthFixture.data._metadata.genesisHash, source.account];
     type Cached = { pages: { readAt?: number }[] };
     act(() => { history.setQueryData<Cached>(key, old => old && { ...old, pages: old.pages.map(page => ({ ...page, readAt: undefined })) }); });
+    expect(await screen.findByText(missing)).toBeVisible();
     expect(screen.queryByRole("button", { name })).toBeNull();
-    expect(screen.getByText(missing)).toBeVisible();
     await userEvent.click(loadCollections());
     expect(await screen.findByRole("button", { name })).toBeVisible();
     wallet.main = "0x" + "22".repeat(32);
