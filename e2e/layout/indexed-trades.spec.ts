@@ -86,12 +86,12 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     await receipt.getByRole("button", { name: "Check network record" }).click();
     const checkFile = receipt.getByRole("button", { name: "Check trade file" });
     await checkFile.click();
-    await expect(receipt.getByText("Trade matches the signed file")).toBeVisible();
+    await expect(receipt.getByText("Trade matches the network file")).toBeVisible();
     await expect(receipt.getByText("501")).toBeVisible();
     expect(fileReads).toBe(1);
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export trades for these dates" }).click()]);
     const csv = await readFile((await download.path())!, "utf8");
-    expect(csv).toContain("Trade matches the signed file");
+    expect(csv).toContain("Trade matches the network file");
     expect(csv).toContain(`501,${finalizedHash}`);
     expect(await receipt.evaluate(el => [el, ...el.querySelectorAll("dd,button")].every(node =>
       node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);

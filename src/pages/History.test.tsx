@@ -2034,10 +2034,10 @@ describe("indexed trade range export", () => {
     await within(item).findByText(finalRecord.outcomesRoot);
     expect(archive).not.toHaveBeenCalled();
     await userEvent.click(within(item).getByRole("button", { name: "Check trade file" }));
-    expect(await within(item).findByText("Trade matches the signed file")).toBeVisible();
+    expect(await within(item).findByText("Trade matches the network file")).toBeVisible();
     expect(archive).toHaveBeenCalledTimes(1);
     expect(readTradeAnchor.mock.calls.length).toBeGreaterThanOrEqual(2);
-    expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe("Trade matches the signed file");
+    expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe("Trade matches the network file");
   });
 
   it("drops a checked trade file when the wallet reads its range again", async () => {
@@ -2047,7 +2047,7 @@ describe("indexed trade range export", () => {
     const item = (await screen.findByText(signedFill.id)).closest("li")!;
     await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
     await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
-    await within(item).findByText("Trade matches the signed file");
+    await within(item).findByText("Trade matches the network file");
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("Network record not checked")).toBeVisible();
     expect(csvRecords(await downloadHistoryCsv(download))[0]["Final network height"]).toBe("");
@@ -2077,7 +2077,7 @@ describe("indexed trade range export", () => {
     await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
     await within(item).findByText(finalRecord.outcomesRoot);
     await userEvent.click(within(item).getByRole("button", { name: "Check trade file" }));
-    expect(await within(item).findByText("This trade does not match the signed file.")).toBeVisible();
+    expect(await within(item).findByText("This trade does not match the network file.")).toBeVisible();
     expect(within(item).getByText(signedFill.id)).toBeVisible();
     expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe("Network record not checked");
   });
@@ -2119,15 +2119,15 @@ describe("indexed trade range export", () => {
     await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
     await within(item).findByText(finalRecord.outcomesRoot);
     await userEvent.click(within(item).getByRole("button", { name: "Check trade file" }));
-    expect(await within(item).findByText("Trade matches the signed file")).toBeVisible();
+    expect(await within(item).findByText("Trade matches the network file")).toBeVisible();
     expect(within(item).getByText(newHead.finalizedHeight)).toBeVisible();
     const [combined] = csvRecords(await downloadHistoryCsv("Export trades for these dates"));
-    expect(combined).toMatchObject({ "Network record": "Trade matches the signed file", "Final network height": "4851",
+    expect(combined).toMatchObject({ "Network record": "Trade matches the network file", "Final network height": "4851",
       "Final network record ID": newHead.finalizedHash });
     readTradeAnchor.mockRejectedValue(new Error("offline"));
     await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
     expect(await within(item).findByText("Could not check this network record.")).toBeVisible();
-    expect(within(item).queryByText("Trade matches the signed file")).toBeNull();
+    expect(within(item).queryByText("Trade matches the network file")).toBeNull();
     const [again] = csvRecords(await downloadHistoryCsv(download));
     expect(again).toMatchObject({ "Network record": "Network record not checked", "Final network height": "", "Final network record ID": "" });
   });
