@@ -196,7 +196,7 @@ export const HISTORY = {
   missingRangeTime: "A read time is missing for this range.",
   historyList: "History list",
   matchingRecords: "Matching records",
-  indexOnly: "This file covers the index only.",
+  indexOnly: "The count in this file comes from the index only.",
   exchangeReadFailed: "Could not read the exchange.",
   matchingTransfers: "Matching transfers",
   transferList: "Transfer list",
