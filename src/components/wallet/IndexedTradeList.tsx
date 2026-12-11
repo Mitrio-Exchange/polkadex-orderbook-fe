@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/ui";
 import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
@@ -58,10 +58,10 @@ function TradeSnapshotCheck({ fill, scope }: { fill: IndexedTrade; scope: TradeS
     </Button>
     <div role="status" className="text-sm">
       {check.isError && H.snapshotReadFailed}
-      {check.data?.status === "disputed" && H.snapshotDisputed}
-      {check.data?.status === "accepted" && <>
+      {check.data && check.data.status !== "revoked" && <>
         <IndexedHistoryFields fields={anchorFields} row={check.data} />
-        <p>{H.tradeFilePending}</p>
+        <p>{check.data.status === "disputed" ? H.snapshotDisputed :
+          /^0x0{64}$/i.test(check.data.outcomesRoot) ? H.emptySnapshot : H.tradeFilePending}</p>
       </>}
     </div>
   </div>;
