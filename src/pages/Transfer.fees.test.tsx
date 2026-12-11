@@ -12,7 +12,7 @@ import { textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
 
 const mock = vi.hoisted(() => ({ deposit: vi.fn(), price: vi.fn(), connected: true,
   read: vi.fn(), minimum: 1n, assetStatus: "Live", accountStatus: "Liquid", runtime: "1",
-  walletState: "ready", native: "10.000001", local: "10.000001", main: "wallet-a", sender: "wallet-a" }));
+  walletState: "ready", tradingState: "ready", native: "10.000001", local: "10.000001", main: "wallet-a", sender: "wallet-a" }));
 const assets = [{ id: "native", ticker: "Unit", decimal: 12 }, { id: "local:7", ticker: "VQ", decimal: 6 }];
 const api = {
   genesisHash: { toHex: () => "0xchain" },
@@ -35,7 +35,7 @@ vi.mock("@orderbook/core/hooks", async () => ({
   useTransactionFee: (await import("../core/hooks/useTransactionFee")).useTransactionFee,
   useDeposit: () => ({ mutateAsync: mock.deposit, loading: false }),
   useWithdraw: () => ({ mutateAsync: vi.fn(), loading: false }),
-  useFunds: () => ({ walletBalanceState: mock.walletState,
+  useFunds: () => ({ walletBalanceState: mock.walletState, tradingBalanceState: mock.tradingState,
     balances: assets.map(asset => ({ asset, free: 5, freeText: "5", onChainBalance: asset.id === "native" ? mock.native : mock.local })) }),
 }));
 vi.mock("@orderbook/core/providers/public/nativeApi", () => ({ useNativeApi: () => ({ api, connected: mock.connected }) }));
@@ -51,7 +51,7 @@ const open = (direction = "to-trading", asset = "local:7") => {
   const view = render(tree()); return { ...view, client, refresh: () => view.rerender(tree()) };
 };
 beforeEach(() => {
-  Object.assign(mock, { connected: true, walletState: "ready", native: "10.000001", local: "10.000001", main: "wallet-a", sender: "wallet-a" });
+  Object.assign(mock, { connected: true, walletState: "ready", tradingState: "ready", native: "10.000001", local: "10.000001", main: "wallet-a", sender: "wallet-a" });
   Object.assign(mock, { minimum: 1n, assetStatus: "Live", accountStatus: "Liquid", runtime: "1" });
   mock.read.mockReset().mockResolvedValue("0xfinal");
   mock.deposit.mockReset().mockResolvedValue(undefined); mock.price.mockReset().mockResolvedValue(response());
@@ -229,4 +229,21 @@ it("distinguishes zero coins and the coin minimum, and leaves withdrawals availa
   fireEvent.click(screen.getByRole("button", { name: M.toWallet })); type("1");
   expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled();
   expect(screen.queryByText(L.keep("0.000001", "VQ"))).not.toBeInTheDocument();
+});
+
+it.each(["loading", "failed"])("disables Send Max while the cached exchange balance is %s", async state => {
+  const view = open("to-funding", "local:7");
+  const max = screen.getByRole("button", { name: "Max" });
+  expect(max).toBeEnabled();
+  mock.tradingState = state; view.refresh();
+  expect(max).toBeDisabled();
+  expect(mock.price).not.toHaveBeenCalled();
+});
+
+it.each(["native", "local:7"])("disables Add Max when the wallet fee balance is stale for %s", async asset => {
+  const view = open("to-trading", asset);
+  const max = screen.getByRole("button", { name: "Max" });
+  await waitFor(() => expect(max).toBeEnabled());
+  mock.walletState = "failed"; view.refresh();
+  expect(max).toBeDisabled();
 });

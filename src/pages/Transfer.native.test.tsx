@@ -26,7 +26,7 @@ vi.mock("@/config/venue", () => ({
 vi.mock("@orderbook/core/hooks", () => ({
   useDeposit: () => ({ mutateAsync: vi.fn(), loading: false }),
   useWithdraw: () => ({ mutateAsync: vi.fn(), loading: false }),
-  useFunds: () => ({
+  useFunds: () => ({ walletBalanceState: "ready", tradingBalanceState: "ready",
     balances: [
       { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "5", freeText: "5", onChainBalance: funding.native },
       { asset: { id: "local:7", ticker: "VQ", decimal: 6 }, free: "3", freeText: "3", onChainBalance: funding.vq },

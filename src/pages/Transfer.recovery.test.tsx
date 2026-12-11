@@ -18,7 +18,7 @@ vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHas
   venueNative: { id: "native", symbol: "UNIT", decimals: 12 } }));
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ depositRecovery: () => mock, depositProgress: mock.progress, depositNode: mock.node }) }));
 vi.mock("@orderbook/core/hooks", () => ({
-  useFunds: () => ({ balances: [{ asset: { id: "local:7", ticker: "VQ", decimal: 6 }, freeText: "10", onChainBalance: "20" }] }),
+  useFunds: () => ({ walletBalanceState: "ready", tradingBalanceState: "ready", balances: [{ asset: { id: "local:7", ticker: "VQ", decimal: 6 }, freeText: "10", onChainBalance: "20" }] }),
   useDeposit: () => ({ mutateAsync: mock.deposit, loading: false }), useWithdraw: () => ({ mutateAsync: mock.withdraw, loading: false }),
   useTransactionFee: () => ({ feeText: "0.01", success: true, loading: false }),
 }));
