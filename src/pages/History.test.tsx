@@ -2247,6 +2247,50 @@ describe("indexed trade range export", () => {
     expect(file).toHaveBeenCalledTimes(1);
   });
 
+  it("compares a conflicting index row with the original file and removes the rebuilt download on withdrawal", async () => {
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile({ ...signedFill, price: "251" });
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    const list = await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    expect(within(list).getByText("Differs from the index")).toBeVisible();
+    expect(within(list).getByText("250", { exact: true })).toBeVisible();
+    const [row] = csvRecords(await downloadHistoryCsv("Export wallet trades from the checked file"));
+    expect(row).toMatchObject({ "Index comparison": "Differs from the index", "Price (quote units per lot)": "250",
+      "Base amount (smallest units)": "400", "Trade file root": finalRecord.outcomesRoot });
+    const source = readHealth(healthFixture.data._metadata, "index");
+    act(() => { db.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["47"])); });
+    await within(item).findByText("Network record withdrawn");
+    expect(screen.queryByRole("list", { name: "Wallet trades in the checked file" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
+  });
+
+  it.each(["revoked", "disputed", "empty", "failed", "no wallet fills"])("reports a standalone snapshot with %s without exporting its records", async status => {
+    historySource = { state: "none" };
+    const final = { ...finalRecord, status: status === "revoked" || status === "disputed" ? status : "accepted",
+      outcomesRoot: status === "empty" ? "0x" + "00".repeat(32) : finalRecord.outcomesRoot };
+    readTradeAnchor.mockReset();
+    if (status === "failed") readTradeAnchor.mockRejectedValue(new Error("offline"));
+    else readTradeAnchor.mockResolvedValue(final);
+    const file = serveTradeFile(signedFill, undefined, [], "0x" + "11".repeat(32));
+    const input = await screen.findByLabelText("Snapshot number");
+    const go = screen.getByRole("button", { name: "Read wallet trades from snapshot" });
+    await userEvent.type(input, "18446744073709551616");
+    expect(go).toBeDisabled();
+    expect(readTradeAnchor).not.toHaveBeenCalled();
+    await userEvent.clear(input);
+    await userEvent.type(input, "47");
+    await userEvent.click(go);
+    const expected = { revoked: "Network record withdrawn", disputed: "This network record is in dispute.",
+      empty: "This network record has no trades.", failed: "Could not check the trade file.",
+      "no wallet fills": "No trades for this wallet and date range in the checked file." }[status]!;
+    expect(await screen.findByText(expected)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
+    expect(file).toHaveBeenCalledTimes(status === "no wallet fills" ? 1 : 0);
+  });
+
   it("drops a checked trade file when the wallet reads its range again", async () => {
     readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
     serveTradeFile(signedFill);

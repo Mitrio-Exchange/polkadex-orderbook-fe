@@ -500,6 +500,12 @@ describe("finalized trade snapshot", () => {
     expect(finalised.query.venueSettlement.snapshots).toHaveBeenCalledWith(target.snapshotId);
   });
 
+  it.each([null, "broken", 9007199254740992, 59])("rejects an invalid discovered acceptance block (%s)", async acceptedAt => {
+    exit.base = { ...record, acceptedAt } as typeof exit.base;
+    await expect(reader().reader.tradeSnapshotAnchor({ genesis: target.genesis, snapshotId: target.snapshotId })).rejects.toThrow();
+    expect(finalised.query.venueSettlement.snapshots).toHaveBeenCalledWith(target.snapshotId);
+  });
+
   it.each(["Accepted", "Revoked", "Disputed"])("pins a %s operator record and height to the same finalized hash", async status => {
     exit.base = { ...record, status };
     const result = await reader().reader.tradeSnapshotAnchor(target);
