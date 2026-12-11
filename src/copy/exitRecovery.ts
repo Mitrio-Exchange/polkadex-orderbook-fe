@@ -1,13 +1,16 @@
+const again = "Check again";
+const find = "Find my coins";
+
 export const EXIT_RECOVERY = {
   title: "Take coins out directly",
   intro: "Check what the network can pay when the exchange has stopped.",
   checking: "Checking the network.",
-  again: "Check again",
+  again,
   wait: (height: string) => `Check again when the network reaches ${height}.`,
   address: "Wallet address",
   ledger: "Balance file (optional)",
   fileHint: "If the online copy is out of reach, choose a saved copy of this file.",
-  find: "Find my coins",
+  find,
   checked: "Coins due",
   empty: "No coins are due for this wallet.",
   invalid: "We could not check your coins. Check the address and the balance file.",
@@ -28,7 +31,7 @@ export const EXIT_RECOVERY = {
   noQuote: "We could not check the fee or the amount. Check your coins again.",
   paid: (units: string) => `Coins paid ${units} in the coin's smallest units.`,
   unknown: "We could not confirm payment. Check this request before you try again.",
-  failed: "The network turned down this request.",
+  failed: `The network turned down this request. ${again}, then choose ${find} if available.`,
   request: "Request ID",
   block: "Network record ID",
   home: "Back to Home",
