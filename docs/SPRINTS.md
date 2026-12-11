@@ -7,6 +7,62 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 92, finalized trade snapshots in wallet History (#65)
+
+In Wallet > History > Trades, a user can select an indexed fill and check its operator snapshot against the configured venue's finalized chain state. The receipt shows the trade file root, the ID and height of the finalized record, and whether the record is disputed or its window is empty. A finalized withdrawal marks the affected receipt and date-range downloads. A failed read leaves the original receipt available for retry.
+
+**Red run.**
+
+At 101a325 the two wallet History tests failed to find the Check network record button. At 42f5f4b, the focused Vitest run failed 18 tests. The chain reader and service lacked tradeSnapshotAnchor, and both wallet routes lacked the action or its result. At 61af542 the receipt omitted the finalized height of a disputed record and treated an empty window as a pending file check. The copy suite flagged the word block in two labels. At 5b0615b the route test could not find Final network record ID. The browser fixture initially returned a nonempty index page without a cursor. After supplying a valid cursor, both layout tests reached the receipt and failed on the absent action before the corrected fixture passed through its snapshot scope.
+
+**Green run.**
+
+With Node 22 and the example settings, 5,971 tests passed in 280 files. TypeScript, repository guards and the production build passed. Six local Chrome checks passed across order and trade history at 320 px with 200% text and 1280 px with default text. They cover the lookup action, withdrawn receipts and the existing trade download. The build retains its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| read snapshot storage at the best block | pins a Accepted operator record |
+| read the height at the best block | pins a Accepted operator record |
+| accept an unsafe JSON integer | rejects a rounded codec number |
+| round a large hexadecimal snapshot ID | pins a Accepted operator record |
+| accept a different indexed genesis | refuses an incompatible indexed reference |
+| skip the finalized venue identity | rejects a finalized runtime |
+| trust the storage key without checking the summary ID | rejects another snapshot |
+| ignore the indexed acceptance block | rejects wrong acceptance height |
+| accept a height beyond finality | rejects an acceptance after |
+| accept a short finalized hash | rejects an acceptance after |
+| accept an incomplete file root | rejects short root |
+| treat governance as an operator record | rejects governance |
+| accept an unknown status | rejects unknown status |
+| disconnect the service from its configured reader | uses the configured reader for a selected trade |
+| lose the finalized block hash | reads the selected indexed trade |
+| hide a failed on-demand read | keeps an indexed receipt readable |
+| discard the finalized withdrawal | carries a finalized withdrawal |
+| drop the terminal status from downloads | carries a finalized withdrawal |
+| omit the lookup on the trading-key route | distinguishes a disputed snapshot |
+| present an active dispute as an accepted window | keeps finalized provenance |
+| treat an empty window as a pending file check | reports an empty operator window |
+| omit the lookup on the funding-wallet route | reads the selected indexed trade |
+
+**Pre-submission review.**
+
+Reviewed the complete branch against main at aef23d8, B4 acceptance, the pinned venue record layout, the outcomes file verifier, and the trade reconciliation, withdrawal and export behavior in PRs #194 through #197. Checked both wallet routes, read failure and retry, identity checks at the finalized block, exact large integers and the status of exported evidence. Review found an ambiguous empty operator window and missing provenance for a disputed observation. Both now have explicit route coverage. A failed recheck clears the earlier observation. The tracked UX learnings guided the copy review because the external maintained copy was unavailable.
+
+**Not done.**
+
+B4 and FC-09 remain partial. The configured RPC supplies this observation. Showing an operator's root does not establish that the individual fill is in the signed file. The wallet still needs the full outcomes.scale comparison and a fresh withdrawal check before reporting inclusion. Deployment of the venue indexer, release-testnet evidence, independent rebuilding and independent review remain open.
+
+- TDD-red: 101a325 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 101a325 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 101a325 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 42f5f4b | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 61af542 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 5b0615b | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 42f5f4b | src/core/utils/orderbookService/venue/chain.test.ts | src/core/utils/orderbookService/venue/chain.ts
+- TDD-red: 42f5f4b | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+
 ## 2026-12-11 - Iteration 91, one trade download for the selected dates (#64)
 
 Wallet Trade History offers a date-range CSV after reading the recent exchange window and the selected index range. It uses the full list in displayed order, including records beyond the first screen. An overlapping trade uses its indexed wallet receipts. Self-trades retain both receipts and count the fill size and quote amount once. Each row carries its source, UTC bounds, both available read times, index lag and withdrawal-check coverage. The separate source downloads remain available.

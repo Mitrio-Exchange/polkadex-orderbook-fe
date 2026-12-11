@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 92. PR #197 merged at aef23d8. Wallet Trade History can read an indexed fill's operator snapshot at a finalized block (#65). File inclusion and live qualification remain open. The next frontend slice is the reconciled order-range download (#64).
+
 2026-12-11, Iteration 91. PR #196 merged at 4f14b4a. Wallet History exports the reconciled trade range with both source read times, exact receipts and omission notices (#64). The finalized snapshot commitment for a selected trade (#65) is next. Live qualification and independent review remain open.
 
 2026-12-11, Iteration 90. PR #195 merged at 4d3eaa2. Wallet order and trade History check for withdrawn snapshots and record any coverage gap in both dated CSVs (#65). The signed-file check, live handler evidence and independent rebuild remain open. The reconciled trade CSV for the selected dates (#64) is next.
