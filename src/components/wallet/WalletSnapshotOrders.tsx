@@ -26,6 +26,7 @@ const fields: HistoryField<ComparedOrder>[] = [
   { label: ORDER_OPTIONS.type, value: row => row.type && ORDER_OPTIONS[row.type] },
   { label: H.unitPrice, value: row => row.price }, { label: H.lots, value: row => row.lots },
   { label: H.filledLots, value: row => row.filledLots },
+  { label: H.fileTradedLots, value: row => row.knownFilledLots },
   { label: H.recordedOutcome, value: row => row.outcome && H.outcomes[row.outcome] },
   { label: H.orderReason, value: row => row.reason },
   { label: H.termsRecord, value: row => row.termsSnapshotId },
@@ -38,6 +39,9 @@ const sourceFields: HistoryField<TradeSnapshotAnchor>[] = [
   { label: H.finalizedHeight, value: a => a.finalizedHeight }, { label: H.finalizedHash, value: a => a.finalizedHash },
   { label: H.orderFileRoot, value: a => a.outcomesRoot },
 ];
+const exportHeaders = [...fields.map(field => field.label), ...sourceFields.map(field => field.label),
+  H.archiveWallet, H.networkGenesis, H.rangeStart, H.rangeEnd, H.indexReadColumn, H.lastPageHeight, H.coverageColumn];
+
 type CheckedFile = Required<Pick<SnapshotRead, "anchor" | "file">>;
 function checkedFile(id: string, read?: SnapshotRead): CheckedFile | undefined {
   if (read?.anchor?.snapshotId === id && read.file && hasTradeFile(read.anchor)) return { anchor: read.anchor, file: read.file };
@@ -60,6 +64,7 @@ function OrderResults({ current, prior, account, from, through, indexed, indexRe
       if (checked === "matched") return H.fileMatchesIndex;
       if (checked === "mismatch" || checked === "missing") return H.fileDiffersIndex;
       if (checked === "refused") return H.orderFileRefused;
+      if (BigInt(item.filledLots) < BigInt(row.knownFilledLots)) return H.fileDiffersIndex;
       if (row.termsSnapshotId && (row.market !== item.market || row.side !== item.side || row.type !== item.type ||
           row.price !== item.price || row.lots !== item.lots || (row.filledLots !== null && row.filledLots !== item.filledLots))) return H.fileDiffersIndex;
       return row.termsSnapshotId && row.outcome && row.filledLots !== null ? H.fileMatchesIndex : H.partialOrderCheck;
@@ -76,8 +81,7 @@ function OrderResults({ current, prior, account, from, through, indexed, indexRe
     <IndexedHistoryList rows={rows} title={H.walletFileOrders} newer={H.newerOrders} older={H.olderOrders}
       pageLabel={H.orderPage} renderRow={row => <IndexedHistoryFields fields={fields} row={row} />} />
     <ExportCsvButton rows={rows} label={H.exportFileOrders} filenameLabel={H.walletFileOrders}
-      headers={[...fields.map(f => f.label), ...sourceFields.map(f => f.label), H.archiveWallet, H.networkGenesis,
-        H.rangeStart, H.rangeEnd, H.indexReadColumn, H.lastPageHeight, H.coverageColumn]}
+      headers={exportHeaders}
       toRow={row => [...fields.map(f => f.value(row)), ...sourceFields.map(f => f.value(anchor)), account, genesis,
         from.toISOString(), through.toISOString(), indexRead?.checkedAt, indexRead?.height, H.fileOrderGaps]} />
   </>;
@@ -110,7 +114,11 @@ export function WalletSnapshotOrders({ scope, withdrawn, ...range }: WalletRange
   const revoked = withdrawn.has(currentId) || read?.anchor?.status === "revoked";
   const priorRevoked = withdrawn.has(priorId) || priorRead?.anchor?.status === "revoked";
   const current = !revoked && checkedFile(currentId, read);
-  const prior = priorRevoked ? undefined : checkedFile(priorId, priorRead);
+  const candidate = priorRevoked ? undefined : checkedFile(priorId, priorRead);
+  // Each file was checked at a finalized head. Equal heights must identify the same head and vice versa.
+  const prior = current && candidate && BigInt(candidate.anchor.blockNumber) <= BigInt(current.anchor.blockNumber) &&
+    (candidate.anchor.finalizedHeight === current.anchor.finalizedHeight) ===
+    (candidate.anchor.finalizedHash.toLowerCase() === current.anchor.finalizedHash.toLowerCase()) ? candidate : undefined;
   const status = revoked ? H.revoked : read?.pending ? H.checkingOrderFile : read?.failed ? H.orderFileFailed :
     read?.anchor?.status === "disputed" ? H.snapshotDisputed : read?.anchor && !current ? H.emptyOrderFile : null;
   const priorStatus = priorRevoked ? H.earlierWithdrawn : priorRead?.pending ? H.checkingOrderFile :

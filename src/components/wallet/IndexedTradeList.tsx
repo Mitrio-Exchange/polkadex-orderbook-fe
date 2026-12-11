@@ -97,7 +97,9 @@ export function TradeSnapshotReads({ network, children }: {
       const fresh = await venue.tradeSnapshotAnchor({ ...target, blockNumber: anchor.blockNumber });
       observe(fresh);
       if (fresh.status !== "accepted") return show({ anchor: fresh });
-      show({ anchor: fresh, file: verified });
+      // Retain the projections across reads, without keeping every decoded record in the UI cache.
+      const { records: _records, matchesTrade: _matchesTrade, ...file } = verified;
+      show({ anchor: fresh, file });
     } catch {
       show({ failed: mode });
     } finally {
