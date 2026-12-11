@@ -7,6 +7,65 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 90, withdrawn snapshots in wallet History (#65)
+
+Wallet History checks the index for withdrawn snapshots after reading a nonempty order or trade date range. The dated lists and their CSVs mark affected records and report whether the complete withdrawal list could be checked. The final range page, source identity and pagination bounds keep the check scoped to the selected index. A failed check preserves the account records and any withdrawal marks already known for that source.
+
+**Red run.**
+
+The initial History tests (fb45d08) failed on a missing withdrawal mark and three missing coverage warnings. The expanded route, cache and client run at d2ecd5e had 17 failures, including a missing order mark, no cancellable list request, no exported row marker helper, and acceptance of mismatched metadata and duplicate cursors. The corrected query assertion at 6b2dfb7 failed on the missing metadata selection with the original query. Review tests at 86222a6 failed on a second fill missing its withdrawal mark, a reopened range showing old evidence and a valid text-sorted page being refused.
+
+**Green run.**
+
+With Node 22 and the tracked example settings, 5,924 tests passed in 280 files. TypeScript, repository guards and the production build passed. Four Chrome layout tests passed for dated orders and trades at 320 px with 200% text and 1280 px with default text. The browser self-trade case checked the withdrawal mark and coverage notice. The build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Deliberate change, restored | Test that failed |
+| --- | --- |
+| omit the list source selection | asks for the withdrawn list identity |
+| accept a different genesis | refuses the whole withdrawn list for an index on a different network |
+| accept a different deployment | refuses the whole withdrawn list for an index with a new deployment |
+| accept an index older than the range | refuses the whole withdrawn list for an older index height |
+| accept pages from different heights | refuses the whole withdrawn list for a moving index height |
+| accept an earlier cursor on the last page | refuses the whole withdrawn list for a reused cursor |
+| accept a repeated snapshot ID | refuses the whole withdrawn list for a duplicate snapshot ID across pages |
+| round large snapshot IDs | asks for the withdrawn list identity |
+| stop after the first withdrawn page | checks all withdrawn snapshot pages |
+| publish a prefix after a later failure | keeps row evidence and discloses a withdrawn-list gap on error |
+| require numeric ID order from a text index | follows opaque cursors |
+| ignore cancellation of the withdrawn list | stops a pending withdrawn-list |
+| omit the range source when reading withdrawals | keeps row evidence and discloses a withdrawn-list gap on deployment |
+| read the withdrawn list before the final page | checks withdrawals once |
+| skip a range ending on an empty page | checks withdrawals once |
+| read withdrawals for an entirely empty range | checks withdrawals once |
+| reuse evidence after a deployment changes | retains a known withdrawal |
+| discard row-level evidence on other pages | keeps a withdrawal reported by an earlier |
+| ignore evidence learned after an earlier read | applies later withdrawal evidence |
+| omit withdrawal marks on trades | checks all withdrawn snapshot pages |
+| omit withdrawal marks on orders | marks only orders with withdrawn |
+| hide a failed check on screen | keeps row evidence and discloses a withdrawn-list gap on error |
+| omit withdrawal coverage from the CSV | marks only orders with withdrawn |
+| mutate the original account records | marks withdrawn snapshot rows |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main at 4d3eaa2, #65 and the earlier proof verifier, indexed order history, trade reconciliation and matched receipts (#122, #191, #194 and #195). Tested both dated History tabs, exports, stop and reread, terminal empty pages and source changes. The first version lost evidence from another range and from earlier rows for the same snapshot. The final version shares affirmative marks by URL, genesis and deployment while the query cache is retained. A numeric ordering assumption also rejected IDs ordered as text. The reader now follows opaque cursors and rejects duplicates. An existing mixed-status fixture now uses separate snapshot IDs. Order conflicts are checked before applying shared marks. Reviewed the final data path for wallet and date changes, stale evidence, unchanged recent-only downloads and transfer reads. The review used the tracked UX learnings copy because the external maintained copy was unavailable.
+
+**Not done.**
+
+Issue #65 and FC-09 remain partial. These are fixture-backed index checks. Public handler responses, signed-file inclusion against a finalized venue anchor, an independent rebuild and independent review remain open. A completed lookup can mark a withdrawal. Every other indexed row keeps its existing unchecked proof status.
+
+- TDD-red: fb45d08 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: fb45d08 | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: fb45d08 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: d2ecd5e | src/lib/indexer/cache.test.ts | src/lib/indexer/cache.ts
+- TDD-red: d2ecd5e | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+- TDD-red: 6b2dfb7 | src/lib/indexer/client.test.ts | src/lib/indexer/queries.ts
+- TDD-red: 86222a6 | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: 86222a6 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 86222a6 | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+
 ## 2026-12-11 - Iteration 89, matched buy receipts in wallet History (#64)
 
 Wallet Trade History shows exact gross and net buy proceeds when a recent exchange receipt matches the indexed fill for that wallet. The date-range CSV carries the same smallest-unit amounts and identifies the exchange receipt in its amount note. The index supplies the fee and snapshot status. The receipt can establish an amount even when the snapshot is marked withdrawn. A failed or loading exchange read removes the extra amounts from both outputs.

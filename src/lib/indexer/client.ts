@@ -390,17 +390,37 @@ export const createIndexerClient = (options: ClientOptions) => {
     if (typeof id !== "string" || !SNAPSHOT_ID.test(id)) throw new RowProblem(where, "is not a snapshot id");
     return id;
   };
-  const revokedSnapshots = async (signal?: AbortSignal): Promise<Result<Set<string>>> => {
+  const revokedSnapshots = async (signal?: AbortSignal, expected?: IndexerHealth): Promise<Result<Set<string>>> => {
     const ids = new Set<string>();
+    const cursors = new Set<string>();
+    let height: string | undefined;
     let after: string | null = null;
     for (let count = 0; count < MAX_PAGES_LIMIT; count++) {
-      const result: Result<Page<string>> = await request(REVOKED_SNAPSHOTS, { after, first: pageSize }, (data) =>
-        readConnection(data, "venueSnapshots", readSnapshotId, pageSize), signal);
+      const result: Result<Page<string>> = await request(REVOKED_SNAPSHOTS, { after, first: pageSize }, data => {
+        if (expected) {
+          const source = readHealth(data._metadata, "_metadata");
+          if (!source.genesisHash || source.genesisHash !== expected.genesisHash ||
+              !source.deployment || source.deployment === "[]" || source.deployment !== expected.deployment) {
+            throw new CollectionSourceChanged("the withdrawn records came from an unidentified or different source");
+          }
+          if (BigInt(source.lastProcessedHeight) < BigInt(expected.lastProcessedHeight) ||
+              (height !== undefined && height !== source.lastProcessedHeight)) {
+            throw new RowProblem("_metadata.lastProcessedHeight", "does not cover a stable withdrawn list");
+          }
+          height = source.lastProcessedHeight;
+        }
+        return readConnection(data, "venueSnapshots", readSnapshotId, pageSize);
+      }, signal);
       if (!result.ok) return result;
-      result.value.rows.forEach((id) => ids.add(id));
-      if (!result.value.hasNextPage) return { ok: true, value: ids };
-      if (result.value.endCursor === after) return fail("malformed", "venueSnapshots.pageInfo.endCursor did not move");
-      after = result.value.endCursor;
+      const { rows, endCursor, hasNextPage }: Page<string> = result.value;
+      if (rows.length && endCursor && cursors.has(endCursor)) return fail("malformed", "repeated withdrawn snapshot cursor");
+      for (const id of rows) {
+        if (ids.has(id)) return fail("malformed", "repeated withdrawn snapshot id");
+        ids.add(id);
+      }
+      if (!hasNextPage) return { ok: true, value: ids };
+      after = endCursor;
+      if (after) cursors.add(after);
     }
     return fail("malformed", "more revoked snapshots than the page budget");
   };

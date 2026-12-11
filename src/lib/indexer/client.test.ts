@@ -6,6 +6,7 @@ import tradesPage2 from "./fixtures/myTrades.page2.json";
 import myDeposits from "./fixtures/myDeposits.json";
 import myWithdrawals from "./fixtures/myWithdrawals.json";
 import myOrders from "./fixtures/myOrders.json";
+import { readHealth } from "./rows";
 import healthFixture from "./fixtures/health.json";
 
 const URL = "https://indexer.example/graphql";
@@ -299,6 +300,45 @@ describe("revoked snapshots", () => {
     const got = await client.revokedSnapshots();
     expect(got).toEqual({ ok: true, value: new Set(["7", "9", "12"]) });
     expect(asked).toEqual([{ after: null, first: PAGE_SIZE_DEFAULT }, { after: "s1", first: PAGE_SIZE_DEFAULT }]);
+  });
+
+  const metadata = healthFixture.data._metadata;
+  const source = readHealth(metadata, "_metadata");
+  const snap = (ids: string[], cursor: string | null, more: boolean, meta: unknown = metadata) => ({
+    data: { _metadata: meta, venueSnapshots: { nodes: ids.map(id => ({ id })), pageInfo: { endCursor: cursor, hasNextPage: more } } },
+  });
+  it.each([
+    ["an unidentified source", [snap(["7"], "s1", false, null)]],
+    ["an older index height", [snap(["7"], "s1", false, { ...metadata, lastProcessedHeight: 4839 })]],
+    ["a moving index height during pagination", [snap(["7"], "s1", true), snap(["8"], "s2", false, { ...metadata, lastProcessedHeight: 4841 })]],
+    ["an index with a new deployment", [snap(["7"], "s1", true), snap(["8"], "s2", false, { ...metadata, deployments: { "1": "new" } })]],
+    ["an index on a different network", [snap(["7"], "s1", false, { ...metadata, genesisHash: "0x" + "ab".repeat(32) })]],
+    ["a reused cursor on the last page", [snap(["7"], "s1", true), snap(["8"], "s2", true), snap(["9"], "s1", false)]],
+    ["a duplicate snapshot ID across pages", [snap(["3", "7"], "s1", true), snap(["3"], "s2", false)]],
+    ["a duplicate snapshot ID", [snap(["7", "7"], "s1", false)]],
+  ] as const)("refuses the whole withdrawn list for %s", async (_why, responses) => {
+    const queue = [...responses];
+    const client = createIndexerClient({ url: URL, fetch: () => reply(queue.shift()) });
+    expect((await client.revokedSnapshots(undefined, source)).ok).toBe(false);
+  });
+
+  it("follows opaque cursors when the index sorts snapshot identifiers as text", async () => {
+    const queue = [snap(["1", "12"], "s1", true), snap(["2", "9"], "s2", false)];
+    const result = await createIndexerClient({ url: URL, fetch: () => reply(queue.shift()) }).revokedSnapshots(undefined, source);
+    expect(result).toEqual({ ok: true, value: new Set(["1", "12", "2", "9"]) });
+  });
+
+  it("asks for the withdrawn list identity and accepts a stable index newer than the range", async () => {
+    const newer = { ...metadata, lastProcessedHeight: 4841 };
+    const queue = [snap(["9007199254740992"], "s1", true, newer), snap(["9007199254740993"], "s2", false, newer)];
+    const fetch = vi.fn<FetchLike>(() => reply(queue.shift()));
+    const result = await createIndexerClient({ url: URL, fetch }).revokedSnapshots(undefined, source);
+    expect(result).toEqual({ ok: true, value: new Set(["9007199254740992", "9007199254740993"]) });
+    for (const [, init] of fetch.mock.calls) {
+      const { query } = JSON.parse(init.body);
+      expect(query.match(/_metadata\s*\{([^}]+)/)?.[1]?.trim().split(/\s+/).sort())
+        .toEqual(["deployments", "genesisHash", "lastProcessedHeight", "targetHeight"]);
+    }
   });
 
   it("refuses an id that is not a snapshot number, and says why a read failed", async () => {

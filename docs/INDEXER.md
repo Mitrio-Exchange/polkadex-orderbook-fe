@@ -276,11 +276,20 @@ Both range exports include the final data page's processed height, target and
 reported gap. These readings describe that page. The index can advance between
 pages, and the selected dates need not cover the order's entire lifetime.
 
-**Revoked snapshots:** every `venueSnapshots` row with `revoked: { equalTo: true }`,
-ordered by `[ID_ASC]`, read in full on each refresh. The handler marks a revoked
-snapshot's trades and orders in place, but the app's cursor has usually passed
-them, so the app applies these ids to the rows it already cached. A mark is
-never taken back. When this read fails, the app shows nothing as proven.
+For each completed, nonempty order or trade date range, History reads
+`venueSnapshots` with the `revoked: { equalTo: true }` filter and
+`[ID_ASC]` order. Each page includes `_metadata`. The genesis and deployment
+must match the final account page. The processed height must cover that page
+and remain constant across the withdrawal lookup so pagination cannot skip
+a newly withdrawn record behind its cursor. Duplicate IDs, repeated cursors,
+a failed page or exhausting the page budget leave the check incomplete.
+
+A withdrawal reported by an account row or by a complete lookup applies to
+other rows from the same snapshot. While cached, these marks are shared across
+date ranges for the same index URL, genesis and deployment. A failed lookup
+discards its partial list. History and its dated CSV retain the account records,
+keep known marks and disclose the gap. This lookup does not establish inclusion
+in the signed outcomes file.
 
 **My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
 ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.

@@ -227,7 +227,7 @@ const stateOf = <K extends HistoryKind>(
 // The indexer marks a revoked snapshot's rows in place, but a list's cursor has usually passed them
 // by then, so every refresh applies the revoked snapshot ids to the rows already cached. A mark is
 // never taken back: a revoke is permanent, and a failed read is not evidence of anything.
-const withRevocations = <K extends HistoryKind>(kind: K, rows: RowOf[K][], revoked: ReadonlySet<string>): RowOf[K][] =>
+export const withRevocations = <K extends HistoryKind>(kind: K, rows: RowOf[K][], revoked: ReadonlySet<string>): RowOf[K][] =>
   kind !== "trades" && kind !== "orders"
     ? rows
     : rows.map((row) => {

@@ -1825,6 +1825,7 @@ describe("indexed trade range export", () => {
   function serve(responses: unknown[], health: unknown = healthFixture) {
     vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
       const { query, variables } = JSON.parse(init.body);
+      if (query.includes("venueSnapshots")) return new Response(JSON.stringify(snapshotPage([], null, false)));
       if (!query.includes("venueTrades")) return new Response(JSON.stringify(health));
       accountCalls(variables);
       return new Response(JSON.stringify(responses.shift()));
@@ -1847,6 +1848,151 @@ describe("indexed trade range export", () => {
     wallet.trade = "5Trade";
     historySource = { state: "none" };
     vi.unstubAllGlobals();
+  });
+
+  const revocationGap = "Could not check the latest withdrawn records.";
+  function serveSnapshotReads(records: unknown[], snapshots: unknown[]) {
+    const requests = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (query.includes("venueSnapshots")) {
+        requests(variables);
+        return new Response(JSON.stringify(snapshots.shift()));
+      }
+      if (query.includes("venueTrades")) return new Response(JSON.stringify(records.shift()));
+      return new Response(JSON.stringify(healthFixture));
+    }));
+    return requests;
+  }
+  function snapshotPage(ids: string[], cursor: string | null, more: boolean, metadata = healthFixture.data._metadata) {
+    return { data: { _metadata: metadata, venueSnapshots: {
+      nodes: ids.map(id => ({ id })), pageInfo: { endCursor: cursor, hasNextPage: more },
+    } } };
+  }
+
+  it("checks all withdrawn snapshot pages for the completed trade range before marking its receipt and CSV", async () => {
+    const calls = serveSnapshotReads([page([buy], "trades")], [
+      snapshotPage(["3"], "first", true), snapshotPage([buy.snapshotId], "last", false),
+    ]);
+    render(tree());
+    expect(calls).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    expect(await within(list).findByText("Network record withdrawn")).toBeVisible();
+    expect(calls.mock.calls.map(([v]) => v.after)).toEqual([null, "first"]);
+    expect(screen.queryByText(revocationGap)).toBeNull();
+    const [head, row] = await downloadHistoryCsv(download);
+    expect(row.split(",")[head.split(",").indexOf("Network record")]).toBe("Network record withdrawn");
+  });
+
+  it.each(["deployment", "genesis", "error"] as const)("keeps row evidence and discloses a withdrawn-list gap on %s failure", async problem => {
+    const metadata = { ...healthFixture.data._metadata };
+    if (problem === "deployment") metadata.deployments = { "1": "another-index" };
+    if (problem === "genesis") metadata.genesisHash = "0x" + "ab".repeat(32);
+    const failure = problem === "error" ? { errors: [{ message: "offline" }] }
+      : snapshotPage(["99"], "wrong", false, metadata);
+    const alreadyWithdrawn = { ...sell, snapshotId: "13", revoked: true };
+    serveSnapshotReads([page([buy, alreadyWithdrawn], "both")], [
+      snapshotPage([buy.snapshotId], "first", true), failure,
+    ]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText(revocationGap)).toBeVisible();
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    const [sold, bought] = within(list).getAllByRole("listitem");
+    expect(within(sold).getByText("Network record withdrawn")).toBeVisible();
+    expect(within(bought).getByText("Network record not checked")).toBeVisible();
+    expect(within(bought).queryByText("Network record withdrawn")).toBeNull();
+    const [head, ...rows] = await downloadHistoryCsv(download);
+    const column = head.split(",").indexOf("Network record");
+    expect(rows.map(row => row.split(",")[column])).toEqual(["Network record not checked", "Network record withdrawn"]);
+    expect(rows.every(row => row.includes(revocationGap))).toBe(true);
+  });
+
+  it("retains a known withdrawal on a failed reread only for the same index deployment", async () => {
+    const changed = { ...healthFixture.data._metadata, deployments: { "1": "different" } };
+    let meta = healthFixture.data._metadata;
+    const listReplies = [snapshotPage([buy.snapshotId], "known", false), { errors: [{ message: "offline" }] }, { errors: [{ message: "offline" }] }];
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query } = JSON.parse(init.body);
+      if (query.includes("venueSnapshots")) return new Response(JSON.stringify(listReplies.shift()));
+      const data = query.includes("venueTrades") ? page([buy], "end").data : {};
+      return new Response(JSON.stringify({ data: { ...data, _metadata: meta } }));
+    }));
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Network record withdrawn")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText(revocationGap)).toBeVisible();
+    expect(screen.getByText("Network record withdrawn")).toBeVisible();
+    meta = changed;
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Network record not checked")).toBeVisible();
+    expect(screen.getByText(revocationGap)).toBeVisible();
+    expect(screen.queryByText("Network record withdrawn")).toBeNull();
+  });
+
+  it("keeps a withdrawal reported by an earlier account page when the list and later reread fail", async () => {
+    const failure = { errors: [{ message: "offline" }] };
+    serveSnapshotReads([page([{ ...buy, revoked: true }], "first", true), page([sell], "second"), page([buy], "again")],
+      [failure, failure]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    expect(within(list).getAllByText("Network record withdrawn")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText(revocationGap)).toBeVisible();
+    expect(screen.getByText("Network record withdrawn")).toBeVisible();
+  });
+
+  it("applies later withdrawal evidence when reopening a previously checked date range", async () => {
+    const calls = serveSnapshotReads([page([buy], "first"), page([sell], "second")], [
+      snapshotPage([], null, false), snapshotPage([sell.snapshotId], "withdrawn", false),
+    ]);
+    const view = render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Network record not checked")).toBeVisible();
+    view.rerender(tree(through, through));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Network record withdrawn")).toBeVisible();
+    view.rerender(tree());
+    const item = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    expect(item).toHaveTextContent(buy.id);
+    expect(item).toHaveTextContent("Network record withdrawn");
+    expect(calls).toHaveBeenCalledTimes(2);
+  });
+
+  it("checks withdrawals once after an empty final page and skips an entirely empty range", async () => {
+    const calls = serveSnapshotReads([page([buy], "more", true), page([], null), page([], null)], [
+      snapshotPage([buy.snapshotId], "end", false),
+    ]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Network record withdrawn")).toBeVisible();
+    expect(calls).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The index returned no trades for these dates.")).toBeVisible();
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops a pending withdrawn-list read without making an export available", async () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query } = JSON.parse(init.body);
+      if (query.includes("venueSnapshots")) {
+        signal = init.signal;
+        return new Promise<Response>(() => {});
+      }
+      return new Response(JSON.stringify(query.includes("venueTrades") ? page([buy], "end") : healthFixture));
+    }));
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await waitFor(() => expect(signal).toBeDefined());
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Stop reading" }));
+    expect(signal?.aborted).toBe(true);
+    expect(await screen.findByRole("button", { name: read })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
   });
 
   it("shows dated indexed wallet trades newest first with sell fees and exact proceeds", async () => {
@@ -2251,7 +2397,7 @@ describe("indexed trade range export", () => {
 
   it("reads both inclusive boundaries on demand without a trading key and exports the exact legs and coverage", async () => {
     const gross = "90071992547409930123";
-    serve([page([buy], "one", true), page([{ ...sell, taker: sell.maker, quoteAmount: gross, revoked: true }], "two")]);
+    serve([page([buy], "one", true), page([{ ...sell, snapshotId: "13", taker: sell.maker, quoteAmount: gross, revoked: true }], "two")]);
     const view = render(tree());
     expect(accountCalls).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: read }));
@@ -2500,9 +2646,12 @@ describe("indexed order history for the selected dates", () => {
     </MemoryRouter>
   </QueryClientProvider>;
 
-  function open(pages: unknown[]) {
+  function open(pages: unknown[], withdrawn: string[] = []) {
     vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
       const { query, variables } = JSON.parse(init.body);
+      if (query.includes("venueSnapshots")) return new Response(JSON.stringify({ data: { ...healthFixture.data,
+        venueSnapshots: { nodes: withdrawn.map(id => ({ id })), pageInfo: { endCursor: withdrawn.length ? "last" : null, hasNextPage: false } },
+      } }));
       if (!query.includes("venueOrders")) return new Response(JSON.stringify(healthFixture));
       calls(variables);
       return new Response(JSON.stringify(pages.shift()));
@@ -2518,6 +2667,21 @@ describe("indexed order history for the selected dates", () => {
   afterEach(() => {
     client.clear(); wallet.main = "5Main"; wallet.trade = "5Trade";
     historySource = { state: "none" }; vi.unstubAllGlobals();
+  });
+  it("marks only orders with withdrawn snapshots across account pages and exports the list check", async () => {
+    open([page([first], "next", true), page([second], "last")], [first.snapshotId]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const shown = await screen.findByRole("list", { name: "Indexed orders" });
+    const [latest, older] = within(shown).getAllByRole("listitem");
+    expect(older).toHaveTextContent("Network record withdrawn");
+    expect(latest).toHaveTextContent("Network record not checked");
+    const checked = "Checked the index for withdrawn records.";
+    expect(screen.getByText(checked)).toBeVisible();
+    const [head, ...rows] = await downloadHistoryCsv(save);
+    const records = rows.map(row => Object.fromEntries(head.split(",").map((name, i) => [name, row.split(",")[i]])));
+    expect(records.map(row => [row["Order ID"], row["Network record"], row["Withdrawn records"]])).toEqual([
+      [second.id, "Network record not checked", checked], [first.id, "Network record withdrawn", checked],
+    ]);
   });
   it("shows the indexed orders in the selected dates with exact terms and visible UTC times", async () => {
     const size = "90071992547409930001";
