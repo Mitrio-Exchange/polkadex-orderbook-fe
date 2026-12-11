@@ -13,6 +13,7 @@ import { historyHeight } from "@/lib/account/removalHistory";
 import { createIndexerClient } from "@/lib/indexer/client";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
 import { snapshotKey } from "@/lib/indexer/tradeFile";
+import type { ArchivedOrder } from "@/lib/indexer/orderEvidence";
 import type { IndexedOrder, IndexerHealth } from "@/lib/indexer/types";
 import { Button } from "@/ui";
 
@@ -28,28 +29,44 @@ function IndexCoverage({ source }: { source: IndexerHealth }) {
   </>;
 }
 
+function lotsStillWaiting(row: Pick<ArchivedOrder, "outcome" | "lots" | "filledLots">) {
+  if (!row.outcome) return null;
+  if (row.outcome !== "resting") return "0";
+  if (row.lots === null || row.filledLots === null) return null;
+  return (BigInt(row.lots) - BigInt(row.filledLots)).toString();
+}
+
 function EarlierTerms({ order, current, scope, withdrawn }: {
-  order: IndexedOrder; current: CheckedFile; scope: TradeSnapshotScope; withdrawn: ReadonlySet<string>;
+  order: IndexedOrder; current?: CheckedFile; scope: TradeSnapshotScope; withdrawn: ReadonlySet<string>;
 }) {
   const [id, setId] = useState("");
   const read = scope.reads.get(snapshotKey({ snapshotId: id }));
   const { prior, status } = earlierOrderFile(current, id, read, withdrawn);
-  const row = prior && current.file.walletOrders(order.account, order.tsMs, order.tsMs, prior.file)
-    .find(item => item.id === order.id && item.termsSnapshotId === prior.anchor.snapshotId);
+  const refresh = Boolean(prior && current && BigInt(prior.anchor.finalizedHeight) > BigInt(current.anchor.finalizedHeight));
+  const attempted = useRef<typeof read>();
+  useLayoutEffect(() => {
+    if (refresh && attempted.current !== read) {
+      // The earlier terms were observed later. Check that the closing file still stands at that head.
+      attempted.current = read;
+      void scope.check({ snapshotId: order.snapshotId }, "file");
+    }
+  }, [refresh, read, order.snapshotId, scope]);
+  if (!current) return null;
+  const row = !refresh && prior ? current.file.walletOrders(order.account, order.tsMs, order.tsMs, prior.file)
+    .find(item => item.id === order.id && item.termsSnapshotId === prior.anchor.snapshotId) : undefined;
   const comparison = row && compareEarlierOrder(row, order);
   const mismatch = comparison === H.fileDiffersIndex;
   return <>
-    <OrderRecordPicker label={H.earlierRecord} action={H.readEarlierTerms} before={order.snapshotId}
+    {!id && <p role="status">{H.orderFileEarlier}</p>}
+    <OrderRecordPicker initialNumber={id} onEdit={() => setId("")} label={H.earlierRecord} action={H.readEarlierTerms} before={order.snapshotId}
       pending={read?.pending ? id : undefined} onRead={number => { setId(number); void scope.check({ snapshotId: number }, "file"); }} />
     {status && <p role="status">{status}</p>}
     {prior && (!row || !row.outcome || mismatch) && <p role="status">{mismatch ? H.orderFileMismatch : H.earlierUnavailable}</p>}
     {row?.outcome && prior && comparison && !mismatch && <>
-      <p>{H.fileOrderGaps}</p>
+      <p>{row.filledLots === null ? W.tradedUnknown : H.fileOrderGaps}</p>
       <p>{W.pastHold}</p>
       <IndexedHistoryFields row={{ ...row, comparison, termsAnchor: prior.anchor }} fields={[...archivedOrderFields, {
-        label: W.lotsWaiting, value: value => value.outcome === "resting"
-          ? value.lots !== null && value.filledLots !== null ? String(BigInt(value.lots) - BigInt(value.filledLots)) : null
-          : "0",
+        label: W.lotsWaiting, value: lotsStillWaiting,
       }]} />
       <IndexedHistoryFields row={current.anchor} fields={orderFileSourceFields} />
     </>}
@@ -76,11 +93,10 @@ function OrderResult({ order, source, scope, withdrawn }: {
       <p>{W.pastScope}</p>
       <p>{W.pastHold}</p>
       <IndexedHistoryFields row={row} fields={[...orderFields, {
-        label: W.lotsWaiting, value: value => value.outcome === "resting"
-          ? (BigInt(value.lots) - BigInt(value.filledLots)).toString() : "0",
+        label: W.lotsWaiting, value: lotsStillWaiting,
       }]} />
-    </> : <p role="status">{status}</p>}
-    {scope && current && <EarlierTerms key={order.snapshotId + "/" + order.id}
+    </> : !current && <p role="status">{status}</p>}
+    {scope && <EarlierTerms key={order.snapshotId + "/" + order.id}
       order={order} current={current} scope={scope} withdrawn={withdrawn} />}
     <IndexCoverage source={source} />
   </section>;

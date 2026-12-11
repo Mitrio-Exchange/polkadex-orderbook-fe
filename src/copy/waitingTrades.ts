@@ -34,6 +34,7 @@ export const WAITING_TRADES = {
   pastChanged: "The index changed. Check this order again.",
   pastNoIndex: "No order index is set up. You can check a file in Order History.",
   pastHold: "Check waiting trades for funds held now.",
+  tradedUnknown: "The total number of lots traded is unknown.",
   pastScope: "This file shows the order at that record.",
   pastReading: "Looking up this order...",
   pastGroup: (id: string) => "Past order " + id,
