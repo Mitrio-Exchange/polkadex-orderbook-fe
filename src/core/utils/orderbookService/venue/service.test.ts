@@ -1677,6 +1677,7 @@ it.each([[503, "bad_nonce"], [409, "unrecognized_retry_reason"], [500, "bad_with
       const sign = vi.spyOn(key, "sign");
       await expect(account.withdraw({ asset: "local:7", amount: "2" }, key)).rejects.toThrow();
       expect(sign).toHaveBeenCalledOnce();
+      expect(called("GET", "/orders")).toHaveLength(1);
       expect(called("POST", "/withdrawals")).toHaveLength(1);
       expect(account.withdrawalAttempts()[0]).toMatchObject({ state: "pending", seq: null });
     } finally { routes["POST /withdrawals"] = original; }
