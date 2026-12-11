@@ -372,7 +372,7 @@ describe("the Simple view's 24-hour change (issue #52)", () => {
 it.each(["stale", "loading", "failed"])("does not size Simple orders from a %s cached balance", async status => {
   state.balanceState = status;
   open();
-  expect(screen.getByText(T.balanceUnknown)).toBeVisible();
+  expect(screen.getByText(status === "stale" ? "Your exchange balance is out of date." : T.balanceUnknown)).toBeVisible();
   for (const label of ["25%", "50%", "75%", "Max"]) expect(screen.getByRole("button", { name: label })).toBeDisabled();
   expect(screen.getByRole("textbox")).toHaveValue("");
   expect(state.mutateAsync).not.toHaveBeenCalled();
