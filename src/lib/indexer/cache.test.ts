@@ -11,6 +11,7 @@ import {
   refreshList,
   resilientStorage,
   type HistoryStorage,
+  type StoredList,
 } from "./cache";
 import type { Collected } from "./client";
 import myOrders from "./fixtures/myOrders.json";
@@ -474,4 +475,70 @@ describe.each(["orders", "trades"] as const)("saved %s evidence", kind => {
       await refreshList({ ...d, pages: s.pages }, args);
       expect(s.asked[2].after).toBe("new");
     });
+});
+
+describe.each(["deposits", "withdrawals"] as const)("saved %s traversal", kind => {
+  const args = { kind, genesis: GENESIS, account: ALICE };
+  const key = listKey(GENESIS, ALICE, kind)!;
+  const previousBlock = "9007199254740992";
+  const lastBlock = "9007199254740993";
+  const send = readWithdrawal(myWithdrawals.data.venueWithdrawals.nodes[0], "send");
+  const row = (blockNumber: string, index: number) => kind === "deposits"
+    ? { ...DEPOSITS[0], blockNumber, id: `${blockNumber}-${index}` }
+    : { ...send, blockNumber, index, id: `${send.snapshotId}-${index}` };
+  const first = row(previousBlock, 1);
+  const nine = row(lastBlock, 9);
+  const ten = row(lastBlock, 10);
+  // The indexer can send "10" before "9". The stored display order compares their numeric values.
+  const fromIndexer = [first, ten, nine];
+  const canonical = [first, nine, ten];
+  const position = { kind, blockNumber: lastBlock, id: nine.id };
+  type Saved = StoredList<typeof kind>;
+  const faults: [string, Partial<Saved>][] = [
+    ["a missing resume row", { rows: [first, ten] }],
+    ["a resume point at an earlier block", { position: { kind, blockNumber: previousBlock, id: first.id } }],
+    ["a resume ID from another block", { position: { ...position, id: first.id } }],
+    ["a cursor left after all rows disappeared", { rows: [] }],
+    ["rows left without a cursor", { cursor: null, position: null }],
+    ["a repeated transfer", { rows: [first, nine, nine, ten] }],
+    ["reversed records within the final block", { rows: fromIndexer }],
+    ["a complete empty list with no successful read", { rows: [], position: null, cursor: null, refreshedAt: null }],
+  ];
+  if (kind === "withdrawals") faults.push(["a send ID repeated across blocks", {
+    rows: [first, { ...first, blockNumber: lastBlock }, nine, ten],
+  }]);
+
+  it.each(faults)("reconstructs from the first page after finding %s", async (_label, damage) => {
+    const d = deps();
+    const s = script<typeof kind>(done(fromIndexer, "stale"), done([ten], "rebuilt"), done([], null));
+    await refreshList({ ...d, pages: s.pages }, args);
+    const saved = await d.storage.get(key) as Saved;
+    await d.storage.put(key, { ...saved, ...damage });
+    expect(await readList(d, args)).toMatchObject({ rows: [], complete: false, refreshedAt: null });
+    const recovered = await refreshList({ ...d, pages: s.pages }, args);
+    expect(recovered).toMatchObject({ rows: [ten], complete: true, error: null });
+    expect(await readList(d, args)).toMatchObject({ rows: [ten], complete: true });
+    await refreshList({ ...d, pages: s.pages }, args);
+    expect(s.asked.map(({ after, since }) => [after, since])).toEqual([
+      [null, null], [null, null], ["rebuilt", { ...position, id: ten.id }],
+    ]);
+  });
+
+  it.each([true, false])("resumes at the last source row within a shared block (partial read %s)", async partial => {
+    const d = deps();
+    const error = partial ? { kind: "network" as const, detail: "offline" } : null;
+    const s = script<typeof kind>(done(fromIndexer, "cursor", { hasMore: partial, error }), done([], null));
+    await refreshList({ ...d, pages: s.pages }, args);
+    expect(await readList(d, args)).toMatchObject({ rows: canonical, complete: !partial, refreshedAt: partial ? null : clock });
+    const next = await refreshList({ ...d, pages: s.pages }, args);
+    expect(s.asked[1]).toMatchObject({ after: "cursor", since: position });
+    expect(next).toMatchObject({ rows: canonical, complete: true });
+  });
+
+  it("preserves a successful empty read without a cursor", async () => {
+    const d = deps();
+    const s = script<typeof kind>(done([], null));
+    await refreshList({ ...d, pages: s.pages }, args);
+    expect(await readList(d, args)).toMatchObject({ rows: [], complete: true, refreshedAt: clock });
+  });
 });
