@@ -2335,12 +2335,16 @@ describe("indexed trade range export", () => {
     serve([page([], null)]);
     render(tree());
     await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = within(await screen.findByRole("list", { name: "Trades for these dates" })).getByRole("listitem");
+    expect(within(item).queryByText("Sell")).toBeNull();
+    const [source] = csvRecords(await downloadHistoryCsv("Export recent trades"));
+    expect(source).toMatchObject({ Pair: "OLD/Q", Side: "" });
     const [record] = csvRecords(await downloadHistoryCsv(combinedDownload));
     expect(record).toMatchObject({ Market: "OLD/Q", Side: "", Price: "1.000000000000000001",
       "Before fee": "", "Trade fee": "", "After fee": "", "Size (lots)": "" });
   });
 
-  it("allows identical exchange repeats once but withholds a mixed export for conflicting recent-only receipts", async () => {
+  it.each(["receipt", "market ID"] as const)("allows identical exchange repeats once but withholds a mixed export for a conflicting %s", async field => {
     wallet.trade = "5Trade";
     const { trade } = matchedBuy();
     lists = { ...ROWS, trades: [trade, { ...trade }] };
@@ -2349,7 +2353,9 @@ describe("indexed trade range export", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     const rows = csvRecords(await downloadHistoryCsv(combinedDownload));
     expect(rows.map(row => row["Trade ID"])).toEqual([trade.tradeId]);
-    lists = { ...ROWS, trades: [trade, { ...trade, received: { ...trade.received, net: "0" } }] };
+    const different = field === "market ID" ? { ...trade, market: { ...trade.market, id: "another-market" } }
+      : { ...trade, received: { ...trade.received, net: "0" } };
+    lists = { ...ROWS, trades: [trade, different] };
     view.rerender(tree());
     expect(screen.queryByRole("button", { name: combinedDownload })).toBeNull();
     expect(screen.getByText("Two exchange records disagree on the same trade. Check the recent trades CSV.")).toBeVisible();
