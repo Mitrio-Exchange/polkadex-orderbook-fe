@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
+import { TRADE_VIEW_KEY } from "@/lib/trade/viewPreference";
 import { Trade } from "./Trade";
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
   state: "open", ready: true, checking: false, canSubmit: () => true, refresh: vi.fn(),
@@ -17,6 +18,7 @@ import { MARKET_SWITCH } from "@/copy/marketSwitch";
  * default) never had a "not found" state at all.
  */
 let marketsLoading = false;
+let cached = false;
 let marketsFailed = false;
 const PDEX = {
   id: "PDEX-1",
@@ -26,7 +28,7 @@ const PDEX = {
 };
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useMarkets: () => ({ list: marketsFailed ? [] : [PDEX], loading: marketsLoading, isError: marketsFailed }),
+  useMarkets: () => ({ list: marketsFailed && !cached ? [] : [PDEX], loading: marketsLoading, isError: marketsFailed }),
   useOrderbook: () => ({}),
   useRecentTrades: () => ({ list: [] }),
   useOpenOrders: () => ({ data: [] }),
@@ -81,11 +83,15 @@ describe("Trade on a market that does not exist", () => {
     expect(screen.queryByText("PDEX/USDT", { ignore: "script, style, option" })).toBeNull();
   });
 
-  it("distinguishes a failed market list from a missing market", () => {
+  it.each([["simple", false], ["simple", true], ["pro", false], ["pro", true]] as const)(
+    "distinguishes failed reads in %s with cached list %s", (view, hasCache) => {
+    cached = hasCache;
     marketsLoading = false;
     marketsFailed = true;
     try {
-      renderAt("/trading/ETHUSDT?view=simple");
+      localStorage.setItem(TRADE_VIEW_KEY, view);
+      renderAt("/trading/ETHUSDT");
+      expect(screen.queryByText(/you are still on this one/i)).toBeNull();
       const alert = screen.getByRole("alert");
       expect(alert).toHaveTextContent(/could not check this market/i);
       expect(alert).toHaveTextContent(/check your connection/i);
@@ -93,6 +99,8 @@ describe("Trade on a market that does not exist", () => {
       expect(screen.getByRole("link", { name: /browse markets/i })).toHaveAttribute("href", "/markets");
       expect(screen.queryByRole("button", { name: /^buy/i })).toBeNull();
     } finally {
+      localStorage.removeItem(TRADE_VIEW_KEY);
+      cached = false;
       marketsFailed = false;
     }
   });
