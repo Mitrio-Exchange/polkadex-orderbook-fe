@@ -1,3 +1,4 @@
+import { encodeAddress } from "@polkadot/util-crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readIndexedDepositNonce } from "./depositEvent";
 import { readDeposit } from "./rows";
@@ -61,4 +62,39 @@ describe("the finalized event for a possibly overlapping deposit", () => {
       if (damage === "transaction") block.extrinsics[0].hash = hex(head);
       await expect(readIndexedDepositNonce(config, target)).rejects.toThrow();
     });
+});
+
+it("withholds the overlap nonce if the finalized event points outside the block's transactions", async () => {
+  const { block } = provider();
+  block.extrinsics.length = 0;
+  await expect(readIndexedDepositNonce(config, { ...record, extrinsicHash: null })).rejects.toThrow();
+});
+describe("opening public transfer records", () => {
+  it.each(["time", "account", "asset", "units", "nonce", "missing transaction", "phase", "unknown phase", "height"])("withholds malformed %s evidence", async problem => {
+    const { readTransferRecord } = await import("./transferRecord");
+    const { at, block, event, chain } = provider();
+    if (problem === "time") at.query.timestamp.now = async () => NaN;
+    if (problem === "account") event.data[0] = "bad";
+    if (problem === "asset") event.data[1] = { type: "Foreign", value: "7" };
+    if (problem === "units") event.data[2] = (1n << 128n).toString();
+    if (problem === "nonce") event.data[3] = "0";
+    if (problem === "missing transaction") block.extrinsics.length = 0;
+    if (problem === "unknown phase") {
+      const events = await at.query.system.events();
+      events[3].phase!.isApplyExtrinsic = false;
+    }
+    if (problem === "phase") {
+      const events = await at.query.system.events();
+      events[3].phase!.asApplyExtrinsic = -1;
+    }
+    if (problem === "height") chain.getHeader = async () => ({ hash: hex(head), number: "-1" });
+    await expect(readTransferRecord(config, { kind: "deposit", height: "4790", id: "4790-3" })).rejects.toThrow();
+  });
+});
+
+
+it("compares the chain's decoded account bytes across address display prefixes", async () => {
+  const { event } = provider();
+  event.data[0] = encodeAddress(record.account, 2);
+  expect(await readIndexedDepositNonce(config, record)).toBe(nonce);
 });

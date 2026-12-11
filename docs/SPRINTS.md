@@ -31,7 +31,7 @@ The file includes UTC trade and read times, requested dates, market, role, side,
 
 **Pre-submission review.** Compared the full branch with main at a119433, the B3 acceptance criteria, the indexer contract, and the existing recent-trade and transfer flows. Review found that a completed conflicting range could not restart and that an initial self-trade export doubled trade volume. The regression tests above now cover recovery and distinct fees with a single fill total. The source and file say what the index returned. Downloading never signs a transaction. Reviewed the final code, tests and copy again after these corrections.
 
-**Still open.** This is fixture-based frontend evidence. Historical buy gross/net requires the actual base amount. Indexed orders, live venue-handler evidence and independent review remain open under #64 / FC-09. The maintained UX file was unavailable for a diff; the repository copy was used. PR #181 is independent of this branch. Its required hosted checks await organization billing recovery.
+**Still open.** This is fixture-based frontend evidence. Historical buy gross/net requires the actual base amount. Indexed orders, live venue-handler evidence and independent review remain open under #64 / FC-09. The maintained UX file was unavailable for a diff; the repository copy was used. PR #181 merged at c78f832 after its hosted checks passed. After integrating that commit, the combined change passed all 5,542 tests in 274 files, TypeScript, guards and the production build. Review confirmed the finalized transfer record links and trade export are both reachable.
 
 - TDD-red: 36c3399 | src/pages/History.test.tsx | src/pages/History.tsx
 - TDD-red: 36c3399 | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
@@ -43,6 +43,46 @@ The file includes UTC trade and read times, requested dates, market, role, side,
 - TDD-red: 8c01a55 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeExport.tsx
 - TDD-red: 17ad00b | src/pages/History.test.tsx | src/copy/history.ts
 - TDD-red: 4ad316c | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+
+## 2026-12-11 - Iteration 75, open finalized transfer records (#63)
+
+Funds added and Sends to wallet now link indexed transfers to a shareable page in the app. Opening it reads the event from the configured venue RPC without a wallet. Deposits resolve by block and event position. Collections resolve by block, snapshot and withdrawal index, including calls that collect multiple leaves. The link contains the network and venue identifiers and public record position.
+
+The page shows the UTC date, block and event IDs, wallet, coin ID, exact units and transfer reference. A transaction ID appears for a transfer made in a transaction. A mismatched link stops before any RPC call. A failed read offers a retry. Event fields follow the venue pallet at d36488f.
+
+**Red run.**
+
+At 75590a4 eighteen user-flow checks failed because History had no record links and direct URLs fell back to Markets. The record reader did not exist. The previous overlap reader returned a deposit nonce for an event that pointed outside the block's transactions. At db7bd73 four checks failed on a second main landmark, an offline read with no way to retry and an unknown event phase. At 2f089be an account with a different display prefix failed the overlap check. Seven copy checks rejected terms or reading difficulty, and the revised error-message assertions failed at 4c3ed0a.
+
+**Green run.**
+
+Node 22 with the tracked example settings: all 5,499 tests in 274 files passed, followed by TypeScript. The focused routes, History and reader suites passed 192 tests. Guards and the production build passed.
+
+**Mutation probes.**
+
+Eighteen deliberate changes failed and were restored. History tests caught removing either link. Direct-route tests caught removing the route, accepting another network, rounding the amount, dropping the venue, finality or event-kind checks, accepting another or a repeated withdrawal leaf, accepting a mismatched block or oversized event index, pausing an offline read indefinitely, and disabling retry. Reader tests caught accepting an unknown event phase, trusting a missing transaction, joining a mismatched amount, and comparing account display strings instead of bytes.
+
+**Pre-submission review.**
+
+Reviewed the links and deep links, account and venue boundaries, event positions, exact amounts, unavailable reads, and the older deposit-overlap caller against the pinned pallet's Deposited and WithdrawalClaimed events. Corrected the missing transaction check in the merged overlap reader, kept address comparison byte-exact, provided offline retry, removed the nested main landmark and simplified the copy. Checked the final diff against main at a119433 and the original #63 criteria. Running the full suite exposed two assertions that could run before a lazy panel loaded, including one in the merged funding tests. Both now wait for the import before checking the rendered result.
+
+All eight delivered behaviors have evidence: deposit links, collection links, network and venue scoping, finalized block selection, exact event lookup and values, transaction-phase handling, retry after unavailable reads, and matching a recent deposit by its checked event.
+
+The retrospective covered merged PRs #106 through #180. All 75 final commit IDs matched GitHub's successful check rollups and all 75 descriptions passed the evidence-section check. The repository's commit-graph evidence check passed for all 72 PRs with application or script implementation in its scope. The other three fell outside that source check. GitHub had zero recorded approvals on these PRs. The detailed code review focused on the recent funding and History flows. Historical red and mutation runs were checked against the records.
+
+**Not done.**
+
+The tests use simulated RPC and indexer responses. A usable release venue and indexer with live transfer records, independent rebuilding and review are still needed for #63. This iteration introduces no deployment or new explorer service. Review used the repository UX notes because the external copy was unavailable. The production build retains its large-chunk warning.
+
+- TDD-red: 75590a4 | src/App.home.test.tsx | src/App.tsx
+- TDD-red: 75590a4 | src/App.home.test.tsx | src/pages/NetworkRecord.tsx
+- TDD-red: 75590a4 | src/App.home.test.tsx | src/copy/history.ts
+- TDD-red: 75590a4 | src/App.home.test.tsx | src/lib/routes/transferRecord.ts
+- TDD-red: 75590a4 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 75590a4 | src/pages/History.test.tsx | src/components/wallet/TransferRecordLink.tsx
+- TDD-red: 75590a4 | src/pages/History.test.tsx | src/components/wallet/CollectionRecord.tsx
+- TDD-red: 75590a4 | src/lib/indexer/depositEvent.test.ts | src/lib/indexer/transferRecord.ts
+- TDD-red: 75590a4 | src/lib/indexer/depositEvent.test.ts | src/lib/indexer/depositEvent.ts
 
 ## 2026-12-11 - Iteration 74, restore the Simple funding tracker (#58)
 

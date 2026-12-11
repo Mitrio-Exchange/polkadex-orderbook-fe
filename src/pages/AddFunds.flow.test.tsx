@@ -80,7 +80,8 @@ it("opens funding over the original Simple trade with the exact shortfall and on
   await userEvent.click(screen.getByRole("button", { name: S.addFunds }));
   const sheet = await screen.findByRole("dialog", { name: S.addFunds });
   const form = within(sheet);
-  expect(form.getByDisplayValue("17.7")).toBeVisible();
+  await act(() => vi.dynamicImportSettled());
+  expect(await form.findByDisplayValue("17.7")).toBeVisible();
   expect(form.getByRole("combobox")).toHaveValue("local:7");
   expect(form.getByRole("combobox")).toBeDisabled();
   expect(form.queryByRole("button", { name: M.toWallet })).toBeNull();
