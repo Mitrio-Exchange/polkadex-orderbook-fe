@@ -24,6 +24,17 @@ export const MY_TRADES = `query MyTrades($account: String!, $after: Cursor, $fir
   }
 }`;
 
+// The filter applies the account and both date bounds before pagination.
+export const TRADE_RANGE = `query TradeRange($account: String!, $fromMs: BigFloat!, $throughMs: BigFloat!, $after: Cursor, $first: Int!) {
+  _metadata { genesisHash lastProcessedHeight targetHeight deployments }
+  venueTrades(first: $first, after: $after, orderBy: [SEQ_ASC, FILL_ASC],
+    filter: { or: [{ maker: { equalTo: $account } }, { taker: { equalTo: $account } }],
+      tsMs: { greaterThanOrEqualTo: $fromMs, lessThanOrEqualTo: $throughMs } }) {
+    nodes { ${TRADE_FIELDS} }
+    ${PAGE}
+  }
+}`;
+
 // An order appears again when a later snapshot reports a new outcome; the newest row wins. Paged by
 // snapshot, because a newly indexed row always belongs to a later snapshot than every row already
 // read; paging by time could skip a new row that shares the cursor's time and sorts before it.
