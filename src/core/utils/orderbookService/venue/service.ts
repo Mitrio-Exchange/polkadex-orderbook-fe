@@ -1,6 +1,7 @@
 import { readDepositProgress } from "./depositProgress";
 import { transferDeadline } from "./transferDeadline";
-import { createDepositRecovery } from "@/lib/wallet/depositRecovery";
+import { consistentWithdrawalReply, withdrawalRequests, withdrawalRefused } from "@/lib/wallet/withdrawalRequests";
+import { createDepositRecovery, withDepositLock } from "@/lib/wallet/depositRecovery";
 import { readDepositAnchor, readDepositReceipt } from "./depositRecovery";
 import { createDepositNodeReader } from "./depositNode";
 // The venue behind the trading screens (src/venue): its markets once, a session per trading key and a
@@ -31,6 +32,7 @@ import { makeCancelJournal, cancelObservation, withBrowserCancelLock, type Cance
 import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { HOME } from "@/copy/home";
+import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { STOP_TRADE } from "@/copy/stopTrade";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
@@ -663,23 +665,53 @@ export const createVenueService = (deps: {
       });
       return settled(reply, "DELETE /v1/orders");
     },
+    withdrawalAttempts: () => withdrawalRequests(config, t.mainAddress, deps.orderStorage).read(),
     withdrawals: () => withdrawalsOf(t),
     deposits: () => depositsOf(t.mainAddress),
     // api.md §5.3: signed by the main account, here its wallet, with the next nonce of its withdrawal counter.
     withdraw: async (w: { asset: string; amount: string }, main: VenueKey, control?: { beforeSign?: () => void; beforeSend?: () => void }): Promise<WriteReply> => {
       const c = await markets();
       const asset = c.assets.find((a) => a.id === w.asset) ?? refuse(`${w.asset} is not an asset of this venue`);
+      if (!asset.ticker.trim() || !Number.isInteger(asset.decimal) || asset.decimal < 0 || asset.decimal > 38)
+        refuse(SEND_TO_WALLET.coinDetails);
       // Cut to the asset's places, never rounded up past the balance it came from.
       const amount = floorUnits(w.amount, asset.decimal) ?? refuse(`${w.amount} is not an amount of ${asset.ticker}`);
       if (amount === 0n) refuse(rejectionText("ZeroAmount"));
-      const reply = await withNonce(noncesOf(t).withdrawal, async (nonce) => {
+      const journal = withdrawalRequests(config, t.mainAddress, deps.orderStorage);
+      const units = amount.toString();
+      const keeper = noncesOf(t).withdrawal;
+      const lock = deps.orderLock ?? withDepositLock;
+      return withNonce(keeper, async candidate => {
+        const past = journal.available(w.asset, units);
+        const nonce = Math.max(candidate, (past.at(-1)?.nonce ?? 0) + 1);
+        keeper.observe(nonce);
         await checkedChallenge(rest, binding, t.tradeAddress);
         control?.beforeSign?.();
         const body = await signWithdraw(binding, main, { main: t.mainAddress, asset: w.asset, amount, nonce });
-        control?.beforeSend?.();
-        return transferDeadline(signal => rest.requestWithdrawal(body, signal), 45_000);
+        // The wallet prompt can stay open. Recheck the journal under the tab lock after it returns.
+        return lock(journal.key, async () => {
+          journal.begin({ main: body.main, asset: body.asset, amount: body.amount, nonce,
+            ticker: asset.ticker, decimals: asset.decimal, state: "pending", seq: null });
+          try { control?.beforeSend?.(); }
+          catch (error) { journal.finish(nonce, "unsent"); throw error; }
+          let reply: WriteReply;
+          try {
+            reply = await transferDeadline(signal => rest.requestWithdrawal(body, signal), 45_000);
+            if (!consistentWithdrawalReply(reply, body.asset, units))
+              throw new VenueError({ kind: "malformed", endpoint: "POST /v1/withdrawals", message: SEND_TO_WALLET.pending });
+            settled(reply, "POST /v1/withdrawals");
+          } catch (error) {
+            if (withdrawalRefused(error)) journal.finish(nonce, "refused");
+            else if (error instanceof VenueError && error.kind === "bad_nonce") {
+              // withNonce retries a definite stale nonce. A contradictory status stays pending.
+              throw new VenueError({ kind: "malformed", endpoint: error.endpoint, message: SEND_TO_WALLET.pending });
+            }
+            throw error;
+          }
+          journal.finish(nonce, "requested", reply.seq);
+          return reply;
+        });
       });
-      return settled(reply, "POST /v1/withdrawals");
     },
     // api.md §7: a leaf's claim, with the proof the gateway serves this account; any wallet may submit it.
     claim: async (leaf: { snapshotId: number; index: number }): Promise<Extrinsic> => {

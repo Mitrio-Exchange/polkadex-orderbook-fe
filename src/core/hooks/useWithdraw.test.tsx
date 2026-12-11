@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ import { useWithdraw } from "./useWithdraw";
 
 const mock = vi.hoisted(() => ({
   withdraw: vi.fn(),
+  withdrawalAttempts: vi.fn(),
   walletKey: vi.fn(),
   getSigner: vi.fn(),
   trader: { main: "5Main", proxy: "5Device" },
@@ -24,7 +25,7 @@ vi.mock("@orderbook/core/providers/user/profile", () => ({
 vi.mock("./venueQueries", () => ({ useTrader: () => mock.trader, refreshFunds: () => Promise.resolve() }));
 vi.mock("../utils/orderbookService/venue/service", () => ({
   walletKey: mock.walletKey,
-  venueService: () => ({ account: () => ({ withdraw: mock.withdraw }) }),
+  venueService: () => ({ account: () => ({ withdraw: mock.withdraw, withdrawalAttempts: mock.withdrawalAttempts }) }),
 }));
 
 let client: QueryClient;
@@ -49,4 +50,27 @@ it("signs a send to the wallet with the wallet's key, not this device's", async 
   expect(mock.withdraw).toHaveBeenCalledWith({ asset: "1", amount: "2" }, mock.walletKey.mock.results[0].value, expect.any(Object));
   expect(mock.getSigner).not.toHaveBeenCalledWith("5Device");
   expect(outcome).toEqual({ state: "requested", seq: 7 });
+});
+
+it("rereads local requests on a storage event without a wallet prompt", async () => {
+  mock.withdrawalAttempts.mockReturnValueOnce([]).mockReturnValue([{ nonce: 19 }]);
+  const { result } = renderHook(() => useWithdraw(true), { wrapper });
+  await waitFor(() => expect(result.current.attempts).toEqual([]));
+  act(() => window.dispatchEvent(new Event("storage")));
+  await waitFor(() => expect(result.current.attempts).toEqual([{ nonce: 19 }]));
+  expect(mock.withdraw).not.toHaveBeenCalled();
+  expect(mock.getSigner).not.toHaveBeenCalled();
+});
+
+it("refreshes the tracker on a same-tab write and never waits for network access", async () => {
+  const { onlineManager } = await import("@tanstack/react-query");
+  onlineManager.setOnline(false);
+  try {
+    mock.withdrawalAttempts.mockReset().mockReturnValueOnce([]).mockReturnValue([{ nonce: 31 }]);
+    const { result } = renderHook(() => useWithdraw(true), { wrapper });
+    await waitFor(() => expect(result.current.attempts).toEqual([]));
+    act(() => window.dispatchEvent(new Event("venue-withdrawal-request")));
+    await waitFor(() => expect(result.current.attempts).toEqual([{ nonce: 31 }]));
+    expect(mock.getSigner).not.toHaveBeenCalled();
+  } finally { onlineManager.setOnline(true); }
 });

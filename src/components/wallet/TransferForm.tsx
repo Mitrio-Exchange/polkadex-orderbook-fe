@@ -62,7 +62,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     selectedWallet?: unknown;
   };
   const deposit = useDeposit();
-  const withdraw = useWithdraw();
+  const withdraw = useWithdraw(direction === "to-funding");
   const recovery = useDepositRecovery(mainAddress);
   const [fileReview, setFileReview] = useState(false);
 
@@ -184,7 +184,11 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       balance: walletBalanceState === "ready" ? available : null,
       nativeBalance: walletBalanceState === "ready" ? nativeRow?.funding : null,
       nativeDecimals: venueNative.decimals, fee: quotedFeeText(quote) }) : null;
-  const canSubmit = !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
+  const savedSends = withdrawal ? withdraw.attempts : undefined;
+  const samePending = !!row && hasDecimals && savedSends?.some(a => a.state === "pending" && a.asset === row.id &&
+    textUnits(amount, decimals)?.toString() === a.amount);
+  const sendHeld = withdrawal && (withdraw.readFailed || withdraw.reading || samePending);
+  const canSubmit = !sendHeld && !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
     !capacity?.blocked && !overCapacity && (!needsLocalLimit || !!localLimit) && !(direction === "to-trading" && quote.loading);
 
   const setDirection = (d: Direction) => {
@@ -251,13 +255,17 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     }
     return details;
   }
-  if (result) return <TransferResult scope={inTrade && "hash" in result.outcome && result.outcome.hash
+  if (result) return <TransferResult scope={withdrawal ? <p className="text-xs text-muted">{S.savedHere}</p> : inTrade && "hash" in result.outcome && result.outcome.hash
     ? <p className="text-xs text-muted">{P.afterReload}</p> : undefined} afterApplied={afterApplied} result={result} back={() => { setResult(null); setFailure(false); }}
     tab={direction === "to-funding" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits} />;
 
   return (
     <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
       {direction === "to-trading" && <DepositRecoveryFile recovery={recovery} disabled={busy} onReviewChange={setFileReview} />}
+      {withdrawal && withdraw.readFailed && <div>
+        <p role="alert">{S.readFailed}</p>
+        <Button variant="secondary" onClick={withdraw.retrySaved}>{S.retryRead}</Button>
+      </div>}
       {!fixedDirection && <fieldset disabled={busy} className="contents">
         <Segmented
           value={direction}
@@ -424,6 +432,16 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
           </Link>
         </span>
       </div>
+      {!!savedSends?.length && !withdraw.readFailed && <section aria-label={S.saved} className="grid gap-2">
+        <h2 className="font-semibold">{S.saved}</h2>
+        <ul className="grid gap-2">{savedSends.slice().reverse().map(a => <li key={a.nonce}>
+          <p>{unitsText(a.amount, a.decimals)} {S.namedCoin(a.ticker, a.asset)}</p>
+          <p>{S.requestNumber(a.nonce)}</p>
+          {a.seq !== null && <p>{S.exchangeRecord(a.seq)}</p>}
+          <p>{a.state === "requested" ? S.received : a.state === "refused" ? S.refused : S.pending}</p>
+        </li>)}</ul>
+        <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-accent-2">{P.activity}</Link>
+      </section>}
     </Card>
   );
 }
