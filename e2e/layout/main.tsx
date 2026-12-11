@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IndexedOrderExport, IndexedTradeExport } from "../../src/components/wallet/IndexedHistoryExport";
 import { ReconciledOrderCsv } from "../../src/components/wallet/OrderCsv";
 import { IndexedTradeList } from "../../src/components/wallet/IndexedTradeList";
+import { venueService } from "../../src/core/utils/orderbookService/venue/service";
 import { HISTORY } from "../../src/copy/history";
 import orderFixture from "../../src/lib/indexer/fixtures/myOrders.json";
 import tradeFixture from "../../src/lib/indexer/fixtures/myTrades.page1.json";
@@ -19,7 +20,11 @@ const textSize = params.get("text") ?? "100";
 document.documentElement.style.fontSize = `${textSize}%`;
 
 const trade = tradeFixture.data.venueTrades.nodes[1];
-const tradeDate = new Date(Number(trade.tsMs));
+const tradeDate = new Date(Number(params.get("date") ?? trade.tsMs));
+if (params.has("signed")) {
+  // Playwright supplies the finalized storage response. The wallet reads and verifies the archive itself.
+  venueService().tradeSnapshotAnchor = async () => (await fetch("/layout-network-record")).json();
+}
 const order = orderFixture.data.venueOrders.nodes[0];
 const orderDate = new Date(Number(order.tsMs));
 
@@ -31,7 +36,7 @@ createRoot(document.getElementById("root")!).render(
         {params.has("trades") ? (
           <QueryClientProvider client={new QueryClient()}>
             <IndexedTradeExport url="/layout-trade-index" genesis={health.data._metadata.genesisHash}
-              account={trade.maker} from={tradeDate} through={tradeDate}
+              account={params.get("account") ?? trade.maker} from={tradeDate} through={tradeDate}
               renderHistory={(rows, index, snapshotScope) => rows && index && <IndexedTradeList rows={rows} snapshotScope={snapshotScope}
                 csvRange={{ index, exchangeTime: tradeDate.toISOString(), exchangeCoverage: HISTORY.coverage.trades }} />} />
           </QueryClientProvider>
