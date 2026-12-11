@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 100. PR #205 merged at 5aba358. Wallet Order History can check indexed orders against a signed window and export the result in both order CSVs (#65). Updates that need an earlier file and refusals with unknown terms are identified separately. Next is source coverage for completed empty order and trade ranges (#64). Independent rebuild, deployed-handler and release-testnet qualification remain open.
+
 2026-12-11, Iteration 99. PR #204 merged at 433fe1c. Funds added and Sends to wallet now export the wallet, dates, both read times and index coverage when a completed range contains zero matches (#64). Missing observations or failed reads withhold the download. Next is checking past orders against the signed operator file (#65). Live source qualification and independent review remain open.
 
 2026-12-11, Iteration 98. PR #203 merged at 9f28427. Wallet Trade History now reads one finalized snapshot by number, exports its fills for the selected wallet, and checks them against an index that has reached the snapshot (#65). Next is a coverage download for a completed transfer date range with zero matches (#64). Past-order reconstruction, deployed handler qualification and independent review remain open.
