@@ -7,6 +7,26 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 67, verified collection dates in History (#64)
+
+After a user checks a collected send, its verified collection time appears in the withdrawal CSV. If the exchange supplied no valid send date, History also uses the collection time for sorting, local date filters and the exported row date. A dated send keeps its original date. A failed recheck clears the collection time, and switching accounts isolates the results. Filtering and exporting do not trigger another lookup.
+
+**Red run.** Running the History suite at 69f83b6 gave 3 failures and 103 passes. A verified withdrawal still said "Date not known", the collection column was absent, and the export could not distinguish missing evidence. At 6c19e82 two more cases failed: reordering replaced the active check button, and a damaged saved timestamp threw a getTime error.
+
+**Green run.** All 5,325 tests in 273 files passed, including 108 History tests. TypeScript, repository guards and the production build passed. Eight collection tests also passed in Pacific/Kiritimati, where the fixture falls on a different local calendar day.
+
+**Mutation probes.**
+
+- The undated-send test caught removal of the fallback, reversed sorting, filtering on just the original timestamp, incorrect undated coverage, exporting just the original timestamp, and showing a redundant unknown date.
+- The separate-date test caught preferring collection to the original send date. The two CSV tests caught exporting the send time as the collection time.
+- The damaged-date test caught assuming a saved time always has a date method. The reordered-button test caught keying by display position. The wallet-change tests caught dropping the funding account from the query key. All 11 changes were restored.
+
+**Not done.** The evidence covers the normal History UI and CSV against indexer fixtures. Only a collection that the user has checked contributes its date. A distinct send date still controls its own row, and incomplete source coverage remains disclosed. Full indexed lists, deployed venue handlers and live qualification remain open on #63 and #64. The maintained UX notes were unavailable, so review used the repository copy.
+
+- TDD-red: 69f83b6 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 69f83b6 | src/pages/History.test.tsx | src/components/wallet/CollectionRecord.tsx
+- TDD-red: 69f83b6 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-10 - Iteration 66, collection records on recent sends (#63)
 
 Sends to wallet offers a collection record lookup on collected rows with a usable reference and exact amount when the indexer is configured. It checks the source network before sending account details, then checks the network again in the reply. Only a single event matching the owner, snapshot, leaf index, asset and smallest-unit amount supplies the collection time, network height and optional transaction ID. The result appears on the existing row. An empty reply and a failed check have separate messages and the user can retry.

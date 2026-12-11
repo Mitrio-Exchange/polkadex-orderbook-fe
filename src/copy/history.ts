@@ -11,6 +11,7 @@ export const HISTORY = {
   checkingCollection: "Checking the record...",
   collectionMissing: "No matching record in this read.",
   collectionFailed: "Could not check this record. Try again.",
+  collectionDateColumn: "Collected at (UTC)",
   collectedAt: "Collected at",
   collectionBlock: (height: string) => `Network height ${height}`,
   collectionTransaction: "Transaction ID",

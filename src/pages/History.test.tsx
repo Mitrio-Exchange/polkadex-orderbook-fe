@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { format } from "date-fns";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as SessionContext } from "@orderbook/core/providers/user/sessionProvider/context";
 import { useOrderHistory as readOrders } from "@orderbook/core/hooks/useOrderHistory";
@@ -1139,7 +1140,8 @@ describe("collection evidence in Sends to wallet", () => {
     return rows.map(row => ["Send reference", "Date (UTC)", "Collected at (UTC)"].map(name => row.split(",")[columns.indexOf(name)]));
   }
 
-  async function applyDay(day: string) {
+  async function applyDay(instant: Date) {
+    const day = format(instant, "yyyy-MM-dd");
     for (const label of ["From (local date)", "Through (local date)"]) {
       fireEvent.change(screen.getByLabelText(label), { target: { value: day } });
     }
@@ -1156,14 +1158,14 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText("Date not known")).toBeNull();
     expect(screen.getAllByText(/^Send reference 12-/).map(el => el.textContent)).toEqual(["Send reference 12-0", "Send reference 12-1"]);
     expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime], ["12-1", older.timestamp.toISOString(), ""]]);
-    await applyDay("2026-11-18");
+    await applyDay(new Date(collectionTime));
     expect(screen.getByText("Send reference 12-0")).toBeVisible();
     expect(screen.queryByText("Some records had no date and were left out of this range.")).toBeNull();
     expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
-    await applyDay("2026-11-15");
+    await applyDay(older.timestamp);
     expect(screen.queryByText("Send reference 12-0")).toBeNull();
     expect(await exportedDates()).toEqual([["12-1", older.timestamp.toISOString(), ""]]);
-    await applyDay("2026-11-18");
+    await applyDay(new Date(collectionTime));
     expect(screen.getByText("Send reference 12-0")).toBeVisible();
     expect(calls).toHaveBeenCalledTimes(1);
   });
@@ -1175,9 +1177,9 @@ describe("collection evidence in Sends to wallet", () => {
     start();
     await userEvent.click(button());
     await screen.findByText("Collected at");
-    await applyDay("2026-11-16");
+    await applyDay(timestamp);
     expect(await exportedDates()).toEqual([["12-0", timestamp.toISOString(), collectionTime]]);
-    await applyDay("2026-11-18");
+    await applyDay(new Date(collectionTime));
     expect(screen.getByText("No records in this read match these dates.")).toBeVisible();
   });
 

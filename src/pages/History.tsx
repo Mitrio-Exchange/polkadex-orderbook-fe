@@ -13,7 +13,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
 import { fillAmounts } from "@orderbook/core/helpers/fillReport";
-import type { Market, Order } from "@orderbook/core/utils/orderbookService/types";
+import type { Market, Order, Transaction } from "@orderbook/core/utils/orderbookService/types";
 import {
   useOpenOrders,
   useOrderHistory,
@@ -29,7 +29,7 @@ import { canonicalAmountText } from "@/lib/amount/amountFormat";
 import { depositHash } from "@/lib/wallet/depositHistory";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
-import { numberText, textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
+import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { stepped } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
@@ -37,7 +37,7 @@ import { resolveListState, type ListStateInput } from "@/lib/lists/listState";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
-import { CollectionRecord } from "@/components/wallet/CollectionRecord";
+import { CollectionRecord, hasSendReference, transferDate, useCheckedSends, type CheckedSend } from "@/components/wallet/CollectionRecord";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
@@ -468,6 +468,7 @@ function TradeHistoryRows() {
 
 function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | null }) {
   const connected = useIsConnected();
+  const { selectedAddresses } = useProfile();
   const transfers = useTransactions();
   const isSend = tab === HISTORY_TAB.withdrawals;
   const items = isSend ? transfers.allWithdrawals : transfers.deposits;
@@ -483,12 +484,32 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
   const lastRead = (listState === "empty" || listState === "ready") && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} label={HISTORY.transferLastRead} /> : null;
   if (listState !== "ready") return <>{lastRead}{state}</>;
-  const rows = range ? items.filter(({ timestamp }) =>
-    timestamp instanceof Date && timestamp >= range.dateFrom && timestamp <= range.dateTo) : items;
-  const hasUndated = range !== null && items.some(({ timestamp }) => !historyDate(timestamp));
+  const account = selectedAddresses?.mainAddress;
   return <>
     {lastRead}
     {isSend && <ReadyToClaim withdrawals={items} />}
+    {isSend && indexerSetting.state === "ready" && venueConfig.ok && account
+      ? <IndexedSends items={items} range={range} checkedAt={checkedAt} url={indexerSetting.url} genesis={venueConfig.config.genesisHash} account={account} />
+      : <TransferRows items={items} tab={tab} range={range} checkedAt={checkedAt} />}
+  </>;
+}
+
+type TransferRowsProps = { items: CheckedSend[]; tab: TransferTab; range: DateRange | null; checkedAt?: number };
+
+function IndexedSends({ items, range, checkedAt, url, genesis, account }: {
+  items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; genesis: string; account: string;
+}) {
+  const rows = useCheckedSends(items, url, genesis, account);
+  return <TransferRows items={rows} tab="withdrawals" range={range} checkedAt={checkedAt} />;
+}
+
+function TransferRows({ items, tab, range, checkedAt }: TransferRowsProps) {
+  const rows = range ? items.filter(row => {
+    const date = transferDate(row);
+    return date && date >= range.dateFrom && date <= range.dateTo;
+  }) : items;
+  const hasUndated = range !== null && items.some(row => !transferDate(row));
+  return <>
     {hasUndated && <p className="px-4 py-2 text-sm text-muted">{HISTORY.undatedOmitted}</p>}
     {rows.length > 0
       ? <TxList items={rows} tab={tab} range={range} hasUndated={hasUndated} checkedAt={checkedAt} />
@@ -499,12 +520,6 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
 function transferAmount(row: { amountText?: string; amount: unknown }): string | null {
   if (row.amountText !== undefined) return balanceText(row.amountText);
   return balanceText(typeof row.amount === "number" ? numberText(row.amount) : row.amount);
-}
-
-function sendReference({ snapshot_id, index }: { snapshot_id?: number; index?: number }): string | null {
-  if (snapshot_id === undefined || !Number.isSafeInteger(snapshot_id) || snapshot_id < 0 ||
-      index === undefined || !Number.isSafeInteger(index) || index < 0) return null;
-  return `${snapshot_id}-${index}`;
 }
 
 /**
@@ -522,14 +537,13 @@ function sendReference({ snapshot_id, index }: { snapshot_id?: number; index?: n
 function TxList({ items, tab, range, hasUndated, checkedAt }: {
   items: any[]; tab: TransferTab; range: DateRange | null; hasUndated: boolean; checkedAt?: number;
 }) {
-  const { selectedAddresses } = useProfile();
   const readTime = checkedAt === undefined ? undefined : new Date(checkedAt).toISOString();
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
   const isSend = tab === HISTORY_TAB.withdrawals;
   const direction = isSend ? "withdrawal" : "deposit";
   const referenceLabel = isSend ? HISTORY.sendReference : HISTORY.depositReference;
   const referenceOf = (row: { ingressNonce?: string; snapshot_id?: number; index?: number }) => {
-    if (isSend) return sendReference(row);
+    if (isSend) return hasSendReference(row) ? `${row.snapshot_id}-${row.index}` : null;
     const nonce = row.ingressNonce;
     return typeof nonce === "string" && /^(0|[1-9][0-9]*)$/.test(nonce) ? nonce : null;
   };
@@ -542,18 +556,19 @@ function TxList({ items, tab, range, hasUndated, checkedAt }: {
         <ExportCsvButton
           rows={items}
           filenameLabel={tab}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn]}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn] : [])]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
             statusText(t),
-            historyDate(t.timestamp),
+            historyDate(transferDate(t)),
             rangeCoverage(tab, hasUndated),
             referenceOf(t),
             ...(isSend ? [] : [logBlockOf(t)]),
             historyDate(range?.dateFrom),
             historyDate(range?.dateTo),
             readTime,
+            ...(isSend ? [historyDate(t.collectedAt)] : []),
           ]}
         />
       </div>
@@ -561,21 +576,13 @@ function TxList({ items, tab, range, hasUndated, checkedAt }: {
       {items.map((t: any, i: number) => {
         const reference = referenceOf(t);
         const logBlock = logBlockOf(t);
-        const exactAmount = balanceText(t.amountText);
-        const decimals = t.asset?.decimal;
-        const canCheck = isSend && reference && transferStatusKind(t.status, "withdrawal") === "collected" &&
-          typeof t.asset?.id === "string" && Number.isInteger(decimals) && decimals >= 0 && decimals <= 255;
-        const units = canCheck && exactAmount !== null ? textUnits(exactAmount, decimals) : null;
         return (
-          <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
-            <span className="min-w-0">{t.asset?.ticker ?? t.asset ?? t.ticker}<RowDate timestamp={t.timestamp} />
+          <div key={t.sourceIndex ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
+            <span className="min-w-0">{t.asset?.ticker ?? t.asset ?? t.ticker}
+              {(!t.collectedAt || historyDate(t.timestamp)) && <RowDate timestamp={t.timestamp} />}
               {reference && <small className="block text-muted">{referenceLabel} {reference}</small>}
               {logBlock && <small className="block break-all text-muted">{HISTORY.depositLogBlock} {logBlock}</small>}
-              {units !== null && indexerSetting.state === "ready" && venueConfig.ok && selectedAddresses?.mainAddress &&
-                <CollectionRecord url={indexerSetting.url} target={{
-                  genesis: venueConfig.config.genesisHash, account: selectedAddresses.mainAddress,
-                  snapshotId: t.snapshot_id, index: t.index, asset: t.asset.id, amount: units.toString(),
-                }} />}
+              {t.collection && <CollectionRecord query={t.collection} />}
             </span>
             <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || UNKNOWN_FIGURE}</span>
             <span className="text-right text-muted">{statusText(t)}</span>
