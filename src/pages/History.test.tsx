@@ -1198,6 +1198,26 @@ describe("collection evidence in Sends to wallet", () => {
     expect(await exportedDates()).toEqual([["12-0", "", ""]]);
   });
 
+  it("keeps the same check button when the checked row moves above a dated send", async () => {
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, index: 1, status: "PENDING", timestamp: new Date("2020-01-01") }, collected] };
+    serve([collectionResult]);
+    start();
+    const action = button();
+    await userEvent.click(action);
+    await screen.findByText("Collected at");
+    expect(button()).toBe(action);
+  });
+
+  it("treats a damaged send date as unknown until a collection date is verified", async () => {
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, timestamp: "broken" }] };
+    serve([collectionResult]);
+    start();
+    expect(screen.getByText("Date not known")).toBeVisible();
+    await userEvent.click(button());
+    await screen.findByText("Collected at");
+    expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
+  });
+
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
     start();
