@@ -101,6 +101,40 @@ it("does not attribute a close or a refused cancel to a wallet without signed or
   expect(cancelRefusal.walletOrders(key(vector.records[19].record.main!), 0, time + 100000)).toEqual([]);
 });
 
+it("links signed earlier acceptance to a later close without filling gaps in the traded size", () => {
+  const earlyBytes = bytesOf(2);
+  const earlier = verifyOutcomes(concat(compact(1), earlyBytes), { ...anchor, snapshotId: "44", blockNumber: "290", outcomesRoot: blake2AsHex(earlyBytes) });
+  const laterBytes = bytesOf(4);
+  const time = closedOrder.tsMs;
+  const later = single(laterBytes);
+  expect(later.walletOrders(trade.taker, time, time, earlier)).toMatchObject([{
+    id: "21", lots: "4", filledLots: "4", outcome: "filled", termsSnapshotId: "44", snapshotId: "47",
+  }]);
+  expect(later.walletOrders(trade.maker, time, time, earlier)).toEqual([]);
+  laterBytes[25] = 1; // Cancelled gives no lifetime fill count.
+  const cancelled = single(laterBytes);
+  expect(cancelled.walletOrders(trade.taker, time, time, earlier)).toMatchObject([{
+    lots: "4", filledLots: null, outcome: "cancelled", reason: "Cancelled",
+  }]);
+  const future = verifyOutcomes(concat(compact(1), earlyBytes), { ...anchor, snapshotId: "48", outcomesRoot: blake2AsHex(earlyBytes) });
+  expect(later.walletOrders(trade.taker, time, time, future)).toEqual([]);
+});
+
+it("keeps refused order details unknown and preserves signed fill ownership without original terms", () => {
+  const refused = single(bytesOf(18));
+  const owner = key(vector.records[18].record.main!);
+  expect(refused.walletOrders(owner, 0, 1800000000000)).toMatchObject([{
+    id: "28", account: owner, type: null, market: null, lots: null, side: null, price: null,
+    reason: "QtyNotOnLot", outcome: "rejected", filledLots: "0", termsSnapshotId: null,
+  }]);
+  const partial = single(bytesOf(3));
+  for (const [id, owner, side] of [["20", trade.maker, "sell"], ["21", trade.taker, "buy"]]) {
+    expect(partial.walletOrders(owner, 0, 1800000000000)).toMatchObject([{
+      id, account: owner, side, market: trade.market, lots: null, filledLots: null, outcome: null, termsSnapshotId: null,
+    }]);
+  }
+});
+
 it("checks an indexed order against its acceptance, executions and final outcome in one signed file", () => {
   const window = verifyOutcomes(file, anchor);
   expect(window.orderEvidence(closedOrder)).toBe("matched");

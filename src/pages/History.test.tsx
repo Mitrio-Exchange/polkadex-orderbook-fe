@@ -3824,6 +3824,48 @@ describe("indexed order history for the selected dates", () => {
     }
   });
 
+  it("loads earlier signed order terms and removes their attribution from the download after withdrawal", async () => {
+    wallet.main = orderOwner; wallet.trade = "5Trade";
+    lists = { ...ROWS, orderHistory: [] };
+    const close = hexToU8a(outcomeVector.records[4].scale), terms = hexToU8a(outcomeVector.records[2].scale);
+    const anchors = {
+      "47": { ...orderAnchor, outcomesRoot: blake2AsHex(close) },
+      "44": { ...orderAnchor, snapshotId: "44", blockNumber: "290", outcomesRoot: blake2AsHex(terms) },
+    };
+    readTradeAnchor.mockReset().mockImplementation(async ({ snapshotId }: { snapshotId: "44" | "47" }) => anchors[snapshotId]);
+    const view = open([page([], null)]);
+    const api = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      for (const [id, record] of [["44", terms], ["47", close]] as const) {
+        if (String(input) === orderAnchor.archiveUrl + "/snapshots/" + id + "/outcomes.scale") {
+          return new Response(Uint8Array.from(concat(compact(1), record)));
+        }
+      }
+      return api(input, init);
+    }));
+    const date = new Date(Number(signedOrder.tsMs)); view.rerender(tree(date, date));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText("The index returned no orders for these dates.");
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    await screen.findByText("No wallet orders could be read for these dates in this file.");
+    const prior = screen.getByLabelText("Earlier record number");
+    await userEvent.type(prior, "48");
+    expect(screen.getByRole("button", { name: "Read earlier order terms" })).toBeDisabled();
+    await userEvent.clear(prior); await userEvent.type(prior, "44");
+    await userEvent.click(screen.getByRole("button", { name: "Read earlier order terms" }));
+    await screen.findByRole("list", { name: "Wallet orders in the checked file" });
+    const name = "Export wallet orders from the checked file";
+    const [head, line] = await downloadHistoryCsv(name);
+    const field = (key: string) => line.split(",")[head.split(",").indexOf(key)];
+    expect([field("Order ID"), field("Size (lots)"), field("Lots traded"), field("Order terms record"),
+      field("Order terms file root"), field("Order file root")]).toEqual(["21", "4", "4", "44", anchors["44"].outcomesRoot, anchors["47"].outcomesRoot]);
+    const source = readHealth(healthFixture.data._metadata, "health");
+    act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["44"])); });
+    await screen.findByText("The earlier record was withdrawn.");
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
   async function showSignedOrders(rows = [signedOrder], bytes = hexToU8a(outcomeVector.outcomes_scale)) {
     wallet.main = orderOwner;
     const view = open([page(rows, "last")]);
