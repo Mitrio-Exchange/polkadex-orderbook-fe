@@ -4261,6 +4261,40 @@ describe("indexed order history for the selected dates", () => {
     } finally { vi.mocked(useOrderHistory).mockReset(); }
   });
 
+  it("offers the recent-only order file only for a completed and timestamped recent read", async () => {
+    historySource = { state: "none" };
+    wallet.trade = "5Trade";
+    const label = "Save recent read details";
+    const checked = { orderHistory: [], checkedAt: 0, isLoading: false, isError: false };
+    const mock = (read: object) => vi.mocked(useOrderHistory).mockReturnValue(read as ReturnType<typeof useOrderHistory>);
+    mock(checked);
+    try {
+      const view = render(tree());
+      const csv = await downloadHistoryCsv(label);
+      expect(csv[1]).toContain("1970-01-01T00:00:00.000Z");
+      for (const change of [{ checkedAt: undefined }, { isError: true }, { isLoading: true },
+        { waitingForConnection: true }, { orderHistory: [ROWS.orderHistory[0]] }]) {
+        mock({ ...checked, ...change }); view.rerender(tree());
+        expect(screen.queryByRole("button", { name: label })).toBeNull();
+      }
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
+  it("replaces the recent-only report when a failed index retry finishes successfully", async () => {
+    wallet.trade = "5Trade";
+    vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [], checkedAt: from.getTime(),
+      isLoading: false, isError: false } as unknown as ReturnType<typeof useOrderHistory>);
+    try {
+      open([{ errors: [{ message: "index offline" }] }, page([], null)]);
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: "Save recent read details" });
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: "Save details for these dates" });
+      expect(screen.queryByRole("button", { name: "Save recent read details" })).toBeNull();
+      expect((await emptyRangeReport())["Matching records"]).toBe("0");
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
   it("saves the observed sources for an empty orders range without creating a history row", async () => {
     wallet.trade = "5Trade";
     const recent = through.getTime() + 2000;
