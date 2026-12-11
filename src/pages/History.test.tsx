@@ -1401,6 +1401,27 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText("Send reference 12-0")).toBeNull();
   });
 
+  it("reads all collection pages for the applied dates and exports the matching rows with coverage", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const event = (n: number, timestamp: string) => ({ ...source, id: n + "-0", snapshotId: String(n),
+      blockNumber: String(4800 + n), timestamp });
+    const onDay = event(11, collectionTime);
+    const accountReads = serve([
+      pageOf([event(10, "2026-11-01T10:00:00Z")], "p1", true),
+      pageOf([onDay], "p2", true),
+      pageOf([event(12, "2026-12-01T10:00:00Z")], "p3"),
+    ]);
+    start();
+    await applyDay(new Date(collectionTime));
+    expect(accountReads).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Read all collected sends for these dates" }));
+    expect(await screen.findByText("All collection pages from this source were read.")).toBeVisible();
+    expect(await exportedDates()).toEqual([["11-0", collectionTime, collectionTime]]);
+    const [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Rows shown")]).toContain("All collection pages from this source were read.");
+    expect(accountReads.mock.calls.map(([args]) => args.after)).toEqual([null, "p1", "p2"]);
+  });
+
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
     start();
