@@ -2,7 +2,8 @@ import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
 import { fromAppTrade, type MergedTrade } from "@/lib/indexer/merge";
-import { signedTrade, type SnapshotReads } from "@/lib/indexer/tradeFile";
+import type { IndexedTrade } from "@/lib/indexer/types";
+import { hasTradeFile, snapshotKey, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { marketLabel } from "@/lib/trading/marketRef";
 import { balanceText } from "@/lib/wallet/exactCapacity";
@@ -50,17 +51,33 @@ export function buyAmountNote(leg: WalletTradeLeg, unknown: string) {
   }
 }
 
+// A height and hash identify the observation that supports this label.
+export function tradeNetworkRecord(fill: IndexedTrade, reads?: SnapshotReads) {
+  const read = reads?.get(snapshotKey(fill));
+  const anchor = read?.anchor;
+  if (fill.revoked || anchor?.status === "revoked") {
+    return { label: H.revoked, anchor: anchor?.status === "revoked" ? anchor : undefined };
+  }
+  if (read?.pending) return { label: read.pending === "file" ? H.checkingTradeFile : H.checkingSnapshot };
+  if (read?.failed) return { label: read.failed === "file" ? H.tradeFileFailed : H.snapshotReadFailed };
+  if (!anchor) return { label: H.snapshotUnchecked };
+  if (anchor.status === "disputed") return { label: H.snapshotDisputed, anchor };
+  if (!hasTradeFile(anchor)) return { label: H.emptySnapshot, anchor };
+  if (!read.file) return { label: H.tradeFilePending, anchor };
+  return { label: read.file.matchingBaseAmount(fill) === null ? H.tradeFileMismatch : H.tradeFileMatch, anchor };
+}
+
 function indexRecord(leg: WalletTradeLeg, reads?: SnapshotReads): CsvRecord {
   const { fill } = leg;
-  const signed = signedTrade(fill, reads)?.anchor;
+  const evidence = tradeNetworkRecord(fill, reads);
   const secondLeg = leg.role === "taker" && fill.maker === fill.taker;
   return {
     [H.tradeId]: fill.id, [H.dateColumn]: new Date(fill.tsMs).toISOString(), [H.market]: fill.market,
     [H.role]: leg.role === "maker" ? H.maker : H.taker, [H.side]: leg.side === "sell" ? H.sell : H.buy,
     [H.lots]: secondLeg ? "" : fill.lots, [H.unitPrice]: fill.price, [H.quoteUnits]: secondLeg ? "" : fill.quoteAmount,
     [H.receivedCoin]: leg.coin, [H.feeUnits]: leg.fee, [H.grossUnits]: leg.gross, [H.netUnits]: leg.net,
-    [H.snapshot]: fill.snapshotId, [H.block]: fill.blockNumber, [H.snapshotEvidence]: fill.revoked ? H.revoked : signed ? H.tradeFileMatch : H.snapshotUnchecked,
-    [H.finalizedHeight]: signed?.finalizedHeight, [H.finalizedHash]: signed?.finalizedHash,
+    [H.snapshot]: fill.snapshotId, [H.block]: fill.blockNumber, [H.snapshotEvidence]: evidence.label,
+    [H.finalizedHeight]: evidence.anchor?.finalizedHeight, [H.finalizedHash]: evidence.anchor?.finalizedHash,
     [H.amountNote]: leg.side === "buy" ? buyAmountNote(leg, H.buyTotalsUnknown) : "",
     [H.fillNote]: secondLeg ? H.fillReportedOnce : "",
   };
