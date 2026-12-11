@@ -855,3 +855,108 @@ it("keeps deposit log block evidence out of withdrawals", async () => {
   expect(header.split(",")).not.toContain("Network record for this read");
   expect(row).not.toContain(hash);
 });
+
+describe("transfer date ranges", () => {
+  const from = "From (local date)";
+  const through = "Through (local date)";
+  const omitted = "Some records had no date and were left out of this range.";
+  const noMatch = "No records in this read match these dates.";
+  const day = new Date(2026, 2, 8);
+  const end = new Date(2026, 2, 8, 23, 59, 59, 999);
+  const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const apply = () => screen.getByRole("button", { name: "Apply dates" });
+  const clear = () => screen.getByRole("button", { name: "Show all dates" });
+
+  it.each([
+    ["Deposits", "deposits"], ["Withdrawals", "allWithdrawals"],
+  ] as const)("filters and exports %s only after applying local dates", async (tab, key) => {
+    const times = [new Date(day.getTime() - 1), day, end, new Date(end.getTime() + 1), new Date(NaN), undefined];
+    lists = { ...ROWS, [key]: times.map((timestamp, i) => ({
+      ...ROWS[key][0], asset: { ticker: `Coin${i}` }, timestamp, status: "CONFIRMED",
+    })) };
+    await open(tab);
+    expect(screen.getByLabelText(from)).toHaveValue("");
+    expect(apply()).toBeDisabled();
+    expect(screen.getAllByText(/^Coin\d$/)).toHaveLength(6);
+    const columns = ["Range start (UTC)", "Range end (UTC)"];
+    const [allHeader, ...allRows] = await downloadHistoryCsv();
+    const values = (header: string, row: string, names: string[]) =>
+      names.map(name => row.split(",")[header.split(",").indexOf(name)]);
+    expect(allRows.map(row => values(allHeader, row, columns))).toEqual(Array(6).fill(["", ""]));
+    change(from, "2026-03-09");
+    change(through, "2026-03-08");
+    expect(apply()).toBeDisabled();
+    change(from, "2026-03-08");
+    expect(screen.getByText("Coin4")).toBeVisible();
+    await userEvent.click(apply());
+    expect(screen.getAllByText(/^Coin\d$/)).toHaveLength(2);
+    expect(screen.getByText("Coin1")).toBeVisible();
+    expect(screen.getByText("Coin2")).toBeVisible();
+    expect(screen.getByText(omitted)).toBeVisible();
+    const [header, ...rows] = await downloadHistoryCsv();
+    expect(rows.map(row => values(header, row, ["Asset", "Date (UTC)", ...columns]))).toEqual([
+      ["Coin1", day.toISOString(), day.toISOString(), end.toISOString()],
+      ["Coin2", end.toISOString(), day.toISOString(), end.toISOString()],
+    ]);
+    expect(rows.every(row => values(header, row, ["Rows shown"])[0].includes(omitted))).toBe(true);
+    change(from, "2027-01-01");
+    change(through, "2027-01-01");
+    await userEvent.click(apply());
+    expect(screen.getByText(noMatch)).toBeVisible();
+    expect(screen.getByText(omitted)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+    await userEvent.click(clear());
+    expect(screen.getByLabelText(from)).toHaveValue("");
+    expect(screen.getAllByText(/^Coin\d$/)).toHaveLength(6);
+    expect(screen.queryByText(omitted)).toBeNull();
+    const [resetHeader, ...resetRows] = await downloadHistoryCsv();
+    expect(resetRows.map(row => values(resetHeader, row, columns))).toEqual(Array(6).fill(["", ""]));
+  });
+
+  it("shares applied dates across transfer lists and keeps collection available outside the range", async () => {
+    lists = { ...ROWS, deposits: [{ ...ROWS.deposits[0], timestamp: day }],
+      allWithdrawals: [{ ...ROWS.allWithdrawals[0], timestamp: new Date(day.getTime() - 1) }] };
+    await open("Deposits");
+    change(from, "2026-03-08");
+    change(through, "2026-03-08");
+    await userEvent.click(apply());
+    expect(screen.queryByText(omitted)).toBeNull();
+    const [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Rows shown")]).toBe("Funds added since the last time the network saved its state.");
+    await userEvent.click(screen.getByRole("link", { name: "Sends to wallet" }));
+    expect(screen.getByLabelText(from)).toHaveValue("2026-03-08");
+    expect(screen.getByText(noMatch)).toBeVisible();
+    expect(screen.queryByText(omitted)).toBeNull();
+    expect(screen.getByRole("button", { name: COLLECT.collectYourself })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+  });
+
+  it("keeps transfer dates independent of the order and trade range", async () => {
+    function Session() {
+      const [range, setRange] = useState({ dateFrom: new Date(2026, 0, 1), dateTo: new Date(2026, 0, 31) });
+      return <SessionContext value={{ ...range, dispatchUserSessionData: setRange }}><History /></SessionContext>;
+    }
+    render(<MemoryRouter initialEntries={["/wallet/activity?tab=deposits"]}><Session /></MemoryRouter>);
+    expect(screen.getByLabelText(from)).toHaveValue("");
+    change(from, "2026-03-08");
+    change(through, "2026-03-08");
+    await userEvent.click(apply());
+    await userEvent.click(screen.getByRole("link", { name: "Trades" }));
+    expect(screen.getByLabelText(from)).toHaveValue("2026-01-01");
+    expect(screen.getByLabelText(through)).toHaveValue("2026-01-31");
+    await userEvent.click(screen.getByRole("link", { name: "Transfers" }));
+    expect(screen.getByLabelText(from)).toHaveValue("2026-03-08");
+  });
+
+  it("keeps a failed transfer read visible with an applied date range", async () => {
+    transferReads.isDepositError = true;
+    lists = EMPTY;
+    await open("Deposits");
+    change(from, "2026-03-08");
+    change(through, "2026-03-08");
+    await userEvent.click(apply());
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load.");
+    expect(screen.queryByText(noMatch)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+  });
+});

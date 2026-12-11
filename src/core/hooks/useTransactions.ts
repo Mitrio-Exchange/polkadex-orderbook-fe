@@ -12,6 +12,8 @@ const DEPOSIT = "DEPOSIT";
 const WITHDRAW = "WITHDRAW";
 const TRANSFER_REFRESH_MS = 30_000;
 
+const timeOf = (row: Transaction) => row.timestamp instanceof Date ? row.timestamp.getTime() : NaN;
+
 const page = (data: Transaction[]): MaybePaginated<Transaction[]> => ({ data, nextToken: null });
 
 export function useTransactions() {
@@ -62,8 +64,8 @@ export function useTransactions() {
         !filterBy.type || filterBy.type === "all" || filterBy.type === row.txType.toLowerCase()
       );
       return rows.sort((a, b) => {
-        const first = a.timestamp.getTime();
-        const second = b.timestamp.getTime();
+        const first = timeOf(a);
+        const second = timeOf(b);
         if (Number.isNaN(first)) return Number.isNaN(second) ? 0 : 1;
         if (Number.isNaN(second)) return -1;
         return second - first;
