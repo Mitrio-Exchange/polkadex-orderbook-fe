@@ -1931,6 +1931,36 @@ describe("indexed trade range export", () => {
     expect(screen.queryByText("Network record withdrawn")).toBeNull();
   });
 
+  it("keeps a withdrawal reported by an earlier account page when the list and later reread fail", async () => {
+    const failure = { errors: [{ message: "offline" }] };
+    serveSnapshotReads([page([{ ...buy, revoked: true }], "first", true), page([sell], "second"), page([buy], "again")],
+      [failure, failure]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    expect(within(list).getAllByText("Network record withdrawn")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText(revocationGap)).toBeVisible();
+    expect(screen.getByText("Network record withdrawn")).toBeVisible();
+  });
+
+  it("applies later withdrawal evidence when reopening a previously checked date range", async () => {
+    const calls = serveSnapshotReads([page([buy], "first"), page([sell], "second")], [
+      snapshotPage([], null, false), snapshotPage([sell.snapshotId], "withdrawn", false),
+    ]);
+    const view = render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Network record not checked")).toBeVisible();
+    view.rerender(tree(through, through));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Network record withdrawn")).toBeVisible();
+    view.rerender(tree());
+    const item = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    expect(item).toHaveTextContent(buy.id);
+    expect(item).toHaveTextContent("Network record withdrawn");
+    expect(calls).toHaveBeenCalledTimes(2);
+  });
+
   it("stops a pending withdrawn-list read without making an export available", async () => {
     let signal: AbortSignal | undefined;
     vi.stubGlobal("fetch", vi.fn(async (_url, init) => {

@@ -314,12 +314,18 @@ describe("revoked snapshots", () => {
     ["an index with a new deployment", [snap(["7"], "s1", true), snap(["8"], "s2", false, { ...metadata, deployments: { "1": "new" } })]],
     ["an index on a different network", [snap(["7"], "s1", false, { ...metadata, genesisHash: "0x" + "ab".repeat(32) })]],
     ["a reused cursor on the last page", [snap(["7"], "s1", true), snap(["8"], "s2", true), snap(["9"], "s1", false)]],
-    ["a backwards snapshot ID", [snap(["9007199254740993"], "s1", true), snap(["9007199254740992"], "s2", false)]],
+    ["a duplicate snapshot ID across pages", [snap(["3", "7"], "s1", true), snap(["3"], "s2", false)]],
     ["a duplicate snapshot ID", [snap(["7", "7"], "s1", false)]],
   ] as const)("refuses the whole withdrawn list for %s", async (_why, responses) => {
     const queue = [...responses];
     const client = createIndexerClient({ url: URL, fetch: () => reply(queue.shift()) });
     expect((await client.revokedSnapshots(undefined, source)).ok).toBe(false);
+  });
+
+  it("follows opaque cursors when the index sorts snapshot identifiers as text", async () => {
+    const queue = [snap(["1", "12"], "s1", true), snap(["2", "9"], "s2", false)];
+    const result = await createIndexerClient({ url: URL, fetch: () => reply(queue.shift()) }).revokedSnapshots(undefined, source);
+    expect(result).toEqual({ ok: true, value: new Set(["1", "12", "2", "9"]) });
   });
 
   it("asks for the withdrawn list identity and accepts a stable index newer than the range", async () => {
