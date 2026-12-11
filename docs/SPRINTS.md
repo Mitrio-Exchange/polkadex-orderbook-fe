@@ -7,6 +7,70 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 91, one trade download for the selected dates (#64)
+
+Wallet Trade History offers a date-range CSV after reading the recent exchange window and the selected index range. It uses the full list in displayed order, including records beyond the first screen. An overlapping trade uses its indexed wallet receipts. Self-trades retain both receipts and count the fill size and quote amount once. Each row carries its source, UTC bounds, both available read times, index lag and withdrawal-check coverage. The separate source downloads remain available.
+
+**Red run.**
+
+The two initial History tests at 426923c failed to find the combined download after both sources were read. The four tests at 077e6c1 included recent-only decimals and index-only rows after a successful empty exchange read. All four failed on the missing action. At 293630a the new assertions found a combined export for conflicting receipts, a missing legacy pair and a missing reference to excluded rows. At e82773a the route showed a sale for an unknown side and accepted two different market IDs. The focused green run passed 234 tests across the History route and indexed receipt list.
+
+**Green run.**
+
+With Node 22 and the tracked example settings, 5,938 tests passed in 280 files. Application TypeScript, repository guards and the production build passed. Four local Chrome layout tests passed for dated trades and orders at 320 px with 200% text and at 1280 px with default text. The trade checks read both rows of the actual CSV download. The production build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Deliberate change, restored | Test that failed |
+| --- | --- |
+| export only the first visible page | keeps recent and indexed downloads distinct across a mixed page boundary |
+| omit recent-only fills | exports one reconciled trade range |
+| drop the second wallet receipt | keeps both wallet receipts in a reconciled |
+| count trade size on both wallet receipts | keeps both wallet receipts in a reconciled |
+| drop the per-side fee | keeps both wallet receipts in a reconciled |
+| round the large indexed gross | exports one reconciled trade range |
+| round the matched net | exports one reconciled trade range |
+| remove a withdrawal mark | exports one reconciled trade range |
+| swap record sources | exports one reconciled trade range |
+| swap the requested UTC bounds | exports one reconciled trade range |
+| use the index time for the exchange read | exports one reconciled trade range |
+| use the exchange time for the index read | exports one reconciled trade range |
+| omit the undated-record disclosure | exports one reconciled trade range |
+| omit the scope of the index read | exports one reconciled trade range |
+| hide a failed withdrawal lookup | exports indexed trades after a successful empty exchange read |
+| misplace the last-page height columns | exports indexed trades after a successful empty exchange read |
+| offer a combined file after a failed exchange read | removes matched amounts from the list and download when the exchange read is failed |
+| offer a combined file while the exchange is loading | removes matched amounts from the list and download when the exchange read is loading |
+| round an older exact exchange price | retains the pair symbol |
+| lose the exchange quote sum | exports exact exchange amounts in coin units |
+| substitute gross for net coins | exports exact exchange amounts in coin units |
+| put a coin-denominated fee in the smallest-unit column | exports exact exchange amounts in coin units |
+| omit a legacy market symbol | retains the pair symbol |
+| report a missing trade side as a sale | retains the pair symbol |
+| omit the location of excluded records | exports exact exchange amounts in coin units |
+| permit a conflicting wallet receipt | allows identical exchange repeats once but withholds a mixed export for a conflicting receipt |
+| ignore a conflicting market ID | allows identical exchange repeats once but withholds a mixed export for a conflicting market ID |
+| reject identical repeated receipts | allows identical exchange repeats once but withholds a mixed export for a conflicting receipt |
+| omit the completed index read from History | exports one reconciled trade range |
+
+**Pre-submission review.**
+
+Compared the final diff with main at 4f14b4a and the B3 acceptance criteria. Reviewed the date filters, funding-wallet and device-key routing, source readiness, exact receipt mapping and CSV escaping, including the earlier trade list, source reconciliation, matched buy amounts and withdrawn snapshots in #193 through #196. The first version silently chose one of two contradictory recent-only receipts and lost legacy pair and side information. The final export accepts equivalent repeats, identifies conflicting receipts, keeps the available market symbol and leaves an unknown side blank. Records lacking a usable ID or time have a source-specific download and the combined file names the omission. The first browser assertion misread CSV line endings; inspecting the downloaded bytes and correcting the test verified the file in both layouts. The tracked UX learnings were used because the maintained external copy was unavailable.
+
+**Not done.**
+
+Issue #64 and FC-09 remain partial. Historical buy proceeds still depend on a matching wallet receipt. The recent exchange window and an index that trails its target can leave gaps. The source-specific files remain available when a combined file cannot be produced. Live venue-indexer qualification, independent rebuilding and review, and a reconciled order-range download remain open.
+
+- TDD-red: 426923c | src/pages/History.test.tsx | src/components/wallet/TradeCsv.tsx
+- TDD-red: 426923c | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 426923c | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 426923c | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 426923c | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 077e6c1 | src/pages/History.test.tsx | src/components/wallet/TradeCsv.tsx
+- TDD-red: 293630a | src/pages/History.test.tsx | src/components/wallet/TradeCsv.tsx
+- TDD-red: 293630a | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: e82773a | src/pages/History.test.tsx | src/pages/History.tsx
+
 ## 2026-12-11 - Iteration 90, withdrawn snapshots in wallet History (#65)
 
 Wallet History checks the index for withdrawn snapshots after reading a nonempty order or trade date range. The dated lists and their CSVs mark affected records and report whether the complete withdrawal list could be checked. The final range page, source identity and pagination bounds keep the check scoped to the selected index. A failed check preserves the account records and any withdrawal marks already known for that source.

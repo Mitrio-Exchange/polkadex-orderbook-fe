@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 91. PR #196 merged at 4f14b4a. Wallet History exports the reconciled trade range with both source read times, exact receipts and omission notices (#64). The finalized snapshot commitment for a selected trade (#65) is next. Live qualification and independent review remain open.
+
 2026-12-11, Iteration 90. PR #195 merged at 4d3eaa2. Wallet order and trade History check for withdrawn snapshots and record any coverage gap in both dated CSVs (#65). The signed-file check, live handler evidence and independent rebuild remain open. The reconciled trade CSV for the selected dates (#64) is next.
 
 2026-12-11, Iteration 89. PR #194 merged at 2223ffa. Wallet History and its date-range CSV include exact buy proceeds when a matching exchange receipt supplies them (#64). Historical gaps and live qualification remain open. Refreshing withdrawn snapshot status in History (#65) is next.
