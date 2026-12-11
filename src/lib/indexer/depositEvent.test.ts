@@ -40,13 +40,14 @@ describe("the finalized event for a possibly overlapping deposit", () => {
     provider();
     expect(await readIndexedDepositNonce(config, { ...record, extrinsicHash: null })).toBe(nonce);
   });
-  it.each(["genesis","unfinalized","anchor","height","block","venue","event index","method","account","asset","amount","nonce","time","transaction"])
+  it.each(["genesis","unfinalized","anchor","finalized hash","height","block","venue","event index","method","account","asset","amount","nonce","time","transaction"])
     ("refuses a mismatched %s", async damage => {
       const { api, at, chain, block, event } = provider();
       let target = record;
       if (damage === "genesis") api.genesisHash = hex(head);
       if (damage === "unfinalized") chain.getHeader = async () => ({ hash: hex(head), number: "4789" });
       if (damage === "anchor") chain.getHeader = async () => ({ hash: hex(hash), number: "5000" });
+      if (damage === "finalized hash") chain.getHeader = async () => ({ hash: hex(head), number: record.blockNumber });
       if (damage === "height") block.header.number = "4791";
       if (damage === "block") block.header.hash = hex(head);
       if (damage === "venue") api.at = vi.fn(async () => ({ ...at, consts: { venueSettlement: { venueId: 3 } } }));
