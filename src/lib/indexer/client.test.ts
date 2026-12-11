@@ -330,7 +330,7 @@ describe("revoked snapshots", () => {
     expect(result).toEqual({ ok: true, value: new Set(["9007199254740992", "9007199254740993"]) });
     for (const [, init] of fetch.mock.calls) {
       const { query } = JSON.parse(init.body);
-      expect(query.match(/_metadata\\s*\\{([^}]+)/)?.[1]?.trim().split(/\\s+/).sort())
+      expect(query.match(/_metadata\s*\{([^}]+)/)?.[1]?.trim().split(/\s+/).sort())
         .toEqual(["deployments", "genesisHash", "lastProcessedHeight", "targetHeight"]);
     }
   });
