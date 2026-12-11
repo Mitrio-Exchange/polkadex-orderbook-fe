@@ -3866,6 +3866,35 @@ describe("indexed order history for the selected dates", () => {
     expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
+  it.each(["match", "conflict", "other snapshot", "behind", "failed file", "dispute"] as const)(
+    "compares a rebuilt order only with the covered index record (%s)", async mode => {
+    wallet.main = orderOwner;
+    const row = mode === "conflict" ? { ...signedOrder, lots: "5" }
+      : mode === "other snapshot" ? { ...signedOrder, snapshotId: "48" } : signedOrder;
+    const anchor = { ...orderAnchor, blockNumber: mode === "behind" ? "4900" : "300",
+      status: mode === "dispute" ? "disputed" : "accepted" };
+    readTradeAnchor.mockReset().mockResolvedValue(anchor);
+    const view = open([page([row], "done")]); const api = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale"
+        ? new Response(mode === "failed file" ? Uint8Array.of(0) : Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale))) : api(input, init)));
+    const date = new Date(Number(signedOrder.tsMs)); view.rerender(tree(date, date));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Indexed orders" });
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    const expected = { match: "Matches the index", conflict: "Differs from the index", "other snapshot": "The index shows another record.",
+      behind: "The index had not reached this record.", "failed file": "Could not check the order file.", dispute: "This network record is in dispute." }[mode];
+    await screen.findByText(expected);
+    const name = "Export wallet orders from the checked file";
+    if (mode === "failed file" || mode === "dispute") {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    } else {
+      const [head, line] = await downloadHistoryCsv(name);
+      expect(line.split(",")[head.split(",").indexOf("Index check")]).toBe(expected);
+    }
+  });
+
   async function showSignedOrders(rows = [signedOrder], bytes = hexToU8a(outcomeVector.outcomes_scale)) {
     wallet.main = orderOwner;
     const view = open([page(rows, "last")]);
