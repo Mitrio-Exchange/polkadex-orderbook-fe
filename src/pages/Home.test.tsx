@@ -79,7 +79,7 @@ it("keeps wallet, ready and held amounts exact and links unresolved activity to 
   expect(activity.getByRole("link", { name: /91\.000000000000000001 SEND/ })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
   for (const kind of ["adding", "ready", "held", "revoked", "unknown"] as const) expect(activity.getByText(TRANSFER_STATUS[kind])).toBeVisible();
   expect(activity.getByRole("link", { name: /91\.000000000000000001 BACK/ })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
-  for (const ticker of ["PAID", "DONEADD", "FAILED"]) expect(activity.queryByText(new RegExp(ticker))).toBeNull();
+  for (const ticker of ["DONEADD", "FAILED"]) expect(activity.queryByText(new RegExp(ticker))).toBeNull();
 });
 
 it("keeps failed sources unknown while independent successful reads stay visible", () => {
@@ -137,3 +137,12 @@ it.each(["EXPIRED: claims closed", "RETURNED: credited back to your trading bala
     expect(activity.getByText("Time to collect has run out. We do not know if the coins are back in your funds.")).toBeVisible();
   },
 );
+
+it("keeps a live collection accessible from Home while a wallet payment is unconfirmed", () => {
+  connect();
+  txs.allWithdrawals = [move("CLAIMED", "PAID")];
+  render(ui());
+  const activity = section("In progress");
+  expect(activity.getByRole("link", { name: /91\.000000000000000001 PAID/ })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
+  expect(activity.getByText("A collection was seen. The wallet payment still needs a check.")).toBeVisible();
+});

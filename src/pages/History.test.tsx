@@ -1131,6 +1131,21 @@ describe("collection evidence in Sends to wallet", () => {
     view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
     expect(screen.queryByText(source.extrinsicHash)).toBeNull();
   });
+  it("shows indexed evidence on a single checked send and returns to the observed status when the lookup fails", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    serve([collectionResult, { errors: [{ message: "gone" }] }]);
+    start();
+    await userEvent.click(button());
+    const indexed = "A collection record was found. Check the network record for its destination.";
+    expect(await screen.findByText(indexed)).toBeVisible();
+    const [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Status")]).toBe(indexed);
+    await userEvent.click(button());
+    expect(await screen.findByText("Could not check this record. Try again.")).toBeVisible();
+    expect(screen.queryByText(indexed)).toBeNull();
+    expect(screen.getByText("A collection was seen. The wallet payment still needs a check.")).toBeVisible();
+  });
+
   it("keeps the collected row through an empty lookup and a failed retry", async () => {
     serve([{ data: { ...healthFixture.data, venueWithdrawals: { nodes: [], pageInfo: { endCursor: null, hasNextPage: false } } } },
       { errors: [{ message: "offline" }] }]);

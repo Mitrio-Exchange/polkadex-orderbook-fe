@@ -139,7 +139,7 @@ it("corrects the saved expiry notice on reload and preserves unrelated entries a
   const expected = "Time to collect has run out. We do not know if the coins are back in your funds.";
   const original = { id: "old-send", message: "Send to wallet: 2 VQ", description: old, category: "General",
     type: "Information", active: false, date: 200, href: "/wallet/activity?tab=withdrawals" };
-  const other = { ...original, id: "other", description: "Your coins are in your wallet.", active: true, date: 190 };
+  const other = { ...original, id: "other", description: "Some calls went through.", active: true, date: 190 };
   const elsewhere = { ...original, id: "elsewhere", href: "/wallet/activity?tab=deposits", date: 180 };
   const announcement = { ...original, id: "notice-for-everyone", category: "Announcements" as const, type: "Information" as const, date: 170 };
   const key = notificationKey(account);
@@ -156,4 +156,18 @@ it("corrects the saved expiry notice on reload and preserves unrelated entries a
     setRemoteAnnouncements([]);
     localStorage.removeItem(key);
   }
+});
+
+it("corrects a stored collection success without changing another list or the notice identity", () => {
+  const original = { id: "old", message: "Send to wallet: 9 UNIT", description: "Your coins are in your wallet.",
+    category: "General", type: "Success", active: false, date: 300, href: "/wallet/activity?tab=withdrawals" };
+  const other = { ...original, id: "add", href: "/wallet/activity?tab=deposits" };
+  const key = notificationKey("collection-reader");
+  localStorage.setItem(key, JSON.stringify([original, other]));
+  try {
+    const records = getNotifications("collection-reader");
+    expect(records.find(row => row.id === original.id)).toEqual({ ...original, type: "Information",
+      description: "A collection was seen. The wallet payment still needs a check." });
+    expect(records.find(row => row.id === other.id)).toEqual(other);
+  } finally { localStorage.removeItem(key); }
 });

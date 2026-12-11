@@ -137,7 +137,7 @@ describe("notices use the journey's words and state only the observed result", (
     ["transferToTradingAccount", "CONFIRMED", "added", "Success"],
     ["transferToFundingAccount", "CONFIRMED", "notReady", "Information"],
     ["transferToFundingAccount", "READY: fast lane", "ready", "Information"],
-    ["transferToFundingAccount", "CLAIMED", "collected", "Success"],
+    ["transferToFundingAccount", "CLAIMED", "collected", "Information"],
     ["transferToFundingAccount", "DISPUTED: private detail", "held", "Information"],
     ["transferToFundingAccount", "RETURNED: private detail", "expired", "Information"],
     ["transferToFundingAccount", "EXPIRED: claims closed", "expired", "Information"],
