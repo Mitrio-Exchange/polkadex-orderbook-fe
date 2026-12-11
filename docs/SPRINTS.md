@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 78, save and restore wallet sends (#59)
+
+Send to wallet saves the public request before it reaches the gateway. The request records the wallet, asset ID, exact units, coin display details and signed request number. Both send entry points show these records after reload, including offline. A direct reply can show receipt or refusal. A missing or inconsistent reply stays pending. A matching unresolved amount cannot be sent again from this browser and site. A different send gets a distinct request number. The saved data contains no signature.
+
+**Red run.** With the tracked example configuration, three service tests failed at e250107 because nothing was written before dispatch, a full store allowed a send and reload had no request list. Eight tests failed at 5a4a8fa for saved amounts, receipts and refusals, cross-tab updates, stale nonces and the unreadable-store state. Four failed at d3f80d3 for a silently ignored write, wallet-change cleanup, a repeated amount and the result screen. Two assertions failed at 2196e91 before simplifying the saved-state copy. Eight failed at a62342c for contradictory receipts, unusable coin metadata and missing local read retry. At ab3dd26 saved rows displaced the confirm button. Three failed at 53841a1 because an ambiguous status led to another signature or a definite refusal. The two additional probe regressions are recorded below.
+
+**Green run.** Ran the full suite with Node 22 and the tracked example configuration. All 5,596 tests in 274 files passed. TypeScript, repository guards and the production build passed. The build retains its existing large-chunk warning.
+
+**Mutation probes.** All 29 deliberate changes were caught and restored.
+
+| Tests | Changes caught |
+| --- | --- |
+| Public request before dispatch, writable storage and reload | Remove the write, skip readback, store the signature, remove wallet scope or allow a matching unresolved send. |
+| Different send, concurrent tabs, refusal and changed wallet | Reuse a nonce after reload, bypass the tab lock, skip collision detection, mark a refusal received or leave a record for an unsent request. |
+| Failed update and corrupt storage | Swallow a failed receipt update or treat unreadable records as empty. The original corruption test also had a full store. Commit 198e0d7 separated these conditions and caught replacement of corrupt data in a writable store. |
+| Contradictory replies and invalid coin details | Accept the wrong units, wrong coin, duplicate effects or unrecordable coin metadata. Treat a mismatched HTTP status as definite or start another nonce lookup after an ambiguous reply. Commit fc397c8 exposed the extra lookup, which the existing guard stopped before signing. |
+| Rereading saved requests | Disconnect cross-tab updates, disconnect same-tab updates, or wait for network access to read local history. |
+| Send form and result | Round the saved amount, swap request or exchange references, enable confirmation on read failure, detach the read retry, allow the matching pending amount, remove the result's recovery instructions, or tell a sender with a lost reply that it was received. |
+
+**Pre-submission review.** Compared the full branch with main at 4eb883a, issue #59, the venue response format and the existing transfer and collection flows. Review found that a conflicting response could look received, an ambiguous server error could start a stale-nonce retry, and a coin with invalid metadata could leave an unreadable record. Fixed each test-first. Rechecked wallet changes, late signatures, competing tabs, failed writes, identical amounts, offline reload and the Add funds direction. Earlier saved rows now follow the confirm button. Two mutation tests were strengthened after their first runs missed part of the behavior. The maintained external UX file was unavailable. The review used the tracked copy and the documented withdrawal identifier distinction.
+
+**Still open.** #59 stays open. These tests exercise the app and gateway fixtures. Saved records belong to this site's storage in this browser. A direct reply confirms the exchange received the request. Mapping a lost reply to the exact withdrawal ID still needs V8 or a verified public-log mapping. Operator collection, manual collection fees, fee shortfalls, live finalized payouts and independent review remain open.
+
+- TDD-red: e250107 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: e250107 | src/core/utils/orderbookService/venue/service.test.ts | src/lib/wallet/withdrawalRequests.ts
+- TDD-red: 5a4a8fa | src/core/hooks/useWithdraw.test.tsx | src/core/hooks/useWithdraw.ts
+- TDD-red: 5a4a8fa | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 5a4a8fa | src/pages/Transfer.gate.test.tsx | src/copy/sendToWallet.ts
+- TDD-red: d3f80d3 | src/core/utils/orderbookService/venue/service.test.ts | src/lib/wallet/withdrawalRequests.ts
+- TDD-red: 2196e91 | src/pages/Transfer.gate.test.tsx | src/copy/sendToWallet.ts
+- TDD-red: a62342c | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: a62342c | src/core/utils/orderbookService/venue/service.test.ts | src/lib/wallet/withdrawalRequests.ts
+- TDD-red: a62342c | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: ab3dd26 | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 53841a1 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 53841a1 | src/core/utils/orderbookService/venue/service.test.ts | src/lib/wallet/withdrawalRequests.ts
+- TDD-red: 198e0d7 | src/core/utils/orderbookService/venue/service.test.ts | src/lib/wallet/withdrawalRequests.ts
+- TDD-red: fc397c8 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+
 ## 2026-12-11 - Iteration 77, send directly to the connected wallet (#59)
 
 Funds opens the send form at `/wallet/send`. Both older withdrawal URLs preserve coin selection. The form shows the full receiving wallet address, the spendable trading balance for Max, one confirmation and a link to withdrawal History. Moving to another network remains a separate action. After the user enters an amount, refreshing balances cannot silently select a different coin.

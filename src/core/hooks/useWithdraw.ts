@@ -1,16 +1,35 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useProfile } from "@orderbook/core/providers/user/profile";
-import { VenueError, definiteOrderFailure } from "@/venue/errors";
+import { withdrawalRefused, WITHDRAWAL_REQUEST_EVENT } from "@/lib/wallet/withdrawalRequests";
+import { venueConfig } from "@/config/venue";
 import { TRANSFER_PROGRESS as T } from "@/copy/transferProgress";
 import type { TransferControl, TransferOutcome } from "@/lib/wallet/transferProgress";
 import { venueService, walletKey } from "../utils/orderbookService/venue/service";
 import { refreshFunds, useTrader } from "./venueQueries";
 
 type WithdrawArgs = TransferControl & { asset: string; amount: string };
-export const useWithdraw = () => {
+export const useWithdraw = (readSaved = false) => {
   const queryClient = useQueryClient();
   const trader = useTrader();
   const { selectedAddresses: { mainAddress }, getSigner } = useProfile();
+  const config = venueConfig.ok ? venueConfig.config : null;
+  const identity = JSON.stringify([mainAddress, config?.genesisHash, config?.venueId, config?.pallet]);
+  const enabled = readSaved && !!mainAddress;
+  const saved = useQuery({
+    queryKey: ["venue", "savedWithdrawals", identity], enabled, retry: false, networkMode: "always", gcTime: 0,
+    queryFn: () => venueService().account(trader).withdrawalAttempts(),
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => { void queryClient.invalidateQueries({ queryKey: ["venue", "savedWithdrawals", identity] }); };
+    window.addEventListener("storage", refresh);
+    window.addEventListener(WITHDRAWAL_REQUEST_EVENT, refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener(WITHDRAWAL_REQUEST_EVENT, refresh);
+    };
+  }, [enabled, identity, queryClient]);
   const { mutateAsync, status } = useMutation({
     retry: false,
     mutationFn: async ({ asset, amount, onProgress, canSend }: WithdrawArgs): Promise<TransferOutcome> => {
@@ -26,12 +45,11 @@ export const useWithdraw = () => {
           ? { state: "requested", seq: reply.seq } : { state: "unknown" };
       } catch (error) {
         if (!sent) throw error;
-        const refused = error instanceof VenueError && error.endpoint === "POST /v1/withdrawals" &&
-          (definiteOrderFailure(error.kind) || error.kind === "withdrawals_closed" || error.kind === "bad_withdrawal");
-        return { state: refused ? "refused" : "unknown" };
+        return { state: withdrawalRefused(error) ? "refused" : "unknown" };
       }
     },
     onSettled: () => { void refreshFunds(queryClient).catch(() => undefined); },
   });
-  return { mutateAsync, loading: status === "pending" };
+  return { mutateAsync, loading: status === "pending", attempts: saved.data, reading: enabled && saved.isPending, readFailed: enabled && saved.isError,
+    retrySaved: () => { void saved.refetch(); } };
 };
