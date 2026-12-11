@@ -43,7 +43,9 @@ describe("a leaf's claim (api.md §7, pallet spec §18.14 ruling 74)", () => {
     expect(at({ status: "revoked", claimsClosed: true })).toEqual({ state: "revoked" });
     expect(at({ status: null })).toEqual({ state: "pending" });
     expect(at({ status: "disputed", claimsClosed: true })).toEqual({ state: "disputed", bySigner: true });
-    expect(at({ claimsClosed: true })).toEqual({ state: "returned" });
+    const closed = at({ claimsClosed: true });
+    expect(closed).toEqual({ state: "expired" });
+    expect(claimableByHand(closed)).toBe(false);
     // A public dispute leaves the fast lane open and holds the slow one, even once it would open.
     expect(at({ status: "disputed", publicDispute: true })).toEqual({ state: "claiming", lane: "fast" });
     expect(at({ status: "disputed", publicDispute: true, now: 60n }, 101n)).toEqual({ state: "disputed", bySigner: false });

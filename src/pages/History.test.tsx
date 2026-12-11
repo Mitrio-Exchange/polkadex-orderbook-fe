@@ -2021,3 +2021,19 @@ it("describes only the fees of the selected collection group and leaves missing 
     expect(button).toBeDisabled();
   }
 });
+
+it.each(["EXPIRED: claims closed", "RETURNED: credited back to your trading balance"])(
+  "keeps a send whose collection closed visible in History and CSV without reporting a refund (%s)",
+  async status => {
+    lists = { ...ROWS, allWithdrawals: [{ ...ROWS.allWithdrawals[0], status, amountText: "91.000000000000000001" }] };
+    await open("Withdrawals");
+    const message = "Time to collect has run out. We do not know if the coins are back in your funds.";
+    expect(screen.getByText(message)).toBeVisible();
+    expect(screen.queryByRole("button", { name: COLLECT.collectYourself })).toBeNull();
+    const [header, row] = await downloadHistoryCsv();
+    const values = row.split(",");
+    const columns = header.split(",");
+    expect(values[columns.indexOf("Status")]).toBe(message);
+    expect(values[columns.indexOf("Amount")]).toBe("91.000000000000000001");
+  },
+);

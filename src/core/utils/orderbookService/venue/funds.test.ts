@@ -41,10 +41,13 @@ describe("laneStatus, in the order the pallet checks a claim", () => {
     expect(laneStatus(10n, record({ status: "disputed", fastLaneRoom: 10n }))).toMatch(/^DISPUTED: no lane pays/);
   });
 
-  it("says when a leaf is paid, closed back to the trading balance, revoked or not yet read", () => {
+  it("distinguishes paid, expired, revoked and unread leaves without inferring a return", () => {
     expect(laneStatus(10n, record({ claimed: true, status: "revoked" }))).toBe("CLAIMED");
     expect(laneStatus(10n, record({ status: "revoked" }))).toMatch(/^REVOKED/);
-    expect(laneStatus(10n, record({ claimsClosed: true, fastLaneRoom: 10n }))).toBe("RETURNED: credited back to your trading balance");
+    const closed = record({ claimsClosed: true, fastLaneRoom: 10n });
+    expect(laneStatus(10n, closed)).toMatch(/^EXPIRED:/);
+    expect(laneStatus(10n, { ...closed, claimed: true })).toBe("CLAIMED");
+    expect(laneStatus(10n, { ...closed, status: "revoked" })).toMatch(/^REVOKED:/);
     expect(laneStatus(10n, record({ status: null }))).toMatch(/^PENDING/);
   });
 });

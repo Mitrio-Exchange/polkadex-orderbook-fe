@@ -139,7 +139,9 @@ describe("notices use the journey's words and state only the observed result", (
     ["transferToFundingAccount", "READY: fast lane", "ready", "Information"],
     ["transferToFundingAccount", "CLAIMED", "collected", "Success"],
     ["transferToFundingAccount", "DISPUTED: private detail", "held", "Information"],
-    ["transferToFundingAccount", "RETURNED: private detail", "returned", "Information"],
+    ["transferToFundingAccount", "RETURNED: private detail", "expired", "Information"],
+    ["transferToFundingAccount", "EXPIRED: claims closed", "expired", "Information"],
+    ["transferToFundingAccount", "RETURNED: credited back to your trading balance", "expired", "Information"],
     ["transferToTradingAccount", "FAILED", "failed", "Error"],
     ["transferToFundingAccount", "FUTURE: private detail", "unknown", "Information"],
   ] as const)("matches History for %s with status %s", (factory, status, kind, tone) => {
