@@ -80,18 +80,19 @@ export function compareEarlierOrder(row: ArchivedOrder, item: IndexedOrder) {
   return row.termsSnapshotId && row.outcome && row.filledLots !== null ? H.fileMatchesIndex : H.partialOrderCheck;
 }
 
-export function OrderRecordPicker({ label, action, pending, before, onRead, onEdit, initialNumber = "" }: {
-  initialNumber?: string; onEdit?: () => void;
+export function OrderRecordPicker({ label, action, selected, pending, before, onRead, onEdit }: {
+  selected: string; onEdit: () => void;
   label: string; action: string; pending: string | undefined; before?: string; onRead: (id: string) => void;
 }) {
-  const [number, setNumber] = useState(initialNumber);
+  const [draft, setDraft] = useState("");
+  const number = selected || draft;
   const valid = historyHeight(number) && (before === undefined || BigInt(number) < BigInt(before)) && pending !== number;
   return <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
     event.preventDefault();
     if (valid) onRead(number);
   }}>
     <label className="grid min-w-0 gap-1 text-sm">{label}
-      <input value={number} inputMode="numeric" onChange={event => { setNumber(event.target.value); onEdit?.(); }}
+      <input value={number} inputMode="numeric" onChange={event => { setDraft(event.target.value); onEdit(); }}
         className="min-w-0 rounded border border-border bg-surface px-2 py-1" />
     </label>
     <Button type="submit" size="sm" variant="secondary" disabled={!valid}>{action}</Button>

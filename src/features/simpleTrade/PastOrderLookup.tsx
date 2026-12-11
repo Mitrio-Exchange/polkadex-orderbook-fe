@@ -49,7 +49,7 @@ function EarlierTerms({ order, current, scope, withdrawn }: {
   const mismatch = comparison === H.fileDiffersIndex;
   return <>
     {!id && <p role="status">{H.orderFileEarlier}</p>}
-    <OrderRecordPicker initialNumber={id} onEdit={() => setId("")} label={H.earlierRecord} action={H.readEarlierTerms} before={order.snapshotId}
+    <OrderRecordPicker selected={id} onEdit={() => setId("")} label={H.earlierRecord} action={H.readEarlierTerms} before={order.snapshotId}
       pending={read?.pending ? id : undefined} onRead={number => { setId(number); void scope.check({ snapshotId: number }, "file"); }} />
     {status && <p role="status">{status}</p>}
     {prior && (!row || !row.outcome || mismatch) && <p role="status">{mismatch ? H.orderFileMismatch : H.earlierUnavailable}</p>}
