@@ -1,3 +1,4 @@
+import { TRANSFER_PROGRESS } from "@/copy/transferProgress";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { render as rtlRender, screen, within } from "@testing-library/react";
@@ -361,8 +362,8 @@ it("distinguishes a received request and a refusal from arrival in the wallet", 
   render("/wallet/transfer?direction=to-funding");
   expect(screen.getByText("Exchange record 40")).toBeVisible();
   expect(screen.getByText("The exchange got your request. Check your wallet to see if the coins arrived.")).toBeVisible();
-  expect(screen.getByText("The exchange said no to this request.")).toBeVisible();
-  expect(screen.getByRole("link", { name: "View transfers" })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
+  expect(screen.getByText(`The exchange said no to this request. Check the amount and your balance in ${TERMS.funds}.`)).toBeVisible();
+  expect(screen.getByRole("link", { name: TRANSFER_PROGRESS.activity })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
 });
 
 it("explains a failed recovery read and holds confirmation while the saved send is unreadable", async () => {
