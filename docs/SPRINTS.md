@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 128, failed transfer guidance in History (#56)
+
+Failed deposits and withdrawals in History suggest checking the balance in Funds. New notifications use the same words. On reload the browser shows the updated wording for matching old transfer errors without rewriting stored records. Unrecognized outcomes stay unknown.
+
+**Red run.**
+
+At e50f349 the two History.test.tsx cases for failed transfers received only "This did not go through." Both expected a balance check in Funds. At 09463c9 the focused History, notifications and notificationStore run had five failures and ten passes. Both new notices and the stored error lacked the check. A review probe dropping the General category guard initially survived. At 19258b8 the new announcement fixture failed against that mutation because its text changed.
+
+**Green run.**
+
+All 15 focused cases passed after restoration. The full suite passed 6,501 tests in 289 files. App and browser TypeScript checks, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 31 hosted, 17 static-site and one maintenance test.
+
+**Mutation probes.**
+
+Restored each change and repeated the probes after adding the announcement case.
+
+| Change | Failing checks |
+| --- | --- |
+| Drop the balance check | Both History tabs and both new failure notices |
+| Give unknown transfers the failure guidance | Both History tabs and the unrecognized withdrawal notice |
+| Omit deposits or omit withdrawals, separately | Saved transfer failures on reload, missing add or send guidance |
+| Drop the error type or the route check, separately | Saved transfer failures on reload, unrelated notice changed |
+| Match a prefix instead of the whole old message | Saved transfer failures on reload, longer description changed |
+| Change the read flag | Saved transfer failures on reload, read state changed |
+| Drop the General category guard | Saved transfer failures on reload, announcement changed |
+
+**Pre-submission review.**
+
+Compared with main 6086189, #56 and the transfer guidance from #228. Reviewed History status mapping, Home filtering, notice creation, stored notices and the existing expiry and collection corrections. The shared wording alone left old errors unchanged. Added failing coverage before handling them. Verified the final diff preserves read state, dates, IDs, links, announcements and unrelated entries. Home still excludes failed transfers from In progress. The change does not retry transfers or infer that funds were returned.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Next is reduced motion for loading indicators (#89). These checks use local fixtures. Used the repository UX learnings because the maintained Mitrio file was absent. Obtain the current file before release.
+
+- TDD-red: e50f349 | src/pages/History.test.tsx | src/copy/transferStatus.ts
+- TDD-red: 09463c9 | src/core/constants/notifications.test.ts | src/copy/transferStatus.ts
+- TDD-red: 09463c9 | src/core/providers/public/settings/notificationStore.test.ts | src/core/providers/public/settings/helpers.ts
+- TDD-red: 19258b8 | src/core/providers/public/settings/notificationStore.test.ts | src/core/providers/public/settings/helpers.ts
+
 ## 2026-12-11 - Iteration 127, reduced motion for trade and wallet controls (#89)
 
 With reduced motion enabled, the price sheet and wallet dialog fade in without moving. Controls using the shared transition class change immediately. The default motion setting keeps the original entry effects and transitions.

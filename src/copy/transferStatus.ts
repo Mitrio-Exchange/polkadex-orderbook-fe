@@ -15,6 +15,7 @@ import { TERMS, inSentence } from "./terms";
 const collect = inSentence(TERMS.collect);
 
 // Stored by previous releases. Match this exact text when reading the old notice.
+export const LEGACY_FAILED_NOTICE = "This did not go through.";
 export const LEGACY_COLLECTED_NOTICE = "Your coins are in your wallet.";
 export const LEGACY_EXPIRED_NOTICE = "This send was undone. The coins are back in Ready to trade.";
 
@@ -34,7 +35,7 @@ export const TRANSFER_STATUS: Record<TransferStatusKind, string> = {
   expired: "Time to collect has run out. We do not know if the coins are back in your funds.",
   added: `Your coins are ${inSentence(TERMS.readyToTrade)}.`,
   adding: "The network has it. The exchange has not added it yet.",
-  failed: "This did not go through.",
+  failed: `${LEGACY_FAILED_NOTICE} Check your balance in ${TERMS.funds}.`,
   /* An unknown status is said in words, never printed as it arrived. */
   unknown: "We do not know where this stands yet.",
 };
