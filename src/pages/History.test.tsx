@@ -2216,6 +2216,22 @@ describe("indexed order history for the selected dates", () => {
     expect(calls).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps an order range separate from another end date and from Trade History", async () => {
+    const view = open([page([first], "one")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("button", { name: save });
+    view.rerender(tree(from, from));
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+    view.rerender(tree());
+    expect(await screen.findByRole("button", { name: save })).toBeVisible();
+    await userEvent.click(screen.getByRole("link", { name: "Trade History" }));
+    expect(screen.getByRole("button", { name: "Read indexed trades for these dates" })).toBeVisible();
+    expect(screen.queryByText(/All trade pages returned by the index/)).toBeNull();
+    await userEvent.click(screen.getByRole("link", { name: "Order History" }));
+    expect(await screen.findByRole("button", { name: save })).toBeVisible();
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
   it("withholds an order export when the deployment changes across pages and restarts with a fresh cursor", async () => {
     const changed = page([second], "last");
     changed.data._metadata = { ...healthFixture.data._metadata, deployments: { "1": "new" } };
