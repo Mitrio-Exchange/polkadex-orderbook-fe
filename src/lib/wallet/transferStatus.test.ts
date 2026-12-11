@@ -19,7 +19,9 @@ const WITHDRAWALS: [string, keyof typeof TRANSFER_STATUS][] = [
   ["REVOKED: governance's recovery snapshot holds it", "revoked"],
   ["PENDING: the chain's record of its snapshot is not read yet", "requested"],
   ["DISPUTED: no lane pays while a signer's dispute stands", "held"],
-  ["RETURNED: credited back to your trading balance", "returned"],
+  ["EXPIRED: claims closed", "expired"],
+  ["RETURNED: credited back to your trading balance", "expired"],
+  ["RETURNED: back", "expired"],
   ["READY: fast lane, paid at once", "ready"],
   ["DISPUTED: the fast lane has no room and the slow lane waits for the dispute", "held"],
   ["DISPUTED: the slow lane waits for a dispute on an earlier snapshot", "held"],
@@ -32,6 +34,8 @@ const WITHDRAWALS: [string, keyof typeof TRANSFER_STATUS][] = [
   ["FAILED", "failed"],
 ];
 const DEPOSITS: [string, keyof typeof TRANSFER_STATUS][] = [
+  ["EXPIRED: claims closed", "unknown"],
+  ["RETURNED: credited back to your trading balance", "unknown"],
   ["CONFIRMED", "added"],
   ["PENDING: the venue has not applied it yet", "adding"],
   ["FAILED", "failed"],
@@ -91,7 +95,7 @@ describe("every branch of the service's laneStatus has a known kind", () => {
     ["revoked", r({ status: "revoked" }), "revoked"],
     ["no record", r({ status: null }), "requested"],
     ["a signer's dispute", r({ status: "disputed" }), "held"],
-    ["claims closed", r({ claimsClosed: true }), "returned"],
+    ["claims closed", r({ claimsClosed: true }), "expired"],
     ["fast lane", r({ fastLaneRoom: 10n }), "ready"],
     ["a public dispute, no room", r({ status: "disputed", publicDispute: true }), "held"],
     ["slow lane held (ruling 82)", r({ now: 1300n, disputePending: true }), "held"],

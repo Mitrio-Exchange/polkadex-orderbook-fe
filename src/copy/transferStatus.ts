@@ -14,6 +14,9 @@ import { TERMS, inSentence } from "./terms";
 
 const collect = inSentence(TERMS.collect);
 
+// Stored by previous releases. Match this exact text when reading the old notice.
+export const LEGACY_EXPIRED_NOTICE = "This send was undone. The coins are back in Ready to trade.";
+
 export const TRANSFER_STATUS: Record<TransferStatusKind, string> = {
   collected: "Your coins are in your wallet.",
   /* The network pays a ready send (ruling 74); collecting it by hand stays on the panel above. */
@@ -27,7 +30,7 @@ export const TRANSFER_STATUS: Record<TransferStatusKind, string> = {
     that means for the user is not confirmed (V10), so no outcome is said.
   */
   revoked: `A safety check stopped this send. You cannot ${collect} it for now. This page will say what happens next.`,
-  returned: `This send was undone. The coins are back in ${TERMS.readyToTrade}.`,
+  expired: "Time to collect has run out. We do not know if the coins are back in your funds.",
   added: `Your coins are ${inSentence(TERMS.readyToTrade)}.`,
   adding: "The network has it. The exchange has not added it yet.",
   failed: "This did not go through.",

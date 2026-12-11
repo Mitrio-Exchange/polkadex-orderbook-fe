@@ -78,7 +78,8 @@ it("keeps wallet, ready and held amounts exact and links unresolved activity to 
   expect(activity.getByRole("link", { name: /91\.000000000000000001 ADD/ })).toHaveAttribute("href", "/wallet/activity?tab=deposits");
   expect(activity.getByRole("link", { name: /91\.000000000000000001 SEND/ })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
   for (const kind of ["adding", "ready", "held", "revoked", "unknown"] as const) expect(activity.getByText(TRANSFER_STATUS[kind])).toBeVisible();
-  for (const ticker of ["PAID", "DONEADD", "BACK", "FAILED"]) expect(activity.queryByText(new RegExp(ticker))).toBeNull();
+  expect(activity.getByRole("link", { name: /91\.000000000000000001 BACK/ })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
+  for (const ticker of ["PAID", "DONEADD", "FAILED"]) expect(activity.queryByText(new RegExp(ticker))).toBeNull();
 });
 
 it("keeps failed sources unknown while independent successful reads stay visible", () => {
@@ -123,3 +124,16 @@ it("shows known holdings even when no trading pairs are listed", () => {
   balances.assetsState = "ready"; view.rerender(ui());
   expect(section("Your coins").getByText(/No coins yet/)).toBeVisible();
 });
+
+it.each(["EXPIRED: claims closed", "RETURNED: credited back to your trading balance"])(
+  "links an expired send with an unconfirmed return from In progress to History (%s)",
+  status => {
+    connect();
+    txs.allWithdrawals = [move(status, "SEND")];
+    render(ui());
+    const activity = section("In progress");
+    expect(activity.getByRole("link", { name: /91\.000000000000000001 SEND/ }))
+      .toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
+    expect(activity.getByText("Time to collect has run out. We do not know if the coins are back in your funds.")).toBeVisible();
+  },
+);

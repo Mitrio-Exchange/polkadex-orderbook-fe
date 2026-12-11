@@ -539,7 +539,7 @@ message, no network fee). Tracker: "On its way. About 6 minutes." Result:
 | Delayed (someone asked the network to check) | Delayed. Someone asked the network to check this group. | Smaller amounts may still arrive. There is no set time. |
 | Delayed (one of the checkers asked) | Delayed. The network is checking this group. | Nothing from this group can arrive until the check ends. There is no set time. |
 | Not sent from this group | Not sent yet. The network stopped this group. | The network's voters must agree on a fix. We do not know when. We will show it here. |
-| Returned | Back in your funds. | It was not collected in time, so it came back. You can send it again. |
+| Collection window closed without a recorded payout | Time to collect has run out. | We do not know if the coins are back in your funds. |
 
 In-flight items come from the gateway's withdrawals stream and the chain; the
 indexer only records the moment a payout lands (`WithdrawalClaimed`), so History

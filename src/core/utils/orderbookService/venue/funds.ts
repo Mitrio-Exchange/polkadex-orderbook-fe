@@ -18,7 +18,7 @@ export const laneStatus = (amount: bigint, r: ClaimRecord): TransactionStatus =>
   if (r.status === "revoked") return "REVOKED: governance's recovery snapshot holds it";
   if (r.status === null) return "PENDING: the chain's record of its snapshot is not read yet";
   if (r.status === "disputed" && !r.publicDispute) return "DISPUTED: no lane pays while a signer's dispute stands";
-  if (r.claimsClosed) return "RETURNED: credited back to your trading balance";
+  if (r.claimsClosed) return "EXPIRED: claims closed";
   if (amount <= r.fastLaneRoom) return "READY: fast lane, paid at once";
   if (r.status === "disputed") return "DISPUTED: the fast lane has no room and the slow lane waits for the dispute";
   if (r.slowLaneOpensAt !== null && r.now >= r.slowLaneOpensAt) {

@@ -101,7 +101,7 @@ export type Balance = {
 export type TransactionType = "DEPOSIT" | "WITHDRAW";
 // A venue withdrawal's status leads with its state and says why after a colon, in the record's
 // terms: "READY: fast lane, paid at once", "WAITING: slow lane opens at block 1240" (venue/funds.ts).
-type LaneWord = "PENDING" | "READY" | "WAITING" | "DISPUTED" | "RETURNED" | "REVOKED";
+type LaneWord = "PENDING" | "READY" | "WAITING" | "DISPUTED" | "EXPIRED" | "RETURNED" | "REVOKED";
 export type TransactionStatus = "PENDING" | "CONFIRMED" | "FAILED" | "READY" | "CLAIMED" | `${LaneWord}: ${string}`;
 export type Transaction = {
   txType: TransactionType;

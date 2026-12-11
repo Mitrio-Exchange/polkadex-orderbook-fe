@@ -7,6 +7,39 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 80, distinguish expiry from a return of trading funds (#59)
+
+History, its CSV export, Home and wallet notifications now distinguish an unpaid send whose collection window closed. They say the return to trading funds is unknown. The send remains accessible from Home. History keeps its exact amount and offers no manual collection for it. The chain adapter and the venue library give priority to the existing paid, revoked and dispute records. Older RETURNED rows follow the same rule, including saved withdrawal notices from previous releases.
+
+**Red run.** At 06950cc, 16 tests failed across six files. The closed leaf returned `RETURNED: credited back to your trading balance` where the test expected an EXPIRED status. History and notices asserted a return, and Home dropped the unresolved send. At 1873fd8 the stored-notification test still read the old refund sentence after reload. A mutation initially exposed missing deposit-direction coverage. Two new deposit cases and a published-announcement case at f8e186a failed under their respective mutations. A typed withdrawal fixture rejected the EXPIRED word against the previous transaction type and passed with the change restored.
+
+**Green run.** All 5,660 application tests in 275 files passed with Node 22 and the tracked example configuration. The targeted transaction-type check, normal TypeScript check, repository guards and production build passed. The production build retains its bundle-size warning.
+
+**Mutation probes.** The tests caught 15 runtime mutations. The additional compiler probe removed EXPIRED from the public transaction type and failed on the typed fixture. All 16 changes were restored.
+
+| Targeted test (name or parameterized prefix) | Changes the test caught |
+| --- | --- |
+| distinguishes paid, expired | closed shown as refunded, closed still collectible, paid leaf lost at expiry, revoked leaf lost at expiry |
+| follows the pallet | SDK infers return, SDK treats expired as claimable |
+| a withdrawal | legacy record mapped as paid, current record mapped as pending |
+| deposit | deposit inherits expired send status |
+| links an expired send | hide unresolved send on Home |
+| keeps a send whose collection closed | say expiry paid back |
+| corrects the saved expiry notice | keep old notice at reload, replace unrelated description, replace an announcement, replace a deposit notice |
+| accepts current and historical expiry words | Remove EXPIRED from the Transaction status type. |
+
+**Pre-submission review.** Compared the full branch with main at 724c967, #59, PR #185, the claim-state readers, indexed collection reconciliation and the normal History, Home and notification paths. Review found that the notification drawer could still show a refund from an older release after reload. Added a failing storage test and corrected the exact historical withdrawal notice on read. Checked that its ID, date, read state and link survive and that unrelated entries keep their text. Checked existing tests for paid and revoked precedence, dispute holds and matching indexed collection records. The direction mutation initially survived because deposit fixtures had no expiry words. The expanded tests now catch it. The maintained external UX file was unavailable, so the review used the tracked guidance.
+
+**Not done.** #59 remains partial. The venue team owns src/venue/. This change updates its claim-state label and tests. The chain's closed flag provides no receipt for a trading-balance credit. The indexed collection event path remains separate. The current live-head paid marker still needs a finality check before the app can rely on it as payout evidence. A lost response still needs V8 or a verified mapping to its assigned withdrawal ID. Live operator collection, finalized wallet payout and independent review remain open.
+
+- TDD-red: 06950cc | src/venue/claims.test.ts | src/venue/claims.ts
+- TDD-red: 06950cc | src/core/utils/orderbookService/venue/funds.test.ts | src/core/utils/orderbookService/venue/funds.ts
+- TDD-red: 06950cc | src/lib/wallet/transferStatus.test.ts | src/lib/wallet/transferStatus.ts
+- TDD-red: 06950cc | src/pages/Home.test.tsx | src/pages/Home.tsx
+- TDD-red: 06950cc | src/pages/History.test.tsx | src/copy/transferStatus.ts
+- TDD-red: 1873fd8 | src/core/providers/public/settings/notificationStore.test.ts | src/core/providers/public/settings/helpers.ts
+- TDD-red: e74a449 | src/core/utils/orderbookService/types.test.ts | src/core/utils/orderbookService/types.ts
+
 ## 2026-12-11 - Iteration 79, review manual collection fees (#59)
 
 In History, a sender can review the native network fee for the ready sends in one snapshot before opening the wallet. The panel shows the exact additional amount needed when the wallet is short, down to one base unit. A failed or expired estimate can be checked again. The provider checks the current leaves, proof, signer, call bytes, fees and funds before submission and reprices remaining sends after each finalized call.

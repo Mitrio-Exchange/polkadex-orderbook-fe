@@ -1,3 +1,5 @@
+import { LEGACY_EXPIRED_NOTICE, TRANSFER_STATUS } from "@/copy/transferStatus";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { scopedKey } from "@/config/activeNetwork";
 import { additionalNotifications } from "./notifications";
 import { pruneStoredNotifications } from "./pruneStored";
@@ -98,7 +100,9 @@ export const getNotifications = (account = ""): T.Notification[] => {
     dismissed
   )
     .filter((e) => e.message && e.category && e.description)
-    ?.sort((a, b) => b.date - a.date);
+    .map(n => n.category === "General" && n.description === LEGACY_EXPIRED_NOTICE &&
+      n.href === historyLink(HISTORY_TAB.withdrawals) ? { ...n, description: TRANSFER_STATUS.expired } : n)
+    .sort((a, b) => b.date - a.date);
   const seen = new Set(localNotifications.map((n) => n.id));
 
   const filteredAdditionalNotifications = allAnnouncements().filter(

@@ -33,13 +33,14 @@ export const disputeThrough = (
 // revoked   never claimable: governance's recovery snapshot holds it
 // pending   the chain has not accepted its snapshot yet
 // disputed  a signer's dispute closes both lanes; a public one holds the slow lane
-// returned  claims closed, so the venue credited it back to the trading balance
+// expired   claims closed without payment. A return to trading funds needs a separate record.
+// returned  older callers may still pass this historical state to claimableByHand.
 // claiming  a lane is open and the verifiers claim it within a few blocks: "claiming automatically"
 // waiting   over the fast lane's room until the slow lane opens at opensAt; the verifiers claim it then
 // held      the slow lane is open, but a dispute on an earlier snapshot could still revoke this one
 //           (DisputePending): the verifiers claim it once governance rejects the dispute
 export type ClaimState =
-  | { state: "claimed" | "revoked" | "pending" | "returned" | "held" }
+  | { state: "claimed" | "revoked" | "pending" | "expired" | "returned" | "held" }
   | { state: "disputed"; bySigner: boolean }
   | { state: "claiming"; lane: "fast" | "slow" }
   | { state: "waiting"; opensAt: bigint | null; now: bigint };
@@ -50,7 +51,7 @@ export const claimState = (amount: bigint, r: ClaimRecord): ClaimState => {
   if (r.status === "revoked") return { state: "revoked" };
   if (r.status === null) return { state: "pending" };
   if (r.status === "disputed" && !r.publicDispute) return { state: "disputed", bySigner: true };
-  if (r.claimsClosed) return { state: "returned" };
+  if (r.claimsClosed) return { state: "expired" };
   if (amount <= r.fastLaneRoom) return { state: "claiming", lane: "fast" };
   if (r.status === "disputed") return { state: "disputed", bySigner: false };
   if (r.slowLaneOpensAt !== null && r.now >= r.slowLaneOpensAt) {
