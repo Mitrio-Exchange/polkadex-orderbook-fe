@@ -1,4 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { historyLink, HISTORY_TAB } from "@/lib/routes/history";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Outlet, useLocation } from "react-router-dom";
 import { App } from "./App";
 
@@ -29,4 +31,101 @@ it("renders Home at the root while keeping the Markets directory at its own URL"
 it("registers the risk document on the live exchange", async () => {
   render(<MemoryRouter initialEntries={["/risks"]}><App /></MemoryRouter>);
   expect(await screen.findByRole("heading", { name: "Risk reference" })).toBeVisible();
+});
+
+const networkConnection = vi.hoisted(() => vi.fn());
+vi.mock("@orderbook/core/utils/orderbookService/venue/chain", async original => ({
+  ...await original<typeof import("@orderbook/core/utils/orderbookService/venue/chain")>(), chainConnection: networkConnection,
+}));
+const network = "0x" + "11".repeat(32);
+vi.mock("@/config/venue", async original => ({
+  ...await original<typeof import("@/config/venue")>(), venueConfig: { ok: true, config: {
+    genesisHash: "0x" + "11".repeat(32), venueId: 0, pallet: "VenueSettlement", rpcUrl: "wss://venue.invalid",
+  } },
+}));
+const blockHash = "0x" + "ab".repeat(32);
+const headHash = "0x" + "cd".repeat(32);
+const transaction = "0x" + "ef".repeat(32);
+const account = "0x" + "22".repeat(32);
+const asHex = (value: string) => ({ toHex: () => value });
+const recordPath = (kind: string, id: string) => `/wallet/activity/record/${network}/0/VenueSettlement/${kind}/4790/${id}`;
+
+function networkFixture() {
+  const deposit = { section: "venueSettlement", method: "Deposited", data: [
+    account, { type: "Local", value: "7" }, "900719925474099300000001", "9007199254740993",
+  ] };
+  const claimed = { section: "venueSettlement", method: "WithdrawalClaimed", data: [
+    "9007199254740993", "2", account, { type: "Native", value: "" }, "500000000",
+  ] };
+  const events = [deposit, claimed].map(event => ({ event, phase: { isApplyExtrinsic: true, asApplyExtrinsic: 0 } }));
+  const block = { header: { hash: asHex(blockHash), number: "4790" }, extrinsics: [{ hash: asHex(transaction) }] };
+  const at = { consts: { venueSettlement: { venueId: 0 } }, query: {
+    timestamp: { now: async () => "1796446932000" }, system: { events: async () => events },
+  } };
+  const chain = { getFinalizedHead: async () => asHex(headHash), getHeader: async () => ({ hash: asHex(headHash), number: "4800" }),
+    getBlockHash: vi.fn(async () => asHex(blockHash)), getBlock: vi.fn(async () => ({ block })) };
+  const api = { isReady: Promise.resolve(), genesisHash: asHex(network), consts: at.consts, rpc: { chain }, at: vi.fn(async () => at) };
+  networkConnection.mockReturnValue(api);
+  return { api, at, chain, block, events };
+}
+function openRecord(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></QueryClientProvider>);
+}
+
+describe("network record links", () => {
+  beforeEach(() => networkConnection.mockReset());
+
+  it.each([
+    ["deposit", "4790-0", "900719925474099300000001", "local:7"],
+    ["withdrawal", "9007199254740993-2", "500000000", "native"],
+  ])("opens the finalized %s event directly from a shared link", async (kind, id, units, asset) => {
+    const { api } = networkFixture();
+    openRecord(recordPath(kind, id));
+    expect(await screen.findByRole("heading", { name: "Network record" })).toBeVisible();
+    expect(await screen.findByText(blockHash)).toBeVisible();
+    expect(screen.getByText(units)).toBeVisible();
+    expect(screen.getByText(asset)).toBeVisible();
+    expect(screen.getByText(account)).toBeVisible();
+    expect(screen.getByText(transaction)).toBeVisible();
+    expect(screen.getByText("9007199254740993")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Back to transfers" })).toHaveAttribute("href", historyLink(kind === "deposit" ? HISTORY_TAB.deposits : HISTORY_TAB.withdrawals));
+    expect(api.at).toHaveBeenCalledWith(blockHash);
+  });
+  it.each(["network", "venue", "pallet", "height", "event", "oversize"])("rejects a mismatched or invalid %s link before connecting", async kind => {
+    const path = recordPath("deposit", "4790-0");
+    const invalid = { network: path.replace(network, headHash), venue: path.replace("/0/", "/1/"),
+      pallet: path.replace("VenueSettlement", "AnotherVenue"), height: path.replace("/4790/", "/4789/"),
+      event: path.replace("4790-0", "4790-01"), oversize: path.replace("4790-0", "4790-4294967296") }[kind]!;
+    openRecord(invalid);
+    expect(await screen.findByRole("alert")).toHaveTextContent("This link does not match a transfer on the configured network.");
+    expect(networkConnection).not.toHaveBeenCalled();
+  });
+  it.each(["unfinalized", "node network", "historical venue", "block hash", "event kind", "wrong leaf", "repeated leaf"])("withholds a transfer record for %s evidence", async problem => {
+    const { api, at, block, chain, events } = networkFixture();
+    if (problem === "unfinalized") chain.getHeader = async () => ({ hash: asHex(headHash), number: "4789" });
+    if (problem === "node network") api.genesisHash = asHex(headHash);
+    if (problem === "historical venue") api.at = vi.fn(async () => ({ ...at, consts: { venueSettlement: { venueId: 5 } } }));
+    if (problem === "block hash") block.header.hash = asHex(headHash);
+    if (problem === "event kind") events[0].event.method = "Foreign";
+    if (problem === "wrong leaf") events[1].event.data[1] = "3";
+    if (problem === "repeated leaf") events.push(events[1]);
+    openRecord(problem.endsWith("leaf") ? recordPath("withdrawal", "9007199254740993-2") : recordPath("deposit", "4790-0"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not verify this transfer in the finalized network records.");
+    expect(screen.queryByText(account)).toBeNull();
+    expect(screen.queryByText(transaction)).toBeNull();
+  });
+});
+
+it("retries a temporarily unavailable block and handles a deposit outside a transaction", async () => {
+  const { chain, events } = networkFixture();
+  chain.getBlock.mockRejectedValueOnce(Error("archived data unavailable"));
+  events[0].phase.isApplyExtrinsic = false;
+  openRecord(recordPath("deposit", "4790-0"));
+  const retry = await screen.findByRole("button", { name: "Check again" });
+  fireEvent.click(retry);
+  expect(await screen.findByText(blockHash)).toBeVisible();
+  expect(screen.queryByText(transaction)).toBeNull();
+  expect(screen.getByText("900719925474099300000001")).toBeVisible();
+  expect(chain.getBlock).toHaveBeenCalledTimes(2);
 });

@@ -62,3 +62,28 @@ describe("the finalized event for a possibly overlapping deposit", () => {
       await expect(readIndexedDepositNonce(config, target)).rejects.toThrow();
     });
 });
+
+it("withholds the overlap nonce if the finalized event points outside the block's transactions", async () => {
+  const { block } = provider();
+  block.extrinsics.length = 0;
+  await expect(readIndexedDepositNonce(config, { ...record, extrinsicHash: null })).rejects.toThrow();
+});
+describe("opening public transfer records", () => {
+  it.each(["time", "account", "asset", "units", "nonce", "missing transaction", "phase", "height"])("withholds malformed %s evidence", async problem => {
+    const { readTransferRecord } = await import("./transferRecord");
+    const { at, block, event, chain } = provider();
+    if (problem === "time") at.query.timestamp.now = async () => NaN;
+    if (problem === "account") event.data[0] = "bad";
+    if (problem === "asset") event.data[1] = { type: "Foreign", value: "7" };
+    if (problem === "units") event.data[2] = (1n << 128n).toString();
+    if (problem === "nonce") event.data[3] = "0";
+    if (problem === "missing transaction") block.extrinsics.length = 0;
+    if (problem === "phase") {
+      const events = await at.query.system.events();
+      events[3].phase!.asApplyExtrinsic = -1;
+    }
+    if (problem === "height") chain.getHeader = async () => ({ hash: hex(head), number: "-1" });
+    await expect(readTransferRecord(config, { kind: "deposit", height: "4790", id: "4790-3" })).rejects.toThrow();
+  });
+});
+
