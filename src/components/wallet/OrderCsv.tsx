@@ -6,11 +6,11 @@ import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { historyHeight as isU64Text } from "@/lib/account/removalHistory";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
 import { balanceText } from "@/lib/wallet/exactCapacity";
-import { orderFields, type CheckedOrder } from "./IndexedOrderList";
+import { orderFields, orderRecordFields, orderReceiptFields, type CheckedOrder } from "./IndexedOrderList";
 import { historyPrice, tradeSide, type IndexRangeRead } from "./TradeCsv";
 
-const headers = [H.recordSource, ...orderFields.map(field => field.label), H.tradePrice, H.orderAmount, H.recordedFill,
-  H.orderStatus, H.baseCoin, H.quoteCoin, H.amountNote];
+const headers = [H.recordSource, ...orderRecordFields.map(field => field.label), H.tradePrice, H.orderAmount, H.recordedFill,
+  H.orderStatus, H.baseCoin, H.quoteCoin, ...orderReceiptFields.map(field => field.label), H.amountNote];
 const rangeHeaders = [H.rangeStart, H.rangeEnd, H.exchangeReadColumn, H.indexReadColumn, H.coverageColumn,
   H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn];
 type Cells = Record<string, string | null | undefined>;
