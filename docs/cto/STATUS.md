@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 85. PR #190 merged at f8c307c. Wallet History shows dated indexed orders, their recorded outcomes and the age of the range read (#64). Live qualification and historical buy receipts remain open. Distinguishing locked native wallet holdings from spendable funds (#60) is next.
+
 2026-12-11, Iteration 84. PR #189 merged at 93d42b2. Funds now distinguishes silent wallet and exchange outages and withholds stale balance-based sizing (#60). Independent review and live reconciliation remain open. Showing indexed past orders in History (#64) is next.
 
 2026-12-11, Iteration 83. PR #188 merged at 37dfaca. History exports the wallet's indexed orders by date, with exact lot counts, outcomes and the index's last page height gap (#64). Live indexer qualification and historical buy totals remain open. Silent balance outages on Funds (#60) are next.
@@ -35,5 +37,3 @@
 2026-12-10, Iteration 68. PR #173 merged. History reads older collected sends by funding wallet and merges exact recent overlaps (#63). Full range export (#64) is next. Indexed deposits and live venue-handler qualification remain open.
 
 2026-12-10, Iteration 67. PR #172 merged. Checked collection dates now contribute to recent History ranges, ordering and CSV (#64). Indexed transfer lists (#63) are next. Live venue handlers and independent qualification remain open.
-
-2026-12-10, Iteration 66. PR #171 merged. Recent collected sends support on-demand checks against matching indexed events (#63). Live handler qualification remains open. History v2 (#64) is queued for December 11.

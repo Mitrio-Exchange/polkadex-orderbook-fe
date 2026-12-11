@@ -1,3 +1,4 @@
+import { LastRead } from "@/components/wallet/HistoryLastRead";
 import { TransferRecordLink } from "@/components/wallet/TransferRecordLink";
 import BigNumber from "bignumber.js";
 import { useQuery } from "@tanstack/react-query";
@@ -9,7 +10,7 @@ import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useSessionProvider } from "@orderbook/core/providers/user/sessionProvider";
-import { useEffect, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
@@ -224,29 +225,6 @@ function HeadRow({ items, grid }: { items: string[]; grid: string }) {
 
 function historyDate(timestamp: unknown): string | undefined {
   return timestamp instanceof Date && Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : undefined;
-}
-
-function LastRead({ checkedAt, label = HISTORY.lastRead, hasUndated, observedDates }: {
-  checkedAt: number;
-  label?: string;
-  hasUndated?: boolean;
-  observedDates?: { earliest: string; latest: string } | null;
-}) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const iso = new Date(checkedAt).toISOString();
-  const minutes = Math.max(0, Math.floor((now - checkedAt) / 60_000));
-  return <p className="px-3 py-2 text-xs text-muted">
-    <span>{label}</span>{" · "}<time dateTime={iso}>{HISTORY.utcTime(iso)}</time>{" · "}<span>{HISTORY.readAge(minutes)}</span>
-    {observedDates && <>
-      <span className="block">{HISTORY.earliestRead} <time dateTime={observedDates.earliest}>{HISTORY.utcTime(observedDates.earliest)}</time></span>
-      <span className="block">{HISTORY.latestRead} <time dateTime={observedDates.latest}>{HISTORY.utcTime(observedDates.latest)}</time></span>
-    </>}
-    {hasUndated && <span className="block">{HISTORY.undatedOmitted}</span>}
-  </p>;
 }
 
 function rangeCoverage(tab: "orders" | "trades" | TransferTab, hasUndated?: boolean) {
