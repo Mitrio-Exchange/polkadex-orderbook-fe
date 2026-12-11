@@ -2221,6 +2221,8 @@ describe("indexed trade range export", () => {
     expect(list.children).toHaveLength(1);
     expect(list.children[0]).toHaveTextContent(buy.id);
     expect(await downloadHistoryCsv(recentDownload)).toHaveLength(12);
+    const allRows = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(allRows.map(row => row["Trade ID"])).toEqual([...recent].reverse().map(fill => fill.tradeId).concat(buy.id));
     expect(await downloadHistoryCsv(download)).toHaveLength(2);
     expect(accountCalls).toHaveBeenCalledTimes(1);
   });
@@ -2310,6 +2312,7 @@ describe("indexed trade range export", () => {
       "Network record ID": "", "Exchange last read (UTC)": "", "Last page height gap": "2",
     });
     expect(rows[0]["Rows shown"]).toContain("Some exchange trades could not be matched by ID and time.");
+    expect(rows[0]["Rows shown"]).toContain("See the recent trades CSV for rows left out of this file.");
     expect(await downloadHistoryCsv("Export recent trades")).toHaveLength(3);
   });
 
@@ -2323,6 +2326,34 @@ describe("indexed trade range export", () => {
     const [row] = csvRecords(await downloadHistoryCsv(combinedDownload));
     expect(row).toMatchObject({ "Trade ID": sell.id, "Record source": "Index record", "Withdrawn records": revocationGap,
       "Last page height": "4840", "Last page target height": "4842", "Last page height gap": "2" });
+  });
+
+  it("retains the pair symbol and unknown side in an older exchange receipt", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [{ ...recentFill("102:21:102", from.getTime()), market: undefined,
+      symbol: "OLD/Q", side: undefined, priceText: "1.000000000000000001" }] };
+    serve([page([], null)]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const [record] = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(record).toMatchObject({ Market: "OLD/Q", Side: "", Price: "1.000000000000000001",
+      "Before fee": "", "Trade fee": "", "After fee": "", "Size (lots)": "" });
+  });
+
+  it("allows identical exchange repeats once but withholds a mixed export for conflicting recent-only receipts", async () => {
+    wallet.trade = "5Trade";
+    const { trade } = matchedBuy();
+    lists = { ...ROWS, trades: [trade, { ...trade }] };
+    serve([page([], null)]);
+    const view = render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const rows = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(rows.map(row => row["Trade ID"])).toEqual([trade.tradeId]);
+    lists = { ...ROWS, trades: [trade, { ...trade, received: { ...trade.received, net: "0" } }] };
+    view.rerender(tree());
+    expect(screen.queryByRole("button", { name: combinedDownload })).toBeNull();
+    expect(screen.getByText("Two exchange records disagree on the same trade. Check the recent trades CSV.")).toBeVisible();
+    expect(await downloadHistoryCsv("Export recent trades")).toHaveLength(3);
   });
 
   it("keeps both wallet receipts in a reconciled self-trade export and reports fill size once", async () => {
@@ -2370,8 +2401,10 @@ describe("indexed trade range export", () => {
       await userEvent.click(screen.getByRole("button", { name: read }));
       expect(await screen.findByText(gross)).toBeVisible();
       expect(screen.getByText("Network record withdrawn")).toBeVisible();
+      expect(screen.getByRole("button", { name: combinedDownload })).toBeVisible();
       ready = false;
       view.rerender(tree());
+      expect(screen.queryByRole("button", { name: combinedDownload })).toBeNull();
       expect(screen.queryByText(gross)).toBeNull();
       const [header, row] = await downloadHistoryCsv(download);
       expect(row.split(",")[header.split(",").indexOf("Gross in the coin's smallest units")]).toBe("");
