@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 115. The Simple-to-Advanced handoff warns only for changes to the destination draft, including order options. The wallet, draft and review instructions use the shared view names. Confirmed in the rendered route and desktop browser fixture. The wider vocabulary audit remains open (#56). Next is keyboard focus in the wallet dialog (#89).
+
 2026-12-11, Iteration 114. Simple waiting-order follow controls meet the 44 CSS px touch target in the local browser fixture. Forgetting an order returns keyboard focus and both saved-order labels scale to 400% text. #89 stays open for the wider accessibility and device checks. The next iteration covers shared view names in #56.
 
 2026-12-11, Iteration 113. Mobile wallet setup can copy a clean market link on hosted and independent hash routes (#57). The optional draft file carries the amount and side. Local Chrome covered both release forms. Actual wallet launch links and physical-device qualification remain open. Waiting-order touch controls are next (#89).

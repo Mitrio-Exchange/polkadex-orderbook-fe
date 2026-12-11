@@ -7,6 +7,61 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 115, shared view names and draft replacement warnings (#56)
+
+When handing a draft from Simple to Advanced, the warning now describes the draft that will actually be replaced. A saved sell draft survives a buy handoff and vice versa. The warning includes changes to price, amount, order type, time in force, post only and expiry. Wallet instructions, review settings and the chosen-price handoff now use the same view names as the toggle. The handoff guidance also uses the button’s own label.
+
+**Red run.**
+
+At b41c4c7 all 13 view-name tests failed. Changing the names in TERMS left the original view names in 11 messages across four decks. Changing the action label separately also left the old label in both notices. During review, at 93bfdf3 five route tests failed. A sell handoff warned that an existing buy draft would be replaced, even though applying the sell draft kept the buy draft. A same-side change to just the order type, time in force, post only or expiry produced no warning. Ran viewNames.test.ts and Trade.drafts.test.ts using Vitest with the example configuration.
+
+**Green run.**
+
+6,391 Vitest tests in 286 files passed, along with TypeScript, repository guards, the production build and all 13 Chrome checks in the hosted-app fixture. Compared all 11 default English strings against main and found exact matches. At 1280 CSS px the browser opened both Advanced forms, edited a sell-only option, then exercised the buy and sell handoffs. The sell option reset only on applying its new draft. The first local hosted run used the development example and its exit check could not find the recovery form. Re-running the entire suite with the CI profile from .env.ipfs.example passed. The production build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| Retype the wallet instructions’ view name | wallet browser instructions uses the current view name |
+| Retype the review-setting destination | review setting uses the current view name |
+| Reconstruct the full view label | review setting scope uses the current view name |
+| Retype the mandatory-review view | mandatory review uses the current view name |
+| Retype the introduction’s view | draft introduction uses the current view name |
+| Retype the source view | draft source uses the current view name |
+| Retype the replacement view | draft replacement uses the current view name |
+| Retype the edits view | draft edits uses the current view name |
+| Retype the handoff button’s view | handoff button uses the current view name |
+| Retype the back button’s view | return button uses the current view name |
+| Reconstruct the handoff label in the first notice | names the handoff button when its wording changes independently of the view name |
+| Reconstruct it in the replacement notice | names the handoff button when its wording changes independently of the view name |
+| Always check the buy draft | keeps the opposite Advanced draft on Back and after applying a handoff |
+| Always check the sell draft | warns before replacing the destination draft's amount alone |
+| Ignore the amount | warns before replacing the destination draft's amount alone |
+| Ignore the price | warns before replacing the destination draft's price alone |
+| Ignore the market order type | warns before replacing the destination draft's market type alone |
+| Ignore the time in force | warns before replacing the destination draft's time in force alone |
+| Ignore post only | warns before replacing the destination draft's post only alone |
+| Ignore expiry | warns before replacing the destination draft's expiry alone |
+| Warn for an absent draft | keeps the opposite Advanced draft on Back and after applying a handoff |
+| Warn for an explicitly cleared option | keeps the handoff quiet when the destination draft is back at its defaults |
+| Carry the previous expiry into the new limit draft | keeps same-side sell terms on Back and replaces them on Use draft |
+| Restore the original cross-side warning in the desktop browser | the draft handoff warns for the side it replaces and preserves the other side |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main c9e05e6, A2, the mobile wallet flow from #219 and the per-side Advanced draft state introduced at e78258f. Traced the toggle, wallet instructions, review preference, Set my price editor, Back and Use draft actions. The existing replacement check scanned amounts and prices on both sides while applying a handoff overwrote only one side, including its order options. Fixed the false warning and missing warnings test-first. Rechecked both sides on the final diff, pristine and cleared drafts, edit cancellation, accepted handoff and preservation of the opposite draft. The test-only name substitutions are isolated from the shipping copy. All 24 mutations were restored.
+
+**Remaining work.**
+
+A2 stays open for the wider vocabulary and remedy audit, including references to Funds and History in help and recovery instructions. The next iteration covers keyboard focus on opening, navigating and closing the wallet dialog (#89).
+
+- TDD-red: b41c4c7 | src/copy/viewNames.test.ts | src/copy/connectWallet.ts
+- TDD-red: b41c4c7 | src/copy/viewNames.test.ts | src/copy/orderOptions.ts
+- TDD-red: b41c4c7 | src/copy/viewNames.test.ts | src/copy/priceDraft.ts
+- TDD-red: b41c4c7 | src/copy/viewNames.test.ts | src/copy/pricedOrder.ts
+- TDD-red: 93bfdf3 | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+
 ## 2026-12-11 - Iteration 114, following waiting orders with touch and keyboard (#89)
 
 Simple gives the waiting-trades toggle, Follow order and both saved-order actions a touch target of at least 44 CSS px. Use order and Forget order follow the reader’s text size. Forgetting returns keyboard focus to the expanded waiting-trades toggle. If storage cannot remove the order, focus stays on Forget order so the user can retry.

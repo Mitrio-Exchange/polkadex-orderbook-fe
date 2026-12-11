@@ -10,8 +10,8 @@ import { TERMS, inSentence } from "./terms";
 const GTC = "Good until cancelled";
 
 export const ORDER_OPTIONS = {
-  skipReview: "Place orders without review when I trade in Advanced",
-  skipHelp: "Advanced view only. Simple trades still need a review.",
+  skipReview: `Place orders without review when I trade in ${TERMS.advanced}`,
+  skipHelp: `${TERMS.advancedView} only. ${TERMS.simple} trades still need a review.`,
   settingFailed: "We could not save this setting. Review is on in this tab.",
   reviewTitle: "Check your order",
   place: "Place order",
