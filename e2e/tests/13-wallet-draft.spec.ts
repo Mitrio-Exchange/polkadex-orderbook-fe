@@ -154,3 +154,43 @@ test.describe("Simple trade reflow on a phone", () => {
     });
   }
 });
+
+test.describe("Simple trade touch targets", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const [width, scale] of [[320, 100], [390, 200], [768, 100]]) {
+    test(`trade actions at ${width}px with ${scale}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/trading/UnitVQ?view=simple");
+      const main = page.getByRole("main");
+      const buy = main.getByRole("tab", { name: SIMPLE_TRADE.buy, exact: true });
+      const sell = main.getByRole("tab", { name: SIMPLE_TRADE.sell, exact: true });
+      await expect(buy).toBeVisible();
+      await page.evaluate(async size => {
+        document.documentElement.style.fontSize = size + "%";
+        await document.fonts.ready;
+      }, scale);
+      const actions = [
+        buy, sell, main.getByRole("textbox").first(),
+        ...["Find a market", TERMS.simple, TERMS.advanced, "Check prices", "Check again",
+          "25%", "50%", "75%", SIMPLE_TRADE.max, PRICE_DRAFT.title, TERMS.advancedView,
+          "Show waiting trades"].map(name => main.getByRole("button", { name, exact: true })),
+      ];
+      for (const action of actions) {
+        await expect(action).toBeVisible();
+        const size = await action.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          return { name: el.getAttribute("aria-label") || el.textContent || el.tagName,
+            width: rect.width, height: rect.height, left: rect.left, right: rect.right };
+        });
+        expect.soft(size.width, size.name + " width").toBeGreaterThanOrEqual(44);
+        expect.soft(size.height, size.name + " height").toBeGreaterThanOrEqual(44);
+        expect.soft(size.left, size.name).toBeGreaterThanOrEqual(-1);
+        expect.soft(size.right, size.name).toBeLessThanOrEqual(width + 1);
+      }
+      await sell.tap();
+      await expect(sell).toHaveAttribute("aria-selected", "true");
+      await buy.tap();
+      await expect(buy).toHaveAttribute("aria-selected", "true");
+    });
+  }
+});
