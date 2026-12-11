@@ -227,9 +227,9 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const change = tickerChange(market?.price_change_percent_num);
 
   return (
-    <div className="flex-1 w-full flex justify-center items-start sm:items-center p-4">
-      <Card className="w-full min-w-0 max-w-md p-5 flex flex-col gap-4">
-        <header className="flex items-end justify-between">
+    <div className="flex-1 w-full flex justify-center items-start sm:items-center p-[clamp(4px,32px-1rem,16px)]">
+      <Card className="w-full min-w-0 max-w-md p-[clamp(4px,36px-1rem,20px)] flex flex-col gap-4">
+        <header className="flex flex-wrap items-end justify-between">
           <div>
             <div className="text-sm text-muted">{coins.base}</div>
             <div className="text-3xl font-bold mono">
@@ -249,7 +249,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
         </ErrorBoundary>}
 
         <fieldset disabled={stopBusy || stage.at === "funding" || !!tracker.restored} className="contents">
-        <div role="tablist" className="grid grid-cols-2 bg-surface-2 border border-border rounded-xl p-1">
+        <div role="tablist" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] bg-surface-2 border border-border rounded-xl p-1">
           {(["buy", "sell"] as const).map((s) => (
             <button
               key={s}
@@ -266,10 +266,10 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           ))}
         </div>
 
-        <section className="bg-surface-2 border border-border rounded-xl p-4 flex flex-col gap-3">
+        <section className="bg-surface-2 border border-border rounded-xl p-[clamp(4px,32px-1rem,16px)] flex flex-col gap-3">
           <label className="flex flex-col gap-1">
             <span className="text-xs text-muted">{side === "buy" ? T.youPay : T.youSell}</span>
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               <input
                 ref={field}
                 inputMode="decimal"
@@ -282,7 +282,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
                 placeholder="0"
                 aria-invalid={Boolean(line?.blocks)}
                 aria-describedby="simple-amount-line"
-                className="flex-1 min-w-0 bg-transparent text-3xl font-bold mono outline-none placeholder:text-muted"
+                className="flex-[1_1_5ch] min-w-0 max-w-full bg-transparent text-3xl font-bold mono outline-none placeholder:text-muted"
               />
               <span className="text-lg font-semibold">{payCoin}</span>
             </span>
@@ -290,7 +290,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           <div className="text-xs text-muted">
             {balanceLabel}
           </div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,3rem),1fr))] gap-2">
             {CHIPS.map((p) => (
               <button
                 key={p}
@@ -303,7 +303,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
               </button>
             ))}
           </div>
-          <div className="border-t border-border pt-3 flex items-baseline justify-between">
+          <div className="border-t border-border pt-3 flex flex-wrap items-baseline justify-between">
             <span className="text-xs text-muted">{T.youGet}</span>
             <span className="text-lg font-semibold mono" aria-live="polite">
               {quote.kind === "ok"
@@ -357,7 +357,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
         )}
         {stage.at === "form" && <DeviceTradeHelp issue={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds} />}
 
-        <div className="flex justify-between text-sm">
+        <div className="flex flex-wrap justify-between text-sm">
           {onSetPrice && <button type="button" className="text-muted hover:text-text disabled:opacity-50" disabled={busy || !market} onClick={onSetPrice}>
             {PRICE_DRAFT.title}
           </button>}

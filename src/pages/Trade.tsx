@@ -126,9 +126,9 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
   const unknown = marketReadiness(market, id, marketsLoading).state === "unknown";
 
   return (
-    <div className="flex-1 flex flex-col">
+    <div className="flex-1 flex flex-col min-w-0 [overflow-wrap:anywhere]">
       <MarketBar market={market} day={day} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
-      <div className="px-4 py-2 text-xs text-muted">
+      <div className="px-[16px] py-2 text-xs text-muted">
         <p>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
         {preferenceFailed && <p role="status">{TRADE_VIEW.failed}</p>}
         {mode === "simple" && !busy && market && venueConfig.ok && (
@@ -369,7 +369,7 @@ function MarketBar({
   return (
     // Wraps on a narrow screen or at large text: a strip that scrolled sideways without a scrollbar
     // put the view toggle out of reach on a phone. At desktop width it stays one 64px row.
-    <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-2 px-4 py-2 min-h-16 border-b border-border">
+    <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-2 px-[16px] py-2 min-h-16 border-b border-border">
       {/*
         Every market the venue lists, from the same hook as the Markets page
         (review 2026-11-18, 3.1 C4). It had one option and could not switch.
@@ -378,13 +378,13 @@ function MarketBar({
         leaving the market resets its drafts.
       */}
       <div className="relative flex flex-col min-w-0">
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
         <select
           aria-label={MARKET_SWITCH.label}
           value={switcher.value}
           disabled={busy}
           onChange={(e) => navigate(TRADE.trading(e.target.value))}
-          className="bg-transparent text-lg font-bold outline-none cursor-pointer disabled:opacity-50"
+          className="min-w-0 max-w-full bg-transparent text-lg font-bold outline-none cursor-pointer disabled:opacity-50"
         >
           {switcher.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
@@ -407,8 +407,9 @@ function MarketBar({
       {day === "none" && (
         <span className="flex-[1_1_12ch] max-w-48 text-[11px] text-muted">{DAY_FIGURES.notYet}</span>
       )}
-      <fieldset disabled={busy} aria-label={TRADE_VIEW.title} className="ml-auto shrink-0 disabled:opacity-50">
+      <fieldset disabled={busy} aria-label={TRADE_VIEW.title} className="ml-auto min-w-0 max-w-full disabled:opacity-50">
         <Segmented
+          className="flex-wrap [&>button]:basis-auto [&>button]:px-[12px] [&>button]:text-[0.8125rem]"
           value={mode}
           onChange={(v) => setMode(v as "simple" | "pro")}
           items={[

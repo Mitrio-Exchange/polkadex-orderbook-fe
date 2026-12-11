@@ -54,8 +54,8 @@ export function WalletDraftFile({ venue, market, draft, onApply }: {
         {T.marketLink(market.baseAsset.ticker, market.quoteAsset.ticker)}
       </a>
       <Button size="sm" variant="secondary" onClick={save}>{T.save}</Button>
-      <label className="flex flex-col gap-1">{T.open}
-        <input type="file" accept=".json,application/json" className="max-w-full" onChange={e => {
+      <label className="w-full min-w-0 flex flex-col gap-1">{T.open}
+        <input type="file" accept=".json,application/json" className="w-full min-w-0 max-w-full" onChange={e => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = "";
           void choose(file);
