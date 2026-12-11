@@ -170,6 +170,32 @@ describe("per-coin holdings on Funds", () => {
     expect(screen.queryAllByText(figure("100.43"))).toHaveLength(0);
   });
 
+  it("distinguishes the native wallet total from its exact unlocked amount", () => {
+    const walletTotalText = "9007199254740993.000000000000000009";
+    state.balances = [{ ...unit, walletTotalText }];
+    page(WALLET.root, <Wallet />);
+    const coin = screen.getByRole("listitem");
+    expect(within(coin).getByText(figure(walletTotalText))).toBeVisible();
+    expect(within(coin).getByText(figure(unit.onChainBalance))).toBeVisible();
+    expect(within(coin).getByText("Unlocked in wallet")).toBeVisible();
+    expect(within(coin).getByText(FUNDS.inWallet)).toBeVisible();
+  });
+
+  it("keeps fully locked native coins visible with Hide zero selected", () => {
+    state.balances = [{ ...unit, freeText: "0", reservedText: "0", onChainBalance: "0", walletTotalText: "27" }];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByRole("checkbox", { name: FUNDS.hideZero })).toBeChecked();
+    expect(screen.getByText(figure("27"))).toBeVisible();
+    expect(screen.queryByText(FUNDS.allZero)).toBeNull();
+  });
+
+  it("keeps a native coin visible when its total is unknown and spendable funds are zero", () => {
+    state.balances = [{ ...unit, freeText: "0", reservedText: "0", onChainBalance: "0" }];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(unit.asset.name)).toBeVisible();
+    expect(screen.queryByText(FUNDS.allZero)).toBeNull();
+  });
+
   it("opens Add for each wallet coin by its own id even when tickers match", () => {
     state.balances = [unit, local];
     page(WALLET.root, <Wallet />);

@@ -10,7 +10,7 @@ const chain = {
   meta: { symbol: "VQ", name: "Venue Quote", decimals: 6 },
   owner: null as Record<string, unknown> | null,
   record: null as Record<string, unknown> | null,
-  native: { free: 3_000_000_000_000n, frozen: 1_000_000_000_000n },
+  native: { free: 3_000_000_000_000n, frozen: 1_000_000_000_000n, reserved: 0n as bigint | undefined },
   held: new Map<string, bigint>(),
   snapshot: { status: "Accepted", slowLaneOpensAt: 1240, claimsClosed: false } as Record<string, unknown> | null,
   dispute: null as Record<string, unknown> | null,
@@ -80,7 +80,10 @@ const api = {
     },
     system: {
       account: vi.fn((_who: string) =>
-        answer({ data: { free: { toBigInt: () => chain.native.free }, frozen: { toBigInt: () => chain.native.frozen } } })
+        answer({ data: {
+          free: { toBigInt: () => chain.native.free }, frozen: { toBigInt: () => chain.native.frozen },
+          reserved: chain.native.reserved === undefined ? undefined : { toBigInt: () => chain.native.reserved },
+        } })
       ),
       number: vi.fn(() => answer(text(1100))),
     },
@@ -145,7 +148,7 @@ beforeEach(() => {
     meta: { symbol: "VQ", name: "Venue Quote", decimals: 6 },
     owner: null,
     record: null,
-    native: { free: 3_000_000_000_000n, frozen: 1_000_000_000_000n },
+    native: { free: 3_000_000_000_000n, frozen: 1_000_000_000_000n, reserved: 0n },
     held: new Map(),
     snapshot: { status: "Accepted", slowLaneOpensAt: 1240, claimsClosed: false },
     dispute: null,
@@ -217,7 +220,7 @@ describe("the reads", () => {
     chain.held.set("7", 5_000_000n);
     const held = await r.holdings(ALICE, [UNIT, VQ, { ...VQ, id: "local:9" }]);
     expect(held).toEqual(new Map([["native", "2"], ["local:7", "5"], ["local:9", "0"]]));
-    chain.native = { free: 1n, frozen: 5n };
+    chain.native = { free: 1n, frozen: 5n, reserved: 0n };
     expect((await r.holdings(ALICE, [UNIT])).get("native")).toBe("0");
   });
 
@@ -365,6 +368,26 @@ describe("the connection", () => {
     // Every block of the chain opens with a bare version 5 inherent (bareExtrinsic.ts).
     expect(made).toHaveBeenCalledWith(expect.objectContaining({ types: CHAIN_TYPES }));
   });
+});
+
+it("reads total native holdings and spendable funds from one account observation", async () => {
+  const { reader: r } = reader();
+  chain.native = { free: 9_007_199_254_740_993_000_000_000_007n, frozen: 5n, reserved: 11n };
+  chain.held.set("7", 1_000_001n);
+  const wallet = await r.walletHoldings(ALICE, [UNIT, VQ]);
+  expect(wallet.total.get("native")).toBe("9007199254740993.000000000018");
+  expect(wallet.spendable.get("native")).toBe("9007199254740993.000000000002");
+  expect(wallet.total.get(VQ.id)).toBe("1.000001");
+  expect(wallet.spendable.get(VQ.id)).toBe("1.000001");
+  expect(api.query.system.account).toHaveBeenCalledTimes(1);
+});
+
+it("leaves the native total unknown if reserved is missing while keeping spendable funds", async () => {
+  const { reader: r } = reader();
+  chain.native.reserved = undefined;
+  const wallet = await r.walletHoldings(ALICE, [UNIT]);
+  expect(wallet.total.has("native")).toBe(false);
+  expect(wallet.spendable.get("native")).toBe("2");
 });
 
 it("keeps every smallest unit when reading a large chain balance", async () => {
