@@ -4,19 +4,18 @@ import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { historyHeight as isU64Text } from "@/lib/account/removalHistory";
-import type { IndexedOrder } from "@/lib/indexer/types";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
 import { balanceText } from "@/lib/wallet/exactCapacity";
-import { orderFields } from "./IndexedOrderList";
+import { orderFields, type CheckedOrder } from "./IndexedOrderList";
 import { historyPrice, tradeSide, type IndexRangeRead } from "./TradeCsv";
 
 const headers = [H.recordSource, ...orderFields.map(field => field.label), H.tradePrice, H.orderAmount, H.recordedFill,
-  H.orderStatus, H.baseCoin, H.quoteCoin, H.feeUnits, H.grossUnits, H.netUnits, H.amountNote];
+  H.orderStatus, H.baseCoin, H.quoteCoin, H.amountNote];
 const rangeHeaders = [H.rangeStart, H.rangeEnd, H.exchangeReadColumn, H.indexReadColumn, H.coverageColumn,
   H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn];
 type Cells = Record<string, string | null | undefined>;
 type ExportRow = { id: string; tsMs: number } & (
-  { source: "index"; order: IndexedOrder } | { source: "exchange"; cells: Cells; marketId: string | null }
+  { source: "index"; order: CheckedOrder } | { source: "exchange"; cells: Cells; marketId: string | null }
 );
 
 function exchangeCells(order: Order & { symbol?: string }): Cells {
@@ -32,7 +31,7 @@ function exchangeCells(order: Order & { symbol?: string }): Cells {
 }
 
 export function ReconciledOrderCsv({ recent, indexed, index, exchangeTime, exchangeCoverage }: {
-  recent: Order[]; indexed: IndexedOrder[]; index: IndexRangeRead; exchangeTime: string; exchangeCoverage: string;
+  recent: Order[]; indexed: CheckedOrder[]; index: IndexRangeRead; exchangeTime: string; exchangeCoverage: string;
 }) {
   const byId = new Map<string, ExportRow>();
   for (const order of indexed) {
@@ -70,7 +69,7 @@ export function ReconciledOrderCsv({ recent, indexed, index, exchangeTime, excha
     toRow={row => {
       const cells: Cells = row.source === "exchange" ? row.cells : {
         ...Object.fromEntries(orderFields.map(field => [field.label, field.value(row.order)])),
-        [H.recordSource]: H.indexRecord, [H.amountNote]: H.orderAmountsUnknown,
+        [H.recordSource]: H.indexRecord, [H.amountNote]: row.order.receipt ? null : H.orderAmountsUnknown,
       };
       return [...headers.map(header => cells[header]), index.from, index.through, exchangeTime,
         index.checkedAt, coverage, index.height, index.target, index.gap, index.withdrawalNote];

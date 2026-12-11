@@ -3,7 +3,10 @@ import type { IndexedOrder } from "./types";
 
 export type OrderEvidence = "matched" | "mismatch" | "missing" | "earlier-window" | "refused";
 type RecordOf<K extends OutcomeRecord["outcome"]> = Extract<OutcomeRecord, { outcome: K }>;
+export type OrderReceipt = { coin: string; fee: string; gross: string; net: string };
+type Totals = { fee: bigint; gross: bigint };
 type OrderFacts = {
+  totals: Totals | null;
   terms?: RecordOf<"accepted">;
   party?: Pick<IndexedOrder, "account" | "side" | "market">;
   refusal?: RecordOf<"refused">;
@@ -17,16 +20,25 @@ type OrderFacts = {
 };
 
 export type ArchivedOrder = Pick<IndexedOrder, "id" | "account" | "tsMs" | "snapshotId" | "price" | "reason"> & {
+  receipt: OrderReceipt | null;
   knownFilledLots: string; termsSnapshotId: string | null; market: string | null; side: IndexedOrder["side"] | null;
   type: IndexedOrder["type"] | null; outcome: IndexedOrder["outcome"] | null; lots: string | null; filledLots: string | null;
 };
-type PriorTerms = { terms: RecordOf<"accepted">; filled: bigint; lastFill?: bigint; lastTime: string };
+type PriorTerms = { totals: Totals | null; terms: RecordOf<"accepted">; filled: bigint; lastFill?: bigint; lastTime: string };
 type OrderSource = { snapshotId: string; blockNumber: string; acceptedTerms: (id: string) => PriorTerms | undefined };
 
 function finalOutcome(facts: OrderFacts): IndexedOrder["outcome"] | null {
   const reason = facts.close?.reason;
   return reason === "Filled" ? "filled" : reason === "Cancelled" ? "cancelled" :
     reason ? "closed" : facts.refusal ? "rejected" : facts.remaining !== undefined ? "resting" : null;
+}
+
+function receipt(terms: RecordOf<"accepted">, current: Totals | null, earlier?: Totals | null): OrderReceipt | null {
+  if (!current || earlier === null) return null;
+  const [base, quote] = terms.market.split("_");
+  const gross = current.gross + (earlier?.gross ?? 0n);
+  const fee = current.fee + (earlier?.fee ?? 0n);
+  return { coin: terms.side === "buy" ? base : quote, fee: String(fee), gross: String(gross), net: String(gross - fee) };
 }
 
 // Build one lookup for the whole verified file. A fill can affect two different orders.
@@ -38,7 +50,7 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
       existing.ts = ts;
       return existing;
     }
-    const facts: OrderFacts = { ts, filled: 0n, conflict: false };
+    const facts: OrderFacts = { ts, filled: 0n, totals: { fee: 0n, gross: 0n }, conflict: false };
     orders.set(id, facts);
     return facts;
   }
@@ -56,6 +68,14 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
     facts.lastFill = seq;
     const lots = BigInt(fill.lots);
     facts.filled += lots;
+    const gross = BigInt(side === "buy" ? fill.base_amount : fill.quote_amount);
+    const fee = BigInt(id === fill.maker_order_id ? fill.maker_fee : fill.taker_fee);
+    if (!lots || fill.base_amount === "0" || fill.quote_amount === "0" || fee > gross) {
+      facts.totals = null;
+    } else if (facts.totals) {
+      facts.totals.gross += gross;
+      facts.totals.fee += fee;
+    }
     if (facts.remaining !== undefined) {
       facts.remaining -= lots;
       if (facts.remaining < 0n) facts.conflict = true;
@@ -134,11 +154,17 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
     return matches ? "matched" : "mismatch";
   }
 
+  function orderReceipt(row: IndexedOrder): OrderReceipt | null {
+    if (row.revoked || orderEvidence(row) !== "matched") return null;
+    const facts = orders.get(row.id);
+    return facts?.terms ? receipt(facts.terms, facts.totals) : null;
+  }
+
   function acceptedTerms(id: string) {
     const facts = orders.get(id);
     // An already closed order cannot acquire new effects in a later window.
     if (!facts?.terms || facts.conflict || facts.close || facts.refusal || facts.filled > BigInt(facts.terms.lots)) return;
-    return { terms: { ...facts.terms }, filled: facts.filled, lastFill: facts.lastFill, lastTime: facts.ts };
+    return { terms: { ...facts.terms }, totals: facts.totals && { ...facts.totals }, filled: facts.filled, lastFill: facts.lastFill, lastTime: facts.ts };
   }
 
   function walletOrders(account: string, from: number, through: number, earlier?: OrderSource) {
@@ -172,12 +198,13 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
         if (facts.remaining !== undefined && traded + facts.remaining !== lots) continue;
       }
       const termsId = facts.terms ? snapshotId : earlierTerms ? prior?.snapshotId : null;
-      rows.push({ id, account, tsMs, snapshotId, knownFilledLots: observed.toString(), termsSnapshotId: termsId ?? null,
+      const amounts = terms && outcome && traded === observed ? receipt(terms, facts.totals, earlierTerms?.totals) : null;
+      rows.push({ id, account, tsMs, snapshotId, receipt: amounts, knownFilledLots: observed.toString(), termsSnapshotId: termsId ?? null,
         market: terms?.market ?? party?.market ?? null, side: terms?.side ?? party?.side ?? null,
         type: terms ? terms.order_type === "market" ? "market" : "limit" : null, price: terms?.price ?? null,
         lots: terms?.lots ?? null, filledLots: traded?.toString() ?? null, outcome, reason: facts.close?.reason ?? refused?.reason ?? null });
     }
     return rows.sort((a, b) => b.tsMs - a.tsMs || b.id.length - a.id.length || b.id.localeCompare(a.id));
   }
-  return { snapshotId, blockNumber, acceptedTerms, orderEvidence, walletOrders };
+  return { snapshotId, blockNumber, acceptedTerms, orderEvidence, orderReceipt, walletOrders };
 }
