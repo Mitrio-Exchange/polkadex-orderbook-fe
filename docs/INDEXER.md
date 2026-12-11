@@ -2,7 +2,7 @@
 
 The frontend indexer client targets SubQuery at `INDEXER_URL`. This document
 describes the proposed GraphQL entities and the queries the client sends.
-History currently displays the gateway's recent trades and orders.
+Wallet History can read recent exchange records and indexed date ranges.
 
 The indexer rebuilds from finalised chain events and the public archive files
 those events commit to. The signed data must be independently reproducible.
@@ -225,7 +225,13 @@ and read time. It reports the source's view of revocations. The file has one
 row per wallet side, with size and quote volume recorded once per trade ID.
 Fees are in the smallest units of the coin received. Sell proceeds are the
 reported quote amount less the wallet's fee. The proposed projection omits
-the historical base amount, so gross and net buy receipts stay blank.
+the historical base amount. A buy can show gross and net in base-coin units
+when a recent exchange receipt for the same wallet side supplies both. The
+screen and CSV name the receipt as the source. The match checks trade ID,
+time, market, coin IDs, executed base, quote amount, fee and net arithmetic.
+New gateway records also carry the wallet role, original price per lot and lot
+count. Consistent repeat receipts agree in smallest units. A conflict,
+unavailable exchange read or missing receipt leaves the buy totals blank.
 
 The completed range also appears on the Trade History screen, newest trade
 first. A shared timestamp is ordered by exact sequence and fill position. A
