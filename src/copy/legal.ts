@@ -1,3 +1,5 @@
+import { TERMS } from "./terms";
+
 export const LEGAL_COPY = {
   title: "Legal",
   loading: "Opening the page.",
@@ -28,7 +30,7 @@ export const TRADING_RISKS = {
   sections: [
     { heading: "Prices and waiting trades", body: [
       "Prices can move while you review a trade. Only part of a trade may go through. A trade with a price limit can wait or end without trading.",
-      "A lost reply can leave you unsure if a trade went through. Check History before you try again.",
+      `A lost reply can leave you unsure if a trade went through. Check ${TERMS.history} before you try again.`,
     ] },
     { heading: "Fees and transfers", body: [
       "Check the coin, amount, fee and wallet before you send. A network can charge a fee even if a request fails. A send can take time to reach your wallet.",

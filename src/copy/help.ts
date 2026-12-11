@@ -55,7 +55,7 @@ export const HELP_TOPICS = {
   funds: {
     title: "Coins held for trades",
     body: "Coins held for waiting trades cannot fund a new trade. Check which trades are still open before you spend or send those coins.",
-    action: "Open Funds",
+    action: `Open ${TERMS.funds}`,
   },
   limits: {
     title: "Set a price limit",
@@ -64,12 +64,12 @@ export const HELP_TOPICS = {
   },
   waits: {
     title: "Check a waiting trade",
-    body: "Check History to see how much traded and how much still waits. If you lost the reply, check the first trade before placing another.",
-    action: "Open History",
+    body: `Check ${TERMS.history} to see how much traded and how much still waits. If you lost the reply, check the first trade before placing another.`,
+    action: `Open ${TERMS.history}`,
   },
   send: {
     title: "Send coins to your wallet",
-    body: "Check the coin, amount, wallet and fee before you send. Check History to see if the coins reached your wallet.",
+    body: `Check the coin, amount, wallet and fee before you send. Check ${TERMS.history} to see if the coins reached your wallet.`,
     action: TERMS.sendToWallet,
   },
   bridge: {

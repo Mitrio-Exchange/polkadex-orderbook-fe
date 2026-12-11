@@ -1,3 +1,4 @@
+import { HISTORY } from "./history";
 import { TERMS } from "./terms";
 
 export const WAITING_TRADES = {
@@ -32,7 +33,7 @@ export const WAITING_TRADES = {
   pastFailed: "Could not read this order from the index.",
   pastBehind: "The index has not reached this order record.",
   pastChanged: "The index changed. Check this order again.",
-  pastNoIndex: "No order index is set up. You can check a file in Order History.",
+  pastNoIndex: `No order index is set up. You can check a file in ${HISTORY.orderList}.`,
   pastHold: "Check waiting trades for funds held now.",
   tradedUnknown: "The total number of lots traded is unknown.",
   pastScope: "This file shows the order at that record.",
@@ -52,7 +53,7 @@ export const WAITING_TRADES = {
   sell: (coin: string) => `Sell ${coin}`,
   more: "Show more",
   manage: "Manage waiting trades",
-  history: "Check my trades",
+  history: `View ${HISTORY.orderList}`,
   draft: "Leaving this page clears its drafts. Note your amount and price first.",
   unlock: "Unlock to read trades",
   purpose: "read your waiting trades",

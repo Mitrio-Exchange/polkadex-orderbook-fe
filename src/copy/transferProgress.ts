@@ -1,4 +1,6 @@
 import { COLLECT } from "./collect";
+import { SEND_TO_WALLET } from "./sendToWallet";
+import { TERMS } from "./terms";
 
 export const TRANSFER_PROGRESS = {
   preparing: "Getting ready to move your coins...",
@@ -18,16 +20,16 @@ export const TRANSFER_PROGRESS = {
   claim: COLLECT.afterSend,
   claimFallback: COLLECT.fallback,
   failed: "The network refused this transfer. A network fee may still apply.",
-  refused: "The exchange said no to this request.",
-  unknown: "We could not confirm what happened. Check your records before sending any more coins.",
+  refused: SEND_TO_WALLET.refused,
+  unknown: `We could not confirm what happened. Check ${TERMS.history} before sending any more coins.`,
   noRepeat: "Do not send this transfer again based on this screen.",
   notReady: "The network settings are not ready. This transfer was not sent.",
   notSent: "This transfer was not sent. Check your wallet and the amount, then try again.",
   changed: "The wallet or page changed. This transfer was not sent.",
   afterReload: "After a reload, check the saved transfer for this wallet.",
   scope: "Keep this page open. These details are not saved after you leave or reload.",
-  activity: "View transfers",
-  funds: "View your funds",
+  activity: `View ${TERMS.history}`,
+  funds: `View ${TERMS.funds}`,
   again: "Back to transfer",
   reference: "Transfer reference",
   copy: "Copy transfer reference",

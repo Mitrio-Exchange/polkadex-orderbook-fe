@@ -81,8 +81,8 @@ export const SIMPLE_TRADE = {
   failedBuy: "That did not work. Nothing was bought.",
   failedSell: "That did not work. Nothing was sold.",
   nowHave: (amount: string, coin: string) => `You now have ${amount} ${coin}.`,
-  unknownResult: "We could not see what happened. Check your history before you try again.",
-  viewHistory: "View history",
+  unknownResult: `We could not see what happened. Check ${TERMS.history} before you try again.`,
+  viewHistory: `View ${TERMS.history}`,
   checkHistory: "Check both orders and trades. A missing row does not prove the trade failed.",
   unlockPurpose: "place this order",
 

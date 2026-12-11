@@ -1,3 +1,4 @@
+import { HISTORY } from "./history";
 import { PRICE_DRAFT } from "./priceDraft";
 import { TERMS, inSentence } from "./terms";
 
@@ -29,5 +30,5 @@ export const PRICED_ORDER = {
   waitingSell: (amount: string, coin: string) => `${amount} ${coin} were left to sell at your price or more.`,
   snapshot: "This is the reply when you placed it. Check your trades for changes.",
   heldResult: "Funds for the waiting part stay held. You can ask to cancel from your trades.",
-  orders: "Check my trades",
+  orders: `View ${HISTORY.orderList}`,
 } as const;
