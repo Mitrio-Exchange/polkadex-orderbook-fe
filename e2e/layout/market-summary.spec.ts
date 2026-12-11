@@ -21,6 +21,11 @@ for (const width of [320, 390, 1440]) {
         expect(rect!.x + rect!.width).toBeLessThanOrEqual(width);
       }
       if (width === 390 && text === 200) {
+        // A narrower native select can leave just enough room for Last alone.
+        // Keep the day summary beside Last across browser font metrics.
+        await page.getByRole("combobox", { name: MARKET_SWITCH.label }).evaluate(el => {
+          el.style.width = "160px";
+        });
         const sharesRow = await sentence.evaluate((el) => {
           const box = el.getBoundingClientRect();
           return Array.from(el.parentElement!.children).some((other) => {
