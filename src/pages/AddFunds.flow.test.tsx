@@ -25,7 +25,7 @@ vi.mock("@/features/simpleTrade/WaitingTrades", () => ({ WaitingTrades: () => nu
 import type { SimpleDraft } from "@/lib/trade/draft";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 
-const mock = vi.hoisted(() => ({ ask: "0.8", readTrading: vi.fn(), connected: true, saved: null as { hash: string; outcome: { state: "unknown" } | { state: "finalized"; hash: string; blockHash: string; ingressNonce: string }; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
+const mock = vi.hoisted(() => ({ ask: "0.8", readTrading: vi.fn(), connected: true, saved: null as { hash: string; outcome: { state: "unknown" } | { state: "finalized"; hash: string; blockHash: string; ingressNonce: string }; assetId?: string; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
 const context = { mainAddress: "wallet-a", genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" };
 const assets = [ { id: "native", ticker: "PDEX", decimal: 12 }, { id: "local:7", ticker: "USDT", decimal: 6 } ];
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" } }, venueNative: { id: "native", symbol: "PDEX", decimals: 12 } }));
@@ -198,13 +198,45 @@ it.each(["failed", "short", "rounded", "wrong coin"])("keeps the funding result 
   expect(mock.deposit).toHaveBeenCalledOnce();
 });
 
+it("retries a failed funded balance check without sending funds again and clears the review on a wallet switch", async () => {
+  const { view, form } = await openFunding();
+  mock.readTrading.mockResolvedValueOnce(null);
+  mock.deposit.mockResolvedValue(fundedReceipt);
+  await userEvent.click(form.getByRole("button", { name: M.confirm }));
+  mock.progress = "applied";
+  view.redraw();
+  const retry = await form.findByRole("button", { name: "Check trading funds again" });
+  mock.funds = assets.map(asset => ({ asset, free: 30, freeText: "30", onChainBalance: "70" }));
+  mock.readTrading.mockResolvedValueOnce(mock.funds);
+  await userEvent.click(retry);
+  expect(await screen.findByRole("dialog", { name: S.reviewBuy("PDEX") })).toBeVisible();
+  expect(mock.deposit).toHaveBeenCalledOnce();
+  mock.owner = mock.signer = "wallet-b";
+  view.redraw();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(mock.order).not.toHaveBeenCalled();
+});
+it("discards a funded balance check that finishes after leaving the sheet", async () => {
+  let finish!: (rows: unknown) => void;
+  mock.readTrading.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const { view, form } = await openFunding();
+  mock.deposit.mockResolvedValue(fundedReceipt);
+  await userEvent.click(form.getByRole("button", { name: M.confirm }));
+  mock.progress = "applied";
+  view.redraw();
+  await waitFor(() => expect(mock.readTrading).toHaveBeenCalledOnce());
+  await userEvent.click(form.getByRole("button", { name: S.back }));
+  await act(async () => finish(assets.map(asset => ({ asset, free: 50, freeText: "50" }))));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(mock.order).not.toHaveBeenCalled();
+});
 it.each([true, false])("offers a trade handoff from a saved receipt only when it belongs to this move (%s)", async same => {
   const { view, form } = await openFunding();
   mock.deposit.mockResolvedValue(fundedReceipt);
   await userEvent.click(form.getByRole("button", { name: M.confirm }));
   await form.findByText(P.finalized);
   const hash = same ? fundedReceipt.hash : "0x" + "ee".repeat(32);
-  mock.saved = { hash, outcome: { ...fundedReceipt, state: "finalized", hash }, units: "30000000", decimals: 6, ticker: "USDT" };
+  mock.saved = { hash, assetId: "local:7", outcome: { ...fundedReceipt, state: "finalized", hash }, units: "30000000", decimals: 6, ticker: "USDT" };
   mock.progress = "applied";
   mock.funds = assets.map(asset => ({ asset, free: 35, freeText: "35", onChainBalance: "70" }));
   mock.readTrading.mockResolvedValue(mock.funds);
