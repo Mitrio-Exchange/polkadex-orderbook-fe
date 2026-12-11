@@ -7,6 +7,68 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 94, verify a wallet trade against the signed archive (#65)
+
+Wallet > History > Trades can check an indexed trade against the archive named by the finalized venue record. The wallet verifies the whole file, compares the indexed fields and reads the finalized snapshot again. Both dated trade CSVs record inclusion with its observed block height and hash. Changing or rereading the range clears the check.
+
+**Red run.**
+
+The first two Vitest wallet-route tests (7df5648) failed to find Check trade file. At e370127 the archive reader was missing, finalized storage returned no archive URL, and seven more route cases lacked the file check. The tests include a wrong price, a switched commitment, stale or competing heads, withdrawal, dispute and a failed post-download read. At 65b4989 three review cases failed: the evidence had no live announcement and neither oversized response body was cancelled. At 58500e3 both Chrome widths could not reach the lookup for the vector's funding wallet in the old fixture, which used another wallet and date. The copy suite rejected two uses of signed. At c7c8f19 the route tests failed to find the new network-file wording. At 3f60e90 four review cases exposed stale withdrawals, forked disputes and impossible status or height changes for the same hash.
+
+**Green run.**
+
+With Node 22 and the example settings, 6,028 tests passed in 281 files. TypeScript, repository guards and the production build passed. Eight Chrome checks passed across trade and order history at 320 px with 200% text and at 1280 px. The browser read the venue vector, checked its inclusion and downloaded the fresh block reference. The build retains its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| skip the finalized archive directory | reads the archive directory from the same finalized venue only for a requested trade file |
+| keep the SCALE address as hex | reads the archive directory from the same finalized venue only for a requested trade file |
+| fetch the wrong archive path | checks every byte of the published snapshot path without sending credentials or following redirects |
+| send credentials with the file request | checks every byte of the published snapshot path without sending credentials or following redirects |
+| allow archive redirects | checks every byte of the published snapshot path without sending credentials or following redirects |
+| send the wallet page origin to the archive | checks every byte of the published snapshot path without sending credentials or following redirects |
+| allow a credential in the archive address | rejects an unusable archive address before reading it (embedded URL credentials) |
+| double the archive deadline | aborts a stalled archive request at the read deadline |
+| leave an oversized declared body open | cancels a pending body immediately on the header byte limit |
+| leave an oversized streamed body open | cancels a pending body immediately on the stream byte limit |
+| trust archive bytes without parsing or hashing | rejects a failed or incompatible file (http) |
+| skip the fresh finalized read | withholds a signed match when the final read changes after downloading (stale withdrawal) |
+| ignore a replacement file commitment | withholds a signed match when the final read changes after downloading (changed root) |
+| accept conflicting finalized blocks at the same height | withholds a signed match when the final read changes after downloading (fork at same height) |
+| accept a different status at the same finalized hash | withholds a signed match when the final read changes after downloading (same block withdrawal) |
+| allow one finalized block at two heights | withholds a signed match when the final read changes after downloading (same hash at another height) |
+| lose an observed withdrawal after the download | withholds a signed match when the final read changes after downloading (revoked) |
+| label a mismatching indexed trade as verified | keeps an indexed fill unverified when its price differs from the signed file |
+| omit file evidence from the indexed CSV | checks the complete archive file against a fresh finalized record before reporting a trade match on screen and in CSV |
+| omit file evidence from the combined CSV | exports signed inclusion and its observation height in the combined wallet CSV and clears them on recheck |
+| export the acceptance height as the observation height | exports signed inclusion and its observation height in the combined wallet CSV and clears them on recheck |
+| leave a file request running across range reads | stops a pending file request when the wallet starts a new range read |
+| drop the live announcement for changed evidence | announces changes in the trade evidence while leaving numeric fields quiet |
+
+**Pre-submission review.**
+
+Reviewed the final diff against c5c773a, B4 acceptance, the earlier finalized-snapshot adapter, outcome verifier and both wallet exports. Checked the funding-only and trading-key routes, source changes, known withdrawals, status announcements, stale or conflicting finalized responses, byte limits and exact CSV column values. Review fixes cancel oversized bodies, announce inclusion changes, use plain wording and validate the second block before applying either positive or negative evidence. The copy guard was kept intact. The maintained external UX notes were unavailable for comparison, so the review used the tracked copy.
+
+**Not done.**
+
+B4 and FC-09 remain partial. Matching a file establishes inclusion at the reported finalized block. A later withdrawal can change the result. The official venue vector, a fixture RPC and example index responses exercise the local flows. Deployed handler responses, independent public-source rebuilding, independent review and release-testnet qualification remain open. Buy-side totals without a recent exchange receipt are the next B3 slice.
+
+- TDD-red: 7df5648 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 7df5648 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 7df5648 | src/pages/History.test.tsx | src/components/wallet/TradeCsv.tsx
+- TDD-red: 7df5648 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: e370127 | src/lib/indexer/tradeFile.test.ts | src/lib/indexer/tradeFile.ts
+- TDD-red: e370127 | src/core/utils/orderbookService/venue/chain.test.ts | src/core/utils/orderbookService/venue/chain.ts
+- TDD-red: 65b4989 | src/components/wallet/IndexedTradeList.test.tsx | src/components/wallet/IndexedHistoryList.tsx
+- TDD-red: 65b4989 | src/components/wallet/IndexedTradeList.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 65b4989 | src/lib/indexer/tradeFile.test.ts | src/lib/indexer/tradeFile.ts
+- TDD-red: 58500e3 | e2e/layout/indexed-trades.spec.ts | e2e/layout/main.tsx
+- TDD-red: c7c8f19 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 3f60e90 | src/pages/History.test.tsx | src/lib/indexer/tradeFile.ts
+- TDD-red: 3f60e90 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+
 ## 2026-12-11 - Iteration 93, one order download for the selected dates (#64)
 
 Wallet > History > Orders offers one CSV for the selected dates after both sources have been read. It includes recent exchange-only orders and the latest indexed outcome per shared ID, newest first. Each source keeps its own units and read time. Rows include UTC bounds, coverage, index heights, gap and withdrawal-check status. The recent and indexed downloads remain available when conflicting records prevent a combined file.
