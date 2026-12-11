@@ -244,7 +244,7 @@ describe("waiting trades inside Simple", () => {
         const orderId = "18446744073709551615";
         choose(async () => JSON.stringify({ ...record, orderId }));
         const apply = await screen.findByRole("button", { name: "Follow order " + orderId });
-        expect(screen.getByText(/replace order 13/i)).toBeVisible();
+        expect(screen.getByText("You will stop following order 13 in this tab.")).toBeVisible();
         expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe("13");
         expect(screen.getByLabelText("Order ID")).toHaveValue("13");
         fireEvent.click(apply);
@@ -308,6 +308,40 @@ describe("waiting trades inside Simple", () => {
         expect(sessionStorage.length).toBe(1);
       });
 
+      it("drops an unconfirmed order when the file section closes, including a read still in progress", async () => {
+        mount(); open();
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        open();
+        await waitFor(() => expect(apply).not.toBeInTheDocument());
+        open();
+        let finish!: (text: string) => void;
+        choose(() => new Promise(resolve => { finish = resolve; }));
+        const loading = await screen.findByText("Reading your file...");
+        open();
+        await waitFor(() => expect(loading).not.toBeInTheDocument());
+        await act(async () => finish(JSON.stringify(record)));
+        open();
+        expect(screen.queryByRole("button", { name: "Follow order 14" })).toBeNull();
+        expect(sessionStorage.length).toBe(0);
+      });
+
+      it("reads a pre-update tab key and leaves a manual lookup intact until the user confirms", async () => {
+        const key = "orderbook.followed-order.v1:" + JSON.stringify([genesis, "VenueSettlement", 0, owner, record.market]);
+        sessionStorage.setItem(key, "13");
+        mount(); open();
+        expect(screen.getByText("Followed order 13")).toBeVisible();
+        fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "7" } });
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        expect(screen.getByLabelText("Order ID")).toHaveValue("7");
+        expect(screen.getByText("This changes only the ID you follow. It sends no trade and stops no order.")).toBeVisible();
+        fireEvent.click(apply);
+        expect(screen.getByLabelText("Order ID")).toHaveValue("14");
+        expect(sessionStorage.getItem(key)).toBe("14");
+        expect(mock.cancel).not.toHaveBeenCalled();
+      });
+
       it("clears a preview on malformed input and lets the same file be picked again", async () => {
         mount(); open();
         const input = screen.getByLabelText("Choose order file") as HTMLInputElement;
@@ -330,7 +364,7 @@ describe("waiting trades inside Simple", () => {
         choose(async () => JSON.stringify(record));
         const apply = await screen.findByRole("button", { name: "Follow order 14" });
         await act(async () => complete(JSON.stringify({ ...record, orderId: "13" })));
-        expect(apply).toBeVisible();
+        expect(apply).toHaveAccessibleName("Follow order 14");
         const large = vi.fn();
         choose(large, 1_000_000);
         expect(large).not.toHaveBeenCalled();
