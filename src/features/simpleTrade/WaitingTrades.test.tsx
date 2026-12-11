@@ -20,7 +20,8 @@ const mock = vi.hoisted(() => ({
   pending: null as null | (() => Promise<void>), defer: false,
 }));
 const config = vi.hoisted(() => ({ gatewayUrl: "https://node-a.test", genesisHash: "0xchain", venueId: 0 }));
-vi.mock("@/config/indexer", () => ({ indexerSetting: { state: "ready", url: "/waiting-history-index" } }));
+const index = vi.hoisted(() => ({ state: "ready", url: "/waiting-history-index" }));
+vi.mock("@/config/indexer", () => ({ indexerSetting: index }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config } }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => mock.trader }));
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ tradeSnapshotAnchor: mock.readAnchor, account: (owner: unknown) => ({
@@ -106,6 +107,17 @@ describe("waiting trades inside Simple", () => {
       expect(mock.read).not.toHaveBeenCalled();
       expect(mock.gate).not.toHaveBeenCalled();
     } finally { config.genesisHash = old; vi.unstubAllGlobals(); }
+  });
+
+  it("points a funding wallet without an index or trading key to wallet order files", () => {
+    index.state = "none"; mock.issue = "missingKey";
+    try {
+      mount();
+      expect(screen.getByText("The order index is unavailable. Check a network file in Order History.")).toBeVisible();
+      expect(screen.getByRole("link", { name: "Check my trades" })).toHaveAttribute("href", expect.stringContaining("order-history"));
+      expect(screen.queryByRole("button", { name: "Check past order" })).toBeNull();
+      expect(mock.read).not.toHaveBeenCalled();
+    } finally { index.state = "ready"; }
   });
 
   it("shows saved requests before opening the list and blocks repeating an unknown stop", async () => {

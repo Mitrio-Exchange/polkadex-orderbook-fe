@@ -132,3 +132,17 @@ it("clears a checked result on edit and requires an exact u64 order ID", async (
     expect(screen.queryByText("Recorded outcome")).toBeNull();
   }
 });
+
+it.each(["lower height", "older snapshot", "missing row"])(
+  "withholds an outcome after the same index contradicts an earlier lookup (%s)", async reason => {
+    responses([closed]); render(tree()); check();
+    await screen.findByText("This order matches the file.");
+    responses(reason === "missing row" ? [] : [{ ...closed, snapshotId: reason === "older snapshot" ? "46" : "47" }],
+      false, reason === "lower height" ? 4839 : 4841);
+    check();
+    expect(await screen.findByText("The index changed. Check this order again.")).toBeVisible();
+    expect(screen.queryByText("Recorded outcome")).toBeNull();
+    expect(chain).toHaveBeenCalledTimes(2);
+    responses([closed], false, 4842); check();
+    expect(await screen.findByText("This order matches the file.")).toBeVisible();
+  });
