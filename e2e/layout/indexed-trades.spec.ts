@@ -72,7 +72,7 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     });
     const finalizedHash = "0x" + "cd".repeat(32);
     await page.route("**/layout-network-record", route => route.fulfill({ json: {
-      snapshotId: "47", blockNumber: "300", finalizedHeight: fileReads ? "501" : "500", finalizedHash,
+      snapshotId: "47", blockNumber: "300", finalizedHeight: fileReads ? "501" : "500", finalizedHash: fileReads ? finalizedHash : "0x" + "ab".repeat(32),
       outcomesRoot: vector.outcomes_root, status: "accepted", governance: false, archiveUrl: new URL("/layout-archive", route.request().url()).href,
     } }));
     await page.route("**/layout-archive/snapshots/47/outcomes.scale", route => {

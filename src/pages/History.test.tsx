@@ -2082,10 +2082,18 @@ describe("indexed trade range export", () => {
     expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe("Network record not checked");
   });
 
-  it.each(["revoked", "disputed", "changed root", "older head", "fork at same height", "offline"])(
+  it.each(["revoked", "disputed", "changed root", "older head", "fork at same height", "stale withdrawal", "forked dispute", "same block withdrawal", "same hash at another height", "offline"])(
     "withholds a signed match when the final read changes after downloading (%s)", async problem => {
     const after = { ...finalRecord };
-    if (problem === "revoked" || problem === "disputed") after.status = problem;
+    if (problem === "revoked" || problem === "disputed") {
+      after.status = problem;
+      after.finalizedHeight = "4851";
+      after.finalizedHash = "0x" + "44".repeat(32);
+    }
+    if (problem === "same block withdrawal") after.status = "revoked";
+    if (problem === "same hash at another height") after.finalizedHeight = "4851";
+    if (problem === "stale withdrawal") { after.status = "revoked"; after.finalizedHeight = "4849"; }
+    if (problem === "forked dispute") { after.status = "disputed"; after.finalizedHash = "0x" + "44".repeat(32); }
     if (problem === "changed root") after.outcomesRoot = "0x" + "22".repeat(32);
     if (problem === "older head") after.finalizedHeight = "4849";
     if (problem === "fork at same height") after.finalizedHash = "0x" + "44".repeat(32);
