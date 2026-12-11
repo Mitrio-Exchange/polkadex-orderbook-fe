@@ -109,6 +109,7 @@ describe("network record links", () => {
     ["venueSettlement", "claimWithdrawalUnsigned", "The network paid these coins to the wallet shown."],
     ["venueSettlement", "claimWithdrawalTo", "The network sent these coins to another exchange."],
     ["utility", "batchAll", "The network recorded this send. We do not know where the coins went."],
+    ["venueSettlement", "submitSnapshot", "The network recorded this send. We do not know where the coins went."],
     ["otherPallet", "claimWithdrawal", "The network recorded this send. We do not know where the coins went."],
   ])("identifies the destination of a finalized collection from its own call (%s.%s)", async (section, method, expected) => {
     const { block, events } = networkFixture();
@@ -123,7 +124,7 @@ describe("network record links", () => {
     expect(screen.getByText(account)).toBeVisible();
   });
 
-  it.each(["absent result", "failed", "both results", "other phase", "other claim", "no method", "initialization", "zero"])(
+  it.each(["absent result", "failed", "both results", "duplicate success", "other pallet result", "other phase", "other claim", "no method", "initialization", "zero"])(
     "withholds a wallet payment for ambiguous or empty collection evidence (%s)", async problem => {
       const { block, events } = networkFixture();
       events.shift();
@@ -131,6 +132,8 @@ describe("network record links", () => {
       const phase = events[0].phase;
       if (problem !== "absent result" && problem !== "failed") events.push({ event: { section: "system",
         method: "ExtrinsicSuccess", data: [] }, phase: { ...phase, asApplyExtrinsic: problem === "other phase" ? 1 : 0 } });
+      if (problem === "duplicate success") events.push(events[1]);
+      if (problem === "other pallet result") events[1].event.section = "outside";
       if (problem === "failed" || problem === "both results") events.push({ event: { section: "system", method: "ExtrinsicFailed", data: [] }, phase });
       if (problem === "other claim") events.push({ event: { ...events[0].event, data: ["44", ...events[0].event.data.slice(1)] }, phase });
       if (problem === "initialization") Object.assign(phase, { isApplyExtrinsic: false, isInitialization: true });
