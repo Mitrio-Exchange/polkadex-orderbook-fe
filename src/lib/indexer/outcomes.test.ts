@@ -135,6 +135,22 @@ it("keeps refused order details unknown and preserves signed fill ownership with
   }
 });
 
+it("rejects later fills and resting sizes contradicted by the earlier signed executions", () => {
+  const accepted = bytesOf(0), resting = bytesOf(1), fill = bytesOf(3);
+  const hash = (bytes: Uint8Array) => hexToU8a(blake2AsHex(bytes));
+  const root = blake2AsHex(concat(hash(concat(hash(accepted), hash(resting))), hash(concat(hash(fill), hash(fill)))));
+  const earlier = verifyOutcomes(concat(compact(3), accepted, resting, fill), { ...anchor, snapshotId: "46", blockNumber: "299", outcomesRoot: root });
+  const later = bytesOf(1);
+  // The maker already traded four of ten lots in the earlier window.
+  // A later resting effect cannot increase its remaining size from six to nine.
+  later.set(u128(9n), 25);
+  later.set(u64(30n), 0); later.set(u64(1700000030000n), 8);
+  expect(single(later).walletOrders(trade.maker, 0, 1800000000000, earlier)).toEqual([]);
+  const laterFill = bytesOf(3); laterFill.set(u64(30n), 0); laterFill.set(u64(1700000030000n), 8);
+  laterFill.set(u128(7n), 51);
+  expect(single(laterFill).walletOrders(trade.maker, 0, 1800000000000, earlier)).toEqual([]);
+});
+
 it("checks an indexed order against its acceptance, executions and final outcome in one signed file", () => {
   const window = verifyOutcomes(file, anchor);
   expect(window.orderEvidence(closedOrder)).toBe("matched");

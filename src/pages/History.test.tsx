@@ -3808,7 +3808,7 @@ describe("indexed order history for the selected dates", () => {
     const only = within(rebuilt).getByRole("listitem");
     const check = mode === "no index" ? "No index result to check" : "Missing from the index";
     expect(within(only).getByText(check)).toBeVisible();
-    const [head, line, ...others] = await downloadHistoryCsv("Export wallet orders from the checked file");
+    const [head, line, ...others] = await downloadHistoryCsv("Save wallet orders from this file");
     expect(others).toHaveLength(0);
     const field = (name: string) => line.split(",")[head.split(",").indexOf(name)];
     expect([field("Order ID"), field("Size (lots)"), field("Lots traded"), field("Wallet for this file"), field("Index check")])
@@ -3819,7 +3819,7 @@ describe("indexed order history for the selected dates", () => {
       const source = readHealth(healthFixture.data._metadata, "health");
       act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["47"])); });
       await screen.findByText("Network record withdrawn");
-      expect(screen.queryByRole("button", { name: "Export wallet orders from the checked file" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Save wallet orders from this file" })).toBeNull();
       expect(screen.queryByRole("list", { name: "Wallet orders in the checked file" })).toBeNull();
     }
   });
@@ -3855,14 +3855,15 @@ describe("indexed order history for the selected dates", () => {
     await userEvent.clear(prior); await userEvent.type(prior, "44");
     await userEvent.click(screen.getByRole("button", { name: "Read earlier order terms" }));
     await screen.findByRole("list", { name: "Wallet orders in the checked file" });
-    const name = "Export wallet orders from the checked file";
+    const name = "Save wallet orders from this file";
     const [head, line] = await downloadHistoryCsv(name);
     const field = (key: string) => line.split(",")[head.split(",").indexOf(key)];
     expect([field("Order ID"), field("Size (lots)"), field("Lots traded"), field("Order terms record"),
-      field("Order terms file root"), field("Order file root")]).toEqual(["21", "4", "4", "44", anchors["44"].outcomesRoot, anchors["47"].outcomesRoot]);
+      field("Order terms file root"), field("Order file root"), field("Final read ID for the terms")])
+      .toEqual(["21", "4", "4", "44", anchors["44"].outcomesRoot, anchors["47"].outcomesRoot, anchors["44"].finalizedHash]);
     const source = readHealth(healthFixture.data._metadata, "health");
     act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["44"])); });
-    await screen.findByText("The earlier record was withdrawn.");
+    await screen.findByText("The network withdrew the earlier record.");
     expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
@@ -3883,10 +3884,10 @@ describe("indexed order history for the selected dates", () => {
     await screen.findByRole("list", { name: "Indexed orders" });
     await userEvent.type(screen.getByLabelText("Network record number"), "47");
     await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
-    const expected = { match: "Matches the index", conflict: "Differs from the index", "other snapshot": "The index shows another record.",
+    const expected = { match: "Matches the index", conflict: "Differs from the index", "other snapshot": "The index has a new or different record for this order.",
       behind: "The index had not reached this record.", "failed file": "Could not check the order file.", dispute: "This network record is in dispute." }[mode];
     await screen.findAllByText(expected);
-    const name = "Export wallet orders from the checked file";
+    const name = "Save wallet orders from this file";
     if (mode === "failed file" || mode === "dispute") {
       expect(screen.queryByRole("button", { name })).toBeNull();
     } else {

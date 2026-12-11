@@ -12,5 +12,5 @@ it("accepts only a canonical record number and keeps an already withdrawn order 
   }
   fireEvent.change(input, { target: { value: "47" } }); fireEvent.click(submit);
   expect(screen.getByText("Network record withdrawn")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Export wallet orders from the checked file" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save wallet orders from this file" })).toBeNull();
 });
