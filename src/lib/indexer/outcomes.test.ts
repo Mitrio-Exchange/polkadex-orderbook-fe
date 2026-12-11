@@ -126,6 +126,28 @@ it("distinguishes a refused order without its terms from a refused cancel reques
   for (const id of ["29", "30"]) expect(window.orderEvidence({ ...rejected, id })).toBe("missing");
 });
 
+it("rejects facts contradicted by a cross-window close before sending the reader to an earlier file", () => {
+  const window = single(bytesOf(4));
+  expect(window.orderEvidence({ ...closedOrder, outcome: "cancelled" })).toBe("mismatch");
+  expect(window.orderEvidence({ ...closedOrder, tsMs: closedOrder.tsMs + 1 })).toBe("mismatch");
+  expect(window.orderEvidence({ ...closedOrder, reason: "Expired" })).toBe("mismatch");
+});
+
+it("checks a resting size and exact lot totals above the safe integer limit", () => {
+  const accepted = bytesOf(0), resting = bytesOf(1), size = 9007199254740993n;
+  accepted.set(u128(size), 88);
+  resting.set(u128(size), 25);
+  const makeWindow = () => verifyOutcomes(concat(compact(2), accepted, resting),
+    { ...anchor, outcomesRoot: blake2AsHex(concat(hexToU8a(blake2AsHex(accepted)), hexToU8a(blake2AsHex(resting)))) });
+  const row: IndexedOrder = { ...closedOrder, id: "20", account: trade.maker, side: "sell", lots: size.toString(),
+    filledLots: "0", outcome: "resting", tsMs: 1700000020000 };
+  const window = makeWindow();
+  expect(window.orderEvidence(row)).toBe("matched");
+  expect(window.orderEvidence({ ...row, lots: String(size - 1n) })).toBe("mismatch");
+  resting.set(u128(size - 1n), 25);
+  expect(makeWindow().orderEvidence(row)).toBe("mismatch");
+});
+
 it("reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds", () => {
   const window = verifyOutcomes(file, anchor);
   const next = trade.tsMs + 1000;

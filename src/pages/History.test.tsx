@@ -3695,7 +3695,7 @@ describe("indexed order history for the selected dates", () => {
     const { items: [item], archive } = await showSignedOrders();
     expect(within(item).getByText("Network record not checked")).toBeVisible();
     await userEvent.click(within(item).getByRole("button", { name: "Check order file" }));
-    const result = "Order matches the network file";
+    const result = "This order matches the file.";
     expect(await within(item).findByText(result)).toBeVisible();
     expect(within(item).getByText(orderAnchor.finalizedHash)).toBeVisible();
     expect(archive).toHaveBeenCalledTimes(1);
@@ -3710,7 +3710,7 @@ describe("indexed order history for the selected dates", () => {
   });
 
   it.each([
-    ["mismatch", "This order differs from the network file."],
+    ["mismatch", "This order and the file do not match."],
     ["missing", "No record for this order in the file."],
     ["earlier", "Check an earlier file for the order terms."],
     ["dispute", "This network record is in dispute."],
@@ -3738,8 +3738,41 @@ describe("indexed order history for the selected dates", () => {
     expect(cells[columns.indexOf("Network record")]).toBe(label);
     expect(cells[columns.indexOf("Final network height")]).toBe(kind === "failure" ? "" :
       kind === "dispute" || kind === "withdrawal" ? "4851" : anchor.finalizedHeight);
-    expect(within(item).queryByText("Order matches the network file")).toBeNull();
+    expect(within(item).queryByText("This order matches the file.")).toBeNull();
     if (kind === "withdrawal") expect(within(item).queryByRole("button", { name: "Check order file" })).toBeNull();
+  });
+
+  it("updates each order in a checked snapshot and drops stale proof on retry or index withdrawal", async () => {
+    wallet.trade = "5Trade";
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    const { items, archive } = await showSignedOrders([signedOrder, { ...signedOrder, id: "999" }]);
+    await userEvent.click(within(items[0]).getByRole("button", { name: "Check order file" }));
+    await screen.findByText("This order matches the file.");
+    expect(screen.getByText("No record for this order in the file.")).toBeVisible();
+    expect(archive).toHaveBeenCalledTimes(1);
+    let fail!: () => void;
+    readTradeAnchor.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = () => reject(new Error("offline")); }));
+    await userEvent.click(within(items[1]).getByRole("button", { name: "Check order file" }));
+    for (const label of [save, combinedOrders]) {
+      const csv = (await downloadHistoryCsv(label)).join("\n");
+      expect(csv).toContain("Checking order file");
+      expect(csv).not.toContain(orderAnchor.finalizedHash);
+    }
+    act(() => fail());
+    await screen.findAllByText("Could not check the order file.");
+    expect(screen.queryByText(orderAnchor.finalizedHash)).toBeNull();
+    await userEvent.click(within(items[0]).getByRole("button", { name: "Check order file" }));
+    await screen.findByText("This order matches the file.");
+    const source = readHealth(healthFixture.data._metadata, "health");
+    act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["47"])); });
+    await screen.findAllByText("Network record withdrawn");
+    expect(screen.queryByRole("button", { name: "Check order file" })).toBeNull();
+    expect(screen.queryByText(orderAnchor.finalizedHash)).toBeNull();
+    for (const label of [save, combinedOrders]) {
+      const csv = (await downloadHistoryCsv(label)).join("\n");
+      expect(csv).toContain("Network record withdrawn");
+      expect(csv).not.toContain(orderAnchor.finalizedHash);
+    }
   });
 
   it("exports one order per ID across both date-range sources with the latest indexed outcome and separate read times", async () => {
