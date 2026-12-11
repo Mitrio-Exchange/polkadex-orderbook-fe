@@ -93,6 +93,10 @@ Iteration 117 checked the Funds and History names in Help and recovery under a
 simulated rename. The saved-send link led to withdrawals, and an explicit refusal
 showed a balance check. First-time user observations remain open.
 
+Iteration 119 checked wallet setup at 320 CSS px with 100%, 200% and 400%
+text and at 820 by 420 in landscape. Local Chrome checked 44 CSS px targets,
+recheck and Close with a background notice. Real zoom and device checks remain open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
