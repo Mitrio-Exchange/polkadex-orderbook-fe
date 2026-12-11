@@ -32,7 +32,7 @@ const receiptFields: HistoryField<WalletTradeLeg>[] = [
 ];
 
 type SnapshotReference = Omit<TradeSnapshotTarget, "genesis">;
-type NetworkScope = { genesis: string; markWithdrawn: (id: string) => void };
+type NetworkScope = { genesis: string; withdrawn: ReadonlySet<string>; markWithdrawn: (id: string) => void };
 export type TradeSnapshotScope = {
   reads: SnapshotReads;
   selected?: { snapshotId: string; manual: boolean; read?: SnapshotRead };
@@ -58,6 +58,7 @@ export function TradeSnapshotReads({ network, children }: {
     const id = fill.snapshotId;
     if (mode === "file") setSelection({ snapshotId: id, manual: fill.blockNumber === undefined });
     active.current.get(id)?.abort();
+    if (network.withdrawn.has(id)) return;
     const job = new AbortController();
     active.current.set(id, job);
     const show = (read: SnapshotRead) => {
@@ -89,7 +90,7 @@ export function TradeSnapshotReads({ network, children }: {
       if (mode === "network" || !hasTradeFile(anchor)) return show({ anchor });
       const verified = await readTradeFile(anchor, job.signal);
       job.signal.throwIfAborted();
-      const fresh = await venue.tradeSnapshotAnchor(target);
+      const fresh = await venue.tradeSnapshotAnchor({ ...target, blockNumber: anchor.blockNumber });
       observe(fresh);
       if (fresh.status !== "accepted") return show({ anchor: fresh });
       show({ anchor: fresh, file: { matchingBaseAmount: verified.matchingBaseAmount, walletFills: verified.walletFills } });

@@ -10,13 +10,16 @@ import { Button } from "@/ui";
 import { IndexedHistoryFields, IndexedHistoryList, type HistoryField } from "./IndexedHistoryList";
 import type { TradeSnapshotScope } from "./IndexedTradeList";
 
-type WalletRange = { account: string; from: Date; through: Date; indexed: IndexedTrade[] | null };
-type ComparedFill = ArchivedFill & { comparison: string };
+type WalletRange = { genesis: string; account: string; from: Date; through: Date; indexed: IndexedTrade[] | null };
+type ComparedFill = ArchivedFill & { comparison: string; role: string };
 const fields: HistoryField<ComparedFill>[] = [
   { label: H.tradeId, value: row => row.id },
   { label: H.indexComparison, value: row => row.comparison },
   { label: H.dateColumn, time: true, value: row => new Date(row.tsMs).toISOString() },
   { label: H.market, value: row => row.market },
+  { label: H.role, value: row => row.role },
+  { label: H.makerAccount, value: row => row.maker },
+  { label: H.takerAccount, value: row => row.taker },
   { label: H.makerSide, value: row => row.makerSide === "buy" ? H.buy : H.sell },
   { label: H.unitPrice, value: row => row.price },
   { label: H.lots, value: row => row.lots },
@@ -33,7 +36,7 @@ const evidenceFields: HistoryField<TradeSnapshotAnchor>[] = [
   { label: H.outcomesRoot, value: anchor => anchor.outcomesRoot },
 ];
 
-function CheckedWalletFile({ file, anchor, account, from, through, indexed }: WalletRange & {
+function CheckedWalletFile({ file, anchor, genesis, account, from, through, indexed }: WalletRange & {
   file: NonNullable<SnapshotRead["file"]>; anchor: TradeSnapshotAnchor;
 }) {
   const fromMs = from.getTime(), throughMs = through.getTime();
@@ -44,7 +47,8 @@ function CheckedWalletFile({ file, anchor, account, from, through, indexed }: Wa
       const row = byId?.get(fill.id);
       const comparison = !byId ? H.indexUnavailable : !row ? H.fileMissingIndex :
         file.matchingBaseAmount(row) === null ? H.fileDiffersIndex : H.fileMatchesIndex;
-      return { ...fill, comparison };
+      const role = fill.maker === fill.taker ? H.bothSides : fill.maker === account ? H.maker : H.taker;
+      return { ...fill, comparison, role };
     }).sort((a, b) => b.tsMs - a.tsMs);
   }, [account, fromMs, throughMs, indexed, file]);
   return <>
@@ -53,9 +57,9 @@ function CheckedWalletFile({ file, anchor, account, from, through, indexed }: Wa
     <IndexedHistoryList rows={rows} title={H.walletFileTrades} newer={H.newerTrades} older={H.olderTrades}
       pageLabel={H.tradePage} renderRow={row => <IndexedHistoryFields fields={fields} row={row} />} />
     <ExportCsvButton rows={rows} label={H.exportWalletFile} filenameLabel={H.walletFileTrades}
-      headers={[...fields.map(field => field.label), ...evidenceFields.map(field => field.label), H.rangeStart, H.rangeEnd]}
+      headers={[...fields.map(field => field.label), ...evidenceFields.map(field => field.label), H.archiveWallet, H.networkGenesis, H.rangeStart, H.rangeEnd]}
       toRow={row => [...fields.map(field => field.value(row)), ...evidenceFields.map(field => field.value(anchor)),
-        from.toISOString(), through.toISOString()]} />
+        account, genesis, from.toISOString(), through.toISOString()]} />
   </>;
 }
 

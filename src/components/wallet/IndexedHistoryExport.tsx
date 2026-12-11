@@ -102,13 +102,13 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const chainWithdrawalsKey = ["finalized-withdrawn-snapshots", genesis.toLowerCase(),
     venueConfig.ok && venueConfig.config.pallet, venueConfig.ok && venueConfig.config.venueId];
   const chainWithdrawals = useQuery<Set<string>>({ queryKey: chainWithdrawalsKey, queryFn: skipToken });
+  const withdrawals = chainWithdrawals.data?.size
+    ? new Set([...(known.data ?? []), ...chainWithdrawals.data]) : known.data ?? noWithdrawals;
   const network = view.kind === "trades" && key.ok && venueConfig.ok ? {
-    genesis,
+    genesis, withdrawn: withdrawals,
     markWithdrawn: (id: string) => queryClient.setQueryData<Set<string>>(chainWithdrawalsKey,
       previous => new Set([...(previous ?? []), id])),
   } : undefined;
-  const withdrawals = chainWithdrawals.data?.size
-    ? new Set([...(known.data ?? []), ...chainWithdrawals.data]) : known.data ?? noWithdrawals;
   const withdrawalNote = records.length ? (lastPage?.withdrawalsChecked ? H.withdrawnChecked : H.withdrawnGap) : "";
   function content(snapshotScope?: TradeSnapshotScope) {
     const rows = key.ok && complete ? view.format(records, key.hex, withdrawals, props.recent, snapshotScope?.reads) : null;
@@ -159,6 +159,6 @@ export function IndexedTradeExport(props: IndexedHistoryRange & {
   recent?: Trade[]; renderHistory?: HistoryRenderer<WalletTradeLeg>;
 }) {
   return <RangeExport {...props} view={trades} renderFile={(scope, rows, account, withdrawn) =>
-    <WalletSnapshotTrades scope={scope} account={account} from={props.from} through={props.through}
+    <WalletSnapshotTrades genesis={props.genesis} scope={scope} account={account} from={props.from} through={props.through}
       indexed={rows?.map(leg => leg.fill) ?? null} withdrawn={withdrawn} />} />;
 }
