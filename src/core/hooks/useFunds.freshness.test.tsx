@@ -37,7 +37,7 @@ describe("Funds when a source silently stops reporting", () => {
     focusManager.setFocused(false);
     sources.balances.mockReset().mockReturnValue(new Promise(() => undefined));
     sources.holdings.mockReset().mockReturnValue(new Promise(() => undefined));
-    client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } } });
+    client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false, refetchOnWindowFocus: false } } });
   });
   afterEach(() => {
     client.clear();
@@ -112,6 +112,18 @@ describe("Funds when a source silently stops reporting", () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(180_000); });
       expect(sources.balances).toHaveBeenCalledTimes(1);
       expect(view.result.current.tradingBalanceState).toBe("failed");
+    } finally { view.unmount(); }
+  });
+
+  it("checks both sources when a suspended tab returns before its timers run", async () => {
+    const view = open(Date.now(), Date.now());
+    try {
+      vi.setSystemTime(Date.now() + 120_000);
+      await act(async () => { focusManager.setFocused(true); await vi.advanceTimersByTimeAsync(5); });
+      expect(sources.holdings).toHaveBeenCalledTimes(1);
+      expect(sources.balances).toHaveBeenCalledTimes(1);
+      expect(view.result.current.walletBalanceState).toBe("stale");
+      expect(view.result.current.tradingBalanceState).toBe("stale");
     } finally { view.unmount(); }
   });
 
