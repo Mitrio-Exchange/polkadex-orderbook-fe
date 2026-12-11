@@ -7,6 +7,32 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 60, finalized deposit log reads (#63)
+
+A Funds added refresh reads the finalized head once and queries every asset's deposit log at that block. Failure to get the head, open its state or read an asset rejects the whole deposit read. Each returned row carries the block hash through History and its CSV under "Network record for this read". Older rows without that reference keep a blank export field. The deposit date remains unknown when the log supplies no event time.
+
+**Red run.**
+
+At 3633921, 6 tests failed and 113 passed in the chain reader, transfer mapping and History suites. The reader returned the moving-head fixture's rows, including in all three simulated failure cases. The mapped block hash was undefined and the History row had no deposit log block reference. The full copy check then flagged two technical terms in the first label. A second draft exceeded the reading-level limit. At e3d6740 the History test failed for the missing final label. At 6490346 the public transfer type test failed with TS2344 because logReadBlock was missing.
+
+**Green run.**
+
+All 5,241 tests across 273 files passed, including 83 History tests. Application TypeScript, the explicit public transfer type check, repository guards and the production build passed.
+
+**Mutation probes.**
+
+The multi-asset test caught reading current storage and attaching the genesis hash. The second-asset failure test caught swallowing an error as an empty asset log. The mapping test caught dropping the hash. The History screen and CSV test caught exposing a malformed hash, exporting a blank hash and labeling the read block as the inclusion block. The withdrawal control caught leaking deposit evidence onto sends. The public type check also caught making the hash mandatory for older transfers. All nine mutations were restored.
+
+**Not done.**
+
+The node and History tests used fixtures. The read block identifies the observed deposit log. Individual event blocks and dates, indexed transfer reconciliation and explorer links remain open under #63. UX review used the repository notes because the maintained copy was unavailable.
+
+- TDD-red: 3633921 | src/core/utils/orderbookService/venue/chain.test.ts | src/core/utils/orderbookService/venue/chain.ts
+- TDD-red: 3633921 | src/core/utils/orderbookService/venue/funds.test.ts | src/core/utils/orderbookService/venue/funds.ts
+- TDD-red: 6490346 | src/core/utils/orderbookService/types.test.ts | src/core/utils/orderbookService/types.ts
+- TDD-red: 3633921 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: e3d6740 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-10 - Iteration 59, History access with a funding wallet (#64)
 
 When a wallet is connected without a selected trading key, Waiting, Order History, Trade History and Sends to wallet now explain how to choose a key and link to This device. Selecting a key starts the read. Funds added still reads from the funding wallet alone. The embedded order and trade histories in Advanced Trade share the same behavior.

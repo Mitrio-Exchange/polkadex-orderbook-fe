@@ -830,3 +830,28 @@ it("shows the recorded executed amount for each trade, including sub-lot digits"
     "9,007,199,254,740,993.000000000001", "0.00", UNKNOWN_FIGURE, UNKNOWN_FIGURE, "1.50", UNKNOWN_FIGURE,
   ]);
 });
+
+it("shows and exports only valid finalized deposit log block hashes with their rows", async () => {
+  const label = "Network record for this read";
+  const hash = "0x" + "ab".repeat(32);
+  lists = { ...ROWS, deposits: [hash, undefined, "0x123"].map(logReadBlock => ({ ...ROWS.deposits[0], logReadBlock })) };
+  await open("Deposits");
+  expect(screen.getByText(`${label} ${hash}`)).toBeVisible();
+  expect(screen.getAllByText(/^Network record for this read/)).toHaveLength(1);
+  expect(screen.getAllByText("Date not known")).toHaveLength(3);
+  const [header, ...rows] = await downloadHistoryCsv();
+  const cols = header.split(",");
+  expect(cols).toContain(label);
+  expect(rows.map(row => row.split(",")[cols.indexOf(label)])).toEqual([hash, "", ""]);
+  expect(rows.map(row => row.split(",")[cols.indexOf("Date (UTC)")])).toEqual(["", "", ""]);
+});
+
+it("keeps deposit log block evidence out of withdrawals", async () => {
+  const hash = "0x" + "ab".repeat(32);
+  lists = { ...ROWS, allWithdrawals: [{ ...ROWS.allWithdrawals[0], logReadBlock: hash }] };
+  await open("Withdrawals");
+  expect(screen.queryByText(hash, { exact: false })).toBeNull();
+  const [header, row] = await downloadHistoryCsv();
+  expect(header.split(",")).not.toContain("Network record for this read");
+  expect(row).not.toContain(hash);
+});

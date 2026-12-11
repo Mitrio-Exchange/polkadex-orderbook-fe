@@ -41,3 +41,7 @@ it("supports decimal history prices alongside older numeric-only records", () =>
 it("allows older transfer rows to omit the exact deposit log nonce", () => {
   expectTypeOf<Pick<Transaction, "ingressNonce">>().toEqualTypeOf<{ ingressNonce?: string }>();
 });
+
+it("allows older transfer rows to omit the finalized deposit log block hash", () => {
+  expectTypeOf<Pick<Transaction, "logReadBlock">>().toEqualTypeOf<{ logReadBlock?: string }>();
+});

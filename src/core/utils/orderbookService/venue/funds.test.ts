@@ -80,3 +80,12 @@ it("retains the exact deposit log nonce as decimal text", () => {
   const deposit = { asset: VQ.id, ingressNonce: 9007199254740993n, amount: 1n };
   expect(toDeposit(deposit, VQ, 30n).ingressNonce).toBe("9007199254740993");
 });
+
+it("carries the finalized deposit log block separately from the unknown deposit time", () => {
+  const logReadBlock = "0x" + "de".repeat(32);
+  const deposit = { asset: VQ.id, ingressNonce: 30n, amount: 1n, logReadBlock };
+  const tx = toDeposit(deposit, VQ, 30n);
+  expect(tx.logReadBlock).toBe(logReadBlock);
+  expect(tx.ingressNonce).toBe("30");
+  expect(tx.timestamp.getTime()).toBeNaN();
+});

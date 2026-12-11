@@ -115,6 +115,8 @@ export type Transaction = {
   stid: number;
   /** Exact sequence number from the settlement deposit log. */
   ingressNonce?: string;
+  /** Finalized block where the deposit log was read. */
+  logReadBlock?: string;
   snapshot_id?: number;
   // A venue withdrawal's position in its snapshot's tree, which its claim names (api.md §7).
   index?: number;
