@@ -9,7 +9,15 @@ import { createIndexerClient, type CollectionTarget } from "@/lib/indexer/client
 import { Button } from "@/ui";
 
 type CollectionQuery = UseQueryResult<Result<IndexedWithdrawal | null>>;
-export type CheckedSend = Transaction & { collection?: CollectionQuery; collectedAt?: Date; sourceIndex?: number };
+export type CheckedSend = Pick<Transaction, "status" | "snapshot_id" | "index" | "amountText"> & {
+  asset: { id: string; ticker: string };
+  timestamp?: Date;
+  amount?: number;
+  collection?: CollectionQuery;
+  collectedAt?: Date;
+  sourceIndex?: number;
+  networkRecord?: IndexedWithdrawal;
+};
 
 export function transferDate(row: CheckedSend): Date | undefined {
   return row.timestamp instanceof Date && Number.isFinite(row.timestamp.getTime()) ? row.timestamp : row.collectedAt;
@@ -57,7 +65,6 @@ export function useCheckedSends(items: Transaction[], url: string, genesis: stri
 export function CollectionRecord({ query }: { query: CollectionQuery }) {
   const result = query.data;
   const record = !query.isError && result?.ok ? result.value : null;
-  const date = record && new Date(record.timeMs).toISOString();
   return <span className="mt-1 block text-xs">
     <Button size="sm" variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>
       {query.isFetching ? HISTORY.checkingCollection : HISTORY.checkCollection}
@@ -65,11 +72,16 @@ export function CollectionRecord({ query }: { query: CollectionQuery }) {
     <span role="status" className="block text-muted">
       {!query.isFetching && (query.isError || result?.ok === false) && HISTORY.collectionFailed}
       {!query.isFetching && !query.isError && result?.ok && !record && HISTORY.collectionMissing}
-      {record && date && <>
-        <span>{HISTORY.collectedAt}</span>{" "}<time dateTime={date}>{HISTORY.utcTime(date)}</time>
-        <span className="block">{HISTORY.collectionBlock(record.blockNumber)}</span>
-        {record.extrinsicHash && <span className="block break-all">{HISTORY.collectionTransaction} <span>{record.extrinsicHash}</span></span>}
-      </>}
+      {record && <CollectionDetails record={record} />}
     </span>
+  </span>;
+}
+
+export function CollectionDetails({ record }: { record: IndexedWithdrawal }) {
+  const date = new Date(record.timeMs).toISOString();
+  return <span className="block text-xs text-muted">
+    <span>{HISTORY.collectedAt}</span>{" "}<time dateTime={date}>{HISTORY.utcTime(date)}</time>
+    <span className="block">{HISTORY.collectionBlock(record.blockNumber)}</span>
+    {record.extrinsicHash && <span className="block break-all">{HISTORY.collectionTransaction} <span>{record.extrinsicHash}</span></span>}
   </span>;
 }

@@ -52,6 +52,7 @@ export const MY_DEPOSITS = `query MyDeposits($account: String!, $after: Cursor, 
 }`;
 
 export const MY_WITHDRAWALS = `query MyWithdrawals($account: String!, $after: Cursor, $first: Int!) {
+  _metadata { genesisHash lastProcessedHeight targetHeight }
   venueWithdrawals(
     first: $first
     after: $after

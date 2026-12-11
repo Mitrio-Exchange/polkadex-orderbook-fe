@@ -37,7 +37,9 @@ import { resolveListState, type ListStateInput } from "@/lib/lists/listState";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
-import { CollectionRecord, hasSendReference, transferDate, useCheckedSends, type CheckedSend } from "@/components/wallet/CollectionRecord";
+import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
+import { mergeCollectedSends, stillUncollected, useCollectedSends } from "@/components/wallet/collectedSends";
+import { CollectionDetails, CollectionRecord, hasSendReference, transferDate, useCheckedSends, type CheckedSend } from "@/components/wallet/CollectionRecord";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
@@ -146,10 +148,16 @@ const historyLists = {
 function HistoryList({ tab, transferRange = null }: { tab: HistoryTab; transferRange?: DateRange | null }) {
   const { selectedAddresses } = useProfile();
   if (tab !== HISTORY_TAB.deposits && selectedAddresses?.mainAddress && !selectedAddresses.tradeAddress) {
-    return <p className="px-4 py-6 text-sm text-muted">
+    const prompt = <p className="px-4 py-6 text-sm text-muted">
       {HISTORY.keyNeeded}{" "}
       <Link className="font-semibold text-accent-2 underline" to={WALLET.accounts}>{TERMS.thisDevice}</Link>
     </p>;
+    if (tab === HISTORY_TAB.withdrawals && indexerSetting.state === "ready" && venueConfig.ok) return <>
+      {prompt}
+      <IndexedSends items={[]} range={transferRange} recentAvailable={false} url={indexerSetting.url}
+        genesis={venueConfig.config.genesisHash} account={selectedAddresses.mainAddress} />
+    </>;
+    return prompt;
   }
   if (tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals) return <TransferHistory tab={tab} range={transferRange} />;
   const List = historyLists[tab];
@@ -483,27 +491,56 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
   const checkedAt = isSend ? transfers.withdrawCheckedAt : transfers.depositCheckedAt;
   const lastRead = (listState === "empty" || listState === "ready") && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} label={HISTORY.transferLastRead} /> : null;
-  if (listState !== "ready") return <>{lastRead}{state}</>;
   const account = selectedAddresses?.mainAddress;
+  if (isSend && connected && indexerSetting.state === "ready" && venueConfig.ok && account) {
+    return <>{lastRead}
+      {listState !== "ready" && listState !== "empty" && state}
+      <IndexedSends items={listState === "ready" ? items : []} emptyState={listState === "empty" ? state : null}
+        recentAvailable={listState === "ready" || listState === "empty"}
+        range={range} checkedAt={listState === "ready" ? checkedAt : undefined} url={indexerSetting.url} genesis={venueConfig.config.genesisHash} account={account} />
+    </>;
+  }
+  if (listState !== "ready") return <>{lastRead}{state}</>;
   return <>
     {lastRead}
     {isSend && <ReadyToClaim withdrawals={items} />}
-    {isSend && indexerSetting.state === "ready" && venueConfig.ok && account
-      ? <IndexedSends items={items} range={range} checkedAt={checkedAt} url={indexerSetting.url} genesis={venueConfig.config.genesisHash} account={account} />
-      : <TransferRows items={items} tab={tab} range={range} checkedAt={checkedAt} />}
+    <TransferRows items={items} tab={tab} range={range} checkedAt={checkedAt} />
   </>;
 }
 
-type TransferRowsProps = { items: CheckedSend[]; tab: TransferTab; range: DateRange | null; checkedAt?: number };
+type TransferRowsProps = { items: CheckedSend[]; tab: TransferTab; range: DateRange | null; checkedAt?: number; coverage?: string };
 
-function IndexedSends({ items, range, checkedAt, url, genesis, account }: {
-  items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; genesis: string; account: string;
+function IndexedSends({ items, range, checkedAt, url, genesis, account, emptyState, recentAvailable }: {
+  items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; genesis: string; account: string; emptyState?: ReactElement | null; recentAvailable: boolean;
 }) {
-  const rows = useCheckedSends(items, url, genesis, account);
-  return <TransferRows items={rows} tab="withdrawals" range={range} checkedAt={checkedAt} />;
+  const recent = useCheckedSends(items, url, genesis, account);
+  const list = useCollectedSends(url, genesis, account);
+  const { assets } = useOrderbookService();
+  const events = list.data?.pages.flatMap(page => page.rows) ?? [];
+  const { rows, confirmed, conflict } = mergeCollectedSends(recent, events, [...assets, ...items.map(row => row.asset)]);
+  const source = recentAvailable ? HISTORY.collectionsCoverage : HISTORY.onlyCollections;
+  const coverage = list.data || list.isError ? [list.data ? source : HISTORY.coverage.withdrawals, list.hasNextPage && HISTORY.collectionsRemain,
+    list.isError && HISTORY.collectionsFailed, conflict && HISTORY.collectionsConflict].filter(Boolean).join(" ") : undefined;
+  return <>
+    <ReadyToClaim withdrawals={items.filter(row => stillUncollected(row, confirmed))} />
+    <div className="px-4 py-2">
+      <Button size="sm" variant="secondary" disabled={list.isFetching}
+        onClick={() => void (list.hasNextPage ? list.fetchNextPage() : list.refetch())}>
+        {list.hasNextPage ? HISTORY.moreCollections : HISTORY.loadCollections}
+      </Button>
+      <div role="status" className="text-sm text-muted">
+        {list.data && <p>{source}</p>}
+        {list.hasNextPage && <p>{HISTORY.collectionsRemain}</p>}
+        {list.isError && <p>{HISTORY.collectionsFailed}</p>}
+        {list.data && !events.length && !list.isError && <p>{HISTORY.collectionsEmpty}</p>}
+        {conflict && <p>{HISTORY.collectionsConflict}</p>}
+      </div>
+    </div>
+    {rows.length ? <TransferRows items={rows} tab="withdrawals" range={range} checkedAt={checkedAt} coverage={coverage} /> : emptyState}
+  </>;
 }
 
-function TransferRows({ items, tab, range, checkedAt }: TransferRowsProps) {
+function TransferRows({ items, tab, range, checkedAt, coverage }: TransferRowsProps) {
   const rows = range ? items.filter(row => {
     const date = transferDate(row);
     return date && date >= range.dateFrom && date <= range.dateTo;
@@ -512,7 +549,7 @@ function TransferRows({ items, tab, range, checkedAt }: TransferRowsProps) {
   return <>
     {hasUndated && <p className="px-4 py-2 text-sm text-muted">{HISTORY.undatedOmitted}</p>}
     {rows.length > 0
-      ? <TxList items={rows} tab={tab} range={range} hasUndated={hasUndated} checkedAt={checkedAt} />
+      ? <TxList items={rows} tab={tab} range={range} coverage={coverage} hasUndated={hasUndated} checkedAt={checkedAt} />
       : <p className="px-4 py-6 text-sm text-muted">{HISTORY.noMatchingTransfers}</p>}
   </>;
 }
@@ -534,15 +571,16 @@ function transferAmount(row: { amountText?: string; amount: unknown }): string |
  * for a dispute on an earlier snapshot" is never shown, and an unknown or
  * missing status reads as not known (story R1, sprint 10).
  */
-function TxList({ items, tab, range, hasUndated, checkedAt }: {
-  items: any[]; tab: TransferTab; range: DateRange | null; hasUndated: boolean; checkedAt?: number;
+function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
+  items: any[]; tab: TransferTab; range: DateRange | null; hasUndated: boolean; checkedAt?: number; coverage?: string;
 }) {
   const readTime = checkedAt === undefined ? undefined : new Date(checkedAt).toISOString();
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
   const isSend = tab === HISTORY_TAB.withdrawals;
   const direction = isSend ? "withdrawal" : "deposit";
   const referenceLabel = isSend ? HISTORY.sendReference : HISTORY.depositReference;
-  const referenceOf = (row: { ingressNonce?: string; snapshot_id?: number; index?: number }) => {
+  const referenceOf = (row: { networkRecord?: { id: string }; ingressNonce?: string; snapshot_id?: number; index?: number }) => {
+    if (isSend && row.networkRecord) return row.networkRecord.id;
     if (isSend) return hasSendReference(row) ? `${row.snapshot_id}-${row.index}` : null;
     const nonce = row.ingressNonce;
     return typeof nonce === "string" && /^(0|[1-9][0-9]*)$/.test(nonce) ? nonce : null;
@@ -556,19 +594,19 @@ function TxList({ items, tab, range, hasUndated, checkedAt }: {
         <ExportCsvButton
           rows={items}
           filenameLabel={tab}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn] : [])]}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn, HISTORY.unitsColumn] : [])]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
             statusText(t),
             historyDate(transferDate(t)),
-            rangeCoverage(tab, hasUndated),
+            [coverage ?? HISTORY.coverage[tab], hasUndated && HISTORY.undatedOmitted].filter(Boolean).join(" "),
             referenceOf(t),
             ...(isSend ? [] : [logBlockOf(t)]),
             historyDate(range?.dateFrom),
             historyDate(range?.dateTo),
-            readTime,
-            ...(isSend ? [historyDate(t.collectedAt)] : []),
+            t.networkRecord && t.sourceIndex === undefined ? undefined : readTime,
+            ...(isSend ? [historyDate(t.collectedAt), t.networkRecord?.amount] : []),
           ]}
         />
       </div>
@@ -577,14 +615,14 @@ function TxList({ items, tab, range, hasUndated, checkedAt }: {
         const reference = referenceOf(t);
         const logBlock = logBlockOf(t);
         return (
-          <div key={t.sourceIndex ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
+          <div key={t.sourceIndex ?? t.networkRecord?.id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
             <span className="min-w-0">{t.asset?.ticker ?? t.asset ?? t.ticker}
               {(!t.collectedAt || historyDate(t.timestamp)) && <RowDate timestamp={t.timestamp} />}
               {reference && <small className="block text-muted">{referenceLabel} {reference}</small>}
               {logBlock && <small className="block break-all text-muted">{HISTORY.depositLogBlock} {logBlock}</small>}
-              {t.collection && <CollectionRecord query={t.collection} />}
+              {t.networkRecord ? <CollectionDetails record={t.networkRecord} /> : t.collection && <CollectionRecord query={t.collection} />}
             </span>
-            <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || UNKNOWN_FIGURE}</span>
+            <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || (t.networkRecord ? HISTORY.rawUnits(t.networkRecord.amount) : UNKNOWN_FIGURE)}</span>
             <span className="text-right text-muted">{statusText(t)}</span>
           </div>
         );

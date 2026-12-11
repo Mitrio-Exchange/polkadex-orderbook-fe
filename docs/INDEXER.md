@@ -227,6 +227,17 @@ never taken back. When this read fails, the app shows nothing as proven.
 **My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
 ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.
 
+In Sends to wallet, a funding wallet can load collection records one page at a
+time. Each page checks the source genesis before sending the account and again
+in the page response. The client validates ownership, row order and cursor
+progress. A failed next page leaves the previous pages visible and retriable.
+A leaf joins a recent send only when its reference, coin and exact smallest-unit
+amount agree. Repeated or conflicting references are disclosed. For a coin
+without known decimals, the row and CSV retain the raw units. Indexed collection
+rows never carry the gateway list's read time unless they also match a recent
+row. Date filters and CSV use the pages loaded so far. The venue handler still
+needs live qualification.
+
 **One collected withdrawal.** In Sends to wallet, a user can check a collected
 row by its account, snapshot and leaf index. The client checks the genesis in
 a health read before sending account details. The second query reads the
