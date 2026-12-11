@@ -28,6 +28,7 @@ const localFunds = { ...nativeFunds, asset: { ...nativeFunds.asset, id: "local:7
 let funds = [nativeFunds];
 let savedRequests: { nonce: number; asset: string; amount: string; decimals: number; ticker: string; state: string; seq: number | null }[] = [];
 let savedFailed = false;
+const retrySaved = vi.fn();
 
 let addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
 let keys: { address: string }[] = [{ address: "5Trade" }];
@@ -37,7 +38,7 @@ let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
 
 vi.mock("@orderbook/core/hooks", () => ({
   useDeposit: () => ({ mutateAsync: depositMutate, loading: false }),
-  useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed }),
+  useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed, retrySaved }),
   useFunds: () => ({
     balances: funds,
   }),
@@ -97,7 +98,7 @@ const render = (path: string) =>
 
 beforeEach(() => {
   funds = [nativeFunds];
-  savedRequests = []; savedFailed = false;
+  savedRequests = []; savedFailed = false; retrySaved.mockClear();
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
@@ -387,4 +388,12 @@ it("tells the sender where the request can be read again after confirmation", as
   await typeAmount("2");
   await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByText("Open Send to wallet on this device to see your saved request.")).toBeVisible();
+});
+
+it("lets the sender reread a failed local record without sending coins", async () => {
+  savedFailed = true;
+  render("/wallet/send");
+  await userEvent.click(screen.getByRole("button", { name: "Read saved sends again" }));
+  expect(retrySaved).toHaveBeenCalledOnce();
+  expect(withdrawMutate).not.toHaveBeenCalled();
 });

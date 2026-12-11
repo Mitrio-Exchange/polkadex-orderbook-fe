@@ -1624,3 +1624,45 @@ it("leaves no pending send when the wallet changes after signing", async () => {
   expect(account.withdrawalAttempts()).toEqual([]);
   expect(called("POST", "/withdrawals")).toHaveLength(0);
 });
+
+describe("saved withdrawal review", () => {
+  const record = { index: 0, asset: "local:7", amount: "2000000" };
+  it.each([
+    ["different amount", null, [{ withdrawal_recorded: { ...record, amount: "3000000" } }]],
+    ["different coin", null, [{ withdrawal_recorded: { ...record, asset: "native" } }]],
+    ["duplicate records", null, [{ withdrawal_recorded: record }, { withdrawal_recorded: record }]],
+    ["conflicting refusal", "InsufficientFunds", [{ withdrawal_recorded: record }]],
+    ["order effect", null, [{ resting: 7, remaining_lots: "2" }]],
+    ["unnamed refusal", "", []],
+  ] as const)("keeps a contradictory reply pending (%s)", async (_label, rejected, outcome) => {
+    const original = routes["POST /withdrawals"];
+    routes["POST /withdrawals"] = () => [202, { seq: 34, logged: true, rejected, outcome }];
+    const account = service().account(trader);
+    try {
+      await expect(account.withdraw({ asset: "local:7", amount: "2" }, keyFromPair(main))).rejects.toMatchObject({ kind: "malformed" });
+      expect(account.withdrawalAttempts()[0]).toMatchObject({ state: "pending", seq: null });
+    } finally { routes["POST /withdrawals"] = original; }
+  });
+  it("retains a consistent recorded effect without treating its position as a payout ID", async () => {
+    const original = routes["POST /withdrawals"];
+    routes["POST /withdrawals"] = () => [202, { seq: 34, logged: true, rejected: null, outcome: [{ withdrawal_recorded: record }] }];
+    const account = service().account(trader);
+    try {
+      await account.withdraw({ asset: "local:7", amount: "2" }, keyFromPair(main));
+      const [saved] = account.withdrawalAttempts();
+      expect(saved).toMatchObject({ state: "requested", seq: 34 });
+      expect(saved).not.toHaveProperty("withdrawalId");
+    } finally { routes["POST /withdrawals"] = original; }
+  });
+  it("rejects unreadable coin metadata before the wallet signs or the gateway receives a send", async () => {
+    const chain = fakeChain();
+    chain.assetMeta.mockResolvedValue({ symbol: " ", name: "coin", decimals: 6 });
+    const account = service(undefined, undefined, chain).account(trader);
+    const key = keyFromPair(main);
+    const sign = vi.spyOn(key, "sign");
+    await expect(account.withdraw({ asset: "local:7", amount: "2" }, key)).rejects.toThrow();
+    expect(sign).not.toHaveBeenCalled();
+    expect(called("POST", "/withdrawals")).toHaveLength(0);
+    expect(account.withdrawalAttempts()).toEqual([]);
+  });
+});
