@@ -69,6 +69,35 @@ describe("what is sent and how much is read", () => {
   });
 });
 
+describe("an indexed outcome for a waiting trade", () => {
+  const target = { genesis: healthFixture.data._metadata.genesisHash, account: ALICE, market: "native_local:1", id: "57" };
+  const row = myOrders.data.venueOrders.nodes[0];
+  it("checks the index identity before looking up the latest revision of one wallet order and pair", async () => {
+    const calls: { query: string; variables: Record<string, unknown> }[] = [];
+    const fetch: FetchLike = (_url, init) => {
+      const sent = JSON.parse(init.body); calls.push(sent);
+      return reply(calls.length === 1 ? healthFixture : { data: { ...healthFixture.data,
+        venueOrders: { nodes: [row], pageInfo: { hasNextPage: false, endCursor: "one" } } } });
+    };
+    const result = await createIndexerClient({ url: URL, fetch }).orderRecord(target);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].variables).toEqual({});
+    expect(calls[1].variables).toMatchObject({ account: ALICE, market: target.market, id: target.id });
+    expect(calls[1].query).toContain("SNAPSHOT_ID_DESC");
+    expect(result).toMatchObject({ ok: true, value: { order: { id: "57", snapshotId: "11", outcome: "cancelled" },
+      source: { genesisHash: target.genesis } } });
+  });
+
+  it("refuses a waiting trade index row for the wrong market or order", async () => {
+    for (const change of [{ market: "native_local:2" }, { id: "58" }, { account: CAROL }]) {
+      const fetch: FetchLike = (_url, init) => reply(JSON.parse(init.body).query.includes("venueOrders") ? { data: {
+        ...healthFixture.data, venueOrders: { nodes: [{ ...row, ...change }], pageInfo: { hasNextPage: false, endCursor: "end" } },
+      } } : healthFixture);
+      expect((await createIndexerClient({ url: URL, fetch }).orderRecord(target)).ok).toBe(false);
+    }
+  });
+});
+
 describe("a good reply", () => {
   it("is read, as the fixture tests prove the fixture is", async () => {
     const client = createIndexerClient({ url: URL, fetch: one(tradesPage1) });

@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen, within, waitFor } from "@testing-librar
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import healthFixture from "@/lib/indexer/fixtures/health.json";
+import outcomeVector from "@/venue/fixtures/outcomes-vectors.json";
+import { hexToU8a } from "@polkadot/util";
 import { WaitingTrades } from "./WaitingTrades";
 import { WAITING_TRADES as T } from "@/copy/waitingTrades";
 import { STOP_TRADE as C } from "@/copy/stopTrade";
@@ -11,15 +14,16 @@ import { STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
 import { CANCEL_RECOVERY as R } from "@/copy/cancelRecovery";
 
 const mock = vi.hoisted(() => ({
-  read: vi.fn(), connect: vi.fn(), gate: vi.fn(), cancel: vi.fn(), attempts: vi.fn(),
+  read: vi.fn(), readAnchor: vi.fn(), connect: vi.fn(), gate: vi.fn(), cancel: vi.fn(), attempts: vi.fn(),
   trader: { mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined },
   issue: null as null | "connect" | "missingKey" | "chooseKey",
   pending: null as null | (() => Promise<void>), defer: false,
 }));
 const config = vi.hoisted(() => ({ gatewayUrl: "https://node-a.test", genesisHash: "0xchain", venueId: 0 }));
+vi.mock("@/config/indexer", () => ({ indexerSetting: { state: "ready", url: "/waiting-history-index" } }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config } }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => mock.trader }));
-vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ account: (owner: unknown) => ({
+vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ tradeSnapshotAnchor: mock.readAnchor, account: (owner: unknown) => ({
   waitingTrades: (...args: unknown[]) => mock.read(owner, ...args), cancel: (...args: unknown[]) => mock.cancel(owner, ...args),
   cancelAttempts: () => mock.attempts(),
 }) }) }));
@@ -47,6 +51,40 @@ beforeEach(() => {
 afterEach(() => { client.clear(); vi.useRealTimers(); focusManager.setFocused(undefined); onlineManager.setOnline(true); });
 
 describe("waiting trades inside Simple", () => {
+  it("checks one past waiting trade from Simple against its signed file without resolving a lost stop receipt", async () => {
+    const owner = "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403";
+    const beforeGenesis = config.genesisHash;
+    config.genesisHash = healthFixture.data._metadata.genesisHash;
+    mock.trader.mainAddress = owner;
+    const row = { id: "26", snapshotId: "47", account: owner, market: "native_local:1", side: "buy", type: "limit",
+      price: "260", lots: "4", filledLots: "0", tsMs: "1700000028000", outcome: "cancelled", reason: "Cancelled", revoked: false };
+    const anchor = { snapshotId: "47", blockNumber: "300", finalizedHeight: "4800", finalizedHash: "0x" + "ab".repeat(32),
+      status: "accepted", governance: false, outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example" };
+    mock.readAnchor.mockReset().mockResolvedValue(anchor);
+    mock.read.mockResolvedValue({ ...sample(), rows: [] });
+    mock.attempts.mockReturnValue([{ id: "lost", orderId: 26, createdAt: 1000, state: "pending", reply: null, acknowledged: false }]);
+    const rows = vi.fn(() => ({ data: { ...healthFixture.data, venueOrders: { nodes: [row], pageInfo: { hasNextPage: false, endCursor: "one" } } } }));
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale)));
+      const req = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify(req.query.includes("venueOrders") ? rows() : healthFixture));
+    }));
+    try {
+      render(tree("native-local:1")); fireEvent.click(screen.getByRole("button", { name: T.show }));
+      await screen.findByText(T.empty);
+      expect(rows).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "26" } });
+      fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+      const result = await screen.findByRole("group", { name: "Past order 26" });
+      expect(await within(result).findByText("This order matches the file.")).toBeVisible();
+      expect(within(result).getAllByText("Cancelled").length).toBeGreaterThan(0);
+      expect(within(result).getByText(anchor.finalizedHash)).toBeVisible();
+      expect(screen.getByText(R.pending)).toBeVisible();
+      expect(mock.gate).not.toHaveBeenCalled();
+      expect(mock.cancel).not.toHaveBeenCalled();
+    } finally { config.genesisHash = beforeGenesis; vi.unstubAllGlobals(); }
+  });
+
   it("shows saved requests before opening the list and blocks repeating an unknown stop", async () => {
     mock.attempts.mockReturnValue([{ id: "attempt", orderId: 13, createdAt: 1000, state: "pending", reply: null, acknowledged: false }]);
     mock.read.mockResolvedValue(sample()); render(tree());
