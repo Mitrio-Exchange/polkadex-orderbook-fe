@@ -15,6 +15,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { IndexerSetting } from "@/config/indexer";
 import healthFixture from "@/lib/indexer/fixtures/health.json";
 import fillsFixture from "@/lib/indexer/fixtures/myTrades.page1.json";
+import ordersFixture from "@/lib/indexer/fixtures/myOrders.json";
 import depositFixture from "@/lib/indexer/fixtures/myDeposits.json";
 import withdrawalFixture from "@/lib/indexer/fixtures/myWithdrawals.json";
 import { History, OrderHistory, TradeHistory } from "./History";
@@ -2071,3 +2072,71 @@ it.each(["EXPIRED: claims closed", "RETURNED: credited back to your trading bala
     expect(values[columns.indexOf("Amount")]).toBe("91.000000000000000001");
   },
 );
+
+describe("indexed order history for the selected dates", () => {
+  const [first, second] = ordersFixture.data.venueOrders.nodes;
+  const from = new Date(Number(first.tsMs)), through = new Date(Number(second.tsMs));
+  const read = "Read indexed orders for these dates", save = "Export indexed orders";
+  let client: QueryClient;
+  const calls = vi.fn();
+  const page = (nodes: unknown[], endCursor: string | null, hasNextPage = false) => ({
+    data: { ...healthFixture.data, venueOrders: { nodes, pageInfo: { endCursor, hasNextPage } } },
+  });
+  function open(pages: unknown[]) {
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (!query.includes("venueOrders")) return new Response(JSON.stringify(healthFixture));
+      calls(variables);
+      return new Response(JSON.stringify(pages.shift()));
+    }));
+    return render(<QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/wallet/activity?tab=orders"]}>
+        <SessionContext value={{ dateFrom: from, dateTo: through, dispatchUserSessionData: vi.fn() }}><History /></SessionContext>
+      </MemoryRouter>
+    </QueryClientProvider>);
+  }
+  beforeEach(() => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    historySource = { state: "ready", url: "/history-index" };
+    wallet.main = first.account; wallet.trade = "";
+    calls.mockClear();
+  });
+  afterEach(() => {
+    client.clear(); wallet.main = "5Main"; wallet.trade = "5Trade";
+    historySource = { state: "none" }; vi.unstubAllGlobals();
+  });
+  it("reads both inclusive boundaries for the wallet and exports the exact indexed order values", async () => {
+    const lots = "90071992547409930001";
+    open([page([{ ...first, lots }], "one", true), page([second], "two")]);
+    expect(calls).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: save })).toBeVisible();
+    expect(calls.mock.calls.map(([v]) => [v.account, v.after, v.fromMs, v.throughMs])).toEqual(
+      [null, "one"].map(after => [first.account, after, first.tsMs, second.tsMs]));
+    const [header, ...lines] = await downloadHistoryCsv(save);
+    const fields = header.split(",");
+    const records = lines.map(line => Object.fromEntries(line.split(",").map((value,i) => [fields[i],value])));
+    expect(records).toHaveLength(2);
+    expect(records.find(row => row["Order ID"] === first.id)).toMatchObject({
+      "Date (UTC)": from.toISOString(), Market: first.market, "Size (lots)": lots,
+      "Price (quote units per lot)": first.price, "Network record ID": first.snapshotId,
+    });
+    expect(records.find(row => row["Order ID"] === second.id)).toMatchObject({
+      "Date (UTC)": through.toISOString(), "Price (quote units per lot)": "",
+    });
+  });
+  it("does not export an index failure or present it as an empty order range", async () => {
+    open([{ errors: [{ message: "offline" }] }]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText(/could not read.*try again/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: read })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+    expect(screen.queryByText("The index returned no orders for these dates.")).toBeNull();
+  });
+  it("names a successfully read empty order range", async () => {
+    open([page([], null)]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The index returned no orders for these dates.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+  });
+});
