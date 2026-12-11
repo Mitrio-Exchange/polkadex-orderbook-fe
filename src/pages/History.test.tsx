@@ -2008,7 +2008,7 @@ describe("indexed trade range export", () => {
   const finalRecord = { snapshotId: "47", blockNumber: "300", finalizedHash: "0x" + "33".repeat(32), finalizedHeight: "4850",
     outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example/venue", status: "accepted", governance: false };
 
-  function serveTradeFile(fill: typeof signedFill, archiveResponse?: (signal: AbortSignal) => Response | Promise<Response>) {
+  function serveTradeFile(fill: typeof signedFill, archiveResponse?: (signal: AbortSignal) => Response | Promise<Response>, otherFills: typeof signedFill[] = []) {
     const archive = vi.fn();
     vi.stubGlobal("fetch", vi.fn(async (url, init) => {
       if (String(url) === finalRecord.archiveUrl + "/snapshots/47/outcomes.scale") {
@@ -2018,7 +2018,7 @@ describe("indexed trade range export", () => {
         return new Response(bytes, { status: 200 });
       }
       const { query } = JSON.parse(init.body);
-      const result = query.includes("venueTrades") ? page([fill], "end") :
+      const result = query.includes("venueTrades") ? page([fill, ...otherFills], "end") :
         query.includes("venueSnapshots") ? snapshotPage([], null, false) : healthFixture;
       return new Response(JSON.stringify(result));
     }));
@@ -2110,11 +2110,12 @@ describe("indexed trade range export", () => {
     record.set(u128(problem === "fee" ? 0n : 400n), 67);
     readTradeAnchor.mockReset().mockResolvedValue({ ...finalRecord, outcomesRoot: blake2AsHex(record) });
     wallet.trade = "5Trade";
-    const template = matchedBuy().trade;
-    lists = { ...ROWS, trades: problem === "fee" ? [] : [{ ...template, tradeId: signedFill.id, timestamp: new Date(Number(signedFill.tsMs)),
+    const exchangeBuy = { ...matchedBuy().trade, tradeId: signedFill.id, timestamp: new Date(Number(signedFill.tsMs)),
       execution: { role: "taker", price: "250", lots: "4" }, base_qty: "0.000000000401", quote_qty: "0.001",
-      received: { coin: "UNIT", gross: "0.000000000401", fee: "0.000000000001", net: "0.0000000004" } }] };
-    serveTradeFile(signedFill, () => new Response(concat(compact(1), record)));
+      received: { coin: "UNIT", gross: "0.000000000401", fee: "0.000000000001", net: "0.0000000004" } };
+    const second = { ...signedFill, id: "22:20:22", seq: "22", takerOrder: "22" };
+    lists = { ...ROWS, trades: [...(problem === "fee" ? [] : [exchangeBuy]), { ...exchangeBuy, tradeId: second.id }] };
+    serveTradeFile(signedFill, () => new Response(concat(compact(1), record)), [second]);
     await userEvent.click(screen.getByRole("button", { name: read }));
     const item = (await screen.findByText(signedFill.id)).closest("li")!;
     if (problem === "sources") expect(within(item).getByText("401")).toBeVisible();
@@ -2122,8 +2123,9 @@ describe("indexed trade range export", () => {
     await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
     await within(item).findByText("Trade matches the network file");
     expect(within(item).getByText(message)).toBeVisible();
+    expect(screen.getByText("Some buy totals are blank. See each trade for details.")).toBeVisible();
     for (const label of [download, "Export trades for these dates"]) {
-      const [row] = csvRecords(await downloadHistoryCsv(label));
+      const row = csvRecords(await downloadHistoryCsv(label)).find(entry => entry["Trade ID"] === signedFill.id);
       expect(row).toMatchObject({ "Amount note": message, "Network record": "Trade matches the network file",
         "Gross in the coin's smallest units": "", "Net in the coin's smallest units": "", "Fee (smallest units)": "1" });
     }

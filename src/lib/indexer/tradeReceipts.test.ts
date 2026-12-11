@@ -106,3 +106,12 @@ it("withholds file proceeds when inclusion or the finalized observation is missi
   expect(checkedBuy(known.gross, { ...fill, revoked: true })[0]).toMatchObject(unknown);
   expect(checkedBuy(null, fill, [trade])[0]).toMatchObject(known);
 });
+
+it("keeps a valid disagreement visible alongside incomplete or repeated exchange receipts in either order", () => {
+  const other = { ...trade, base_qty: "3", received: { ...receipt, gross: "3", net: "2.96" } };
+  const incomplete = { ...trade, received: undefined };
+  for (const candidates of [[trade, other], [other, trade], [incomplete, other], [other, incomplete, other]]) {
+    expect(checkedBuy(known.gross, fill, candidates)[0]).toMatchObject({ ...unknown, buyEvidence: "conflict" });
+  }
+  expect(checkedBuy(known.gross, fill, [incomplete, trade])[0]).toMatchObject({ ...known, buyEvidence: "file" });
+});
