@@ -233,6 +233,16 @@ self-trade has one entry with both wallet receipts. The screen shows ten fills
 per page. Paging through those fills makes no further account request. The
 download still includes every wallet side in its original source order.
 
+With a device trading key, the screen combines the selected wallet's recent
+exchange fills with the completed index range. Equal trade IDs
+(`seq:makerOrder:takerOrder`) use the index record and its wallet receipts.
+A withdrawn record stays visible. The combined list uses the fill time for
+ordering and labels the source of each row. An unsuccessful index read leaves
+the recent trades available. Recent records that cannot be matched by ID and
+time remain separately visible when the exchange returns them. The two CSVs
+still report their own sources. Signing evidence requires an independently
+anchored outcomes file and current revocations.
+
 **My past orders:** `venueOrders` filtered by `account`, ordered by
 `[SNAPSHOT_ID_ASC, ID_ASC]`, with the same cursor paging. An order can appear in more
 than one snapshot's file as it changes; the newest row wins. Orders page by
