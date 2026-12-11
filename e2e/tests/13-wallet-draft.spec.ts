@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { PRICE_DRAFT } from "../../src/copy/priceDraft";
+import { PRICED_ORDER } from "../../src/copy/pricedOrder";
+import { ORDER_OPTIONS, SIMPLE_TRADE, TERMS } from "../lib/words";
 
 for (const side of ["Buy", "Sell"] as const) {
   test(`a ${side} draft survives a fresh wallet browser with the same market and units`, async ({ page, browser }) => {
@@ -74,4 +77,29 @@ test("Advanced shows independent side-by-side drafts from 1280px and one form be
   await page.setViewportSize({width:1440,height:900});
   await expect(buy.getByRole("textbox",{name:/Amount/})).toHaveValue("2");
   await expect(sell.getByRole("textbox",{name:/Amount/})).toHaveValue("8");
+});
+
+test("the draft handoff warns for the side it replaces and preserves the other side", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  const view = (name: string) => page.getByRole("button", { name, exact: true });
+  await view(TERMS.advanced).click();
+  const buy = page.getByRole("group", { name: "Buy order", exact: true });
+  const sell = page.getByRole("group", { name: "Sell order", exact: true });
+  await sell.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly }).check();
+  await view(TERMS.simple).click();
+  await view(PRICE_DRAFT.title).click();
+  const dialog = page.getByRole("dialog", { name: PRICE_DRAFT.title });
+  await expect(dialog.getByText(PRICED_ORDER.advanced)).toBeVisible();
+  await expect(dialog.getByText(PRICED_ORDER.replace)).toHaveCount(0);
+  await dialog.getByRole("button", { name: PRICE_DRAFT.back }).click();
+  await page.getByRole("tab", { name: SIMPLE_TRADE.sell, exact: true }).click();
+  await view(PRICE_DRAFT.title).click();
+  await expect(dialog.getByText(PRICED_ORDER.replace)).toBeVisible();
+  await dialog.getByLabel(PRICE_DRAFT.sellAmount("Unit")).fill("7");
+  await dialog.getByLabel(PRICE_DRAFT.price("Unit", "VQ")).fill("2");
+  await dialog.getByRole("button", { name: PRICE_DRAFT.apply }).click();
+  await expect(sell.getByRole("textbox", { name: /Amount/ })).toHaveValue("7");
+  await expect(sell.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly })).not.toBeChecked();
+  await expect(buy.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
 });
