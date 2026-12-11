@@ -3179,6 +3179,51 @@ describe("indexed trade range export", () => {
     } finally { vi.mocked(useTradeHistory).mockReset(); }
   });
 
+  it("keeps a first offline trade read unknown and adds the observed exchange window after reconnection", async () => {
+    wallet.trade = "5Trade";
+    vi.mocked(useTradeHistory).mockImplementation(readTrades);
+    const before = from.getTime() - 1000, after = through.getTime() + 1000;
+    lists = { ...ROWS, trades: [recentFill("99:1:2", before), recentFill("103:1:2", after)] };
+    const online = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    serve([page([], null)]);
+    const view = render(tree());
+    try {
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: "Save details for these dates" });
+      expect(screen.queryByText("No recent trades to show.")).toBeNull();
+      expect(screen.getByText("Your trades will load when you are back online.")).toBeVisible();
+      const partial = await emptyRangeReport();
+      expect(partial["Exchange last read (UTC)"]).toBe("");
+      expect(partial["Earliest record read (UTC)"]).toBe("");
+      expect(partial["Latest record read (UTC)"]).toBe("");
+      await act(async () => onlineManager.setOnline(true));
+      await screen.findByText("Last read from the exchange");
+      const full = await emptyRangeReport();
+      expect(full["Earliest record read (UTC)"]).toBe(new Date(before).toISOString());
+      expect(full["Latest record read (UTC)"]).toBe(new Date(after).toISOString());
+      expect(full["Matching records"]).toBe("0");
+      expect(full["Rows shown"]).toContain("Older trades may be missing.");
+    } finally { view.unmount(); onlineManager.setOnline(online); vi.mocked(useTradeHistory).mockReset(); }
+  });
+
+  it("keeps an offline exchange trade read out of a combined CSV with nonempty index results", async () => {
+    wallet.trade = "5Trade";
+    vi.mocked(useTradeHistory).mockImplementation(readTrades);
+    const online = onlineManager.isOnline(); onlineManager.setOnline(false);
+    lists = { ...ROWS, trades: [] };
+    serve([page([buy], "one")]);
+    const view = render(tree());
+    try {
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: download });
+      expect(screen.queryByRole("button", { name: combinedDownload })).toBeNull();
+      expect(screen.getByText("Your trades will load when you are back online.")).toBeVisible();
+      await act(async () => onlineManager.setOnline(true));
+      expect(await screen.findByRole("button", { name: combinedDownload })).toBeVisible();
+    } finally { view.unmount(); onlineManager.setOnline(online); vi.mocked(useTradeHistory).mockReset(); }
+  });
+
   it("exports one reconciled trade range with exact receipts, source coverage and both read times", async () => {
     wallet.trade = "5Trade";
     const { trade, gross, net } = matchedBuy();
@@ -3933,6 +3978,26 @@ describe("indexed order history for the selected dates", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     await waitFor(() => expect(screen.queryByRole("button", { name })).toBeNull());
     expect(screen.queryByText("The index returned no orders for these dates.")).toBeNull();
+  });
+
+  it("names the missing observation in a legacy empty order page and keeps known heights visible", async () => {
+    open([page([], null)]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("button", { name: "Save details for these dates" });
+    const key = ["account-order-range", "/history-index", healthFixture.data._metadata.genesisHash, wallet.main, from.getTime(), through.getTime()];
+    type Cached = { pages: { readAt?: number; source?: unknown }[] };
+    act(() => {
+      client.setQueryData<Cached>(key, old => old && { ...old, pages: old.pages.map(page => ({ ...page, readAt: undefined })) });
+    });
+    expect(await screen.findByText("A read time is missing for this range.")).toBeVisible();
+    expect(screen.queryByText("The last page's read time and heights are unknown.")).toBeNull();
+    expect(screen.getByText("The last page was 2 behind its target height.")).toBeVisible();
+    act(() => {
+      client.setQueryData<Cached>(key, old => old && { ...old, pages: old.pages.map(page => ({ ...page, readAt: Date.now(), source: undefined })) });
+    });
+    await screen.findByText("Last read from the index");
+    expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+    expect(screen.queryByText("The last page's read time and heights are unknown.")).toBeNull();
   });
 
   it("exports one order per ID across both date-range sources with the latest indexed outcome and separate read times", async () => {
