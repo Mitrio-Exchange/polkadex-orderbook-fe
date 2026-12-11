@@ -1110,7 +1110,7 @@ describe("collection evidence in Sends to wallet", () => {
     const date = await screen.findByText("2026-11-18 10:01:24 UTC");
     expect(date).toHaveAttribute("datetime", "2026-11-18T10:01:24.000Z");
     expect(screen.getByText("Collected at")).toBeVisible();
-    expect(screen.getByText("Network block 4826")).toBeVisible();
+    expect(screen.getByText("Network height 4826")).toBeVisible();
     expect(screen.getByText(source.extrinsicHash)).toBeVisible();
     expect(calls.mock.calls).toEqual([[{ account: source.account, snapshotId: "12", index: 0 }]]);
     expect(screen.getAllByText(/^Send reference 12-0$/)).toHaveLength(1);
