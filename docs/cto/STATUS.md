@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 83. PR #188 merged at 37dfaca. History exports the wallet's indexed orders by date, with exact lot counts, outcomes and the index's last page height gap (#64). Live indexer qualification and historical buy totals remain open. Silent balance outages on Funds (#60) are next.
+
 2026-12-11, Iteration 82. PR #187 merged at 4b2c8fb. Funds and Advanced now show an exact exchange holding per coin (#60). Independent review and live reconciliation remain open. Indexed order History (#64) is next.
 
 2026-12-11, Iteration 81. PR #186 merged at b233d4e. A collection record now distinguishes verified wallet payout, payment to another exchange and an unknown destination (#59). Lost-reply identity and live qualification remain open. One balance per coin on Funds (#60) is next.
@@ -35,5 +37,3 @@
 2026-12-10, Iteration 66. PR #171 merged. Recent collected sends support on-demand checks against matching indexed events (#63). Live handler qualification remains open. History v2 (#64) is queued for December 11.
 
 2026-12-10, Iteration 65. PR #170 merged. Waiting shows and exports the exact limit price and size still on the book (#64). Full indexed History remains open. Chain Transfers (#63) is queued for December 11.
-
-2026-12-10, Iteration 64. PR #169 merged. Indexed transfer caches rebuild when their rows and resume point disagree (#63). Live indexed reconciliation remains open. History v2 (#64) is queued for December 11.

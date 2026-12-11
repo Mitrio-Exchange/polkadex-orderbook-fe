@@ -43,7 +43,7 @@ import { useIndexedDeposits } from "@/components/wallet/indexedDeposits";
 import type { VenueConfig } from "@/venue/config";
 import { mergeCollectedSends, stillUncollected, useIndexedHistoryPages } from "@/components/wallet/collectedSends";
 import { CollectionDetails, CollectionRecord, hasSendReference, transferDate, useCheckedSends, type CheckedSend } from "@/components/wallet/CollectionRecord";
-import { IndexedTradeExport } from "@/components/wallet/IndexedTradeExport";
+import { IndexedOrderExport, IndexedTradeExport } from "@/components/wallet/IndexedHistoryExport";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
@@ -109,6 +109,7 @@ export function History() {
   const [transferRange, setTransferRange] = useState<DateRange | null>(null);
   const isTransfer = tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals;
   const range = isTransfer ? transferRange : session;
+  const RangeExport = tab === HISTORY_TAB.orders ? IndexedOrderExport : tab === HISTORY_TAB.trades ? IndexedTradeExport : null;
   return (
     <Page>
       {/* Named as the Funds page links it (docs/UX.md 1). The rest of this
@@ -137,8 +138,8 @@ export function History() {
           </div>
           <div className="min-h-[300px]">
             <HistoryList tab={tab} transferRange={transferRange} />
-            {tab === HISTORY_TAB.trades && selectedAddresses?.mainAddress && indexerSetting.state === "ready" && venueConfig.ok && (
-              <IndexedTradeExport url={indexerSetting.url} genesis={venueConfig.config.genesisHash}
+            {RangeExport && selectedAddresses?.mainAddress && indexerSetting.state === "ready" && venueConfig.ok && (
+              <RangeExport url={indexerSetting.url} genesis={venueConfig.config.genesisHash}
                 account={selectedAddresses.mainAddress} from={session.dateFrom} through={session.dateTo} />
             )}
           </div>

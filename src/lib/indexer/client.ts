@@ -7,7 +7,7 @@
 // the indexer fills the gap instead of the app skipping past it forever.
 import { accountHex } from "./account";
 import { follows, positionOf, type Position } from "./order";
-import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, REVOKED_SNAPSHOTS, TRADE_RANGE } from "./queries";
+import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, ORDER_RANGE, REVOKED_SNAPSHOTS, TRADE_RANGE } from "./queries";
 import { RowProblem, readDeposit, readHealth, readOrder, readTrade, readWithdrawal } from "./rows";
 import { CollectionSourceChanged } from "./types";
 import type { HistoryKind, IndexerFailure, IndexerHealth, IndexedTrade, Result, RowOf } from "./types";
@@ -83,12 +83,13 @@ export const MAX_PAGES_DEFAULT = 20;
 export const MAX_PAGES_LIMIT = 100;
 export const TIMEOUT_MS_DEFAULT = 15_000;
 
-type TradeRange = { fromMs: number; throughMs: number };
+const supportsRange = (kind: HistoryKind) => kind === "trades" || kind === "orders";
+type HistoryRange = { fromMs: number; throughMs: number };
 const validDate = (ms: number) => Number.isSafeInteger(ms) && Number.isFinite(new Date(ms).getTime());
-const validTradeRange = (r: TradeRange | undefined) =>
+const validHistoryRange = (r: HistoryRange | undefined) =>
   r !== undefined && validDate(r.fromMs) && validDate(r.throughMs) && r.fromMs <= r.throughMs;
 
-type AccountRead = { signal?: AbortSignal; previousDeployment?: string | null; range?: TradeRange };
+type AccountRead = { signal?: AbortSignal; previousDeployment?: string | null; range?: HistoryRange };
 
 export type ClientOptions = {
   url: string;
@@ -99,12 +100,13 @@ export type ClientOptions = {
   maxReplyBytes?: number;
 };
 
-export type Page<T> = { rows: T[]; hasNextPage: boolean; endCursor: string | null };
+export type Page<T> = { rows: T[]; hasNextPage: boolean; endCursor: string | null; source?: IndexerHealth };
 
 // What a run of pages gathered. `rows` are every checked row up to the last good page and
 // `endCursor` is that page's cursor (the one to resume from); `error` says why it stopped early;
 // `hasMore` says the indexer has rows beyond the page budget.
 export type Collected<T> = {
+  source?: IndexerHealth; // The last successfully read range page.
   rows: T[];
   endCursor: string | null;
   hasMore: boolean;
@@ -278,14 +280,16 @@ export const createIndexerClient = (options: ClientOptions) => {
     signal?: AbortSignal,
     collectionGenesis?: string,
     collectionDeployment?: string | null,
-    range?: TradeRange
+    range?: HistoryRange
   ): Promise<Result<Page<RowOf[K]>>> => {
     const key = accountHex(account);
     if (!key.ok) return fail("malformed", `the account is ${key.problem}`);
+    if (range && (!supportsRange(kind) || !validHistoryRange(range))) return fail("malformed", "invalid history date range");
     const dates = range && { fromMs: String(range.fromMs), throughMs: String(range.throughMs) };
-    return request(range ? TRADE_RANGE : MY_QUERY[kind], { account: key.hex, after, first: pageSize, ...dates }, (data) => {
-      if (collectionGenesis !== undefined) {
-        const source = readHealth(data._metadata, "_metadata");
+    const query = range ? (kind === "orders" ? ORDER_RANGE : TRADE_RANGE) : MY_QUERY[kind];
+    return request(query, { account: key.hex, after, first: pageSize, ...dates }, (data) => {
+      const source = collectionGenesis === undefined ? undefined : readHealth(data._metadata, "_metadata");
+      if (source) {
         if (source.genesisHash !== collectionGenesis) throw new RowProblem("_metadata.genesisHash", "does not match the collection network");
         if (collectionDeployment !== undefined && source.deployment !== collectionDeployment) {
           throw new CollectionSourceChanged("the collection page came from another deployment");
@@ -294,12 +298,12 @@ export const createIndexerClient = (options: ClientOptions) => {
       const got = readConnection(data, CONNECTION[kind], READERS[kind], pageSize);
       // An indexer that ignored the filter would show someone else's rows as this account's.
       got.rows.forEach((row, i) => {
-        if (range && ((row as IndexedTrade).tsMs < range.fromMs || (row as IndexedTrade).tsMs > range.throughMs)) {
-          throw new RowProblem("venueTrades.tsMs", "is outside the requested dates");
+        if (range && (!("tsMs" in row) || row.tsMs < range.fromMs || row.tsMs > range.throughMs)) {
+          throw new RowProblem(`${CONNECTION[kind]}.tsMs`, "is outside the requested dates");
         }
         if (!belongsTo(kind, row, key.hex)) throw new RowProblem(`${CONNECTION[kind]}.nodes[${i}]`, "is another account's");
       });
-      return got;
+      return source && range ? { ...got, source } : got;
     }, signal);
   };
 
@@ -313,12 +317,13 @@ export const createIndexerClient = (options: ClientOptions) => {
     signal?: AbortSignal,
     collectionGenesis?: string,
     collectionDeployment?: string | null,
-    range?: TradeRange
+    range?: HistoryRange
   ): Promise<Collected<RowOf[K]>> => {
     const rows: RowOf[K][] = [];
     let cursor = after;
     const seenCursors = new Set([after]);
     let last = since;
+    let source: IndexerHealth | undefined;
     let count = 0;
     while (count < maxPages) {
       const result = await page(kind, account, cursor, signal, collectionGenesis, collectionDeployment, range);
@@ -334,6 +339,7 @@ export const createIndexerClient = (options: ClientOptions) => {
       if (got.rows.length > 0 && seenCursors.has(got.endCursor)) {
         return { rows, endCursor: cursor, hasMore: true, pages: count, error: { kind: "malformed", detail: `${CONNECTION[kind]}.pageInfo.endCursor did not move` } };
       }
+      source = got.source;
       rows.push(...got.rows);
       count += 1;
       // An empty last page keeps the cursor it was asked from.
@@ -341,17 +347,17 @@ export const createIndexerClient = (options: ClientOptions) => {
         cursor = got.endCursor;
         seenCursors.add(cursor);
       }
-      if (!got.hasNextPage) return { rows, endCursor: cursor, hasMore: false, pages: count, error: null };
+      if (!got.hasNextPage) return { rows, endCursor: cursor, hasMore: false, pages: count, error: null, ...(source && { source }) };
     }
-    return { rows, endCursor: cursor, hasMore: true, pages: count, error: null };
+    return { rows, endCursor: cursor, hasMore: true, pages: count, error: null, ...(source && { source }) };
   };
 
-  const accountPages = async <K extends "withdrawals" | "deposits" | "trades">(kind: K, account: string, genesis: string, after: string | null, since: Position | null,
+  const accountPages = async <K extends HistoryKind>(kind: K, account: string, genesis: string, after: string | null, since: Position | null,
     { signal, previousDeployment, range }: AccountRead = {}): Promise<Collected<RowOf[K]> & { deployment: string | null }> => {
     const expected = genesis.toLowerCase();
     const unread = { rows: [], endCursor: after, hasMore: true, pages: 0, deployment: null };
-    if (kind === "trades" ? !validTradeRange(range) : range !== undefined) {
-      return { ...unread, error: fail("malformed", "invalid trade date range").error };
+    if (supportsRange(kind) ? !validHistoryRange(range) : range !== undefined) {
+      return { ...unread, error: fail("malformed", "invalid history date range").error };
     }
     const source = await health(signal);
     if (!source.ok) return { ...unread, error: source.error };

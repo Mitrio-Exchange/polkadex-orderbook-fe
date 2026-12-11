@@ -128,6 +128,7 @@ export const readOrder = (v: unknown, where: string): IndexedOrder => {
   const type = oneOf("limit", "market")(o.type, at("type"));
   const price = o.price === null || o.price === undefined ? null : amount(o.price, at("price"));
   if (type === "limit" && price === null) bad(at("price"), "is missing for a limit order");
+  if (type === "market" && price !== null) bad(at("price"), "must be absent for a market order");
   const row: IndexedOrder = {
     id: u64(o.id, at("id")),
     snapshotId: u64(o.snapshotId, at("snapshotId")),
