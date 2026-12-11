@@ -8,7 +8,7 @@ type OrderFacts = {
   party?: Pick<IndexedOrder, "account" | "side" | "market">;
   refusal?: RecordOf<"refused">;
   close?: RecordOf<"closed">;
-  resting: boolean;
+  remaining?: bigint;
   filled: bigint;
   ts: string;
   conflict: boolean;
@@ -23,7 +23,7 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
       existing.ts = ts;
       return existing;
     }
-    const facts: OrderFacts = { ts, resting: false, filled: 0n, conflict: false };
+    const facts: OrderFacts = { ts, filled: 0n, conflict: false };
     orders.set(id, facts);
     return facts;
   }
@@ -35,7 +35,12 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
         (facts.close && facts.close.seq !== fill.seq) || fill.maker_order_id === fill.taker_order_id) {
       facts.conflict = true;
     }
-    facts.filled += BigInt(fill.lots);
+    const lots = BigInt(fill.lots);
+    facts.filled += lots;
+    if (facts.remaining !== undefined) {
+      facts.remaining -= lots;
+      if (facts.remaining < 0n) facts.conflict = true;
+    }
   }
 
   for (const record of records) {
@@ -50,10 +55,10 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
       }
       case "resting": {
         const facts = entry(record.order_id, record.ts_ms);
-        facts.resting = true;
-        if (facts.close || (facts.terms && BigInt(record.remaining_lots) + facts.filled !== BigInt(facts.terms.lots))) {
-          facts.conflict = true;
-        }
+        const remaining = BigInt(record.remaining_lots);
+        if (facts.close || (facts.remaining !== undefined && facts.remaining !== remaining) ||
+            (facts.terms && remaining + facts.filled !== BigInt(facts.terms.lots))) facts.conflict = true;
+        facts.remaining = remaining;
         break;
       }
       case "closed": {
@@ -86,22 +91,22 @@ export function projectOrders(records: readonly OutcomeRecord[], snapshotId: str
     if (party && (row.account !== party.account || row.side !== party.side || row.market !== party.market)) return "mismatch";
     if (facts.refusal) {
       const refused = facts.refusal;
-      return !facts.close && !facts.resting && facts.filled === 0n && row.outcome === "rejected" &&
+      return !facts.close && facts.remaining === undefined && facts.filled === 0n && row.outcome === "rejected" &&
         row.account === refused.main && row.reason === refused.reason &&
         row.filledLots === "0" ? "refused" : "mismatch";
     }
     const reason = facts.close?.reason;
     const outcome = reason === "Filled" ? "filled" : reason === "Cancelled" ? "cancelled" :
-      reason ? "closed" : facts.resting ? "resting" : null;
+      reason ? "closed" : facts.remaining !== undefined ? "resting" : null;
     const reasonMatches = row.reason === (reason ?? null) ||
       (row.reason === null && (outcome === "filled" || outcome === "cancelled"));
     if (outcome && (row.outcome !== outcome || !reasonMatches)) return "mismatch";
     const terms = facts.terms;
     if (!terms) {
-      // Without acceptance, the file establishes a lower bound on the order's lifetime fills.
-      const minimum = facts.filled.toString();
-      if (row.filledLots.length < minimum.length ||
-          (row.filledLots.length === minimum.length && row.filledLots < minimum)) return "mismatch";
+      // The index parser has validated these as exact u128s. A partial file can still contradict them.
+      const traded = BigInt(row.filledLots);
+      if (traded < facts.filled || (outcome === "filled" && row.filledLots !== row.lots) ||
+          (facts.remaining !== undefined && traded + facts.remaining !== BigInt(row.lots))) return "mismatch";
       return "earlier-window";
     }
     const lots = BigInt(terms.lots);
