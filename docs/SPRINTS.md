@@ -7,6 +7,58 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 79, review manual collection fees (#59)
+
+In History, a sender can review the native network fee for the ready sends in one snapshot before opening the wallet. The panel shows the exact additional amount needed when the wallet is short, down to one base unit. A failed or expired estimate can be checked again. The provider checks the current leaves, proof, signer, call bytes, fees and funds before submission and reprices remaining sends after each finalized call.
+
+**Red run.** Three tests failed at f7aa00c on the History and signing paths. At cca768c the quote calculator was missing and the service accepted mismatched proofs. Eight cases at baed9da failed on changed terms, partial completion and fee-read retry. At 45eebbb, invalid snapshot IDs, rounded amounts and the absent provider failed eight cases. Subsequent review tests failed at f44a6fe (expired click), ea36cae (late signature, revoked proof and missing dispatch events), d720afd (fee count for separate groups and unknown amount), a2be314 (unpriced fee described as small), dda29a8 (changed signed call bytes) and 7658044 (a stale row immediately allowed another collection).
+
+**Green run.** Node 22 with the tracked example configuration passed all 5,647 tests in 275 files, TypeScript, repository guards and the production build. The production build reported its existing bundle-size warning.
+
+**Mutation probes.** All 37 deliberate changes failed their targeted tests. Each change was restored before the next run.
+
+| Test area | Deliberate changes caught |
+| --- | --- |
+| Quote calculation | Ignore frozen funds or the retained wallet minimum, replace the sum with the last fee, set a nonzero tip, or round a fee through a floating-point number. |
+| Chain and leaf reads | Skip network identity, native symbol, ready status, unique matching row, asset or amount checks, or accept a runtime change during the read. |
+| Review validation | Accept an expired or future quote, insufficient current funds, a higher fee for one leaf, changed method bytes or a different wallet. |
+| Proof and submission | Accept a different proof snapshot, leaf index, amount or revoked status. Send changed signed bytes, continue after the user leaves or after uncertain finality, reuse the old price for a later leaf, or return a quote from a missing provider. |
+| History | Round the displayed fee or send amount, enable collection during a quote read, omit the quote on confirmation, hide the exact shortfall, detach retry, accept an expired click, use a different group's count, enable an immediate repeat, or coerce an invalid snapshot reference. |
+
+| Targeted test name (or parameterized prefix) | Restored changes |
+| --- | --- |
+| prices each reviewed leaf | frozen funds, total over leaves, wallet tip, integer fee precision |
+| retains the wallet minimum | wallet reserve |
+| fails the quote when | chain identity, native symbol, held leaf, duplicate history rows, asset identity, amount identity, runtime changed |
+| requires fresh calls | quote age, future quote, current funds, individual maximum, method identity, wallet identity |
+| holds the collection call when | proof snapshot, proof leaf, revoked proof, proof amount |
+| sends only the same call bytes | signed bytes |
+| holds a late wallet approval | wallet left after signing |
+| keeps a missing finalized receipt | uncertain finality |
+| checks the next leaf again | fee after first signature |
+| returns an unavailable fee | missing provider |
+| shows the exact native fee | fee display precision, waiting for quote, review handoff |
+| states the exact missing native fee | exact shortfall |
+| allows a failed estimate | failed read retry |
+| blocks confirmation if the browser clock | click after expiry |
+| keeps exact manual collection amounts visible | exact coin amount |
+| describes only the fees | per-group fee count |
+| requires a fresh fee check after collection | repeat after submission |
+| does not offer collection for an invalid snapshot reference | invalid snapshot |
+
+**Pre-submission review.** Compared the branch with main at 07a9330, #59, the venue proof decoder and the existing History, direct-send and wallet-signing paths. Review found that a delayed approval could send after leaving History, missing finality could advance the next send, changed signed bytes were unchecked, and stale rows allowed an immediate second attempt. Review also found ambiguous fees across groups, an unpriced fee-size assurance, a rounded amount fallback, revoked proofs and click-time expiry. Added failing tests before each behavioral fix and rechecked the final diff, including the copy checks. The external maintained UX notes were unavailable. The review used the tracked UX guidance.
+
+**Not done.** #59 remains open. Fees are estimates. A finalized successful call confirms dispatch. The release operator's automatic collection and an actual finalized wallet payout still need live evidence. Lost-reply identity needs V8 or a verified public-log mapping. Claim expiry and return to trading funds require distinct evidence. Independent review is outstanding. All wallet and gateway interactions in these tests used fixtures.
+
+- TDD-red: f7aa00c | src/pages/History.test.tsx | src/components/wallet/ReadyToClaim.tsx
+- TDD-red: f7aa00c | src/core/hooks/venueFunds.test.tsx | src/core/providers/user/withdrawsProvider/provider.tsx
+- TDD-red: a2be314 | src/lib/wallet/claims.test.ts | src/copy/collect.ts
+- TDD-red: cca768c | src/core/utils/orderbookService/venue/collectionFee.test.ts | src/core/utils/orderbookService/venue/collectionFee.ts
+- TDD-red: cca768c | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: baed9da | src/core/hooks/venueFunds.test.tsx | src/core/providers/user/withdrawsProvider/types.ts
+- TDD-red: 45eebbb | src/core/hooks/venueFunds.test.tsx | src/core/providers/user/withdrawsProvider/context.tsx
+- TDD-red: 45eebbb | src/lib/wallet/claims.test.ts | src/lib/wallet/claims.ts
+
 ## 2026-12-11 - Iteration 78, save and restore wallet sends (#59)
 
 Send to wallet saves the public request before it reaches the gateway. The request records the wallet, asset ID, exact units, coin display details and signed request number. Both send entry points show these records after reload, including offline. A direct reply can show receipt or refusal. A missing or inconsistent reply stays pending. A matching unresolved amount cannot be sent again from this browser and site. A different send gets a distinct request number. The saved data contains no signature.

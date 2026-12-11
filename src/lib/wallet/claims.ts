@@ -30,7 +30,9 @@ import { COLLECT } from "@/copy/collect";
 
 /** One asset inside a claimable snapshot. Mirrors core's WithdrawGroupItem. */
 export type ClaimItem = {
-  asset: { ticker?: string; symbol?: string; id?: string } | null;
+  asset: { ticker?: string; symbol?: string; id?: string; decimal?: number } | null;
+  index?: number;
+  amountText?: string;
   amount: string;
   status: string;
 };
@@ -115,8 +117,8 @@ export const claimState = (
   const order: number[] = [];
   const bySid = new Map<number, ClaimItem[]>();
   for (const w of ready) {
-    const sid = Number(w?.snapshot_id);
-    if (!Number.isFinite(sid)) continue;
+    const sid = w?.snapshot_id;
+    if (typeof sid !== "number" || !Number.isSafeInteger(sid) || sid < 0) continue;
     if (!bySid.has(sid)) {
       bySid.set(sid, []);
       order.push(sid);

@@ -1,11 +1,14 @@
-import { useReducer } from "react";
+import { useCallback, useReducer, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
-import { signAndSendExtrinsic } from "@orderbook/core/helpers";
+import { sendRemoval as sendFinalizedCall } from "../../../utils/orderbookService/venue/removalSubmission";
+import { transferDeadline } from "../../../utils/orderbookService/venue/transferDeadline";
 
 import { venueService } from "../../../utils/orderbookService/venue/service";
 import { refreshFunds, useTrader } from "../../../hooks/venueQueries";
-import { isClaimable } from "@/lib/wallet/claims";
+import { sameAccount } from "@/venue/codec";
+import { venueConfig } from "@/config/venue";
+import { assertCollectionReview, COLLECTION_FEE_AGE, prepareCollection, type CollectionTarget } from "../../../utils/orderbookService/venue/collectionFee";
 import { COLLECT } from "@/copy/collect";
 
 import * as A from "./actions";
@@ -30,53 +33,55 @@ export const WithdrawsProvider: T.WithdrawsComponent = ({ children }) => {
   const trader = useTrader();
   const settingsState = useSettingsProvider();
 
-  const onFetchClaimWithdraw = async ({
-    selectedWallet,
-    sid,
-    assetIds = [],
-  }: T.OnFetchClaimWithdraw) => {
+  const current = useRef(trader);
+  current.current = trader;
+  const active = useRef(new Set<string>());
+  const prepare = useCallback((target: CollectionTarget) => {
+    if (!venueConfig.ok || !sameAccount(target.main, trader.mainAddress)) throw Error(COLLECT.quoteChanged);
+    const venue = venueService();
+    return prepareCollection(venueConfig.config, venue.connection().isReady, venue.account(trader), target);
+  }, [trader]);
+  const onQuoteClaimFee = useCallback(async (target: CollectionTarget) => (await prepare(target)).review, [prepare]);
+
+  const onFetchClaimWithdraw = async ({ selectedWallet, sid, assetIds = [], review, isCurrent }: T.OnFetchClaimWithdraw) => {
+    const key = JSON.stringify([trader.mainAddress, sid]);
+    if (active.current.has(key)) return;
+    active.current.add(key);
+    let completed = 0;
+    const checkWallet = () => {
+      if (!selectedWallet?.address || !review || sid !== review.snapshotId ||
+        !sameAccount(selectedWallet.address, review.main) || !sameAccount(current.current.mainAddress, review.main) ||
+        (isCurrent && !isCurrent())) throw Error(COLLECT.quoteChanged);
+    };
     try {
-      if (!selectedWallet?.address)
-        throw new Error(COLLECT.noWallet);
-
-      settingsState.onHandleAlert(COLLECT.started);
+      if (!review || !selectedWallet) throw Error(COLLECT.quoteFailed);
+      checkWallet();
       dispatch(A.withdrawsClaimFetch({ sid, assetIds }));
-
-      const venue = venueService();
-      const account = venue.account(trader);
-      // Read again rather than trusted from the list: a lane may have changed since it was drawn.
-      const leaves = (await account.withdrawals()).filter(
-        (w) => w.snapshot_id === sid && w.index !== undefined && isClaimable(w.status)
-      );
-      if (leaves.length === 0)
-        throw new Error(COLLECT.nothingReady);
-
-      const api = await venue.connection().isReady;
-      for (const leaf of leaves) {
-        const call = await account.claim({ snapshotId: sid, index: leaf.index! });
-        const res = await signAndSendExtrinsic(
-          api,
-          call,
-          { signer: selectedWallet.signer },
-          selectedWallet.address,
-          true
-        );
-        if (!res.isSuccess) throw new Error(COLLECT.failed);
+      const target = { main: selectedWallet.address, sid, leaves: review.leaves };
+      const first = await prepare(target);
+      for (let i = 0; i < target.leaves.length; i++) {
+        checkWallet();
+        const batch = i === 0 ? first : await prepare({ ...target, leaves: [target.leaves[i]] });
+        checkWallet();
+        assertCollectionReview(review, batch.review, Date.now(), i === 0 ? undefined : i);
+        const signed = await transferDeadline(() => batch.calls[0].signAsync(selectedWallet.address,
+          { signer: selectedWallet.signer, tip: 0 }), Math.max(1, review.quotedAt + COLLECTION_FEE_AGE - Date.now()));
+        checkWallet();
+        assertCollectionReview(review, batch.review, Date.now(), i === 0 ? undefined : i);
+        if (signed.method.toHex() !== batch.review.methods[0]) throw Error(COLLECT.quoteChanged);
+        const receipt = await sendFinalizedCall(signed);
+        if (receipt !== "finalized") throw Error(receipt === "failed" ? COLLECT.failed : COLLECT.uncertain);
+        completed++;
       }
-
       dispatch(A.withdrawsClaimData({ sid }));
-      // TODO?: Check delay
-      // for ux
-      setTimeout(() => {
-        settingsState.onHandleAlert(COLLECT.collected);
-
-        dispatch(A.withdrawClaimReset());
-      }, 3000);
+      settingsState.onHandleAlert(COLLECT.checkedCall);
     } catch (error) {
       dispatch(A.withdrawClaimCancel(sid));
-      settingsState.onHandleError((error as Error)?.message ?? error);
-      dispatch(A.withdrawsError((error as Error)?.message ?? error));
+      const message = completed ? COLLECT.partial : (error instanceof Error ? error.message : COLLECT.failed);
+      settingsState.onHandleError(message);
+      dispatch(A.withdrawsError(message));
     } finally {
+      active.current.delete(key);
       await refreshFunds(queryClient);
     }
   };
@@ -85,6 +90,7 @@ export const WithdrawsProvider: T.WithdrawsComponent = ({ children }) => {
     <Provider
       value={{
         ...state,
+        onQuoteClaimFee,
         onFetchClaimWithdraw,
       }}
     >

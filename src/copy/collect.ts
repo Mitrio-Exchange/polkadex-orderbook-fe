@@ -39,26 +39,34 @@ export const COLLECT = {
   readyOne: "The network is sending your coins to your wallet.",
   /* Counted in sends, so a count is never read as an amount of coins. */
   readyMany: (count: string) => `The network is sending coins from ${count} sends to your wallet.`,
-  feeOne: (coin: string) => `${manualCollection} ${TERMS.confirmInWallet} once. It costs a small ${coin} network fee.`,
+  feeOne: (coin: string) => `${manualCollection} ${TERMS.confirmInWallet} once. It costs a ${coin} network fee.`,
   feeMany: (count: string, coin: string) =>
-    `${manualCollection} You confirm in your wallet ${count} times, once for each send. Each costs a small ${coin} network fee.`,
+    `${manualCollection} You confirm in your wallet ${count} times, once for each send. Each costs a ${coin} network fee.`,
   /* The fee coin is not known: say so in words, never print an empty name. */
-  feeOneCoinUnknown: `${manualCollection} ${TERMS.confirmInWallet} once. It costs a small network fee.`,
+  feeOneCoinUnknown: `${manualCollection} ${TERMS.confirmInWallet} once. It costs a network fee.`,
   feeManyCoinUnknown: (count: string) =>
-    `${manualCollection} You confirm in your wallet ${count} times, once for each send. Each costs a small network fee.`,
+    `${manualCollection} You confirm in your wallet ${count} times, once for each send. Each costs a network fee.`,
   /** Said before sending, on the Send to wallet page and after a send is received. */
   afterSend: "The network sends your coins to your wallet. You do not need to do anything.",
   /** Said beside afterSend: collecting by hand is the fallback, and it has a fee. */
-  fallback: `If they do not arrive, ${collect} them in ${TERMS.history}. That costs a small network fee.`,
+  fallback: `If they do not arrive, ${collect} them in ${TERMS.history}. That costs a network fee.`,
   collect: TERMS.collect,
   /* The button on a ready send: the network is sending it, so collecting is the user's choice. */
   collectYourself: `${TERMS.collect} them yourself`,
+  estimatedFee: (amount: string, coin: string) => `Estimated fee: ${amount} ${coin}`,
+  feeShort: (amount: string, coin: string) => `You need ${amount} ${coin} more in your wallet for the fee.`,
+  readingFee: "Checking the fee for this wallet...",
+  quoteFailed: "We could not check the fee. Try again.",
+  quoteChanged: "The send or its fee changed. Check the fee again.",
+  retryFee: "Check fee again",
+  afterReview: "Check the send in History first.",
+  uncertain: "We could not confirm the call. Check History before you try again.",
+  checkedCall: "The network confirmed the call. Check History for the coins.",
+  partial: "Some calls went through. Check History before you try again.",
   collecting: "Collecting...",
   connectToCollect: `Connect to ${collect}`,
   needsWallet: `You only need your wallet if you ${collect} the coins yourself.`,
   /* Toasts from the withdraws provider while collecting. */
-  started: `Collecting your coins. ${TERMS.confirmInWallet}, then wait a few minutes.`,
-  collected: "Your coins are now in your wallet.",
   noWallet: `Connect your wallet to ${collect} these coins.`,
   nothingReady: `Nothing here is ready to ${collect} now. Its status says why.`,
   failed: `We could not ${collect} these coins. Check your wallet, then try again.`,
