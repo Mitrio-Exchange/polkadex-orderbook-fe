@@ -29,3 +29,14 @@ it("withholds a fill for the wrong wallet and rejects conflicting or unaffordabl
   expect(walletTradeLegs([fill, fill], fill.maker)).toBeNull();
   expect(walletTradeLegs([{ ...fill, makerFee: (BigInt(fill.quoteAmount) + 1n).toString() }], fill.maker)).toBeNull();
 });
+
+it("sorts equal trade times by exact sequence and fill position", () => {
+  const fills = [
+    { ...fill, seq: "9007199254740992", fill: 9, id: "9007199254740992:97:100" },
+    { ...fill, seq: "9007199254740993", fill: 1, id: "9007199254740993:97:100" },
+    { ...fill, seq: "9007199254740993", makerOrder: "98", fill: 2, id: "9007199254740993:98:100" },
+  ];
+  render(<IndexedTradeList rows={walletTradeLegs(fills, fill.maker)!} />);
+  const rows = screen.getAllByRole("listitem");
+  expect(rows.map(row => within(row).getByText("Trade ID").nextElementSibling?.textContent)).toEqual(fills.map(f => f.id).reverse());
+});

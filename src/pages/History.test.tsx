@@ -1960,6 +1960,52 @@ describe("indexed trade range export", () => {
     expect(accountCalls).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the CSV buy disclosure beside the download, including on a page with only sells", async () => {
+    const records = Array.from({ length: 11 }, (_, i) => {
+      const record = i === 0 ? buy : sell;
+      const seq = String(300 + i);
+      return { ...record, seq, id: `${seq}:${record.makerOrder}:${record.takerOrder}`, tsMs: String(Number(buy.tsMs) + i) };
+    });
+    serve([page(records, "all")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    expect(within(list).queryByText(/buy totals/i)).toBeNull();
+    expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Older trades" }));
+    expect(within(list).getByText(/buy totals are not known/i)).toBeVisible();
+    expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
+    expect(screen.getByText("Last read from the index")).toBeVisible();
+    expect(screen.getByText("The last page was 2 behind its target height.")).toBeVisible();
+  });
+
+  it("shows no missing-buy warning when all wallet receipts were sells", async () => {
+    serve([page([sell], "all")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Indexed trades" });
+    expect(screen.queryByText(/buy totals|buy receipts/i)).toBeNull();
+  });
+
+  it("restores the newest trade page when returning to a different cached range", async () => {
+    const records = Array.from({ length: 11 }, (_, i) => {
+      const seq = String(400 + i);
+      return { ...buy, seq, id: `${seq}:${buy.makerOrder}:${buy.takerOrder}` };
+    });
+    serve([page(records, "all"), page(records, "shorter")]);
+    const view = render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Indexed trades" });
+    view.rerender(tree(from, from));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Indexed trades" });
+    await userEvent.click(screen.getByRole("button", { name: "Older trades" }));
+    expect(screen.getByText("Trades 11 to 11 of 11")).toBeVisible();
+    view.rerender(tree());
+    expect(screen.getByText("Trades 1 to 10 of 11")).toBeVisible();
+    expect(accountCalls).toHaveBeenCalledTimes(2);
+  });
+
   it("reads both inclusive boundaries on demand without a trading key and exports the exact legs and coverage", async () => {
     const gross = "90071992547409930123";
     serve([page([buy], "one", true), page([{ ...sell, taker: sell.maker, quoteAmount: gross, revoked: true }], "two")]);
