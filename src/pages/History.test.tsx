@@ -2242,6 +2242,69 @@ describe("indexed trade range export", () => {
     return { trade, gross, net };
   }
 
+  const combinedDownload = "Export trades for these dates";
+  function csvRecords(lines: string[]) {
+    const [header, ...data] = lines;
+    const columns = header.split(",");
+    return data.map(line => Object.fromEntries(line.split(",").map((value, i) => [columns[i], value])));
+  }
+
+  it("exports one reconciled trade range with exact receipts, source coverage and both read times", async () => {
+    wallet.trade = "5Trade";
+    const { trade, gross, net } = matchedBuy();
+    const recentOnly = { ...trade, tradeId: "102:21:102", timestamp: new Date(from.getTime() + 1) };
+    const readAt = through.getTime() + 2000;
+    vi.mocked(useTradeHistory).mockReturnValue({ trades: [trade, recentOnly], checkedAt: readAt,
+      hasUndated: true, isLoading: false, isError: false } as ReturnType<typeof useTradeHistory>);
+    serve([page([buy, { ...sell, snapshotId: "13", revoked: true }], "both")]);
+    try {
+      render(tree());
+      expect(screen.queryByRole("button", { name: combinedDownload })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("list", { name: "Trades for these dates" });
+      const indexRows = csvRecords(await downloadHistoryCsv(download));
+      const recentRows = csvRecords(await downloadHistoryCsv("Export recent trades"));
+      expect(indexRows).toHaveLength(2);
+      expect(recentRows).toHaveLength(2);
+      const rows = csvRecords(await downloadHistoryCsv(combinedDownload));
+      expect(rows.map(row => row["Trade ID"]).sort()).toEqual([buy.id, sell.id, recentOnly.tradeId].sort());
+      const byId = Object.fromEntries(rows.map(row => [row["Trade ID"], row]));
+      expect(byId[buy.id]).toMatchObject({
+        "Record source": "Index record", "Gross in the coin's smallest units": gross, "Net in the coin's smallest units": net,
+      });
+      expect(byId[sell.id]).toMatchObject({ "Record source": "Index record", "Network record": "Network record withdrawn" });
+      expect(byId[recentOnly.tradeId]).toMatchObject({
+        "Record source": "Exchange record", "Date (UTC)": recentOnly.timestamp.toISOString(), "Network record": "Network record not checked",
+      });
+      for (const row of rows) {
+        expect(row["Range start (UTC)"]).toBe(from.toISOString());
+        expect(row["Range end (UTC)"]).toBe(through.toISOString());
+        expect(row["Exchange last read (UTC)"]).toBe(new Date(readAt).toISOString());
+        expect(row["Index last read (UTC)"]).toBe(indexRows[0]["Last read (UTC)"]);
+        expect(row["Rows shown"]).toContain("Older trades may be missing.");
+        expect(row["Rows shown"]).toContain("Some records had no date");
+        expect(row["Rows shown"]).toContain("All trade pages returned by the index for these dates.");
+      }
+    } finally {
+      vi.mocked(useTradeHistory).mockReset();
+    }
+  });
+
+  it("keeps both wallet receipts in a reconciled self-trade export and reports fill size once", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [recentFill(sell.id, through.getTime())] };
+    serve([page([{ ...sell, taker: sell.maker, revoked: true }], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Trades for these dates" });
+    const rows = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(rows.map(row => row["Trade ID"])).toEqual([sell.id, sell.id]);
+    expect(rows.map(row => row.Role).sort()).toEqual(["Order on the book", "Order that matched it"]);
+    expect(rows.map(row => row["Size (lots)"]).filter(Boolean)).toEqual([sell.lots]);
+    expect(rows.map(row => row["Fee (smallest units)"]).sort()).toEqual([sell.makerFee, sell.takerFee].sort());
+    expect(rows.every(row => row["Network record"] === "Network record withdrawn")).toBe(true);
+  });
+
   it("shows exact buy proceeds from a matched wallet receipt and identifies the source", async () => {
     wallet.trade = "5Trade";
     const { trade, gross, net } = matchedBuy();
