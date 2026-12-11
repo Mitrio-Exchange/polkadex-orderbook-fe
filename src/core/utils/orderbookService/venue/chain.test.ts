@@ -40,10 +40,15 @@ const exit = {
   base: { kind: "Operator", status: "Accepted", slowLaneOpensAt: 80, claimsClosed: false } as Record<string, unknown> | null,
   openDisputes: 0,
 };
+const headHash = "0x" + "ab".repeat(32);
+const head = { toHex: () => headHash };
 const finalised = {
   query: {
     system: { number: vi.fn(() => answer(text(58))) },
     venueSettlement: {
+      depositLog: vi.fn(([, asset]: [string, unknown]) =>
+        answer(JSON.stringify(asset) === JSON.stringify({ Local: "7" }) ? [[text(5), text(2_000_000)], [text(9), text(1)]] : [[text(4), text(25)]])
+      ),
       highestLive: vi.fn(() => answer(text(7))),
       halted: vi.fn(() => json(exit.halted)),
       haltedSince: vi.fn(() => json(exit.haltedSince)),
@@ -100,8 +105,8 @@ const api = {
   },
   genesisHash: {toHex: () => "0x" + "11".repeat(32)},
   consts: { venueSettlement: { venueId: text(3), maxRevokeSpan: text(16) } },
-  rpc: { chain: { getFinalizedHead: vi.fn(() => answer("0xf1")) } },
-  at: vi.fn((_hash: string) => answer(finalised)),
+  rpc: { chain: { getFinalizedHead: vi.fn(() => answer(head)) } },
+  at: vi.fn((_hash: string | typeof head) => answer(finalised)),
   tx: {
     venueSettlement: {
       register: tx("register"),
@@ -216,12 +221,44 @@ describe("the reads", () => {
     expect((await r.holdings(ALICE, [UNIT])).get("native")).toBe("0");
   });
 
-  it("reads the deposits the pallet still logs, per asset", async () => {
+  it("pins all assets to the same finalized deposit log and takes a fresh block on refresh", async () => {
     const { reader: r } = reader();
-    expect(await r.depositLog(ALICE, ["native", "local:7"])).toEqual([
-      { asset: "local:7", ingressNonce: 5n, amount: 2_000_000n },
-      { asset: "local:7", ingressNonce: 9n, amount: 1n },
-    ]);
+    const nextHash = "0x" + "cd".repeat(32);
+    api.rpc.chain.getFinalizedHead.mockResolvedValueOnce(head).mockResolvedValueOnce({ toHex: () => nextHash });
+    try {
+      for (const logReadBlock of [headHash, nextHash]) {
+        expect(await r.depositLog(ALICE, ["native", "local:7"])).toEqual([
+          { asset: "native", ingressNonce: 4n, amount: 25n, logReadBlock },
+          { asset: "local:7", ingressNonce: 5n, amount: 2_000_000n, logReadBlock },
+          { asset: "local:7", ingressNonce: 9n, amount: 1n, logReadBlock },
+        ]);
+      }
+      expect(api.rpc.chain.getFinalizedHead).toHaveBeenCalledTimes(2);
+      expect(api.at.mock.calls.map(([hash]) => typeof hash === "string" ? hash : hash.toHex())).toEqual([headHash, nextHash]);
+      expect(finalised.query.venueSettlement.depositLog.mock.calls.map(([key]) => key)).toEqual([
+        [ALICE, { Native: null }], [ALICE, { Local: "7" }], [ALICE, { Native: null }], [ALICE, { Local: "7" }],
+      ]);
+      expect(api.query.venueSettlement.depositLog).not.toHaveBeenCalled();
+    } finally {
+      api.rpc.chain.getFinalizedHead.mockReset();
+    }
+  });
+
+  it.each(["finalized head", "finalized state", "second asset"])("rejects the deposit log if the %s read fails", async stage => {
+    const { reader: r } = reader();
+    const problem = new Error("node read failed");
+    const read = finalised.query.venueSettlement.depositLog;
+    try {
+      if (stage === "finalized head") api.rpc.chain.getFinalizedHead.mockRejectedValueOnce(problem);
+      if (stage === "finalized state") api.at.mockRejectedValueOnce(problem);
+      if (stage === "second asset") read.mockResolvedValueOnce([[text(4), text(25)]]).mockRejectedValueOnce(problem);
+      await expect(r.depositLog(ALICE, ["native", "local:7"])).rejects.toThrow("node read failed");
+      expect(api.query.venueSettlement.depositLog).not.toHaveBeenCalled();
+    } finally {
+      api.rpc.chain.getFinalizedHead.mockReset();
+      api.at.mockReset();
+      read.mockReset();
+    }
   });
 
   it("reads a leaf's claim record: status, slow lane, paid or not, and the fast lane's room", async () => {
@@ -342,7 +379,7 @@ describe("the forced exit's record (venue ruling 82, sprint 10)", () => {
       openDisputes: 0,
       now: 58n,
     });
-    expect(api.at).toHaveBeenCalledWith("0xf1");
+    expect(api.at).toHaveBeenCalledWith(head);
     expect(finalised.query.venueSettlement.snapshots).toHaveBeenCalledWith(7);
     // Not the best block's storage: the exit is decided at the finalised head.
     expect(api.query.venueSettlement.snapshots).not.toHaveBeenCalled();
