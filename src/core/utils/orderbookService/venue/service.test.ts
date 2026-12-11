@@ -630,10 +630,21 @@ describe("account reads (api.md §4, §9)", () => {
     FakeSocket.made[0].send({ ...snapshot, seq: 6 });
     expect(publish).toHaveBeenCalledTimes(1);
     expect(publish.mock.calls[0][0][0].freeText).toBe("7");
+    stream.close();
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not republish a cached balance during a reported stream gap", async () => {
+    const venue = service();
+    await venue.markets();
+    const publish = vi.fn();
+    const stream = venue.watch.balances(trader, publish);
+    await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+    FakeSocket.made[0].send({ stream: "balances", seq: 5, main: state.granted, balances: [] });
+    expect(publish).toHaveBeenCalledTimes(1);
     FakeSocket.made[0].send({ stream: "balances", lagged: 1 });
     expect(publish).toHaveBeenCalledTimes(1);
     stream.close();
-    expect(publish).toHaveBeenCalledTimes(1);
   });
 
   it("shows balances of the assets it knows, and my side of each fill", async () => {
