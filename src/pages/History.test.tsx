@@ -19,7 +19,7 @@ import ordersFixture from "@/lib/indexer/fixtures/myOrders.json";
 import depositFixture from "@/lib/indexer/fixtures/myDeposits.json";
 import withdrawalFixture from "@/lib/indexer/fixtures/myWithdrawals.json";
 import { History, OrderHistory, TradeHistory } from "./History";
-import { toMarket, toUserTrade } from "@orderbook/core/utils/orderbookService/venue/mapping";
+import { toMarket, toPastOrder, toUserTrade } from "@orderbook/core/utils/orderbookService/venue/mapping";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { ORDER_STATUS } from "@/copy/orderStatus";
 import { COLLECT } from "@/copy/collect";
@@ -2904,6 +2904,191 @@ describe("indexed order history for the selected dates", () => {
     client.clear(); wallet.main = "5Main"; wallet.trade = "5Trade";
     historySource = { state: "none" }; vi.unstubAllGlobals();
   });
+  const combinedOrders = "Export orders for these dates";
+
+  it("exports one order per ID across both date-range sources with the latest indexed outcome and separate read times", async () => {
+    wallet.trade = "5Trade";
+    const readAt = through.getTime() + 2500;
+    const older = { ...first, outcome: "resting", reason: null, lots: "90071992547409930001" };
+    const final = { ...older, snapshotId: second.snapshotId, tsMs: second.tsMs, outcome: "closed", filledLots: "90071992547409929999" };
+    const base = { id: "native", ticker: "UNIT", name: "Unit", decimal: 8 };
+    const quote = { id: "local:1", ticker: "Q", name: "Quote", decimal: 6 };
+    const { terms, market } = toMarket({ id: first.market, base: base.id, quote: quote.id, tick: "1", lot: "1",
+      min_notional: "1", maker_fee_bps: 10, taker_fee_bps: 20, enabled: true }, base, quote);
+    const overlapWire = { order_id: Number(first.id), ts_ms: from.getTime(), market: first.market, side: "buy",
+      price: first.price, qty: older.lots, tif: "gtc", post_only: false, outcome: "resting",
+      filled_lots: "0", client_id: "0x" + "00".repeat(16) } as const;
+    const overlap = toPastOrder({ ...overlapWire, outcome: "closed" }, terms, market, wallet.trade);
+    const exchangeOnly = toPastOrder({ ...overlapWire, order_id: 111, ts_ms: from.getTime() + 1, side: "sell",
+      qty: "900719925474099300000001", outcome: "closed", filled_lots: "1" }, terms, market, wallet.trade);
+    vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [overlap, exchangeOnly], checkedAt: readAt,
+      hasUndated: false, isLoading: false, isError: false } as unknown as ReturnType<typeof useOrderHistory>);
+    try {
+      open([page([older], "next", true), page([final], "last")], [final.snapshotId]);
+      expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: save });
+      const [indexHead, indexLine] = await downloadHistoryCsv(save);
+      const indexTime = indexLine.split(",")[indexHead.split(",").indexOf("Last read (UTC)")];
+      const [header, ...lines] = await downloadHistoryCsv(combinedOrders);
+      const columns = header.split(",");
+      const rows = lines.map(line => Object.fromEntries(line.split(",").map((value, i) => [columns[i], value])));
+      expect(rows.map(row => row["Order ID"])).toEqual([first.id, exchangeOnly.orderId]);
+      expect(rows[0]).toMatchObject({ "Record source": "Index record", "Recorded outcome": "Closed",
+        "Lots traded": final.filledLots, "Network record": "Network record withdrawn" });
+      expect(rows[1]).toMatchObject({ "Record source": "Exchange record", Amount: exchangeOnly.quantity,
+        "Date (UTC)": exchangeOnly.timestamp.toISOString(), "Size (lots)": "" });
+      for (const row of rows) {
+        expect(row["Range start (UTC)"]).toBe(from.toISOString());
+        expect(row["Range end (UTC)"]).toBe(through.toISOString());
+        expect(row["Exchange last read (UTC)"]).toBe(new Date(readAt).toISOString());
+        expect(row["Index last read (UTC)"]).toBe(indexTime);
+        expect(row["Rows shown"]).toContain("Some past orders may be left out.");
+        expect(row["Rows shown"]).toContain("Shared order IDs use the latest record from the index for these dates.");
+        expect(row["Last page height"]).toBe(String(healthFixture.data._metadata.lastProcessedHeight));
+        expect(row["Last page target height"]).toBe(String(healthFixture.data._metadata.targetHeight));
+        expect(row["Last page height gap"]).toBe("2");
+        expect(row["Withdrawn records"]).toBe("Checked the index for withdrawn records.");
+      }
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
+  it("exports an index-only order after a successful empty exchange read and withholds the combined file on exchange failure", async () => {
+    wallet.trade = "5Trade";
+    vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [], isLoading: false, isError: false } as ReturnType<typeof useOrderHistory>);
+    try {
+      const view = open([page([first], "done")]);
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: save });
+      expect(await downloadHistoryCsv(combinedOrders)).toHaveLength(2);
+      vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [], isLoading: false, isError: true } as ReturnType<typeof useOrderHistory>);
+      view.rerender(tree());
+      expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+      expect(screen.getByRole("button", { name: save })).toBeEnabled();
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
+  it("scopes recent order history to the funding wallet when a device key is shared", async () => {
+    vi.mocked(useOrderHistory).mockImplementation(readOrders);
+    wallet.trade = "shared-device-key";
+    lists = { ...ROWS, orderHistory: [{ ...ROWS.orderHistory[0], timestamp: from, status: "CLOSED" }] };
+    const view = open([]);
+    try {
+      expect(await screen.findByText(MARKET.name)).toBeVisible();
+      wallet.main = fillsFixture.data.venueTrades.nodes[1].taker;
+      lists = { ...ROWS, orderHistory: [] };
+      view.rerender(tree());
+      expect(screen.queryByText(MARKET.name)).toBeNull();
+      expect(await screen.findByText("No recent orders to show.")).toBeVisible();
+    } finally {
+      view.unmount();
+      vi.mocked(useOrderHistory).mockReset();
+    }
+  });
+
+  it("retains exact exchange-only order amounts, skips unkeyed records and names missing coverage in the dated CSV", async () => {
+    wallet.trade = "5Trade";
+    const order = { ...ROWS.orderHistory[0], orderId: "9007199254740993", priceText: "9007199254740993.00014",
+      quantity: "9007199254740993.00012", filledQuantity: "0.00011", timestamp: from, type: "LIMIT",
+      market: { ...MARKET, baseAsset: { ticker: "UNIT" }, quoteAsset: { ticker: "Q" } } };
+    const sameTime = { ...order, orderId: "9007199254740992", type: "MARKET", price: Number.NaN, priceText: null };
+    vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [sameTime, order, { ...order }, { ...order, orderId: "" }],
+      hasUndated: true, isError: false, isLoading: false } as unknown as ReturnType<typeof useOrderHistory>);
+    try {
+      open([page([], null)]);
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      expect(await screen.findByText("The index returned no orders for these dates.")).toBeVisible();
+      const [head, ...lines] = await downloadHistoryCsv(combinedOrders);
+      const columns = head.split(",");
+      const records = lines.map(line => Object.fromEntries(line.split(",").map((value, i) => [columns[i], value])));
+      expect(records.map(row => row["Order ID"])).toEqual([order.orderId, sameTime.orderId]);
+      expect(records[0]).toMatchObject({ Amount: order.quantity, Price: order.priceText, "Amount traded": order.filledQuantity,
+        "Order type": "Limit", Status: "FILLED", "Base coin": "UNIT", "Quote coin": "Q", "Price (quote units per lot)": "",
+        "Fee (smallest units)": "", "Amount note": "Order records do not give fees or trade totals.",
+        "Exchange last read (UTC)": "", "Network record": "Network record not checked" });
+      expect(records[1]).toMatchObject({ "Order type": "Market", Price: "" });
+      expect(records[0]["Rows shown"]).toContain("Some records had no date");
+      expect(records[0]["Rows shown"]).toContain("See the recent orders CSV");
+      expect(await downloadHistoryCsv("Export recent orders")).toHaveLength(5);
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
+  it.each(["market", "amount"] as const)("withholds the combined download for conflicting recent order %s records", async difference => {
+    wallet.trade = "5Trade";
+    const order = { ...ROWS.orderHistory[0], orderId: "73", timestamp: from };
+    const conflict = difference === "market" ? { ...order, market: { ...MARKET, id: "other" } } : { ...order, filledQuantity: "0" };
+    lists = { ...ROWS, orderHistory: [order, conflict] };
+    open([page([first], "one")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The same order has two sets of details. Check the files from each source.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+    expect(await downloadHistoryCsv("Export recent orders")).toHaveLength(3);
+    expect(await downloadHistoryCsv(save)).toHaveLength(2);
+  });
+
+  it.each(["market", "side", "type"] as const)("preserves the source downloads when an overlapping order has a different %s", async difference => {
+    wallet.trade = "5Trade";
+    const market = { ...MARKET, id: first.market.replace("_", "-") };
+    const order = { ...ROWS.orderHistory[0], orderId: first.id, side: "Bid", type: "LIMIT", market, timestamp: from };
+    const conflict = difference === "market" ? { ...order, market: { ...market, id: "native-local:42" } }
+      : difference === "type" ? { ...order, type: "MARKET", priceText: null } : { ...order, side: "Ask" };
+    lists = { ...ROWS, orderHistory: [conflict] };
+    open([page([first], "one")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The same order has two sets of details. Check the files from each source.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+    expect(await downloadHistoryCsv("Export recent orders")).toHaveLength(2);
+    expect(await downloadHistoryCsv(save)).toHaveLength(2);
+  });
+
+  it("keeps the exchange side unknown in both order files when a legacy record lacks it", async () => {
+    wallet.trade = "5Trade";
+    const order = { ...ROWS.orderHistory[0], timestamp: from, side: undefined, market: undefined, symbol: "OLD/Q" };
+    lists = { ...ROWS, orderHistory: [order] };
+    open([page([], null)]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("button", { name: combinedOrders });
+    for (const [label, pair] of [[combinedOrders, "Market"], ["Export recent orders", "Pair"]]) {
+      const [head, line] = await downloadHistoryCsv(label);
+      const row = Object.fromEntries(head.split(",").map((header, i) => [header, line.split(",")[i]]));
+      expect(row[pair]).toBe("OLD/Q");
+      expect(row.Side).toBe("");
+    }
+    expect(screen.queryByText("Sell", { exact: true })).toBeNull();
+  });
+
+  it("waits for the first exchange read when offline before combining a completed order index", async () => {
+    wallet.trade = "5Trade";
+    vi.mocked(useOrderHistory).mockImplementation(readOrders);
+    onlineManager.setOnline(false);
+    lists = { ...ROWS, orderHistory: [] };
+    const view = open([page([first], "one")]);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: save });
+      expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+      expect(screen.queryByText("No recent orders to show.")).toBeNull();
+      expect(screen.getByText("Your orders will load when you are back online.")).toBeVisible();
+      await act(async () => onlineManager.setOnline(true));
+      expect(await screen.findByRole("button", { name: combinedOrders })).toBeEnabled();
+    } finally {
+      view.unmount();
+      onlineManager.setOnline(true);
+      vi.mocked(useOrderHistory).mockReset();
+    }
+  });
+
+  it("names the source download when every exchange order lacks a usable ID", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, orderHistory: [{ ...ROWS.orderHistory[0], orderId: "18446744073709551616", timestamp: from }] };
+    open([page([], null)]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The index returned no orders for these dates.")).toBeVisible();
+    expect(screen.getByText("See the recent orders CSV for rows without a usable ID or date.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+    expect(await downloadHistoryCsv("Export recent orders")).toHaveLength(2);
+  });
+
   it("marks only orders with withdrawn snapshots across account pages and exports the list check", async () => {
     open([page([first], "next", true), page([second], "last")], [first.snapshotId]);
     await userEvent.click(screen.getByRole("button", { name: read }));

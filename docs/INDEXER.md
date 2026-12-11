@@ -289,6 +289,17 @@ shows up to ten orders, newest first. Changing pages reads from the completed
 result. A download includes every order in that range. The last-read time
 and age reflect when the app received the index response.
 
+The combined order download follows a completed read from both sources. It
+retains one record per venue order ID, using the latest indexed outcome for
+shared IDs. Index fields describe lots. Exchange fields give requested and
+traded amounts in the named coins. Each row records its source, both read
+times when known, the requested UTC dates, index lag and withdrawn-record
+coverage. Exchange records without a venue ID or date are excluded with a
+coverage note. The recent CSV keeps the exchange rows that can be displayed.
+Conflicting shared terms or incompatible exchange-only repeats leave the
+separate source files available. A wallet with no device trading key can
+still download its indexed orders.
+
 Both range exports include the final data page's processed height, target and
 reported gap. These readings describe that page. The index can advance between
 pages, and the selected dates need not cover the order's entire lifetime.

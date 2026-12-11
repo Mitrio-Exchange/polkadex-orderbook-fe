@@ -5,6 +5,7 @@ import { Header } from "../../src/components/layout/Header";
 import { Trade } from "../../src/pages/Trade";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IndexedOrderExport, IndexedTradeExport } from "../../src/components/wallet/IndexedHistoryExport";
+import { ReconciledOrderCsv } from "../../src/components/wallet/OrderCsv";
 import { IndexedTradeList } from "../../src/components/wallet/IndexedTradeList";
 import { HISTORY } from "../../src/copy/history";
 import orderFixture from "../../src/lib/indexer/fixtures/myOrders.json";
@@ -37,7 +38,9 @@ createRoot(document.getElementById("root")!).render(
         ) : params.has("orders") ? (
           <QueryClientProvider client={new QueryClient()}>
             <IndexedOrderExport url="/layout-order-index" genesis={health.data._metadata.genesisHash}
-              account={order.account} from={orderDate} through={orderDate} />
+              account={order.account} from={orderDate} through={orderDate}
+              renderDownload={(indexed, index) => <ReconciledOrderCsv indexed={indexed} recent={[]} index={index}
+                exchangeTime={orderDate.toISOString()} exchangeCoverage={HISTORY.coverage.orders} />} />
           </QueryClientProvider>
         ) : params.has("header") ? (
           <div style={{ height: 3000 }} />

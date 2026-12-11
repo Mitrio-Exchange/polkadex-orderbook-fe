@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import health from "../../src/lib/indexer/fixtures/health.json" with { type: "json" };
 import orders from "../../src/lib/indexer/fixtures/myOrders.json" with { type: "json" };
@@ -20,6 +21,14 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     const item = page.getByRole("list", { name: "Indexed orders" }).getByRole("listitem");
     await expect(item.getByText(lots, { exact: true })).toBeVisible();
     await expect(item.getByText(reason, { exact: true })).toBeVisible();
+    const save = page.getByRole("button", { name: "Export orders for these dates" });
+    const [file] = await Promise.all([page.waitForEvent("download"), save.click()]);
+    const [head, line] = (await readFile((await file.path())!, "utf8")).trim().split("\r\n");
+    expect(head).toContain("Exchange last read (UTC),Index last read (UTC)");
+    expect(line).toContain(lots);
+    expect(line).toContain(reason);
+    expect(line).toContain("Index record");
+    expect(await save.evaluate(el => el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
     expect(await item.evaluate(el => [el, ...el.querySelectorAll("dd")].every(
       field => field.scrollWidth <= field.clientWidth + 1
     ) && el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
