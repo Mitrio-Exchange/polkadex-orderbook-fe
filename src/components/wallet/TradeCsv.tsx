@@ -2,6 +2,7 @@ import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
 import { fromAppTrade, type MergedTrade } from "@/lib/indexer/merge";
+import { signedRecord, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { marketLabel } from "@/lib/trading/marketRef";
 import { balanceText } from "@/lib/wallet/exactCapacity";
@@ -34,26 +35,30 @@ export const tradeHeaders = [
   H.snapshotEvidence,
   H.amountNote,
   H.fillNote,
+  H.finalizedHeight,
+  H.finalizedHash,
 ];
 
 type CsvRecord = Record<string, string | null | undefined>;
 
-function indexRecord(leg: WalletTradeLeg): CsvRecord {
+function indexRecord(leg: WalletTradeLeg, reads?: SnapshotReads): CsvRecord {
   const { fill } = leg;
+  const signed = signedRecord(fill, reads);
   const secondLeg = leg.role === "taker" && fill.maker === fill.taker;
   return {
     [H.tradeId]: fill.id, [H.dateColumn]: new Date(fill.tsMs).toISOString(), [H.market]: fill.market,
     [H.role]: leg.role === "maker" ? H.maker : H.taker, [H.side]: leg.side === "sell" ? H.sell : H.buy,
     [H.lots]: secondLeg ? "" : fill.lots, [H.unitPrice]: fill.price, [H.quoteUnits]: secondLeg ? "" : fill.quoteAmount,
     [H.receivedCoin]: leg.coin, [H.feeUnits]: leg.fee, [H.grossUnits]: leg.gross, [H.netUnits]: leg.net,
-    [H.snapshot]: fill.snapshotId, [H.block]: fill.blockNumber, [H.snapshotEvidence]: fill.revoked ? H.revoked : H.snapshotUnchecked,
+    [H.snapshot]: fill.snapshotId, [H.block]: fill.blockNumber, [H.snapshotEvidence]: fill.revoked ? H.revoked : signed ? H.tradeFileMatch : H.snapshotUnchecked,
+    [H.finalizedHeight]: signed?.finalizedHeight, [H.finalizedHash]: signed?.finalizedHash,
     [H.amountNote]: leg.side === "buy" ? (leg.gross === null ? H.buyTotalsUnknown : H.matchedBuyTotals) : "",
     [H.fillNote]: secondLeg ? H.fillReportedOnce : "",
   };
 }
 
-export function tradeCsvCells(leg: WalletTradeLeg) {
-  const record = indexRecord(leg);
+export function tradeCsvCells(leg: WalletTradeLeg, reads?: SnapshotReads) {
+  const record = indexRecord(leg, reads);
   return tradeHeaders.map(header => record[header] ?? "");
 }
 
@@ -101,7 +106,8 @@ function conflictingRecentTrades(recent: Trade[], indexed: ReadonlyMap<string, W
   return false;
 }
 
-export function ReconciledTradeCsv({ fills, receipts, range, recent, rejected }: {
+export function ReconciledTradeCsv({ fills, receipts, range, recent, rejected, reads }: {
+  reads?: SnapshotReads;
   fills: MergedTrade<Trade>[]; receipts: Map<string, WalletTradeLeg[]>; range: TradeCsvRange; recent: Trade[]; rejected: number;
 }) {
   if (conflictingRecentTrades(recent, receipts)) return <p role="status" className="text-sm text-muted">{H.conflictingExchangeTrades}</p>;
@@ -112,7 +118,7 @@ export function ReconciledTradeCsv({ fills, receipts, range, recent, rejected }:
   return <ExportCsvButton rows={rows} headers={[...recordHeaders, ...rangeHeaders]}
     label={H.exportTradeRange} filenameLabel={H.tradeRangeFile}
     toRow={row => {
-      const record = "fill" in row ? indexRecord(row) : exchangeRecord(row);
+      const record = "fill" in row ? indexRecord(row, reads) : exchangeRecord(row);
       record[H.recordSource] = "fill" in row ? H.indexRecord : H.exchangeRecord;
       return [...recordHeaders.map(header => record[header]), index.from, index.through, range.exchangeTime,
         index.checkedAt, coverage, index.height, index.target, index.gap, index.withdrawalNote];

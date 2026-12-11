@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import vector from "../../src/venue/fixtures/outcomes-vectors.json" with { type: "json" };
 import health from "../../src/lib/indexer/fixtures/health.json" with { type: "json" };
 import trades from "../../src/lib/indexer/fixtures/myTrades.page1.json" with { type: "json" };
 
@@ -56,4 +57,44 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     expect(await action.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
       el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
   });
+  test(`checks a signed trade and downloads its finalized evidence at ${width}px and ${text}% text`, async ({ page }) => {
+    const fill = { id: "21:20:21", seq: "21", fill: 0, snapshotId: "47", blockNumber: "300", tsMs: "1700000021000",
+      market: "native_local:1", price: "250", lots: "4", quoteAmount: "1000", makerOrder: "20", takerOrder: "21",
+      makerSide: "sell", makerFee: "1", takerFee: "1", maker: "0x507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d",
+      taker: "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403", revoked: false };
+    let fileReads = 0;
+    await page.route("**/layout-trade-index", async route => {
+      const { query } = route.request().postDataJSON();
+      const pageInfo = { endCursor: "last", hasNextPage: false };
+      const data = query.includes("venueTrades") ? { ...health.data, venueTrades: { nodes: [fill], pageInfo } }
+        : query.includes("venueSnapshots") ? { ...health.data, venueSnapshots: { nodes: [], pageInfo } } : health.data;
+      await route.fulfill({ json: { data } });
+    });
+    const finalizedHash = "0x" + "cd".repeat(32);
+    await page.route("**/layout-network-record", route => route.fulfill({ json: {
+      snapshotId: "47", blockNumber: "300", finalizedHeight: fileReads ? "501" : "500", finalizedHash: fileReads ? finalizedHash : "0x" + "ab".repeat(32),
+      outcomesRoot: vector.outcomes_root, status: "accepted", governance: false, archiveUrl: new URL("/layout-archive", route.request().url()).href,
+    } }));
+    await page.route("**/layout-archive/snapshots/47/outcomes.scale", route => {
+      fileReads++;
+      return route.fulfill({ body: Buffer.from(vector.outcomes_scale.slice(2), "hex"), contentType: "application/octet-stream" });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/e2e/layout/index.html?trades&signed&text=${text}&account=${fill.taker}&date=${fill.tsMs}`);
+    await page.getByRole("button", { name: "Read indexed trades for these dates" }).click();
+    const receipt = page.getByRole("listitem");
+    await receipt.getByRole("button", { name: "Check network record" }).click();
+    const checkFile = receipt.getByRole("button", { name: "Check trade file" });
+    await checkFile.click();
+    await expect(receipt.getByText("Trade matches the network file")).toBeVisible();
+    await expect(receipt.getByText("501")).toBeVisible();
+    expect(fileReads).toBe(1);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export trades for these dates" }).click()]);
+    const csv = await readFile((await download.path())!, "utf8");
+    expect(csv).toContain("Trade matches the network file");
+    expect(csv).toContain(`501,${finalizedHash}`);
+    expect(await receipt.evaluate(el => [el, ...el.querySelectorAll("dd,button")].every(node =>
+      node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
+  });
+
 }

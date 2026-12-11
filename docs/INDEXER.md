@@ -76,7 +76,18 @@ height must match the indexed reference. The receipt shows the root and the
 finalized observation for accepted and disputed windows, and identifies an
 empty operator window. A revoked record marks dated rows and downloads while
 its chain-scoped observation is cached. A failed lookup can be retried.
-The wallet does not yet compare the full archive file with this root.
+For an accepted, nonempty operator window, **Check trade file** reads the
+archive directory from finalized venue storage and fetches
+`snapshots/<id>/outcomes.scale`. The request omits credentials and referrer,
+refuses redirects, and bounds the download to 8 MiB and 15 seconds. The
+browser decodes the complete file and rebuilds its committed Merkle root.
+After the download it reads the snapshot again. The commitment must agree
+at the same finalized block or at a higher finalized height. A different
+block at the same height, inconsistent status at the same block, or a failed
+read leaves inclusion unresolved. A newly disputed or withdrawn snapshot
+cannot confer inclusion. The screen and both dated trade exports identify
+matching trades and the height and hash at which the match was observed.
+A new range read clears the file check. A later withdrawal takes precedence.
 
 Only finalised blocks: `unfinalizedBlocks: false` in the project, so a reorg
 never shows a deposit that did not happen.

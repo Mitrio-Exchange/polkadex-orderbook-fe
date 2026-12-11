@@ -1,4 +1,4 @@
-import { Fragment, type ComponentType, type ReactNode } from "react";
+import { type ComponentType, type ReactNode } from "react";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
@@ -9,7 +9,8 @@ import type { Trade } from "@orderbook/core/utils/orderbookService/types";
 import type { IndexedOrder, RowOf } from "@/lib/indexer/types";
 import { walletTradeLegs, type WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { venueConfig } from "@/config/venue";
-import { IndexedTradeList, type TradeSnapshotScope } from "./IndexedTradeList";
+import type { SnapshotReads } from "@/lib/indexer/tradeFile";
+import { IndexedTradeList, TradeSnapshotReads, type TradeSnapshotScope } from "./IndexedTradeList";
 import { tradeHeaders, tradeCsvCells, type IndexRangeRead } from "./TradeCsv";
 import { LastRead } from "./HistoryLastRead";
 import { IndexedOrderList, orderFields } from "./IndexedOrderList";
@@ -41,7 +42,7 @@ type RangeFormat<K extends RangeKind, R> = {
   complete: string; empty: string; conflict: string; partial: string;
   count: (n: number) => string;
   format: (rows: RowOf[K][], account: string, withdrawn: ReadonlySet<string>, recent?: Trade[]) => R[] | null;
-  cells: (row: R) => string[];
+  cells: (row: R, reads?: SnapshotReads) => string[];
   List: ComponentType<{ rows: R[]; snapshotScope?: TradeSnapshotScope }>;
 };
 
@@ -97,9 +98,9 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const chainWithdrawalsKey = ["finalized-withdrawn-snapshots", genesis.toLowerCase(),
     venueConfig.ok && venueConfig.config.pallet, venueConfig.ok && venueConfig.config.venueId];
   const chainWithdrawals = useQuery<Set<string>>({ queryKey: chainWithdrawalsKey, queryFn: skipToken });
-  const snapshotScope: TradeSnapshotScope | undefined = source && venueConfig.ok ? {
+  const network = view.kind === "trades" && source && venueConfig.ok ? {
     genesis,
-    markWithdrawn: id => queryClient.setQueryData<Set<string>>(chainWithdrawalsKey,
+    markWithdrawn: (id: string) => queryClient.setQueryData<Set<string>>(chainWithdrawalsKey,
       previous => new Set([...(previous ?? []), id])),
   } : undefined;
   const withdrawals = chainWithdrawals.data?.size
@@ -124,21 +125,22 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
       {reading ? H.stopReading : view.read}
     </Button>
     {status && <p role="status" className="text-sm text-muted">{status}</p>}
-    {indexRead && rows && <>
-      <p className="text-xs text-muted">{view.complete}</p>
-      {checkedAt && <LastRead checkedAt={list.dataUpdatedAt} label={H.indexedLastRead} />}
-      <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
-      {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
-      {note && <p className="text-xs text-muted">{note}</p>}
-      {props.renderDownload?.(rows, indexRead)}
-      <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
-        label={view.save} filenameLabel={view.file}
-        toRow={row => [...view.cells(row), indexRead.from, indexRead.through, indexRead.checkedAt, view.complete,
-          indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
-    </>}
-    <Fragment key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime()])}>
+    <TradeSnapshotReads network={network} key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime(),
+      ...chainWithdrawalsKey, source?.deployment, complete, list.dataUpdatedAt])}>{snapshotScope => <>
+      {indexRead && rows && <>
+        <p className="text-xs text-muted">{view.complete}</p>
+        {checkedAt && <LastRead checkedAt={list.dataUpdatedAt} label={H.indexedLastRead} />}
+        <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
+        {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
+        {note && <p className="text-xs text-muted">{note}</p>}
+        {props.renderDownload?.(rows, indexRead)}
+        <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
+          label={view.save} filenameLabel={view.file}
+          toRow={row => [...view.cells(row, snapshotScope?.reads), indexRead.from, indexRead.through, indexRead.checkedAt, view.complete,
+            indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
+      </>}
       {props.renderHistory ? props.renderHistory(rows, indexRead, snapshotScope) : rows && <List rows={rows} snapshotScope={snapshotScope} />}
-    </Fragment>
+    </>}</TradeSnapshotReads>
   </div>;
 }
 

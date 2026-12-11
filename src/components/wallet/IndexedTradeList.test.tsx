@@ -40,3 +40,9 @@ it("sorts equal trade times by exact sequence and fill position", () => {
   const rows = screen.getAllByRole("listitem");
   expect(rows.map(row => within(row).getByText("Trade ID").nextElementSibling?.textContent)).toEqual(fills.map(f => f.id).reverse());
 });
+
+it("announces changes in the trade evidence while leaving numeric fields quiet", () => {
+  render(<IndexedTradeList rows={walletTradeLegs([fill], fill.maker)!} />);
+  expect(screen.getByText("Network record not checked").closest('[aria-live="polite"],[role="status"]')).not.toBeNull();
+  expect(screen.getByText(fill.id).closest('[aria-live],[role="status"]')).toBeNull();
+});

@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 94. PR #199 merged at c5c773a. Wallet Trade History checks an indexed receipt against the archived outcomes file and includes the finalized height and hash in both dated CSVs (#65). Exact historical buy proceeds (#64) are next. The deployed venue handler, independent rebuild and release qualification remain open.
+
 2026-12-11, Iteration 93. PR #198 merged at 1c678b9. Wallet History exports recent exchange orders and the latest indexed outcomes in one date-range file (#64). The order read is scoped to the funding wallet. Signed trade-file matching (#65) is next. Historical buy receipts and live qualification remain open.
 
 2026-12-11, Iteration 92. PR #197 merged at aef23d8. Wallet Trade History can read an indexed fill's operator snapshot at a finalized block (#65). File inclusion and live qualification remain open. The next frontend slice is the reconciled order-range download (#64).

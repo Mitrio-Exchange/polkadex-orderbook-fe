@@ -3,6 +3,7 @@
 // what an account holds, and the calls the funding wallet signs (pallet README; api.md §7, §11).
 // Types for the storage and calls of a standard runtime (system, balances, assets), as this one has.
 import "@polkadot/api/augment";
+import { hexToString, isHex } from "@polkadot/util";
 import { ApiPromise, WsProvider } from "@polkadot/api";
 import type { SubmittableExtrinsic } from "@polkadot/api/types";
 import type { Codec } from "@polkadot/types/types";
@@ -47,7 +48,7 @@ const isBalanceUnit = (value: bigint | undefined): value is bigint =>
 // The reads this module makes, so a test can stand in for a node.
 export type TradeSnapshotTarget = { genesis: string; snapshotId: string; blockNumber: string };
 export type TradeSnapshotAnchor = Omit<TradeSnapshotTarget, "genesis"> & {
-  outcomesRoot: string; finalizedHash: string; finalizedHeight: string;
+  outcomesRoot: string; finalizedHash: string; finalizedHeight: string; archiveUrl?: string;
   status: "accepted" | "disputed" | "revoked"; governance: false;
 };
 
@@ -59,7 +60,7 @@ function snapshotInteger(value: unknown): string | null {
 }
 
 export type ChainReader = {
-  tradeSnapshotAnchor: (target: TradeSnapshotTarget) => Promise<TradeSnapshotAnchor>;
+  tradeSnapshotAnchor: (target: TradeSnapshotTarget, options?: { archive: boolean }) => Promise<TradeSnapshotAnchor>;
   assetMeta: (id: bigint) => Promise<{ symbol: string; name: string; decimals: number } | null>;
   ownerOf: (proxy: string) => Promise<string | null>;
   proxiesOf: (main: string) => Promise<string[]>;
@@ -198,7 +199,7 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
     );
 
   const reader: ChainReader = {
-    async tradeSnapshotAnchor({ genesis, snapshotId, blockNumber }) {
+    async tradeSnapshotAnchor({ genesis, snapshotId, blockNumber }, options) {
       if (!historyHash(genesis) || genesis.toLowerCase() !== expected.genesisHash.toLowerCase() ||
           !historyHeight(snapshotId) || !historyHeight(blockNumber)) {
         throw new VenueError({ kind: "invalid", message: "Invalid indexed snapshot reference." });
@@ -225,7 +226,13 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
             !historyHeight(finalizedHeight) || BigInt(blockNumber) > BigInt(finalizedHeight)) {
           throw new VenueError({ kind: "malformed", message: "No matching finalized operator snapshot." });
         }
-        return { snapshotId, blockNumber, finalizedHash, finalizedHeight, outcomesRoot, status, governance: false as const };
+        const anchor: TradeSnapshotAnchor = { snapshotId, blockNumber, finalizedHash, finalizedHeight, outcomesRoot, status, governance: false };
+        if (options?.archive && status === "accepted" && !/^0x0{64}$/i.test(outcomesRoot)) {
+          const endpoints = await (named(at, "query", "venueEndpoints") as Storage)();
+          const raw = (endpoints.toJSON() as { archiveUrl?: unknown } | null)?.archiveUrl;
+          if (typeof raw === "string") anchor.archiveUrl = isHex(raw) ? hexToString(raw) : raw;
+        }
+        return anchor;
       }), "for the finalized trade snapshot");
     },
     assetMeta: (id) =>
