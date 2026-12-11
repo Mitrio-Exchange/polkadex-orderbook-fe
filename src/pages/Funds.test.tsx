@@ -18,7 +18,7 @@ import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
  * no test at all.
  */
 
-type ReadState = "ready" | "loading" | "failed";
+type ReadState = "ready" | "loading" | "failed" | "stale";
 const state = {
   connected: true,
   device: true,
@@ -256,4 +256,14 @@ it("shows the coin IDs and names Add unambiguously when coin names collide", () 
     const row = screen.getByText(id).closest("li")!;
     expect(within(row).getByRole("link", { name: `Add USDT (${id})` })).toHaveAttribute("href", transferLink("to-trading", id));
   }
+});
+
+it.each(["wallet", "trading"] as const)("marks the silent %s source out of date and preserves the other amount", source => {
+  state[source] = "stale";
+  page(WALLET.root, <Wallet />);
+  expect(screen.getByText("Out of date")).toBeVisible();
+  const total = "6 USDT", wallet = "10";
+  expect(screen.getByText(source === "wallet" ? total : wallet)).toBeVisible();
+  expect(screen.queryByText(source === "wallet" ? wallet : total)).toBeNull();
+  expect(screen.queryByText("Checking...")).toBeNull();
 });

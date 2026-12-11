@@ -231,7 +231,7 @@ it("distinguishes zero coins and the coin minimum, and leaves withdrawals availa
   expect(screen.queryByText(L.keep("0.000001", "VQ"))).not.toBeInTheDocument();
 });
 
-it.each(["loading", "failed"])("disables Send Max while the cached exchange balance is %s", async state => {
+it.each(["loading", "failed", "stale"])("disables Send Max while the cached exchange balance is %s", async state => {
   const view = open("to-funding", "local:7");
   const max = screen.getByRole("button", { name: "Max" });
   expect(max).toBeEnabled();
@@ -255,4 +255,16 @@ it("holds local Add Max when the fee coin amount is unknown despite a successful
   await waitFor(() => expect(max).toBeEnabled());
   mock.native = ""; view.refresh();
   expect(max).toBeDisabled();
+});
+
+it("explains an aging wallet read and withholds Add Max and the wallet remainder", async () => {
+  const view = open();
+  type("2");
+  const panel = await screen.findByRole("region", { name: W.title });
+  expect(await within(panel).findByText(W.about("9.987201", "Unit"))).toBeVisible();
+  mock.walletState = "stale";
+  view.refresh();
+  expect(within(panel).getByText("Your wallet balance is out of date.")).toBeVisible();
+  expect(within(panel).getAllByText(W.unknown)).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Max" })).toBeDisabled();
 });
