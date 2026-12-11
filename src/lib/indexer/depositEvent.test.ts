@@ -98,3 +98,10 @@ it("compares the chain's decoded account bytes across address display prefixes",
   event.data[0] = encodeAddress(record.account, 2);
   expect(await readIndexedDepositNonce(config, record)).toBe(nonce);
 });
+
+it("keeps a deposit's finalized event separate from a collection destination", async () => {
+  const { readTransferRecord } = await import("./transferRecord");
+  provider();
+  const entry = await readTransferRecord(config, { kind: "deposit", height: "4790", id: "4790-3" });
+  expect(entry).toMatchObject({ account: record.account, units: record.amount, nonce, destination: null });
+});
