@@ -514,6 +514,17 @@ describe("indexed order range reads", () => {
     expect(result.rows).toEqual([]);
     expect(result.error?.detail).toContain("venueOrders");
   });
+  it("keeps the final data page's heights distinct from the initial health check", async () => {
+    const { client } = clientFor(order, { ...meta, lastProcessedHeight: 57, targetHeight: 61 });
+    const result = await client.accountPages("orders", ALICE, meta.genesisHash, null, null, { range });
+    expect(result).toMatchObject({ error: null, source: { lastProcessedHeight: "57", targetHeight: "61" } });
+  });
+  it("declines a date filter on a transfer page before sending a wallet query", async () => {
+    const { client, fetch } = clientFor();
+    const result = await client.page("deposits", ALICE, null, undefined, undefined, undefined, range);
+    expect(result.ok).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("requires matching genesis and deployment on the order page itself", async () => {
     for (const metadata of [{ ...meta, genesisHash: CAROL }, { ...meta, deployments: { "1": "rebuilt" } }]) {
       const { client, fetch } = clientFor(order, metadata);

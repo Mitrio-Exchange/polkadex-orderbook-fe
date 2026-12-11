@@ -1873,6 +1873,9 @@ describe("indexed trade range export", () => {
     expect(find(sell.id, "Order that matched it")).toMatchObject({ Side: "Buy", "Fee (smallest units)": sell.takerFee, "Coin received": "native",
       "Size (lots)": "", "Quote sum in the coin's smallest units": "",
       "Trade size note": "Size and quote sum appear once per trade ID." });
+    expect(find(buy.id, "Order that matched it")).toMatchObject({
+      "Last page height": "4840", "Last page target height": "4842", "Blocks behind on the last page": "2",
+    });
     expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
     view.rerender(tree(through, through));
     expect(screen.queryByRole("button", { name: download })).toBeNull();
@@ -2133,7 +2136,9 @@ describe("indexed order history for the selected dates", () => {
     const initial = { ...first, outcome: "resting", reason: null, lots: size };
     const final = { ...initial, snapshotId: second.snapshotId, tsMs: second.tsMs,
       filledLots: executed, outcome: "closed", reason: "some lots stayed open", revoked: true };
-    open([page([initial], "next", true), page([final, final], "last")]);
+    const last = page([final, final], "last");
+    last.data._metadata = { ...last.data._metadata, lastProcessedHeight: 4900, targetHeight: 4903 };
+    open([page([initial], "next", true), last]);
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByRole("button", { name: save })).toBeVisible();
     expect(screen.getByText("Order records do not give fees or trade totals.")).toBeVisible();
@@ -2149,6 +2154,10 @@ describe("indexed order history for the selected dates", () => {
       "Rows shown": "Latest order per ID returned by the index for these dates.",
       "Amount note": "Order records do not give fees or trade totals.",
     });
+    expect(row["Last page height"]).toBe("4900");
+    expect(row["Last page target height"]).toBe("4903");
+    expect(row["Blocks behind on the last page"]).toBe("3");
+    expect(screen.getByText("The last page was 3 blocks behind its target.")).toBeVisible();
     expect(row["Fee (smallest units)"]).toBe("");
     expect(row["Gross in the coin's smallest units"]).toBe("");
     expect(row["Net in the coin's smallest units"]).toBe("");
@@ -2237,9 +2246,12 @@ describe("indexed order history for the selected dates", () => {
     view.unmount();
   });
   it("names a successfully read empty order range", async () => {
-    open([page([], null)]);
+    const empty = page([], null);
+    empty.data._metadata = { ...empty.data._metadata, lastProcessedHeight: 4903, targetHeight: 4900 };
+    open([empty]);
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("The index returned no orders for these dates.")).toBeVisible();
+    expect(screen.getByText("The last page had reached its target.")).toBeVisible();
     expect(screen.queryByRole("button", { name: save })).toBeNull();
   });
 });
