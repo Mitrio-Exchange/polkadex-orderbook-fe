@@ -114,7 +114,7 @@ describe("waiting trades inside Simple", () => {
     try {
       mount();
       expect(screen.getByText("The order index is unavailable. Check a network file in Order History.")).toBeVisible();
-      expect(screen.getByRole("link", { name: "Check my trades" })).toHaveAttribute("href", expect.stringContaining("order-history"));
+      expect(screen.getByRole("link", { name: "Check my trades" })).toHaveAttribute("href", "/wallet/activity?tab=orders");
       expect(screen.queryByRole("button", { name: "Check past order" })).toBeNull();
       expect(mock.read).not.toHaveBeenCalled();
     } finally { index.state = "ready"; }
