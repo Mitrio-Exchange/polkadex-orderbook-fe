@@ -1551,3 +1551,59 @@ describe("durable Send to wallet requests", () => {
     }
   });
 });
+
+describe("withdrawal recovery boundaries", () => {
+  it("allows a different send after a lost reply and never gives it the unresolved request's nonce", async () => {
+    const storage = memoryStorage();
+    const original = routes["POST /withdrawals"];
+    try {
+      routes["POST /withdrawals"] = () => { throw Error("no reply"); };
+      await expect(service(storage).account(trader).withdraw({ asset: "native", amount: "2" }, keyFromPair(main))).rejects.toThrow();
+      routes["POST /withdrawals"] = original;
+      const account = service(storage).account(trader);
+      await account.withdraw({ asset: "native", amount: "3" }, keyFromPair(main));
+      expect(called("POST", "/withdrawals").map(call => call.body?.nonce)).toEqual([5, 6]);
+      expect(account.withdrawalAttempts().map(a => a.state)).toEqual(["pending", "requested"]);
+    } finally { routes["POST /withdrawals"] = original; }
+  });
+  it("records the refused nonce separately when the exchange allows a fresh signature", async () => {
+    const original = routes["POST /withdrawals"];
+    routes["POST /withdrawals"] = call => {
+      if (call.body?.nonce === 5) { state.withdrawalNonce = 9; return [409, { error: "the nonce must be greater than the last one this account used" }]; }
+      return original(call);
+    };
+    try {
+      const account = service().account(trader);
+      await account.withdraw({ asset: "local:7", amount: "1" }, keyFromPair(main));
+      expect(account.withdrawalAttempts().map(a => [a.nonce, a.state])).toEqual([[5, "refused"], [10, "requested"]]);
+    } finally { routes["POST /withdrawals"] = original; }
+  });
+  it("checks for conflicting writes from another tab while the signature is open", async () => {
+    const storage = memoryStorage();
+    const lock = vi.fn<OrderLock>(async (_key, acquire) => acquire());
+    const account = service(storage, lock).account(trader);
+    const second = service(storage, lock).account(trader);
+    const send = { asset: "local:7", amount: "1" };
+    const signing = keyFromPair(main);
+    const delayed = { ...signing, sign: async (payload: Uint8Array) => {
+      await second.withdraw(send, signing);
+      return signing.sign(payload);
+    } };
+    await expect(account.withdraw(send, delayed)).rejects.toThrow();
+    expect(lock).toHaveBeenCalled();
+    expect(called("POST", "/withdrawals")).toHaveLength(1);
+  });
+  it("keeps an uncertain send pending when the saved record is unreadable or cannot be updated", async () => {
+    const storage = memoryStorage();
+    const put = storage.setItem.bind(storage);
+    let key = "";
+    storage.setItem = (k, value) => { if (key) throw Error("full"); key = k; put(k, value); };
+    const account = service(storage).account(trader);
+    const send = { asset: "local:7", amount: "1" };
+    await expect(account.withdraw(send, keyFromPair(main))).rejects.toMatchObject({ reason: "withdrawal_storage_after_send" });
+    expect(account.withdrawalAttempts()[0].state).toBe("pending");
+    put(key, "{");
+    await expect(account.withdraw(send, keyFromPair(main))).rejects.toMatchObject({ reason: "withdrawal_storage" });
+    expect(called("POST", "/withdrawals")).toHaveLength(1);
+  });
+});

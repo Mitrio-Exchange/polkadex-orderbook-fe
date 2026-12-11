@@ -26,6 +26,8 @@ const withdrawMutate = vi.fn();
 const nativeFunds = { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" };
 const localFunds = { ...nativeFunds, asset: { ...nativeFunds.asset, id: "local:7", ticker: "Other" } };
 let funds = [nativeFunds];
+let savedRequests: { nonce: number; asset: string; amount: string; decimals: number; ticker: string; state: string; seq: number | null }[] = [];
+let savedFailed = false;
 
 let addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
 let keys: { address: string }[] = [{ address: "5Trade" }];
@@ -35,7 +37,7 @@ let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
 
 vi.mock("@orderbook/core/hooks", () => ({
   useDeposit: () => ({ mutateAsync: depositMutate, loading: false }),
-  useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false }),
+  useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed }),
   useFunds: () => ({
     balances: funds,
   }),
@@ -95,6 +97,7 @@ const render = (path: string) =>
 
 beforeEach(() => {
   funds = [nativeFunds];
+  savedRequests = []; savedFailed = false;
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
@@ -335,4 +338,33 @@ it.each(["native", "local:4"])("does not resolve an absent coin ID %s as a ticke
   expect(screen.getByRole("combobox")).toHaveValue("");
   expect(screen.getByText(ADD_FUNDS.chooseCoin)).toBeVisible();
   expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+});
+
+it("restores a saved send on entry with its exact units, coin ID and original request number", async () => {
+  savedRequests = [{ nonce: 17, asset: "local:7", amount: "9007199254740993", decimals: 6, ticker: "OLD", state: "pending", seq: null }];
+  render("/wallet/send");
+  expect(screen.getByText("Sends saved on this device")).toBeVisible();
+  expect(screen.getByText("9007199254.740993 OLD (local:7)")).toBeVisible();
+  expect(screen.getByText("Request 17")).toBeVisible();
+  expect(screen.getByText("The reply is missing. Check History before sending this amount again.")).toBeVisible();
+  expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
+it("distinguishes a received request and a refusal from arrival in the wallet", () => {
+  const common = { asset: "native", amount: "5", decimals: 0, ticker: "Unit" };
+  savedRequests = [{ ...common, nonce: 3, state: "requested", seq: 40 }, { ...common, nonce: 4, state: "refused", seq: null }];
+  render("/wallet/transfer?direction=to-funding");
+  expect(screen.getByText("Exchange record 40")).toBeVisible();
+  expect(screen.getByText("The exchange received this request. Arrival in your wallet is still unconfirmed.")).toBeVisible();
+  expect(screen.getByText("The exchange refused this request.")).toBeVisible();
+  expect(screen.getByRole("link", { name: "View transfers" })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
+});
+
+it("explains a failed recovery read and holds confirmation while the saved send is unreadable", async () => {
+  savedFailed = true;
+  render("/wallet/send");
+  await typeAmount("1");
+  expect(screen.getByText("Your saved sends could not be read. Check this browser before trying again.")).toBeVisible();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+  expect(withdrawMutate).not.toHaveBeenCalled();
 });
