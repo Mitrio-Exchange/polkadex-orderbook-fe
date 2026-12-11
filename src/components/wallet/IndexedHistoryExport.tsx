@@ -76,7 +76,31 @@ const trades: RangeFormat<"trades", WalletTradeLeg> = {
 };
 
 type HistoryRenderer<R> = (rows: R[] | null, indexRead: IndexRangeRead | null, snapshotScope?: TradeSnapshotScope) => ReactNode;
-type ExportProps<K extends RangeKind, R> = IndexedHistoryRange & {
+type ExchangeRead = { hasRows?: boolean; checkedAt?: number; coverage?: string };
+type HistorySources = IndexedHistoryRange & { exchange?: ExchangeRead };
+
+const emptyRangeHeaders = [H.historyList, H.archiveWallet, H.networkGenesis, H.rangeStart, H.rangeEnd, H.matchingRecords,
+  H.exchangeReadColumn, H.indexReadColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.coverageColumn];
+
+function EmptyRangeDetails({ view, account, genesis, index, exchange }: {
+  view: RangeKind; account: string; genesis: string; index: IndexRangeRead; exchange?: ExchangeRead;
+}) {
+  if (exchange?.hasRows) return null;
+  if (!index.checkedAt || !index.height) return <p className="text-xs text-muted">{H.lastPageUnknown}</p>;
+  const list = view === "orders" ? H.orderList : H.tradeList;
+  const time = exchange?.checkedAt;
+  const scope = [time === undefined && H.indexOnly, exchange?.coverage].filter(Boolean).join(" ");
+  const coverage = [view === "orders" ? H.indexedOrdersComplete : H.indexedTradesComplete, scope].join(" ");
+  return <>
+    <p className="text-xs text-muted">{scope}</p>
+    <ExportCsvButton rows={[index]} label={H.saveRangeDetails} filenameLabel={list}
+      headers={emptyRangeHeaders}
+      toRow={page => [list, account, genesis, page.from, page.through, 0, time === undefined ? "" : new Date(time).toISOString(),
+        page.checkedAt, page.height, page.target, page.gap, coverage]} />
+  </>;
+}
+
+type ExportProps<K extends RangeKind, R> = HistorySources & {
   view: RangeFormat<K, R>;
   renderHistory?: HistoryRenderer<R>;
   renderDownload?: (rows: R[], index: IndexRangeRead) => ReactNode;
@@ -93,6 +117,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const key = accountHex(account);
   const pages = list.data?.pages;
   const lastPage = pages?.[pages.length - 1];
+  const readAt = lastPage?.readAt;
   const source = lastPage?.source;
   const known = useQuery<Set<string>>({
     queryKey: withdrawnSnapshotKey(url ?? "", source?.genesisHash, source?.deployment),
@@ -117,7 +142,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
     const note = rows?.length ? view.note(rows) : null;
     const count = view.kind === "trades" ? records.length : rows?.length ?? 0;
     const gap = source ? blocksBehindTarget(source) : null;
-    const checkedAt = list.dataUpdatedAt ? new Date(list.dataUpdatedAt).toISOString() : "";
+    const checkedAt = readAt === undefined ? "" : new Date(readAt).toISOString();
     const indexRead = complete && rows ? {
       from: from.toISOString(), through: through.toISOString(), checkedAt,
       height: source?.lastProcessedHeight ?? "", target: source?.targetHeight ?? "",
@@ -130,10 +155,12 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
       {status && <p role="status" className="text-sm text-muted">{status}</p>}
       {indexRead && rows && <>
         <p className="text-xs text-muted">{view.complete}</p>
-        {checkedAt && <LastRead checkedAt={list.dataUpdatedAt} label={H.indexedLastRead} />}
+        {readAt !== undefined && <LastRead checkedAt={readAt} label={H.indexedLastRead} />}
         <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
         {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
         {note && <p className="text-xs text-muted">{note}</p>}
+        {records.length === 0 && <EmptyRangeDetails view={view.kind} account={account} genesis={genesis}
+          index={indexRead} exchange={props.exchange} />}
         {props.renderDownload?.(rows, indexRead)}
         <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
           label={view.save} filenameLabel={view.file}
@@ -149,14 +176,14 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
       {reading ? H.stopReading : view.read}
     </Button>}
     <TradeSnapshotReads network={network} key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime(),
-      ...chainWithdrawalsKey, source?.deployment, complete, list.dataUpdatedAt])}>{content}</TradeSnapshotReads>
+      ...chainWithdrawalsKey, source?.deployment, complete, readAt])}>{content}</TradeSnapshotReads>
   </div>;
 }
 
-export function IndexedOrderExport(props: IndexedHistoryRange & { renderDownload?: ExportProps<"orders", IndexedOrder>["renderDownload"] }) {
+export function IndexedOrderExport(props: HistorySources & { renderDownload?: ExportProps<"orders", IndexedOrder>["renderDownload"] }) {
   return <RangeExport {...props} view={orders} />;
 }
-export function IndexedTradeExport(props: IndexedHistoryRange & {
+export function IndexedTradeExport(props: HistorySources & {
   recent?: Trade[]; renderHistory?: HistoryRenderer<WalletTradeLeg>;
 }) {
   return <RangeExport {...props} view={trades} renderFile={(scope, rows, account, withdrawn, indexRead) =>
