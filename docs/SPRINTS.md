@@ -7,6 +7,53 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 99, coverage for an empty transfer date range (#64)
+
+On Wallet > History > Transfers, a user can save the details of a completed date range with zero matching transfers. In Funds added and Sends to wallet the file has one coverage row, with the wallet, network, transfer list, UTC bounds, matching count, both source read times, index heights and exact gap. It includes any undated-record omission. The normal transfer download still applies when individual transfers match.
+
+**Red run.**
+
+At 6d6ec26, two route tests in src/pages/History.test.tsx failed on the missing Save details for these dates button. One completed an empty collected-send read. The other retried a failed deposit page and completed a range that excluded an older deposit. At f94b69f the tests for an unobserved recent send list and deposit log both found a downloadable zero despite the missing recent read time. Each focused Vitest failure was observed before its fix.
+
+**Green run.**
+
+Node 22 with the tracked example settings passed 6,116 Vitest tests in 282 files, TypeScript, repository guards and the production build. Chrome opened the normal wallet route and downloaded both transfer reports at 320 and 1280 px. The isolated browser build supplied successful, empty recent transfer reads and fixture index responses. The four downloads contained both exact UTC bounds, wallet and network identity, both read times and the exact index heights above the JavaScript safe integer limit. Clearing the dates removed the report action. The production build retains its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| offer the deposit coverage report during a failed partial read | exports deposit coverage after a successful empty date filter and withholds it while the index read is incomplete |
+| keep a completed report after the recent sends fail | requires a successful recent send read and page observation before saving a zero match |
+| count deposits during a failed or loading recent log | withholds an empty deposit report when the recent log is failed |
+| drop the observation of an empty recent sends list | downloads coverage for a completed empty collected-send date range without creating a transfer |
+| mark an unobserved recent list as empty | requires a successful recent send read and page observation before saving a zero match |
+| export an older cached index page with no read time | requires a successful recent send read and page observation before saving a zero match |
+| drop the coverage row when there are no transfer rows | downloads coverage for a completed empty collected-send date range without creating a transfer |
+| transpose wallet and network identity | downloads coverage for a completed empty collected-send date range without creating a transfer |
+| reverse the UTC date bounds | downloads coverage for a completed empty collected-send date range without creating a transfer |
+| label a deposit report as sends to wallet | exports deposit coverage after a successful empty date filter and withholds it while the index read is incomplete |
+| count undated and out-of-range transfers as matches | keeps undated sends outside the zero count, discloses them and switches back to transfer rows |
+| remove the undated-record disclosure from an empty report | keeps undated sends outside the zero count, discloses them and switches back to transfer rows |
+| swap processed and target heights | downloads coverage for a completed empty collected-send date range without creating a transfer |
+| state that a lagging index has reached its target | downloads coverage for a completed empty collected-send date range without creating a transfer |
+| substitute the index read time for the recent source time | downloads coverage for a completed empty collected-send date range without creating a transfer |
+| omit the last index read time | downloads coverage for a completed empty collected-send date range without creating a transfer |
+| claim complete coverage while a read time is missing | requires a successful recent send read and page observation before saving a zero match |
+
+**Pre-submission review.**
+
+Reviewed the final diff against main at 433fe1c, B3's range export and failed-read requirements, and the existing transfer pager, source observations and nonempty CSVs. The first implementation allowed a zero count when the recent source had no read time. The fix requires successful recent and index observations and explains a missing time, including an older cached index page. Exercised a failed, loading or empty recent list, a failed next page followed by a retry, an undated send, a change to matching dates, clearing dates and switching wallets. A mutation that removed the recent-source guard was initially masked by the timestamp check. The additional screen assertion catches its false empty message alongside a source error. Reviewed the restored diff and reran all gates. The tracked UX notes were used because the maintained external copy was unavailable.
+
+**Not done.**
+
+B3 and FC-09 remain partial. A report covers the sources read for the chosen wallet and dates. The index can still trail its target and recent sources have bounded retention. Completed empty order and trade ranges still lack equivalent downloadable coverage. Independent review and deployed-source qualification remain open.
+
+- TDD-red: 6d6ec26 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 6d6ec26 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: f94b69f | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: f94b69f | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 98, rebuild wallet trades from a finalized snapshot (#65)
 
 In Wallet > History > Trades, enter a network record number to rebuild the selected wallet's trades for the chosen dates. The app gets the snapshot's acceptance block from finalized venue storage and checks the full archive file before listing any fills. The wallet can download those fills even when the index is offline or unconfigured. When a completed index read covers the acceptance block, each file row shows whether the index agrees, differs or lacks the trade. A lagging index shows how far the comparison can go. An indexed trade's existing file check also opens this list.

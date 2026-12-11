@@ -371,6 +371,15 @@ deployment change clears the old observation from the view. A cached page
 without metadata shows unknown coverage and exports blank index cells. The
 existing recent-source UTC column still applies only to rows read there.
 
+When a selected date range has zero matching transfers, **Save details for
+these dates** downloads a single coverage row. It identifies the transfer
+list, selected wallet and network genesis. It carries the inclusive UTC
+bounds, matching count, recent and index read times, last processed and target
+heights, and exact gap. Undated records excluded from the range are disclosed.
+The report requires a successful recent list and a completed index traversal,
+including resolved overlaps and known read times. Nonempty ranges use the
+existing row export. Clearing dates removes the range report.
+
 In Funds added, the funding wallet can read deposit pages even if the recent
 log is empty or unavailable. Each page checks genesis and deployment before
 and after the account query. Dates, event IDs, optional transaction IDs and
