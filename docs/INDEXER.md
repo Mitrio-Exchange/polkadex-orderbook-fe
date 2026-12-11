@@ -227,6 +227,12 @@ Fees are in the smallest units of the coin received. Sell proceeds are the
 reported quote amount less the wallet's fee. The proposed projection omits
 the historical base amount, so gross and net buy receipts stay blank.
 
+The completed range also appears on the Trade History screen, newest trade
+first. A shared timestamp is ordered by exact sequence and fill position. A
+self-trade has one entry with both wallet receipts. The screen shows ten fills
+per page. Paging through those fills makes no further account request. The
+download still includes every wallet side in its original source order.
+
 **My past orders:** `venueOrders` filtered by `account`, ordered by
 `[SNAPSHOT_ID_ASC, ID_ASC]`, with the same cursor paging. An order can appear in more
 than one snapshot's file as it changes; the newest row wins. Orders page by

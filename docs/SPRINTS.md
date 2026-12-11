@@ -7,6 +7,38 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 87, indexed trade receipts on the History screen (#64)
+
+Trade History shows the connected wallet's indexed fills for a completed date range. Each fill appears once with its UTC time, exact terms, block, snapshot and evidence status. Each side belonging to the wallet has a labelled receipt. Sells show exact gross, fee and net amounts. Buys show the measured fee and explain the missing received amount. A self-trade has two receipts under a single fill. The screen shows ten fills per page. The CSV keeps its original log order and exports every wallet side in the range.
+
+**Red run.** At 19c015c four tests failed on the missing list in the normal History route. At 624c8ca two more route tests failed on labelled terms and paging. Both phone and desktop browser tests failed to find a sell receipt, and the standalone receipt suite could not import the new display. At ef98d66 the review caught a missing CSV disclosure on a screen page containing only sells even though the range contained a buy. At 64ff664 the tests caught a counterparty fee and a self-trade counted twice under mutation. At 3518a9a a test failed because the notice did not say which totals the CSV left blank.
+
+**Green run.** With Node 22 and the tracked configuration example, 5,855 tests passed in 279 files. Application TypeScript, repository guards and the production build passed. Four browser layout checks passed across orders and trades at 320 px with 200% text and at 1280 px with default text. The browser displayed a maximum 128-bit quote amount and two self-trade fees. The build retains its existing bundle-size warning.
+
+**Mutation probes.** All 36 distinct changes made targeted tests fail and were restored.
+
+| Tests | Changes caught |
+| --- | --- |
+| Wrong wallet, receipt groups, known sell amounts | Accept duplicate fills or another wallet's fill, include a counterparty receipt, lose either wallet role, swap sides, fees or received coins, reject a zero net amount, accept an excessive fee, round gross or fee, invent a buy receipt |
+| Labelled indexed terms, UTC time | Lose the withdrawn mark, report the wrong height, swap price or quote sum, omit visible UTC time |
+| Inclusive range CSV | Repeat self-trade size or quote volume, put a zero in a missing buy-net cell |
+| Self-trade, exact sequence and fill, local navigation | Discard the first receipt, sort only by log position, reverse the tie order, change page size, break either page button, count the two roles as separate fills, truncate the export, reuse a page from another range |
+| Existing order list | Use trade page labels or navigation on orders, leave a shortened order list on a missing page |
+| Receipt and CSV notices | Lose the range-wide CSV notice, show it for sells alone, lose a buy receipt's explanation, remove the download reference from the notice |
+
+The initial counterparty probe passed because the test checked only for the expected fee. The added absence check caught the extra role and its fee. The count check separately catches counting receipt rows as fills.
+
+**Pre-submission review.** Compared the final diff with main at ba6b18a, #64, the original #182 trade export, #191 order list and #192 Funds changes. Followed the normal History route through wallet and tab changes, cached dates, complete and interrupted reads, zero and missing receipts, duplicate fills, self-trades, local pagination and the full-range download. The initial integration lost the existing buy disclosure near the export. The final notice identifies the CSV and covers all pages, while the per-receipt explanation stays with the buy. Rechecked CSV order, units, escaping, evidence labels, visible UTC time and keyboard-readable field groups. The external UX notes were unavailable, so the review used the tracked copy.
+
+**Not done.** Issue #64 and FC-09 remain partial. Fixture-backed reads exercise the UI. The venue's deployed handler, historical base receipts, independent rebuilding and independent review still need evidence. The recent exchange list and completed index range can overlap. Matching trades across sources is the next frontend slice under #65.
+
+- TDD-red: 19c015c | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 624c8ca | src/components/wallet/IndexedTradeList.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 624c8ca | src/components/wallet/IndexedTradeList.test.tsx | src/lib/indexer/tradeReceipts.ts
+- TDD-red: 624c8ca | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryList.tsx
+- TDD-red: 624c8ca | src/components/wallet/IndexedOrderList.test.tsx | src/components/wallet/IndexedOrderList.tsx
+- TDD-red: 19c015c | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 86, native wallet totals and unlocked funds (#60)
 
 Funds and its Advanced tab show the native wallet total and the unlocked amount separately. The wallet total includes free and reserved coins from one account read. Frozen coins already belong to the account. Home uses the same exact total. Add uses the unlocked balance and still reserves fees and the wallet minimum when calculating Max.

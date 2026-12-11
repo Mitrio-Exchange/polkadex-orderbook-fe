@@ -2114,7 +2114,7 @@ describe("indexed trade range export", () => {
       expect(await screen.findByText("Could not read these records. Try again.")).toBeVisible();
       expect(screen.getByRole("button", { name: read })).toBeEnabled();
       expect(screen.queryByRole("button", { name: download })).toBeNull();
-    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
+      expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
       expect(screen.queryByText("The index returned no trades for these dates.")).toBeNull();
     } finally {
       onlineManager.setOnline(online);
