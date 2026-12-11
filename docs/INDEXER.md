@@ -523,6 +523,15 @@ Undated records are disclosed. The full count and index fields stay blank,
 including when earlier index pages remain on screen. A successful complete
 retry uses the completed range report or the matching row export.
 
+**Save index read details** records zero dated index matches after a complete
+transfer-page read when the recent list is unavailable. It works for collected
+sends even without a trading key. The report carries the last page observation,
+including the exact heights and gap, and leaves recent read time and full
+count blank. A pending or failed index request withholds the report. An index
+retry paused for connectivity resumes on reconnect. A first recent request
+paused offline is still pending. An earlier successful recent read retains
+its original timestamp when a background refresh waits.
+
 In Funds added, the funding wallet can read deposit pages even if the recent
 log is empty or unavailable. Each page checks genesis and deployment before
 and after the account query. Dates, event IDs, optional transaction IDs and

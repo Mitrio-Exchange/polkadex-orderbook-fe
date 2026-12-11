@@ -7,6 +7,53 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 110, index-only transfer coverage (#64)
+
+Funds added and Sends to wallet can save an index-only report when all index pages were read, no dated transfers match, and the recent source is unavailable. This also works for collected sends without a trading key. The CSV identifies the wallet, genesis, selected UTC bounds, index read time, processed height, target and gap. It records zero index matches and leaves the full transfer count and recent read time blank. If a recent read recovers, History uses the applicable combined report or matching transfer rows.
+
+**Red run.**
+
+At 7047582 three normal History cases failed to find “Save index read details.” At f62bae2 two more route cases and two Chrome downloads failed on the missing button. At 42ec4ce both transfer tabs still offered the previous index report while a new request waited offline. Both recent source hooks reported an unread offline list as finished.
+
+**Green run.**
+
+6,353 Vitest tests in 285 files passed with Node 22 and the tracked example profile. TypeScript, repository guards, the production build and 26 local Chrome checks passed. Browser checks downloaded index-only reports at 320 px with 200% text and 1280 px with standard text. Thirteen deliberate changes were detected and restored. The build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| Treat the index zero as a full transfer count | saves index-only send coverage after all pages when recent read failed |
+| Attach the failed recent deposit timestamp | saves only the completed index scope for deposits after a failed recent read |
+| Invent a matched transfer | saves only the completed index scope for deposits after a failed recent read |
+| Omit the unknown full count from the download | saves index-only send coverage after all pages when recent read failed |
+| Misstate the last page height gap | saves index-only send coverage after all pages when recent read failed |
+| Require a working trading key to export the index | saves index-only send coverage after all pages when recent read failed |
+| Publish deposit coverage after a partial read fails | saves only the completed index scope for deposits after a failed recent read |
+| Invent an epoch read time when the observation is missing | requires a valid observed page time for an index-only zero and accepts the epoch |
+| Export the cached send zero during a paused retry | withholds the index-only send report while its new read waits for a connection |
+| Export the cached deposit zero during a paused retry | withholds the index-only deposit report while its new read waits for a connection |
+| Treat an unread offline deposit list as completed | keeps the first offline DEPOSIT read pending while preserving a completed WITHDRAW read |
+| Treat an unread offline send list as completed | keeps the first offline WITHDRAW read pending while preserving a completed DEPOSIT read |
+| Misidentify the network and funding wallet | saves index-only send coverage after all pages when recent read failed |
+
+**Pre-submission review.**
+
+Compared the complete branch with main at f92b36b, B3 acceptance, the recent-only reports in #214 and the existing combined exports. Traced account scoping, missing trading access, successful and failed pagination, source overlap, nonempty ranges, wallet and date changes, invalid or absent read times and source recovery. Found that a paused first recent read appeared finished and an offline index retry left its old report actionable. Added failing tests before fixing both, then checked reconnection and independent cached reads. Rechecked the final diff after restoring all probes. Used the tracked UX notes because the maintained external copy was unavailable.
+
+**Remaining work.**
+
+B3 and FC-09 stay partial. The local fixtures establish frontend behavior. Testing the published index and venue, an independent rebuild and human qualification remain open. Next is refreshing the Wallet History order outcome when earlier terms are observed at a newer finalized head (#65).
+
+- TDD-red: 7047582 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 7047582 | src/pages/History.test.tsx | src/components/wallet/TransferRangeDetails.tsx
+- TDD-red: 7047582 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: f62bae2 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: f62bae2 | e2e/layout/empty-history.spec.ts | e2e/layout/main.tsx
+- TDD-red: 42ec4ce | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 42ec4ce | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 42ec4ce | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useTransactions.ts
+
 ## 2026-12-11 - Iteration 109, earlier signed order terms in Simple (#92)
 
 In Simple, a past or followed order can use an earlier finalized file for its original terms. When the outcome file lacks those terms, enter the earlier record number. Simple checks the order, wallet, pair, terms, source observations and known fills before showing the result. The display identifies both records, separates observed fills from lifetime lots traded, and keeps an unknown total explicit.

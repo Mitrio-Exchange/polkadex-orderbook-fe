@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 110. Wallet History can export zero dated matches from a completed index read while the recent transfer source is unavailable (#64). The full count stays unknown. Offline retries withhold the report until the request finishes. Next is newer finalized evidence for Wallet History order exports (#65). Deployed-source qualification remains open.
+
 2026-12-11, Iteration 109. Simple can check an earlier signed file for order terms when a later record reports the outcome (#92). Missing fills remain unknown. A newer terms observation triggers a fresh check of the closing file. Verified against local signed-file fixtures. Independent and deployed-source qualification remain open. Index-only dated transfer coverage (#64) is next.
 
 2026-12-11, Iteration 108. Funds added and Sends to wallet can export a dated zero from a successful recent read when the index is unavailable (#64). The historical count stays unknown. Browser fixtures cover mixed source results and recovery. Deployed-source qualification and independent review remain open. Next is the earlier-file check for Simple orders (#92).
