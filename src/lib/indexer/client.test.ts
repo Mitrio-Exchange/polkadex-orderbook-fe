@@ -366,3 +366,35 @@ describe("looking up one collected withdrawal", () => {
     expect(await client.collectionRecord(target)).toEqual({ ok: true, value: null });
   });
 });
+
+describe("reading the funding wallet's collected sends", () => {
+  const meta = healthFixture.data._metadata;
+  const row = myWithdrawals.data.venueWithdrawals.nodes[0];
+  const answer = (genesisHash: string | null, nodes = [row]) => ({ data: {
+    _metadata: { ...meta, genesisHash }, venueWithdrawals: { nodes, pageInfo: { hasNextPage: false, endCursor: "c" } },
+  } });
+  const make = (healthGenesis: string | null, response: unknown) => {
+    const fetch = vi.fn<FetchLike>().mockImplementationOnce(one({ data: { _metadata: { ...meta, genesisHash: healthGenesis } } })).mockImplementationOnce(one(response));
+    return { fetch, client: createIndexerClient({ url: URL, fetch }) };
+  };
+  it("asks for network metadata on the page with the canonical account filter", async () => {
+    const { fetch, client } = make(meta.genesisHash, answer(meta.genesisHash));
+    const got = await client.collectionPages(ALICE, meta.genesisHash, null, null);
+    expect(got).toMatchObject({ rows: [{ id: row.id }], error: null, hasMore: false });
+    const query = JSON.parse(fetch.mock.calls[1][1].body);
+    expect(query.query).toMatch(/_metadata\s*\{[^}]*genesisHash/);
+    expect(query.variables).toEqual({ account: ALICE, after: null, first: PAGE_SIZE_DEFAULT });
+  });
+  it.each([null, CAROL])("withholds the account when the source network is %s", async other => {
+    const { fetch, client } = make(other, answer(meta.genesisHash));
+    const got = await client.collectionPages(ALICE, meta.genesisHash, null, null);
+    expect(got.error).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it.each([answer(CAROL), answer(null), answer(meta.genesisHash, [{ ...row, account: CAROL }])])("drops a page whose network or owner differs", async response => {
+    const { client } = make(meta.genesisHash, response);
+    const got = await client.collectionPages(ALICE, meta.genesisHash, null, null);
+    expect(got.rows).toEqual([]);
+    expect(got.error).toBeTruthy();
+  });
+});
