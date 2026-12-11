@@ -63,6 +63,18 @@ export const MY_WITHDRAWALS = `query MyWithdrawals($account: String!, $after: Cu
   }
 }`;
 
+// Recheck the network in the response that carries the event.
+export const COLLECTION_RECORD = `query CollectionRecord($account: String!, $snapshotId: BigFloat!, $index: Int!) {
+  _metadata { genesisHash lastProcessedHeight targetHeight }
+  venueWithdrawals(
+    first: 1
+    filter: { account: { equalTo: $account }, snapshotId: { equalTo: $snapshotId }, index: { equalTo: $index } }
+  ) {
+    nodes { ${WITHDRAWAL_FIELDS} }
+    ${PAGE}
+  }
+}`;
+
 // A market's trades for candles. SubQuery stores a BigInt field as Postgres numeric, which
 // PostGraphile exposes as BigFloat, so the filter variable is BigFloat, sent as digits.
 export const MARKET_TRADES = `query MarketTrades($market: String!, $fromMs: BigFloat!, $after: Cursor, $first: Int!) {

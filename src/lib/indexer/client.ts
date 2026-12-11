@@ -7,9 +7,18 @@
 // the indexer fills the gap instead of the app skipping past it forever.
 import { accountHex } from "./account";
 import { follows, positionOf, type Position } from "./order";
-import { CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, REVOKED_SNAPSHOTS } from "./queries";
+import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, REVOKED_SNAPSHOTS } from "./queries";
 import { RowProblem, readDeposit, readHealth, readOrder, readTrade, readWithdrawal } from "./rows";
 import type { HistoryKind, IndexerFailure, IndexerHealth, IndexedTrade, Result, RowOf } from "./types";
+
+export type CollectionTarget = {
+  genesis: string;
+  account: string;
+  snapshotId: number;
+  index: number;
+  asset: string;
+  amount: string; // exact smallest units
+};
 
 export type FetchLike = (
   url: string,
@@ -226,6 +235,32 @@ export const createIndexerClient = (options: ClientOptions) => {
   const health = (signal?: AbortSignal): Promise<Result<IndexerHealth>> =>
     request(HEALTH, {}, (data) => readHealth(data._metadata, "_metadata"), signal);
 
+  const collectionRecord = async (target: CollectionTarget, signal?: AbortSignal): Promise<Result<RowOf["withdrawals"] | null>> => {
+    const key = accountHex(target.account);
+    if (!key.ok || !Number.isSafeInteger(target.snapshotId) || target.snapshotId < 0 ||
+        !Number.isInteger(target.index) || target.index < 0 || target.index > 0x7fff_ffff) {
+      return fail("malformed", "invalid collection reference or account");
+    }
+    const genesis = target.genesis.toLowerCase();
+    const source = await health(signal);
+    if (!source.ok) return source;
+    if (source.value.genesisHash !== genesis) return fail("wrongChain", "the collection source did not confirm the selected chain");
+    const variables = { account: key.hex, snapshotId: String(target.snapshotId), index: target.index };
+    const found = await request(COLLECTION_RECORD, variables, data => ({
+      network: readHealth(data._metadata, "_metadata").genesisHash,
+      page: readConnection(data, "venueWithdrawals", readWithdrawal, 1),
+    }), signal);
+    if (!found.ok) return found;
+    if (found.value.network !== genesis) return fail("wrongChain", "the collection reply did not confirm the selected chain");
+    const { rows, hasNextPage } = found.value.page;
+    const row = rows[0];
+    if (hasNextPage || (row && (row.account !== key.hex || row.snapshotId !== variables.snapshotId ||
+        row.index !== target.index || row.asset !== target.asset || row.amount !== target.amount))) {
+      return fail("malformed", "the collection reply does not match the requested withdrawal");
+    }
+    return { ok: true, value: row ?? null };
+  };
+
   // One page of an account's list, after `after` (null for the first).
   const page = async <K extends HistoryKind>(
     kind: K,
@@ -321,7 +356,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     }, signal);
   };
 
-  return { health, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
+  return { health, collectionRecord, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
 };
 
 export type IndexerClient = ReturnType<typeof createIndexerClient>;

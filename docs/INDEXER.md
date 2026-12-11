@@ -227,6 +227,16 @@ never taken back. When this read fails, the app shows nothing as proven.
 **My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
 ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.
 
+**One collected withdrawal.** In Sends to wallet, a user can check a collected
+row by its account, snapshot and leaf index. The client checks the genesis in
+a health read before sending account details. The second query reads the
+network metadata and at most one withdrawal in the same response. It uses
+`account: String!`, `snapshotId: BigFloat!` and `index: Int!` as equality
+filters. The returned network, account, snapshot, index, asset and amount in
+smallest units must match. A matching result supplies the collection time,
+block number and optional transaction hash. An empty response describes that
+lookup only. This contract still needs verification against the venue handlers.
+
 **A market's trades for candles:** `venueTrades` filtered by `market` and
 `tsMs: { greaterThanOrEqualTo: $fromMs }`, ordered by `[SEQ_ASC, FILL_ASC]`. `$fromMs` is declared `BigFloat!`: SubQuery stores a `BigInt` field as Postgres `numeric`, which PostGraphile exposes as `BigFloat`, so a `BigInt!` variable fails validation.
 

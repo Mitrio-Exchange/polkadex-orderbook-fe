@@ -29,7 +29,7 @@ import { canonicalAmountText } from "@/lib/amount/amountFormat";
 import { depositHash } from "@/lib/wallet/depositHistory";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
-import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { numberText, textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { stepped } from "@/lib/format";
 import { ListState } from "@/components/common/ListState";
@@ -37,6 +37,7 @@ import { resolveListState, type ListStateInput } from "@/lib/lists/listState";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
+import { CollectionRecord } from "@/components/wallet/CollectionRecord";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
@@ -521,6 +522,7 @@ function sendReference({ snapshot_id, index }: { snapshot_id?: number; index?: n
 function TxList({ items, tab, range, hasUndated, checkedAt }: {
   items: any[]; tab: TransferTab; range: DateRange | null; hasUndated: boolean; checkedAt?: number;
 }) {
+  const { selectedAddresses } = useProfile();
   const readTime = checkedAt === undefined ? undefined : new Date(checkedAt).toISOString();
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
   const isSend = tab === HISTORY_TAB.withdrawals;
@@ -559,11 +561,21 @@ function TxList({ items, tab, range, hasUndated, checkedAt }: {
       {items.map((t: any, i: number) => {
         const reference = referenceOf(t);
         const logBlock = logBlockOf(t);
+        const exactAmount = balanceText(t.amountText);
+        const decimals = t.asset?.decimal;
+        const canCheck = isSend && reference && transferStatusKind(t.status, "withdrawal") === "collected" &&
+          typeof t.asset?.id === "string" && Number.isInteger(decimals) && decimals >= 0 && decimals <= 255;
+        const units = canCheck && exactAmount !== null ? textUnits(exactAmount, decimals) : null;
         return (
           <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
             <span className="min-w-0">{t.asset?.ticker ?? t.asset ?? t.ticker}<RowDate timestamp={t.timestamp} />
               {reference && <small className="block text-muted">{referenceLabel} {reference}</small>}
               {logBlock && <small className="block break-all text-muted">{HISTORY.depositLogBlock} {logBlock}</small>}
+              {units !== null && indexerSetting.state === "ready" && venueConfig.ok && selectedAddresses?.mainAddress &&
+                <CollectionRecord url={indexerSetting.url} target={{
+                  genesis: venueConfig.config.genesisHash, account: selectedAddresses.mainAddress,
+                  snapshotId: t.snapshot_id, index: t.index, asset: t.asset.id, amount: units.toString(),
+                }} />}
             </span>
             <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || UNKNOWN_FIGURE}</span>
             <span className="text-right text-muted">{statusText(t)}</span>

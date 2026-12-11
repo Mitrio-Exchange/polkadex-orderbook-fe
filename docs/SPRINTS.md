@@ -7,6 +7,34 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 66, collection records on recent sends (#63)
+
+Sends to wallet offers a collection record lookup on collected rows with a usable reference and exact amount when the indexer is configured. It checks the source network before sending account details, then checks the network again in the reply. Only a single event matching the owner, snapshot, leaf index, asset and smallest-unit amount supplies the collection time, network height and optional transaction ID. The result appears on the existing row. An empty reply and a failed check have separate messages and the user can retry.
+
+**Red run.**
+
+At d644e87, the targeted History and indexer tests reported 18 failures and 146 passes: the action and client lookup were missing. The copy check flagged the original height label. At b2e8988 the screen test failed for the missing replacement label. At c4efea2 the exact-amount case caught a one-unit discrepancy above the safe integer limit when comparison was changed to floating point.
+
+**Green run.**
+
+All 5,319 tests in 273 files passed, including 103 History tests and 62 indexer client tests. TypeScript, repository guards and the production build passed. The tests caught all 18 deliberate mutations.
+
+**Mutation probes.**
+
+- The client tests caught dropping either network check, each of the owner, snapshot, leaf, asset and amount comparisons, the duplicate-result guard, and the exact leaf filter in the query.
+- The screen tests checked which rows offer a lookup, exact amount conversion, account changes, the collection time and height, and the distinction between an empty response and a failed read.
+- A separate precision probe caught rounding both source amounts before comparison.
+
+**Not done.**
+
+This is an on-demand lookup for a collected withdrawal already present in the gateway list. Full indexed transfer lists, date-range and CSV integration of collection records, explorer links, and qualification against a deployed venue indexer remain open. The queries were tested against contract fixtures. UX review used the repository copy because the maintained notes were unavailable.
+
+- TDD-red: d644e87 | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+- TDD-red: d644e87 | src/lib/indexer/client.test.ts | src/lib/indexer/queries.ts
+- TDD-red: d644e87 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: d644e87 | src/pages/History.test.tsx | src/components/wallet/CollectionRecord.tsx
+- TDD-red: b2e8988 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-10 - Iteration 65, Waiting order amounts and CSV (#64)
 
 The Waiting tab shows the limit price and the amount still on the book for each order. Its CSV exports those amounts, the order ID, pair, side, coin units, status, available UTC order date and the scope of the read. Both views use the venue's decimal price and remaining lots. For older rows the app can subtract the recorded fill from the order size. Missing or inconsistent amounts stay unknown. Loading, failed and empty lists offer no download.
