@@ -7,6 +7,30 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 64, rebuilding inconsistent transfer caches (#63)
+
+Indexed deposits and withdrawals now validate the saved list and its resume point together. A resume point must identify a stored transfer in the latest block. Repeated IDs, out-of-order rows and inconsistent empty or complete states trigger a fresh read from the first page. A valid partial read can resume even when its last source row sorts before another transfer in the same block.
+
+**Red run.**
+
+At 3a01b8a, `yarn vitest run src/lib/indexer/cache.test.ts` reported 17 failures and 83 passes. In every damaged-list case the first cache read returned complete: true. Populated cases also exposed the saved rows. Valid same-block, partial and successful empty reads already passed.
+
+**Green run.**
+
+All 5,282 tests in 273 files passed, including all 100 indexer cache tests. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+- The resume-point cases caught accepting an empty list with a cursor, accepting rows without a cursor, matching only the ID, matching only the block and comparing large block numbers as JavaScript numbers.
+- The ordering and duplicate cases caught accepting reversed same-block rows and the same withdrawal ID in two blocks.
+- The successful-empty and missing-read-time cases caught discarding a valid empty read and trusting a complete flag without a successful read. The shared-block controls caught requiring the final displayed ID to equal the last ID returned by the source. All ten mutations were restored.
+
+**Not done.**
+
+This checks the internal consistency of saved records. Establishing full historical coverage and reconciling gateway records with a live indexer still require the venue handlers and recorded replies. #63 remains open. UX review used the repository copy because the maintained notes were unavailable.
+
+- TDD-red: 3a01b8a | src/lib/indexer/cache.test.ts | src/lib/indexer/cache.ts
+
 ## 2026-12-10 - Iteration 63, read times for transfer history (#64)
 
 Funds added and Sends to wallet each show when their last successful read finished, in UTC, and how long ago it was. Empty results also show the read time. Every exported transfer row carries that list's read time alongside its event date. Older cached rows without a recorded read time keep a blank field. A failed or loading list does not display a successful read time.

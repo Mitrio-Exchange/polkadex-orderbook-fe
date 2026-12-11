@@ -145,6 +145,27 @@ function storedRow(kind: HistoryKind, value: unknown, account?: string): boolean
   }
 }
 
+type TransferKind = "deposits" | "withdrawals";
+
+function validTransferTraversal<K extends TransferKind>(
+  { rows, kind, position, complete, refreshedAt }: StoredList<K>
+): boolean {
+  if (complete && refreshedAt === null) return false;
+  if (rows.length === 0) return position === null;
+  if (!position || !("blockNumber" in position)) return false;
+  if (position.blockNumber !== rows[rows.length - 1].blockNumber) return false;
+
+  const seen = new Set<string>();
+  let foundPosition = false;
+  for (const [i, row] of rows.entries()) {
+    if (seen.has(row.id) || (i > 0 && COMPARE[kind](rows[i - 1], row) >= 0)) return false;
+    seen.add(row.id);
+    // The database can return same-block IDs in text order. The saved rows use numeric order.
+    if (row.blockNumber === position.blockNumber && row.id === position.id) foundPosition = true;
+  }
+  return foundPosition;
+}
+
 // A stored list from an older version or a damaged store is dropped, not repaired: the indexer
 // rebuilds it.
 export const readStored = <K extends HistoryKind>(kind: K, value: unknown, account?: string): StoredList<K> => {
@@ -163,7 +184,11 @@ export const readStored = <K extends HistoryKind>(kind: K, value: unknown, accou
     typeof v.complete === "boolean" &&
     // A cursor and its position travel together.
     (v.cursor === null) === (v.position === null);
-  return ok ? (v as StoredList<K>) : empty(kind);
+  if (!ok) return empty(kind);
+  if ((kind === "deposits" || kind === "withdrawals") && !validTransferTraversal(v as StoredList<TransferKind>)) {
+    return empty(kind);
+  }
+  return v as StoredList<K>;
 };
 
 // For orders the newest outcome wins: the later time, then the later snapshot.
