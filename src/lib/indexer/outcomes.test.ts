@@ -75,6 +75,22 @@ const trade: IndexedTrade = {
   maker: key(vector.records[3].record.maker!), taker: key(vector.records[3].record.taker!), revoked: false,
 };
 
+it("reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds", () => {
+  const window = verifyOutcomes(file, anchor);
+  const next = trade.tsMs + 1000;
+  const { revoked, ...archived } = trade;
+  const rebuilt = window.walletFills(trade.maker, trade.tsMs, next);
+  expect(rebuilt).toHaveLength(2);
+  expect(rebuilt).toEqual([
+    { ...archived, baseAmount: "400" },
+    { ...archived, id: "22:20:22", seq: "22", fill: 0, tsMs: next, takerOrder: "22",
+      taker: key(vector.records[7].record.taker!), lots: "6", baseAmount: "600", quoteAmount: "1500" },
+  ]);
+  expect(window.walletFills(trade.taker, trade.tsMs, next)).toEqual([rebuilt[0]]);
+  expect(window.walletFills(trade.maker, next, next)).toEqual([rebuilt[1]]);
+  expect(window.walletFills("0x" + "ff".repeat(32), trade.tsMs, next)).toEqual([]);
+});
+
 it("returns the exact archived base amount only for the fully matched fill", () => {
   const record = bytesOf(3);
   const max = 2n ** 128n - 1n;

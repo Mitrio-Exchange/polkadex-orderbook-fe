@@ -2169,7 +2169,8 @@ describe("indexed trade range export", () => {
   const finalRecord = { snapshotId: "47", blockNumber: "300", finalizedHash: "0x" + "33".repeat(32), finalizedHeight: "4850",
     outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example/venue", status: "accepted", governance: false };
 
-  function serveTradeFile(fill: typeof signedFill, archiveResponse?: (signal: AbortSignal) => Response | Promise<Response>, otherFills: typeof signedFill[] = []) {
+  function serveTradeFile(fill: typeof signedFill, archiveResponse?: (signal: AbortSignal) => Response | Promise<Response>,
+    otherFills: typeof signedFill[] = [], account = fill.taker, throughMs = Number(fill.tsMs)) {
     const archive = vi.fn();
     vi.stubGlobal("fetch", vi.fn(async (url, init) => {
       if (String(url) === finalRecord.archiveUrl + "/snapshots/47/outcomes.scale") {
@@ -2183,9 +2184,8 @@ describe("indexed trade range export", () => {
         query.includes("venueSnapshots") ? snapshotPage([], null, false) : healthFixture;
       return new Response(JSON.stringify(result));
     }));
-    wallet.main = fill.taker;
-    const date = new Date(Number(fill.tsMs));
-    render(tree(date, date));
+    wallet.main = account;
+    render(tree(new Date(Number(fill.tsMs)), new Date(throughMs)));
     return archive;
   }
 
@@ -2202,6 +2202,49 @@ describe("indexed trade range export", () => {
     expect(archive).toHaveBeenCalledTimes(1);
     expect(readTradeAnchor.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe("Trade matches the network file");
+  });
+
+  it("reads a chosen snapshot with the index unconfigured and exports only this wallet's trades", async () => {
+    historySource = { state: "none" };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    const file = serveTradeFile(signedFill, undefined, [], signedFill.taker, Number(signedFill.tsMs) + 1000);
+    const input = await screen.findByLabelText("Snapshot number");
+    await userEvent.type(input, "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    const rebuilt = await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    expect(within(rebuilt).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(rebuilt).getByText(signedFill.id)).toBeVisible();
+    expect(within(rebuilt).getByText("Index comparison unavailable")).toBeVisible();
+    const saved = csvRecords(await downloadHistoryCsv("Export wallet trades from the checked file"));
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ "Trade ID": signedFill.id, "Index comparison": "Index comparison unavailable",
+      "Base amount (smallest units)": "400", "Final network record ID": finalRecord.finalizedHash });
+    expect(file).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["funding wallet", "trading key"])("rebuilds the wallet's missing fill from a checked snapshot and separates it from the index (%s)", async mode => {
+    wallet.trade = mode === "trading key" ? "5Trade" : "";
+    lists = { ...ROWS, trades: [] };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    const file = serveTradeFile(signedFill, undefined, [], signedFill.maker, Number(signedFill.tsMs) + 1000);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await within(item).findByText("Trade matches the network file");
+    const rebuilt = await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    const missing = within(rebuilt).getByText("22:20:22").closest("li")!;
+    expect(within(missing).getByText("Missing from the index")).toBeVisible();
+    const present = within(rebuilt).getByText(signedFill.id).closest("li")!;
+    expect(within(present).getByText("Matches the index")).toBeVisible();
+    const saved = csvRecords(await downloadHistoryCsv("Export wallet trades from the checked file"));
+    expect(saved).toHaveLength(2);
+    expect(saved.find(row => row["Trade ID"] === "22:20:22")).toMatchObject({
+      "Index comparison": "Missing from the index", "Base amount (smallest units)": "600",
+      "Final network height": finalRecord.finalizedHeight, "Final network record ID": finalRecord.finalizedHash,
+    });
+    expect(csvRecords(await downloadHistoryCsv(download))).toHaveLength(1);
+    expect(file).toHaveBeenCalledTimes(1);
   });
 
   it("drops a checked trade file when the wallet reads its range again", async () => {
