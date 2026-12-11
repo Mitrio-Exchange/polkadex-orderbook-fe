@@ -2122,6 +2122,7 @@ describe("indexed trade range export", () => {
     render(tree());
     await userEvent.click(screen.getByRole("button", { name: read }));
     await screen.findByRole("list", { name: "Trades for these dates" });
+    expect(screen.getByText("Buy totals are blank for trades without a matching receipt.")).toBeVisible();
     const [header, known, unknown] = await downloadHistoryCsv(download);
     const receiptCells = (line: string) => ["Gross in the coin's smallest units", "Net in the coin's smallest units", "Amount note"]
       .map(label => line.split(",")[header.split(",").indexOf(label)]);
