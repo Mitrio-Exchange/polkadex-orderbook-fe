@@ -189,6 +189,11 @@ body {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+.order-history-controls button,
+button.history-csv {
+  font-size: 0.8125rem;
+}
+
 /* Keep history actions large enough for touch, including on tablets with a mouse. */
 @media (any-pointer: coarse) {
   .order-history-controls :is(button, input),
