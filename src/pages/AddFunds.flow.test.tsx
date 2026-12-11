@@ -306,7 +306,7 @@ describe("reloading the Simple funding tracker", () => {
       mock.saved = { hash, assetId: "local:7", outcome: { state: "unknown" }, units: "30000000", decimals: 6, ticker: "USDT" };
     });
     const tracker = await screen.findByRole("dialog", { name: S.addFunds });
-    expect(within(tracker).getByText(R.pending, { selector: "summary" })).toBeVisible();
+    expect(await within(tracker).findByText(R.pending, { selector: "summary" })).toBeVisible();
     expect(within(tracker).queryByRole("button", { name: M.confirm })).toBeNull();
     expect(screen.getByDisplayValue("30")).toBeInTheDocument();
     expect(window.location.hash).toBe("#/trading");
