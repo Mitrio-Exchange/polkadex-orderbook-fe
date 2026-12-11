@@ -143,6 +143,7 @@ describe("notices use the journey's words and state only the observed result", (
     ["transferToFundingAccount", "EXPIRED: claims closed", "expired", "Information"],
     ["transferToFundingAccount", "RETURNED: credited back to your trading balance", "expired", "Information"],
     ["transferToTradingAccount", "FAILED", "failed", "Error"],
+    ["transferToFundingAccount", "FAILED: private detail", "failed", "Error"],
     ["transferToFundingAccount", "FUTURE: private detail", "unknown", "Information"],
   ] as const)("matches History for %s with status %s", (factory, status, kind, tone) => {
     const tx = { amount: "1.000000000001", asset: { ticker: "PDEX" }, status } as never;
@@ -150,6 +151,8 @@ describe("notices use the journey's words and state only the observed result", (
     const action = factory === "transferToTradingAccount" ? TERMS.addFunds : TERMS.sendToWallet;
     expect(n.message).toBe(`${action}: 1.000000000001 PDEX`);
     expect(n.description).toBe(TRANSFER_STATUS[kind]);
+    if (kind === "failed") expect(n.description).toMatch(/check your balance in Funds/i);
+    else expect(n.description).not.toMatch(/check your balance in Funds/i);
     expect(n.type).toBe(tone);
   });
   it("omits a missing amount and keeps the known coin", () => {
