@@ -40,6 +40,7 @@ function OrderResult({ order, source, scope, withdrawn }: {
   return <section role="group" aria-label={W.pastGroup(order.id)} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
     {status === H.orderFileMatch ? <>
       <p>{W.pastScope}</p>
+      <p>{W.pastHold}</p>
       <IndexedHistoryFields row={row} fields={[...orderFields, {
         label: W.lotsWaiting, value: value => value.outcome === "resting"
           ? (BigInt(value.lots) - BigInt(value.filledLots)).toString() : "0",
