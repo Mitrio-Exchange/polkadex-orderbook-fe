@@ -7,6 +7,33 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 85, indexed orders in wallet History (#64)
+
+Order History now shows the latest recorded result for each indexed wallet order in the selected dates. Each row pairs exact sizes, prices, traded lots and source references with their units. A completed read opens on the newest orders, with ten shown at a time. The CSV includes the whole range from any page. The read time and its age appear alongside the index’s last reported height gap.
+
+**Red run.** Three History tests failed at 2f015cf because dated wallet orders had no on-screen list. Two more failed at 5ab8d4c for labelled values and paging with a full-range export. At 5710859 both browser checks failed before the order details were available. At 43de04d the review tests caught a missing index read age and an empty list left on screen after its rows disappeared. Two companion tests exercised navigation between cached ranges and a plain-text sell reason.
+
+**Green run.** With Node 22 and the tracked configuration example, 5,807 tests passed in 278 files. The application typecheck, repository guards and production build passed. Both browser checks passed at 320 px with 200% text and at 1280 px with default text, including a maximum 128-bit amount and a 120-character reason. The new browser spec typechecked separately. The build retains its existing bundle-size warning.
+
+**Mutation probes.** All 20 deliberate changes made a targeted test fail. Each change was restored before the full suite.
+
+| Test | Changes caught |
+| --- | --- |
+| Labelled terms, plain-text sell reason, latest order outcome | Swapped lot amounts, rounded a price, displayed an absent field, mislabelled a sell, dropped its reason, used the wrong snapshot ID, lost the withdrawn mark, replaced the recorded outcome, hid the visible time |
+| Pages locally and exports the whole range | Increased the page size, broke each navigation button, enabled next on the last page, reversed the sort, truncated the CSV |
+| Shortened list, switching between cached ranges | Retained an invalid page after a list shrank, left an empty list visible, reused the page number from another range |
+| Ages the index read independently of the order dates | Froze the age, used the selected range start as the read time |
+
+**Pre-submission review.** Reviewed the full changes against f8c307c, #64, the #182 trade export, #189 order export and #190 Funds work. Followed the normal wallet route through date selection, multi-page reads, stops, failures, conflicting revisions, account and tab switches, local navigation and download. The review found that an absolute read timestamp alone missed the requested age. Both indexed range views now reuse the existing age display. The list also clears when emptied and starts on the newest page for a different cached range. Rechecked the final diff, UTC dates, unit labels, optional market-order fields, accessibility markup, narrow layout, query boundaries and existing trade CSV behavior. The external UX notes were unavailable, so the review used the tracked copy.
+
+**Not done.** Issue #64 and FC-09 remain partial. Browser and application tests use index fixtures. Live handler responses, independent rebuilding and review, and historical buy receipts still need evidence. Indexed trade fills still have a dated export and await on-screen display. The optional whole-e2e typecheck reports the same six existing declaration errors on main and this branch.
+
+- TDD-red: 2f015cf | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 2f015cf | src/pages/History.test.tsx | src/components/wallet/IndexedOrderList.tsx
+- TDD-red: 2f015cf | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 43de04d | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 43de04d | src/pages/History.test.tsx | src/components/wallet/HistoryLastRead.tsx
+
 ## 2026-12-11 - Iteration 84, wallet and exchange balance freshness (#60)
 
 Funds ages the wallet and exchange readings separately. A cached reading goes out of date after one minute without a successful update. The other source can remain usable. Funds, its Advanced tab and Home indicate which reading is old. Add withholds its wallet remainder and Max, and Send and Simple stop offering balance-based sizing from an old exchange amount. An open Simple review after adding funds updates its balance line when the source changes.

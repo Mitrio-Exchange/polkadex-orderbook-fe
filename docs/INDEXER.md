@@ -245,6 +245,11 @@ snapshot require a new read. Market orders have no limit price. Size and traded
 lots remain exact. Order rows do not supply execution fees or gross and net
 receipts, so those CSV fields stay blank.
 
+Order History uses the same completed range for the on-screen list. Each page
+shows up to ten orders, newest first. Changing pages reads from the completed
+result. A download includes every order in that range. The last-read time
+and age reflect when the app received the index response.
+
 Both range exports include the final data page's processed height, target and
 reported gap. These readings describe that page. The index can advance between
 pages, and the selected dates need not cover the order's entire lifetime.
