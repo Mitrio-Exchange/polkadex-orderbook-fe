@@ -42,6 +42,8 @@ export function TradeSnapshotReads({ network, children }: {
   network?: NetworkScope; children: (scope?: TradeSnapshotScope) => ReactNode;
 }) {
   const [reads, setReads] = useState<SnapshotReads>(new Map());
+  // A pending or failed retry clears the displayed result. Its next read still has to follow the last valid block.
+  const lastAnchor = useRef(new Map<string, TradeSnapshotAnchor>());
   const active = useRef(new Map<string, AbortController>());
   useEffect(() => {
     const requests = active.current;
@@ -59,20 +61,24 @@ export function TradeSnapshotReads({ network, children }: {
     };
     show({ pending: mode });
     const target = { genesis: network.genesis, snapshotId: fill.snapshotId, blockNumber: fill.blockNumber };
+    const observe = (anchor: TradeSnapshotAnchor) => {
+      job.signal.throwIfAborted();
+      const previous = lastAnchor.current.get(id);
+      if (previous && !sameFinalizedSnapshot(previous, anchor)) throw new Error("Conflicting finalized snapshot");
+      lastAnchor.current.set(id, anchor);
+      if (anchor.status === "revoked") network.markWithdrawn(anchor.snapshotId);
+    };
     try {
       const venue = venueService();
       const anchor = mode === "file"
         ? await venue.tradeSnapshotAnchor(target, { archive: true })
         : await venue.tradeSnapshotAnchor(target);
-      job.signal.throwIfAborted();
-      if (anchor.status === "revoked") network.markWithdrawn(anchor.snapshotId);
+      observe(anchor);
       if (mode === "network" || !hasTradeFile(anchor)) return show({ anchor });
       const verified = await readTradeFile(anchor, job.signal);
       job.signal.throwIfAborted();
       const fresh = await venue.tradeSnapshotAnchor(target);
-      job.signal.throwIfAborted();
-      if (!sameFinalizedSnapshot(anchor, fresh)) return show({ failed: mode });
-      if (fresh.status === "revoked") network.markWithdrawn(fresh.snapshotId);
+      observe(fresh);
       if (fresh.status !== "accepted") return show({ anchor: fresh });
       show({ anchor: fresh, file: { matchingBaseAmount: verified.matchingBaseAmount } });
     } catch {
