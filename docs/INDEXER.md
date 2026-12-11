@@ -93,6 +93,19 @@ withdrawal. A later index withdrawal clears evidence of an earlier match.
 Each retry checks consistency with the last valid observation, including
 the head read after a download. A new range read clears the file check.
 
+On Wallet > History > Trades, enter the network record number to read that
+snapshot directly with the selected funding wallet. The finalized record
+supplies the acceptance block. The app checks it again after reading the file.
+The list includes fills where that wallet was on either side within the chosen
+dates. A self-trade appears once. The download includes both wallets, the
+selected wallet and role, exact amounts and fees, network genesis, acceptance
+block, finalized observation and outcomes root. The index can be offline or
+unconfigured. A completed index read adds its UTC read time and last height.
+Once that height reaches the acceptance block, the app can distinguish a
+missing row from conflicting terms or an exact match. A known withdrawal hides
+the rebuilt download and keeps the withdrawn status visible on indexed rows.
+An empty result describes only this wallet, date range and file.
+
 Only finalised blocks: `unfinalizedBlocks: false` in the project, so a reorg
 never shows a deposit that did not happen.
 
