@@ -9,12 +9,12 @@ import type { Trade } from "@orderbook/core/utils/orderbookService/types";
 import type { IndexedOrder, RowOf } from "@/lib/indexer/types";
 import { walletTradeLegs, type WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { venueConfig } from "@/config/venue";
-import type { SnapshotReads } from "@/lib/indexer/tradeFile";
+import { snapshotKey, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import { IndexedTradeList, TradeSnapshotReads, type TradeSnapshotScope } from "./IndexedTradeList";
 import { tradeHeaders, tradeCsvCells, type IndexRangeRead } from "./TradeCsv";
 import { WalletSnapshotTrades } from "./WalletSnapshotTrades";
 import { LastRead } from "./HistoryLastRead";
-import { IndexedOrderList, orderFields } from "./IndexedOrderList";
+import { checkedOrder, IndexedOrderList, orderFields } from "./IndexedOrderList";
 import { Button } from "@/ui";
 import { useIndexedHistoryPages, withdrawnSnapshotKey } from "./collectedSends";
 
@@ -55,9 +55,9 @@ const orders: RangeFormat<"orders", IndexedOrder> = {
   read: H.readIndexedOrders, save: H.exportIndexedOrders, file: H.indexedOrderFile, note: () => H.orderAmountsUnknown,
   complete: H.indexedOrdersComplete, empty: H.indexedOrdersEmpty, conflict: H.indexedOrdersConflict,
   partial: H.indexedOrdersPartial, count: H.indexedOrderCount,
-  format: (rows, _account, withdrawn) => {
+  format: (rows, _account, withdrawn, _recent, reads) => {
     const latest = orderRows(rows);
-    return latest && withRevocations("orders", latest, withdrawn);
+    return latest && withRevocations("orders", latest, withdrawn).map(row => checkedOrder(row, reads?.get(snapshotKey(row))));
   },
 };
 const trades: RangeFormat<"trades", WalletTradeLeg> = {
@@ -104,7 +104,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const chainWithdrawals = useQuery<Set<string>>({ queryKey: chainWithdrawalsKey, queryFn: skipToken });
   const withdrawals = chainWithdrawals.data?.size
     ? new Set([...(known.data ?? []), ...chainWithdrawals.data]) : known.data ?? noWithdrawals;
-  const network = view.kind === "trades" && key.ok && venueConfig.ok ? {
+  const network = key.ok && venueConfig.ok ? {
     genesis,
     withdrawn: withdrawals,
     markWithdrawn: (id: string) => queryClient.setQueryData<Set<string>>(chainWithdrawalsKey,

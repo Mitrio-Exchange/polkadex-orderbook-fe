@@ -7,7 +7,7 @@ import vector from "@/venue/fixtures/outcomes-vectors.json";
 import { compact, concat, u64, u128 } from "@/venue/scale";
 import { fromWireTrade, mergeTrades } from "./merge";
 import { verifyOutcomes } from "./outcomes";
-import type { IndexedTrade } from "./types";
+import type { IndexedOrder, IndexedTrade } from "./types";
 
 const anchor = { snapshotId: "47", blockNumber: "300", outcomesRoot: vector.outcomes_root, governance: false };
 const file = hexToU8a(vector.outcomes_scale);
@@ -74,6 +74,99 @@ const trade: IndexedTrade = {
   makerSide: "sell", makerFee: "1", takerFee: "1",
   maker: key(vector.records[3].record.maker!), taker: key(vector.records[3].record.taker!), revoked: false,
 };
+
+const closedOrder: IndexedOrder = {
+  id: "21", snapshotId: "47", account: trade.taker, market: "native_local:1",
+  side: "buy", type: "limit", price: "250", lots: "4", filledLots: "4",
+  outcome: "filled", reason: null, tsMs: 1700000021000, revoked: false,
+};
+
+it("checks an indexed order against its acceptance, executions and final outcome in one signed file", () => {
+  const window = verifyOutcomes(file, anchor);
+  expect(window.orderEvidence(closedOrder)).toBe("matched");
+  for (const change of [{ account: trade.maker }, { price: "251" }, { lots: "5" }, { filledLots: "3" },
+    { tsMs: 1700000021001 }, { snapshotId: "46" }, { outcome: "resting" as const }]) {
+    expect(window.orderEvidence({ ...closedOrder, ...change })).toBe("mismatch");
+  }
+});
+
+it("distinguishes an order updated without its acceptance in this window from an absent order", () => {
+  // This single-record window has the close for order 21 without its original terms or owner.
+  const closeOnly = single(bytesOf(4));
+  expect(closeOnly.orderEvidence(closedOrder)).toBe("earlier-window");
+  expect(closeOnly.orderEvidence({ ...closedOrder, id: "999" })).toBe("missing");
+});
+
+it("replays maker and taker fills, market remainders and later closures in the official window", () => {
+  const window = verifyOutcomes(file, anchor);
+  const orders: IndexedOrder[] = [
+    { ...closedOrder, id: "20", account: trade.maker, side: "sell", lots: "10", filledLots: "10", tsMs: 1700000022000 },
+    { ...closedOrder, id: "22", account: key(vector.records[5].record.main!), type: "market", price: null,
+      lots: "8", filledLots: "6", outcome: "closed", reason: "Remainder", tsMs: 1700000022000 },
+    { ...closedOrder, id: "23", account: trade.maker, side: "sell", price: "300", filledLots: "0",
+      outcome: "closed", reason: "Expired", tsMs: 1700000025000 },
+    { ...closedOrder, id: "26", price: "260", filledLots: "0", outcome: "cancelled", reason: "Cancelled", tsMs: 1700000028000 },
+  ];
+  for (const row of orders) {
+    expect(window.orderEvidence(row), row.id).toBe("matched");
+    for (const change of [{ side: row.side === "buy" ? "sell" as const : "buy" as const }, { market: "native_local:2" },
+      { type: row.type === "market" ? "limit" as const : "market" as const }, { reason: "unsupported" }]) {
+      expect(window.orderEvidence({ ...row, ...change }), row.id).toBe("mismatch");
+    }
+  }
+});
+
+it("distinguishes a refused order without its terms from a refused cancel request", () => {
+  const window = verifyOutcomes(file, anchor);
+  const rejected: IndexedOrder = { ...closedOrder, id: "28", account: key(vector.records[18].record.main!),
+    outcome: "rejected", reason: "QtyNotOnLot", filledLots: "0", tsMs: 1700000029000 };
+  expect(window.orderEvidence(rejected)).toBe("refused");
+  expect(window.orderEvidence({ ...rejected, account: trade.maker })).toBe("mismatch");
+  expect(window.orderEvidence({ ...rejected, reason: null })).toBe("mismatch");
+  for (const id of ["29", "30"]) expect(window.orderEvidence({ ...rejected, id })).toBe("missing");
+});
+
+it("rejects facts contradicted by a cross-window close before sending the reader to an earlier file", () => {
+  const window = single(bytesOf(4));
+  expect(window.orderEvidence({ ...closedOrder, outcome: "cancelled" })).toBe("mismatch");
+  expect(window.orderEvidence({ ...closedOrder, tsMs: closedOrder.tsMs + 1 })).toBe("mismatch");
+  expect(window.orderEvidence({ ...closedOrder, reason: "Expired" })).toBe("mismatch");
+});
+
+it("uses the side, owner, market and minimum traded size known from a cross-window fill", () => {
+  const window = single(bytesOf(3));
+  expect(window.orderEvidence(closedOrder)).toBe("earlier-window");
+  for (const change of [{ account: trade.maker }, { market: "other" }, { side: "sell" as const }, { filledLots: "3" }]) {
+    expect(window.orderEvidence({ ...closedOrder, ...change })).toBe("mismatch");
+  }
+});
+
+it("checks the quantity left by a signed resting update even if acceptance was earlier", () => {
+  // The maker rested ten lots, then traded four in a later entry of this file.
+  const resting = bytesOf(1), fill = bytesOf(3);
+  const root = blake2AsHex(concat(hexToU8a(blake2AsHex(resting)), hexToU8a(blake2AsHex(fill))));
+  const window = verifyOutcomes(concat(compact(2), resting, fill), { ...anchor, outcomesRoot: root });
+  const row: IndexedOrder = { ...closedOrder, id: "20", account: trade.maker, side: "sell",
+    lots: "12", filledLots: "6", outcome: "resting" };
+  expect(window.orderEvidence(row)).toBe("earlier-window");
+  expect(window.orderEvidence({ ...row, filledLots: "5" })).toBe("mismatch");
+  expect(single(bytesOf(4)).orderEvidence({ ...closedOrder, filledLots: "2" })).toBe("mismatch");
+});
+
+it("checks a resting size and exact lot totals above the safe integer limit", () => {
+  const accepted = bytesOf(0), resting = bytesOf(1), size = 9007199254740993n;
+  accepted.set(u128(size), 88);
+  resting.set(u128(size), 25);
+  const makeWindow = () => verifyOutcomes(concat(compact(2), accepted, resting),
+    { ...anchor, outcomesRoot: blake2AsHex(concat(hexToU8a(blake2AsHex(accepted)), hexToU8a(blake2AsHex(resting)))) });
+  const row: IndexedOrder = { ...closedOrder, id: "20", account: trade.maker, side: "sell", lots: size.toString(),
+    filledLots: "0", outcome: "resting", tsMs: 1700000020000 };
+  const window = makeWindow();
+  expect(window.orderEvidence(row)).toBe("matched");
+  expect(window.orderEvidence({ ...row, lots: String(size - 1n) })).toBe("mismatch");
+  resting.set(u128(size - 1n), 25);
+  expect(makeWindow().orderEvidence(row)).toBe("mismatch");
+});
 
 it("reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds", () => {
   const window = verifyOutcomes(file, anchor);

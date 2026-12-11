@@ -339,6 +339,31 @@ Conflicting shared terms or incompatible exchange-only repeats leave the
 separate source files available. A wallet with no device trading key can
 still download its indexed orders.
 
+**Check order file** reads the finalized operator record by snapshot ID,
+downloads the complete outcomes file, verifies its root and rereads the
+finalized record with the discovered acceptance height. Order History and both
+order CSVs carry the result with the acceptance height, finalized height and
+hash, and file root. A failed or pending retry clears earlier proof. A
+withdrawal learned from the index preserves the row and removes any superseded
+anchor. The signed observation and its height remain available when the
+finalized chain read itself reports a dispute or withdrawal.
+
+For a full match, the window must identify the original order by its accepted
+entry sequence. The wallet compares owner, market, side, order type, price,
+original lots, total traded lots, final outcome and its UTC time. It sums fills
+for both sides by order ID using exact integers. A resting effect records the
+remaining lots, and later fills reduce them. A closed effect can precede its
+last fill within the same entry. Filled and Cancelled map to their specific
+aggregate states. Other close reasons use Closed and the exact signed reason.
+An omitted reason is accepted for Filled and Cancelled because their aggregate
+states convey the reason.
+
+A window without the original acceptance may still disprove a claimed outcome,
+time, wallet, side, market or quantity. When the known facts agree, the user is
+told that an earlier file is needed for the terms. A matching refused order
+reports only the refusal. Refused cancels and bulk cancels do not create past
+orders. The proposed aggregate mapping still requires a real handler response.
+
 Both range exports include the final data page's processed height, target and
 reported gap. These readings describe that page. The index can advance between
 pages, and the selected dates need not cover the order's entire lifetime.

@@ -7,6 +7,71 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 100, signed past-order evidence (#65)
+
+In Wallet > History > Trades > Order History, **Check order file** now checks a past order against the finalized venue record and its committed outcomes file. The screen and both order CSVs show the individual result, acceptance height, finalized height and hash, and file root. A shared file checks each indexed order independently. The wallet distinguishes a full match, conflicting terms, an absent order, a prior-window update and a refused order whose original terms are unknown. Disputes and withdrawals stay visible. A retry clears the old evidence.
+
+**Red run.**
+
+At 478e8b5 the two decoder tests failed on a missing orderEvidence method. The Wallet History route failed on the missing Check order file button. At 160f0d8 all 13 focused tests failed before implementation, including both wallet routes, withdrawal after download, missing terms and a refused cancellation. At ce17e00 review tests found a foreign snapshot's anchor on another order, a cross-window close incorrectly reported as needing an earlier file despite a contradictory state, and unreadable labels on the route. At c5e18e0 an isolated signed fill failed to disprove an incorrect wallet, side, market or traded size. At ee171bf a signed resting update followed by an execution failed to disprove an incorrect remaining size. Focused Vitest runs observed each failure before the corresponding fix.
+
+**Green run.**
+
+Node 22 with the tracked example settings passed 6,145 Vitest tests in 282 files, TypeScript, repository guards and the production build. All ten local Chrome order and trade layout cases passed, including downloads from the signed order check at 320 px with 200% text and at 1280 px. The browser used the published venue vector with fixture index and finalized storage responses and verified both CSVs. The build retains its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| reuse a signed result on a different snapshot | checks an indexed order against its acceptance, executions and final outcome in one signed file |
+| conflate an absent order with a prior-window update | distinguishes an order updated without its acceptance in this window from an absent order |
+| ignore the final signed outcome time | checks an indexed order against its acceptance, executions and final outcome in one signed file |
+| ignore the wallet in a signed fill | uses the side, owner, market and minimum traded size known from a cross-window fill |
+| ignore the signed side | uses the side, owner, market and minimum traded size known from a cross-window fill |
+| ignore the signed market | uses the side, owner, market and minimum traded size known from a cross-window fill |
+| replace accumulated fills with the last execution | replays maker and taker fills, market remainders and later closures in the official window |
+| accept inconsistent remaining lots | checks a resting size and exact lot totals above the safe integer limit |
+| ignore the accepted limit price | checks an indexed order against its acceptance, executions and final outcome in one signed file |
+| round exact order sizes through a JavaScript number | checks a resting size and exact lot totals above the safe integer limit |
+| ignore whether the original order carried a limit | replays maker and taker fills, market remainders and later closures in the official window |
+| trust the indexed traded quantity | checks an indexed order against its acceptance, executions and final outcome in one signed file |
+| ignore the reason in a signed close | rejects facts contradicted by a cross-window close before sending the reader to an earlier file |
+| prove an order without the original terms or owner | distinguishes an order updated without its acceptance in this window from an absent order |
+| ignore the lower bound on fills in a partial window | uses the side, owner, market and minimum traded size known from a cross-window fill |
+| treat a refused cancellation as a refused order | distinguishes a refused order without its terms from a refused cancel request |
+| attribute a refused order to a different wallet | distinguishes a refused order without its terms from a refused cancel request |
+| attach another snapshot observation to a row | shows the file result for this record only, including a refusal with unproved terms |
+| keep earlier proof after a withdrawal from the index | updates each order in a checked snapshot and drops stale proof on retry or index withdrawal |
+| report an unchecked order during a retry | updates each order in a checked snapshot and drops stale proof on retry or index withdrawal |
+| discard the file read failure | preserves a distinct failure order check on screen and in CSV |
+| export the file root in place of the finalized block hash | checks a past order from Wallet History and exports the finalized evidence (funding wallet) |
+| lose the order lookup by record number once the acceptance block is known | checks a past order from Wallet History and exports the finalized evidence (funding wallet) |
+| offer the file check on trades alone | checks a past order from Wallet History and exports the finalized evidence (funding wallet) |
+| label conflicting order terms as a match | preserves a distinct mismatch order check on screen and in CSV |
+| ignore later fills when checking a partial resting size | checks the quantity left by a signed resting update even if acceptance was earlier |
+| discard the exact remaining size from a partial file | checks the quantity left by a signed resting update even if acceptance was earlier |
+| call an incomplete traded total consistent with a full close | checks the quantity left by a signed resting update even if acceptance was earlier |
+
+**Pre-submission review.**
+
+Reviewed the final diff against main at 5aba358, B4's signed evidence and revocation criteria, and the existing order-range deduplication, wallet identity and trade-file checks. Followed both the funding-wallet and trading-key routes, the completed index list, the combined and index-only downloads, and an index withdrawal after a successful match. Review found that a mismatched snapshot could supply an unrelated anchor to the display helper and that partial windows could already disprove some indexed facts. Fixed both test-first. Tracked the exact residual lots after subsequent fills, including cases where the acceptance predates the file. Replaced labels that failed the product copy checks. On retry and failure, both files now carry only the result supported by the current read. Rechecked the restored diff, including previously shipped trade results that still need the exact acceptance block. Used the tracked UX notes because the maintained external copy was unavailable.
+
+**Not done.**
+
+B4 and FC-09 remain partial. A single window can establish an order's displayed terms and final state only if it contains sufficient records. A refused order request can establish a refusal without its full terms. The indexer's aggregate status and reason conventions still need deployed-handler qualification. Linking earlier accepted terms across windows, independently rebuilding past orders from public sources, live release-testnet evidence and independent review remain open.
+
+- TDD-red: 478e8b5 | src/lib/indexer/outcomes.test.ts | src/lib/indexer/orderEvidence.ts
+- TDD-red: 478e8b5 | src/lib/indexer/outcomes.test.ts | src/lib/indexer/outcomes.ts
+- TDD-red: 478e8b5 | src/pages/History.test.tsx | src/components/wallet/IndexedOrderList.tsx
+- TDD-red: 478e8b5 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 478e8b5 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 478e8b5 | src/pages/History.test.tsx | src/lib/indexer/tradeFile.ts
+- TDD-red: 478e8b5 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: ce17e00 | src/components/wallet/IndexedOrderList.test.tsx | src/components/wallet/IndexedOrderList.tsx
+- TDD-red: ce17e00 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: c5e18e0 | src/lib/indexer/outcomes.test.ts | src/lib/indexer/orderEvidence.ts
+- TDD-red: ee171bf | src/lib/indexer/outcomes.test.ts | src/lib/indexer/orderEvidence.ts
+
 ## 2026-12-11 - Iteration 99, coverage for an empty transfer date range (#64)
 
 On Wallet > History > Transfers, a user can save the details of a completed date range with zero matching transfers. In Funds added and Sends to wallet the file has one coverage row, with the wallet, network, transfer list, UTC bounds, matching count, both source read times, index heights and exact gap. It includes any undated-record omission. The normal transfer download still applies when individual transfers match.

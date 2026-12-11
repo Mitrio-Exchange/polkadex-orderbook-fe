@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import health from "../../src/lib/indexer/fixtures/health.json" with { type: "json" };
 import orders from "../../src/lib/indexer/fixtures/myOrders.json" with { type: "json" };
 
+import vector from "../../src/venue/fixtures/outcomes-vectors.json" with { type: "json" };
+
 for (const [width, text] of [[320, 200], [1280, 100]]) {
   test(`indexed order details fit at ${width}px and ${text}% text`, async ({ page }) => {
     const first = orders.data.venueOrders.nodes[0];
@@ -33,4 +35,45 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
       field => field.scrollWidth <= field.clientWidth + 1
     ) && el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
   });
+  test(`checks a signed past order and exports its source at ${width}px and ${text}% text`, async ({ page }) => {
+    const row = { id: "21", snapshotId: "47", account: "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403",
+      tsMs: "1700000021000", market: "native_local:1", side: "buy", type: "limit", price: "250",
+      lots: "4", filledLots: "4", outcome: "filled", reason: null, revoked: false };
+    const pageInfo = { endCursor: "end", hasNextPage: false };
+    await page.route("**/layout-order-index", async route => {
+      const { query } = route.request().postDataJSON();
+      const data = query.includes("venueOrders") ? { ...health.data, venueOrders: { nodes: [row], pageInfo } }
+        : query.includes("venueSnapshots") ? { ...health.data, venueSnapshots: { nodes: [], pageInfo } } : health.data;
+      await route.fulfill({ json: { data } });
+    });
+    const hash = "0x" + "ef".repeat(32);
+    let reads = 0;
+    await page.route("**/layout-network-record", route => route.fulfill({ json: {
+      snapshotId: row.snapshotId, blockNumber: "300", finalizedHeight: reads ? "501" : "500",
+      finalizedHash: reads ? hash : "0x" + "ab".repeat(32), outcomesRoot: vector.outcomes_root,
+      status: "accepted", governance: false, archiveUrl: new URL("/layout-archive", route.request().url()).href,
+    } }));
+    await page.route("**/layout-archive/snapshots/47/outcomes.scale", route => {
+      reads++;
+      return route.fulfill({ body: Buffer.from(vector.outcomes_scale.slice(2), "hex"), contentType: "application/octet-stream" });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/e2e/layout/index.html?orders&signed&text=${text}&account=${row.account}&date=${row.tsMs}`);
+    await page.getByRole("button", { name: "Read indexed orders for these dates" }).click();
+    const item = page.getByRole("list", { name: "Indexed orders" }).getByRole("listitem");
+    await item.getByRole("button", { name: "Check order file" }).click();
+    await expect(item.getByText("This order matches the file.")).toBeVisible();
+    await expect(item.getByText(hash)).toBeVisible();
+    expect(await item.evaluate(el => [el, ...el.querySelectorAll("dd,button")].every(node =>
+      node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
+    for (const label of ["Export indexed orders", "Export orders for these dates"]) {
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: label }).click()]);
+      const [head, record] = (await readFile((await download.path())!, "utf8")).trim().split("\r\n");
+      const field = (name: string) => record.split(",")[head.split(",").indexOf(name)];
+      expect([field("Network record"), field("Final network record ID"), field("Final network height"), field("Order file root")])
+        .toEqual(["This order matches the file.", hash, "501", vector.outcomes_root]);
+    }
+    expect(reads).toBe(1);
+  });
+
 }
