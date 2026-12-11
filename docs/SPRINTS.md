@@ -7,6 +7,29 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 71, deposit date-range exports (#64)
+
+After applying dates in Funds added, one action reads the remaining source pages for export. The user can stop, resume after a failed page, or continue after the 20-page limit. Changing dates cancels an active read. Screen and CSV show when all deposit pages from the source have been read and possible duplicates resolved. Sends to wallet shares the same controls.
+
+**Red run.**
+
+At 3461651, three History tests failed because the range-read button was missing. They covered multi-page CSV, retry with an unresolved overlap, and the 20-page limit. At 72d64a6 both stop and date-change cases failed on the missing action. The full suite then flagged three new strings for jargon. At 6deabb3 the test expecting the plain wording could not find “Read all records for these dates”.
+
+**Green run.**
+
+All 5,419 tests in 274 files passed under Node 22 with the tracked example settings. TypeScript, repository guards and the production build passed. All 11 indexed-deposit History tests also passed in Pacific/Kiritimati.
+
+**Mutation probes.**
+
+Seven deliberate changes were caught and restored. The multi-page export test caught making the action available before dates were applied, reading just one page and dropping the completion text from CSV. The retry test caught calling the range complete while a possible duplicate was unresolved. The page-budget test caught omitting the pause message. Cancellation tests caught disconnecting the stop button and dropping date changes from the active read's scope.
+
+**Not done.**
+
+End of paging applies to the configured source. Evidence uses fixtures. Historical trade/order integration, complete fees and totals, transfer explorer links and live handler qualification remain open. The build retained its existing large-chunk warning. The external maintained UX notes were unavailable. Review used the repository copy.
+
+- TDD-red: 3461651 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 6deabb3 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 70, older deposits in Funds added (#63)
 
 Funds added can read the funding wallet's older deposits when its recent log is empty, unavailable or incomplete. Rows and CSV use the event's UTC date and carry the event ID, optional transaction ID and exact smallest units. An indexed event alone says that the network received funds. The exchange log supplies trading-credit status.

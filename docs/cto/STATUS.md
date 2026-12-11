@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 71. PR #176 merged. Funds added can finish or resume a deposit date-range export (#64). In-place funding from Simple (#58) is next. Indexed trade/order coverage and live transfer qualification remain open.
+
 2026-12-11, Iteration 70. PR #175 merged. Funds added reads older deposits and reconciles possible recent matches by finalized event sequence (#63). Deposit date-range export (#64) is next. Live venue-handler qualification remains open.
 
 2026-12-11, Iteration 69. PR #174 merged. History can finish a collection date-range read for export and restart after an indexer rebuild (#64). Indexed deposits (#63) are next. Live venue-handler qualification remains open.
@@ -35,5 +37,3 @@
 2026-12-10, Iteration 54. PR #159 merged. Both transfer lists keep undated rows after dated transfers and preserve source order in cache (#63). Indexed integration remains open. History v2 (#64) is queued for December 11.
 
 2026-12-10, Iteration 53. PR #158 merged. Order and trade history date ranges disclose undated records omitted from the recent exchange read (#64). Full indexed coverage remains open. Chain transfers (#63) are queued for December 11.
-
-2026-12-10, Iteration 52. PR #157 merged. Funds added refreshes deposit arrivals and settlement changes every 30 seconds (#63). Indexed reconciliation remains open. History v2 (#64) is queued for December 11.

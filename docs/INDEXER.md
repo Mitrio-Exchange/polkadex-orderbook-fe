@@ -239,7 +239,14 @@ event. The client checks the historical pallet, venue, timestamp, event,
 account, asset, amount and any transaction hash, then reads the event's u64
 ingress nonce. Equal amounts alone cannot identify an overlap. Until a match
 can be resolved, the recent row stays visible and the possible duplicate is
-withheld from the list and CSV. An RPC failure can be retried. These checks
+withheld from the list and CSV. An RPC failure can be retried.
+
+With dates applied, one action reads the remaining deposit pages. The shared
+reader stops after 20 pages, on a failed page, or when the user stops it or
+changes the range. A later read resumes at the saved cursor. The CSV uses
+the selected local dates and retains the event timestamps in UTC. It can
+report that all pages from this source were read once the final page has
+arrived and any potential duplicates have been resolved. These checks
 have been exercised with contract fixtures.
 
 In Sends to wallet, a funding wallet can load collection records one page at a
