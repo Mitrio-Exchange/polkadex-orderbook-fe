@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 116. Connect wallet keeps keyboard focus through setup changes and returns it on close. The shared dialog and sheet behavior passed the UI, hosted-app and layout suites. Physical-device and screen-reader qualification remain open (#89). Next is Funds and History wording in the help and recovery paths (#56).
+
 2026-12-11, Iteration 115. The Simple-to-Advanced handoff warns only for changes to the destination draft, including order options. The wallet, draft and review instructions use the shared view names. Confirmed in the rendered route and desktop browser fixture. The wider vocabulary audit remains open (#56). Next is keyboard focus in the wallet dialog (#89).
 
 2026-12-11, Iteration 114. Simple waiting-order follow controls meet the 44 CSS px touch target in the local browser fixture. Forgetting an order returns keyboard focus and both saved-order labels scale to 400% text. #89 stays open for the wider accessibility and device checks. The next iteration covers shared view names in #56.

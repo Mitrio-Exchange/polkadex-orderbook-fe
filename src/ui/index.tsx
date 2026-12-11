@@ -1,11 +1,11 @@
 import cx from "classnames";
+import { DialogPanel } from "./DialogPanel";
 import {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   PropsWithChildren,
   ReactNode,
   SelectHTMLAttributes,
-  useEffect,
   useId,
 } from "react";
 import { RiCloseLine } from "@remixicon/react";
@@ -99,24 +99,17 @@ export function Modal({
   width?: string;
 }>) {
   const titleId = useId();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    if (open) window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 p-4 overflow-y-auto"
       onClick={onClose}
     >
-      <div
+      <DialogPanel onClose={onClose} labelledBy={title ? titleId : undefined}
         className={cn(
           "w-full bg-surface border border-border rounded-xl shadow-2xl animate-fade mt-10 sm:mt-0",
           width
         )}
-        role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined}
-        onClick={(e) => e.stopPropagation()}
       >
         {title && (
           <div className="flex items-center justify-between px-5 py-4 border-b border-border">
@@ -127,7 +120,7 @@ export function Modal({
           </div>
         )}
         <div className="p-5">{children}</div>
-      </div>
+      </DialogPanel>
     </div>
   );
 }

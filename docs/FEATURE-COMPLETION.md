@@ -84,6 +84,11 @@ At 320 CSS px, a keyboard user could forget a saved order after its live row
 disappeared and continue from the waiting-trades toggle. The two saved-order
 actions fit at 200% and 400% text. Physical-device qualification remains open.
 
+Iteration 116 checked entry, Tab and Shift+Tab, Escape and focus return on
+the shipping wallet dialog in the local Chrome fixture. The dialog kept keyboard
+access while a wallet was pending and after the current setup action disappeared.
+Physical wallet and screen-reader sessions remain open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
