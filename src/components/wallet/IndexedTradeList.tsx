@@ -34,7 +34,7 @@ export function tradeCsvCells(leg: WalletTradeLeg) {
   return [fill.id, date(fill), fill.market, roleName(leg), sideName(leg),
     secondLeg ? "" : fill.lots, fill.price, secondLeg ? "" : fill.quoteAmount,
     leg.coin, leg.fee, leg.gross ?? "", leg.net ?? "", fill.snapshotId, fill.blockNumber, evidence(fill),
-    leg.side === "buy" ? H.buyTotalsUnknown : "", secondLeg ? H.fillReportedOnce : ""];
+    leg.side === "buy" ? (leg.gross === null ? H.buyTotalsUnknown : H.matchedBuyTotals) : "", secondLeg ? H.fillReportedOnce : ""];
 }
 
 type RecentTrades = { trades: Trade[]; render: (trade: Trade) => ReactNode };
@@ -59,7 +59,7 @@ export function IndexedTradeList({ rows, recent }: { rows: WalletTradeLeg[]; rec
         <IndexedHistoryFields fields={fillFields} row={row.trade} />
         {receipts.get(row.id)!.map(leg => <div key={leg.role} role="group" aria-label={roleName(leg)} className="mt-3 border-l-2 border-border pl-3">
           <IndexedHistoryFields fields={receiptFields} row={leg} />
-          {leg.side === "buy" && <p className="mt-1 text-xs text-muted">{H.buyReceiptsUnknown}</p>}
+          {leg.side === "buy" && <p className="mt-1 text-xs text-muted">{leg.gross === null ? H.buyReceiptsUnknown : H.matchedBuyTotals}</p>}
         </div>)}
       </>;
     }} />;

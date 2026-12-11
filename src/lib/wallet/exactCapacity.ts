@@ -8,6 +8,13 @@ export function balanceText(value: unknown): string | null {
   return text !== null && (parseDecimal(text)?.scale ?? 39) <= 38 ? text : null;
 }
 
+export function coinUnits(value: unknown, decimals: number): bigint | null {
+  if (!Number.isSafeInteger(decimals) || decimals < 0 || decimals > 38) return null;
+  const exact = balanceText(value);
+  const units = exact === null ? null : textUnits(exact, decimals);
+  return units !== null && units < (1n << 128n) ? units : null;
+}
+
 export type ExactCapacityInput = {
   isNative: boolean;
   source: string | null;

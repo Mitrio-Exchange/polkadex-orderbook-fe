@@ -31,6 +31,8 @@ export const HISTORY = {
   newerTrades: "Newer trades",
   olderTrades: "Older trades",
   tradePage: (first: number, last: number, total: number) => `Trades ${first} to ${last} of ${total}`,
+  matchedBuyTotals: "Buy totals from the matching exchange receipt.",
+  unmatchedBuyCsvNote: "Buy totals are blank for trades without a matching receipt.",
   buyCsvNote: "Buy totals are blank in the CSV.",
   buyReceiptsUnknown: "Buy totals are not known. The index gives the size in lots.",
   readIndexedTrades: "Read indexed trades for these dates",

@@ -4,6 +4,7 @@ import { HISTORY as H } from "@/copy/history";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
 import { accountHex } from "@/lib/indexer/account";
 import { mergeRows } from "@/lib/indexer/cache";
+import type { Trade } from "@orderbook/core/utils/orderbookService/types";
 import type { IndexedOrder, RowOf } from "@/lib/indexer/types";
 import { walletTradeLegs, type WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { IndexedTradeList, tradeCsvCells } from "./IndexedTradeList";
@@ -49,7 +50,7 @@ function orderRows(orders: IndexedOrder[]) {
   return mergeRows("orders", [], orders).reverse();
 }
 
-type RangeProps = { url: string; genesis: string; account: string; from: Date; through: Date };
+export type IndexedHistoryRange = { url: string; genesis: string; account: string; from: Date; through: Date };
 type RangeKind = "orders" | "trades";
 type RangeFormat<K extends RangeKind, R> = {
   kind: K; headers: string[]; read: string; save: string; file: string; note: (rows: R[]) => string | null;
@@ -71,14 +72,18 @@ const orders: RangeFormat<"orders", IndexedOrder> = {
 };
 const trades: RangeFormat<"trades", WalletTradeLeg> = {
   cells: tradeCsvCells, List: IndexedTradeList,
-  note: rows => rows.some(leg => leg.side === "buy") ? H.buyCsvNote : null,
+  note: rows => {
+    const buys = rows.filter(leg => leg.side === "buy");
+    if (!buys.some(leg => leg.gross === null)) return null;
+    return buys.some(leg => leg.gross !== null) ? H.unmatchedBuyCsvNote : H.buyCsvNote;
+  },
   kind: "trades", headers: tradeHeaders, read: H.readIndexedTrades, save: H.exportIndexedTrades, file: H.indexedFile,
   complete: H.indexedTradesComplete, empty: H.indexedTradesEmpty,
   conflict: H.indexedTradesConflict, partial: H.indexedTradesPartial, count: H.indexedTradeCount, format: walletTradeLegs,
 };
 
 type HistoryRenderer<R> = (rows: R[] | null) => ReactNode;
-type ExportProps<K extends RangeKind, R> = RangeProps & { view: RangeFormat<K, R>; renderHistory?: HistoryRenderer<R> };
+type ExportProps<K extends RangeKind, R> = IndexedHistoryRange & { view: RangeFormat<K, R>; renderHistory?: HistoryRenderer<R> };
 
 function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const { url, genesis, account, from, through, view } = props;
@@ -119,5 +124,9 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   </div>;
 }
 
-export function IndexedOrderExport(props: RangeProps) { return <RangeExport {...props} view={orders} />; }
-export function IndexedTradeExport(props: RangeProps & { renderHistory?: HistoryRenderer<WalletTradeLeg> }) { return <RangeExport {...props} view={trades} />; }
+export function IndexedOrderExport(props: IndexedHistoryRange) { return <RangeExport {...props} view={orders} />; }
+export function IndexedTradeExport({ recent, ...props }: IndexedHistoryRange & {
+  recent?: Trade[]; renderHistory?: HistoryRenderer<WalletTradeLeg>;
+}) {
+  return <RangeExport {...props} view={{ ...trades, format: (fills, account) => walletTradeLegs(fills, account, recent) }} />;
+}
