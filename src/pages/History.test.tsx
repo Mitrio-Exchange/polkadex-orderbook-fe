@@ -3,7 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as SessionContext } from "@orderbook/core/providers/user/sessionProvider/context";
 import { useOrderHistory as readOrders } from "@orderbook/core/hooks/useOrderHistory";
 import { useTradeHistory as readTrades } from "@orderbook/core/hooks/useTradeHistory";
-import { useOrderHistory, useTradeHistory } from "@orderbook/core/hooks";
+import { useOpenOrders as readOpenOrders } from "@orderbook/core/hooks/useOpenOrders";
+import { useTransactions as readTransfers } from "@orderbook/core/hooks/useTransactions";
+import { useOpenOrders, useOrderHistory, useTradeHistory, useTransactions } from "@orderbook/core/hooks";
 import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import userEvent from "@testing-library/user-event";
@@ -11,7 +13,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import type { IndexerSetting } from "@/config/indexer";
 import healthFixture from "@/lib/indexer/fixtures/health.json";
-import { History } from "./History";
+import { History, OrderHistory, TradeHistory } from "./History";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { ORDER_STATUS } from "@/copy/orderStatus";
 import { COLLECT } from "@/copy/collect";
@@ -48,15 +50,15 @@ let lists: Record<keyof typeof ROWS, unknown[]> = ROWS;
 const transferReads = { isDepositLoading: false, isWithdrawLoading: false, isDepositError: false, isWithdrawError: false };
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useOpenOrders: () => ({ openOrders: lists.openOrders, isLoading: false, isError: false }),
+  useOpenOrders: vi.fn(() => ({ openOrders: lists.openOrders, isLoading: false, isError: false })),
   useOrderHistory: vi.fn(() => ({ orderHistory: lists.orderHistory, isLoading: false, isError: false })),
   useTradeHistory: vi.fn(() => ({ trades: lists.trades, isLoading: false, isError: false })),
-  useTransactions: () => ({
+  useTransactions: vi.fn(() => ({
     deposits: lists.deposits,
     allWithdrawals: lists.allWithdrawals,
     loading: transferReads.isDepositLoading || transferReads.isWithdrawLoading,
     ...transferReads,
-  }),
+  })),
 }));
 
 // The cancel button has its own tests; here it only has to receive the row's order.
@@ -68,13 +70,14 @@ vi.mock("@/components/trading/CancelOrderButton", () => ({
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: null }) }));
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({
   venueService: () => ({ account: () => ({
-    trades: async () => lists.trades, orders: async () => ({ history: lists.orderHistory }),
+    trades: async () => lists.trades, orders: async () => ({ history: lists.orderHistory, open: lists.openOrders }),
+    deposits: async () => lists.deposits, withdrawals: async () => lists.allWithdrawals,
   }) }),
 }));
 
-const wallet = vi.hoisted(() => ({ main: "5Main" }));
+const wallet = vi.hoisted(() => ({ main: "5Main", trade: "5Trade" }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
-  useProfile: () => ({ selectedAddresses: { mainAddress: wallet.main, tradeAddress: "5Trade" } }),
+  useProfile: () => ({ selectedAddresses: { mainAddress: wallet.main, tradeAddress: wallet.trade } }),
 }));
 
 vi.mock("@orderbook/core/providers/public/settings", () => ({
@@ -332,6 +335,86 @@ describe("a withdrawal's status, in words", () => {
     expect(screen.getAllByText(TRANSFER_STATUS.unknown)).toHaveLength(2);
     expect(text()).not.toContain("SOMETHING_NEW");
     expect(text()).not.toContain("a reason");
+  });
+});
+
+describe("History access with no trading key selected", () => {
+  const prompt = "Choose a key on this device to read this list.";
+
+  beforeEach(() => {
+    wallet.trade = "";
+    lists = EMPTY;
+    vi.mocked(useOpenOrders).mockImplementation(readOpenOrders);
+    vi.mocked(useOrderHistory).mockImplementation(readOrders);
+    vi.mocked(useTradeHistory).mockImplementation(readTrades);
+    vi.mocked(useTransactions).mockImplementation(readTransfers);
+  });
+
+  afterEach(() => {
+    wallet.main = "5Main";
+    wallet.trade = "5Trade";
+    vi.mocked(useOpenOrders).mockReset();
+    vi.mocked(useOrderHistory).mockReset();
+    vi.mocked(useTradeHistory).mockReset();
+    vi.mocked(useTransactions).mockReset();
+  });
+
+  it.each([
+    ["open", "No orders are waiting."],
+    ["orders", "No recent orders to show."],
+    ["trades", "No recent trades to show."],
+    ["withdrawals", "No sends in the latest list from the exchange."],
+  ])("opens device setup from %s and reads the list once a key is selected", async (tab, empty) => {
+    const client = new QueryClient();
+    const page = () => <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/wallet/activity?tab=${tab}`]}><History /></MemoryRouter>
+    </QueryClientProvider>;
+    const view = render(page());
+    try {
+      expect(screen.queryByText(empty)).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByText(prompt)).toBeVisible();
+      expect(screen.getByRole("link", { name: "This device" })).toHaveAttribute("href", "/wallet/accounts");
+      expect(screen.queryByText("Last read from the exchange")).toBeNull();
+      wallet.trade = "5Trade";
+      view.rerender(page());
+      expect(await screen.findByText(empty)).toBeVisible();
+      expect(screen.queryByText(prompt)).toBeNull();
+    } finally {
+      view.unmount();
+      client.clear();
+    }
+  });
+
+  it("reads funds added with the funding wallet alone", async () => {
+    lists = { ...EMPTY, deposits: ROWS.deposits };
+    const client = new QueryClient();
+    const view = render(<QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/wallet/activity?tab=deposits"]}><History /></MemoryRouter>
+    </QueryClientProvider>);
+    try {
+      expect(await screen.findByText("VQ")).toBeVisible();
+      expect(screen.queryByText(prompt)).toBeNull();
+    } finally {
+      view.unmount();
+      client.clear();
+    }
+  });
+
+  it.each([["orders", OrderHistory], ["trades", TradeHistory]] as const)("distinguishes a missing key from a signed-out wallet in the embedded %s panel", (_name, Panel) => {
+    const client = new QueryClient();
+    const panel = () => <QueryClientProvider client={client}><MemoryRouter><Panel /></MemoryRouter></QueryClientProvider>;
+    const view = render(panel());
+    try {
+      expect(screen.getByRole("link", { name: "This device" })).toHaveAttribute("href", "/wallet/accounts");
+      wallet.main = "";
+      view.rerender(panel());
+      expect(screen.getByText("Connect a wallet to see this.")).toBeVisible();
+      expect(screen.queryByText(prompt)).toBeNull();
+    } finally {
+      view.unmount();
+      client.clear();
+    }
   });
 });
 
