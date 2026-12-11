@@ -117,3 +117,66 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
   });
 
 }
+for (const { width, text, status } of [
+  { width: 320, text: 200, status: "accepted" },
+  { width: 1280, text: 100, status: "revoked" },
+]) {
+  test(`confirms the wallet order before saving split records (${status}, ${width}px)`, async ({ page }) => {
+    const owner = "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403";
+    const record = (id: string) => vector.records[id === "44" ? 2 : 4];
+    const oldHash = "0x" + "ab".repeat(32);
+    const recentHash = "0x" + "ef".repeat(32);
+    let currentReads = 0;
+    let release!: () => void;
+    const confirmation = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/layout-network-record*", async route => {
+      const url = new URL(route.request().url());
+      const id = url.searchParams.get("id")!;
+      const rechecking = id === "47" && ++currentReads > 2;
+      if (rechecking) await confirmation;
+      const recent = id === "44" || rechecking;
+      await route.fulfill({ json: { snapshotId: id, blockNumber: id === "44" ? "290" : "300",
+        finalizedHeight: recent ? "505" : "500", finalizedHash: recent ? recentHash : oldHash,
+        outcomesRoot: record(id).leaf_hash, status: rechecking ? status : "accepted", governance: false,
+        archiveUrl: new URL("/layout-archive", url).href } });
+    });
+    await page.route("**/layout-archive/snapshots/*/outcomes.scale", route => {
+      const id = new URL(route.request().url()).pathname.split("/").at(-2)!;
+      return route.fulfill({ body: Buffer.from("04" + record(id).scale.slice(2), "hex"), contentType: "application/octet-stream" });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/e2e/layout/index.html?orders&signed&splitOrder&account=${owner}&text=${text}&date=1700000021000`);
+    await page.getByLabel("Network record number").fill("47");
+    await page.getByRole("button", { name: "Read orders from this record" }).click();
+    const terms = page.getByLabel("Earlier record number");
+    await terms.fill("44");
+    await page.getByRole("button", { name: "Read earlier order terms" }).click();
+    const save = page.getByRole("button", { name: "Save wallet orders from this file" });
+    const rows = page.getByRole("list", { name: "Wallet orders in the checked file" });
+    try {
+      await expect.poll(() => currentReads).toBe(3);
+      await expect(save).toHaveCount(0);
+      await expect(rows).toHaveCount(0);
+    } finally {
+      release();
+    }
+    if (status === "revoked") {
+      await expect(page.getByText("Network record withdrawn", { exact: true })).toBeVisible();
+      await expect(save).toHaveCount(0);
+      await expect(rows).toHaveCount(0);
+      return;
+    }
+    await expect(terms).toHaveValue("44");
+    await expect(rows.getByText(recentHash)).toBeVisible();
+    expect(await rows.evaluate(el => [el, ...el.querySelectorAll("dd")].every(f =>
+      f.scrollWidth <= f.clientWidth + 1 && f.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
+    const [download] = await Promise.all([page.waitForEvent("download"), save.click()]);
+    const [header, line] = (await readFile((await download.path())!, "utf8")).trim().split("\r\n");
+    const field = (label: string) => line.split(",")[header.split(",").indexOf(label)];
+    expect([field("Order ID"), field("Order terms record"), field("Final read ID for the terms"), field("Final network record ID")])
+      .toEqual(["21", "44", recentHash, recentHash]);
+    await terms.fill("43");
+    await expect(rows).toHaveCount(0);
+    await expect(save).toHaveCount(0);
+  });
+}
