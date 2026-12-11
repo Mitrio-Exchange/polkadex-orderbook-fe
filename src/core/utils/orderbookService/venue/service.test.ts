@@ -1682,3 +1682,20 @@ it.each([[503, "bad_nonce"], [409, "unrecognized_retry_reason"], [500, "bad_with
     } finally { routes["POST /withdrawals"] = original; }
   }
 );
+
+it("keeps corrupt saved history intact even when storage accepts new writes", async () => {
+  const storage = memoryStorage();
+  const writes = vi.spyOn(storage, "setItem");
+  const account = service(storage).account(trader);
+  await account.withdraw({ asset: "native", amount: "1" }, keyFromPair(main));
+  const [key] = writes.mock.calls[0];
+  storage.setItem(key, "{");
+  writes.mockClear();
+  const signer = keyFromPair(main);
+  const sign = vi.spyOn(signer, "sign");
+  await expect(account.withdraw({ asset: "native", amount: "2" }, signer)).rejects.toMatchObject({ reason: "withdrawal_storage" });
+  expect(storage.getItem(key)).toBe("{");
+  expect(writes).not.toHaveBeenCalled();
+  expect(sign).not.toHaveBeenCalled();
+  expect(called("POST", "/withdrawals")).toHaveLength(1);
+});
