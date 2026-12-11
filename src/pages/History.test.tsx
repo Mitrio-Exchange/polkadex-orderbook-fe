@@ -2005,11 +2005,12 @@ describe("indexed trade range export", () => {
   const finalRecord = { snapshotId: "47", blockNumber: "300", finalizedHash: "0x" + "33".repeat(32), finalizedHeight: "4850",
     outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example/venue", status: "accepted", governance: false };
 
-  function serveTradeFile(fill: typeof signedFill) {
+  function serveTradeFile(fill: typeof signedFill, archiveResponse?: (signal: AbortSignal) => Response | Promise<Response>) {
     const archive = vi.fn();
     vi.stubGlobal("fetch", vi.fn(async (url, init) => {
       if (String(url) === finalRecord.archiveUrl + "/snapshots/47/outcomes.scale") {
         archive();
+        if (archiveResponse) return archiveResponse(init.signal);
         const bytes = Uint8Array.from(outcomeVector.outcomes_scale.slice(2).match(/../g)!, byte => parseInt(byte, 16));
         return new Response(bytes, { status: 200 });
       }
@@ -2037,6 +2038,35 @@ describe("indexed trade range export", () => {
     expect(archive).toHaveBeenCalledTimes(1);
     expect(readTradeAnchor.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe("Trade matches the signed file");
+  });
+
+  it("drops a checked trade file when the wallet reads its range again", async () => {
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await within(item).findByText("Trade matches the signed file");
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Network record not checked")).toBeVisible();
+    expect(csvRecords(await downloadHistoryCsv(download))[0]["Final network height"]).toBe("");
+  });
+
+  it("stops a pending file request when the wallet starts a new range read", async () => {
+    let signal: AbortSignal | undefined;
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill, request => new Promise((_resolve, reject) => {
+      signal = request;
+      request.addEventListener("abort", () => reject(request.reason), { once: true });
+    }));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await waitFor(() => expect(signal?.aborted).toBe(false));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(signal?.aborted).toBe(true);
   });
 
   it("keeps an indexed fill unverified when its price differs from the signed file", async () => {

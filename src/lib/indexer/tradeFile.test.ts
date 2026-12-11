@@ -47,3 +47,16 @@ it("aborts a stalled archive request at the read deadline", async () => {
   await vi.advanceTimersByTimeAsync(15_001);
   await rejection;
 });
+
+it.each(["header", "stream"])("cancels a pending body immediately on the %s byte limit", async kind => {
+  const cancel = vi.fn();
+  const stream = new ReadableStream({
+    start(controller) { if (kind === "stream") controller.enqueue(new Uint8Array(8 * 1024 * 1024 + 1)); },
+    cancel,
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, {
+    headers: kind === "header" ? { "content-length": "8388609" } : {},
+  })));
+  await expect(readTradeFile(anchor, new AbortController().signal)).rejects.toThrow(/large|limit/i);
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
