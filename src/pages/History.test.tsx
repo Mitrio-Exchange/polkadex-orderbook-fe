@@ -1963,6 +1963,20 @@ describe("manual collection fee review", () => {
     expect(collectReview.submit).not.toHaveBeenCalled();
   });
 
+  it("requires a fresh fee check after collection even if History still lists the same send", async () => {
+    collectReview.quote.mockResolvedValue(quote);
+    collectReview.submit.mockResolvedValue(undefined);
+    await open("Withdrawals");
+    const collect = screen.getByRole("button", { name: COLLECT.collectYourself });
+    expect(await screen.findByText(/Estimated fee/)).toBeVisible();
+    await userEvent.click(collect);
+    expect(collect).toBeDisabled();
+    expect(collectReview.quote).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Check fee again" }));
+    expect(await screen.findByText(/Estimated fee/)).toBeVisible();
+    expect(collectReview.submit).toHaveBeenCalledOnce();
+  });
+
   it("blocks confirmation if the browser clock passes expiry before the timer runs", async () => {
     collectReview.quote.mockResolvedValue(quote);
     await open("Withdrawals");
