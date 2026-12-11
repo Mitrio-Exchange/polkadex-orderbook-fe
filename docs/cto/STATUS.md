@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 107. PR #212 merged at 4952412. Simple now follows one waiting order per wallet and pair across tab reloads (#92). A fresh check can verify its signed outcome after the order leaves the book. The stop journal stays separate. Dated recent-only transfer coverage (#64) is next. Live race qualification, multi-file outcomes and independent review remain open.
+
 2026-12-11, Iteration 106. PR #211 merged at 3d467ca. Order History and Trade History now export the scope of a successful empty recent read when the index is unavailable (#64). The file identifies the wallet, dates and read time and leaves the historical count unknown. Next is a reload-safe reference for following a waiting order in Simple (#92). Deployed-source and independent checks remain open.
 
 2026-12-11, Iteration 105. PR #210 merged at 359bc32. Simple can check a past order for the selected wallet and pair against a finalized file (#92). A verified partial fill shows the remaining lots at that record. Exact stop-request recovery and live race qualification remain open. The next increment covers recent-only empty history exports (#64).
