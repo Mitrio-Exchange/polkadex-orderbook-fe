@@ -397,3 +397,11 @@ it("lets the sender reread a failed local record without sending coins", async (
   expect(retrySaved).toHaveBeenCalledOnce();
   expect(withdrawMutate).not.toHaveBeenCalled();
 });
+
+it("keeps the confirmation above older requests when this device has saved sends", () => {
+  savedRequests = [{ nonce: 1, asset: "native", amount: "1", decimals: 12, ticker: "Unit", state: "requested", seq: 3 }];
+  render("/wallet/send");
+  const confirm = screen.getByRole("button", { name: M.confirm });
+  const saved = screen.getByRole("heading", { name: "Sends saved on this device" });
+  expect(confirm.compareDocumentPosition(saved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

@@ -61,3 +61,16 @@ it("rereads local requests on a storage event without a wallet prompt", async ()
   expect(mock.withdraw).not.toHaveBeenCalled();
   expect(mock.getSigner).not.toHaveBeenCalled();
 });
+
+it("refreshes the tracker on a same-tab write and never waits for network access", async () => {
+  const { onlineManager } = await import("@tanstack/react-query");
+  onlineManager.setOnline(false);
+  try {
+    mock.withdrawalAttempts.mockReset().mockReturnValueOnce([]).mockReturnValue([{ nonce: 31 }]);
+    const { result } = renderHook(() => useWithdraw(true), { wrapper });
+    await waitFor(() => expect(result.current.attempts).toEqual([]));
+    act(() => window.dispatchEvent(new Event("venue-withdrawal-request")));
+    await waitFor(() => expect(result.current.attempts).toEqual([{ nonce: 31 }]));
+    expect(mock.getSigner).not.toHaveBeenCalled();
+  } finally { onlineManager.setOnline(true); }
+});
