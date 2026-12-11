@@ -104,6 +104,60 @@ describe("network record links", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("This link does not match a transfer on the configured network.");
     expect(networkConnection).not.toHaveBeenCalled();
   });
+  it.each([
+    ["venueSettlement", "claimWithdrawal", "The network paid these coins to the wallet shown."],
+    ["venueSettlement", "claimWithdrawalUnsigned", "The network paid these coins to the wallet shown."],
+    ["venueSettlement", "claimWithdrawalTo", "The network sent these coins to another exchange."],
+    ["utility", "batchAll", "The network recorded this send. We do not know where the coins went."],
+    ["venueSettlement", "submitSnapshot", "The network recorded this send. We do not know where the coins went."],
+    ["otherPallet", "claimWithdrawal", "The network recorded this send. We do not know where the coins went."],
+  ])("identifies the destination of a finalized collection from its own call (%s.%s)", async (section, method, expected) => {
+    const { block, events } = networkFixture();
+    events.shift();
+    events.push({ event: { section: "system", method: "ExtrinsicSuccess", data: [] }, phase: events[0].phase });
+    Object.assign(block.extrinsics[0], { method: { section, method } });
+    openRecord(recordPath("withdrawal", "9007199254740993-2"));
+    expect(await screen.findByText(blockHash)).toBeVisible();
+    expect(screen.getByText(expected)).toBeVisible();
+    expect(screen.getByText("Address on the send")).toBeVisible();
+    expect(screen.getByText("500000000")).toBeVisible();
+    expect(screen.getByText(account)).toBeVisible();
+  });
+
+  it.each(["absent result", "failed", "both results", "duplicate success", "other pallet result", "other phase", "other claim", "no method", "initialization", "zero"])(
+    "withholds a wallet payment for ambiguous or empty collection evidence (%s)", async problem => {
+      const { block, events } = networkFixture();
+      events.shift();
+      if (problem !== "no method") Object.assign(block.extrinsics[0], { method: { section: "venueSettlement", method: "claimWithdrawal" } });
+      const phase = events[0].phase;
+      if (problem !== "absent result" && problem !== "failed") events.push({ event: { section: "system",
+        method: "ExtrinsicSuccess", data: [] }, phase: { ...phase, asApplyExtrinsic: problem === "other phase" ? 1 : 0 } });
+      if (problem === "duplicate success") events.push(events[1]);
+      if (problem === "other pallet result") events[1].event.section = "outside";
+      if (problem === "failed" || problem === "both results") events.push({ event: { section: "system", method: "ExtrinsicFailed", data: [] }, phase });
+      if (problem === "other claim") events.push({ event: { ...events[0].event, data: ["44", ...events[0].event.data.slice(1)] }, phase });
+      if (problem === "initialization") Object.assign(phase, { isApplyExtrinsic: false, isInitialization: true });
+      if (problem === "zero") events[0].event.data[4] = "0";
+      openRecord(recordPath("withdrawal", "9007199254740993-2"));
+      expect(await screen.findByText(blockHash)).toBeVisible();
+      expect(screen.getByText(problem === "zero" ? "No coins were paid in this collection." :
+        "The network recorded this send. We do not know where the coins went.")).toBeVisible();
+      expect(screen.queryByText("The network paid these coins to the wallet shown.")).toBeNull();
+    },
+  );
+
+  it("never borrows another transaction's wallet destination for a finalized collection", async () => {
+    const { block, events } = networkFixture();
+    Object.assign(block.extrinsics[0], { method: { section: "venueSettlement", method: "claimWithdrawal" } });
+    block.extrinsics.push(Object.assign({ hash: asHex(headHash) }, { method: { section: "utility", method: "batch" } }));
+    events[1].phase.asApplyExtrinsic = 1;
+    events.push({ event: { section: "system", method: "ExtrinsicSuccess", data: [] }, phase: events[1].phase });
+    openRecord(recordPath("withdrawal", "9007199254740993-2"));
+    expect(await screen.findByText(blockHash)).toBeVisible();
+    expect(screen.getByText("The network recorded this send. We do not know where the coins went.")).toBeVisible();
+    expect(screen.queryByText("The network paid these coins to the wallet shown.")).toBeNull();
+  });
+
   it.each(["unfinalized", "node network", "historical venue", "block hash", "event kind", "wrong leaf", "repeated leaf"])("withholds a transfer record for %s evidence", async problem => {
     const { api, at, block, chain, events } = networkFixture();
     if (problem === "unfinalized") chain.getHeader = async () => ({ hash: asHex(headHash), number: "4789" });

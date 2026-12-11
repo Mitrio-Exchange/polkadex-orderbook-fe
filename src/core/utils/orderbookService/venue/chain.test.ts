@@ -288,6 +288,11 @@ describe("the reads", () => {
     expect((await r.claimRecord({ snapshotId: 3, index: 0, asset: "native" })).status).toBeNull();
   });
 
+  it.each([undefined, "false", 0])("refuses an unreadable live collection marker (%s)", async isNone => {
+    api.query.venueSettlement.claimedIndex.mockResolvedValueOnce({ isNone } as never);
+    await expect(reader().reader.claimRecord({ snapshotId: 2, index: 0, asset: "native" })).rejects.toThrow();
+  });
+
   it("sees a dispute on an earlier snapshot holding the slow lane, and none on a later one (venue ruling 82)", async () => {
     const { reader: r } = reader();
     chain.disputed = [1];

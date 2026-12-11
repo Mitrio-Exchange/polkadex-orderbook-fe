@@ -8,7 +8,7 @@ import type { SubmittableExtrinsic } from "@polkadot/api/types";
 import type { Codec } from "@polkadot/types/types";
 import { base58Decode, checkAddressChecksum, decodeAddress, encodeAddress } from "@polkadot/util-crypto";
 
-import { exitRecord as venueExitRecord } from "@/venue/chain";
+import { exitRecord as venueExitRecord, hasClaimedIndex } from "@/venue/chain";
 import { disputeThrough } from "@/venue/claims";
 import { ASSET, MARKET, type ScopeInput } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
@@ -271,7 +271,7 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
             publicDispute: typeof by === "object" && by !== null && "public" in by,
             slowLaneOpensAt: big(record?.slowLaneOpensAt),
             claimsClosed: record?.claimsClosed === true,
-            claimed: !(claimed as unknown as { isNone: boolean }).isNone,
+            claimed: hasClaimedIndex(claimed),
             fastLaneRoom: room > 0n ? room : 0n,
             now: BigInt(number.toString()),
             disputePending: disputeThrough(snapshotId, {

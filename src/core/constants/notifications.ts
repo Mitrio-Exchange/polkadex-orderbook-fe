@@ -64,7 +64,7 @@ function fillNotice(order: Order, closed: boolean): NotificationPayload {
 function transferNotice(tx: Transaction, direction: TransferDirection): NotificationPayload {
   const adding = direction === "deposit";
   const kind = transferStatusKind(tx.status, direction);
-  const finished = kind === "added" || kind === "collected";
+  const finished = kind === "added";
   return {
     category: "General",
     message: N.title(adding ? TERMS.addFunds : TERMS.sendToWallet, coinSize(tx.amountText ?? tx.amount, tx.asset.ticker)),

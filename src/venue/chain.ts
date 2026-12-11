@@ -61,6 +61,13 @@ const statusOf = (record: { status?: unknown } | null): ClaimRecord["status"] =>
   return status === "accepted" || status === "disputed" || status === "revoked" ? status : null;
 };
 
+// ClaimedIndex is an Option. A missing or incompatible marker cannot establish either outcome.
+export function hasClaimedIndex(value: Codec): boolean {
+  const isNone = (value as Codec & { isNone?: unknown })?.isNone;
+  if (typeof isNone !== "boolean") throw new VenueError({ kind: "unavailable", message: "Could not read the collection marker." });
+  return !isNone;
+}
+
 // Ruling 74: what the chain says about one leaf, the reads of the pallet's verify_claim, at the best
 // block. ClaimedIndex is set by the verifiers' unsigned claim as by a claim by hand. Ruling 82: the
 // open disputes, SnapshotNonce and MaxRevokeSpan say whether a dispute holds the slow lane.
@@ -93,7 +100,7 @@ export const claimRecord =
       publicDispute: typeof by === "object" && by !== null && "public" in by,
       slowLaneOpensAt: big(record?.slowLaneOpensAt),
       claimsClosed: record?.claimsClosed === true,
-      claimed: !(claimed as unknown as { isNone: boolean }).isNone,
+      claimed: hasClaimedIndex(claimed),
       fastLaneRoom: room > 0n ? room : 0n,
       now: BigInt(number.toString()),
       disputePending: disputeThrough(id, {

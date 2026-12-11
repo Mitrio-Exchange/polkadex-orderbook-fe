@@ -1131,6 +1131,21 @@ describe("collection evidence in Sends to wallet", () => {
     view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
     expect(screen.queryByText(source.extrinsicHash)).toBeNull();
   });
+  it("shows indexed evidence on a single checked send and returns to the observed status when the lookup fails", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    serve([collectionResult, { errors: [{ message: "gone" }] }]);
+    start();
+    await userEvent.click(button());
+    const indexed = "We found a record. Open it to check where the coins went.";
+    expect(await screen.findByText(indexed)).toBeVisible();
+    const [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Status")]).toBe(indexed);
+    await userEvent.click(button());
+    expect(await screen.findByText("Could not check this record. Try again.")).toBeVisible();
+    expect(screen.queryByText(indexed)).toBeNull();
+    expect(screen.getByText("A collection was seen. The wallet payment still needs a check.")).toBeVisible();
+  });
+
   it("keeps the collected row through an empty lookup and a failed retry", async () => {
     serve([{ data: { ...healthFixture.data, venueWithdrawals: { nodes: [], pageInfo: { endCursor: null, hasNextPage: false } } } },
       { errors: [{ message: "offline" }] }]);
@@ -1323,6 +1338,25 @@ describe("collection evidence in Sends to wallet", () => {
     view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
     expect(screen.queryByText("No collection records in this read.")).toBeNull();
   });
+  it("keeps wallet receipt unconfirmed in History and CSV for a live marker or an indexed collection", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    serve([collectionResult]);
+    start();
+    const observed = "A collection was seen. The wallet payment still needs a check.";
+    const indexed = "We found a record. Open it to check where the coins went.";
+    expect(screen.getByText(observed)).toBeVisible();
+    expect(screen.queryByRole("button", { name: COLLECT.collectYourself })).toBeNull();
+    let [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Status")]).toBe(observed);
+    await userEvent.click(loadCollections());
+    await screen.findByText("Network height 4826");
+    expect(screen.getByText(indexed)).toBeVisible();
+    expect(screen.getByRole("link", { name: "View network record" })).toBeVisible();
+    [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Status")]).toBe(indexed);
+    expect(screen.queryByText("Your coins are in your wallet.")).toBeNull();
+  });
+
   it("removes a confirmed collected leaf from the claim action", async () => {
     lists = { ...ROWS, allWithdrawals: [{ ...collected, status: "READY" }] };
     serve([collectionResult]);

@@ -653,7 +653,13 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
   };
   const logBlockOf = (row: { logReadBlock?: string }) =>
     !isSend && depositHash(row.logReadBlock) ? row.logReadBlock : null;
-  const statusText = (t: CheckedSend) => t.depositRecord && t.sourceIndex === undefined ? HISTORY.depositReceipt : TRANSFER_STATUS[transferStatusKind(t?.status, direction)];
+  const statusText = (t: CheckedSend) => {
+    if (isSend && (t.networkRecord || (!t.collection?.isError && t.collection?.data?.ok && t.collection.data.value))) {
+      return HISTORY.indexedCollection;
+    }
+    if (t.depositRecord && t.sourceIndex === undefined) return HISTORY.depositReceipt;
+    return TRANSFER_STATUS[transferStatusKind(t.status, direction)];
+  };
   return (
     <Table cols="3">
       <div className="flex justify-end px-3 pt-2">

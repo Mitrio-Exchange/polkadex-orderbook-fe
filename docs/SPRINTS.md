@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 81, verify the destination of a collection (#59)
+
+History and CSV distinguish a live collection marker from an indexed record. Home keeps the observed send linked to History. Current and saved wallet notices use informational wording while the payment is unverified. The network-record page checks the finalized event and the transaction at that event's position. It identifies direct signed or unsigned wallet payments, sends to another exchange, zero amounts and collections whose destination cannot be established.
+
+**Red run.** At 82b98d7 seven tests failed in History and the shared network-record route. History said the wallet had received the coins based on a live marker, and the finalized record showed no destination. At cb7a2f7 twelve tests failed on a one-row lookup, Home, current and stored notices, or incomplete and contradictory dispatch evidence. At 27e015d nine failed on cross-wallet withdrawal streams, malformed live claim markers and the plain-language destinations. The copy guard had flagged the term venue and long or dense wording. At 3e527f6 the typed deposit receipt lacked an explicit null destination against the prior reader, and five route cases lacked a distinct label for the address on the send. At df86c30 the revised plain-language address label failed five route cases before it was added.
+
+**Green run.** With Node 22 and the tracked example configuration, all 5,695 tests in 275 files passed. TypeScript, repository guards and the production build passed. The build retains its bundle-size warning.
+
+**Mutation probes.** All 28 runtime changes failed a targeted test and were restored. A test of a wrapper from a different pallet initially missed an unrecognized method within the configured pallet. Commit 6d54a05 exercised an unrelated method of that pallet and a conflicting or foreign dispatch result.
+
+| Targeted test (name or parameterized prefix) | Deliberate changes caught |
+| --- | --- |
+| identifies the destination | skip signed wallet payouts, skip unsigned wallet payouts, call to another venue marked as wallet, same call name on another pallet, treat another venue method as direct, hide verified destination, mislabel the send address |
+| ambiguous or empty | drop amount test, borrow success from another transaction, ignore multiple claims, use a non-system dispatch outcome, ignore failure alongside success, dispatched failure treated as success, assume success when missing, initialization assigned a wallet payout |
+| never borrows another transaction | lookup transaction zero |
+| keeps a deposit | add a collection destination to a deposit |
+| keeps wallet receipt unconfirmed | ignore account history lookup, live marker asserts wallet payout |
+| shows indexed evidence on a single | ignore single-record lookup |
+| keeps a live collection | hide live send on Home |
+| CLAIMED | success notification for a live marker |
+| corrects a stored collection | retain the saved success, rewrite a deposit as a send, keep the success badge |
+| unreadable marker | SDK coerces malformed marker |
+| unreadable live collection marker | adapter coerces malformed marker |
+| refuses collection rows | use withdrawal stream from wrong wallet |
+
+**Pre-submission review.** Reviewed the full diff against main at b233d4e, issue #59, the previously merged expiry and fee work, and the pinned settlement implementation. Signed and unsigned direct claims transfer to the leaf wallet. A cross-venue claim emits the same WithdrawalClaimed event. Zero skips payment. The final review covered exact event and transaction positions, success/failure in the same phase, wrappers, unknown methods, per-row and bulk index reads, deposits and reload of older notifications. Review found that another wallet's stream or an unreadable ClaimedIndex option could produce a misleading live row. Added failing tests before correcting both paths. A cross-exchange record now labels the address separately from its destination. The maintained external UX notes were unavailable, so the review used the repository copy. [Pinned pallet implementation](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f821a916600e412c1cffe37564d8cd8aab/pallets/venue-settlement/src/lib.rs)
+
+**Not done.** #59 stays open. Verification used the production UI and local RPC, indexer and storage fixtures. Unrecognized or wrapped calls keep their destination unknown. Direct verified records certify a past payment to the displayed address. They do not establish today's wallet balance. A saved request with a lost reply still needs V8 or a verified public-log mapping to its assigned withdrawal ID. Release-deployment evidence for automatic collection and actual wallet payout, and independent review, remain outstanding. The venue team owns src/venue/chain.ts. Its live option reader was updated with tests.
+
+- TDD-red: 82b98d7 | src/App.home.test.tsx | src/lib/indexer/transferRecord.ts
+- TDD-red: 82b98d7 | src/App.home.test.tsx | src/pages/NetworkRecord.tsx
+- TDD-red: 82b98d7 | src/App.home.test.tsx | src/copy/history.ts
+- TDD-red: 82b98d7 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 82b98d7 | src/pages/History.test.tsx | src/copy/transferStatus.ts
+- TDD-red: cb7a2f7 | src/pages/Home.test.tsx | src/pages/Home.tsx
+- TDD-red: cb7a2f7 | src/core/constants/notifications.test.ts | src/core/constants/notifications.ts
+- TDD-red: cb7a2f7 | src/core/providers/public/settings/notificationStore.test.ts | src/core/providers/public/settings/helpers.ts
+- TDD-red: 27e015d | src/venue/chain.test.ts | src/venue/chain.ts
+- TDD-red: 27e015d | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 27e015d | src/core/utils/orderbookService/venue/chain.test.ts | src/core/utils/orderbookService/venue/chain.ts
+
 ## 2026-12-11 - Iteration 80, distinguish expiry from a return of trading funds (#59)
 
 History, its CSV export, Home and wallet notifications now distinguish an unpaid send whose collection window closed. They say the return to trading funds is unknown. The send remains accessible from Home. History keeps its exact amount and offers no manual collection for it. The chain adapter and the venue library give priority to the existing paid, revoked and dispute records. Older RETURNED rows follow the same rule, including saved withdrawal notices from previous releases.
