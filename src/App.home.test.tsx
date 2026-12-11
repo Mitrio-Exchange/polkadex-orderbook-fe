@@ -104,6 +104,34 @@ describe("network record links", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("This link does not match a transfer on the configured network.");
     expect(networkConnection).not.toHaveBeenCalled();
   });
+  it.each([
+    ["venueSettlement", "claimWithdrawal", "The network paid these coins to the wallet shown."],
+    ["venueSettlement", "claimWithdrawalUnsigned", "The network paid these coins to the wallet shown."],
+    ["venueSettlement", "claimWithdrawalTo", "The network sent these coins to another venue."],
+    ["utility", "batchAll", "The network confirmed collection. The destination is unknown."],
+    ["otherPallet", "claimWithdrawal", "The network confirmed collection. The destination is unknown."],
+  ])("identifies the destination of a finalized collection from its own call (%s.%s)", async (section, method, expected) => {
+    const { block, events } = networkFixture();
+    events.shift();
+    Object.assign(block.extrinsics[0], { method: { section, method } });
+    openRecord(recordPath("withdrawal", "9007199254740993-2"));
+    expect(await screen.findByText(blockHash)).toBeVisible();
+    expect(screen.getByText(expected)).toBeVisible();
+    expect(screen.getByText("500000000")).toBeVisible();
+    expect(screen.getByText(account)).toBeVisible();
+  });
+
+  it("never borrows another transaction's wallet destination for a finalized collection", async () => {
+    const { block, events } = networkFixture();
+    Object.assign(block.extrinsics[0], { method: { section: "venueSettlement", method: "claimWithdrawal" } });
+    block.extrinsics.push(Object.assign({ hash: asHex(headHash) }, { method: { section: "utility", method: "batch" } }));
+    events[1].phase.asApplyExtrinsic = 1;
+    openRecord(recordPath("withdrawal", "9007199254740993-2"));
+    expect(await screen.findByText(blockHash)).toBeVisible();
+    expect(screen.getByText("The network confirmed collection. The destination is unknown.")).toBeVisible();
+    expect(screen.queryByText("The network paid these coins to the wallet shown.")).toBeNull();
+  });
+
   it.each(["unfinalized", "node network", "historical venue", "block hash", "event kind", "wrong leaf", "repeated leaf"])("withholds a transfer record for %s evidence", async problem => {
     const { api, at, block, chain, events } = networkFixture();
     if (problem === "unfinalized") chain.getHeader = async () => ({ hash: asHex(headHash), number: "4789" });
