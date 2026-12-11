@@ -425,6 +425,15 @@ describe("reading the funding wallet's collected sends", () => {
     expect(query.query).toMatch(/_metadata\s*\{[^}]*genesisHash/);
     expect(query.variables).toEqual({ account: ALICE, after: null, first: PAGE_SIZE_DEFAULT });
   });
+  it("retains the validated collection page metadata independently of the health preflight", async () => {
+    const reply = answer(meta.genesisHash);
+    const { client } = make(meta.genesisHash, { data: { ...reply.data,
+      _metadata: { ...meta, lastProcessedHeight: "9007199254740993", targetHeight: "9007199254741004" } } });
+    const page = await client.collectionPages(ALICE, meta.genesisHash, null, null);
+    expect(page.error).toBeNull();
+    expect(page.source).toMatchObject({ genesisHash: meta.genesisHash, lastProcessedHeight: "9007199254740993", targetHeight: "9007199254741004" });
+  });
+
   it("pins collection pages to the reported deployment, including the page response", async () => {
     const { client, fetch } = make(meta.genesisHash, { data: { ...answer(meta.genesisHash).data,
       _metadata: { ...meta, deployments: { "1": "a-rebuilt-source" } } } });
