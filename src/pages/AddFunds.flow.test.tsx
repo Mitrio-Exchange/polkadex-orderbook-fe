@@ -203,6 +203,8 @@ it("opens a fresh review for the original budget only after receipt progress and
   expect(screen.queryByRole("dialog", { name: S.reviewBuy("PDEX") })).toBeNull();
   await act(async () => finish(mock.funds));
   const review = await screen.findByRole("dialog", { name: S.reviewBuy("PDEX") });
+  expect(within(review).getByText(M.ready)).toBeVisible();
+  expect(within(review).getByText(S.youHave("60", "USDT"))).toBeVisible();
   expect(screen.getByDisplayValue("30")).toBeInTheDocument();
   expect(mock.order).not.toHaveBeenCalled();
   await userEvent.click(within(review).getByRole("button", { name: S.buyButton("PDEX") }));
