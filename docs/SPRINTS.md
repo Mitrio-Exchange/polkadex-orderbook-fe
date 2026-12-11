@@ -7,6 +7,74 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 93, one order download for the selected dates (#64)
+
+Wallet > History > Orders offers one CSV for the selected dates after both sources have been read. It includes recent exchange-only orders and the latest indexed outcome per shared ID, newest first. Each source keeps its own units and read time. Rows include UTC bounds, coverage, index heights, gap and withdrawal-check status. The recent and indexed downloads remain available when conflicting records prevent a combined file.
+
+**Red run.**
+
+The first two route tests at 6d1f936 failed to find Export orders for these dates. Four more at 5bda76a failed on the missing action, missing conflict message and an old wallet's order remaining visible after switching wallets with the same device key. At 4d20b0d the review tests found an export for orders with contradictory shared terms and a recent CSV that turned an unknown side into Sell. The Chrome fixture lacked the new action at both widths. At 6ccfee3 a paused first exchange read offered the combined file and an entirely unkeyed range omitted its source hint. Two copy checks flagged hard-to-read messages. The shorter offline wording was specified at 99d2328 and the route test failed to find it before the copy change.
+
+**Green run.**
+
+With Node 22 and the example settings, 5,992 tests passed in 280 files. TypeScript, repository guards and the production build passed. Six Chrome layout tests passed across trades and orders at 320 px with 200% text and at 1280 px. The order checks read the downloaded bytes for the record source, both time columns, the long reason and the exact 128-bit lot quantity. The build retains its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| remove the funding wallet from the recent cache key | scopes recent order history |
+| export before the first exchange read starts | waits for the first exchange read |
+| show a paused first read as an empty list | waits for the first exchange read |
+| offer a combined file on an exchange failure | exports an index-only order after |
+| disconnect the completed index download | exports one order per ID across both |
+| drop indexed outcomes | exports one order per ID across both |
+| drop exchange-only orders | exports one order per ID across both |
+| replace an indexed overlap with an exchange record | exports one order per ID across both |
+| reverse chronological order | exports one order per ID across both |
+| reverse the order of large same-time IDs | retains exact exchange-only order amounts |
+| accept an ID larger than u64 | names the source download when every |
+| hide the source of every excluded order | names the source download when every |
+| ignore a shared ID with different markets | preserves the source downloads when an overlapping order has a different market |
+| ignore a shared ID with different sides | preserves the source downloads when an overlapping order has a different side |
+| ignore a shared ID with different order types | preserves the source downloads when an overlapping order has a different type |
+| accept different market IDs for exchange repeats | withholds the combined download for conflicting recent order market |
+| accept incompatible exchange fill amounts | withholds the combined download for conflicting recent order amount |
+| round the exact exchange price | retains exact exchange-only order amounts |
+| round the exact exchange amount | retains exact exchange-only order amounts |
+| report the requested amount as traded | retains exact exchange-only order amounts |
+| swap the exchange coin units | retains exact exchange-only order amounts |
+| mislabel the indexed source | exports one order per ID across both |
+| drop a legacy pair label | keeps the exchange side unknown |
+| export an unknown recent side as a sale | keeps the exchange side unknown |
+| hide a skipped order in CSV coverage | retains exact exchange-only order amounts |
+| omit which source supplies shared IDs | exports one order per ID across both |
+| omit the undated exchange window disclosure | retains exact exchange-only order amounts |
+| swap UTC date boundaries | exports one order per ID across both |
+| use the index read time for the exchange | exports one order per ID across both |
+| use the exchange read time for the index | exports one order per ID across both |
+| misplace the index height and gap | exports one order per ID across both |
+| lose the withdrawn-record check | exports one order per ID across both |
+
+**Pre-submission review.**
+
+Compared the branch with main at 1c678b9, B3 acceptance, the gateway mapper, account query keys, index paging and the earlier trade and order exports. Checked both wallet routes, source failures, paused first reads, empty successful reads, repeated and conflicting IDs, date bounds, sort ties above the safe integer limit, and separate coin and lot fields. Review fixes preserve unknown sides, prevent cross-wallet reuse, disclose skipped orders and prevent an unreached exchange from supplying an empty contribution. Both source files stay available on a conflict. The tracked UX learnings guided the review because the maintained external copy was unavailable.
+
+**Not done.**
+
+B3 and FC-09 remain partial. Shared IDs use the latest indexed outcome in the requested range. Different market, side or order type prevents combining the sources when both records identify that term. Indexed lot units and exchange coin amounts are reported independently. Orders have no measured fees or trade totals. Historic buy receipts, independent review, public-source rebuilding and release-testnet qualification remain open.
+
+- TDD-red: 6d1f936 | src/pages/History.test.tsx | src/components/wallet/OrderCsv.tsx
+- TDD-red: 6d1f936 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 6d1f936 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 6d1f936 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 5bda76a | src/pages/History.test.tsx | src/core/hooks/useOrderHistory.ts
+- TDD-red: 4d20b0d | src/pages/History.test.tsx | src/components/wallet/OrderCsv.tsx
+- TDD-red: 4d20b0d | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 6ccfee3 | src/pages/History.test.tsx | src/core/hooks/useOrderHistory.ts
+- TDD-red: 6ccfee3 | src/pages/History.test.tsx | src/components/wallet/OrderCsv.tsx
+- TDD-red: 99d2328 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 92, finalized trade snapshots in wallet History (#65)
 
 In Wallet > History > Trades, a user can select an indexed fill and check its operator snapshot against the configured venue's finalized chain state. The receipt shows the trade file root, the ID and height of the finalized record, and whether the record is disputed or its window is empty. A finalized withdrawal marks the affected receipt and date-range downloads. A failed read leaves the original receipt available for retry.
