@@ -405,6 +405,7 @@ export const createVenueService = (deps: {
       transport,
       token: (refused) => sessionOf(t).token(refused),
     });
+    if (!sameAccount(view.main, t.mainAddress)) throw new VenueError({ kind: "unavailable", message: HOME.sendsFailed });
     const accepted = view.withdrawals.filter((leaf) => leaf.accepted);
     // An asset can leave the trading catalogue while the account still has a send to collect.
     const ids = new Set([...view.pending, ...accepted].map((row) => row.asset));

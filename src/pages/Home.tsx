@@ -132,7 +132,7 @@ function PendingMoves({ rows, direction, loading, failed }: {
   if (failed) return <p role="alert">{adding ? T.addsFailed : T.sendsFailed}</p>;
   if (loading) return <p role="status">{adding ? T.checkingAdds : T.checkingSends}</p>;
   const pending = rows.map(row => ({ row, kind: transferStatusKind(row.status, direction) }))
-    .filter(({ kind }) => !["added", "collected", "failed"].includes(kind));
+    .filter(({ kind }) => kind !== "added" && kind !== "failed");
   if (!pending.length) return <p>{adding ? T.noAdds : T.noSends}</p>;
   return <ul className="space-y-2">
     {pending.map(({ row, kind }, index) => <li key={`${row.snapshot_id ?? ""}/${row.stid}/${index}`}>

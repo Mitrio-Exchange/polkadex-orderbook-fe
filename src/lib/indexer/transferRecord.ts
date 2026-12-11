@@ -6,6 +6,8 @@ import type { VenueConfig } from "@/venue/config";
 import { u8aToHex } from "@polkadot/util";
 import { accountBytes } from "@/venue/codec";
 
+type CollectionDestination = "wallet" | "venue" | "unknown" | "zero";
+
 type Network = Pick<VenueConfig, "rpcUrl" | "genesisHash" | "venueId" | "pallet">;
 const invalid = () => new Error("Could not verify finalized transfer evidence");
 
@@ -57,14 +59,30 @@ export function readTransferRecord(config: Network, target: TransferTarget, sign
     const nonce = isDeposit ? String(data[3]) : null;
     if (!asset || !depositInteger(units, 128) || (isDeposit && (!depositInteger(nonce) || nonce === "0"))) throw invalid();
     let extrinsicHash: string | null = null;
+    let destination: CollectionDestination | null = isDeposit ? null : units === "0" ? "zero" : "unknown";
     if (entry.phase.isApplyExtrinsic) {
       const index = entry.phase.asApplyExtrinsic.toString();
       if (!depositInteger(index, 32)) throw invalid();
-      const tx = block.extrinsics[Number(index)]?.hash.toHex();
-      if (!depositHash(tx)) throw invalid();
-      extrinsicHash = tx;
+      const extrinsic = block.extrinsics[Number(index)];
+      const txHash = extrinsic?.hash.toHex();
+      if (!depositHash(txHash)) throw invalid();
+      extrinsicHash = txHash;
+
+      // WithdrawalClaimed is also emitted when the payment goes into another venue.
+      // Attribute a destination only to a direct, successful call in this event's phase.
+      if (destination === "unknown" && extrinsic.method?.section === pallet) {
+        const samePhase = events.filter(({ phase }) => phase.isApplyExtrinsic && phase.asApplyExtrinsic.toString() === index);
+        const claims = samePhase.filter(({ event }) => event.section === pallet && event.method === "WithdrawalClaimed");
+        const outcomes = samePhase.filter(({ event }) => event.section === "system" &&
+          (event.method === "ExtrinsicSuccess" || event.method === "ExtrinsicFailed"));
+        if (claims.length === 1 && outcomes.length === 1 && outcomes[0].event.method === "ExtrinsicSuccess") {
+          const method = extrinsic.method.method;
+          if (method === "claimWithdrawal" || method === "claimWithdrawalUnsigned") destination = "wallet";
+          if (method === "claimWithdrawalTo") destination = "venue";
+        }
+      }
     } else if (!entry.phase.isInitialization && !entry.phase.isFinalization) throw invalid();
     return { hash, height: target.height, eventIndex, timeMs: Number(ms), extrinsicHash,
-      account, asset, units, nonce, snapshot: isDeposit ? null : first, leaf: isDeposit ? null : second };
+      account, asset, units, nonce, destination, snapshot: isDeposit ? null : first, leaf: isDeposit ? null : second };
   }, 10_000, signal);
 }

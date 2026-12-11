@@ -535,7 +535,7 @@ message, no network fee). Tracker: "On its way. About 6 minutes." Result:
 | Pending | On its way. About N minutes. | We send funds out in groups every few minutes. |
 | Being claimed | Arriving now. | none |
 | Waiting (large) | Large amount. Arriving in about N minutes. | Large amounts take a little longer. |
-| Claimed | In your wallet. | Link to the network record |
+| Collection observed | A collection was seen. The wallet payment still needs a check. | An indexed record links to its finalized network event. The direct call in that event shows whether the coins went to the wallet or another exchange. A wrapped or unknown call keeps the destination unknown. |
 | Delayed (someone asked the network to check) | Delayed. Someone asked the network to check this group. | Smaller amounts may still arrive. There is no set time. |
 | Delayed (one of the checkers asked) | Delayed. The network is checking this group. | Nothing from this group can arrive until the check ends. There is no set time. |
 | Not sent from this group | Not sent yet. The network stopped this group. | The network's voters must agree on a fix. We do not know when. We will show it here. |
