@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import healthFixture from "@/lib/indexer/fixtures/health.json";
 import outcomeVector from "@/venue/fixtures/outcomes-vectors.json";
 import { hexToU8a } from "@polkadot/util";
+import { FollowedOrderPanel } from "./FollowedOrderPanel";
 import { WaitingTrades } from "./WaitingTrades";
 import { WAITING_TRADES as T } from "@/copy/waitingTrades";
 import { STOP_TRADE as C } from "@/copy/stopTrade";
@@ -268,6 +269,58 @@ describe("waiting trades inside Simple", () => {
         expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe("13");
         expect(mock.gate).not.toHaveBeenCalled();
         expect(mock.cancel).not.toHaveBeenCalled();
+      });
+
+      it("keeps an imported number without an index and explains when a download fails", async () => {
+        index.state = "none";
+        try {
+          render(<MemoryRouter><FollowedOrderPanel visible market={record.market} onForget={vi.fn()}>
+            {() => null}
+          </FollowedOrderPanel></MemoryRouter>);
+          open();
+          expect(screen.queryByRole("button", { name: "Save order reference" })).toBeNull();
+          choose(async () => JSON.stringify(record));
+          fireEvent.click(await screen.findByRole("button", { name: "Follow order 14" }));
+          expect(screen.getByText("Order reference file")).toHaveFocus();
+          expect(screen.getByText("Followed order 14")).toBeVisible();
+          expect(screen.getByRole("link", { name: T.history })).toHaveAttribute("href", "/wallet/activity?tab=orders");
+          vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("disk"); });
+          fireEvent.click(screen.getByRole("button", { name: "Save order reference" }));
+          expect(screen.getByRole("alert")).toHaveTextContent(/could not save.*file/i);
+          expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe("14");
+        } finally { index.state = "ready"; }
+      });
+
+      it("clears the preview when another live row is followed and discards a late file after a wallet switch", async () => {
+        const view = mount(); open();
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        await follow(13);
+        expect(apply).not.toBeInTheDocument();
+        let finish!: (text: string) => void;
+        choose(() => new Promise(resolve => { finish = resolve; }));
+        mock.trader.mainAddress = "0x" + "cd".repeat(32);
+        view.rerender(tree());
+        open();
+        await act(async () => finish(JSON.stringify(record)));
+        expect(screen.queryByRole("button", { name: "Follow order 14" })).toBeNull();
+        expect(screen.getByLabelText("Order ID")).toHaveValue("");
+        expect(sessionStorage.length).toBe(1);
+      });
+
+      it("clears a preview on malformed input and lets the same file be picked again", async () => {
+        mount(); open();
+        const input = screen.getByLabelText("Open order reference") as HTMLInputElement;
+        Object.defineProperty(input, "value", { writable: true, value: "order.json" });
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        expect(input.value).toBe("");
+        choose(async () => "{");
+        expect(apply).not.toBeInTheDocument();
+        expect(await screen.findByRole("alert")).toHaveTextContent(/file/i);
+        choose(async () => JSON.stringify(record));
+        expect(await screen.findByRole("button", { name: "Follow order 14" })).toBeVisible();
+        expect(screen.queryByRole("alert")).toBeNull();
       });
 
       it("drops an old read after another choice and never offers a stale ID for an unreadable file", async () => {
