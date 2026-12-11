@@ -375,6 +375,22 @@ told that an earlier file is needed for the terms. A matching refused order
 reports only the refusal. Refused cancels and bulk cancels do not create past
 orders. The proposed aggregate mapping still requires a real handler response.
 
+**Find network records** in Order History and Trade History reads the venue's
+`SnapshotNonce` at a finalized block. Starting at that ID, it checks at most
+eight `Snapshots` entries down to ID 1 at that same head. **Find older records**
+starts immediately below the last ID that was scanned. The range, height and
+block hash describe each individual page. An empty counter, an empty range
+and a failed read have different results. A retry repeats the failed range.
+IDs and boundaries stay exact through the full u64 range.
+
+Missing and governance entries have no operator file to select. A dispute,
+withdrawal or empty outcomes root makes an operator file unavailable. The
+list uses no wallet address or index. Opening a choice checks the operator
+record again, validates the archive root and rechecks finalized state before
+showing wallet data. A later change to status or conflicting proof updates
+the existing wallet result. Finding a record alone cannot establish that a
+wallet traded, nor establish complete date-range coverage.
+
 In Order History, **Read orders from this record** checks the full operator
 file directly against the finalized venue record before and after download.
 The order projection tracks both sides of each fill by order ID. An accepted

@@ -7,6 +7,70 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 104, finding finalized wallet history records (#65)
+
+In Wallet History, Find network records now lets a wallet open an order or trade file without typing its record number. The first search starts at the venue's latest snapshot counter, and Find older records scans the next eight IDs or the remaining range. The source height, final block hash and scanned IDs are visible. The listing covers the whole venue. Choosing an accepted record checks its file again and filters the results to this wallet and date range. Searches require no index, wallet signature or gateway session.
+
+**Red run.**
+
+At 24c50b8, the chain test failed because tradeSnapshotPage did not exist. Both normal Wallet History tests failed to find the Find network records button. At 382e831, focused chain, service and finder tests failed before bounded lookup, empty, failure, retry and selection support existed. Both browser widths failed at the missing Find network records action. At 7dd0b33, the withdrawal and conflicting finalized head tests failed at that same missing action. Review tests at ebcb333 exposed stale choices after a newer dispute, conflicting heads across disjoint pages, a previously exported receipt surviving a root mismatch, and missing plain-language scope. At 7d66746, a valid withdrawal was lost when a different record in the same page conflicted. Commands used Vitest for chain.test.ts, service.test.ts, NetworkRecordFinder.test.tsx, WalletSnapshotOrders.test.tsx, WalletSnapshotTrades.test.tsx and History.test.tsx, plus Playwright's indexed-orders.spec.ts.
+
+**Green run.**
+
+Using Node 22 and .env.example, 6,245 Vitest tests in 284 files passed. TypeScript, yarn guards and the production build passed. Fourteen local Chrome checks passed for order, trade and empty-range history. At 320 px with 200% text and at 1280 px, Chrome found a record, checked that its hash fit, read the official signed-file vector and downloaded its wallet order receipt. RPC and index responses were fixtures. The build retained its existing chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| ignore a malformed finalized counter | checks the discovery network, operator data and finalized height even on an empty page |
+| fail the whole page on a governance record | finds operator record numbers from a single finalized head without an index or a supplied ID |
+| remove the deadline on discovery | bounds a stalled lookup for the latest finalized records |
+| route discovery to a single-record lookup | uses the configured chain to find signed records without a wallet or gateway call |
+| offer an already withdrawn record | shows the checked range and head, opens only usable records and reads the next older page on request |
+| mislabel a disputed record as fileless | shows the checked range and head, opens only usable records and reads the next older page on request |
+| offer an empty outcomes root for download | shows the checked range and head, opens only usable records and reads the next older page on request |
+| open a different record from the selected ID | shows the checked range and head, opens only usable records and reads the next older page on request |
+| skip the oldest displayed record when paging | shows the checked range and head, opens only usable records and reads the next older page on request |
+| restart at the tip instead of retrying a failed older page | keeps a failed older lookup distinct from an empty page and retries the same range |
+| keep stale choices on a failed search | keeps a failed older lookup distinct from an empty page and retries the same range |
+| call an empty chain an empty scanned range | shows a confirmed empty venue without suggesting an older page |
+| leave the order picker on its older accepted status | hides a discovered file choice after a newer individual check finds a dispute |
+| leave the trade picker on its older accepted status | hides a discovered file choice after a newer individual check finds a dispute |
+| disconnect the finder from Wallet History | finds and reads a wallet order file without entering a network record number |
+| trust a selected file from a different discovery head | checks a chosen file against the record found at the finalized discovery head |
+| allow the finalized height to go backwards | rejects incompatible finalized observations on disjoint discovery pages (4849, aa) |
+| accept a reused finalized hash at a different height | rejects incompatible finalized observations on disjoint discovery pages (4851, 33) |
+| keep exporting a file whose root conflicts | withdraws the displayed proof when discovery contradicts its signed root at the same head |
+| keep an earlier checked file after a dispute | removes an already checked wallet file when discovery observes a later dispute or withdrawal |
+| discard a confirmed withdrawal alongside an unrelated bad record | keeps a confirmed withdrawal when another discovered record conflicts with a previous read |
+| read nine IDs in one action | scans at most eight record numbers per action and pages older without rounding u64 IDs |
+| read the boundary ID twice | scans at most eight record numbers per action and pages older without rounding u64 IDs |
+| round a record number above the safe integer limit | scans at most eight record numbers per action and pages older without rounding u64 IDs |
+| invent a search range for an empty chain | reports an empty venue tip without querying record zero |
+| accept an older cursor at the last possible record | rejects an invalid discovery cursor 1 |
+| look beyond the live record counter | rejects an invalid discovery cursor 7 |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main at e0d8f0e, B4, #208's file reconstruction and #209's signed order receipts. Traced both History flows and their downloads. Compared the snapshot counter with the tracked pallet notes, verified exact u64 range arithmetic, timeouts, governance and missing slots, retry ranges, and the finalized genesis and venue checks reused by single-record reads. Review found that a newer individual dispute must disable an older page's choice, different pages cannot regress to an incompatible head, and conflicting data for a previously checked record must invalidate that proof. Added failing tests before each fix. A mixed page now preserves an independently confirmed withdrawal even when another record fails consistency checks. The copy test caught a long word in the wallet scope. A malformed-counter mutation initially survived because a separate invalid record also rejected the read. An isolated zero counter now catches the intended validation. Rechecked the restored final diff, tests and source labels. The maintained external UX copy was unavailable, so review used the tracked copy.
+
+**Not done.**
+
+B4 and FC-09 remain partial. Each search covers up to eight record numbers at the displayed finalized head. The user opens individual files. The listing does not establish complete wallet history over a date range. Deployed index and venue qualification, wider replay and independent review remain open. The next P0 work under #92 is showing evidenced waiting-trade outcomes in Simple.
+
+- TDD-red: 24c50b8 | src/core/utils/orderbookService/venue/chain.test.ts | src/core/utils/orderbookService/venue/chain.ts
+- TDD-red: 382e831 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 382e831 | src/components/wallet/NetworkRecordFinder.test.tsx | src/components/wallet/NetworkRecordFinder.tsx
+- TDD-red: 24c50b8 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 7dd0b33 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: ebcb333 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 7d66746 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 24c50b8 | src/pages/History.test.tsx | src/components/wallet/WalletSnapshotTrades.tsx
+- TDD-red: 24c50b8 | src/pages/History.test.tsx | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: ebcb333 | src/components/wallet/WalletSnapshotTrades.test.tsx | src/components/wallet/WalletSnapshotTrades.tsx
+- TDD-red: ebcb333 | src/components/wallet/WalletSnapshotOrders.test.tsx | src/components/wallet/WalletSnapshotOrders.tsx
+
 ## 2026-12-11 - Iteration 103, signed historical order receipts (#64)
 
 Wallet Order History now shows the coin received, fee, gross and net in the coin's smallest units when the signed executions account for every traded lot. The indexed order download, combined date-range download and independent wallet order download carry those same values. A buy receives base units and a sell receives quote units. A self-trade credits each order with its own role's fee. When two checked files supply the evidence, both remain identified in the independent download.

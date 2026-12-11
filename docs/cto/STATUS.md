@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 104. PR #209 merged at e0d8f0e. Wallet History now finds finalized operator record numbers and checks a chosen file without an index (#65). The next P0 increment brings signed waiting-trade outcomes to Simple (#92). Public venue qualification and independent review remain open.
+
 2026-12-11, Iteration 103. PR #208 merged at 5aa7abf. The frontend now exports the received coin, fee, gross and net for historical orders with complete signed executions (#64). The next B4 work covers finding finalized records directly from Wallet History (#65). Public source qualification and independent review remain open.
 
 2026-12-11, Iteration 102. PR #207 merged at 7dfffc2. Wallet Order History can reconstruct missing indexed orders from a selected public file and obtain terms from an earlier record (#65). Cross-window gaps and revocations limit the exported claims. Next is exact historical order receipt amounts under #64. Live public deployment and independent review remain open.
