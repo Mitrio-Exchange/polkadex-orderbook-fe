@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   LIST_VERSION,
+  withRevocations,
   clearHistory,
   listKey,
   memoryStorage,
@@ -57,6 +58,15 @@ const script = <K extends HistoryKind>(...answers: Collected<RowOf[K]>[]) => {
 let clock = 1_000_000;
 const CHAIN_OK = { genesisHash: GENESIS, deployment: '[["1","QmA"]]' };
 const deps = (storage = resilientStorage(memoryStorage())) => ({ storage, now: () => clock, chain: CHAIN_OK });
+
+it("marks withdrawn snapshot rows without changing the source results or hiding an existing mark", () => {
+  const flagged = { ...ORDERS[1], revoked: true };
+  expect(withRevocations("orders", [ORDERS[0], flagged], new Set([ORDERS[0].snapshotId])))
+    .toEqual([{ ...ORDERS[0], revoked: true }, flagged]);
+  expect(withRevocations("trades", [T1], new Set([T1.snapshotId]))).toEqual([{ ...T1, revoked: true }]);
+  expect(ORDERS[0].revoked).toBe(false);
+  expect(T1.revoked).toBe(false);
+});
 
 describe("keys", () => {
   it("one list per chain, account and kind, whatever the hex case", () => {
