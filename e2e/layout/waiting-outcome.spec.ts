@@ -90,3 +90,47 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
       node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
   });
 }
+
+test("moves a followed order into a fresh phone browser after the live row is gone", async ({ page, browser }) => {
+  const url = "/e2e/layout/index.html?follow&text=200";
+  await page.goto(url);
+  await page.getByRole("button", { name: "Show waiting trades" }).click();
+  await page.getByRole("group", { name: "Trade 23" }).getByRole("button", { name: "Follow order" }).click();
+  const section = page.getByText("Order reference file", { exact: true });
+  await expect(section).toBeVisible();
+  await section.click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save order reference" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("orderbook-order.json");
+
+  const phone = await browser.newPage({ viewport: { width: 320, height: 900 }, hasTouch: true });
+  try {
+    const target = new URL(page.url());
+    target.searchParams.set("gone", "1");
+    await phone.goto(target.href);
+    await phone.getByRole("button", { name: "Show waiting trades" }).click();
+    const order = phone.getByLabel("Order ID");
+    await expect(order).toHaveValue("");
+    const files = phone.getByText("Order reference file", { exact: true });
+    await files.press("Enter");
+    const picker = phone.getByLabel("Open order reference");
+    await picker.setInputFiles(await file.path());
+    const confirm = phone.getByRole("button", { name: "Follow order 23" });
+    await expect(confirm).toBeVisible();
+    await expect(order).toHaveValue("");
+    for (const action of [files, picker, confirm]) {
+      expect(await action.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.height >= 44 && rect.width >= 44 && rect.left >= 0 && rect.right <= 321;
+      })).toBe(true);
+    }
+    await confirm.press("Enter");
+    await expect(order).toHaveValue("23");
+    await expect(phone.getByText("Recorded outcome")).toHaveCount(0);
+    await phone.reload();
+    await phone.getByRole("button", { name: "Show waiting trades" }).click();
+    await expect(order).toHaveValue("23");
+    await expect(phone.getByRole("button", { name: "Check past order" })).toBeEnabled();
+  } finally { await phone.close(); }
+});
