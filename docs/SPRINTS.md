@@ -7,6 +7,38 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 77, send directly to the connected wallet (#59)
+
+Funds opens the send form at `/wallet/send`. Both older withdrawal URLs preserve coin selection. The form shows the full receiving wallet address, the spendable trading balance for Max, one confirmation and a link to withdrawal History. Moving to another network remains a separate action. After the user enters an amount, refreshing balances cannot silently select a different coin.
+
+**Red run.** Nine tests failed at 6f580c7 across the Funds link, router, Help and transfer form. Three more failed at 7224df2 for a carried Add funds draft, signed-out instructions and destination wording. Seven cases failed at 57bb975 when balances changed order, a ticker changed or collided with an ID, or the requested coin disappeared. Ran the affected Vitest files with the tracked example configuration before each fix.
+
+**Green run.** All 5,553 tests in 274 files passed, including 1,635 checks in the six focused suites. TypeScript, repository guards and the production build passed with Node 22 and the tracked example configuration. The build retains its large-chunk warning.
+
+**Mutation probes.** All 19 deliberate changes failed their targeted tests and were restored.
+
+| Tests | Changes caught |
+| --- | --- |
+| Funds links, canonical router and Help | Restore the old Funds URL, remove the bookmark redirect, mount the chooser, or drop the legacy Help topic. |
+| Send destination, draft, signed-out visitor and wallet change | Ignore the send route, restore the deposit draft, revert the connect instructions, allow the opposite direction, expose the direction switch, or display the old signer address. |
+| Collection guidance, exact coin and plain send wording | Link to the wrong History tab, omit the other-network handoff explanation, or change the destination label. |
+| Same coin after refresh, ambiguous ticker, exact ID and absent coin | Allow a new default after refresh, treat a pinned ID as an alias, accept a duplicate ticker, hide IDs for duplicate names, prefer a ticker over the exact ID, or reinterpret an absent ID as a ticker. |
+
+**Pre-submission review.** Reviewed the final changes against main at a9844c5 and both #59 acceptance criteria. Followed Funds, both old bookmarks, signed-out access, the general transfer page, Add funds and the separate other-network link. Review found an entered amount could follow a different coin after a balance refresh. The test-first fix binds it to the asset ID and disables confirmation if the coin disappears. Tests also cover switching wallets, duplicate names and a deposit draft arriving on the send route. The previous chooser tests were replaced with checks through the router and real transfer form. The maintained external UX file was unavailable for comparison. The review used the repository's UX guidance.
+
+**Still open.** Issue #59 remains open. A pending request still needs durable identity before dispatch, reload recovery and an exact withdrawal ID after a lost reply (V8). Fee and insufficient-fee handling for manual collection, operator auto-collection and finalized wallet payout need separate evidence. These tests use a venue fixture. No live transfer was made.
+
+- TDD-red: 6f580c7 | src/App.home.test.tsx | src/App.tsx
+- TDD-red: 6f580c7 | src/lib/routes/wallet.test.ts | src/lib/routes/wallet.ts
+- TDD-red: 6f580c7 | src/components/layout/AppShell.test.tsx | src/components/common/HelpLink.tsx
+- TDD-red: 6f580c7 | src/App.home.test.tsx | src/pages/Deposit.tsx
+- TDD-red: 6f580c7 | src/pages/Transfer.gate.test.tsx | src/pages/Transfer.tsx
+- TDD-red: 6f580c7 | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 6f580c7 | src/pages/Transfer.gate.test.tsx | src/copy/sendToWallet.ts
+- TDD-red: 7224df2 | src/pages/Transfer.gate.test.tsx | src/pages/Transfer.tsx
+- TDD-red: 57bb975 | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 57bb975 | src/pages/Transfer.gate.test.tsx | src/copy/sendToWallet.ts
+
 ## 2026-12-11 - Iteration 76, trade-history range export (#64)
 
 Trade History can read a funding wallet's trades between the selected dates, including both boundaries, without a trading key. The index must identify the configured network and its deployment. Each page is checked for the same source, account, dates and cursor order. Reads pause after 20 pages. The user can stop, resume after a failed page, or reread a completed range from the start. The new CSV is available only after all matching pages have arrived.

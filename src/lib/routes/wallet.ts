@@ -26,7 +26,7 @@
 export const WALLET = {
   root: "/wallet",
   deposit: "/wallet/deposit",
-  withdraw: "/wallet/withdraw",
+  withdraw: "/wallet/send",
   transfer: "/wallet/transfer",
   bridge: "/wallet/bridge",
   activity: "/wallet/activity",
@@ -49,6 +49,7 @@ export const TRADE = {
 export const LEGACY_ROUTES: Record<string, string> = {
   "/deposit": WALLET.deposit,
   "/withdraw": WALLET.withdraw,
+  "/wallet/withdraw": WALLET.withdraw,
   "/transfer": WALLET.transfer,
   "/bridge": WALLET.bridge,
   "/balances": WALLET.root,

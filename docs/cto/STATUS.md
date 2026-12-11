@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 77. Funds opens Send to wallet directly and keeps the selected coin across balance refreshes (#59). PR #182 merged at a9844c5. Saving and recovering a pending send and qualifying final payout remain open.
+
 2026-12-11, Iteration 76. History exports indexed trades for a wallet and date range (#64). PR #181 (#63) merged at c78f832 after its hosted checks passed. Live venue indexer evidence, indexed orders and historical base receipts remain open.
 
 2026-12-11, Iteration 75. PR #180 merged. History links indexed transfers to finalized network events (#63). The review corrected a deposit overlap check and added pre-submission review to the standing workflow. Indexed trade History (#64) is next. Live handler qualification remains open.
@@ -35,5 +37,3 @@
 2026-12-10, Iteration 60. PR #165 merged. Funds added reads all asset logs at one finalized block and shows the read block in History and CSV (#63). Indexed transfers and live reconciliation remain open. History v2 (#64) is queued for December 11.
 
 2026-12-10, Iteration 59. PR #164 merged. History links connected wallets missing a trading key to This device and keeps deposits readable (#64). Indexed coverage and live reconciliation remain open. Chain transfers (#63) are queued for December 11.
-
-2026-12-10, Iteration 58. PR #163 merged. Indexed transfer reads reject repeated cursors and retain their resume point on empty final pages (#63). Live reconciliation remains open. History v2 (#64) is queued for December 11.

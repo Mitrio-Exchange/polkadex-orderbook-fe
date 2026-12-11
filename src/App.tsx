@@ -123,7 +123,7 @@ export function App() {
         */}
         <Route path={WALLET.root} element={<Wallet />} />
         <Route path={WALLET.deposit} element={<Deposit />} />
-        <Route path={WALLET.withdraw} element={<Deposit />} />
+        <Route path={WALLET.withdraw} element={<Transfer />} />
         <Route path={WALLET.transfer} element={<Transfer />} />
         <Route path={WALLET.bridge} element={<Bridge />} />
         <Route path={WALLET.activity} element={<History />} />

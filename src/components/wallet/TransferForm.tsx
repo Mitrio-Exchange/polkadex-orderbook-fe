@@ -37,19 +37,21 @@ import { venueConfig, venueNative } from "@/config/venue";
 import { ADD_FUNDS as T } from "@/copy/addFunds";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { SEND_TO_WALLET as S } from "@/copy/sendToWallet";
-import { HISTORY_TAB } from "@/lib/routes/history";
+import { TERMS } from "@/copy/terms";
+import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { DEVICE_ACCESS } from "@/copy/deviceAccess";
 import { LOCAL_DEPOSIT_LIMIT as L } from "@/copy/localDepositLimit";
 import { exactFundingAmount, fundingContext, fundingShortfall, type FundingDraft } from "@/lib/wallet/fundingDraft";
 import { amountText } from "@/lib/trade/display";
 import { sameAccount } from "@/venue/codec";
 
-export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, onBroadcast, afterApplied }: {
-  draft: FundingDraft | null; mainAddress: string; ignored?: boolean; onFundingBusy?: (busy: boolean) => void; afterApplied?: ReactNode; onBroadcast?: (hash: string) => void;
+export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false, onFundingBusy, onBroadcast, afterApplied }: {
+  draft: FundingDraft | null; mainAddress: string; ignored?: boolean; sendToWallet?: boolean; onFundingBusy?: (busy: boolean) => void; afterApplied?: ReactNode; onBroadcast?: (hash: string) => void;
 }) {
   const inTrade = !!onFundingBusy;
   const [params, setParams] = useSearchParams();
-  const direction = inTrade ? "to-trading" : parseDirection(params.get("direction"));
+  const fixedDirection = sendToWallet ? "to-funding" : inTrade ? "to-trading" : null;
+  const direction = fixedDirection ?? parseDirection(params.get("direction"));
   const copy = directionCopy(direction);
 
   const { balances, loading, walletBalanceState } = useFunds() as {
@@ -73,7 +75,9 @@ export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, onBro
     [balances]
   );
 
-  const [assetId, setAssetId] = useState(draft?.assetId ?? params.get("asset") ?? "");
+  const [{ value: assetId, exact: exactAsset }, setAssetChoice] = useState({
+    value: draft?.assetId ?? params.get("asset") ?? "", exact: !!draft,
+  });
   const [amount, setAmount] = useState(direction === "to-trading" ? draft?.amount ?? "" : "");
   const [suggested, setSuggested] = useState(direction === "to-trading" && !!draft?.amount);
   const [sending, setSending] = useState(false);
@@ -84,7 +88,22 @@ export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, onBro
   const [result, setResult] = useState<TransferResultValue | null>(null);
   const [failure, setFailure] = useState(false);
 
-  const row = assetId ? rows.find((r) => r.id === assetId || (!draft && r.ticker === assetId)) : rows[0];
+  const withdrawal = direction === "to-funding";
+  const byTicker = useMemo(() => {
+    const matches = new Map<string, (typeof rows)[number] | null>();
+    if (withdrawal) {
+      for (const item of rows) matches.set(item.ticker, matches.has(item.ticker) ? null : item);
+    }
+    return matches;
+  }, [withdrawal, rows]);
+  const tickerMatch = !exactAsset && !/^(native|local:[0-9]+)$/.test(assetId) ? byTicker.get(assetId) : undefined;
+  let row = assetId ? rows.find(r => r.id === assetId || (!withdrawal && !draft && r.ticker === assetId)) : rows[0];
+  if (!row && withdrawal) row = tickerMatch ?? undefined;
+  const selectedId = row?.id;
+  // Bind a bookmark or default to the ID before a balance refresh can repoint the entered amount.
+  useEffect(() => {
+    if (withdrawal && selectedId && !exactAsset) setAssetChoice({ value: selectedId, exact: true });
+  }, [withdrawal, selectedId, exactAsset]);
   const metadata = (balances as { asset?: { id?: string; decimal?: number } }[] | undefined)?.find((b) => b.asset?.id === row?.id)?.asset;
   const { api } = useNativeApi();
   const senderAddress = (selectedWallet as { address?: string } | undefined)?.address ?? "";
@@ -239,7 +258,7 @@ export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, onBro
   return (
     <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
       {direction === "to-trading" && <DepositRecoveryFile recovery={recovery} disabled={busy} onReviewChange={setFileReview} />}
-      {!inTrade && <fieldset disabled={busy} className="contents">
+      {!fixedDirection && <fieldset disabled={busy} className="contents">
         <Segmented
           value={direction}
           onChange={(v) => setDirection(v as Direction)}
@@ -252,25 +271,28 @@ export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, onBro
       {ignored && <p role="status" className="text-sm text-muted">{T.ignored}</p>}
       {suggested && <p className="text-sm text-muted">{T.check} {T.notTrade}</p>}
 
-      <div className="flex items-center justify-center gap-3 text-sm">
+      {sendToWallet ? <div className="text-sm">
+        <span>{S.destination}</span>
+        <span className="block break-all font-mono">{mainAddress}</span>
+      </div> : <div className="flex items-center justify-center gap-3 text-sm">
         <span className="font-semibold">{copy.from}</span>
         <RiArrowLeftRightLine className="w-4 h-4 text-muted" />
         <span className="font-semibold">{copy.to}</span>
-      </div>
+      </div>}
 
       <Field label={M.coin}>
         <Select disabled={busy || inTrade} value={row?.id ?? ""} onChange={(e) => {
-          setAssetId(e.target.value); setAmount(""); setSuggested(false);
+          setAssetChoice({ value: e.target.value, exact: true }); setAmount(""); setSuggested(false);
         }}>
           {!row && <option value="">{loading ? T.loadingCoin : T.pickCoin}</option>}
           {rows.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.ticker}
+              {byTicker.get(r.ticker) === null ? S.namedCoin(r.ticker, r.id) : r.ticker}
             </option>
           ))}
         </Select>
       </Field>
-      {assetId && !row && !loading && <p role="alert" className="text-xs text-down">{T.chooseCoin}</p>}
+      {assetId && !row && !loading && <p role="alert" className="text-xs text-down">{tickerMatch === null ? S.sharedName : T.chooseCoin}</p>}
 
       {/*
         Said at the input, not at the confirmation. 5.11's second rule: the form
@@ -375,7 +397,10 @@ export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, onBro
           network sends the coins (ruling 74), and collecting by hand, with its fee, is
           the fallback. */}
       {direction === "to-funding" && <p role="note" className="text-xs text-muted">{S.collect}</p>}
-      {direction === "to-funding" && <p role="note" className="text-xs text-muted">{S.collectFallback}</p>}
+      {direction === "to-funding" && <p role="note" className="text-xs text-muted">
+        {S.collectFallback}{" "}
+        {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-accent-2 font-semibold">{TERMS.history}</Link>}
+      </p>}
       {failure && <p role="alert" className="text-xs text-down">{P.notSent}</p>}
       {busy && <p role="status" className="text-sm">{P[phase]}</p>}
       {direction === "to-trading" && fileReview && <p role="status" className="text-sm">{R.filePause}</p>}
@@ -393,7 +418,7 @@ export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, onBro
         <RiInformationLine className="w-4 h-4 shrink-0 text-accent-2" />
         <span>
           {/* The sentence that stops someone thinking this is an exit. */}
-          {M.sameNetwork(CHAIN.name)}{" "}
+          {sendToWallet ? S.order : M.sameNetwork(CHAIN.name)}{" "}
           <Link to={WALLET.bridge} state={suggested && draft && draft.assetId === row?.id ? { addFunds: draft } : undefined} className="text-accent-2 font-semibold">
             {M.otherNetwork}
           </Link>
