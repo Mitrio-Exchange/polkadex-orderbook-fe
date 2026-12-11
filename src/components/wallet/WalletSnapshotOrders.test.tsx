@@ -1,0 +1,44 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { blake2AsHex } from "@polkadot/util-crypto";
+import { hexToU8a } from "@polkadot/util";
+import vector from "@/venue/fixtures/outcomes-vectors.json";
+import { compact, concat } from "@/venue/scale";
+import { verifyOutcomes } from "@/lib/indexer/outcomes";
+import { WalletSnapshotOrders } from "./WalletSnapshotOrders";
+
+it("accepts only a canonical record number and keeps an already withdrawn order file visible as withdrawn", () => {
+  const check = vi.fn();
+  render(<WalletSnapshotOrders genesis="network" account="wallet" from={new Date(0)} through={new Date(1)}
+    indexed={null} withdrawn={new Set(["47"])} scope={{ reads: new Map(), check }} />);
+  const input = screen.getByLabelText("Network record number");
+  const submit = screen.getByRole("button", { name: "Read orders from this record" });
+  for (const value of ["", "047", "18446744073709551616"]) {
+    fireEvent.change(input, { target: { value } }); expect(submit).toBeDisabled();
+  }
+  fireEvent.change(input, { target: { value: "47" } }); fireEvent.click(submit);
+  expect(screen.getByText("Network record withdrawn")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Save wallet orders from this file" })).toBeNull();
+});
+
+it.each(["same height on different forks", "same hash at different heights", "earlier file accepted later"])(
+  "refuses to join signed order sources with %s", problem => {
+    const account = "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403";
+    const at = new Date(1700000021000);
+    function source(id: string, index: number) {
+      const bytes = hexToU8a(vector.records[index].scale);
+      const anchor = { snapshotId: id, outcomesRoot: blake2AsHex(bytes), governance: false as const, status: "accepted" as const,
+        blockNumber: id === "47" ? "300" : problem === "earlier file accepted later" ? "301" : "290",
+        finalizedHeight: id === "44" && problem === "same hash at different heights" ? "401" : "400",
+        finalizedHash: "0x" + (id === "44" && problem === "same height on different forks" ? "ef" : "ab").repeat(32) };
+      return { anchor, file: verifyOutcomes(concat(compact(1), bytes), anchor) };
+    }
+    const reads = new Map([["44/", source("44", 2)], ["47/", source("47", 4)]]);
+    render(<WalletSnapshotOrders genesis="network" account={account} from={at} through={at}
+      scope={{ check: vi.fn(), reads }} indexed={null} withdrawn={new Set()} />);
+    fireEvent.change(screen.getByLabelText("Network record number"), { target: { value: "47" } });
+    fireEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    fireEvent.change(screen.getByLabelText("Earlier record number"), { target: { value: "44" } });
+    fireEvent.click(screen.getByRole("button", { name: "Read earlier order terms" }));
+    expect(screen.getByText("Could not use the earlier record for these terms.")).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Wallet orders in the checked file" })).toBeNull();
+});

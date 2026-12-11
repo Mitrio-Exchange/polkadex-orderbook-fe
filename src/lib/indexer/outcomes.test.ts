@@ -81,6 +81,83 @@ const closedOrder: IndexedOrder = {
   outcome: "filled", reason: null, tsMs: 1700000021000, revoked: false,
 };
 
+it("rebuilds the wallet's signed orders from the file without an indexed order to check", () => {
+  const window = verifyOutcomes(file, anchor);
+  const time = closedOrder.tsMs;
+  const rows = window.walletOrders(trade.taker, time, time);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ id: "21", account: trade.taker, side: "buy", market: trade.market,
+    price: "250", lots: "4", filledLots: "4", outcome: "filled", tsMs: time });
+  expect(window.walletOrders(trade.taker, time - 1, time - 1)).toEqual([]);
+  expect(window.walletOrders("0x" + "ff".repeat(32), time, time)).toEqual([]);
+});
+
+it("does not attribute a close or a refused cancel to a wallet without signed order ownership", () => {
+  const time = closedOrder.tsMs;
+  const close = single(bytesOf(4));
+  const cancelRefusal = single(bytesOf(19));
+  expect(close.walletOrders(trade.taker, time, time)).toEqual([]);
+  expect(close.walletOrders(trade.maker, time, time)).toEqual([]);
+  expect(cancelRefusal.walletOrders(key(vector.records[19].record.main!), 0, time + 100000)).toEqual([]);
+});
+
+it("links signed earlier acceptance to a later close without filling gaps in the traded size", () => {
+  const earlyBytes = bytesOf(2);
+  const earlier = verifyOutcomes(concat(compact(1), earlyBytes), { ...anchor, snapshotId: "44", blockNumber: "290", outcomesRoot: blake2AsHex(earlyBytes) });
+  const laterBytes = bytesOf(4);
+  const time = closedOrder.tsMs;
+  const later = single(laterBytes);
+  expect(later.walletOrders(trade.taker, time, time, earlier)).toMatchObject([{
+    id: "21", lots: "4", filledLots: "4", outcome: "filled", termsSnapshotId: "44", snapshotId: "47",
+  }]);
+  expect(later.walletOrders(trade.maker, time, time, earlier)).toEqual([]);
+  laterBytes[25] = 1; // Cancelled gives no lifetime fill count.
+  const cancelled = single(laterBytes);
+  expect(cancelled.walletOrders(trade.taker, time, time, earlier)).toMatchObject([{
+    lots: "4", filledLots: null, outcome: "cancelled", reason: "Cancelled",
+  }]);
+  const future = verifyOutcomes(concat(compact(1), earlyBytes), { ...anchor, snapshotId: "48", outcomesRoot: blake2AsHex(earlyBytes) });
+  expect(later.walletOrders(trade.taker, time, time, future)).toEqual([]);
+});
+
+it("keeps refused order details unknown and preserves signed fill ownership without original terms", () => {
+  const refused = single(bytesOf(18));
+  const owner = key(vector.records[18].record.main!);
+  expect(refused.walletOrders(owner, 0, 1800000000000)).toMatchObject([{
+    id: "28", account: owner, type: null, market: null, lots: null, side: null, price: null,
+    reason: "QtyNotOnLot", outcome: "rejected", filledLots: "0", termsSnapshotId: null,
+  }]);
+  const partial = single(bytesOf(3));
+  for (const [id, owner, side] of [["20", trade.maker, "sell"], ["21", trade.taker, "buy"]]) {
+    expect(partial.walletOrders(owner, 0, 1800000000000)).toMatchObject([{
+      id, account: owner, side, market: trade.market, lots: null, filledLots: null, outcome: null, termsSnapshotId: null,
+    }]);
+  }
+});
+
+it("rejects later fills and resting sizes contradicted by the earlier signed executions", () => {
+  const accepted = bytesOf(0), resting = bytesOf(1), fill = bytesOf(3);
+  const hash = (bytes: Uint8Array) => hexToU8a(blake2AsHex(bytes));
+  const root = blake2AsHex(concat(hash(concat(hash(accepted), hash(resting))), hash(concat(hash(fill), hash(fill)))));
+  const earlier = verifyOutcomes(concat(compact(3), accepted, resting, fill), { ...anchor, snapshotId: "46", blockNumber: "299", outcomesRoot: root });
+  // The same signed execution cannot be counted a second time via another snapshot ID.
+  expect(single(fill).walletOrders(trade.maker, 0, 1800000000000, earlier)).toEqual([]);
+  const cancelled = bytesOf(6);
+  cancelled[25] = 1;
+  const [partial] = single(cancelled).walletOrders(trade.maker, 0, 1800000000000, earlier);
+  expect(partial.filledLots).toBeNull();
+  expect(partial.knownFilledLots).toBe("4");
+  const later = bytesOf(1);
+  // The maker already traded four of ten lots in the earlier window.
+  // A later resting effect cannot increase its remaining size from six to nine.
+  later.set(u128(9n), 25);
+  later.set(u64(30n), 0); later.set(u64(1700000030000n), 8);
+  expect(single(later).walletOrders(trade.maker, 0, 1800000000000, earlier)).toEqual([]);
+  const laterFill = bytesOf(3); laterFill.set(u64(30n), 0); laterFill.set(u64(1700000030000n), 8);
+  laterFill.set(u128(7n), 51);
+  expect(single(laterFill).walletOrders(trade.maker, 0, 1800000000000, earlier)).toEqual([]);
+});
+
 it("checks an indexed order against its acceptance, executions and final outcome in one signed file", () => {
   const window = verifyOutcomes(file, anchor);
   expect(window.orderEvidence(closedOrder)).toBe("matched");

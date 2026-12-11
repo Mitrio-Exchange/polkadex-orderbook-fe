@@ -3787,6 +3787,145 @@ describe("indexed order history for the selected dates", () => {
   const orderAnchor = { snapshotId: "47", blockNumber: "300", finalizedHash: "0x" + "33".repeat(32),
     finalizedHeight: "4850", outcomesRoot: outcomeVector.outcomes_root, archiveUrl: "https://archive.example/venue",
     status: "accepted", governance: false };
+  it.each(["no index", "completed index"])("rebuilds a wallet order from a selected signed record with %s", async mode => {
+    wallet.main = orderOwner;
+    if (mode === "no index") historySource = { state: "none" };
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    const view = open([page([], null)]);
+    const indexFetch = globalThis.fetch;
+    const file = vi.fn(() => new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale))));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale" ? file() : indexFetch(input, init)));
+    const date = new Date(Number(signedOrder.tsMs));
+    view.rerender(tree(date, date));
+    if (mode === "completed index") {
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByText("The index returned no orders for these dates.");
+    }
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    const rebuilt = await screen.findByRole("list", { name: "Wallet orders in the checked file" });
+    const only = within(rebuilt).getByRole("listitem");
+    const check = mode === "no index" ? "No index result to check" : "Missing from the index";
+    expect(within(only).getByText(check)).toBeVisible();
+    const [head, line, ...others] = await downloadHistoryCsv("Save wallet orders from this file");
+    expect(others).toHaveLength(0);
+    const field = (name: string) => line.split(",")[head.split(",").indexOf(name)];
+    expect([field("Order ID"), field("Size (lots)"), field("Lots traded"), field("Wallet for this file"), field("Index check")])
+      .toEqual(["21", "4", "4", orderOwner, check]);
+    expect(field("Network genesis hash")).toBe(healthFixture.data._metadata.genesisHash);
+    expect(field("Final network record ID")).toBe(orderAnchor.finalizedHash);
+    expect(file).toHaveBeenCalledTimes(1);
+    if (mode === "completed index") {
+      const source = readHealth(healthFixture.data._metadata, "health");
+      act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["47"])); });
+      await screen.findByText("Network record withdrawn");
+      expect(screen.queryByRole("button", { name: "Save wallet orders from this file" })).toBeNull();
+      expect(screen.queryByRole("list", { name: "Wallet orders in the checked file" })).toBeNull();
+    }
+  });
+
+  it("loads earlier signed order terms and removes their attribution from the download after withdrawal", async () => {
+    wallet.main = orderOwner; wallet.trade = "5Trade";
+    lists = { ...ROWS, orderHistory: [] };
+    const close = hexToU8a(outcomeVector.records[4].scale), terms = hexToU8a(outcomeVector.records[2].scale);
+    const anchors = {
+      "47": { ...orderAnchor, outcomesRoot: blake2AsHex(close) },
+      "44": { ...orderAnchor, snapshotId: "44", blockNumber: "290", outcomesRoot: blake2AsHex(terms) },
+    };
+    readTradeAnchor.mockReset().mockImplementation(async ({ snapshotId }: { snapshotId: "44" | "47" }) => anchors[snapshotId]);
+    const view = open([page([], null)]);
+    const api = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      for (const [id, record] of [["44", terms], ["47", close]] as const) {
+        if (String(input) === orderAnchor.archiveUrl + "/snapshots/" + id + "/outcomes.scale") {
+          return new Response(Uint8Array.from(concat(compact(1), record)));
+        }
+      }
+      return api(input, init);
+    }));
+    const date = new Date(Number(signedOrder.tsMs)); view.rerender(tree(date, date));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText("The index returned no orders for these dates.");
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    await screen.findByText("No wallet orders could be read for these dates in this file.");
+    const prior = screen.getByLabelText("Earlier record number");
+    await userEvent.type(prior, "48");
+    expect(screen.getByRole("button", { name: "Read earlier order terms" })).toBeDisabled();
+    await userEvent.clear(prior); await userEvent.type(prior, "44");
+    await userEvent.click(screen.getByRole("button", { name: "Read earlier order terms" }));
+    await screen.findByRole("list", { name: "Wallet orders in the checked file" });
+    const name = "Save wallet orders from this file";
+    const [head, line] = await downloadHistoryCsv(name);
+    const field = (key: string) => line.split(",")[head.split(",").indexOf(key)];
+    expect([field("Order ID"), field("Size (lots)"), field("Lots traded"), field("Order terms record"),
+      field("Order terms file root"), field("Order file root"), field("Final read ID for the terms")])
+      .toEqual(["21", "4", "4", "44", anchors["44"].outcomesRoot, anchors["47"].outcomesRoot, anchors["44"].finalizedHash]);
+    const source = readHealth(healthFixture.data._metadata, "health");
+    act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["44"])); });
+    await screen.findByText("The network withdrew the file you chose for the terms.");
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it.each(["match", "conflict", "other snapshot", "behind", "failed file", "dispute"] as const)(
+    "compares a rebuilt order only with the covered index record (%s)", async mode => {
+    wallet.main = orderOwner;
+    const row = mode === "conflict" ? { ...signedOrder, lots: "5" }
+      : mode === "other snapshot" ? { ...signedOrder, snapshotId: "48" } : signedOrder;
+    const anchor = { ...orderAnchor, blockNumber: mode === "behind" ? "4900" : "300",
+      status: mode === "dispute" ? "disputed" : "accepted" };
+    readTradeAnchor.mockReset().mockResolvedValue(anchor);
+    const view = open([page([row], "done")]); const api = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale"
+        ? new Response(mode === "failed file" ? Uint8Array.of(0) : Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale))) : api(input, init)));
+    const date = new Date(Number(signedOrder.tsMs)); view.rerender(tree(date, date));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Indexed orders" });
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    const expected = { match: "Matches the index", conflict: "Differs from the index", "other snapshot": "The index has a new or different record for this order.",
+      behind: "The index had not reached this record.", "failed file": "Could not check the order file.", dispute: "This network record is in dispute." }[mode];
+    const checkedFile = within(screen.getByLabelText("Network record number").closest("section")!);
+    await checkedFile.findByText(expected);
+    const name = "Save wallet orders from this file";
+    if (mode === "failed file" || mode === "dispute") {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    } else {
+      const [head, line] = await downloadHistoryCsv(name);
+      expect(line.split(",")[head.split(",").indexOf("Index check")]).toBe(expected);
+    }
+  });
+
+  it("keeps a signed order read in progress while the first index response arrives and clears it on a new range read", async () => {
+    wallet.main = orderOwner;
+    const view = open([]);
+    const date = new Date(Number(signedOrder.tsMs)); view.rerender(tree(date, date));
+    const api = globalThis.fetch;
+    let answer!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale)));
+      if (init?.body && JSON.parse(String(init.body)).query.includes("venueOrders")) return new Promise<Response>(resolve => { answer = resolve; });
+      return api(input, init);
+    }));
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const number = screen.getByLabelText("Network record number");
+    await userEvent.type(number, "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    await screen.findByText("No index result to check");
+    const name = "Save wallet orders from this file";
+    expect(await screen.findByRole("button", { name })).toBeVisible();
+    await act(async () => answer(new Response(JSON.stringify(page([], null)))));
+    await screen.findByText("The index returned no orders for these dates.");
+    expect(screen.getByLabelText("Network record number")).toHaveValue("47");
+    expect(screen.getByText("Missing from the index")).toBeVisible();
+    expect(screen.getByRole("button", { name })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
   async function showSignedOrders(rows = [signedOrder], bytes = hexToU8a(outcomeVector.outcomes_scale)) {
     wallet.main = orderOwner;
     const view = open([page(rows, "last")]);

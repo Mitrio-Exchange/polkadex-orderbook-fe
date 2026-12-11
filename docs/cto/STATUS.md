@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 102. PR #207 merged at 7dfffc2. Wallet Order History can reconstruct missing indexed orders from a selected public file and obtain terms from an earlier record (#65). Cross-window gaps and revocations limit the exported claims. Next is exact historical order receipt amounts under #64. Live public deployment and independent review remain open.
+
 2026-12-11, Iteration 101. PR #206 merged at f55b189. Wallet History now exports the measured sources for an empty order or trade range (#64), including recent-window bounds when known. A first offline trade read remains pending. Next is rebuilding wallet orders from selected signed snapshots (#65). Deployed-source qualification and independent review remain open.
 
 2026-12-11, Iteration 100. PR #205 merged at 5aba358. Wallet Order History can check indexed orders against a signed window and export the result in both order CSVs (#65). Updates that need an earlier file and refusals with unknown terms are identified separately. Next is source coverage for completed empty order and trade ranges (#64). Independent rebuild, deployed-handler and release-testnet qualification remain open.
