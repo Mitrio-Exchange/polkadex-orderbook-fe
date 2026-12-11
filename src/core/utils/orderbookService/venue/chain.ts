@@ -23,7 +23,7 @@ export type Extrinsic = SubmittableExtrinsic<"promise">;
 // An allowlisted asset: deposits stop when it is disabled, withdrawals never do (pallet types.rs).
 export type Listed = { asset: string; cap: bigint; enabled: boolean };
 // One deposit the pallet still logs, since the last snapshot, by its ingress nonce (pallet spec §18.5).
-export type LoggedDeposit = { asset: string; ingressNonce: bigint; amount: bigint };
+export type LoggedDeposit = { asset: string; ingressNonce: bigint; amount: bigint; logReadBlock?: string };
 // What the chain says about one leaf (pallet `verify_claim`): its snapshot's status and slow lane,
 // whether claims are closed, whether the leaf was paid, and the fast lane's room now; and whether a
 // dispute holds the slow lane (venue ruling 82, `disputeThrough`), none when left out.
@@ -162,7 +162,7 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
     assertChainIdentity(api, expected);
     return api;
   };
-  const named = (api: ApiPromise, kind: "query" | "tx" | "consts", name: string) => {
+  const named = <K extends "query" | "tx" | "consts">(api: Pick<ApiPromise, K>, kind: K, name: string) => {
     const found = (api[kind] as unknown as Record<string, Record<string, unknown>>)[palletKey(pallet)]?.[name];
     if (!found) throw new VenueError({ kind: "config", message: `the chain has no ${pallet}.${name}: check VENUE_PALLET` });
     return found;
@@ -231,12 +231,16 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
       ),
     depositLog: (main, assets) =>
       timed(
-        entry("depositLog").then(async (log) => {
+        ready().then(async (api) => {
+          // A snapshot can prune the log between assets. Read them all at the same finalized block.
+          const logReadBlock = (await api.rpc.chain.getFinalizedHead()).toHex();
+          const at = await api.at(logReadBlock);
+          const log = named(at, "query", "depositLog") as Storage;
           const out: LoggedDeposit[] = [];
           for (const asset of assets) {
             const rows = (await log([main, assetArg(asset)])) as unknown as [Codec, Codec][];
             for (const [nonce, amount] of rows) {
-              out.push({ asset, ingressNonce: BigInt(nonce.toString()), amount: BigInt(amount.toString()) });
+              out.push({ asset, ingressNonce: BigInt(nonce.toString()), amount: BigInt(amount.toString()), logReadBlock });
             }
           }
           return out;

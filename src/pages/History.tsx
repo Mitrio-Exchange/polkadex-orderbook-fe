@@ -23,6 +23,7 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
 import { Button, Card } from "@/ui";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
+import { depositHash } from "@/lib/wallet/depositHistory";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
@@ -506,6 +507,8 @@ function TxList({ items, label, direction }: { items: any[]; label: string; dire
     const nonce = row.ingressNonce;
     return typeof nonce === "string" && /^(0|[1-9][0-9]*)$/.test(nonce) ? nonce : null;
   };
+  const logBlockOf = (row: { logReadBlock?: string }) =>
+    !isSend && depositHash(row.logReadBlock) ? row.logReadBlock : null;
   const statusText = (t: any) => TRANSFER_STATUS[transferStatusKind(t?.status, direction)];
   return (
     <Table cols="3">
@@ -513,7 +516,7 @@ function TxList({ items, label, direction }: { items: any[]; label: string; dire
         <ExportCsvButton
           rows={items}
           filenameLabel={label}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel]}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock])]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
@@ -521,16 +524,19 @@ function TxList({ items, label, direction }: { items: any[]; label: string; dire
             historyDate(t.timestamp),
             HISTORY.coverage[direction === "deposit" ? "deposits" : "withdrawals"],
             referenceOf(t),
+            ...(isSend ? [] : [logBlockOf(t)]),
           ]}
         />
       </div>
       <HeadRow grid={grid} items={["Asset", "~Amount", "~Status"]} />
       {items.map((t: any, i: number) => {
         const reference = referenceOf(t);
+        const logBlock = logBlockOf(t);
         return (
           <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
-            <span>{t.asset?.ticker ?? t.asset ?? t.ticker}<RowDate timestamp={t.timestamp} />
+            <span className="min-w-0">{t.asset?.ticker ?? t.asset ?? t.ticker}<RowDate timestamp={t.timestamp} />
               {reference && <small className="block text-muted">{referenceLabel} {reference}</small>}
+              {logBlock && <small className="block break-all text-muted">{HISTORY.depositLogBlock} {logBlock}</small>}
             </span>
             <span className="text-right mono [overflow-wrap:anywhere]">{amountText(transferAmount(t), 38) || UNKNOWN_FIGURE}</span>
             <span className="text-right text-muted">{statusText(t)}</span>

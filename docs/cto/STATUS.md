@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-10, Iteration 60. PR #165 merged. Funds added reads all asset logs at one finalized block and shows the read block in History and CSV (#63). Indexed transfers and live reconciliation remain open. History v2 (#64) is queued for December 11.
+
 2026-12-10, Iteration 59. PR #164 merged. History links connected wallets missing a trading key to This device and keeps deposits readable (#64). Indexed coverage and live reconciliation remain open. Chain transfers (#63) are queued for December 11.
 
 2026-12-10, Iteration 58. PR #163 merged. Indexed transfer reads reject repeated cursors and retain their resume point on empty final pages (#63). Live reconciliation remains open. History v2 (#64) is queued for December 11.
@@ -32,8 +34,6 @@
 
 2026-12-09, Iteration 44. PR #149 merged. Transfer cache rebuilds replace stale records after a rejected cursor (#63). Live indexed integration and gateway overlap remain open.
 
-2026-12-09, Iteration 43. PR #148 merged. History groups five lists under Trades, Transfers and Waiting (#64). Existing notification and recovery links select their original destination. Indexed history and live qualification remain open.
-
-Iterations 3 through 42 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 43 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.
