@@ -365,6 +365,7 @@ describe("reloading the Simple funding tracker", () => {
     const tracker = within(await screen.findByRole("dialog", { name: S.addFunds }));
     await userEvent.click(await tracker.findByText(R.title, { selector: "summary" }));
     expect(tracker.getByText(P.applied)).toBeVisible();
+    expect(tracker.queryByRole("button", { name: R.done })).toBeNull();
     expect(screen.getByRole("tab", { name: S.sell })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByDisplayValue("8,25")).toBeInTheDocument();
     expect(window.location.hash).toBe("#/trading?view=simple");
@@ -372,6 +373,13 @@ describe("reloading the Simple funding tracker", () => {
     expect(mock.readTrading).not.toHaveBeenCalled();
     expect(mock.order).not.toHaveBeenCalled();
     expect(mock.deposit).toHaveBeenCalledOnce();
+  });
+  it("explains where to find a signed transfer after leaving the live funding sheet", async () => {
+    mock.deposit.mockResolvedValue({ state: "unknown", hash });
+    const { form } = await openFunding();
+    await userEvent.click(form.getByRole("button", { name: M.confirm }));
+    expect(await form.findByText("After a reload, check the saved transfer for this wallet.")).toBeVisible();
+    expect(form.queryByText(P.scope)).toBeNull();
   });
   it("withholds another wallet's tracker and budget", async () => {
     await sendAndReload(() => { mock.owner = mock.signer = "wallet-b"; });
