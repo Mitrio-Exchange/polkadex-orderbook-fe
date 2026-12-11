@@ -7,6 +7,30 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 69, collection date-range exports (#64)
+
+With dates applied in Sends to wallet, users can read all collection pages for their CSV. The read keeps the existing pages, follows validated cursors and stops at the last page, a failure or the 20-page budget. A further click resumes a paused read. Stop, a new date range or wallet, and leaving the page cancel the active request. The list and CSV report when all pages were read from this source, while preserving gateway coverage and undated omissions. Conflicting records withhold the completion message.
+
+**Red run.** At 0f0bac7 the first range test failed because the read action was missing. At 1a14dff the History suite had 8 failures and 122 passes covering traversal, retry, budget, cancellation and conflicts. At 5a1cde6 two further cases failed: preflight and page reads could span indexer deployments, and History kept the old traversal. Tests at ec88944 and 91d20e3 cover the failure kind, an unnamed deployment, and a failed restart with previously cached rows.
+
+**Green run.** All 5,372 tests in 273 files and TypeScript passed. The History suite had 132 cases. All 32 collection UI cases also passed in Pacific/Kiritimati. Repository guards and the production build passed.
+
+**Mutation probes.**
+
+- Range UI tests caught stopping after one page, reading beyond 20, omitting the pause message, continuing after an error, missing cancellation, losing date-scope cleanup or allowing the action without applied dates.
+- Completion and conflict tests caught omitting CSV coverage and reporting a conflicted range as complete.
+- Rebuild tests caught keeping old rows visible, restarting either range or manual reads from stale state, skipping the preflight deployment check, accepting a different deployment in the page, omitting deployment metadata from the query, and classifying the change as a generic malformed response. A client test caught rejecting two consistent reads with no deployment name.
+- All 18 deliberate changes were restored. The manual restart probe initially survived with an immediately successful retry. A failed retry exposed the stale rows and the strengthened test caught it.
+
+**Not done.** End of paging describes the configured source at the time it answered. The tests use contract fixtures. Live venue-handler qualification, indexed deposits, full indexed trades and orders, and explorer links remain open. The maintained UX notes were unavailable, so the review used the repository copy. Self-review identified that one genesis can serve multiple indexer deployments. A changed deployment now invalidates the old page sequence before another cursor can be sent.
+
+- TDD-red: 0f0bac7 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 1a14dff | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: 0f0bac7 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 5a1cde6 | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+- TDD-red: 5a1cde6 | src/lib/indexer/client.test.ts | src/lib/indexer/queries.ts
+- TDD-red: 5a1cde6 | src/lib/indexer/client.test.ts | src/lib/indexer/types.ts
+
 ## 2026-12-10 - Iteration 68, indexed collected sends (#63)
 
 In History, Load collected sends reads one indexed page at a time for the funding wallet. Older collections appear alongside recent and pending sends, with their UTC times, network height and any transaction ID. An exact match updates the existing send and removes its claim action. Unknown coin scales retain the exact smallest units. A failed gateway read or a missing trading key still permits the independent collection read. Date filters and CSV use the merged rows and disclose partial reads.

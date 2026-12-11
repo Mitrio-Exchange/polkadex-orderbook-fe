@@ -1,23 +1,27 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import type { Asset, Transaction } from "@orderbook/core/utils/orderbookService/types";
 import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
-import { createIndexerClient } from "@/lib/indexer/client";
+import { createIndexerClient, MAX_PAGES_DEFAULT } from "@/lib/indexer/client";
 import { positionOf, type Position } from "@/lib/indexer/order";
-import type { IndexedWithdrawal } from "@/lib/indexer/types";
+import { CollectionSourceChanged, type IndexedWithdrawal } from "@/lib/indexer/types";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { hasSendReference, transferDate, type CheckedSend } from "./CollectionRecord";
 
-type Resume = { after: string | null; since: Position | null; previous: string[] };
+type Resume = { after: string | null; since: Position | null; previous: string[]; deployment?: string | null };
 
-export function useCollectedSends(url: string, genesis: string, account: string) {
-  return useInfiniteQuery({
-    queryKey: ["account-collection-pages", url, genesis, account],
+export function useCollectedSends(url: string, genesis: string, account: string, from?: number, through?: number) {
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(() => ["account-collection-pages", url, genesis, account], [url, genesis, account]);
+  const list = useInfiniteQuery({
+    queryKey,
     enabled: false,
     retry: false,
     initialPageParam: { after: null, since: null, previous: [] } as Resume,
     queryFn: async ({ pageParam, signal }) => {
       const client = createIndexerClient({ url, maxPages: 1 });
-      const page = await client.collectionPages(account, genesis, pageParam.after, pageParam.since, signal);
+      const page = await client.collectionPages(account, genesis, pageParam.after, pageParam.since, signal, pageParam.deployment);
+      if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);
       if (page.error) throw new Error(page.error.detail);
       if (page.rows.length && page.endCursor && pageParam.previous.includes(page.endCursor)) throw new Error("Repeated collection cursor");
       return page;
@@ -25,9 +29,59 @@ export function useCollectedSends(url: string, genesis: string, account: string)
     getNextPageParam: (last, _pages, resume): Resume | undefined => {
       if (!last.hasMore || !last.endCursor || !last.rows.length) return undefined;
       return { after: last.endCursor, since: positionOf("withdrawals", last.rows[last.rows.length - 1]),
-        previous: [...resume.previous, last.endCursor] };
+        deployment: last.deployment, previous: [...resume.previous, last.endCursor] };
     },
   });
+
+  // Range reads share the manual pager's validated pages and cursor.
+  const active = useRef<AbortController | null>(null);
+  const [reading, setReading] = useState(false);
+  const [pausedAt, setPausedAt] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    setReading(false);
+    setPausedAt(null);
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [queryKey, from, through]);
+
+  const sourceChanged = list.error instanceof CollectionSourceChanged;
+  const restart = () => {
+    // Reset synchronously before the first fetch. This query is enabled only by a user action.
+    void queryClient.resetQueries({ queryKey, exact: true });
+  };
+  const readPage = () => {
+    if (sourceChanged) restart();
+    return !sourceChanged && list.hasNextPage ? list.fetchNextPage() : list.refetch();
+  };
+  const readRange = async () => {
+    if (active.current || list.isFetching || (!sourceChanged && list.data && !list.hasNextPage)) return;
+    const job = new AbortController();
+    if (sourceChanged) restart();
+    active.current = job;
+    job.signal.addEventListener("abort", () => void queryClient.cancelQueries({ queryKey, exact: true }), { once: true });
+    setReading(true);
+    setPausedAt(null);
+    try {
+      for (let n = 0; n < MAX_PAGES_DEFAULT; n++) {
+        const result = await list.fetchNextPage({ cancelRefetch: false });
+        if (job.signal.aborted || result.isError || !result.hasNextPage) return;
+        if (n + 1 === MAX_PAGES_DEFAULT) {
+          const pages = result.data?.pages;
+          setPausedAt(pages?.[pages.length - 1]?.endCursor ?? null);
+        }
+      }
+    } finally {
+      if (active.current === job) {
+        active.current = null;
+        setReading(false);
+      }
+    }
+  };
+  const pages = list.data?.pages;
+  const paused = pausedAt !== null && !list.isError && !list.isFetching && pages?.[pages.length - 1]?.endCursor === pausedAt;
+  return { list, readPage, readRange, sourceChanged, stopRange: () => active.current?.abort(), reading, paused };
 }
 
 export function mergeCollectedSends(recent: CheckedSend[], events: IndexedWithdrawal[], assets: Asset[]) {

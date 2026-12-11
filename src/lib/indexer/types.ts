@@ -94,6 +94,8 @@ export type RowOf = {
 
 // Why a read failed, classified. `detail` is for logs and an Advanced details line, never a screen's
 // sentence: words come from src/copy, chosen by `kind`.
+export class CollectionSourceChanged extends Error {}
+
 export type IndexerFailureKind =
   | "notConfigured"
   | "network"
@@ -104,7 +106,8 @@ export type IndexerFailureKind =
   | "malformed"
   // The indexer serves another chain, or did not say which: nothing from it is stored or shown.
   | "wrongChain"
-  | "chainUnverified";
+  | "chainUnverified"
+  | "deploymentChanged";
 
 export type IndexerFailure = { kind: IndexerFailureKind; detail: string; status?: number };
 

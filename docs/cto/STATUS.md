@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 69. PR #174 merged. History can finish a collection date-range read for export and restart after an indexer rebuild (#64). Indexed deposits (#63) are next. Live venue-handler qualification remains open.
+
 2026-12-10, Iteration 68. PR #173 merged. History reads older collected sends by funding wallet and merges exact recent overlaps (#63). Full range export (#64) is next. Indexed deposits and live venue-handler qualification remain open.
 
 2026-12-10, Iteration 67. PR #172 merged. Checked collection dates now contribute to recent History ranges, ordering and CSV (#64). Indexed transfer lists (#63) are next. Live venue handlers and independent qualification remain open.
@@ -35,5 +37,3 @@
 2026-12-10, Iteration 52. PR #157 merged. Funds added refreshes deposit arrivals and settlement changes every 30 seconds (#63). Indexed reconciliation remains open. History v2 (#64) is queued for December 11.
 
 2026-12-10, Iteration 51. PR #156 merged. Trade History displays the executed amount used by its CSV (#64). Indexed range coverage remains open. Chain transfers (#63) are queued for December 11.
-
-2026-12-10, Iteration 50. PR #155 merged. Funds added orders settlement deposits by exact ingress nonce and includes the log reference on screen and in CSV (#63). Indexed reconciliation remains open. History v2 (#64) is queued for December 11.
