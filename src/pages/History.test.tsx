@@ -2113,6 +2113,31 @@ describe("indexed trade range export", () => {
     expect(within(list).getByText("Network record not checked")).toBeVisible();
   });
 
+  it.each(["failed", "loading"])("removes matched amounts from the list and download when the exchange read is %s", async state => {
+    wallet.trade = "5Trade";
+    const { trade, gross } = matchedBuy();
+    let ready = true;
+    vi.mocked(useTradeHistory).mockImplementation(() => ({
+      trades: [trade], isLoading: !ready && state === "loading", isError: !ready && state === "failed",
+    } as ReturnType<typeof useTradeHistory>));
+    serve([page([{ ...buy, revoked: true }], "one")]);
+    const view = render(tree());
+    try {
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      expect(await screen.findByText(gross)).toBeVisible();
+      expect(screen.getByText("Network record withdrawn")).toBeVisible();
+      ready = false;
+      view.rerender(tree());
+      expect(screen.queryByText(gross)).toBeNull();
+      const [header, row] = await downloadHistoryCsv(download);
+      expect(row.split(",")[header.split(",").indexOf("Gross in the coin's smallest units")]).toBe("");
+      expect(screen.getByText("Network record withdrawn")).toBeVisible();
+    } finally {
+      view.unmount();
+      vi.mocked(useTradeHistory).mockReset();
+    }
+  });
+
   it.each(["price", "lots", "role"] as const)("withholds buy totals when the gateway execution disagrees on %s", async field => {
     wallet.trade = "5Trade";
     const { trade, gross } = matchedBuy();
