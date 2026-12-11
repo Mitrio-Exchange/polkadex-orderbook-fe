@@ -118,7 +118,7 @@ describe("network record links", () => {
     openRecord(recordPath("withdrawal", "9007199254740993-2"));
     expect(await screen.findByText(blockHash)).toBeVisible();
     expect(screen.getByText(expected)).toBeVisible();
-    expect(screen.getByText("Account on the send")).toBeVisible();
+    expect(screen.getByText("Address on the send")).toBeVisible();
     expect(screen.getByText("500000000")).toBeVisible();
     expect(screen.getByText(account)).toBeVisible();
   });
