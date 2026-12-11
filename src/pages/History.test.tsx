@@ -1515,11 +1515,16 @@ describe("collection evidence in Sends to wallet", () => {
     const meta = healthFixture.data._metadata;
     let generation = "first";
     const reads = vi.fn();
+    let failRestart = true;
     vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
       const { query, variables } = JSON.parse(init.body);
       const metadata = { ...meta, deployments: { "1": generation } };
       if (!query.includes("venueWithdrawals")) return new Response(JSON.stringify({ data: { _metadata: metadata } }));
       reads(variables.after);
+      if (generation === "second" && failRestart) {
+        failRestart = false;
+        return new Response(JSON.stringify({ errors: [{ message: "unavailable" }] }));
+      }
       const body = generation === "first" ? pageOf([eventAt(10)], "old", true) : pageOf([eventAt(12)], "new");
       generation = "second";
       return new Response(JSON.stringify({ data: { ...body.data, _metadata: metadata } }));
@@ -1532,9 +1537,12 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText(readComplete)).toBeNull();
     expect(reads.mock.calls).toEqual([[null]]);
     await userEvent.click(action === "range" ? allPages() : loadCollections());
+    await screen.findByText("Could not read these sends. Try again.");
+    expect(screen.queryByText("Send reference 10-0")).toBeNull();
+    await userEvent.click(action === "range" ? allPages() : loadCollections());
     await screen.findByText(readComplete);
     expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
-    expect(reads.mock.calls).toEqual([[null], [null]]);
+    expect(reads.mock.calls).toEqual([[null], [null], [null]]);
   });
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
