@@ -127,19 +127,19 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
     {status && <p role="status" className="text-sm text-muted">{status}</p>}
     <TradeSnapshotReads network={network} key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime(),
       ...chainWithdrawalsKey, source?.deployment, complete, list.dataUpdatedAt])}>{snapshotScope => <>
-    {indexRead && rows && <>
-      <p className="text-xs text-muted">{view.complete}</p>
-      {checkedAt && <LastRead checkedAt={list.dataUpdatedAt} label={H.indexedLastRead} />}
-      <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
-      {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
-      {note && <p className="text-xs text-muted">{note}</p>}
-      {props.renderDownload?.(rows, indexRead)}
-      <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
-        label={view.save} filenameLabel={view.file}
-        toRow={row => [...view.cells(row, snapshotScope?.reads), indexRead.from, indexRead.through, indexRead.checkedAt, view.complete,
-          indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
-    </>}
-    {props.renderHistory ? props.renderHistory(rows, indexRead, snapshotScope) : rows && <List rows={rows} snapshotScope={snapshotScope} />}
+      {indexRead && rows && <>
+        <p className="text-xs text-muted">{view.complete}</p>
+        {checkedAt && <LastRead checkedAt={list.dataUpdatedAt} label={H.indexedLastRead} />}
+        <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
+        {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
+        {note && <p className="text-xs text-muted">{note}</p>}
+        {props.renderDownload?.(rows, indexRead)}
+        <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
+          label={view.save} filenameLabel={view.file}
+          toRow={row => [...view.cells(row, snapshotScope?.reads), indexRead.from, indexRead.through, indexRead.checkedAt, view.complete,
+            indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
+      </>}
+      {props.renderHistory ? props.renderHistory(rows, indexRead, snapshotScope) : rows && <List rows={rows} snapshotScope={snapshotScope} />}
     </>}</TradeSnapshotReads>
   </div>;
 }

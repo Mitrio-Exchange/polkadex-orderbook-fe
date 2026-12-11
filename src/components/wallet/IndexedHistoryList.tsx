@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/ui";
 
-export type HistoryField<T> = { label: string; value: (row: T) => string | null; time?: boolean };
+export type HistoryField<T> = { label: string; value: (row: T) => string | null; time?: boolean; live?: boolean };
 
 export function IndexedHistoryFields<T>({ row, fields }: { row: T; fields: HistoryField<T>[] }) {
   return <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -10,7 +10,7 @@ export function IndexedHistoryFields<T>({ row, fields }: { row: T; fields: Histo
       if (value === null) return null;
       return <div key={field.label} className="min-w-0 [overflow-wrap:anywhere]">
         <dt className="text-xs text-muted">{field.label}</dt>
-        <dd className="tabular-nums">{field.time
+        <dd className="tabular-nums" aria-live={field.live ? "polite" : undefined}>{field.time
           ? <time dateTime={value}>{value.replace("T", " ").slice(0, -1)}</time>
           : value}</dd>
       </div>;

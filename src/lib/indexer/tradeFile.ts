@@ -31,7 +31,10 @@ export function sameFinalizedSnapshot(before: TradeSnapshotAnchor, after: TradeS
 
 async function fileBytes(response: Response) {
   if (!response.ok || !response.body) throw new Error("Archive file unavailable");
-  if (Number(response.headers.get("content-length")) > MAX_REPLY_BYTES) throw new Error("Archive file too large");
+  if (Number(response.headers.get("content-length")) > MAX_REPLY_BYTES) {
+    void response.body.cancel().catch(() => undefined);
+    throw new Error("Archive file too large");
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
@@ -40,7 +43,10 @@ async function fileBytes(response: Response) {
       const { done, value } = await reader.read();
       if (done) break;
       length += value.byteLength;
-      if (length > MAX_REPLY_BYTES) throw new Error("Archive file too large");
+      if (length > MAX_REPLY_BYTES) {
+        void reader.cancel().catch(() => undefined);
+        throw new Error("Archive file too large");
+      }
       chunks.push(value);
     }
   } finally {

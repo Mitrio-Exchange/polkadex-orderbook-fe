@@ -127,7 +127,7 @@ export function IndexedTradeList({ rows, recent, csvRange, snapshotScope }: { ro
   const merged = mergeTrades(recent?.trades ?? [], indexed, fromAppTrade, { revocationsChecked: false });
   const fills = merged.rows.reverse();
   const fields: HistoryField<IndexedTrade>[] = [...fillFields, {
-    label: H.snapshotEvidence, value: fill => fill.revoked ? H.revoked :
+    label: H.snapshotEvidence, live: true, value: fill => fill.revoked ? H.revoked :
       signedRecord(fill, snapshotScope?.reads) ? H.tradeFileMatch : H.snapshotUnchecked,
   }];
   return <>
