@@ -247,3 +247,11 @@ it.each(["native", "local:7"])("disables Add Max when the wallet fee balance is 
   mock.walletState = "failed"; view.refresh();
   expect(max).toBeDisabled();
 });
+
+it("holds local Add Max when the fee coin amount is unknown despite a successful wallet read", async () => {
+  const view = open();
+  const max = screen.getByRole("button", { name: "Max" });
+  await waitFor(() => expect(max).toBeEnabled());
+  mock.native = ""; view.refresh();
+  expect(max).toBeDisabled();
+});

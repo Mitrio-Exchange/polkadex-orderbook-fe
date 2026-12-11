@@ -243,3 +243,15 @@ it("hides only a fully known zero and reveals its measured zero total on request
   fireEvent.click(screen.getByRole("checkbox", { name: FUNDS.hideZero }));
   expect(screen.getByText("0 USDT")).toBeVisible();
 });
+
+it("shows the coin IDs and names Add unambiguously when coin names collide", () => {
+  state.balances = [
+    { ...BALANCES[0], asset: { ...BALANCES[0].asset, id: "native" } },
+    { ...BALANCES[0], asset: { ...BALANCES[0].asset, id: "local:7" } },
+  ];
+  page(WALLET.root, <Wallet />);
+  for (const id of ["native", "local:7"]) {
+    const row = screen.getByText(id).closest("li")!;
+    expect(within(row).getByRole("link", { name: `Add USDT (${id})` })).toHaveAttribute("href", transferLink("to-trading", id));
+  }
+});
