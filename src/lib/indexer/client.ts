@@ -393,7 +393,6 @@ export const createIndexerClient = (options: ClientOptions) => {
   const revokedSnapshots = async (signal?: AbortSignal, expected?: IndexerHealth): Promise<Result<Set<string>>> => {
     const ids = new Set<string>();
     const cursors = new Set<string>();
-    let lastId: string | undefined;
     let height: string | undefined;
     let after: string | null = null;
     for (let count = 0; count < MAX_PAGES_LIMIT; count++) {
@@ -416,12 +415,8 @@ export const createIndexerClient = (options: ClientOptions) => {
       const { rows, endCursor, hasNextPage }: Page<string> = result.value;
       if (rows.length && endCursor && cursors.has(endCursor)) return fail("malformed", "repeated withdrawn snapshot cursor");
       for (const id of rows) {
-        // Canonical unsigned decimals sort numerically by length, then lexically.
-        if (lastId !== undefined && (id.length < lastId.length || (id.length === lastId.length && id <= lastId))) {
-          return fail("malformed", "withdrawn snapshot ids are out of order");
-        }
+        if (ids.has(id)) return fail("malformed", "repeated withdrawn snapshot id");
         ids.add(id);
-        lastId = id;
       }
       if (!hasNextPage) return { ok: true, value: ids };
       after = endCursor;

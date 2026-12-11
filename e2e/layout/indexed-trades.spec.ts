@@ -10,6 +10,8 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
       const { query } = route.request().postDataJSON();
       const data = query.includes("venueTrades") ? { ...health.data, venueTrades: {
         nodes: [{ ...sell, taker: sell.maker, quoteAmount: gross }], pageInfo: { endCursor: "one", hasNextPage: false },
+      } } : query.includes("venueSnapshots") ? { ...health.data, venueSnapshots: {
+        nodes: [{ id: sell.snapshotId }], pageInfo: { endCursor: "withdrawn", hasNextPage: false },
       } } : health.data;
       await route.fulfill({ json: { data } });
     });
@@ -18,6 +20,8 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     await page.getByRole("button", { name: "Read indexed trades for these dates" }).click();
     const list = page.getByRole("list", { name: "Indexed trades" });
     await expect(list.getByText((BigInt(gross) - BigInt(sell.makerFee)).toString())).toBeVisible();
+    await expect(list.getByText("Network record withdrawn")).toBeVisible();
+    await expect(page.getByText("Checked the index for withdrawn records.")).toBeVisible();
     await expect(list.getByText(sell.takerFee)).toBeVisible();
     expect(await list.evaluate(el => [el, ...el.querySelectorAll("dd")].every(
       field => field.scrollWidth <= field.clientWidth + 1

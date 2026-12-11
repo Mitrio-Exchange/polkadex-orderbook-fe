@@ -10,6 +10,9 @@ import { hasSendReference, transferDate, type CheckedSend } from "./CollectionRe
 
 type Resume = { after: string | null; since: Position | null; previous: string[]; deployment?: string | null };
 
+export const withdrawnSnapshotKey = (url: string, genesis?: string | null, deployment?: string | null) =>
+  ["withdrawn-snapshot-ids", url, genesis, deployment];
+
 export function useIndexedHistoryPages<K extends HistoryKind>(
   kind: K, url: string, genesis: string, account: string, from?: number, through?: number,
 ) {
@@ -35,19 +38,21 @@ export function useIndexedHistoryPages<K extends HistoryKind>(
       if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);
       if (page.error) throw new Error(page.error.detail);
       if (page.rows.length && page.endCursor && pageParam.previous.includes(page.endCursor)) throw new Error("Repeated collection cursor");
-      if (!range || !page.source || page.hasMore || (!page.rows.length && !pageParam.after)) {
-        return { ...page, withdrawalsCheck: null };
-      }
+      if (!range || !page.source) return { ...page, withdrawalsChecked: null };
 
-      // A completed list can establish a withdrawal for future reads of this deployment.
-      // A partial or cancelled list contributes no new IDs.
-      const result = await client.revokedSnapshots(signal, page.source);
+      const complete = !page.hasMore && (page.rows.length > 0 || pageParam.after !== null);
+      const result = complete ? await client.revokedSnapshots(signal, page.source) : null;
       signal.throwIfAborted();
-      const evidenceKey = ["withdrawn-snapshot-ids", url, page.source.genesisHash, page.source.deployment];
-      const ids = result.ok
-        ? queryClient.setQueryData<Set<string>>(evidenceKey, previous => new Set([...(previous ?? []), ...result.value]))
-        : queryClient.getQueryData<Set<string>>(evidenceKey);
-      return { ...page, withdrawalsCheck: { checked: result.ok, ids } };
+      // Only complete list reads and individual affirmative row flags establish evidence.
+      const learned = new Set(result?.ok ? result.value : []);
+      for (const row of page.rows) {
+        if ("revoked" in row && row.revoked) learned.add(row.snapshotId);
+      }
+      if (learned.size) {
+        const evidenceKey = withdrawnSnapshotKey(url, page.source.genesisHash, page.source.deployment);
+        queryClient.setQueryData<Set<string>>(evidenceKey, previous => new Set([...(previous ?? []), ...learned]));
+      }
+      return { ...page, withdrawalsChecked: result?.ok ?? null };
     },
     getNextPageParam: (last, _pages, resume): Resume | undefined => {
       if (!last.hasMore || !last.endCursor || !last.rows.length) return undefined;

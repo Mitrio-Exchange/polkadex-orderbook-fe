@@ -1,4 +1,5 @@
 import { Fragment, type ComponentType, type ReactNode } from "react";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
@@ -11,7 +12,7 @@ import { IndexedTradeList, tradeCsvCells } from "./IndexedTradeList";
 import { LastRead } from "./HistoryLastRead";
 import { IndexedOrderList, orderFields } from "./IndexedOrderList";
 import { Button } from "@/ui";
-import { useIndexedHistoryPages } from "./collectedSends";
+import { useIndexedHistoryPages, withdrawnSnapshotKey } from "./collectedSends";
 
 const tradeHeaders = [
   H.tradeId,
@@ -99,13 +100,16 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const key = accountHex(account);
   const pages = list.data?.pages;
   const lastPage = pages?.[pages.length - 1];
-  const check = lastPage?.withdrawalsCheck;
-  const withdrawalNote = records.length ? (check?.checked ? H.withdrawnChecked : H.withdrawnGap) : "";
-  const rows = key.ok && complete ? view.format(records, key.hex, check?.ids ?? noWithdrawals, props.recent) : null;
+  const source = lastPage?.source;
+  const known = useQuery<Set<string>>({
+    queryKey: withdrawnSnapshotKey(url, source?.genesisHash, source?.deployment),
+    queryFn: skipToken,
+  });
+  const withdrawalNote = records.length ? (lastPage?.withdrawalsChecked ? H.withdrawnChecked : H.withdrawnGap) : "";
+  const rows = key.ok && complete ? view.format(records, key.hex, known.data ?? noWithdrawals, props.recent) : null;
   const List = view.List;
   const note = rows?.length ? view.note(rows) : null;
   const count = view.kind === "trades" ? records.length : rows?.length ?? 0;
-  const source = lastPage?.source;
   const gap = source ? blocksBehindTarget(source) : null;
   const checkedAt = list.dataUpdatedAt ? new Date(list.dataUpdatedAt).toISOString() : "";
   const status = sourceChanged ? H.collectionSourceChanged : list.isError ? H.depositPagesFailed

@@ -1825,6 +1825,7 @@ describe("indexed trade range export", () => {
   function serve(responses: unknown[], health: unknown = healthFixture) {
     vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
       const { query, variables } = JSON.parse(init.body);
+      if (query.includes("venueSnapshots")) return new Response(JSON.stringify(snapshotPage([], null, false)));
       if (!query.includes("venueTrades")) return new Response(JSON.stringify(health));
       accountCalls(variables);
       return new Response(JSON.stringify(responses.shift()));
@@ -1889,10 +1890,10 @@ describe("indexed trade range export", () => {
     if (problem === "deployment") metadata.deployments = { "1": "another-index" };
     if (problem === "genesis") metadata.genesisHash = "0x" + "ab".repeat(32);
     const failure = problem === "error" ? { errors: [{ message: "offline" }] }
-      : snapshotPage([buy.snapshotId], "wrong", false, metadata);
+      : snapshotPage(["99"], "wrong", false, metadata);
     const alreadyWithdrawn = { ...sell, snapshotId: "13", revoked: true };
     serveSnapshotReads([page([buy, alreadyWithdrawn], "both")], [
-      snapshotPage(["3"], "first", true), failure,
+      snapshotPage([buy.snapshotId], "first", true), failure,
     ]);
     render(tree());
     await userEvent.click(screen.getByRole("button", { name: read }));
@@ -1959,6 +1960,19 @@ describe("indexed trade range export", () => {
     expect(item).toHaveTextContent(buy.id);
     expect(item).toHaveTextContent("Network record withdrawn");
     expect(calls).toHaveBeenCalledTimes(2);
+  });
+
+  it("checks withdrawals once after an empty final page and skips an entirely empty range", async () => {
+    const calls = serveSnapshotReads([page([buy], "more", true), page([], null), page([], null)], [
+      snapshotPage([buy.snapshotId], "end", false),
+    ]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Network record withdrawn")).toBeVisible();
+    expect(calls).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The index returned no trades for these dates.")).toBeVisible();
+    expect(calls).toHaveBeenCalledTimes(1);
   });
 
   it("stops a pending withdrawn-list read without making an export available", async () => {
@@ -2383,7 +2397,7 @@ describe("indexed trade range export", () => {
 
   it("reads both inclusive boundaries on demand without a trading key and exports the exact legs and coverage", async () => {
     const gross = "90071992547409930123";
-    serve([page([buy], "one", true), page([{ ...sell, taker: sell.maker, quoteAmount: gross, revoked: true }], "two")]);
+    serve([page([buy], "one", true), page([{ ...sell, snapshotId: "13", taker: sell.maker, quoteAmount: gross, revoked: true }], "two")]);
     const view = render(tree());
     expect(accountCalls).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: read }));
