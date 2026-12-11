@@ -19,6 +19,8 @@ export function DialogPanel({ onClose, label, labelledBy, className, children }:
   useEffect(() => {
     const node = panel.current!;
     const doc = node.ownerDocument;
+    const trigger = opener.current;
+    const parent = trigger?.closest<HTMLElement>('[role="dialog"]');
     if (!node.contains(doc.activeElement)) node.focus();
 
     let focused: Element | null;
@@ -28,18 +30,22 @@ export function DialogPanel({ onClose, label, labelledBy, className, children }:
     };
     trackFocus();
     doc.addEventListener("focusin", trackFocus);
-    // Advancing a wallet step can remove its focused button. Keep Tab and Escape
-    // working in this dialog when the browser falls back to the page body.
+    // A wallet step can remove or disable its focused button. Keep Tab and Escape
+    // working even when the browser defers blurring a disabled button.
     const observer = new MutationObserver(() => {
-      if (focused && doc.activeElement === doc.body && !node.contains(focused)) node.focus();
+      const active = doc.activeElement;
+      if (!focused || (active !== focused && active !== doc.body)) return;
+      if (!node.contains(focused) || focused.matches(":disabled")) node.focus();
     });
-    observer.observe(node, { childList: true, subtree: true });
+    observer.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
     return () => {
       observer.disconnect();
       doc.removeEventListener("focusin", trackFocus);
-      if ((doc.activeElement === doc.body || node.contains(doc.activeElement)) && opener.current instanceof HTMLElement) {
-        opener.current.focus();
-      }
+      // StrictMode rehearses cleanup with the panel still mounted. Restore focus
+      // only on removal, and respect a new screen that already took focus.
+      if (node.isConnected || (doc.activeElement !== doc.body && !node.contains(doc.activeElement))) return;
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      if (doc.activeElement === doc.body && parent?.isConnected) parent.focus();
     };
   }, []);
 

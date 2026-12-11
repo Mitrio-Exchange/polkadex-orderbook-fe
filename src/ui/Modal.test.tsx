@@ -105,3 +105,20 @@ it("returns to the underlying dialog if the initiating control disappears during
   expect(within(review).getByRole("button", { name: "Next step" })).toBeVisible();
   expect(review.contains(document.activeElement)).toBe(true);
 });
+
+it("leaves focus on the next screen when finishing a dialog opens that screen", async () => {
+  function Flow() {
+    const [step, setStep] = useState<"start" | "wallet" | "market">("start");
+    return <><button onClick={() => setStep("wallet")}>Connect</button>
+      <Modal open={step === "wallet"} title="Wallet" onClose={() => setStep("start")}>
+        <button onClick={() => setStep("market")}>Continue to market</button>
+      </Modal>
+      {step === "market" && <input autoFocus aria-label="Trade amount" />}
+    </>;
+  }
+  render(<Flow />);
+  await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+  await userEvent.click(screen.getByRole("button", { name: "Continue to market" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("textbox", { name: "Trade amount" })).toHaveFocus();
+});
