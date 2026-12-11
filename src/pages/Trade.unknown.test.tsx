@@ -17,6 +17,7 @@ import { MARKET_SWITCH } from "@/copy/marketSwitch";
  * default) never had a "not found" state at all.
  */
 let marketsLoading = false;
+let marketsFailed = false;
 const PDEX = {
   id: "PDEX-1",
   name: "PDEX/USDT",
@@ -25,7 +26,7 @@ const PDEX = {
 };
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useMarkets: () => ({ list: [PDEX], loading: marketsLoading }),
+  useMarkets: () => ({ list: marketsFailed ? [] : [PDEX], loading: marketsLoading, isError: marketsFailed }),
   useOrderbook: () => ({}),
   useRecentTrades: () => ({ list: [] }),
   useOpenOrders: () => ({ data: [] }),
@@ -69,6 +70,7 @@ describe("Trade on a market that does not exist", () => {
     marketsLoading = false;
     renderAt("/trading/ETHUSDT");
     expect(screen.getByRole("alert").textContent).toBe(marketUnavailableMessage("ETHUSDT"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/check the link or browse markets/i);
     expect(screen.getByRole("link", { name: /browse markets/i })).toHaveAttribute("href", "/markets");
     expect(screen.queryByRole("button", { name: /^buy/i })).toBeNull();
     // And it is not quietly showing the first market instead. The switcher
@@ -77,6 +79,22 @@ describe("Trade on a market that does not exist", () => {
     expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("ETHUSDT");
     expect(screen.getByRole("option", { name: "PDEX/USDT" })).not.toHaveProperty("selected", true);
     expect(screen.queryByText("PDEX/USDT", { ignore: "script, style, option" })).toBeNull();
+  });
+
+  it("distinguishes a failed market list from a missing market", () => {
+    marketsLoading = false;
+    marketsFailed = true;
+    try {
+      renderAt("/trading/ETHUSDT?view=simple");
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(/could not check this market/i);
+      expect(alert).toHaveTextContent(/check your connection/i);
+      expect(alert).not.toHaveTextContent(/delisted|wrong link/i);
+      expect(screen.getByRole("link", { name: /browse markets/i })).toHaveAttribute("href", "/markets");
+      expect(screen.queryByRole("button", { name: /^buy/i })).toBeNull();
+    } finally {
+      marketsFailed = false;
+    }
   });
 
   it("does not claim 'not found' while the list is still loading", () => {
