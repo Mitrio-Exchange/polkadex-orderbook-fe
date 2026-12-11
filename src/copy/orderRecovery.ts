@@ -21,7 +21,7 @@ export const ORDER_RECOVERY = {
     resting: `The request was placed. Check ${TERMS.history} for its latest state.`,
     filled: `All of it traded when the request arrived. Check ${TERMS.history} for amounts and fees.`,
     closed: `The request ended. Some or none may have traded. Check ${TERMS.history} for the amounts.`,
-    rejected: "The request was refused. Nothing traded from this request.",
+    rejected: `The request was refused. Nothing traded from this request. Check the amount and your balance in ${TERMS.funds}.`,
   },
   readFailed: "Saved trade details could not be read. New trades are paused. Keep this browser's data.",
   refresh: "Read saved trade again",

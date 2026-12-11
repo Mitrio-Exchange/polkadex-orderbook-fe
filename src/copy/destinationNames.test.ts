@@ -30,6 +30,7 @@ describe("the destination named in Help and recovery instructions", () => {
     ["resting order report", ORDER_RECOVERY.reports.resting, TERMS.history],
     ["filled order report", ORDER_RECOVERY.reports.filled, TERMS.history],
     ["closed order report", ORDER_RECOVERY.reports.closed, TERMS.history],
+    ["refused order report", ORDER_RECOVERY.reports.rejected, TERMS.funds],
     ["checked collection", COLLECT.afterReview, TERMS.history],
     ["uncertain collection", COLLECT.uncertain, TERMS.history],
     ["confirmed collection call", COLLECT.checkedCall, TERMS.history],

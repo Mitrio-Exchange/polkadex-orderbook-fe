@@ -10,7 +10,7 @@ import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
 import { WAITING_TRADES as W } from "@/copy/waitingTrades";
 import { STOP_TRADE as C } from "@/copy/stopTrade";
 import type { LocalDeviceProblem } from "@/lib/trade/deviceProblem";
-import { WALLET } from "@/lib/routes/wallet";
+import { TRADE, WALLET } from "@/lib/routes/wallet";
 
 import { SimpleTrade } from "./SimpleTrade";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
@@ -186,6 +186,43 @@ describe("buying with the Simple view", () => {
     expect(screen.queryByRole("link", { name: D.manage })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: T.viewHistory })).toHaveAttribute("href", `${WALLET.activity}?tab=orders&check=trade`);
     expect(state.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["buy", "InsufficientFunds", TERMS.funds, WALLET.root],
+    ["sell", "InsufficientFunds", TERMS.funds, WALLET.root],
+    ["buy", "MarketDisabled", TERMS.markets, TRADE.markets],
+    ["sell", "UnknownMarket", TERMS.markets, TRADE.markets],
+  ] as const)("points a refused %s to the right place for %s without resending", async (side, reason, destination, href) => {
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "rejected", reason, status: 202, message: "internal detail" }));
+    open();
+    if (side === "sell") await userEvent.click(screen.getByRole("tab", { name: T.sell }));
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+    await userEvent.click(screen.getByRole("button", { name: label }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
+    const result = within((await screen.findByText(side === "buy" ? T.failedBuy : T.failedSell)).closest('[role="status"]') as HTMLElement);
+    expect(result.getByRole("link", { name: new RegExp(destination) })).toHaveAttribute("href", href);
+    expect(result.queryByText(/still updating|internal detail/i)).toBeNull();
+    if (reason === "InsufficientFunds") {
+      await userEvent.click(result.getByRole("button", { name: T.tryAgain }));
+      expect(screen.getByRole("textbox")).toHaveValue("30");
+    }
+    expect(state.mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a lost response unknown even when it carries a balance refusal name", async () => {
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", reason: "InsufficientFunds", message: "lost response" }));
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    const label = T.buyButton("PDEX");
+    await userEvent.click(screen.getByRole("button", { name: label }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
+    const result = within((await screen.findByText(T.unknownResult)).closest('[role="status"]') as HTMLElement);
+    expect(result.getByRole("link", { name: T.viewHistory })).toHaveAttribute("href", WALLET.activity + "?tab=orders&check=trade");
+    expect(result.queryByRole("link", { name: new RegExp(TERMS.funds) })).toBeNull();
+    expect(result.queryByRole("button", { name: T.tryAgain })).toBeNull();
+    expect(state.mutateAsync).toHaveBeenCalledOnce();
   });
 
   it("maps a named refusal after the service adapter, regardless of its sentence", async () => {
