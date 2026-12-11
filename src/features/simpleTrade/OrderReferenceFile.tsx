@@ -30,10 +30,15 @@ export function OrderReferenceFile({ scope, followed, onFollow }: {
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
 
+  function clear() {
+    generation.current++;
+    setPreview(""); setError(""); setReading(false);
+  }
+
   // A scope change remounts the panel. A follow or forget in this same panel
   // must also discard any pending choice, even if its file read finishes later.
   useLayoutEffect(() => {
-    setPreview(""); setError(""); setReading(false);
+    clear();
     return () => { generation.current++; };
   }, [followed]);
 
@@ -47,8 +52,8 @@ export function OrderReferenceFile({ scope, followed, onFollow }: {
   }
 
   async function choose(file?: File) {
-    const ticket = ++generation.current;
-    setPreview(""); setError(""); setReading(false);
+    clear();
+    const ticket = generation.current;
     if (!file) return;
     if (file.size > MAX_BYTES) { setError(T.invalid); return; }
     setReading(true);
@@ -65,7 +70,8 @@ export function OrderReferenceFile({ scope, followed, onFollow }: {
     }
   }
 
-  return <details className="saved-order-actions min-w-0 [overflow-wrap:anywhere]">
+  return <details onToggle={event => { if (!event.currentTarget.open) clear(); }}
+    className="saved-order-actions min-w-0 [overflow-wrap:anywhere]">
     <summary ref={summary} className="min-h-[44px] py-3 cursor-pointer text-accent-2 font-semibold">{T.title}</summary>
     <div className="flex flex-col items-start gap-2">
       <p>{T.help}</p>
@@ -81,6 +87,7 @@ export function OrderReferenceFile({ scope, followed, onFollow }: {
       {reading && <p role="status">{T.reading}</p>}
       {error && <p role="alert">{error}</p>}
       {preview && <>
+        <p>{T.effect}</p>
         {followed && followed !== preview && <p>{T.replace(followed)}</p>}
         <Button type="button" size="sm" className="max-w-full" onClick={() => {
           setPreview("");
