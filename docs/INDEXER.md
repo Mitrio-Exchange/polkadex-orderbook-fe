@@ -348,6 +348,16 @@ in the signed outcomes file.
 **My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
 ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.
 
+Both transfer tabs report the time this browser received the last successful
+page and the gap between that page's processed and target heights. The CSV
+includes those heights as exact decimal strings, their gap and the index read
+time in UTC. A failed next page retains the earlier observation and the
+partial-read message. An empty final page can update the observation. Clearing
+dates keeps the source details visible. Changing wallets or detecting a
+deployment change clears the old observation from the view. A cached page
+without metadata shows unknown coverage and exports blank index cells. The
+existing recent-source UTC column still applies only to rows read there.
+
 In Funds added, the funding wallet can read deposit pages even if the recent
 log is empty or unavailable. Each page checks genesis and deployment before
 and after the account query. Dates, event IDs, optional transaction IDs and

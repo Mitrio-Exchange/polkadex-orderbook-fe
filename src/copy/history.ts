@@ -4,6 +4,7 @@ export const HISTORY = {
   lastPageHeight: "Last page height",
   lastPageTarget: "Last page target height",
   lastPageGap: "Last page height gap",
+  lastPageUnknown: "The last page's read time and heights are unknown.",
   lastPageAtTarget: "The last page had reached its target.",
   lastPageBehind: (n: bigint) => `The last page was ${n} behind its target height.`,
   indexedOrders: "Indexed orders",

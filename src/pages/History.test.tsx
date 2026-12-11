@@ -1477,10 +1477,109 @@ describe("collection evidence in Sends to wallet", () => {
     expect(accountReads.mock.calls.map(([args]) => args.after)).toEqual([null, "p1", "p2"]);
   });
 
+  it("shows and exports the last validated collection page's age and height gap for the chosen dates", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const last = pageOf([source], "last");
+    serve([{ data: { ...last.data, _metadata: { ...healthFixture.data._metadata,
+      lastProcessedHeight: "9007199254740993", targetHeight: "9007199254741004" } } }]);
+    start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(screen.getByRole("button", { name: "Read all collected sends for these dates" }));
+    await screen.findByText("All collection pages from this source were read.");
+    expect(screen.getByText("The last page was 11 behind its target height.")).toBeVisible();
+    const label = screen.getByText("Last read from the index");
+    expect(label.parentElement).toHaveTextContent("Less than a minute ago");
+    const indexTime = label.nextElementSibling?.getAttribute("datetime");
+    expect(indexTime).toMatch(/^\d{4}-/);
+    const [header, row] = await downloadHistoryCsv();
+    const fields = header.split(",");
+    expect(["Index last read (UTC)", "Last page height", "Last page target height", "Last page height gap", "Last read (UTC)"]
+      .map(label => row.split(",")[fields.indexOf(label)])).toEqual([indexTime, "9007199254740993", "9007199254741004", "11", ""]);
+  });
+
   const allPages = () => screen.getByRole("button", { name: "Read all collected sends for these dates" });
   const readComplete = "All collection pages from this source were read.";
   const eventAt = (n: number) => ({ ...source, id: n + "-0", snapshotId: String(n),
     blockNumber: String(4800 + n), timestamp: collectionTime });
+
+  it("keeps collection page coverage when clearing dates and removes it on wallet change", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    serve([pageOf([eventAt(10)], "one")]);
+    const view = start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    const readTime = screen.getByText("Last read from the index").nextElementSibling?.getAttribute("datetime");
+    await userEvent.click(screen.getByRole("button", { name: "Show all dates" }));
+    expect(screen.getByText("The last page was 2 behind its target height.")).toBeVisible();
+    const [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Index last read (UTC)")]).toBe(readTime);
+    wallet.main = "0x" + "22".repeat(32);
+    view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
+    expect(screen.queryByText("Last read from the index")).toBeNull();
+    expect(screen.queryByText("The last page was 2 behind its target height.")).toBeNull();
+  });
+
+  it("shows that older cached collection pages have unknown coverage until the next successful read", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const page = pageOf([eventAt(10)], "one");
+    serve([page, page]);
+    start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    const key = ["account-collection-pages", "/history-index", healthFixture.data._metadata.genesisHash, source.account];
+    type Cached = { pages: { source?: unknown; readAt?: number }[] };
+    act(() => {
+      history.setQueryData<Cached>(key, prior => prior && { ...prior,
+        pages: prior.pages.map(({ source, readAt, ...old }) => old) });
+    });
+    expect(await screen.findByText("The last page's read time and heights are unknown.")).toBeVisible();
+    expect(screen.queryByText("Last read from the index")).toBeNull();
+    const [header, row] = await downloadHistoryCsv();
+    expect(["Index last read (UTC)", "Last page height", "Last page target height", "Last page height gap"]
+      .map(name => row.split(",")[header.split(",").indexOf(name)])).toEqual(["", "", "", ""]);
+    expect(screen.getByText("Send reference 10-0")).toBeVisible();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByText("The last page was 2 behind its target height.")).toBeVisible();
+    expect(screen.queryByText("The last page's read time and heights are unknown.")).toBeNull();
+  });
+
+  it("preserves partial collection coverage and read age across a failed next page and cache update", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T10:00:00Z"));
+    try {
+      const done = pageOf([], null);
+      serve([pageOf([eventAt(10)], "one", true), { errors: [{ message: "offline" }] },
+        { data: { ...done.data, _metadata: { ...healthFixture.data._metadata, lastProcessedHeight: "5000", targetHeight: "5000" } } }]);
+      start();
+      await applyDay(new Date(collectionTime));
+      await userEvent.click(loadCollections());
+      await screen.findByText("There are more sends to read.");
+      const label = () => screen.getByText("Last read from the index");
+      expect(label().nextElementSibling).toHaveAttribute("datetime", "2026-12-11T10:00:00.000Z");
+      clock.mockReturnValue(Date.parse("2026-12-11T10:03:00Z"));
+      // A cache write can change the query timestamp without reading another page.
+      const key = ["account-collection-pages", "/history-index", healthFixture.data._metadata.genesisHash, source.account];
+      expect(history.getQueryData(key)).toBeDefined();
+      act(() => { history.setQueryData(key, (prior: unknown) => prior); });
+      await userEvent.click(allPages());
+      await screen.findByText("Could not read these sends. Try again.");
+      expect(label().nextElementSibling).toHaveAttribute("datetime", "2026-12-11T10:00:00.000Z");
+      expect(screen.getByText("The last page was 2 behind its target height.")).toBeVisible();
+      const [header, partial] = await downloadHistoryCsv();
+      const cell = (row: string, name: string) => row.split(",")[header.split(",").indexOf(name)];
+      expect(cell(partial, "Index last read (UTC)")).toBe("2026-12-11T10:00:00.000Z");
+      expect(cell(partial, "Rows shown")).toContain("Could not read these sends. Try again.");
+      await userEvent.click(allPages());
+      await screen.findByText(readComplete);
+      expect(label().nextElementSibling).toHaveAttribute("datetime", "2026-12-11T10:03:00.000Z");
+      expect(screen.getByText("The last page had reached its target.")).toBeVisible();
+      const [, complete] = await downloadHistoryCsv();
+      expect(cell(complete, "Last page height")).toBe("5000");
+      expect(cell(complete, "Last page height gap")).toBe("0");
+    } finally { clock.mockRestore(); }
+  });
 
   it("resumes a partial read after failure and discloses the partial rows in the CSV", async () => {
     lists = { ...ROWS, allWithdrawals: [] };
@@ -1590,6 +1689,8 @@ describe("collection evidence in Sends to wallet", () => {
     await screen.findByText("The history source changed. Read the list again.");
     expect(screen.queryByText("Send reference 10-0")).toBeNull();
     expect(screen.queryByText(readComplete)).toBeNull();
+    expect(screen.queryByText("Last read from the index")).toBeNull();
+    expect(screen.queryByText("The last page was 2 behind its target height.")).toBeNull();
     expect(reads.mock.calls).toEqual([[null]]);
     await userEvent.click(action === "range" ? allPages() : loadCollections());
     await screen.findByText("Could not read these sends. Try again.");
@@ -1726,6 +1827,64 @@ describe("indexed deposits in Funds added", () => {
     expect(rows.every(row => row.split(",")[columns.indexOf("Rows shown")].includes(depositsComplete))).toBe(true);
     expect(reads.mock.calls.map(([args]) => args.after)).toEqual([null, "before", "inside"]);
   });
+  it("shows and exports the last validated deposit page's age and height gap for the chosen dates", async () => {
+    lists = { ...ROWS, deposits: [] };
+    const second = depositFixture.data.venueDeposits.nodes[1];
+    const last = answer([second], "last");
+    mount([answer([verified], "first", true), { data: { ...last.data, _metadata: {
+      ...healthFixture.data._metadata, lastProcessedHeight: "9007199254740993", targetHeight: "9007199254741000",
+    } } }]);
+    await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
+    await userEvent.click(rangeDeposits());
+    await screen.findByText(depositsComplete);
+    expect(screen.getByText("The last page was 7 behind its target height.")).toBeVisible();
+    const label = screen.getByText("Last read from the index");
+    expect(label.parentElement).toHaveTextContent("Less than a minute ago");
+    const indexTime = label.nextElementSibling?.getAttribute("datetime");
+    expect(indexTime).toMatch(/^\d{4}-/);
+    const [header, ...rows] = await downloadHistoryCsv();
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(["Index last read (UTC)", "Last page height", "Last page target height", "Last page height gap", "Last read (UTC)"]
+        .map(label => row.split(",")[header.split(",").indexOf(label)])).toEqual([indexTime, "9007199254740993", "9007199254741000", "7", ""]);
+    }
+  });
+
+  it("shows the last page's coverage on an undated deposit list even when the page was empty", async () => {
+    lists = { ...ROWS, deposits: [] };
+    mount([answer([])]);
+    await userEvent.click(loadOlder());
+    expect(await screen.findByText("The last page was 2 behind its target height.")).toBeVisible();
+    expect(screen.getByText("Last read from the index")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+  });
+
+  it("keeps the exchange timestamp and blank index columns until a dated deposit page succeeds", async () => {
+    const timestamp = new Date("2026-11-18T09:54:00Z");
+    const recent = { ...log, timestamp, amountText: "71", amount: 71 };
+    lists = { ...ROWS, deposits: [recent] };
+    const exchangeRead = "2026-11-18T10:00:00.123Z";
+    transferReads.depositCheckedAt = Date.parse(exchangeRead);
+    mount([{ errors: [{ message: "offline" }] }, answer([verified])]);
+    await chooseDepositDay(timestamp);
+    const cells = async () => {
+      const [header, ...rows] = await downloadHistoryCsv();
+      const fields = header.split(",");
+      return rows.map(row => ["Last read (UTC)", "Index last read (UTC)", "Last page height", "Last page target height", "Last page height gap"]
+        .map(name => row.split(",")[fields.indexOf(name)]));
+    };
+    expect(await cells()).toEqual([[exchangeRead, "", "", "", ""]]);
+    await userEvent.click(rangeDeposits());
+    await screen.findByText("Could not read these records. Try again.");
+    expect(screen.queryByText("Last read from the index")).toBeNull();
+    expect(await cells()).toEqual([[exchangeRead, "", "", "", ""]]);
+    await userEvent.click(rangeDeposits());
+    await screen.findByText(depositsComplete);
+    const when = screen.getByText("Last read from the index").nextElementSibling?.getAttribute("datetime");
+    const source = [when, "4840", "4842", "2"];
+    expect(await cells()).toEqual(expect.arrayContaining([[exchangeRead, ...source], ["", ...source]]));
+  });
+
   it("resumes a failed deposit range read and withholds completion for an unresolved overlap", async () => {
     lists = { ...ROWS, deposits: [log] };
     const reads = mount([answer([verified], "valid", true), { errors: [{ message: "offline" }] },

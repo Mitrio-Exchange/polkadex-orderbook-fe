@@ -303,7 +303,7 @@ export const createIndexerClient = (options: ClientOptions) => {
         }
         if (!belongsTo(kind, row, key.hex)) throw new RowProblem(`${CONNECTION[kind]}.nodes[${i}]`, "is another account's");
       });
-      return source && range ? { ...got, source } : got;
+      return source ? { ...got, source } : got;
     }, signal);
   };
 

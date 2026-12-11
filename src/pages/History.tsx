@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { indexerSetting } from "@/config/indexer";
 import { venueConfig } from "@/config/venue";
 import { createIndexerClient } from "@/lib/indexer/client";
+import type { IndexerHealth } from "@/lib/indexer/types";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
 import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
@@ -549,10 +550,22 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
   </>;
 }
 
-type TransferRowsProps = { items: CheckedSend[]; tab: TransferTab; range: DateRange | null; checkedAt?: number; coverage?: string };
+type TransferPager = ReturnType<typeof useIndexedHistoryPages>;
+function transferPageRead(pages?: readonly { source?: IndexerHealth; readAt?: number }[]) {
+  const page = pages?.[pages.length - 1];
+  if (!page) return undefined;
+  // Cached pages from before source coverage was retained still supply their transfer rows.
+  if (!page.source) return null;
+  return { readAt: page.readAt, height: page.source.lastProcessedHeight,
+    target: page.source.targetHeight, gap: blocksBehindTarget(page.source) };
+}
+type TransferRowsProps = {
+  items: CheckedSend[]; tab: TransferTab; range: DateRange | null; checkedAt?: number; coverage?: string;
+  pageRead?: ReturnType<typeof transferPageRead>;
+};
 
-function TransferReadButtons({ pager, firstLabel, nextLabel, rangeLabel }: {
-  pager: ReturnType<typeof useIndexedHistoryPages>; firstLabel: string; nextLabel: string; rangeLabel?: string;
+function TransferReadButtons({ pager, pageRead, firstLabel, nextLabel, rangeLabel }: {
+  pager: TransferPager; pageRead?: ReturnType<typeof transferPageRead>; firstLabel: string; nextLabel: string; rangeLabel?: string;
 }) {
   const { list, readPage, readRange, reading, stopRange, sourceChanged } = pager;
   const more = !sourceChanged && list.hasNextPage;
@@ -564,6 +577,11 @@ function TransferReadButtons({ pager, firstLabel, nextLabel, rangeLabel }: {
       disabled={!reading && list.isFetching} onClick={reading ? stopRange : () => void readRange()}>
       {reading ? HISTORY.stopReading : rangeLabel}
     </Button>}
+    {pageRead === null && <p className="text-xs text-muted">{HISTORY.lastPageUnknown}</p>}
+    {pageRead && <>
+      {pageRead.readAt !== undefined && <LastRead checkedAt={pageRead.readAt} label={HISTORY.indexedLastRead} />}
+      <p className="text-xs text-muted">{pageRead.gap === 0n ? HISTORY.lastPageAtTarget : HISTORY.lastPageBehind(pageRead.gap)}</p>
+    </>}
   </>;
 }
 
@@ -575,6 +593,7 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
   const { list, sourceChanged, paused } = pager;
   const { assets } = useOrderbookService();
   const data = sourceChanged ? undefined : list.data;
+  const pageRead = transferPageRead(data?.pages);
   const events = data?.pages.flatMap(page => page.rows) ?? [];
   const { rows, checks, unresolved } = useIndexedDeposits(items, events, assets, url, config, account);
   const hasMore = !sourceChanged && list.hasNextPage;
@@ -584,7 +603,7 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
     data && !events.length && !list.isError && HISTORY.depositsEmpty, unresolved && HISTORY.depositMatches].filter(Boolean);
   return <>
     <div className="px-4 py-2">
-      <TransferReadButtons pager={pager} firstLabel={HISTORY.olderDeposits} nextLabel={HISTORY.moreDeposits}
+      <TransferReadButtons pager={pager} pageRead={pageRead} firstLabel={HISTORY.olderDeposits} nextLabel={HISTORY.moreDeposits}
         rangeLabel={range ? HISTORY.readRangeDeposits : undefined} />
       <div role="status" className="text-sm text-muted">{messages.map(m => <p key={String(m)}>{m}</p>)}</div>
       {checks.map(({ id, proof }) => <div key={id} role="group" aria-label={HISTORY.depositEvent + " " + id} className="text-sm">
@@ -593,7 +612,7 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
         {proof.isError && <span role="status">{HISTORY.collectionFailed}</span>}
       </div>)}
     </div>
-    {rows.length ? <TransferRows items={rows} tab="deposits" range={range} checkedAt={checkedAt}
+    {rows.length ? <TransferRows items={rows} pageRead={pageRead} tab="deposits" range={range} checkedAt={checkedAt}
       coverage={[HISTORY.coverage.deposits, ...messages].join(" ")} /> : emptyState}
   </>;
 }
@@ -607,6 +626,7 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   const { list, paused, sourceChanged } = pager;
   const { assets } = useOrderbookService();
   const data = sourceChanged ? undefined : list.data;
+  const pageRead = transferPageRead(data?.pages);
   const hasMore = !sourceChanged && list.hasNextPage;
   const issue = sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.collectionsFailed;
   const events = data?.pages.flatMap(page => page.rows) ?? [];
@@ -618,7 +638,7 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   return <>
     <ReadyToClaim withdrawals={items.filter(row => stillUncollected(row, confirmed))} />
     <div className="px-4 py-2">
-      <TransferReadButtons pager={pager} firstLabel={HISTORY.loadCollections} nextLabel={HISTORY.moreCollections}
+      <TransferReadButtons pager={pager} pageRead={pageRead} firstLabel={HISTORY.loadCollections} nextLabel={HISTORY.moreCollections}
         rangeLabel={range ? HISTORY.readRangeCollections : undefined} />
       <div role="status" className="text-sm text-muted">
         {data && <p>{source}</p>}
@@ -630,11 +650,11 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
         {conflict && <p>{HISTORY.collectionsConflict}</p>}
       </div>
     </div>
-    {rows.length ? <TransferRows items={rows} tab="withdrawals" range={range} checkedAt={checkedAt} coverage={coverage} /> : emptyState}
+    {rows.length ? <TransferRows items={rows} pageRead={pageRead} tab="withdrawals" range={range} checkedAt={checkedAt} coverage={coverage} /> : emptyState}
   </>;
 }
 
-function TransferRows({ items, tab, range, checkedAt, coverage }: TransferRowsProps) {
+function TransferRows({ items, tab, range, checkedAt, coverage, pageRead }: TransferRowsProps) {
   const rows = range ? items.filter(row => {
     const date = transferDate(row);
     return date && date >= range.dateFrom && date <= range.dateTo;
@@ -643,7 +663,7 @@ function TransferRows({ items, tab, range, checkedAt, coverage }: TransferRowsPr
   return <>
     {hasUndated && <p className="px-4 py-2 text-sm text-muted">{HISTORY.undatedOmitted}</p>}
     {rows.length > 0
-      ? <TxList items={rows} tab={tab} range={range} coverage={coverage} hasUndated={hasUndated} checkedAt={checkedAt} />
+      ? <TxList items={rows} pageRead={pageRead} tab={tab} range={range} coverage={coverage} hasUndated={hasUndated} checkedAt={checkedAt} />
       : <p className="px-4 py-6 text-sm text-muted">{HISTORY.noMatchingTransfers}</p>}
   </>;
 }
@@ -665,9 +685,11 @@ function transferAmount(row: { amountText?: string; amount: unknown }): string |
  * for a dispute on an earlier snapshot" is never shown, and an unknown or
  * missing status reads as not known (story R1, sprint 10).
  */
-function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
-  items: any[]; tab: TransferTab; range: DateRange | null; hasUndated: boolean; checkedAt?: number; coverage?: string;
-}) {
+function TxList({ items, tab, range, hasUndated, checkedAt, coverage, pageRead }: TransferRowsProps & { hasUndated: boolean }) {
+  const includePage = range !== null || pageRead !== undefined;
+  const pageHeaders = includePage ? [HISTORY.indexReadColumn, HISTORY.lastPageHeight, HISTORY.lastPageTarget, HISTORY.lastPageGap] : [];
+  const pageCells = includePage ? [pageRead?.readAt === undefined ? undefined : new Date(pageRead.readAt).toISOString(),
+    pageRead?.height, pageRead?.target, pageRead?.gap.toString()] : [];
   const readTime = checkedAt === undefined ? undefined : new Date(checkedAt).toISOString();
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
   const isSend = tab === HISTORY_TAB.withdrawals;
@@ -695,7 +717,7 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
         <ExportCsvButton
           rows={items}
           filenameLabel={tab}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn, HISTORY.unitsColumn] : hasDepositEvents ? [HISTORY.depositEvent, HISTORY.collectionTransaction, HISTORY.unitsColumn] : [])]}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn, HISTORY.unitsColumn] : hasDepositEvents ? [HISTORY.depositEvent, HISTORY.collectionTransaction, HISTORY.unitsColumn] : []), ...pageHeaders]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
@@ -708,6 +730,7 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
             historyDate(range?.dateTo),
             (t.networkRecord || t.depositRecord) && t.sourceIndex === undefined ? undefined : readTime,
             ...(isSend ? [historyDate(t.collectedAt), t.networkRecord?.amount] : hasDepositEvents ? [t.depositRecord?.id, t.depositRecord?.extrinsicHash, t.depositRecord?.amount] : []),
+            ...pageCells,
           ]}
         />
       </div>

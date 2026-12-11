@@ -38,7 +38,7 @@ export function useIndexedHistoryPages<K extends HistoryKind>(
       if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);
       if (page.error) throw new Error(page.error.detail);
       if (page.rows.length && page.endCursor && pageParam.previous.includes(page.endCursor)) throw new Error("Repeated collection cursor");
-      if (!range || !page.source) return { ...page, withdrawalsChecked: null };
+      if (!range || !page.source) return { ...page, readAt: Date.now(), withdrawalsChecked: null };
 
       const complete = !page.hasMore && (page.rows.length > 0 || pageParam.after !== null);
       const result = complete ? await client.revokedSnapshots(signal, page.source) : null;
