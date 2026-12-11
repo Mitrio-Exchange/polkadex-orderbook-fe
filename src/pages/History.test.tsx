@@ -1954,6 +1954,14 @@ describe("manual collection fee review", () => {
     expect(collectReview.submit).toHaveBeenCalledWith(expect.objectContaining({ sid: 38, review: quote }));
   });
 
+  it("allows a failed estimate to be checked again without opening the wallet", async () => {
+    collectReview.quote.mockRejectedValueOnce(Error("offline")).mockResolvedValue(quote);
+    await open("Withdrawals");
+    await userEvent.click(await screen.findByRole("button", { name: "Check fee again" }));
+    expect(await screen.findByText(/Estimated fee.*9007\.199254740993 UNIT/)).toBeVisible();
+    expect(collectReview.submit).not.toHaveBeenCalled();
+  });
+
   it("states the exact missing native fee and never opens the wallet when one base unit short", async () => {
     collectReview.quote.mockResolvedValue({ ...quote, available: "9007199254740992" });
     await open("Withdrawals");
