@@ -4423,6 +4423,14 @@ describe("indexed order history for the selected dates", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Read record 47" }));
     const list = await screen.findByRole("list", { name: "Wallet orders in the checked file" });
     expect(within(list).getByText("399")).toBeVisible();
+    const number = screen.getByLabelText("Network record number");
+    expect(number).toHaveValue("47");
+    await userEvent.clear(number);
+    await userEvent.type(number, "48");
+    expect(number).toHaveValue("48");
+    expect(screen.queryByRole("button", { name: "Save wallet orders from this file" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Wallet orders in the checked file" })).toBeNull();
+
     expect(findTradeRecords).toHaveBeenCalledWith({ genesis: healthFixture.data._metadata.genesisHash });
   });
 
