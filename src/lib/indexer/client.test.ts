@@ -6,6 +6,7 @@ import tradesPage2 from "./fixtures/myTrades.page2.json";
 import myDeposits from "./fixtures/myDeposits.json";
 import myWithdrawals from "./fixtures/myWithdrawals.json";
 import myOrders from "./fixtures/myOrders.json";
+import healthFixture from "./fixtures/health.json";
 
 const URL = "https://indexer.example/graphql";
 const ALICE = "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d";
@@ -305,5 +306,63 @@ describe("revoked snapshots", () => {
     expect((await createIndexerClient({ url: URL, fetch: one(bad) }).revokedSnapshots()).ok).toBe(false);
     const down = await createIndexerClient({ url: URL, fetch: () => Promise.reject(new TypeError("Failed to fetch")) }).revokedSnapshots();
     expect(down).toEqual({ ok: false, error: { kind: "network", detail: "Failed to fetch" } });
+  });
+});
+
+describe("looking up one collected withdrawal", () => {
+  const row = myWithdrawals.data.venueWithdrawals.nodes[0];
+  const meta = healthFixture.data._metadata;
+  const target = { genesis: meta.genesisHash, account: ALICE, snapshotId: 12, index: 0, asset: row.asset, amount: row.amount };
+  const connection = (nodes: unknown[], hasNextPage = false) => ({
+    nodes, pageInfo: { hasNextPage, endCursor: nodes.length ? "c1" : null },
+  });
+  const reader = (metadata: unknown, result: unknown) => {
+    const fetch = vi.fn<FetchLike>().mockImplementationOnce(one({ data: { _metadata: metadata } })).mockImplementationOnce(one(result));
+    return { fetch, client: createIndexerClient({ url: URL, fetch }) };
+  };
+  it("checks the network before sending the account and requests just the matching leaf", async () => {
+    const { fetch, client } = reader(meta, { data: { _metadata: meta, venueWithdrawals: connection([row]) } });
+    const result = await client.collectionRecord(target);
+    expect(result).toMatchObject({ ok: true, value: { id: row.id, blockNumber: row.blockNumber, extrinsicHash: row.extrinsicHash, timeMs: Date.parse("2026-11-18T10:01:24Z") } });
+    const [health, record] = fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
+    expect(health.variables).toEqual({});
+    expect(record.variables).toEqual({ account: ALICE, snapshotId: "12", index: 0 });
+    for (const term of ["_metadata", "first: 1", "account: { equalTo: $account }", "snapshotId: { equalTo: $snapshotId }", "index: { equalTo: $index }"]) expect(record.query).toContain(term);
+    expect(record.query).toMatch(/\$snapshotId: BigFloat!/);
+  });
+  it.each([null, "0x" + "ab".repeat(32)])("withholds the account lookup if the source reports %s", async genesisHash => {
+    const { fetch, client } = reader({ ...meta, genesisHash }, null);
+    expect((await client.collectionRecord(target)).ok).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ["a changed network", { _metadata: { ...meta, genesisHash: "0x" + "ab".repeat(32) } }],
+    ["another owner", { venueWithdrawals: connection([{ ...row, account: CAROL }]) }],
+    ["another snapshot", { venueWithdrawals: connection([{ ...row, id: "13-0", snapshotId: "13" }]) }],
+    ["another index", { venueWithdrawals: connection([{ ...row, id: "12-1", index: 1 }]) }],
+    ["another asset", { venueWithdrawals: connection([{ ...row, asset: "native" }]) }],
+    ["another amount", { venueWithdrawals: connection([{ ...row, amount: "120000001" }]) }],
+    ["ambiguous results", { venueWithdrawals: connection([row], true) }],
+    ["a malformed date", { venueWithdrawals: connection([{ ...row, timestamp: "yesterday" }]) }],
+  ])("refuses evidence from %s", async (_name, damage) => {
+    const { client } = reader(meta, { data: { _metadata: meta, venueWithdrawals: connection([row]), ...damage as object } });
+    expect((await client.collectionRecord(target)).ok).toBe(false);
+  });
+  it("distinguishes a one-unit mismatch beyond the safe integer limit", async () => {
+    const { client } = reader(meta, { data: { _metadata: meta, venueWithdrawals: connection([{ ...row, amount: "9007199254740993" }]) } });
+    expect((await client.collectionRecord({ ...target, amount: "9007199254740992" })).ok).toBe(false);
+  });
+  it("accepts collection to another recipient and an unavailable transaction hash", async () => {
+    const { client } = reader(meta, { data: { _metadata: meta, venueWithdrawals: connection([{ ...row, recipient: CAROL, extrinsicHash: null }]) } });
+    expect(await client.collectionRecord(target)).toMatchObject({ ok: true, value: { recipient: CAROL, extrinsicHash: null } });
+  });
+  it.each([{ account: "unknown" }, { snapshotId: -1 }, { index: 2 ** 31 }])("rejects invalid lookup inputs before reading the source (%o)", async damage => {
+    const { fetch, client } = reader(meta, null);
+    expect((await client.collectionRecord({ ...target, ...damage })).ok).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("keeps an empty matching reply distinct from a failed read", async () => {
+    const { client } = reader(meta, { data: { _metadata: meta, venueWithdrawals: connection([]) } });
+    expect(await client.collectionRecord(target)).toEqual({ ok: true, value: null });
   });
 });

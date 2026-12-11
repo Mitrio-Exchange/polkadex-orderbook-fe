@@ -13,6 +13,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import type { IndexerSetting } from "@/config/indexer";
 import healthFixture from "@/lib/indexer/fixtures/health.json";
+import withdrawalFixture from "@/lib/indexer/fixtures/myWithdrawals.json";
 import { History, OrderHistory, TradeHistory } from "./History";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { ORDER_STATUS } from "@/copy/orderStatus";
@@ -1066,5 +1067,72 @@ describe("waiting orders on screen and in CSV", () => {
     render(<MemoryRouter initialEntries={["/wallet/activity?tab=open"]}><History /></MemoryRouter>);
     expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
     if (state === "failed") expect(screen.getByRole("alert")).toBeVisible();
+  });
+});
+
+describe("collection evidence in Sends to wallet", () => {
+  const source = withdrawalFixture.data.venueWithdrawals.nodes[0];
+  const collected = { ...ROWS.allWithdrawals[0], status: "CLAIMED", snapshot_id: 12, index: 0,
+    asset: { ticker: "Coin", id: source.asset, decimal: 6 }, amountText: "9007199254740993.000001", amount: 1 };
+  const history = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const start = () => render(<QueryClientProvider client={history}><MemoryRouter initialEntries={["/wallet/activity?tab=withdrawals"]}><History /></MemoryRouter></QueryClientProvider>);
+  const button = () => screen.getByRole("button", { name: "Check collection record" });
+  beforeEach(() => {
+    historySource = { state: "ready", url: "/history-index" };
+    wallet.main = source.account;
+    lists = { ...ROWS, allWithdrawals: [collected, { ...collected, index: 1, status: "PENDING" },
+      { ...collected, index: undefined }, { ...collected, index: 2, amountText: undefined },
+      { ...collected, index: 3, amountText: "0.0000001" }, { ...collected, index: 4, asset: { id: source.asset, ticker: "Coin" } }] };
+  });
+  afterEach(() => {
+    history.clear();
+    wallet.main = "5Main";
+    historySource = { state: "none" };
+    vi.unstubAllGlobals();
+  });
+  function serve(results: unknown[]) {
+    const accountQueries = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (!query.includes("venueWithdrawals")) return new Response(JSON.stringify(healthFixture));
+      accountQueries(variables);
+      return new Response(JSON.stringify(results.shift()));
+    }));
+    return accountQueries;
+  }
+  it("checks only the chosen collected row and displays its dated collection record with exact units", async () => {
+    const calls = serve([{ data: { ...healthFixture.data, venueWithdrawals: { ...withdrawalFixture.data.venueWithdrawals,
+      nodes: [{ ...source, amount: "9007199254740993000001" }] } } }]);
+    const view = start();
+    expect(button()).toBeVisible();
+    expect(calls).not.toHaveBeenCalled();
+    await userEvent.click(button());
+    const date = await screen.findByText("2026-11-18 10:01:24 UTC");
+    expect(date).toHaveAttribute("datetime", "2026-11-18T10:01:24.000Z");
+    expect(screen.getByText("Collected at")).toBeVisible();
+    expect(screen.getByText("Network height 4826")).toBeVisible();
+    expect(screen.getByText(source.extrinsicHash)).toBeVisible();
+    expect(calls.mock.calls).toEqual([[{ account: source.account, snapshotId: "12", index: 0 }]]);
+    expect(screen.getAllByText(/^Send reference 12-0$/)).toHaveLength(1);
+    wallet.main = "0x" + "11".repeat(32);
+    view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
+    expect(screen.queryByText(source.extrinsicHash)).toBeNull();
+  });
+  it("keeps the collected row through an empty lookup and a failed retry", async () => {
+    serve([{ data: { ...healthFixture.data, venueWithdrawals: { nodes: [], pageInfo: { endCursor: null, hasNextPage: false } } } },
+      { errors: [{ message: "offline" }] }]);
+    start();
+    await userEvent.click(button());
+    expect(await screen.findByText("No matching record in this read.")).toBeVisible();
+    await userEvent.click(button());
+    expect(await screen.findByText("Could not check this record. Try again.")).toBeVisible();
+    expect(screen.queryByText("No matching record in this read.")).toBeNull();
+    expect(screen.getByText("Send reference 12-0")).toBeVisible();
+  });
+  it("offers the lookup only when a history source is configured", () => {
+    historySource = { state: "none" };
+    start();
+    expect(screen.queryByRole("button", { name: "Check collection record" })).toBeNull();
+    expect(screen.getByText("Send reference 12-0")).toBeVisible();
   });
 });
