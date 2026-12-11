@@ -7,6 +7,49 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 88, reconcile exchange and indexed wallet trades (#65)
+
+Wallet Trade History now shows one dated entry for each identifiable fill after the index returns the complete selected range. The list matches the exchange and index by trade ID, orders fills newest first and retains the index record for an overlap, including withdrawn records. A self-trade keeps both wallet receipts. Each row in the combined list identifies its source. An exchange row without a usable ID or time stays visible separately if the recent read returned it. Each download keeps its original source coverage and units.
+
+**Red run.** At fa3869d, four `src/pages/History.test.tsx` route tests failed. Three could not find the combined list and one could not find the recent trade ID after an index error. At 21fcd6a, switching funding wallets with the same device key left the old pair visible with the real trade hook, and the mixed-source route lacked a labelled list. A review found two ambiguous controls. At 955f842 the unmatched-record explanation and the source-specific recent export button were both missing. The tests ran with the tracked example settings.
+
+**Green run.** With Node 22 and the tracked configuration example, 5,869 tests passed in 279 files. TypeScript, repository guards and the production build passed. Four local Chrome layout checks passed for indexed order and trade receipts at 320 px with 200% text and 1280 px with default text. Mixed-source interactions were checked through the normal wallet History route in the component suite. The production build retained the existing chunk-size warning.
+
+**Mutation probes.**
+
+| Deliberate change, restored | Failing test in History.test.tsx |
+| --- | --- |
+| omit recent fills | reconciles overlapping recent and indexed |
+| omit indexed fills | reconciles overlapping recent and indexed |
+| put oldest first | reconciles overlapping recent and indexed |
+| replace revoked overlap with the exchange copy | keeps different trade IDs at the same time |
+| mislabel exchange rows | labels the source of each trade |
+| mislabel indexed rows | labels the source of each trade |
+| render matched fills twice | reconciles overlapping recent and indexed |
+| drop historical unmatched rows | labels the source of each trade |
+| hide the available exchange ID after an index error | keeps a recent fill readable |
+| hide source scope before index read | keeps recent and indexed downloads distinct |
+| claim a gap on complete matches | keeps recent and indexed downloads distinct |
+| show price in place of size | labels the source of each trade |
+| show size in place of price | labels the source of each trade |
+| export only unmatched recent rows | keeps recent and indexed downloads distinct |
+| reuse a different funding wallet cache | reads a new funding wallet |
+| ignore a completed range | reconciles overlapping recent and indexed |
+| drop exchange trades when the index fails | keeps a recent fill readable |
+| drop the second wallet leg | keeps both wallet receipts when |
+
+The single-wallet-side test initially passed with the second leg removed. The existing indexed self-trade test and the new mixed-source self-trade test at 9787c01 both failed on the missing taker when that change was reapplied. Restoring the code made both pass.
+
+**Pre-submission review.** Reviewed the full diff against main at 5470074, issue #65, the outcomes verifier in #122, the indexed CSV in #182 and the wallet receipts in #193. Followed the gateway mapping, account cache, range reader, overlap ordering, receipt groups, paging and both download paths. The cache key now includes the funding wallet. The original generic export label could imply a complete combined download. Recent and indexed downloads now name their respective sources when both are available. A separate note explains exchange records that could not be matched. Rechecked incomplete and failed reads, source and wallet changes, malformed IDs, equal timestamps, a mixed page boundary and both roles of an overlapping self-trade. The inline-copy guard flagged two object properties on one line and passed after they were formatted separately. The maintained external UX file was unavailable, so the review used the tracked copy.
+
+#65 and FC-09 remain partial. The UI reads fixture-backed gateway and index data in these checks. Further work includes obtaining the finalized snapshot anchor and current revocation evidence for an individual fill, qualifying the live indexer handler and order projection, demonstrating an independent rebuild and recording independent review. A historical buy without a matched receipt still has unknown gross and net proceeds. #64 tracks matched buy receipts separately.
+
+- TDD-red: fa3869d | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: fa3869d | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 21fcd6a | src/pages/History.test.tsx | src/core/hooks/useTradeHistory.ts
+- TDD-red: 955f842 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: fa3869d | src/pages/History.test.tsx | src/pages/History.tsx
+
 ## 2026-12-11 - Iteration 87, indexed trade receipts on the History screen (#64)
 
 Trade History shows the connected wallet's indexed fills for a completed date range. Each fill appears once with its UTC time, exact terms, block, snapshot and evidence status. Each side belonging to the wallet has a labelled receipt. Sells show exact gross, fee and net amounts. Buys show the measured fee and explain the missing received amount. A self-trade has two receipts under a single fill. The screen shows ten fills per page. The CSV keeps its original log order and exports every wallet side in the range.

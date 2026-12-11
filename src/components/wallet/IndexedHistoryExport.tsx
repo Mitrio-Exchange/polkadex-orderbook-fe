@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { Fragment, type ComponentType, type ReactNode } from "react";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
@@ -77,7 +77,8 @@ const trades: RangeFormat<"trades", WalletTradeLeg> = {
   conflict: H.indexedTradesConflict, partial: H.indexedTradesPartial, count: H.indexedTradeCount, format: walletTradeLegs,
 };
 
-type ExportProps<K extends RangeKind, R> = RangeProps & { view: RangeFormat<K, R> };
+type HistoryRenderer<R> = (rows: R[] | null) => ReactNode;
+type ExportProps<K extends RangeKind, R> = RangeProps & { view: RangeFormat<K, R>; renderHistory?: HistoryRenderer<R> };
 
 function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const { url, genesis, account, from, through, view } = props;
@@ -111,10 +112,12 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
         label={view.save} filenameLabel={view.file}
         toRow={row => [...view.cells(row), from.toISOString(), through.toISOString(), checkedAt, view.complete,
           source?.lastProcessedHeight ?? "", source?.targetHeight ?? "", gap?.toString() ?? ""]} />
-      <List key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime()])} rows={rows} />
     </>}
+    <Fragment key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime()])}>
+      {props.renderHistory ? props.renderHistory(rows) : rows && <List rows={rows} />}
+    </Fragment>
   </div>;
 }
 
 export function IndexedOrderExport(props: RangeProps) { return <RangeExport {...props} view={orders} />; }
-export function IndexedTradeExport(props: RangeProps) { return <RangeExport {...props} view={trades} />; }
+export function IndexedTradeExport(props: RangeProps & { renderHistory?: HistoryRenderer<WalletTradeLeg> }) { return <RangeExport {...props} view={trades} />; }
