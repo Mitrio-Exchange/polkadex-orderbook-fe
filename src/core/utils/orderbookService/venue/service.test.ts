@@ -611,7 +611,9 @@ describe("account reads (api.md §4, §9)", () => {
     const original = routes["GET /balances"];
     routes["GET /balances"] = () => [200, { seq: 9, main: problem === "wallet" ? ss58(proxy.address) : state.granted, balances: rows }];
     try {
-      await expect(service().account(trader).balances()).rejects.toMatchObject({ kind: "unavailable" });
+      await expect(service().account(trader).balances()).rejects.toMatchObject({
+        kind: problem === "free" || problem === "reserved" ? "malformed" : "unavailable",
+      });
     } finally { routes["GET /balances"] = original; }
   });
 
