@@ -2290,6 +2290,41 @@ describe("indexed trade range export", () => {
     }
   });
 
+  it("exports exact exchange amounts in coin units for a recent-only fill and names unreadable IDs left out", async () => {
+    wallet.trade = "5Trade";
+    const { trade } = matchedBuy();
+    const legacy = { ...trade, tradeId: "old" };
+    lists = { ...ROWS, trades: [trade, legacy] };
+    serve([page([], null)]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText("The index returned no trades for these dates.");
+    const rows = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      "Trade ID": trade.tradeId, Market: trade.market.name, Side: "Buy", Role: "Order that matched it",
+      "Size (lots)": buy.lots, "Price (quote units per lot)": buy.price, "Coin received": trade.received!.coin,
+      Price: trade.priceText, "Amount traded": trade.base_qty, "Base coin": "UNIT", "Quote coin": "Q",
+      "Quote total": trade.quote_qty, "Before fee": trade.received!.gross, "Trade fee": trade.received!.fee, "After fee": trade.received!.net,
+      "Gross in the coin's smallest units": "", "Fee (smallest units)": "", "Net in the coin's smallest units": "",
+      "Network record ID": "", "Exchange last read (UTC)": "", "Last page height gap": "2",
+    });
+    expect(rows[0]["Rows shown"]).toContain("Some exchange trades could not be matched by ID and time.");
+    expect(await downloadHistoryCsv("Export recent trades")).toHaveLength(3);
+  });
+
+  it("exports indexed trades after a successful empty exchange read and carries a withdrawal lookup gap", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [] };
+    serveSnapshotReads([page([sell], "end")], [{ errors: [{ message: "offline" }] }]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText(revocationGap);
+    const [row] = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(row).toMatchObject({ "Trade ID": sell.id, "Record source": "Index record", "Withdrawn records": revocationGap,
+      "Last page height": "4840", "Last page target height": "4842", "Last page height gap": "2" });
+  });
+
   it("keeps both wallet receipts in a reconciled self-trade export and reports fill size once", async () => {
     wallet.trade = "5Trade";
     lists = { ...ROWS, trades: [recentFill(sell.id, through.getTime())] };
