@@ -1365,6 +1365,42 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText("Network height 4826")).toBeNull();
   });
 
+  it("stops on a previously used cursor across three pages and retains the two good pages", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const event = (n: number) => ({ ...source, id: n + "-0", snapshotId: String(n), blockNumber: String(4800 + n) });
+    serve([pageOf([event(10)], "a", true), pageOf([event(11)], "b", true), pageOf([event(12)], "a")]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText("Send reference 10-0");
+    const more = () => screen.getByRole("button", { name: "Load more collected sends" });
+    await userEvent.click(more());
+    await screen.findByText("Send reference 11-0");
+    await userEvent.click(more());
+    expect(await screen.findByText("Could not read these sends. Try again.")).toBeVisible();
+    expect(screen.queryByText("Send reference 12-0")).toBeNull();
+    expect(screen.getByText("Send reference 10-0")).toBeVisible();
+  });
+
+  it("rejects a matching amount for a different coin", async () => {
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, amountText: "120" }] };
+    serve([pageOf([{ ...source, asset: "local:2" }], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText(combinedCoverage);
+    expect(screen.getByText("The send records do not match.")).toBeVisible();
+    expect(screen.queryByText("Network height 4826")).toBeNull();
+  });
+
+  it("withholds conflicting collection records that repeat a leaf ID in the source", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    serve([pageOf([source, { ...source, amount: "99" }], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText(combinedCoverage);
+    expect(screen.getByText("The send records do not match.")).toBeVisible();
+    expect(screen.queryByText("Send reference 12-0")).toBeNull();
+  });
+
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
     start();
