@@ -207,3 +207,36 @@ test.describe("wallet setup touch targets", () => {
     });
   }
 });
+
+for (const preference of ["reduce", "no-preference"] as const) {
+  test(`Simple trade motion with ${preference}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: preference });
+    await page.goto("/trading/UnitVQ?view=simple");
+    // Hold real entry animations so even a slow runner can inspect their keyframes.
+    await page.addStyleTag({ content: '[role="dialog"] { animation-play-state: paused !important; }' });
+    const main = page.getByRole("main");
+    const sell = main.getByRole("tab", { name: "Sell", exact: true });
+    await sell.click();
+    await expect(sell).toHaveAttribute("aria-selected", "true");
+    const connect = main.getByRole("button", { name: TERMS.connectWallet, exact: true });
+    for (const control of [sell, connect]) {
+      const duration = await control.evaluate(el => parseFloat(getComputedStyle(el).transitionDuration));
+      if (preference === "reduce") expect.soft(duration, "control transition").toBe(0);
+      else expect.soft(duration).toBeGreaterThan(0);
+    }
+    for (const name of [TERMS.setMyPrice, TERMS.connectWallet]) {
+      const opener = main.getByRole("button", { name, exact: true });
+      await opener.click();
+      const dialog = page.getByRole("dialog", { name: name === TERMS.connectWallet ? CONNECT_WALLET.title : name });
+      await expect(dialog).toBeVisible();
+      const frames = await dialog.evaluate(el => el.getAnimations().flatMap(animation =>
+        animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []));
+      expect(frames.map(frame => frame.opacity)).toEqual(["0", "1"]);
+      const moves = frames.some(frame => frame.transform && frame.transform !== "none");
+      expect.soft(moves, name).toBe(preference === "no-preference");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(opener).toBeFocused();
+    }
+  });
+}

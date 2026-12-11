@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 127, reduced motion for trade and wallet controls (#89)
+
+With reduced motion enabled, the price sheet and wallet dialog fade in without moving. Controls using the shared transition class change immediately. The default motion setting keeps the original entry effects and transitions.
+
+**Red run.**
+
+With .env.ipfs.example in Chrome, a3fd67a failed the reduced motion case in 12-nova-wallet.spec.ts. Sell and Connect wallet transitioned for 0.15 seconds. The dialog used fade, which also translates it. The first test expected no animation. Review of UX section 4 showed that an opacity fade should stay. At 45f9639, running `playwright test --config=e2e/wallet-draft.config.ts -g "Simple trade motion"` gave one failure and one pass. Both Set my price and Connect wallet included a transform with reduced motion on. Both controls still took 0.15 seconds. A separate check of the browser test project found six errors. At 534a67a, `npm --prefix e2e run typecheck` reported four missing Vite and runtime globals and two unresolved JavaScript declarations.
+
+**Green run.**
+
+Both browser cases passed. The standalone browser type check passed with the existing Vite declarations and type inference for imported JavaScript helpers. The full suite passed 6,496 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 31 hosted, 17 static-site and one maintenance test. The CSS change uses browser checks for its test evidence.
+
+**Mutation probes.**
+
+Each change was restored before the full run. The first three probes use 12-nova-wallet.spec.ts. The last two use the browser project type check.
+
+| Change | Failing case |
+| --- | --- |
+| Remove the transition override | Simple trade motion with reduce, both controls |
+| Remove the opacity-only animation name | Simple trade motion with reduce, both panels |
+| Apply the reduced rules to all users | Simple trade motion with no-preference, both panels and controls |
+| Drop the Vite declarations | Four missing globals |
+| Disable JavaScript imports | Two missing declaration errors |
+
+**Pre-submission review.**
+
+Compared the diff against main e5511e6, #89, UX section 4 and the focus and touch work in #222 and #229. Traced Sell, Set my price, Connect wallet, keyboard dismissal and focus return. Corrected the initial test before changing production CSS. Pausing playback in the test lets it inspect the original keyframes without timing a screenshot. Rechecked the final diff for the shared sheet and modal and verified that default motion remains intact. Kept strict TypeScript enabled and repeated all local checks after fixing the browser project configuration.
+
+**Remaining work.**
+
+Keep #89 open. Loading indicators, screen readers, real zoom, physical devices, app switching and performance need separate checks. Next is failed transfer guidance in History (#56). Used the repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 45f9639 | e2e/tests/12-nova-wallet.spec.ts | src/index.css
+
 ## 2026-12-11 - Iteration 126, direct exit refusal guidance (#56)
 
 After a confirmed direct exit refusal, the status explains how to check for coins again. It uses the existing Check again and Find my coins labels. The second step only applies if it is available. A missing reply keeps its own warning.
