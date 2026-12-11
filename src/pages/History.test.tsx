@@ -2082,6 +2082,12 @@ describe("indexed order history for the selected dates", () => {
   const page = (nodes: unknown[], endCursor: string | null, hasNextPage = false) => ({
     data: { ...healthFixture.data, venueOrders: { nodes, pageInfo: { endCursor, hasNextPage } } },
   });
+  const tree = (start = from, end = through) => <QueryClientProvider client={client}>
+    <MemoryRouter initialEntries={["/wallet/activity?tab=orders"]}>
+      <SessionContext value={{ dateFrom: start, dateTo: end, dispatchUserSessionData: vi.fn() }}><History /></SessionContext>
+    </MemoryRouter>
+  </QueryClientProvider>;
+
   function open(pages: unknown[]) {
     vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
       const { query, variables } = JSON.parse(init.body);
@@ -2089,11 +2095,7 @@ describe("indexed order history for the selected dates", () => {
       calls(variables);
       return new Response(JSON.stringify(pages.shift()));
     }));
-    return render(<QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/wallet/activity?tab=orders"]}>
-        <SessionContext value={{ dateFrom: from, dateTo: through, dispatchUserSessionData: vi.fn() }}><History /></SessionContext>
-      </MemoryRouter>
-    </QueryClientProvider>);
+    return render(tree());
   }
   beforeEach(() => {
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -2122,7 +2124,8 @@ describe("indexed order history for the selected dates", () => {
       "Price (quote units per lot)": first.price, "Network record ID": first.snapshotId,
     });
     expect(records.find(row => row["Order ID"] === second.id)).toMatchObject({
-      "Date (UTC)": through.toISOString(), "Price (quote units per lot)": "",
+      "Date (UTC)": through.toISOString(), "Price (quote units per lot)": "", "Order type": "Market",
+      "Recorded outcome": "Done", "Network record": "Network record not checked",
     });
   });
   it("exports each order once using the latest outcome in the range, exact fills and source coverage", async () => {
@@ -2140,16 +2143,24 @@ describe("indexed order history for the selected dates", () => {
     const row = Object.fromEntries(header.split(",").map((k,i) => [k,values[i]]));
     expect(row).toMatchObject({
       "Order ID": first.id, "Date (UTC)": through.toISOString(), Side: "Buy", "Order type": "Limit",
-      "Size (lots)": size, "Filled lots": executed, "Recorded outcome": "Closed", Reason: final.reason,
+      "Size (lots)": size, "Lots traded": executed, "Recorded outcome": "Closed", Reason: final.reason,
       "Network record ID": second.snapshotId, "Network record": "Network record withdrawn",
       "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
       "Rows shown": "Latest order per ID returned by the index for these dates.",
       "Amount note": "Order records do not give fees or trade totals.",
     });
+    expect(row["Fee (smallest units)"]).toBe("");
+    expect(row["Gross in the coin's smallest units"]).toBe("");
+    expect(row["Net in the coin's smallest units"]).toBe("");
     expect(Number.isFinite(Date.parse(row["Last read (UTC)"]))).toBe(true);
+    expect(screen.getByText("1 indexed order.")).toBeVisible();
   });
   it.each([
-    ["same snapshot", { outcome: "rejected" }],
+    ["same snapshot outcome", { outcome: "rejected" }],
+    ["same snapshot date", { tsMs: String(Number(first.tsMs)+1) }],
+    ["same snapshot lots traded", { filledLots: "1" }],
+    ["same snapshot reason", { reason: "a different reason" }],
+    ["same snapshot revocation", { revoked: true }],
     ["market", { snapshotId: "14", market: "native_local:2" }],
     ["side", { snapshotId: "14", side: "sell" }],
     ["size", { snapshotId: "14", lots: "29" }],
@@ -2181,6 +2192,49 @@ describe("indexed order history for the selected dates", () => {
     expect(screen.getByRole("button", { name: read })).toBeEnabled();
     expect(screen.queryByRole("button", { name: save })).toBeNull();
     expect(screen.queryByText("The index returned no orders for these dates.")).toBeNull();
+  });
+  it("clears the last wallet or date range download when the selected context changes", async () => {
+    const view = open([page([first], "one"), page([second], "two")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("button", { name: save });
+    view.rerender(tree(through, through));
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("button", { name: save });
+    wallet.main = "0x" + "11".repeat(32);
+    view.rerender(tree(through, through));
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+    expect(calls).toHaveBeenCalledTimes(2);
+  });
+
+  it("withholds an order export when the deployment changes across pages and restarts with a fresh cursor", async () => {
+    const changed = page([second], "last");
+    changed.data._metadata = { ...healthFixture.data._metadata, deployments: { "1": "new" } };
+    open([page([first], "one", true), changed, page([second], "new")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The history source changed. Read the list again.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: save })).toBeVisible();
+    expect(calls.mock.calls.map(([v]) => v.after)).toEqual([null, "one", null]);
+  });
+
+  it("names the partial coverage after a stopped read and never exports an unfinished range", async () => {
+    let started = false;
+    const view = open([]);
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (!query.includes("venueOrders")) return new Response(JSON.stringify(healthFixture));
+      if (!variables.after) return new Response(JSON.stringify(page([first], "next", true)));
+      started = true;
+      return new Promise<Response>((_resolve, reject) => init.signal.addEventListener("abort", () => reject(new Error("stopped")), { once: true }));
+    }));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await waitFor(() => expect(started).toBe(true));
+    await userEvent.click(screen.getByRole("button", { name: "Stop reading" }));
+    expect(await screen.findByText("Read more pages to get all orders.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+    view.unmount();
   });
   it("names a successfully read empty order range", async () => {
     open([page([], null)]);

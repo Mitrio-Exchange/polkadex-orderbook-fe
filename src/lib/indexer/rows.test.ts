@@ -85,6 +85,10 @@ describe("trades", () => {
 });
 
 describe("orders", () => {
+  it("refuses a limit price attached to a market order", () => {
+    expect(() => readOrder({ ...MARKET_ORDER, price: "3" }, "order")).toThrow(/price/);
+  });
+
   it("reads a market order without a price, and a limit order needs one", () => {
     expect(readOrder(MARKET_ORDER, "o")).toMatchObject({ type: "market", price: null, filledLots: "40" });
     refused(() => readOrder({ ...ORDER, price: null }, "row"), "row.price");
