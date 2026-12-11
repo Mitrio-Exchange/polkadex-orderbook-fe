@@ -1819,7 +1819,7 @@ describe("indexed trade range export", () => {
       "Network record": "Network record withdrawn" });
     expect(find(sell.id, "Order that matched it")).toMatchObject({ Side: "Buy", "Fee (smallest units)": sell.takerFee, "Coin received": "native",
       "Size (lots)": "", "Quote sum in the coin's smallest units": "",
-      "Fill note": "Size and quote sum appear once per trade ID." });
+      "Trade size note": "Size and quote sum appear once per trade ID." });
     expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
     view.rerender(tree(through, through));
     expect(screen.queryByRole("button", { name: download })).toBeNull();
