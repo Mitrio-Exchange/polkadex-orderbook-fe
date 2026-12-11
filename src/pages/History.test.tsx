@@ -1510,7 +1510,7 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText(readComplete)).toBeNull();
   });
 
-  it("discards an interrupted collection traversal when the indexer was rebuilt and retries from page one", async () => {
+  it.each(["range", "single page"])("discards an interrupted collection traversal and restarts the %s read after a rebuild", async action => {
     lists = { ...ROWS, allWithdrawals: [] };
     const meta = healthFixture.data._metadata;
     let generation = "first";
@@ -1531,7 +1531,7 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText("Send reference 10-0")).toBeNull();
     expect(screen.queryByText(readComplete)).toBeNull();
     expect(reads.mock.calls).toEqual([[null]]);
-    await userEvent.click(allPages());
+    await userEvent.click(action === "range" ? allPages() : loadCollections());
     await screen.findByText(readComplete);
     expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
     expect(reads.mock.calls).toEqual([[null], [null]]);

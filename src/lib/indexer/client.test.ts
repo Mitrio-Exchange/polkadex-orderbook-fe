@@ -389,9 +389,18 @@ describe("reading the funding wallet's collected sends", () => {
     const { client, fetch } = make(meta.genesisHash, { data: { ...answer(meta.genesisHash).data,
       _metadata: { ...meta, deployments: { "1": "a-rebuilt-source" } } } });
     const got = await client.collectionPages(ALICE, meta.genesisHash, null, null);
-    expect(got.error).toBeTruthy();
+    expect(got.error?.kind).toBe("deploymentChanged");
     expect(got.rows).toHaveLength(0);
     expect(JSON.parse(fetch.mock.calls[1][1].body).query).toMatch(/_metadata\s*\{[^}]*deployments/);
+  });
+  it("can continue a source that consistently omits the optional deployment", async () => {
+    const { deployments, ...metadata } = meta;
+    const fetch = vi.fn<FetchLike>()
+      .mockImplementationOnce(one({ data: { _metadata: metadata } }))
+      .mockImplementationOnce(one({ data: { ...answer(meta.genesisHash).data, _metadata: metadata } }));
+    const client = createIndexerClient({ url: URL, fetch });
+    const page = await client.collectionPages(ALICE, meta.genesisHash, "prior", null, undefined, null);
+    expect(page).toMatchObject({ error: null, deployment: null, rows: [{ id: row.id }] });
   });
   it.each([null, CAROL])("withholds the account when the source network is %s", async other => {
     const { fetch, client } = make(other, answer(meta.genesisHash));
