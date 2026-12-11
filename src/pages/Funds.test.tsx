@@ -1,11 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { Wallet } from "./Wallet";
 import { Deposit } from "./Deposit";
 import { FUNDS } from "@/copy/funds";
-import { SEND_TO_WALLET } from "@/copy/sendToWallet";
-import { COLLECT } from "@/copy/collect";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { TERMS } from "@/copy/terms";
 import { TRADE, WALLET, transferLink } from "@/lib/routes/wallet";
@@ -77,7 +75,7 @@ describe("the Funds page", () => {
     expect(adds).toContain(WALLET.deposit);
     expect(adds).toContain(transferLink("to-trading"));
     expect(screen.queryByRole("link", { name: "Move coins" })).toBeNull();
-    expect(href(TERMS.sendToWallet)).toBe(WALLET.withdraw);
+    expect(href(TERMS.sendToWallet)).toBe("/wallet/send");
     expect(href(TERMS.trade)).toBe(TRADE.markets);
     // History lives inside Funds now that the bar does not link it (UX.md 1),
     // and opens on the withdrawals tab, where sends are collected.
@@ -122,31 +120,10 @@ describe("the Funds page", () => {
   });
 });
 
-describe("Send to wallet", () => {
-  it("offers the wallet first and another network second", () => {
-    page(WALLET.withdraw, <Deposit />);
-    expect(screen.getByRole("heading", { name: SEND_TO_WALLET.title })).toBeInTheDocument();
-    expect(SEND_TO_WALLET.title).toBe(TERMS.sendToWallet);
-    const first = screen.getByText(SEND_TO_WALLET.toWallet).closest("div.p-4") as HTMLElement;
-    expect(within(first).getByRole("link", { name: SEND_TO_WALLET.send })).toHaveAttribute("href", transferLink("to-funding"));
-    expect(screen.getByRole("link", { name: SEND_TO_WALLET.choose })).toHaveAttribute("href", WALLET.bridge);
-  });
-
-  it("says the network sends the coins, and where to collect them if they do not arrive", () => {
-    page(WALLET.withdraw, <Deposit />);
-    expect(SEND_TO_WALLET.collect).toBe(COLLECT.afterSend);
-    expect(SEND_TO_WALLET.collectFallback).toBe(COLLECT.fallback);
-    expect(screen.getByText(SEND_TO_WALLET.collect)).toBeInTheDocument();
-    expect(screen.getByText(SEND_TO_WALLET.collectFallback)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: TERMS.history })).toHaveAttribute("href", historyLink(HISTORY_TAB.withdrawals));
-  });
-
-  it("never says withdraw, funding or chain", () => {
-    page(WALLET.withdraw, <Deposit />);
-    const text = (document.body.textContent ?? "").toLowerCase();
-    expect(text).toContain(SEND_TO_WALLET.order.toLowerCase());
-    for (const word of [...TWO_ACCOUNT_WORDS, "chain", "bridge"]) expect(text, word).not.toContain(word);
-  });
+it("keeps the Add funds coin choice on its own screen", () => {
+  page(WALLET.deposit + "?asset=native", <Deposit />);
+  expect(screen.getByRole("heading", { name: TERMS.addFunds })).toBeVisible();
+  expect(screen.getAllByRole("link").some(link => link.getAttribute("href") === transferLink("to-trading", "native"))).toBe(true);
 });
 
 it("offers direct recovery from Funds before connecting a wallet",()=>{

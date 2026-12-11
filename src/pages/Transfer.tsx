@@ -1,8 +1,10 @@
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useMatch, useSearchParams } from "react-router-dom";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { TransferForm } from "@/components/wallet/TransferForm";
 import { venueConfig } from "@/config/venue";
+import { SEND_TO_WALLET } from "@/copy/sendToWallet";
+import { WALLET } from "@/lib/routes/wallet";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { fundingContext, readFundingDraft } from "@/lib/wallet/fundingDraft";
@@ -29,15 +31,17 @@ export function Transfer() {
   const location = useLocation();
   const { selectedAddresses: { mainAddress } } = useProfile();
   const context = fundingContext(mainAddress, venueConfig.ok ? venueConfig.config : null);
-  const draft = readFundingDraft(location.state, context);
+  const sendToWallet = !!useMatch(WALLET.withdraw);
+  const draft = sendToWallet ? null : readFundingDraft(location.state, context);
   const [params] = useSearchParams();
-  const adding = parseDirection(params.get("direction")) === "to-trading";
+  const adding = !sendToWallet && parseDirection(params.get("direction")) === "to-trading";
   return (
     <Page className="max-w-lg">
       <PageTitle title={adding ? M.addTitle : M.sendTitle} subtitle={adding ? M.addSubtitle : M.sendSubtitle} />
-      <ConnectGate label={M.connect}>
+      <ConnectGate label={sendToWallet ? SEND_TO_WALLET.connect : M.connect}>
         <ErrorBoundary label={P.title} key={`${location.key}:${JSON.stringify(context)}:${mainAddress}`}>
-          <TransferForm draft={draft} mainAddress={mainAddress} ignored={!!location.state?.addFunds && !draft} />
+          <TransferForm draft={draft} mainAddress={mainAddress} sendToWallet={sendToWallet}
+            ignored={!sendToWallet && !!location.state?.addFunds && !draft} />
         </ErrorBoundary>
       </ConnectGate>
     </Page>

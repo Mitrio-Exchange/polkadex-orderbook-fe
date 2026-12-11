@@ -20,7 +20,7 @@ it("gives the mobile bar the four primary desktop links and marks the current pa
 
 it.each([
   ["/", ""], ["/wallet", "?topic=funds"], ["/wallet/deposit", "?topic=add"],
-  ["/wallet/withdraw", "?topic=send"], ["/wallet/transfer", "?topic=add"],
+  ["/wallet/send", "?topic=send"], ["/wallet/withdraw", "?topic=send"], ["/wallet/transfer", "?topic=add"],
   ["/wallet/transfer?direction=to-funding&private=fixture", "?topic=send"],
   ["/wallet/bridge", "?topic=bridge"], ["/wallet/accounts", "?topic=permissions"],
   ["/wallet/activity", "?topic=waits"], ["/trading/PDEXUSDT?draft=private", "?topic=limits"],

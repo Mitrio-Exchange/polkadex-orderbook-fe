@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { HELP, type HELP_TOPICS } from "@/copy/help";
 import { EXIT_PATH, HELP_PATH } from "@/lib/routes/appPaths";
-import { WALLET } from "@/lib/routes/wallet";
+import { resolveLegacyRoute, WALLET } from "@/lib/routes/wallet";
 import { parseDirection } from "@/lib/wallet/transfer";
 
 type Topic = keyof typeof HELP_TOPICS;
@@ -13,7 +13,7 @@ const topics = new Map<string, Topic>([
 
 export function HelpLink({ topic }: { topic?: Topic }) {
   const { pathname, search } = useLocation();
-  const path = pathname.replace(/\/$/, "");
+  const path = resolveLegacyRoute(pathname) ?? pathname.replace(/\/$/, "");
   let current = topic ?? topics.get(path);
   if (path === WALLET.transfer) {
     const direction = parseDirection(new URLSearchParams(search).get("direction"));

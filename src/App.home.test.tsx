@@ -12,7 +12,7 @@ vi.mock("@/pages/Home", () => ({ Home: () => <h1>Home entry</h1> }));
 vi.mock("@/pages/Markets", () => ({ Markets: () => <h1>Market directory</h1> }));
 vi.mock("@/pages/Trade", () => ({ Trade: () => null }));
 vi.mock("@/pages/Deposit", () => ({ Deposit: () => null }));
-vi.mock("@/pages/Transfer", () => ({ Transfer: () => null }));
+vi.mock("@/pages/Transfer", () => ({ Transfer: () => <h1>Transfer form</h1> }));
 vi.mock("@/pages/Wallet", () => ({ Wallet: () => null }));
 vi.mock("@/pages/TradingAccounts", () => ({ TradingAccounts: () => null }));
 vi.mock("@/pages/History", () => ({ History: () => null }));
@@ -142,4 +142,14 @@ it("shows a retry when the browser is offline and the record cannot be read", as
     expect(await screen.findByRole("alert")).toHaveTextContent("We could not check this transfer");
     expect(screen.getByRole("button", { name: "Check again" })).toBeEnabled();
   } finally { onlineManager.setOnline(true); }
+});
+
+it.each(["/wallet/send", "/wallet/withdraw", "/withdraw"])("opens the canonical send form from %s and keeps the selected coin", async path => {
+  function Address() {
+    const location = useLocation();
+    return <output>{location.pathname}{location.search}</output>;
+  }
+  render(<MemoryRouter initialEntries={[`${path}?asset=local%3A42`]}><App /><Address /></MemoryRouter>);
+  expect(await screen.findByRole("heading", { name: "Transfer form" })).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("/wallet/send?asset=local%3A42");
 });
