@@ -114,6 +114,17 @@ it("subtracts the native fee once and shows the reserve still in the wallet afte
   fireEvent.click(screen.getByRole("button", { name: "Max" }));
   expect(await screen.findByText(W.about("0.001", "Unit"))).toBeInTheDocument();
 });
+it("labels the native Add balance as unlocked when most of the wallet is locked", async () => {
+  open("to-trading", "native");
+  expect(await screen.findByText("Unlocked in wallet: 10.000001 Unit")).toBeVisible();
+});
+it("explains the unlocked limit on an Add below the wallet total", async () => {
+  open("to-trading", "native");
+  type("80");
+  expect(await screen.findByText("Only 10.000001 is available for this move.")).toBeVisible();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+});
+
 it("keeps locked wallet holdings out of the native Add Max amount", async () => {
   open("to-trading", "native");
   await waitFor(() => expect(screen.getByRole("button", { name: "Max" })).toBeEnabled());

@@ -408,6 +408,23 @@ it.each([[-1n, 4n], [(1n << 128n) - 1n, 4n]])("withholds invalid or overflowing 
   expect(result.spendable.get("native")).toBe("0.000000000003");
 });
 
+it("includes the maximum native total and clamps the unlocked amount at zero", async () => {
+  const { reader: r } = reader();
+  chain.native = { free: 1n, reserved: (1n << 128n) - 2n, frozen: 5n };
+  const result = await r.walletHoldings(ALICE, [UNIT]);
+  expect(result.total.get("native")).toBe("340282366920938463463374607.431768211455");
+  expect(result.spendable.get("native")).toBe("0");
+});
+
+it("preserves local holdings when a native free amount is invalid", async () => {
+  const { reader: r } = reader();
+  chain.native = { free: -1n, reserved: 3n, frozen: 0n };
+  chain.held.set("7", 7n);
+  const result = await r.walletHoldings(ALICE, [UNIT, VQ]);
+  expect(result.spendable.has("native")).toBe(false);
+  expect(result.total.has("native")).toBe(false);
+  expect(result.total.get(VQ.id)).toBe("0.000007");
+});
 it("keeps every smallest unit when reading a large chain balance", async () => {
   const { reader: r } = reader();
   chain.held.set("7", 9007199254740993000001n);

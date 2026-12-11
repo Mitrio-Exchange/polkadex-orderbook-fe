@@ -11,7 +11,7 @@ const pair = (id: string, name: string, last: string | null) => ({
 const markets = { list: [pair("native-local:7", "Unit/VQ", "9007199254740993.0000001"), pair("native-local:9", "Unit/NEW", null)], loading: false, isError: false, tickerLoading: false };
 const wallet = { mainAddress: "", tradeAddress: "" };
 const balances = { assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
-  balances: [{ asset: { id: "native", ticker: "UNIT" }, onChainBalance: "9007199254740993.1", freeText: "0", reservedText: "0.0000000000000000001" }] };
+  balances: [{ asset: { id: "native", ticker: "UNIT", name: "Unit", decimal: 19 }, walletTotalText: "9007199254740993.1" as string | undefined, onChainBalance: "9007199254740993.1", freeText: "0", reservedText: "0.0000000000000000001" }] };
 const orders = { openOrders: [{ orderId: "9", side: "Bid", quantity: "3.01", market: { name: "UNIT/VQ" } }], isLoading: false, isError: false };
 const move = (status: string, ticker: string) => ({ status, asset: { ticker }, amountText: "91.000000000000000001" });
 const txs = { deposits: [move("PENDING", "ADD"), move("CONFIRMED", "DONEADD")],
@@ -157,3 +157,15 @@ it.each(["wallet", "exchange"])("names a silent %s source on Home and preserves 
   expect(coins.getByText(source === "wallet" ? "0" : "9007199254740993.1")).toBeVisible();
   expect(coins.queryByText(source === "wallet" ? "9007199254740993.1" : "0")).toBeNull();
 });
+
+it.each([["14.000000000000000001", "14.000000000000000001"], [undefined, "Not known"], ["-1", "Not known"]] as const)(
+  "shows the measured native wallet total on Home even when only part is unlocked (%s)", (total, display) => {
+    connect();
+    balances.balances[0].walletTotalText = total;
+    balances.balances[0].onChainBalance = "4";
+    render(ui());
+    const coins = section("Your coins");
+    expect(coins.getByText("In your wallet").nextElementSibling).toHaveTextContent(display);
+    expect(coins.queryByText("4")).toBeNull();
+  },
+);
