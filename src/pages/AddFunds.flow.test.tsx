@@ -15,6 +15,8 @@ import { HashRouter, MemoryRouter, Route, Routes, useLocation } from "react-rout
 import { beforeEach, expect, it, vi } from "vitest";
 import { Deposit } from "./Deposit";
 import { Transfer } from "./Transfer";
+import { TransferForm } from "@/components/wallet/TransferForm";
+import { TransferResult } from "@/components/wallet/TransferResult";
 import { ADD_FUNDS as T } from "@/copy/addFunds";
 import { fundingState } from "@/lib/wallet/fundingDraft";
 import { textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
@@ -156,6 +158,33 @@ it("shows the saved transfer on reopening in one expandable status and prevents 
   expect(mock.order).not.toHaveBeenCalled();
 });
 const fundedReceipt = { state: "finalized", hash: "0x" + "ab".repeat(32), blockHash: "0x" + "cd".repeat(32), ingressNonce: "4" };
+it("exposes the funded review action in a transfer result only after the progress check settles", () => {
+  const ui = () => <MemoryRouter><TransferResult back={vi.fn()} result={{
+    outcome: { ...fundedReceipt, state: "finalized" }, amount: "30", ticker: "USDT",
+    context: { ...context, gatewayUrl: "/venue" },
+  }} afterApplied={<button>Check available funds</button>} /></MemoryRouter>;
+  mock.progress = "applied"; mock.progressLoading = true;
+  const view = render(ui());
+  expect(screen.queryByRole("button", { name: "Check available funds" })).toBeNull();
+  mock.progressLoading = false;
+  view.rerender(ui());
+  expect(screen.getByRole("button", { name: "Check available funds" })).toBeVisible();
+});
+it("passes the current receipt action through the saved transfer result without acknowledging it", async () => {
+  mock.deposit.mockResolvedValue(fundedReceipt);
+  const draft = fundingState(context, "local:7", "30")!.addFunds;
+  const ui = () => <MemoryRouter><TransferForm mainAddress={context.mainAddress} draft={draft} onFundingBusy={vi.fn()}
+    afterApplied={<button>Check available funds</button>} /></MemoryRouter>;
+  const view = render(ui());
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(await screen.findByText(P.finalized)).toBeVisible();
+  mock.saved = { hash: fundedReceipt.hash, assetId: draft.assetId, units: "30000000", decimals: 6, ticker: "USDT",
+    outcome: { ...fundedReceipt, state: "finalized" } };
+  mock.progress = "applied";
+  view.rerender(ui());
+  expect(screen.getByRole("heading", { name: R.title })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Check available funds" })).toBeVisible();
+});
 it("opens a fresh review for the original budget only after receipt progress and a new spendable balance read", async () => {
   let finish!: (rows: unknown) => void;
   mock.readTrading.mockReturnValue(new Promise(resolve => { finish = resolve; }));
