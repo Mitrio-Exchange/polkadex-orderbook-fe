@@ -228,6 +228,38 @@ describe("waiting trades inside Simple", () => {
       expect(screen.getByRole("button", { name: "Check past order" })).toBeEnabled();
     });
 
+    it("can forget damaged storage without clearing another manual order ID", async () => {
+      const view = mount(); await follow(14); view.unmount();
+      sessionStorage.setItem(sessionStorage.key(0)!, "bad");
+      mount(); fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "13" } });
+      fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+      expect(sessionStorage.length).toBe(0);
+      expect(screen.getByLabelText("Order ID")).toHaveValue("13");
+      expect(screen.queryByText("Could not read the saved order ID.")).toBeNull();
+    });
+
+    it("forgetting a followed order preserves another manual result and the separate stop journal", async () => {
+      mock.attempts.mockReturnValue([{ id: "lost", orderId: 77, createdAt: 1000, state: "pending", reply: null, acknowledged: false }]);
+      const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+        const order = JSON.parse(String(init?.body)).query.includes("venueOrders");
+        return new Response(JSON.stringify({ data: { ...healthFixture.data,
+          ...(order && { venueOrders: { nodes: [], pageInfo: { endCursor: null, hasNextPage: false } } }) } }));
+      });
+      vi.stubGlobal("fetch", fetch);
+      try {
+        mount(); await follow(14);
+        fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "13" } });
+        fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+        await screen.findByText(T.pastMissing);
+        fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
+        expect(screen.getByLabelText("Order ID")).toHaveValue("13");
+        expect(screen.getByText(T.pastMissing)).toBeVisible();
+        expect(screen.getByText(R.pending)).toBeVisible();
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(mock.cancel).not.toHaveBeenCalled();
+      } finally { vi.unstubAllGlobals(); }
+    });
+
     it("keeps an order usable when saving fails and retries a failed removal", async () => {
       mount(); await follow(14);
       const save = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
