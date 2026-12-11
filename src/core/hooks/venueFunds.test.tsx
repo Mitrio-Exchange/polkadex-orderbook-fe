@@ -358,6 +358,7 @@ describe("reviewed collection calls", () => {
   let price = 4n;
   let funds = 100n;
   let approved: (() => Promise<void>) | undefined;
+  let signedMethod: string | undefined;
   let finalEvents: { event: { section: string; method: string } }[] = [];
   const claim = (index: number) => {
     const tx = extrinsic(`claim-${index}`);
@@ -366,7 +367,7 @@ describe("reviewed collection calls", () => {
       signAsync: vi.fn(async (address: string) => {
         const signed = await tx.signAsync(address);
         await approved?.();
-        return { ...signed, send: (cb: (value: unknown) => void) => {
+        return { ...signed, method: { toHex: () => signedMethod ?? "0x" + index.toString(16).padStart(2, "0") }, send: (cb: (value: unknown) => void) => {
           sent.push(`claim-${index}`);
           cb({ status: { isFinalized: true }, events: finalEvents });
           return Promise.resolve(() => {});
@@ -380,7 +381,7 @@ describe("reviewed collection calls", () => {
     });
   }
   beforeEach(() => {
-    price = 4n; funds = 100n; approved = undefined;
+    price = 4n; funds = 100n; approved = undefined; signedMethod = undefined;
     finalEvents = [{ event: { section: "system", method: "ExtrinsicSuccess" } }];
     profile.selectedAddresses.mainAddress = main;
     const config = venueConfig.ok ? venueConfig.config : null;
@@ -418,6 +419,15 @@ describe("reviewed collection calls", () => {
     const selectedWallet = kind === "wallet" ? { ...payer, address: "0x" + "33".repeat(32) } : payer;
     await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: selectedWallet as never, sid: 2, review }));
     expect(sent).toEqual([]); expect(toast.onHandleError).toHaveBeenCalled();
+  });
+  it("sends only the same call bytes that were priced and reviewed", async () => {
+    account.withdrawals.mockResolvedValue([ready(2, 1)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1)] });
+    signedMethod = "0x02";
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review }));
+    expect(signedBy).toEqual([main]);
+    expect(sent).toEqual([]);
   });
   it("holds a late wallet approval after the collector leaves the page", async () => {
     account.withdrawals.mockResolvedValue([ready(2, 1)]);

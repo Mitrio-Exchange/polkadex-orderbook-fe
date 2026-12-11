@@ -165,7 +165,7 @@ describe("the copy", () => {
       const hint = claimHint(count, coin);
       expect(hint).toMatch(/^If they do not arrive, you can collect them yourself\./);
       expect(hint).toContain(count === 1 ? "once" : "3 times");
-      expect(hint).toContain(coin ? "PDEX network fee" : "small network fee");
+      expect(hint).toContain(coin ? "PDEX network fee" : "a network fee");
     }
   );
 
