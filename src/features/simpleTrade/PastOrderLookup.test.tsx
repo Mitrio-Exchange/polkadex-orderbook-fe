@@ -257,3 +257,32 @@ it("uses an explicit filled close for lifetime lots without fabricating an unobs
   await screen.findByText("Network record withdrawn");
   expect(screen.queryByText("Order terms record")).toBeNull();
 });
+
+it("clears the displayed earlier proof when a different record is typed", async () => {
+  splitOrderFiles(); render(tree()); check(); await readEarlierOrder();
+  await screen.findByText("Expired");
+  expect(screen.queryByText("Check an earlier file for the order terms.")).toBeNull();
+  expect(screen.getByText("The total number of lots traded is unknown.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Earlier record number"), { target: { value: "43" } });
+  expect(screen.queryByText("Expired")).toBeNull();
+  expect(screen.queryByText("Order terms record")).toBeNull();
+  expect(screen.getByText("Check an earlier file for the order terms.")).toBeVisible();
+});
+
+it.each(["accepted", "revoked", "stale"])("rechecks the closing file after a newer terms observation (%s)", async outcome => {
+  const newer = { finalizedHeight: "505", finalizedHash: "0x" + "cd".repeat(32) };
+  splitOrderFiles(closed, newer);
+  const observe = chain.getMockImplementation()!;
+  let currentReads = 0;
+  chain.mockImplementation(async (target, ...args) => {
+    const result = await observe(target, ...args);
+    if (target.snapshotId !== "47" || ++currentReads <= 2 || outcome === "stale") return result;
+    return { ...result, ...newer, status: outcome };
+  });
+  render(tree()); check(); await readEarlierOrder();
+  const expected = outcome === "revoked" ? "Network record withdrawn" :
+    outcome === "stale" ? "Could not use the earlier record for these terms." : "Expired";
+  expect(await screen.findByText(expected)).toBeVisible();
+  expect(currentReads).toBe(outcome === "revoked" ? 3 : 4);
+  if (outcome !== "accepted") expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
