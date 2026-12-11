@@ -488,6 +488,30 @@ async function downloadHistoryCsv(label = "Export CSV") {
   }
 }
 
+async function expectRecentTransferDetails(list: string, account: string, mode: string, day: Date,
+  time: number, earlier: Date, later: Date) {
+  const [head, line, ...rest] = await downloadHistoryCsv("Save recent read details");
+  expect(rest).toHaveLength(0);
+  const fields = head.split(",");
+  const cell = (key: string) => {
+    expect(fields).toContain(key);
+    return line.split(",")[fields.indexOf(key)];
+  };
+  const from = new Date(day); from.setHours(0, 0, 0, 0);
+  const through = new Date(day); through.setHours(23, 59, 59, 999);
+  expect([cell("Transfer list"), cell("Wallet for this file"), cell("Network genesis hash")])
+    .toEqual([list, account, healthFixture.data._metadata.genesisHash]);
+  expect([cell("Range start (UTC)"), cell("Range end (UTC)"), cell("Last read (UTC)")])
+    .toEqual([from.toISOString(), through.toISOString(), new Date(time).toISOString()]);
+  expect([cell("Recent matches"), cell("Matching transfers"), cell("Index last read (UTC)"), cell("Last page height")])
+    .toEqual(["0", "", "", ""]);
+  expect([cell("Earliest record read (UTC)"), cell("Latest record read (UTC)")]).toEqual([earlier.toISOString(), later.toISOString()]);
+  expect(cell("Rows shown")).toContain("The full count is unknown.");
+  expect(cell("Rows shown")).toContain("Some records had no date and were left out of this range.");
+  expect(cell("Rows shown")).toContain(mode === "unset" ? "No index read." : "The index read failed.");
+  expect(fields).not.toContain("Amount");
+}
+
 const dateCases = [
   ["Open Orders", "openOrders"], ["Order History", "orderHistory"], ["Trade History", "trades"],
   ["Deposits", "deposits"], ["Withdrawals", "allWithdrawals"],
@@ -1563,26 +1587,7 @@ describe("collection evidence in Sends to wallet", () => {
       await userEvent.click(allPages());
       await screen.findByText("Could not read these sends. Try again.");
     }
-    const [head, line, ...rest] = await downloadHistoryCsv(name);
-    expect(rest).toHaveLength(0);
-    const fields = head.split(",");
-    const cell = (key: string) => {
-      expect(fields).toContain(key);
-      return line.split(",")[fields.indexOf(key)];
-    };
-    const from = new Date(day); from.setHours(0, 0, 0, 0);
-    const through = new Date(day); through.setHours(23, 59, 59, 999);
-    expect([cell("Transfer list"), cell("Wallet for this file"), cell("Network genesis hash")])
-      .toEqual(["Sends to wallet", source.account, healthFixture.data._metadata.genesisHash]);
-    expect([cell("Range start (UTC)"), cell("Range end (UTC)"), cell("Last read (UTC)")])
-      .toEqual([from.toISOString(), through.toISOString(), new Date(time).toISOString()]);
-    expect([cell("Recent matches"), cell("Matching transfers"), cell("Index last read (UTC)"), cell("Last page height")])
-      .toEqual(["0", "", "", ""]);
-    expect([cell("Earliest record read (UTC)"), cell("Latest record read (UTC)")]).toEqual([earlier.toISOString(), later.toISOString()]);
-    expect(cell("Rows shown")).toContain("The full count is unknown.");
-    expect(cell("Rows shown")).toContain("Some records had no date and were left out of this range.");
-    expect(cell("Rows shown")).toContain(mode === "unset" ? "No index read." : "The index read failed.");
-    expect(fields).not.toContain("Amount");
+    await expectRecentTransferDetails("Sends to wallet", source.account, mode, day, time, earlier, later);
   });
 
   it("offers an empty recent send report only while the selected wallet has a measured zero", async () => {
@@ -2065,26 +2070,7 @@ describe("indexed deposits in Funds added", () => {
       await userEvent.click(rangeDeposits());
       await screen.findByText("Could not read these records. Try again.");
     }
-    const [head, line, ...rest] = await downloadHistoryCsv(name);
-    expect(rest).toHaveLength(0);
-    const fields = head.split(",");
-    const cell = (key: string) => {
-      expect(fields).toContain(key);
-      return line.split(",")[fields.indexOf(key)];
-    };
-    const from = new Date(day); from.setHours(0, 0, 0, 0);
-    const through = new Date(day); through.setHours(23, 59, 59, 999);
-    expect([cell("Transfer list"), cell("Wallet for this file"), cell("Network genesis hash")])
-      .toEqual(["Funds added", verified.account, healthFixture.data._metadata.genesisHash]);
-    expect([cell("Range start (UTC)"), cell("Range end (UTC)"), cell("Last read (UTC)")])
-      .toEqual([from.toISOString(), through.toISOString(), new Date(time).toISOString()]);
-    expect([cell("Recent matches"), cell("Matching transfers"), cell("Index last read (UTC)"), cell("Last page height")])
-      .toEqual(["0", "", "", ""]);
-    expect([cell("Earliest record read (UTC)"), cell("Latest record read (UTC)")]).toEqual([earlier.toISOString(), later.toISOString()]);
-    expect(cell("Rows shown")).toContain("The full count is unknown.");
-    expect(cell("Rows shown")).toContain("Some records had no date and were left out of this range.");
-    expect(cell("Rows shown")).toContain(mode === "unset" ? "No index read." : "The index read failed.");
-    expect(fields).not.toContain("Amount");
+    await expectRecentTransferDetails("Funds added", verified.account, mode, day, time, earlier, later);
   });
 
   it("replaces recent deposit details with completed coverage after retry", async () => {

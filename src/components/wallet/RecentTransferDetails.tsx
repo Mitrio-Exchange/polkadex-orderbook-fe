@@ -36,7 +36,7 @@ export function RecentTransferDetails({ items, tab, range, account, genesis, che
     Number.isFinite(latest) ? new Date(latest).toISOString() : null, null, null, null, null, coverage];
 
   return <div className="space-y-2 px-4 py-2">
-    <p className="text-sm text-muted">{H.fullUnknown}</p>
+    <div className="text-sm text-muted"><p>{H.noRecentTransfersInRange}</p><p>{H.fullUnknown}</p></div>
     <ExportCsvButton label={H.saveRecentDetails} filenameLabel={list} rows={[row]} toRow={cells => cells}
       headers={[H.transferList, H.archiveWallet, H.networkGenesis, H.rangeStart, H.rangeEnd, H.recentMatches,
         H.matchingTransfers, H.lastReadColumn, H.earliestRead, H.latestRead, ...transferPageHeaders, H.coverageColumn]} />
