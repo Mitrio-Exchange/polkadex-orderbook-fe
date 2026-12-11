@@ -22,6 +22,12 @@ it("preserves confirmed zero and the smallest held unit on the public balance re
   expect(balance.reservedText).toBe("0.000001");
 });
 
+it("keeps gateway execution terms exact and optional on older trade records", () => {
+  expectTypeOf<Pick<Trade, "execution">>().toEqualTypeOf<{
+    execution?: { role: "maker" | "taker"; price: string; lots: string };
+  }>();
+});
+
 it("allows legacy trade rows and represents exact proceeds as decimal strings", () => {
   expectTypeOf<Trade["received"]>().toEqualTypeOf<
     { coin: string; gross: string; fee: string; net: string | null } | undefined

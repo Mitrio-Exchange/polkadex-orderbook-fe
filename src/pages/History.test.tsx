@@ -2107,7 +2107,7 @@ describe("indexed trade range export", () => {
     const receipt = within(list).getByRole("group", { name: "Order that matched it" });
     expect(within(receipt).getByText(gross)).toBeVisible();
     expect(within(receipt).getByText(net)).toBeVisible();
-    expect(within(receipt).getByText("Buy totals from the matching exchange receipt.")).toBeVisible();
+    expect(within(receipt).getByText("The buy totals come from the exchange receipt for this trade.")).toBeVisible();
     expect(within(receipt).getByText(buy.takerFee)).toBeVisible();
     expect(screen.queryByText("Buy totals are blank in the CSV.")).toBeNull();
     expect(within(list).getByText("Network record not checked")).toBeVisible();
@@ -2166,7 +2166,7 @@ describe("indexed trade range export", () => {
     const [header, known, unknown] = await downloadHistoryCsv(download);
     const receiptCells = (line: string) => ["Gross in the coin's smallest units", "Net in the coin's smallest units", "Amount note"]
       .map(label => line.split(",")[header.split(",").indexOf(label)]);
-    expect(receiptCells(known)).toEqual([gross, net, "Buy totals from the matching exchange receipt."]);
+    expect(receiptCells(known)).toEqual([gross, net, "The buy totals come from the exchange receipt for this trade."]);
     expect(receiptCells(unknown)).toEqual(["", "", "Buy totals are blank. The index gives the size in lots."]);
   });
 
