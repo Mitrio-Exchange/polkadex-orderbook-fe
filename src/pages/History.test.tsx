@@ -2220,6 +2220,41 @@ describe("indexed order history for the selected dates", () => {
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
+  it("shows when the index range was read and ages it independently of the order dates", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-11T11:00:00.000Z"));
+    const view = open([page([first], "only")]);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: read }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+      const age = screen.getByText("Last read from the index").parentElement!;
+      expect(within(age).getByText("Less than a minute ago")).toBeVisible();
+      expect(age.querySelector("time")?.dateTime).toMatch(/^2026-12-11T11:00:00/);
+      await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+      expect(within(age).getByText("2 min ago")).toBeVisible();
+      expect(screen.getByRole("list", { name: "Indexed orders" }).querySelector("time")?.dateTime).toBe(from.toISOString());
+      expect(calls).toHaveBeenCalledTimes(1);
+    } finally { view.unmount(); vi.useRealTimers(); }
+  });
+
+  it("starts on the newest page when switching between two already-read order ranges", async () => {
+    const records = Array.from({ length: 12 }, (_, i) => ({ ...first, id: String(1100 + i), tsMs: String(Number(first.tsMs) + i) }));
+    const narrowerEnd = new Date(through.getTime() - 1);
+    const view = open([page(records, "one"), page(records, "two")]);
+    const older = () => screen.getByRole("button", { name: "Older orders" });
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Indexed orders" });
+    view.rerender(tree(from, narrowerEnd));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Indexed orders" });
+    await userEvent.click(older());
+    expect(screen.getByText("Orders 11 to 12 of 12")).toBeVisible();
+    view.rerender(tree());
+    expect(screen.getByText("Orders 1 to 10 of 12")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Newer orders" })).toBeDisabled();
+    expect(calls).toHaveBeenCalledTimes(2);
+  });
+
   it("reads both inclusive boundaries for the wallet and exports the exact indexed order values", async () => {
     const lots = "90071992547409930001";
     open([page([{ ...first, lots }], "one", true), page([second], "two")]);
