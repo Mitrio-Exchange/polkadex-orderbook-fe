@@ -3162,6 +3162,23 @@ describe("indexed trade range export", () => {
     expect(row["Rows shown"]).toMatch(/only (?:the )?index|index only/i);
   });
 
+  it("qualifies undated exchange trades in empty range details and removes the report when a dated trade arrives", async () => {
+    wallet.trade = "5Trade";
+    const recent = { trades: [], checkedAt: through.getTime(), hasUndated: true, isLoading: false, isError: false };
+    vi.mocked(useTradeHistory).mockReturnValue(recent as unknown as ReturnType<typeof useTradeHistory>);
+    try {
+      serve([page([], null)]);
+      const view = render(tree());
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByText("The index returned no trades for these dates.");
+      expect((await emptyRangeReport())["Rows shown"]).toContain("Some records had no date and were left out of this range.");
+      vi.mocked(useTradeHistory).mockReturnValue({ ...recent, trades: [recentFill(buy.id, from.getTime())] } as unknown as ReturnType<typeof useTradeHistory>);
+      view.rerender(tree());
+      expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+      expect(screen.getByRole("button", { name: combinedDownload })).toBeVisible();
+    } finally { vi.mocked(useTradeHistory).mockReset(); }
+  });
+
   it("exports one reconciled trade range with exact receipts, source coverage and both read times", async () => {
     wallet.trade = "5Trade";
     const { trade, gross, net } = matchedBuy();
@@ -3882,6 +3899,40 @@ describe("indexed order history for the selected dates", () => {
       client.setQueryData<Cached>(key, old => old && { ...old, pages: old.pages.map(page => ({ ...page, readAt: undefined })) });
     });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull());
+  });
+
+  it.each(["offline", "loading", "no read time"] as const)("identifies index-only empty orders while the exchange has %s", async problem => {
+    wallet.trade = "5Trade";
+    vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [], isLoading: problem === "loading", isError: false,
+      waitingForConnection: problem === "offline", checkedAt: problem === "no read time" ? undefined : through.getTime(),
+    } as unknown as ReturnType<typeof useOrderHistory>);
+    try {
+      open([page([], null)]);
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByText("The index returned no orders for these dates.");
+      const row = await emptyRangeReport();
+      expect(row["Exchange last read (UTC)"]).toBe("");
+      expect(row["Rows shown"]).toMatch(/only (?:the )?index|index only/i);
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
+  it("drops empty order details when changing wallet or dates and when the next index read fails", async () => {
+    const view = open([page([], null), { errors: [{ message: "offline" }] }]);
+    const name = "Save details for these dates";
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name })).toBeVisible();
+    view.rerender(tree(through, through));
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    view.rerender(tree());
+    expect(screen.getByRole("button", { name })).toBeVisible();
+    wallet.main = "0x" + "12".repeat(32);
+    view.rerender(tree());
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    wallet.main = first.account;
+    view.rerender(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await waitFor(() => expect(screen.queryByRole("button", { name })).toBeNull());
+    expect(screen.queryByText("The index returned no orders for these dates.")).toBeNull();
   });
 
   it("exports one order per ID across both date-range sources with the latest indexed outcome and separate read times", async () => {
