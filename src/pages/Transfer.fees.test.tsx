@@ -121,7 +121,7 @@ it("labels the native Add balance as unlocked when most of the wallet is locked"
 it("explains the unlocked limit on an Add below the wallet total", async () => {
   open("to-trading", "native");
   type("80");
-  expect(await screen.findByText("Only 10.000001 is available for this move.")).toBeVisible();
+  expect(await screen.findByText("You have 10.000001 for this move.")).toBeVisible();
   expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
 });
 
