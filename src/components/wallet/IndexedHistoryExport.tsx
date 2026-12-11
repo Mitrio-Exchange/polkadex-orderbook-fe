@@ -84,23 +84,29 @@ type HistorySources = IndexedHistoryRange & { exchange?: ExchangeRead };
 const emptyRangeHeaders = [H.historyList, H.archiveWallet, H.networkGenesis, H.rangeStart, H.rangeEnd, H.matchingRecords,
   H.exchangeReadColumn, H.earliestRead, H.latestRead, H.indexReadColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.coverageColumn];
 
-function EmptyRangeDetails({ view, account, genesis, index, exchange }: {
-  view: RangeKind; account: string; genesis: string; index: IndexRangeRead; exchange?: ExchangeRead;
+function EmptyRangeDetails({ view, account, genesis, from, through, index, indexGap, exchange }: HistorySources & {
+  view: RangeKind; index?: IndexRangeRead; indexGap?: string;
 }) {
   if (exchange?.hasRows) return null;
-  if (!index.checkedAt) return <p className="text-xs text-muted">{H.missingRangeTime}</p>;
-  if (!index.height) return null;
-  const list = view === "orders" ? H.orderList : H.tradeList;
+  if (index && !index.checkedAt) return <p className="text-xs text-muted">{H.missingRangeTime}</p>;
+  if (index && !index.height) return null;
   const time = exchange?.checkedAt;
+  if (!index && (!indexGap || exchange?.hasRows !== false || time === undefined)) return null;
+  const list = view === "orders" ? H.orderList : H.tradeList;
   const observed = time === undefined ? null : exchange?.observedDates;
-  const scope = [time === undefined && H.indexOnly, exchange?.coverage].filter(Boolean).join(" ");
-  const coverage = [view === "orders" ? H.indexedOrdersComplete : H.indexedTradesComplete, scope].join(" ");
+  const scope = [index && time === undefined && H.indexOnly, exchange?.coverage].filter(Boolean).join(" ");
+  const coverage = index
+    ? [view === "orders" ? H.indexedOrdersComplete : H.indexedTradesComplete, scope].join(" ")
+    : [scope, indexGap, H.fullUnknown].join(" ");
+  const row = [list, account, genesis, from.toISOString(), through.toISOString(), index ? 0 : "",
+    time === undefined ? "" : new Date(time).toISOString(), observed?.earliest, observed?.latest,
+    index?.checkedAt, index?.height, index?.target, index?.gap, coverage];
   return <>
-    {time === undefined && <p className="text-xs text-muted">{scope}</p>}
-    <ExportCsvButton rows={[index]} label={H.saveRangeDetails} filenameLabel={list}
-      headers={emptyRangeHeaders}
-      toRow={page => [list, account, genesis, page.from, page.through, 0, time === undefined ? "" : new Date(time).toISOString(),
-        observed?.earliest, observed?.latest, page.checkedAt, page.height, page.target, page.gap, coverage]} />
+    {index && time === undefined && <p className="text-xs text-muted">{scope}</p>}
+    {!index && <p className="text-xs text-muted">{H.fullUnknown}</p>}
+    <ExportCsvButton rows={[row]} label={index ? H.saveRangeDetails : H.saveRecentDetails} filenameLabel={list}
+      headers={index ? emptyRangeHeaders : [...emptyRangeHeaders, H.recentMatches]}
+      toRow={cells => index ? cells : [...cells, 0]} />
   </>;
 }
 
@@ -149,14 +155,15 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
       : paused ? H.depositRangePaused : list.hasNextPage ? view.partial : null;
     return <>
       {status && <p role="status" className="text-sm text-muted">{status}</p>}
+      {key.ok && <EmptyRangeDetails view={view.kind} account={account} genesis={genesis} from={from} through={through}
+        exchange={props.exchange} index={indexRead && records.length === 0 ? indexRead : undefined}
+        indexGap={!url ? H.indexNotRead : list.isError && !list.isFetching ? H.indexReadFailed : undefined} />}
       {indexRead && rows && <>
         <p className="text-xs text-muted">{view.complete}</p>
         {readAt !== undefined && <LastRead checkedAt={readAt} label={H.indexedLastRead} />}
         <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
         {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
         {note && <p className="text-xs text-muted">{note}</p>}
-        {records.length === 0 && <EmptyRangeDetails view={view.kind} account={account} genesis={genesis}
-          index={indexRead} exchange={props.exchange} />}
         {props.renderDownload?.(rows, indexRead)}
         <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
           label={view.save} filenameLabel={view.file}
