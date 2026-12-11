@@ -195,6 +195,7 @@ export const HISTORY = {
   saveRecentDetails: "Save recent read details",
   skippedRecentOrders: "This list skips waiting orders and orders that were rolled back.",
   skippedRecentTrades: "This list skips trades that were rolled back.",
+  noRecentTransfersInRange: "No dated transfers matched in the recent read.",
   recentMatches: "Recent matches",
   fullUnknown: "The full count is unknown.",
   indexNotRead: "No index read.",

@@ -1,3 +1,4 @@
+import { RecentTransferDetails } from "../../src/components/wallet/RecentTransferDetails";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -57,6 +58,10 @@ createRoot(document.getElementById("root")!).render(
               renderHistory={(rows, index, snapshotScope) => rows && index && <IndexedTradeList rows={rows} snapshotScope={snapshotScope}
                 csvRange={{ index, exchangeTime: tradeDate.toISOString(), exchangeCoverage: HISTORY.coverage.trades }} />} />
           </QueryClientProvider>
+        ) : params.has("deposits") || params.has("withdrawals") ? (
+          <RecentTransferDetails items={[]} tab={params.has("deposits") ? "deposits" : "withdrawals"}
+            range={{ dateFrom: orderDate, dateTo: orderDate }} account={order.account}
+            checkedAt={orderDate.getTime()} genesis={health.data._metadata.genesisHash} indexGap={HISTORY.indexNotRead} />
         ) : params.has("orders") ? (
           <QueryClientProvider client={new QueryClient()}>
             <IndexedOrderExport {...historySource("orders", orderDate)} genesis={health.data._metadata.genesisHash}

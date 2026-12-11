@@ -488,6 +488,30 @@ async function downloadHistoryCsv(label = "Export CSV") {
   }
 }
 
+async function expectRecentTransferDetails(list: string, account: string, mode: string, day: Date,
+  time: number, earlier: Date, later: Date) {
+  const [head, line, ...rest] = await downloadHistoryCsv("Save recent read details");
+  expect(rest).toHaveLength(0);
+  const fields = head.split(",");
+  const cell = (key: string) => {
+    expect(fields).toContain(key);
+    return line.split(",")[fields.indexOf(key)];
+  };
+  const from = new Date(day); from.setHours(0, 0, 0, 0);
+  const through = new Date(day); through.setHours(23, 59, 59, 999);
+  expect([cell("Transfer list"), cell("Wallet for this file"), cell("Network genesis hash")])
+    .toEqual([list, account, healthFixture.data._metadata.genesisHash]);
+  expect([cell("Range start (UTC)"), cell("Range end (UTC)"), cell("Last read (UTC)")])
+    .toEqual([from.toISOString(), through.toISOString(), new Date(time).toISOString()]);
+  expect([cell("Recent matches"), cell("Matching transfers"), cell("Index last read (UTC)"), cell("Last page height")])
+    .toEqual(["0", "", "", ""]);
+  expect([cell("Earliest record read (UTC)"), cell("Latest record read (UTC)")]).toEqual([earlier.toISOString(), later.toISOString()]);
+  expect(cell("Rows shown")).toContain("The full count is unknown.");
+  expect(cell("Rows shown")).toContain("Some records had no date and were left out of this range.");
+  expect(cell("Rows shown")).toContain(mode === "unset" ? "No index read." : "The index read failed.");
+  expect(fields).not.toContain("Amount");
+}
+
 const dateCases = [
   ["Open Orders", "openOrders"], ["Order History", "orderHistory"], ["Trade History", "trades"],
   ["Deposits", "deposits"], ["Withdrawals", "allWithdrawals"],
@@ -1546,6 +1570,55 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText("The last page's read time and heights are unknown.")).toBeNull();
   });
 
+  it.each(["unset", "failed"])("exports only the measured recent sends window for dated transfers with a %s index", async mode => {
+    const day = new Date("2026-11-18T12:00:00Z");
+    const earlier = new Date("2026-11-14T12:00:00Z"), later = new Date("2026-11-21T12:00:00Z");
+    const time = Date.parse("2026-11-22T13:00:00.123Z");
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, timestamp: earlier }, { ...collected, timestamp: later }, { ...collected, timestamp: new Date(NaN) }] };
+    transferReads.withdrawCheckedAt = time;
+    serve([{ errors: [{ message: "offline" }] }]);
+    if (mode === "unset") historySource = { state: "none" };
+    start();
+    const name = "Save recent read details";
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    await applyDay(day);
+    if (mode === "failed") {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+      await userEvent.click(allPages());
+      await screen.findByText("Could not read these sends. Try again.");
+    }
+    await expectRecentTransferDetails("Sends to wallet", source.account, mode, day, time, earlier, later);
+  });
+
+  it("offers an empty recent send report only while the selected wallet has a measured zero", async () => {
+    historySource = { state: "none" };
+    lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.withdrawCheckedAt = 0;
+    const view = start();
+    const update = () => view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
+    await applyDay(new Date(collectionTime));
+    const name = "Save recent read details";
+    expect((await downloadHistoryCsv(name))[1]).toContain("1970-01-01T00:00:00.000Z");
+    for (const time of [undefined, NaN, Infinity]) {
+      transferReads.withdrawCheckedAt = time;
+      update();
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    transferReads.withdrawCheckedAt = 0;
+    transferReads.isWithdrawError = true;
+    update();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    transferReads.isWithdrawError = false;
+    transferReads.isWithdrawLoading = true;
+    update();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    transferReads.isWithdrawLoading = false;
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, timestamp: new Date(collectionTime) }] };
+    update();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeVisible();
+  });
+
   it("downloads coverage for a completed empty collected-send date range without creating a transfer", async () => {
     lists = { ...ROWS, allWithdrawals: [] };
     const timestamp = "2026-11-18T10:45:00.456Z";
@@ -1633,6 +1706,7 @@ describe("collection evidence in Sends to wallet", () => {
 
   it("preserves partial collection coverage and read age across a failed next page and cache update", async () => {
     lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.withdrawCheckedAt = Date.parse("2026-12-11T09:00:00Z");
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T10:00:00Z"));
     try {
       const done = pageOf([], null);
@@ -1653,6 +1727,16 @@ describe("collection evidence in Sends to wallet", () => {
       await screen.findByText("Could not read these sends. Try again.");
       expect(label().nextElementSibling).toHaveAttribute("datetime", "2026-12-11T10:00:00.000Z");
       expect(screen.getByText("The last page was 2 behind its target height.")).toBeVisible();
+      expect(screen.getByText("No dated transfers matched in the recent read.")).toBeVisible();
+      const [recentHeader, recentRow] = await downloadHistoryCsv("Save recent read details");
+      const fields = recentHeader.split(",");
+      const recentCell = (name: string) => {
+        expect(fields).toContain(name);
+        return recentRow.split(",")[fields.indexOf(name)];
+      };
+      expect(["Recent matches", "Matching transfers", "Earliest record read (UTC)", "Latest record read (UTC)",
+        "Index last read (UTC)", "Last page height", "Last page target height", "Last page height gap"].map(recentCell))
+        .toEqual(["0", "", "", "", "", "", "", ""]);
       const [header, partial] = await downloadHistoryCsv();
       const cell = (row: string, name: string) => row.split(",")[header.split(",").indexOf(name)];
       expect(cell(partial, "Index last read (UTC)")).toBe("2026-12-11T10:00:00.000Z");
@@ -1803,9 +1887,9 @@ describe("indexed deposits in Funds added", () => {
     amountText: "500", amount: 500, status: "PENDING", ingressNonce: "9007199254740993" };
   const database = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const loadOlder = () => screen.getByRole("button", { name: "Read older records" });
-  function mount(pages: unknown[]) {
+  function mount(pages: unknown[], index: IndexerSetting = { state: "ready", url: "/history-index" }) {
     wallet.main = verified.account;
-    historySource = { state: "ready", url: "/history-index" };
+    historySource = index;
     const reads = vi.fn();
     vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
       const { query, variables } = JSON.parse(init.body);
@@ -1969,6 +2053,37 @@ describe("indexed deposits in Funds added", () => {
     const when = screen.getByText("Last read from the index").nextElementSibling?.getAttribute("datetime");
     const source = [when, "4840", "4842", "2"];
     expect(await cells()).toEqual(expect.arrayContaining([[exchangeRead, ...source], ["", ...source]]));
+  });
+
+  it.each(["unset", "failed"])("exports only the measured recent adds window for dated transfers with a %s index", async mode => {
+    const day = new Date("2026-11-18T12:00:00Z");
+    const earlier = new Date("2026-11-14T12:00:00Z"), later = new Date("2026-11-21T12:00:00Z");
+    const time = Date.parse("2026-11-22T13:00:00.123Z");
+    lists = { ...ROWS, deposits: [{ ...log, timestamp: earlier }, { ...log, timestamp: later }, { ...log, timestamp: new Date(NaN) }] };
+    transferReads.depositCheckedAt = time;
+    mount([{ errors: [{ message: "offline" }] }], mode === "unset" ? { state: "none" } : { state: "ready", url: "/history-index" });
+    const name = "Save recent read details";
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    await chooseDepositDay(day);
+    if (mode === "failed") {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+      await userEvent.click(rangeDeposits());
+      await screen.findByText("Could not read these records. Try again.");
+    }
+    await expectRecentTransferDetails("Funds added", verified.account, mode, day, time, earlier, later);
+  });
+
+  it("replaces recent deposit details with completed coverage after retry", async () => {
+    lists = { ...ROWS, deposits: [] };
+    transferReads.depositCheckedAt = Date.now();
+    mount([{ errors: [{ message: "unavailable" }] }, answer([])]);
+    await chooseDepositDay(new Date("2026-11-18T12:00:00Z"));
+    const name = "Save recent read details";
+    await userEvent.click(rangeDeposits());
+    expect(await screen.findByRole("button", { name })).toBeVisible();
+    await userEvent.click(rangeDeposits());
+    expect(await screen.findByRole("button", { name: "Save details for these dates" })).toBeVisible();
+    expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("exports deposit coverage after a successful empty date filter and withholds it while the index read is incomplete", async () => {

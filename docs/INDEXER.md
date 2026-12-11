@@ -506,6 +506,14 @@ The report requires a successful recent list and a completed index traversal,
 including resolved overlaps and known read times. Nonempty ranges use the
 existing row export. Clearing dates removes the range report.
 
+**Save recent read details** is available on either transfer tab after a
+successful timestamped recent read with zero dated matches, if no index is
+configured or the attempted index read failed. The CSV identifies the recent
+list, wallet, genesis, selected dates, read time and observed date bounds.
+Undated records are disclosed. The full count and index fields stay blank,
+including when earlier index pages remain on screen. A successful complete
+retry uses the completed range report or the matching row export.
+
 In Funds added, the funding wallet can read deposit pages even if the recent
 log is empty or unavailable. Each page checks genesis and deployment before
 and after the account query. Dates, event IDs, optional transaction IDs and

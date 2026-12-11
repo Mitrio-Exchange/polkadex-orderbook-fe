@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 108, dated recent transfer coverage (#64)
+
+Funds added and Sends to wallet can save the results of a successful recent read when no dated transfer matches the selected days. The report identifies the wallet, network, inclusive UTC bounds, read time and earliest and latest observed dates. It records zero recent matches, explains any undated omissions and leaves the full count and index observations blank. A completed index retry replaces this report.
+
+**Red run.**
+
+At ea936da, four History tests failed to find “Save recent read details” with the index unset or returning an error. At 549943b, two route tests and two Chrome download tests failed on the same missing button. At 1f2bdd3 the mixed-source test failed to find “No dated transfers matched in the recent read.” beside a retained index row.
+
+**Green run.**
+
+6,329 Vitest tests in 285 files passed with Node 22 and the tracked example profile. TypeScript, repository guards, the production build and 22 Chrome history and Simple checks passed. The new browser cases downloaded and checked the CSV at 320 px with 200% text and 1280 px with standard text. The production build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| Report a recent zero despite an in-range send | offers an empty recent send report only while the selected wallet has a measured zero |
+| Allow a failed recent read to produce a report | offers an empty recent send report only while the selected wallet has a measured zero |
+| Hide the failed index attempt | exports only the measured recent adds window for dated transfers with a failed index |
+| Claim the full transfer count is zero | exports only the measured recent sends window for dated transfers with a unset index |
+| Lose the earliest observed date | exports only the measured recent adds window for dated transfers with a unset index |
+| Hide undated recent rows | exports only the measured recent sends window for dated transfers with a unset index |
+| Remove the recent-only scope beside a cached index match | preserves partial collection coverage and read age across a failed next page and cache update |
+| Keep the fallback after a successful index retry | replaces recent deposit details with completed coverage after retry |
+| Invent index observations after a later page fails | preserves partial collection coverage and read age across a failed next page and cache update |
+
+**Pre-submission review.**
+
+Reviewed the full change against main at 41192b4, issue #64, the dated order and trade reports in #212, and the existing completed transfer reports. Traced both normal History routes, account-scoped query keys, setup without a trading key, undated inputs, zero and invalid read times, and failed and retried index pages. The first display left the source of a zero ambiguous beside a cached index match. Added a failing regression, clarified the source and checked that cached page heights and dates stay out of the recent report. Reviewed the restored diff, including the browser fixture, downloads, accessibility and evidence.
+
+**Remaining work.**
+
+B3 and FC-09 remain partial. The browser runs use local fixtures. Deployed source qualification, complete historical coverage and independent review remain open. The next planned increment is checking an earlier order file from Simple (#92).
+
+- TDD-red: ea936da | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: ea936da | src/pages/History.test.tsx | src/components/wallet/RecentTransferDetails.tsx
+- TDD-red: 549943b | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 549943b | e2e/layout/empty-history.spec.ts | e2e/layout/main.tsx
+- TDD-red: 1f2bdd3 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 1f2bdd3 | src/pages/History.test.tsx | src/components/wallet/RecentTransferDetails.tsx
+
 ## 2026-12-11 - Iteration 107, following an order across reload in Simple (#92)
 
 A person using Simple can follow a waiting order, reload the tab, and check the same ID after the order leaves the open list. Follow order keeps one reference per wallet and pair in tab storage. Its key includes the network genesis, pallet and venue. The stored value is the order number. Use order restores that number in the lookup. Check past order starts a fresh index and finalized-file check. Forget order removes the reference. These actions preserve the stop journal.

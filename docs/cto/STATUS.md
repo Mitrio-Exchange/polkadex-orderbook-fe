@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 108. Funds added and Sends to wallet can export a dated zero from a successful recent read when the index is unavailable (#64). The historical count stays unknown. Browser fixtures cover mixed source results and recovery. Deployed-source qualification and independent review remain open. Next is the earlier-file check for Simple orders (#92).
+
 2026-12-11, Iteration 107. PR #212 merged at 4952412. Simple now follows one waiting order per wallet and pair across tab reloads (#92). A fresh check can verify its signed outcome after the order leaves the book. The stop journal stays separate. Dated recent-only transfer coverage (#64) is next. Live race qualification, multi-file outcomes and independent review remain open.
 
 2026-12-11, Iteration 106. PR #211 merged at 3d467ca. Order History and Trade History now export the scope of a successful empty recent read when the index is unavailable (#64). The file identifies the wallet, dates and read time and leaves the historical count unknown. Next is a reload-safe reference for following a waiting order in Simple (#92). Deployed-source and independent checks remain open.
