@@ -9,7 +9,7 @@ are frozen as of 2026-11-28.
 
 ## 2026-12-11 - Iteration 101, empty order and trade range coverage (#64)
 
-In Wallet > History, choose dates and read the order or trade index. If the final page has no records for that wallet and range, **Save details for these dates** downloads one coverage row. It identifies the history list, wallet, network, dates, source read times, final index heights, lag and zero matching records. It includes the exchange's observed date window when available. An index-only report names its scope. A failed exchange read adds the failure to the report and leaves its time blank. The report has no transaction IDs, fees or amounts. A dated recent row keeps its normal record download.
+In Wallet > History, choose dates and read the order or trade index. If the completed index read found no records for that wallet and range, **Save details for these dates** downloads one coverage row. It identifies the history list, wallet, network, dates, source read times, final index heights, lag and zero matching records. It includes the exchange's observed date window when available. An index-only report names its scope. A failed exchange read adds the failure to the report and leaves its time blank. The report has no transaction IDs, fees or amounts. A dated recent row keeps its normal record download.
 
 **Red run.**
 
