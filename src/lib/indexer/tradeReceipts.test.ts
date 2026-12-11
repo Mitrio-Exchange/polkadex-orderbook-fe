@@ -1,5 +1,6 @@
 import { readTrade } from "./rows";
 import fixture from "./fixtures/myTrades.page1.json";
+import { snapshotKey, type SnapshotRead } from "./tradeFile";
 import { walletTradeLegs } from "./tradeReceipts";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
 
@@ -69,4 +70,39 @@ it("accepts equivalent repeated receipts and refuses conflicting repeats in eith
 it("requires the same readable timestamp that the combined list uses", () => {
   const broken = { ...trade, timestamp: { getTime: fill.tsMs } as unknown as Date };
   expect(legs([broken])[0]).toMatchObject(unknown);
+});
+
+function checkedBuy(baseAmount: string | null, record = fill, recent: Trade[] = [], change: Partial<SnapshotRead> = {}) {
+  const anchor = { snapshotId: record.snapshotId, blockNumber: record.blockNumber, outcomesRoot: "0x" + "11".repeat(32),
+    governance: false as const, status: "accepted" as const, finalizedHeight: "6000", finalizedHash: "0x" + "22".repeat(32) };
+  const reads = new Map([[snapshotKey(record), { anchor, file: { matchingBaseAmount: () => baseAmount }, ...change }]]);
+  return walletTradeLegs([record], record.taker, recent, reads)!;
+}
+
+it("subtracts only the buyer's fee from an exact archive amount on a self-trade", () => {
+  const max = "340282366920938463463374607431768211455";
+  const both = { ...fill, maker: fill.taker, makerSide: "buy" as const, makerFee: "3", takerFee: "4" };
+  const [buy, sell] = checkedBuy(max, both);
+  expect(buy).toMatchObject({ role: "maker", side: "buy", fee: "3", coin: "native", gross: max,
+    net: "340282366920938463463374607431768211452", buyEvidence: "file" });
+  expect(sell).toMatchObject({ role: "taker", side: "sell", fee: "4", gross: fill.quoteAmount, net: String(BigInt(fill.quoteAmount) - 4n) });
+  expect(sell.buyEvidence).toBeUndefined();
+});
+
+it("retains exact zero net and rejects a file fee above the available base", () => {
+  expect(checkedBuy(fill.takerFee)[0]).toMatchObject({ gross: fill.takerFee, net: "0", buyEvidence: "file" });
+  expect(checkedBuy("0", { ...fill, takerFee: "0" })[0]).toMatchObject({ gross: "0", net: "0", buyEvidence: "file" });
+  expect(checkedBuy("1", fill, [trade])[0]).toMatchObject({ ...unknown, buyEvidence: "excessFee" });
+});
+
+it("keeps conflicting archive and exchange receipts unresolved and accepts agreeing sources", () => {
+  expect(checkedBuy("3000000000000", fill, [trade])[0]).toMatchObject({ ...unknown, buyEvidence: "conflict" });
+  expect(checkedBuy(known.gross, fill, [trade])[0]).toMatchObject({ ...known, buyEvidence: "file" });
+});
+
+it("withholds file proceeds when inclusion or the finalized observation is missing or withdrawn", () => {
+  expect(checkedBuy(null)[0]).toMatchObject(unknown);
+  expect(checkedBuy(known.gross, fill, [], { anchor: undefined })[0]).toMatchObject(unknown);
+  expect(checkedBuy(known.gross, { ...fill, revoked: true })[0]).toMatchObject(unknown);
+  expect(checkedBuy(null, fill, [trade])[0]).toMatchObject(known);
 });

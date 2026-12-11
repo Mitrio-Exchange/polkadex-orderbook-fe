@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { hexToU8a } from "@polkadot/util";
+import { blake2AsHex } from "@polkadot/util-crypto";
+import { compact, concat, u128 } from "@/venue/scale";
 import { format } from "date-fns";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as SessionContext } from "@orderbook/core/providers/user/sessionProvider/context";
@@ -2098,6 +2101,32 @@ describe("indexed trade range export", () => {
     expect(await within(item).findByText("Network record withdrawn")).toBeVisible();
     expect(within(receipt).queryByText(gross)).toBeNull();
     expect(csvRecords(await downloadHistoryCsv(download))[0]).toMatchObject({ [gross]: "", [net]: "" });
+  });
+
+  it.each(["fee", "sources"])("explains unavailable historical buy totals when the %s values disagree", async problem => {
+    const message = problem === "fee" ? "The fee is more than the buy amount in the trade file." :
+      "The exchange and the trade file show different buy totals.";
+    const record = hexToU8a(outcomeVector.records[3].scale);
+    record.set(u128(problem === "fee" ? 0n : 400n), 67);
+    readTradeAnchor.mockReset().mockResolvedValue({ ...finalRecord, outcomesRoot: blake2AsHex(record) });
+    wallet.trade = "5Trade";
+    const template = matchedBuy().trade;
+    lists = { ...ROWS, trades: problem === "fee" ? [] : [{ ...template, tradeId: signedFill.id, timestamp: new Date(Number(signedFill.tsMs)),
+      execution: { role: "taker", price: "250", lots: "4" }, base_qty: "0.000000000401", quote_qty: "0.001",
+      received: { coin: "UNIT", gross: "0.000000000401", fee: "0.000000000001", net: "0.0000000004" } }] };
+    serveTradeFile(signedFill, () => new Response(concat(compact(1), record)));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    if (problem === "sources") expect(within(item).getByText("401")).toBeVisible();
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await userEvent.click(await within(item).findByRole("button", { name: "Check trade file" }));
+    await within(item).findByText("Trade matches the network file");
+    expect(within(item).getByText(message)).toBeVisible();
+    for (const label of [download, "Export trades for these dates"]) {
+      const [row] = csvRecords(await downloadHistoryCsv(label));
+      expect(row).toMatchObject({ "Amount note": message, "Network record": "Trade matches the network file",
+        "Gross in the coin's smallest units": "", "Net in the coin's smallest units": "", "Fee (smallest units)": "1" });
+    }
   });
 
   it("keeps an indexed fill unverified when its price differs from the signed file", async () => {

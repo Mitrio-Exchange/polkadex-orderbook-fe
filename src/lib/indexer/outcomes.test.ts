@@ -75,6 +75,19 @@ const trade: IndexedTrade = {
   maker: key(vector.records[3].record.maker!), taker: key(vector.records[3].record.taker!), revoked: false,
 };
 
+it("returns the exact archived base amount only for the fully matched fill", () => {
+  const record = bytesOf(3);
+  const max = 2n ** 128n - 1n;
+  record.set(u128(max), 67);
+  const window = single(record);
+  expect(window.matchingBaseAmount(trade)).toBe(max.toString());
+  for (const [field, value] of Object.entries(trade)) {
+    if (field === "revoked") continue;
+    const changed = typeof value === "number" ? value + 1 : String(value) + "1";
+    expect(window.matchingBaseAmount({ ...trade, [field]: changed }), field).toBeNull();
+  }
+});
+
 describe("snapshot evidence in merged history", () => {
   const gateway = { seq: 21, maker_order_id: 20, taker_order_id: 21, ts_ms: trade.tsMs };
   it("deduplicates the live trade and proves the exact indexed row only while revocations are known", () => {

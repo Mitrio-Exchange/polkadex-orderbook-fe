@@ -87,12 +87,18 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     const checkFile = receipt.getByRole("button", { name: "Check trade file" });
     await checkFile.click();
     await expect(receipt.getByText("Trade matches the network file")).toBeVisible();
+    const buy = receipt.getByRole("group", { name: "Order that matched it" });
+    await expect(buy.getByText("400", { exact: true })).toBeVisible();
+    await expect(buy.getByText("399", { exact: true })).toBeVisible();
+    await expect(buy.getByText("The buy totals come from the checked trade file.")).toBeVisible();
     await expect(receipt.getByText("501")).toBeVisible();
     expect(fileReads).toBe(1);
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export trades for these dates" }).click()]);
     const csv = await readFile((await download.path())!, "utf8");
     expect(csv).toContain("Trade matches the network file");
     expect(csv).toContain(`501,${finalizedHash}`);
+    expect(csv).toContain("native,1,400,399,");
+    expect(csv).toContain("The buy totals come from the checked trade file.");
     expect(await receipt.evaluate(el => [el, ...el.querySelectorAll("dd,button")].every(node =>
       node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
   });
