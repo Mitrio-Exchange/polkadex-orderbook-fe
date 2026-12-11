@@ -3,7 +3,7 @@ import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
-vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: mock.saved, loading: false, failed: false }) }));
+vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: mock.saved, loading: false, failed: mock.recoveryFailed }) }));
 vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: (_main: string, id: string) => {
   const row = (mock.funds as { asset: { id: string; decimal: number }; onChainBalance: string }[]).find(r => r.asset.id === id);
   const balance = row ? textUnits(row.onChainBalance, row.asset.decimal) : null;
@@ -12,7 +12,7 @@ vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLi
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HashRouter, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Deposit } from "./Deposit";
 import { Transfer } from "./Transfer";
 import { TransferForm } from "@/components/wallet/TransferForm";
@@ -27,7 +27,7 @@ vi.mock("@/features/simpleTrade/WaitingTrades", () => ({ WaitingTrades: () => nu
 import type { SimpleDraft } from "@/lib/trade/draft";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 
-const mock = vi.hoisted(() => ({ ask: "0.8", readTrading: vi.fn(), connected: true, saved: null as { hash: string; outcome: { state: "unknown" } | { state: "finalized"; hash: string; blockHash: string; ingressNonce: string }; assetId?: string; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
+const mock = vi.hoisted(() => ({ recoveryFailed: false, ask: "0.8", readTrading: vi.fn(), connected: true, saved: null as { hash: string; outcome: { state: "unknown" } | { state: "finalized"; hash: string; blockHash: string; ingressNonce: string }; assetId?: string; units: string; decimals: number; ticker: string } | null, owner: "wallet-a", signer: "wallet-a", funds: [] as unknown[], deposit: vi.fn(), withdraw: vi.fn(), order: vi.fn(), pending: false, progress: "waiting", progressLoading: false, refresh: vi.fn() }));
 const context = { mainAddress: "wallet-a", genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" };
 const assets = [ { id: "native", ticker: "PDEX", decimal: 12 }, { id: "local:7", ticker: "USDT", decimal: 6 } ];
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" } }, venueNative: { id: "native", symbol: "PDEX", decimals: 12 } }));
@@ -54,7 +54,7 @@ vi.mock("@/lib/wallet/depositExtrinsic", () => ({ depositExtrinsic: vi.fn(() => 
 vi.mock("@orderbook/core/hooks/useDepositProgress", () => ({ useDepositProgress: () => ({ state: mock.progress, checking: mock.progressLoading, refresh: mock.refresh }) }));
 
 beforeEach(() => {
-  mock.ask = "0.8"; mock.readTrading.mockReset(); mock.connected = true; mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
+  mock.recoveryFailed = false; mock.ask = "0.8"; mock.readTrading.mockReset(); mock.connected = true; mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
   mock.funds = assets.map((asset) => ({ asset, free: 0, freeText: "0", onChainBalance: "100" }));
   mock.deposit.mockReset().mockResolvedValue(undefined); mock.withdraw.mockReset(); mock.order.mockReset();
 });
@@ -282,6 +282,61 @@ it.each([true, false])("offers a trade handoff from a saved receipt only when it
   }
   expect(mock.order).not.toHaveBeenCalled();
 });
+describe("reloading the Simple funding tracker", () => {
+  const hash = "0x" + "a1".repeat(32);
+  const ui = () => <HashRouter><Routes><Route path="/trading" element={<TradeForm />} /></Routes></HashRouter>;
+  async function sendAndReload(setJournal: () => void) {
+    window.history.replaceState(null, "", "/#/trading");
+    const view = render(ui());
+    try {
+      mock.deposit.mockResolvedValue({ state: "unknown", hash });
+      await userEvent.type(screen.getByRole("textbox"), "30");
+      await userEvent.click(screen.getByRole("button", { name: S.addFunds }));
+      const sheet = await screen.findByRole("dialog", { name: S.addFunds });
+      await userEvent.click(await within(sheet).findByRole("button", { name: M.confirm }));
+      expect(await within(sheet).findByText(P.unknown)).toBeVisible();
+    } finally { view.unmount(); }
+    setJournal();
+    return render(ui());
+  }
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("restores an uncertain transfer and its original budget without submitting again", async () => {
+    const view = await sendAndReload(() => {
+      mock.saved = { hash, assetId: "local:7", outcome: { state: "unknown" }, units: "30000000", decimals: 6, ticker: "USDT" };
+    });
+    const tracker = await screen.findByRole("dialog", { name: S.addFunds });
+    expect(within(tracker).getByText(R.pending, { selector: "summary" })).toBeVisible();
+    expect(within(tracker).queryByRole("button", { name: M.confirm })).toBeNull();
+    expect(screen.getByDisplayValue("30")).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/trading");
+    expect(mock.readTrading).not.toHaveBeenCalled();
+    expect(mock.deposit).toHaveBeenCalledOnce();
+    expect(mock.order).not.toHaveBeenCalled();
+    await userEvent.click(within(tracker).getByRole("button", { name: S.back }));
+    expect(screen.getByRole("textbox")).toHaveValue("30");
+    view.unmount();
+    render(ui());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("keeps the tracker read-only when its saved transfer cannot be read", async () => {
+    await sendAndReload(() => { mock.recoveryFailed = true; });
+    const tracker = await screen.findByRole("dialog", { name: S.addFunds });
+    expect(await within(tracker).findByText(R.readFailed)).toBeVisible();
+    expect(within(tracker).queryByRole("button", { name: M.confirm })).toBeNull();
+    expect(mock.deposit).toHaveBeenCalledOnce();
+    expect(mock.order).not.toHaveBeenCalled();
+  });
+  it("withholds another wallet's tracker and budget", async () => {
+    await sendAndReload(() => { mock.owner = mock.signer = "wallet-b"; });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(screen.queryByText(hash)).toBeNull();
+    expect(mock.deposit).toHaveBeenCalledOnce();
+    expect(mock.order).not.toHaveBeenCalled();
+  });
+});
+
 it("returns from the funding sheet to the same unsubmitted trade", async () => {
   open({ path: "/trading", state: {} });
   await userEvent.type(screen.getByRole("textbox"), "30.25");
