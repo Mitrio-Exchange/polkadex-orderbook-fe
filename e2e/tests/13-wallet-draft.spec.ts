@@ -130,6 +130,9 @@ test.describe("Simple trade reflow on a phone", () => {
         await document.fonts.ready;
       }, scale);
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+      const connect = page.getByRole("banner").getByRole("button", { name: "Connect wallet" });
+      await expect(connect).toBeVisible();
+      expect.soft(await connect.evaluate(el => el.getBoundingClientRect().right), "Header wallet").toBeLessThanOrEqual(321);
       for (const [i, action] of actions.entries()) {
         const measured = await action.evaluate(el => {
           const rect = el.getBoundingClientRect();
