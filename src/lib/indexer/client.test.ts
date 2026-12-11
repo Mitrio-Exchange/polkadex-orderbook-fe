@@ -438,3 +438,23 @@ describe("deposit history for a funding wallet", () => {
     expect(fetch).toHaveBeenCalledTimes(damage === "preflight" ? 1 : 2);
   });
 });
+
+describe("indexed trade range export", () => {
+  const range = { fromMs: Number(T1.tsMs), throughMs: Number(T2.tsMs) };
+  const genesis = healthFixture.data._metadata.genesisHash;
+  it("requests both date bounds, account roles and source identity, refusing a row outside the dates", async () => {
+    const calls: { query: string; variables: Record<string, unknown> }[] = [];
+    const client = createIndexerClient({ url: URL, fetch: (_url, init) => {
+      const call = JSON.parse(init.body);
+      calls.push(call);
+      return reply(call.query.includes("venueTrades")
+        ? { data: { ...healthFixture.data, ...tradeConn([T3], false, "tail").data } } : healthFixture);
+    } });
+    const result = await client.accountPages("trades", ALICE, genesis, null, null, undefined, undefined, range);
+    expect(result).toMatchObject({ rows: [], error: { kind: "malformed" } });
+    expect(calls[1].query).toMatch(/tsMs:\s*\{\s*greaterThanOrEqualTo:\s*\$fromMs,?\s+lessThanOrEqualTo:\s*\$throughMs/);
+    expect(calls[1].query).toContain("or: [{ maker: { equalTo: $account } }, { taker: { equalTo: $account } }]");
+    expect(calls[1].query).toContain("_metadata { genesisHash lastProcessedHeight targetHeight deployments }");
+    expect(calls[1].variables).toMatchObject({ account: ALICE, fromMs: T1.tsMs, throughMs: T2.tsMs });
+  });
+});
