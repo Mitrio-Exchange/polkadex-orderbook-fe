@@ -31,7 +31,7 @@ export const EXIT_RECOVERY = {
   noQuote: "We could not check the fee or the amount. Check your coins again.",
   paid: (units: string) => `Coins paid ${units} in the coin's smallest units.`,
   unknown: "We could not confirm payment. Check this request before you try again.",
-  failed: `The network turned down this request. ${again}, then choose ${find} if available.`,
+  failed: `The network turned down this request. ${again}, then choose ${find} if shown.`,
   request: "Request ID",
   block: "Network record ID",
   home: "Back to Home",
