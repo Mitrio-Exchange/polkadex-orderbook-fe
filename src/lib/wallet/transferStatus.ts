@@ -41,8 +41,8 @@ export type TransferStatusKind =
   | "held"
   /** A withdrawal whose snapshot governance revoked. */
   | "revoked"
-  /** A withdrawal credited back to the trading balance after claims closed. */
-  | "returned"
+  /** An unpaid withdrawal whose collection window closed. Its balance credit is unknown. */
+  | "expired"
   /** A deposit the exchange has applied. */
   | "added"
   /** A deposit the network has and the exchange has not applied yet. */
@@ -69,7 +69,9 @@ const VENUE_WITHDRAWAL: Record<StatusWord, TransferStatusKind> = {
   CONFIRMED: "notReady",
   DISPUTED: "held",
   REVOKED: "revoked",
-  RETURNED: "returned",
+  EXPIRED: "expired",
+  // Earlier clients emitted RETURNED from the same claimsClosed flag.
+  RETURNED: "expired",
   FAILED: "failed",
 };
 const WITHDRAWAL: Record<string, TransferStatusKind> = { ...VENUE_WITHDRAWAL, INQUEUE: "requested" };
@@ -95,7 +97,7 @@ export const TRANSFER_STATUS_KINDS: readonly TransferStatusKind[] = [
   "requested",
   "held",
   "revoked",
-  "returned",
+  "expired",
   "added",
   "adding",
   "failed",

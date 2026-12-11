@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 80. PR #185 merged at 724c967. An expired wallet send stays unresolved on Home and in History and notices (#59). Next, separate a live claim observation from finalized payout. Lost-reply mapping and live qualification remain open.
+
 2026-12-11, Iteration 79. PR #184 merged at 07a9330. History shows the exact estimated fee and wallet shortfall for manual collection (#59). Claim expiry, lost-reply identity, independent review and live payout remain open.
 
 2026-12-11, Iteration 78. PR #183 merged at 4eb883a. Send to wallet now saves public requests before dispatch and restores them offline (#59). Manual fee review is next. Exact lost-reply mapping and live payout remain open.
@@ -35,5 +37,3 @@
 2026-12-10, Iteration 63. PR #168 merged. Transfer history shows and exports the last successful read time for each list (#64). Full indexed coverage remains open. Chain Transfers (#63) is queued for December 11.
 
 2026-12-10, Iteration 62. PR #167 merged. Sends to wallet reads assets outside the market catalogue and rejects incomplete withdrawal reads (#63). Live indexed reconciliation remains open. History v2 (#64) is queued for December 11.
-
-2026-12-10, Iteration 61. PR #166 merged. History filters recent transfer rows and CSV by local date and explains omitted undated records (#64). Full indexed coverage and live reconciliation remain open. Chain transfers (#63) are queued for December 11.
