@@ -41,6 +41,8 @@ export const HISTORY = {
   afterFee: "After fee",
   fromDate: "From (local date)",
   throughDate: "Through (local date)",
+  showAllDates: "Show all dates",
+  noMatchingTransfers: "No records in this read match these dates.",
   applyDates: "Apply dates",
   rangeStart: "Range start (UTC)",
   rangeEnd: "Range end (UTC)",

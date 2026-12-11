@@ -42,7 +42,7 @@ import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { WALLET } from "@/lib/routes/wallet";
 import { HISTORY_TAB, historyTab, type HistoryTab } from "@/lib/routes/history";
 import { orderStatusText } from "@/lib/trading/orderStatus";
-import { transferStatusKind, type TransferDirection } from "@/lib/wallet/transferStatus";
+import { transferStatusKind } from "@/lib/wallet/transferStatus";
 import { TRANSFER_STATUS } from "@/copy/transferStatus";
 
 // The five existing URL keys remain the source of truth for links and notifications.
@@ -88,10 +88,16 @@ function HistorySourceLag({ url, genesis }: { url: string; genesis: string }) {
   return <p>{lag === 0n ? HISTORY.sourceAtTarget : HISTORY.sourceBehind(lag)}</p>;
 }
 
+type DateRange = { dateFrom: Date; dateTo: Date };
+type TransferTab = "deposits" | "withdrawals";
+
 export function History() {
   const [search] = useSearchParams();
   const tab = historyTab(search.get("tab"));
   const session = useSessionProvider();
+  const [transferRange, setTransferRange] = useState<DateRange | null>(null);
+  const isTransfer = tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals;
+  const range = isTransfer ? transferRange : session;
   return (
     <Page>
       {/* Named as the Funds page links it (docs/UX.md 1). The rest of this
@@ -103,8 +109,12 @@ export function History() {
         <Card className="overflow-hidden">
           <div className="px-3 py-2 border-b border-border">
             <HistoryNavigation tab={tab} search={search} />
-            {(tab === HISTORY_TAB.orders || tab === HISTORY_TAB.trades) &&
-              <HistoryRange key={`${session.dateFrom.getTime()}-${session.dateTo.getTime()}`} {...session} />}
+            {tab !== HISTORY_TAB.open && <HistoryRange
+              key={`${isTransfer}-${range?.dateFrom.getTime()}-${range?.dateTo.getTime()}`}
+              range={range}
+              onApply={isTransfer ? setTransferRange : session.dispatchUserSessionData}
+              onClear={isTransfer && transferRange ? () => setTransferRange(null) : undefined}
+            />}
             <div className="mt-2 text-xs text-muted">
               <p>{HISTORY.coverage[tab]}</p>
               {tab !== HISTORY_TAB.open && indexerSetting.state !== "none" && (
@@ -115,7 +125,7 @@ export function History() {
             </div>
           </div>
           <div className="min-h-[300px]">
-            <HistoryList tab={tab} />
+            <HistoryList tab={tab} transferRange={transferRange} />
           </div>
         </Card>
       </ConnectGate>
@@ -127,11 +137,9 @@ const historyLists = {
   open: OpenOrders,
   orders: OrderHistoryRows,
   trades: TradeHistoryRows,
-  deposits: Deposits,
-  withdrawals: Withdrawals,
 };
 
-function HistoryList({ tab }: { tab: HistoryTab }) {
+function HistoryList({ tab, transferRange = null }: { tab: HistoryTab; transferRange?: DateRange | null }) {
   const { selectedAddresses } = useProfile();
   if (tab !== HISTORY_TAB.deposits && selectedAddresses?.mainAddress && !selectedAddresses.tradeAddress) {
     return <p className="px-4 py-6 text-sm text-muted">
@@ -139,6 +147,7 @@ function HistoryList({ tab }: { tab: HistoryTab }) {
       <Link className="font-semibold text-accent-2 underline" to={WALLET.accounts}>{TERMS.thisDevice}</Link>
     </p>;
   }
+  if (tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals) return <TransferHistory tab={tab} range={transferRange} />;
   const List = historyLists[tab];
   return <List />;
 }
@@ -151,15 +160,19 @@ export function TradeHistory() {
   return <HistoryList tab={HISTORY_TAB.trades} />;
 }
 
-function HistoryRange({ dateFrom, dateTo, dispatchUserSessionData }: ReturnType<typeof useSessionProvider>) {
-  const [from, setFrom] = useState(() => format(dateFrom, "yyyy-MM-dd"));
-  const [through, setThrough] = useState(() => format(dateTo, "yyyy-MM-dd"));
+function HistoryRange({ range, onApply, onClear }: {
+  range: DateRange | null;
+  onApply: (range: DateRange) => void;
+  onClear?: () => void;
+}) {
+  const [from, setFrom] = useState(() => range ? format(range.dateFrom, "yyyy-MM-dd") : "");
+  const [through, setThrough] = useState(() => range ? format(range.dateTo, "yyyy-MM-dd") : "");
   const start = parseISO(from);
   const end = endOfDay(parseISO(through));
   const valid = start.getTime() <= end.getTime();
   return <form className="mt-3 flex flex-wrap items-end gap-3 text-sm" onSubmit={event => {
     event.preventDefault();
-    if (valid) dispatchUserSessionData({ dateFrom: start, dateTo: end });
+    if (valid) onApply({ dateFrom: start, dateTo: end });
   }}>
     <label className="grid gap-1">{HISTORY.fromDate}
       <input type="date" required value={from} onChange={e => setFrom(e.target.value)} className="rounded border border-border bg-surface px-2 py-1" />
@@ -168,6 +181,7 @@ function HistoryRange({ dateFrom, dateTo, dispatchUserSessionData }: ReturnType<
       <input type="date" required min={from} value={through} onChange={e => setThrough(e.target.value)} className="rounded border border-border bg-surface px-2 py-1" />
     </label>
     <Button size="sm" variant="secondary" type="submit" disabled={!valid}>{HISTORY.applyDates}</Button>
+    {onClear && <Button size="sm" variant="secondary" type="button" onClick={onClear}>{HISTORY.showAllDates}</Button>}
   </form>;
 }
 
@@ -212,7 +226,7 @@ function LastRead({ checkedAt, hasUndated, observedDates }: {
   </p>;
 }
 
-function rangeCoverage(tab: "orders" | "trades", hasUndated?: boolean) {
+function rangeCoverage(tab: "orders" | "trades" | TransferTab, hasUndated?: boolean) {
   const coverage = HISTORY.coverage[tab];
   return hasUndated ? `${coverage} ${HISTORY.undatedOmitted}` : coverage;
 }
@@ -422,59 +436,31 @@ function TradeHistoryRows() {
   );
 }
 
-function Deposits() {
+function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | null }) {
   const connected = useIsConnected();
-  const { deposits, isDepositLoading, isDepositError } = useTransactions();
-  const state = (
-    <ListState
-      // Account-scoped. Without this the panel spins forever for a
-      // signed-out visitor: the hook reports itself as loading whenever it
-      // cannot fetch, and with no account it can never fetch.
-      isConnected={connected}
-      isLoading={isDepositLoading}
-      isError={isDepositError}
-      count={deposits?.length ?? 0}
-      // The pallet logs an account's deposits only until the next snapshot (venue api.md §11), so
-      // an empty list is no RECENT deposits, never no deposits.
-      emptyText={HISTORY.noRecentAdds}
-    />
-  );
+  const transfers = useTransactions();
+  const isSend = tab === HISTORY_TAB.withdrawals;
+  const items = isSend ? transfers.allWithdrawals : transfers.deposits;
+  const state = <ListState
+    isConnected={connected}
+    isLoading={isSend ? transfers.isWithdrawLoading : transfers.isDepositLoading}
+    isError={isSend ? transfers.isWithdrawError : transfers.isDepositError}
+    count={items?.length ?? 0}
+    emptyText={range ? HISTORY.noMatchingTransfers : isSend ? HISTORY.noRecentSends : HISTORY.noRecentAdds}
+  />;
   if (notReady(state)) return state;
-  return <TxList items={deposits} label="deposits" direction="deposit" />;
+  const rows = range ? items.filter(({ timestamp }) =>
+    timestamp instanceof Date && timestamp >= range.dateFrom && timestamp <= range.dateTo) : items;
+  const hasUndated = range !== null && items.some(({ timestamp }) => !historyDate(timestamp));
+  return <>
+    {isSend && <ReadyToClaim withdrawals={items} />}
+    {hasUndated && <p className="px-4 py-2 text-sm text-muted">{HISTORY.undatedOmitted}</p>}
+    {rows.length > 0
+      ? <TxList items={rows} tab={tab} range={range} hasUndated={hasUndated} />
+      : <p className="px-4 py-6 text-sm text-muted">{HISTORY.noMatchingTransfers}</p>}
+  </>;
 }
-function Withdrawals() {
-  const connected = useIsConnected();
-  const { allWithdrawals, isWithdrawLoading, isWithdrawError } = useTransactions();
-  const state = (
-    <ListState
-      // Account-scoped. Without this the panel spins forever for a
-      // signed-out visitor: the hook reports itself as loading whenever it
-      // cannot fetch, and with no account it can never fetch.
-      isConnected={connected}
-      isLoading={isWithdrawLoading}
-      isError={isWithdrawError}
-      count={allWithdrawals?.length ?? 0}
-      emptyText={HISTORY.noRecentSends}
-    />
-  );
-  if (notReady(state)) return state;
-  return (
-    <>
-      {/*
-        THE SECOND HALF OF A WITHDRAWAL, WHICH USED TO HAVE NO UI AT ALL.
-        The engine queues a withdrawal; `ocex.claimWithdraw` releases it. Until
-        this was added the app only ever did the first step, so the money sat
-        claimable and unreachable behind a toast saying it was on its way.
 
-        It sits ABOVE the list, and inside Activity rather than on a claim page
-        of its own (E5-S6). An action nobody navigates to is how this stayed
-        invisible in the first place.
-      */}
-      <ReadyToClaim withdrawals={allWithdrawals} />
-      <TxList items={allWithdrawals} label="withdrawals" direction="withdrawal" />
-    </>
-  );
-}
 function transferAmount(row: { amountText?: string; amount: unknown }): string | null {
   if (row.amountText !== undefined) return balanceText(row.amountText);
   return balanceText(typeof row.amount === "number" ? numberText(row.amount) : row.amount);
@@ -489,7 +475,7 @@ function sendReference({ snapshot_id, index }: { snapshot_id?: number; index?: n
 /**
  * Deposits and withdrawals share a shape, so they share a list and one export.
  *
- * `label` names the file. Passing it rather than deriving it keeps the two tabs
+ * The selected tab names the file. Passing it rather than deriving it keeps the two tabs
  * from producing identically-named downloads, which is how a user ends up with
  * `(1)` suffixes and no idea which is which.
  *
@@ -498,9 +484,10 @@ function sendReference({ snapshot_id, index }: { snapshot_id?: number; index?: n
  * for a dispute on an earlier snapshot" is never shown, and an unknown or
  * missing status reads as not known (story R1, sprint 10).
  */
-function TxList({ items, label, direction }: { items: any[]; label: string; direction: TransferDirection }) {
+function TxList({ items, tab, range, hasUndated }: { items: any[]; tab: TransferTab; range: DateRange | null; hasUndated: boolean }) {
   const grid = "grid-cols-[1.5fr_1fr_1.5fr]";
-  const isSend = direction === "withdrawal";
+  const isSend = tab === HISTORY_TAB.withdrawals;
+  const direction = isSend ? "withdrawal" : "deposit";
   const referenceLabel = isSend ? HISTORY.sendReference : HISTORY.depositReference;
   const referenceOf = (row: { ingressNonce?: string; snapshot_id?: number; index?: number }) => {
     if (isSend) return sendReference(row);
@@ -515,16 +502,18 @@ function TxList({ items, label, direction }: { items: any[]; label: string; dire
       <div className="flex justify-end px-3 pt-2">
         <ExportCsvButton
           rows={items}
-          filenameLabel={label}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock])]}
+          filenameLabel={tab}
+          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
             statusText(t),
             historyDate(t.timestamp),
-            HISTORY.coverage[direction === "deposit" ? "deposits" : "withdrawals"],
+            rangeCoverage(tab, hasUndated),
             referenceOf(t),
             ...(isSend ? [] : [logBlockOf(t)]),
+            historyDate(range?.dateFrom),
+            historyDate(range?.dateTo),
           ]}
         />
       </div>

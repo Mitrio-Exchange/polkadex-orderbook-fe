@@ -7,6 +7,33 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 61, date ranges for transfer history (#64)
+
+Funds added and Sends to wallet show all recent records until a date range is applied. The two lists share the selected local dates, including both boundary days, independently of the order and trade range. Their CSV files contain the same rows as the screen and include the requested UTC bounds. An applied range discloses omitted undated records on screen and in exported rows. Show all dates restores those records. The collection panel continues to use the full set of current sends.
+
+**Red run.**
+
+At c84b8c5, the five transfer-range cases failed because neither transfer list offered the From (local date) control. The other 83 History tests passed. At 097e5e3 both real-reader sorting cases failed with a getTime TypeError for a missing date.
+
+**Green run.**
+
+All 5,248 tests in 273 files passed, including 88 History tests and 32 transfer and wallet hook tests. The focused History and copy suites also passed with TZ=America/Chicago for the 23-hour spring transition. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+- Both transfer tab cases caught excluding the first or last millisecond, exporting all rows, losing the CSV disclosure, repeating the start bound as the end, and failing to clear the range.
+- The transfer navigation case caught filtering collection actions and reporting dated out-of-range rows as undated. The trade range control caught overwriting the order and trade dates.
+- The failed-read case caught suppressing an error while a range was active. The empty-range checks caught losing the scoped message.
+- Both real-reader cases caught treating an absent date as the Unix epoch. All 12 mutations were restored.
+
+**Not done.**
+
+This filters the recent records each existing source returns. Full indexed range coverage, transfer event dates and live reconciliation remain open. UX review used the repository copy because the maintained notes were unavailable.
+
+- TDD-red: c84b8c5 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: c84b8c5 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 097e5e3 | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useTransactions.ts
+
 ## 2026-12-10 - Iteration 60, finalized deposit log reads (#63)
 
 A Funds added refresh reads the finalized head once and queries every asset's deposit log at that block. Failure to get the head, open its state or read an asset rejects the whole deposit read. Each returned row carries the block hash through History and its CSV under "Network record for this read". Older rows without that reference keep a blank export field. The deposit date remains unknown when the log supplies no event time.
