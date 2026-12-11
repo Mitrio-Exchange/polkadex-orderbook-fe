@@ -7,6 +7,49 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 106, saving a recent-only empty history read (#64)
+
+Wallet Order History and Trade History can save coverage for a successful recent read that returned no visible matches within the chosen dates. The action appears when the index is unset or the indexed range read failed. The file includes the funding wallet, network, UTC dates, exchange read time and available observed dates. Recent matches is zero. The full count and unread index fields are blank, with the reason in the file. A successful index retry replaces the recent-only download with the measured indexed result.
+
+**Red run.**
+
+At 1aeb8ce, four tests in History.test.tsx and both Chrome cases in empty-history.spec.ts failed to find Save recent read details. The cases covered both tabs with a missing or failed historical index, the recorded dates, the wallet and the blank historical count. At 44b5ff9, two additional route tests failed at the same missing action. They require a timed successful read, suppress the action on rows, loading or failure, and replace the download after an index retry. At 3bdf4c7, real order and trade hooks exposed the missing filter disclosure for in-range rows excluded by each tab. A reversed session date range also incorrectly offered a file.
+
+**Green run.**
+
+Node 22 with .env.example passed 6,301 tests in 285 Vitest files, TypeScript, repository guards and the production build. Eighteen local Chrome checks passed across the order, trade, empty-range and Simple history specs. Chrome downloaded and read both recent-only CSVs, including the order file at 320 px and 200% text. These runs used local fixtures. The production build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| treat nonempty recent rows as empty | offers the recent-only order file only for a completed and timestamped recent read |
+| accept an empty recent result without a read time | offers the recent-only order file only for a completed and timestamped recent read |
+| lose an observed read at the Unix epoch | offers the recent-only order file only for a completed and timestamped recent read |
+| claim zero matches for the full range | saves the dated recent-only orders read with unknown full count (no index) |
+| drop the measured recent zero | saves the dated recent-only trades read with unknown full count (no index) |
+| reverse the observed exchange window | saves the dated recent-only trades read with unknown full count (no index) |
+| invent an index read time | saves the dated recent-only orders read with unknown full count (no index) |
+| call an unconfigured index a failed read | saves the dated recent-only orders read with unknown full count (no index) |
+| label an unstarted range as failed | saves the dated recent-only trades read with unknown full count (failed index) |
+| export a reversed date range | withholds recent-only order details for reversed dates in a restored session |
+| put the order filter on a recent-trades export | explains which recent trades the history tab skips when its visible count is zero |
+| omit the exchange scope and undated exclusions | saves the dated recent-only trades read with unknown full count (no index) |
+
+**Pre-submission review.**
+
+Reviewed the final diff against main at 3d467ca, #64 and the earlier empty-range and signed-history work. Followed the funding wallet, requested range and recent observation through both public History tabs to the actual downloaded CSV. Examined a failed index read, retry, loaded rows, missing timestamps, epoch zero and the data returned by each real history hook. The initial export could describe zero after the tab had filtered out a rolled-back trade or a waiting order. The download and page now name each tab's exclusions. A reversed range from a restored session now withholds the file. Rechecked the corrected diff, existing indexed CSV shape and guarded bundle. The maintained external UX notes were unavailable, so the comparison used the tracked copy.
+
+**Not done.**
+
+#64 and FC-09 remain partial. A gateway read covers its recent list. A full historical count, indexed fees or settlement evidence cannot be derived from that list. Recent-only coverage of dated transfer reads, deployed source qualification and independent review remain open. The next P0 item is following a waiting order across reload in Simple (#92).
+
+- TDD-red: 1aeb8ce | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 1aeb8ce | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 44b5ff9 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 3bdf4c7 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 3bdf4c7 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 105, checking past waiting trades in Simple (#92)
 
 In Simple, open Waiting trades and enter an order ID to check its latest indexed record for this wallet and pair. A matching finalized file shows the outcome, reason, original and traded lots, and the lots still waiting at that record. It also identifies the finalized block and the index's height and lag. A funding wallet can check an order without a trading key. When the index is unset, Order History can read a network file directly.

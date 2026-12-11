@@ -30,3 +30,21 @@ for (const [kind, entity, width, zoom] of [
     expect(record).toMatch(/index/i);
   });
 }
+
+for (const [kind, width, text] of [["orders", 320, 200], ["trades", 1280, 100]] as const) {
+  test(`downloads a recent-only empty ${kind} read at ${width}px and ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto(`/e2e/layout/index.html?${kind}&recentOnly&text=${text}`);
+    const save = page.getByRole("button", { name: "Save recent read details" });
+    await expect(save).toBeVisible();
+    expect(await save.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+      el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
+    const [file] = await Promise.all([page.waitForEvent("download"), save.click()]);
+    const [header, line, ...extra] = (await readFile((await file.path())!, "utf8")).trim().split("\r\n");
+    expect(extra).toHaveLength(0);
+    const columns = header.split(",");
+    expect(line.split(",")[columns.indexOf("Recent matches")]).toBe("0");
+    expect(line.split(",")[columns.indexOf("Matching records")]).toBe("");
+    expect(line).toContain("The full count is unknown.");
+  });
+}

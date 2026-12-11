@@ -30,6 +30,11 @@ if (params.has("signed")) {
 const order = orderFixture.data.venueOrders.nodes[0];
 const orderDate = new Date(Number(params.get("date") ?? order.tsMs));
 
+function historySource(kind: "trades" | "orders", date: Date) {
+  if (params.has("recentOnly")) return { exchange: { hasRows: false, checkedAt: date.getTime(), coverage: HISTORY.coverage[kind] } };
+  return { url: kind === "orders" ? "/layout-order-index" : "/layout-trade-index" };
+}
+
 createRoot(document.getElementById("root")!).render(
   <MemoryRouter initialEntries={[params.has("funds") ? "/wallet" : "/trading/UnitVQ?view=simple"]}>
     <div className="flex flex-col min-h-screen">
@@ -42,14 +47,14 @@ createRoot(document.getElementById("root")!).render(
           </QueryClientProvider>
         ) : params.has("trades") ? (
           <QueryClientProvider client={new QueryClient()}>
-            <IndexedTradeExport url="/layout-trade-index" genesis={health.data._metadata.genesisHash}
+            <IndexedTradeExport {...historySource("trades", tradeDate)} genesis={health.data._metadata.genesisHash}
               account={params.get("account") ?? trade.maker} from={tradeDate} through={tradeDate}
               renderHistory={(rows, index, snapshotScope) => rows && index && <IndexedTradeList rows={rows} snapshotScope={snapshotScope}
                 csvRange={{ index, exchangeTime: tradeDate.toISOString(), exchangeCoverage: HISTORY.coverage.trades }} />} />
           </QueryClientProvider>
         ) : params.has("orders") ? (
           <QueryClientProvider client={new QueryClient()}>
-            <IndexedOrderExport url="/layout-order-index" genesis={health.data._metadata.genesisHash}
+            <IndexedOrderExport {...historySource("orders", orderDate)} genesis={health.data._metadata.genesisHash}
               account={params.get("account") ?? order.account} from={orderDate} through={orderDate}
               renderDownload={(indexed, index) => <ReconciledOrderCsv indexed={indexed} recent={[]} index={index}
                 exchangeTime={orderDate.toISOString()} exchangeCoverage={HISTORY.coverage.orders} />} />
