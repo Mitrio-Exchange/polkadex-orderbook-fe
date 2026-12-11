@@ -26,7 +26,7 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     await expect(list.getByText(sell.takerFee)).toBeVisible();
     const save = page.getByRole("button", { name: "Export trades for these dates" });
     const [file] = await Promise.all([page.waitForEvent("download"), save.click()]);
-    const lines = (await readFile((await file.path())!, "utf8")).trim().split("\\r\\n");
+    const lines = (await readFile((await file.path())!, "utf8")).trim().split("\r\n");
     expect(lines).toHaveLength(3);
     expect(lines[0]).toContain("Exchange last read (UTC),Index last read (UTC)");
     for (const line of lines.slice(1)) {
