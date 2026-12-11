@@ -1848,6 +1848,70 @@ describe("indexed trade range export", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows dated indexed wallet trades newest first with sell fees and exact proceeds", async () => {
+    const gross = "90071992547409930123";
+    serve([page([buy], "older", true), page([{ ...sell, quoteAmount: gross, revoked: true }], "latest")]);
+    render(tree());
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    const [sold, bought] = within(list).getAllByRole("listitem");
+    expect(sold.querySelector("time")?.dateTime).toBe(through.toISOString());
+    expect(bought.querySelector("time")?.dateTime).toBe(from.toISOString());
+    expect(within(sold).getByText(sell.id)).toBeVisible();
+    expect(within(sold).getByText("Order on the book")).toBeVisible();
+    expect(within(sold).getByText("Sell", { exact: true })).toBeVisible();
+    expect(within(sold).getByText(sell.makerFee)).toBeVisible();
+    expect(within(sold).getByText((BigInt(gross) - BigInt(sell.makerFee)).toString())).toBeVisible();
+    expect(within(sold).getByText("Network record withdrawn")).toBeVisible();
+    expect(accountCalls).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps unknown buy receipts distinct from a measured wallet fee on the trade list", async () => {
+    serve([page([buy], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    const bought = within(list).getByRole("listitem");
+    expect(within(bought).getByText(buy.id)).toBeVisible();
+    expect(within(bought).getByText("Order that matched it")).toBeVisible();
+    expect(within(bought).getByText("Buy", { exact: true })).toBeVisible();
+    expect(within(bought).getByText(buy.takerFee)).toBeVisible();
+    expect(within(bought).getByText("Network record not checked")).toBeVisible();
+    expect(within(bought).getByText(/buy totals|buy receipts|amount received.*(unknown|not known)/i)).toBeVisible();
+  });
+
+  it("shows both roles of a self-trade while counting the fill only once", async () => {
+    const gross = "90071992547409930123";
+    serve([page([{ ...sell, taker: sell.maker, quoteAmount: gross }], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    expect(list.children).toHaveLength(1);
+    expect(within(list).getAllByText(sell.id)).toHaveLength(1);
+    expect(within(list).getByText("Order on the book")).toBeVisible();
+    expect(within(list).getByText("Order that matched it")).toBeVisible();
+    expect(within(list).getByText(sell.makerFee)).toBeVisible();
+    expect(within(list).getByText(sell.takerFee)).toBeVisible();
+    expect(within(list).getByText((BigInt(gross) - BigInt(sell.makerFee)).toString())).toBeVisible();
+    expect(await downloadHistoryCsv(download)).toHaveLength(3);
+  });
+
+  it("clears visible indexed trade fills when the wallet or dates change", async () => {
+    serve([page([buy], "one")]);
+    const view = render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("list", { name: "Indexed trades" })).toBeVisible();
+    view.rerender(tree(through, through));
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
+    view.rerender(tree());
+    expect(await screen.findByRole("list", { name: "Indexed trades" })).toBeVisible();
+    wallet.main = sell.taker;
+    view.rerender(tree());
+    expect(screen.queryByRole("list", { name: "Indexed trades" })).toBeNull();
+    expect(accountCalls).toHaveBeenCalledTimes(1);
+  });
+
   it("reads both inclusive boundaries on demand without a trading key and exports the exact legs and coverage", async () => {
     const gross = "90071992547409930123";
     serve([page([buy], "one", true), page([{ ...sell, taker: sell.maker, quoteAmount: gross, revoked: true }], "two")]);
