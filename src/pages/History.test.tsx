@@ -3057,6 +3057,38 @@ describe("indexed order history for the selected dates", () => {
     expect(screen.queryByText("Sell", { exact: true })).toBeNull();
   });
 
+  it("waits for the first exchange read when offline before combining a completed order index", async () => {
+    wallet.trade = "5Trade";
+    vi.mocked(useOrderHistory).mockImplementation(readOrders);
+    onlineManager.setOnline(false);
+    lists = { ...ROWS, orderHistory: [] };
+    const view = open([page([first], "one")]);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: save });
+      expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+      expect(screen.queryByText("No recent orders to show.")).toBeNull();
+      expect(screen.getByText("Waiting for a connection to read your recent orders.")).toBeVisible();
+      await act(async () => onlineManager.setOnline(true));
+      expect(await screen.findByRole("button", { name: combinedOrders })).toBeEnabled();
+    } finally {
+      view.unmount();
+      onlineManager.setOnline(true);
+      vi.mocked(useOrderHistory).mockReset();
+    }
+  });
+
+  it("names the source download when every exchange order lacks a usable ID", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, orderHistory: [{ ...ROWS.orderHistory[0], orderId: "18446744073709551616", timestamp: from }] };
+    open([page([], null)]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The index returned no orders for these dates.")).toBeVisible();
+    expect(screen.getByText("See the recent orders CSV for rows without a usable ID or date.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+    expect(await downloadHistoryCsv("Export recent orders")).toHaveLength(2);
+  });
+
   it("marks only orders with withdrawn snapshots across account pages and exports the list check", async () => {
     open([page([first], "next", true), page([second], "last")], [first.snapshotId]);
     await userEvent.click(screen.getByRole("button", { name: read }));
