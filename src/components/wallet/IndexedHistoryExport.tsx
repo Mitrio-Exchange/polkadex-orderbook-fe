@@ -1,5 +1,4 @@
 import { useState, type ComponentType, type ReactNode } from "react";
-import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
@@ -17,7 +16,7 @@ import { WalletSnapshotTrades } from "./WalletSnapshotTrades";
 import { LastRead } from "./HistoryLastRead";
 import { checkedOrder, IndexedOrderList, orderFields, type CheckedOrder } from "./IndexedOrderList";
 import { Button } from "@/ui";
-import { useIndexedHistoryPages, withdrawnSnapshotKey } from "./collectedSends";
+import { useIndexedHistoryPages, useSnapshotWithdrawals } from "./collectedSends";
 
 // One immutable set of order terms per ID. An exact repeat of the same
 // snapshot is harmless, but different outcomes from that snapshot are ambiguous.
@@ -37,7 +36,6 @@ function orderRows(orders: IndexedOrder[]) {
 }
 
 export type IndexedHistoryRange = { url?: string; genesis: string; account: string; from: Date; through: Date };
-const noWithdrawals = new Set<string>();
 type RangeKind = "orders" | "trades";
 type RangeFormat<K extends RangeKind, R> = {
   kind: K; headers: string[]; read: string; save: string; file: string; note: (rows: R[]) => string | null;
@@ -130,22 +128,9 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const lastPage = pages?.[pages.length - 1];
   const readAt = lastPage?.readAt;
   const source = lastPage?.source;
-  const known = useQuery<Set<string>>({
-    queryKey: withdrawnSnapshotKey(url ?? "", source?.genesisHash, source?.deployment),
-    queryFn: skipToken,
-  });
-  const queryClient = useQueryClient();
-  const chainWithdrawalsKey = ["finalized-withdrawn-snapshots", genesis.toLowerCase(),
-    venueConfig.ok && venueConfig.config.pallet, venueConfig.ok && venueConfig.config.venueId];
-  const chainWithdrawals = useQuery<Set<string>>({ queryKey: chainWithdrawalsKey, queryFn: skipToken });
-  const withdrawals = chainWithdrawals.data?.size
-    ? new Set([...(known.data ?? []), ...chainWithdrawals.data]) : known.data ?? noWithdrawals;
-  const network = key.ok && venueConfig.ok ? {
-    genesis,
-    withdrawn: withdrawals,
-    markWithdrawn: (id: string) => queryClient.setQueryData<Set<string>>(chainWithdrawalsKey,
-      previous => new Set([...(previous ?? []), id])),
-  } : undefined;
+  const shared = useSnapshotWithdrawals(url ?? "", genesis, source);
+  const { network: { withdrawn: withdrawals }, chainWithdrawalsKey } = shared;
+  const network = key.ok && venueConfig.ok ? shared.network : undefined;
   const withdrawalNote = records.length ? (lastPage?.withdrawalsChecked ? H.withdrawnChecked : H.withdrawnGap) : "";
   function content(snapshotScope?: TradeSnapshotScope) {
     const rows = key.ok && complete ? view.format(records, key.hex, withdrawals, props.recent, snapshotScope?.reads) : null;

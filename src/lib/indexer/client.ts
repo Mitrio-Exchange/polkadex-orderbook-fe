@@ -5,10 +5,11 @@
 // the technical detail kept apart. Every row is checked by rows.ts before it is returned, and a page
 // with one bad row is refused whole: the list's cursor then stays where it was, so a later fix in
 // the indexer fills the gap instead of the app skipping past it forever.
-import { accountHex } from "./account";
+import { historyHeight } from "@/lib/account/removalHistory";
+import { accountHex, isHex32 } from "./account";
 import { follows, positionOf, type Position } from "./order";
-import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, ORDER_RANGE, REVOKED_SNAPSHOTS, TRADE_RANGE } from "./queries";
-import { RowProblem, readDeposit, readHealth, readOrder, readTrade, readWithdrawal } from "./rows";
+import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, ORDER_RANGE, ORDER_RECORD, REVOKED_SNAPSHOTS, TRADE_RANGE } from "./queries";
+import { INDEXED_MARKET, RowProblem, readDeposit, readHealth, readOrder, readTrade, readWithdrawal } from "./rows";
 import { CollectionSourceChanged } from "./types";
 import type { HistoryKind, IndexerFailure, IndexerHealth, IndexedTrade, Result, RowOf } from "./types";
 
@@ -246,6 +247,38 @@ export const createIndexerClient = (options: ClientOptions) => {
   const health = (signal?: AbortSignal): Promise<Result<IndexerHealth>> =>
     request(HEALTH, {}, (data) => readHealth(data._metadata, "_metadata"), signal);
 
+  const orderRecord = async (
+    target: { genesis: string; account: string; market: string; id: string }, signal?: AbortSignal,
+  ): Promise<Result<{ order: RowOf["orders"] | null; source: IndexerHealth }>> => {
+    const key = accountHex(target.account);
+    if (!key.ok || !isHex32(target.genesis) || !INDEXED_MARKET.test(target.market) || !historyHeight(target.id)) {
+      return fail("malformed", "invalid past order reference");
+    }
+    const genesis = target.genesis.toLowerCase();
+    const before = await health(signal);
+    if (!before.ok) return before;
+    if (before.value.genesisHash !== genesis) return fail("wrongChain", "the order index did not confirm the selected chain");
+    if (!before.value.deployment || before.value.deployment === "[]") return fail("malformed", "unidentified order index");
+    return request(ORDER_RECORD, { account: key.hex, market: target.market, id: target.id }, data => {
+      const source = readHealth(data._metadata, "_metadata");
+      if (source.genesisHash !== genesis || source.deployment !== before.value.deployment ||
+          BigInt(source.lastProcessedHeight) < BigInt(before.value.lastProcessedHeight)) {
+        throw new CollectionSourceChanged("the order index changed during the lookup");
+      }
+      const page = readConnection(data, "venueOrders", readOrder, 2);
+      if (page.rows.some(row => row.account !== key.hex || row.id !== target.id || row.market !== target.market)) {
+        throw new RowProblem("venueOrders", "the reply does not match the order reference");
+      }
+      const [order, prior] = page.rows;
+      if ((page.hasNextPage && !prior) || (prior && (BigInt(prior.snapshotId) >= BigInt(order.snapshotId) ||
+          prior.tsMs > order.tsMs || BigInt(prior.filledLots) > BigInt(order.filledLots) || prior.side !== order.side ||
+          prior.type !== order.type || prior.price !== order.price || prior.lots !== order.lots))) {
+        throw new RowProblem("venueOrders", "inconsistent order revisions");
+      }
+      return { order: order ?? null, source };
+    }, signal);
+  };
+
   const collectionRecord = async (target: CollectionTarget, signal?: AbortSignal): Promise<Result<RowOf["withdrawals"] | null>> => {
     const key = accountHex(target.account);
     if (!key.ok || !Number.isSafeInteger(target.snapshotId) || target.snapshotId < 0 ||
@@ -438,7 +471,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     }, signal);
   };
 
-  return { health, collectionRecord, collectionPages, transferPages, accountPages, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
+  return { health, orderRecord, collectionRecord, collectionPages, transferPages, accountPages, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
 };
 
 export type IndexerClient = ReturnType<typeof createIndexerClient>;

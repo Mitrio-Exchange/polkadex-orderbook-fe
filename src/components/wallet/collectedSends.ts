@@ -1,10 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { venueConfig } from "@/config/venue";
+import { skipToken, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Asset, Transaction } from "@orderbook/core/utils/orderbookService/types";
 import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { createIndexerClient, MAX_PAGES_DEFAULT } from "@/lib/indexer/client";
 import { positionOf, type Position } from "@/lib/indexer/order";
-import { CollectionSourceChanged, type HistoryKind, type IndexedWithdrawal } from "@/lib/indexer/types";
+import { CollectionSourceChanged, type HistoryKind, type IndexedWithdrawal, type IndexerHealth } from "@/lib/indexer/types";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { hasSendReference, transferDate, type CheckedSend } from "./CollectionRecord";
 
@@ -12,6 +13,27 @@ type Resume = { after: string | null; since: Position | null; previous: string[]
 
 export const withdrawnSnapshotKey = (url: string, genesis?: string | null, deployment?: string | null) =>
   ["withdrawn-snapshot-ids", url, genesis, deployment];
+
+const noWithdrawals = new Set<string>();
+export function useSnapshotWithdrawals(url: string, genesis: string, source?: IndexerHealth) {
+  const known = useQuery<Set<string>>({
+    queryKey: withdrawnSnapshotKey(url, source?.genesisHash, source?.deployment),
+    queryFn: skipToken,
+  });
+  const queryClient = useQueryClient();
+  const chainWithdrawalsKey = ["finalized-withdrawn-snapshots", genesis.toLowerCase(),
+    venueConfig.ok && venueConfig.config.pallet, venueConfig.ok && venueConfig.config.venueId];
+  const chainWithdrawals = useQuery<Set<string>>({ queryKey: chainWithdrawalsKey, queryFn: skipToken });
+  const withdrawals = chainWithdrawals.data?.size
+    ? new Set([...(known.data ?? []), ...chainWithdrawals.data]) : known.data ?? noWithdrawals;
+  const network = {
+    genesis,
+    withdrawn: withdrawals,
+    markWithdrawn: (id: string) => queryClient.setQueryData<Set<string>>(chainWithdrawalsKey,
+      previous => new Set([...(previous ?? []), id])),
+  };
+  return { network, chainWithdrawalsKey };
+}
 
 export function useIndexedHistoryPages<K extends HistoryKind>(
   kind: K, url: string, genesis: string, account: string, from?: number, through?: number,
