@@ -478,3 +478,62 @@ describe("indexed trade range export", () => {
     expect(calls[1].variables).toMatchObject({ account: ALICE, fromMs: T1.tsMs, throughMs: T2.tsMs });
   });
 });
+
+describe("indexed order range reads", () => {
+  const order = myOrders.data.venueOrders.nodes[0];
+  const meta = healthFixture.data._metadata;
+  const at = Number(order.tsMs);
+  const range = { fromMs: at - 1, throughMs: at + 1 };
+  function clientFor(row = order, metadata = meta, health: unknown = healthFixture) {
+    const fetch = vi.fn<FetchLike>().mockImplementationOnce(one(health))
+      .mockImplementationOnce(one({ data: { _metadata: metadata, venueOrders: {
+        nodes: [row], pageInfo: { hasNextPage: false, endCursor: "one" },
+      } } }));
+    return { client: createIndexerClient({ url: URL, fetch }), fetch };
+  }
+  it("requests the connected account, inclusive outcome dates, snapshot ordering and page identity", async () => {
+    const { client, fetch } = clientFor();
+    const result = await client.accountPages("orders", ALICE, meta.genesisHash, null, null, { range });
+    expect(result.error).toBeNull();
+    expect(result.rows.map(r => r.id)).toEqual([order.id]);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).variables).toEqual({});
+    const { query, variables } = JSON.parse(fetch.mock.calls[1][1].body);
+    expect(query).toMatch(/venueOrders\s*\(/);
+    expect(query).toContain("orderBy: [SNAPSHOT_ID_ASC, ID_ASC]");
+    expect(query).toMatch(/account:\s*\{\s*equalTo: \$account/);
+    expect(query).toMatch(/tsMs:\s*\{\s*greaterThanOrEqualTo: \$fromMs,\s*lessThanOrEqualTo: \$throughMs/);
+    expect(query).toMatch(/_metadata\s*\{[^}]*genesisHash[^}]*deployments/);
+    expect(variables).toMatchObject({ account: ALICE, fromMs: String(at-1), throughMs: String(at+1), after: null });
+  });
+  it.each([
+    ["early", { tsMs: String(at - 2) }], ["late", { tsMs: String(at + 2) }], ["another wallet", { account: CAROL }],
+  ])("rejects %s order returned by an index that ignored the filter", async (_label, changed) => {
+    const { client } = clientFor({ ...order, ...(changed as object) });
+    const result = await client.accountPages("orders", ALICE, meta.genesisHash, null, null, { range });
+    expect(result.pages).toBe(0);
+    expect(result.rows).toEqual([]);
+    expect(result.error?.detail).toContain("venueOrders");
+  });
+  it("requires matching genesis and deployment on the order page itself", async () => {
+    for (const metadata of [{ ...meta, genesisHash: CAROL }, { ...meta, deployments: { "1": "rebuilt" } }]) {
+      const { client, fetch } = clientFor(order, metadata);
+      const result = await client.accountPages("orders", ALICE, meta.genesisHash, null, null, { range });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(result.rows).toEqual([]);
+      expect(result.error).toBeTruthy();
+    }
+  });
+  it("withholds the wallet until the order index identifies its deployment", async () => {
+    const { client, fetch } = clientFor(order, meta, { data: { _metadata: { ...meta, deployments: {} } } });
+    const result = await client.accountPages("orders", ALICE, meta.genesisHash, null, null, { range });
+    expect(result.error).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).variables).toEqual({});
+  });
+  it.each([undefined, { throughMs: at, fromMs: at+1 }])("requires valid dates before requesting orders (%j)", async invalid => {
+    const { client, fetch } = clientFor();
+    const result = await client.accountPages("orders", ALICE, meta.genesisHash, null, null, { range: invalid });
+    expect(result.error?.kind).toBe("malformed");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

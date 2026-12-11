@@ -2125,6 +2125,55 @@ describe("indexed order history for the selected dates", () => {
       "Date (UTC)": through.toISOString(), "Price (quote units per lot)": "",
     });
   });
+  it("exports each order once using the latest outcome in the range, exact fills and source coverage", async () => {
+    const size = "90071992547409930001", executed = "90071992547409929999";
+    const initial = { ...first, outcome: "resting", reason: null, lots: size };
+    const final = { ...initial, snapshotId: second.snapshotId, tsMs: second.tsMs,
+      filledLots: executed, outcome: "closed", reason: "some lots stayed open", revoked: true };
+    open([page([initial], "next", true), page([final, final], "last")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: save })).toBeVisible();
+    expect(screen.getByText("Order records do not give fees or trade totals.")).toBeVisible();
+    const [header, line, ...others] = await downloadHistoryCsv(save);
+    expect(others).toHaveLength(0);
+    const values = line.split(",");
+    const row = Object.fromEntries(header.split(",").map((k,i) => [k,values[i]]));
+    expect(row).toMatchObject({
+      "Order ID": first.id, "Date (UTC)": through.toISOString(), Side: "Buy", "Order type": "Limit",
+      "Size (lots)": size, "Filled lots": executed, "Recorded outcome": "Closed", Reason: final.reason,
+      "Network record ID": second.snapshotId, "Network record": "Network record withdrawn",
+      "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
+      "Rows shown": "Latest order per ID returned by the index for these dates.",
+      "Amount note": "Order records do not give fees or trade totals.",
+    });
+    expect(Number.isFinite(Date.parse(row["Last read (UTC)"]))).toBe(true);
+  });
+  it.each([
+    ["same snapshot", { outcome: "rejected" }],
+    ["market", { snapshotId: "14", market: "native_local:2" }],
+    ["side", { snapshotId: "14", side: "sell" }],
+    ["size", { snapshotId: "14", lots: "29" }],
+    ["price", { snapshotId: "14", price: "12" }],
+    ["type", { snapshotId: "14", type: "market", price: null }],
+  ])("withholds conflicting %s records until the entire range is read again", async (_label, change) => {
+    open([page([first], "next", true), page([{ ...first, ...(change as object) }], "last"), page([second], "new")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The order records do not match. Try the read again.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: save })).toBeVisible();
+    expect(calls.mock.calls.map(([v]) => v.after)).toEqual([null, "next", null]);
+  });
+  it("keeps a partial order range out of CSV and resumes at its last cursor", async () => {
+    open(Array.from({ length: 21 }, (_, i) => page([{ ...first, id: String(100+i), snapshotId: String(20+i) }], String(i+1), i<20)));
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("This read paused. Read again for more records.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: save })).toBeVisible();
+    expect(await downloadHistoryCsv(save)).toHaveLength(22);
+    expect(calls.mock.lastCall?.[0].after).toBe("20");
+  });
   it("does not export an index failure or present it as an empty order range", async () => {
     open([{ errors: [{ message: "offline" }] }]);
     await userEvent.click(screen.getByRole("button", { name: read }));
