@@ -57,6 +57,7 @@ export function TradeSnapshotReads({ network, children }: {
     if (!network) return;
     const id = fill.snapshotId;
     if (mode === "file") setSelection({ snapshotId: id, manual: fill.blockNumber === undefined });
+    else setSelection(previous => previous?.snapshotId === id ? undefined : previous);
     active.current.get(id)?.abort();
     if (network.withdrawn.has(id)) return;
     const job = new AbortController();

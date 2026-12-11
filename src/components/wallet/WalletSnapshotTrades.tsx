@@ -47,13 +47,17 @@ function CheckedWalletFile({ file, anchor, genesis, account, from, through, inde
   const rows = useMemo(() => {
     const byId = indexed && new Map(indexed.map(row => [row.id, row]));
     const reached = indexRead?.height ? BigInt(indexRead.height) >= BigInt(anchor.blockNumber) : null;
+    function compare(id: string) {
+      if (!byId || reached === null) return H.indexUnavailable;
+      if (!reached) return H.indexBehindSnapshot;
+      const row = byId.get(id);
+      if (!row) return H.fileMissingIndex;
+      return file.matchingBaseAmount(row) === null ? H.fileDiffersIndex : H.fileMatchesIndex;
+    }
     const fills = file.walletFills(account, fromMs, throughMs);
     return fills.map(fill => {
-      const row = byId?.get(fill.id);
-      const comparison = !byId || reached === null ? H.indexUnavailable : !reached ? H.indexBehindSnapshot : !row ? H.fileMissingIndex :
-        file.matchingBaseAmount(row) === null ? H.fileDiffersIndex : H.fileMatchesIndex;
       const role = fill.maker === fill.taker ? H.bothSides : fill.maker === account ? H.maker : H.taker;
-      return { ...fill, comparison, role };
+      return { ...fill, comparison: compare(fill.id), role };
     }).sort((a, b) => b.tsMs - a.tsMs);
   }, [account, fromMs, throughMs, indexed, file, indexRead?.height, anchor.blockNumber]);
   return <>
@@ -68,6 +72,14 @@ function CheckedWalletFile({ file, anchor, genesis, account, from, through, inde
   </>;
 }
 
+function manualStatus(read: SnapshotRead | undefined, revoked: boolean | undefined) {
+  if (revoked) return H.revoked;
+  if (read?.pending) return H.checkingTradeFile;
+  if (read?.failed) return H.tradeFileFailed;
+  if (read?.anchor?.status === "disputed") return H.snapshotDisputed;
+  return read?.anchor && !hasTradeFile(read.anchor) ? H.emptySnapshot : null;
+}
+
 export function WalletSnapshotTrades({ scope, withdrawn, ...range }: WalletRange & {
   scope: TradeSnapshotScope; withdrawn: ReadonlySet<string>;
 }) {
@@ -76,8 +88,7 @@ export function WalletSnapshotTrades({ scope, withdrawn, ...range }: WalletRange
   const read = selected?.read;
   const anchor = read?.anchor;
   const revoked = selected && (withdrawn.has(selected.snapshotId) || anchor?.status === "revoked");
-  const status = revoked ? H.revoked : read?.pending ? H.checkingTradeFile : read?.failed ? H.tradeFileFailed :
-    anchor?.status === "disputed" ? H.snapshotDisputed : anchor && !hasTradeFile(anchor) ? H.emptySnapshot : null;
+  const status = selected?.manual && manualStatus(read, revoked);
   return <section className="mt-4 space-y-3">
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
       event.preventDefault();
@@ -91,7 +102,7 @@ export function WalletSnapshotTrades({ scope, withdrawn, ...range }: WalletRange
         {H.readWalletSnapshot}
       </Button>
     </form>
-    {selected?.manual && status && <p role="status">{status}</p>}
+    {status && <p role="status">{status}</p>}
     {!revoked && anchor && hasTradeFile(anchor) && read?.file && <CheckedWalletFile {...range} anchor={anchor} file={read.file} />}
   </section>;
 }
