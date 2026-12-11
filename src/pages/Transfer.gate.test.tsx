@@ -368,3 +368,23 @@ it("explains a failed recovery read and holds confirmation while the saved send 
   expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   expect(withdrawMutate).not.toHaveBeenCalled();
 });
+
+it("holds a matching pending amount before the wallet opens and allows a different amount", async () => {
+  savedRequests = [{ nonce: 17, asset: "native", amount: "1000000000000", decimals: 12, ticker: "Unit", state: "pending", seq: null }];
+  render("/wallet/send");
+  await typeAmount("1.00");
+  const confirm = screen.getByRole("button", { name: M.confirm });
+  expect(confirm).toBeDisabled();
+  await userEvent.clear(screen.getByPlaceholderText("0.00"));
+  await typeAmount("2");
+  expect(confirm).toBeEnabled();
+  expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
+it("tells the sender where the request can be read again after confirmation", async () => {
+  withdrawMutate.mockResolvedValue({ state: "requested", seq: 12 });
+  render("/wallet/send");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByText("Open Send to wallet on this device to see your saved request.")).toBeVisible();
+});

@@ -1607,3 +1607,20 @@ describe("withdrawal recovery boundaries", () => {
     expect(called("POST", "/withdrawals")).toHaveLength(1);
   });
 });
+
+it("requires a readable write before sending even if the storage API returns normally", async () => {
+  const storage = memoryStorage();
+  storage.setItem = () => {};
+  await expect(service(storage).account(trader).withdraw({ asset: "native", amount: "1" }, keyFromPair(main)))
+    .rejects.toMatchObject({ reason: "withdrawal_storage" });
+  expect(called("POST", "/withdrawals")).toHaveLength(0);
+});
+
+it("leaves no pending send when the wallet changes after signing", async () => {
+  const account = service().account(trader);
+  await expect(account.withdraw({ asset: "native", amount: "1" }, keyFromPair(main), {
+    beforeSend: () => { throw Error("wallet changed"); },
+  })).rejects.toThrow("wallet changed");
+  expect(account.withdrawalAttempts()).toEqual([]);
+  expect(called("POST", "/withdrawals")).toHaveLength(0);
+});
