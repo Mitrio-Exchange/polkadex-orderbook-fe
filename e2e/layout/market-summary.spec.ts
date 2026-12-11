@@ -68,12 +68,30 @@ test("the market loading indicator respects motion changes without losing its st
   const loading = page.getByRole("status", { name: "Loading", exact: true });
   await expect(loading).toBeVisible();
   await expect(loading).toHaveCSS("animation-name", "spin");
+  await expect(loading).toHaveCSS("animation-iteration-count", "infinite");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.soft(loading).toHaveCSS("animation-name", "opacity-only");
   await expect.soft(loading).toHaveCSS("animation-iteration-count", "1");
-  await expect(loading).toBeVisible();
+  await expect(loading).toHaveCSS("opacity", "1");
+  await expect(loading).toHaveCSS("transform", "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect(loading).toHaveCSS("animation-name", "spin");
   await page.getByRole("button", { name: TERMS.simple, exact: true }).click();
   await expect(loading).toBeHidden();
+});
+
+test("the market loading indicator fades once when reduced motion is already on", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/e2e/layout/index.html?loadingMarkets");
+  await page.addStyleTag({ content: '[role="status"] { animation-play-state: paused !important; }' });
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const loading = page.getByRole("status", { name: "Loading", exact: true });
+  await expect(loading).toBeVisible();
+  const frames = await loading.evaluate(el => el.getAnimations().flatMap(animation =>
+    animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []));
+  expect(frames.map(frame => frame.opacity)).toEqual(["0", "1"]);
+  expect(frames.some(frame => frame.transform && frame.transform !== "none")).toBe(false);
+  await loading.evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
+  await expect(loading).toHaveCSS("opacity", "1");
+  await expect(loading).toBeVisible();
 });
