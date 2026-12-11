@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 117. Help, order lookup and transfer messages use the navigation names. A refused send points to the amount and balance in Funds. Uncertain replies still direct users to History before another send. The wider copy audit remains open (#56). Next is a read-only order reference for another browser (#92).
+
 2026-12-11, Iteration 116. Connect wallet keeps keyboard focus through setup changes and returns it on close. The shared dialog and sheet behavior passed the UI, hosted-app and layout suites. Physical-device and screen-reader qualification remain open (#89). Next is Funds and History wording in the help and recovery paths (#56).
 
 2026-12-11, Iteration 115. The Simple-to-Advanced handoff warns only for changes to the destination draft, including order options. The wallet, draft and review instructions use the shared view names. Confirmed in the rendered route and desktop browser fixture. The wider vocabulary audit remains open (#56). Next is keyboard focus in the wallet dialog (#89).

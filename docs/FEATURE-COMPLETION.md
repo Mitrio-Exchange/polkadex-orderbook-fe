@@ -89,6 +89,10 @@ the shipping wallet dialog in the local Chrome fixture. The dialog kept keyboard
 access while a wallet was pending and after the current setup action disappeared.
 Physical wallet and screen-reader sessions remain open.
 
+Iteration 117 checked the Funds and History names in Help and recovery under a
+simulated rename. The saved-send link led to withdrawals, and an explicit refusal
+showed a balance check. First-time user observations remain open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

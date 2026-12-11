@@ -1,3 +1,4 @@
+import { HISTORY } from "@/copy/history";
 import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -114,7 +115,7 @@ describe("waiting trades inside Simple", () => {
     try {
       mount();
       expect(screen.getByText("No order index is set up. You can check a file in Order History.")).toBeVisible();
-      expect(screen.getByRole("link", { name: "Check my trades" })).toHaveAttribute("href", "/wallet/activity?tab=orders");
+      expect(screen.getByRole("link", { name: `View ${HISTORY.orderList}` })).toHaveAttribute("href", "/wallet/activity?tab=orders");
       expect(screen.queryByRole("button", { name: "Check past order" })).toBeNull();
       expect(mock.read).not.toHaveBeenCalled();
     } finally { index.state = "ready"; }

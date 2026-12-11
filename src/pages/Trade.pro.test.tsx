@@ -1,3 +1,4 @@
+import { HISTORY } from "@/copy/history";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -316,10 +317,10 @@ it("moves through adjacent book rows without changing the draft until a row is c
 
 it("embeds recent orders, trades and account funds under the chart", async () => {
   await renderPro();
-  await userEvent.click(screen.getByRole("button", { name: "Order history" }));
+  await userEvent.click(screen.getByRole("button", { name: HISTORY.orderList }));
   expect(await screen.findByText("No recent orders to show.")).toBeVisible();
   expect(screen.getByText("Only the most recent orders and trades are shown.")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Trade history" }));
+  await userEvent.click(screen.getByRole("button", { name: HISTORY.tradeList }));
   expect(await screen.findByText("No recent trades to show.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Funds", exact: true }));
   expect((await screen.findAllByText("In your wallet", { exact: true }))[0]).toBeVisible();
@@ -339,7 +340,7 @@ it("names the account-wide scope and count before confirmation and hides unsafe 
   await userEvent.click(dialog.getByRole("button", { name: "Keep them" }));
   expect(data.bulk).not.toHaveBeenCalled();
   data.readFailed = true;
-  await userEvent.click(screen.getByRole("button", {name:"Order history"}));
+  await userEvent.click(screen.getByRole("button", {name:HISTORY.orderList}));
   await userEvent.click(screen.getByRole("button", {name:"Waiting trades"}));
   expect(screen.queryByRole("button", {name:/Cancel all on all markets/})).toBeNull();
 });

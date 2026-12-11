@@ -1,6 +1,7 @@
+import { TRANSFER_PROGRESS } from "@/copy/transferProgress";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
-import { render as rtlRender, screen } from "@testing-library/react";
+import { render as rtlRender, screen, within } from "@testing-library/react";
 vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
 vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: () => ({ limit: null, loading: false, failed: false }) }));
 import userEvent from "@testing-library/user-event";
@@ -12,6 +13,7 @@ import { fundingContext, fundingState } from "@/lib/wallet/fundingDraft";
 import { CHAIN } from "@/config/brand";
 import { ADD_FUNDS } from "@/copy/addFunds";
 import { DEVICE_ACCESS } from "@/copy/deviceAccess";
+import { TERMS } from "@/copy/terms";
 import { WALLET } from "@/lib/routes/wallet";
 
 /*
@@ -348,6 +350,9 @@ it("restores a saved send on entry with its exact units, coin ID and original re
   expect(screen.getByText("9007199254.740993 OLD (local:7)")).toBeVisible();
   expect(screen.getByText("Request 17")).toBeVisible();
   expect(screen.getByText("We have no clear reply. Check History before you send the same coins again.")).toBeVisible();
+  const saved = within(screen.getByRole("region", { name: SEND_TO_WALLET.saved }));
+  const history = saved.getByRole("link", { name: new RegExp(TERMS.history) });
+  expect(history).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
   expect(withdrawMutate).not.toHaveBeenCalled();
 });
 
@@ -357,8 +362,8 @@ it("distinguishes a received request and a refusal from arrival in the wallet", 
   render("/wallet/transfer?direction=to-funding");
   expect(screen.getByText("Exchange record 40")).toBeVisible();
   expect(screen.getByText("The exchange got your request. Check your wallet to see if the coins arrived.")).toBeVisible();
-  expect(screen.getByText("The exchange said no to this request.")).toBeVisible();
-  expect(screen.getByRole("link", { name: "View transfers" })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
+  expect(screen.getByText(`The exchange said no to this request. Check the amount and your balance in ${TERMS.funds}.`)).toBeVisible();
+  expect(screen.getByRole("link", { name: TRANSFER_PROGRESS.activity })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
 });
 
 it("explains a failed recovery read and holds confirmation while the saved send is unreadable", async () => {

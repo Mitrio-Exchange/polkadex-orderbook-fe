@@ -1,3 +1,5 @@
+import { TERMS } from "./terms";
+
 export const ORDER_RECOVERY = {
   title: "Check your last trade",
   pending: "We do not know what happened to this trade yet.",
@@ -9,16 +11,16 @@ export const ORDER_RECOVERY = {
   keepSite: "Keep using this site for this check. Another site may not show this request.",
   found: "We found a matching request in the node's history.",
   source: "This is what the selected node reports. It is not a chain proof.",
-  history: "View history",
+  history: `View ${TERMS.history}`,
   done: "Done",
   details: "Request details",
   reference: "Trade reference",
   market: "Trading pair code",
   report: "What the node reports",
   reports: {
-    resting: "The request was placed. Check history for its latest state.",
-    filled: "All of it traded when the request arrived. Check history for amounts and fees.",
-    closed: "The request ended. Some or none may have traded. Check history for the amounts.",
+    resting: `The request was placed. Check ${TERMS.history} for its latest state.`,
+    filled: `All of it traded when the request arrived. Check ${TERMS.history} for amounts and fees.`,
+    closed: `The request ended. Some or none may have traded. Check ${TERMS.history} for the amounts.`,
     rejected: "The request was refused. Nothing traded from this request.",
   },
   readFailed: "Saved trade details could not be read. New trades are paused. Keep this browser's data.",

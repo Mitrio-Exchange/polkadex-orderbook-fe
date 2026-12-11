@@ -1,3 +1,4 @@
+import { TERMS } from "@/copy/terms";
 import { describe, expect, it } from "vitest";
 
 import { copyProblems } from "@/copy/check";
@@ -133,7 +134,7 @@ describe("the result", () => {
   it("does not say nothing happened when it cannot tell", () => {
     expect(resultView({ ...summary, outcome: "unknown" }, "buy", coins)).toEqual({
       tone: "warn",
-      headline: "We could not see what happened. Check your history before you try again.",
+      headline: `We could not see what happened. Check ${TERMS.history} before you try again.`,
       detail: null,
     });
   });

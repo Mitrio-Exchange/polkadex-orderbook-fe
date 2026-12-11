@@ -1,11 +1,13 @@
+import { HISTORY } from "./history";
+
 export const TERMINAL = {
   buyForm: "Buy order",
   sellForm: "Sell order",
   grouping: "Group prices by tick",
   deepLoading: "Reading more prices now.",
   deepError: "Could not read more prices.",
-  orderHistory: "Order history",
-  tradeHistory: "Trade history",
+  orderHistory: HISTORY.orderList,
+  tradeHistory: HISTORY.tradeList,
   coverage: "Only the most recent orders and trades are shown.",
   waitingTrades: "Waiting trades",
   bulk: (count: number) => `Cancel all on all markets (${count})`,
