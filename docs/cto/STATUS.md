@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 130. Failed market reads now suggest checking the connection. Missing pairs offer a link check and Markets. Advanced refusal guidance remains open (#56). Next is Simple keyboard navigation (#89).
+
 2026-12-11, Iteration 129. The shared loading indicator fades once under reduced motion and remains visible. Changing the preference restores the normal spin. Device qualification remains open (#89). Next is unavailable market guidance (#56).
 
 2026-12-11, Iteration 128. History and matching new and saved notifications suggest checking Funds after a failed transfer. Unknown outcomes remain unresolved. The wider copy audit stays open (#56). Next is reduced motion for loading indicators (#89).

@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 130, unavailable market guidance (#56)
+
+Simple and Advanced now suggest checking the connection when the market list fails. After a successful lookup with no matching pair, the alert names the pair and suggests checking the link or browsing Markets. The checked market switcher deck supplies both messages and the link label.
+
+**Red run.**
+
+Ran `vitest run src/pages/Trade.unknown.test.tsx src/lib/trading/marketState.test.ts` with .env.example. At 3e3c2db three tests failed. The helper offered no action and a failed read suggested delisting. Review found a conflicting status claiming the user was still on a market. At 726fb62 six tests failed across the helper, missing link and failed reads in both saved views with and without cached pairs.
+
+**Green run.**
+
+All 12 focused tests passed. The full suite passed 6,508 tests in 289 files. App and browser TypeScript checks, guards and build passed with the existing chunk warning. Local Chrome passed 69 layout, 31 hosted, 17 static-site and one maintenance test.
+
+**Mutation probes.**
+
+Each probe failed a focused test and was restored before the full run.
+
+| Change | Failing check |
+| --- | --- |
+| Remove the next action | Missing link guidance |
+| Replace the requested ID | Helper identity |
+| Ignore read failure | Connection guidance |
+| Ignore failure with cached pairs | Cached list cases |
+| Send Browse markets home | Markets destination |
+| Restore the misleading status | Empty list cases |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 043b152, #56, the earlier History guidance in #234 and pending state in #235. Traced useMarkets, the saved view, market readiness and switcher options. The extra tests caught the conflicting switcher status before the copy change. Rechecked loading, missing and failed paths, including a cached unrelated pair. The requested ID remains selected and no order form opens for an unknown pair. A resolved pair still uses the original trading path.
+
+**Remaining work.**
+
+Keep #56 open for Advanced refusal guidance and the broader copy audit. Next is keyboard navigation between Simple Buy and Sell (#89). The local checks do not qualify a release deployment. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 3e3c2db | src/pages/Trade.unknown.test.tsx | src/pages/Trade.tsx
+- TDD-red: 3e3c2db | src/lib/trading/marketState.test.ts | src/lib/trading/marketState.ts
+- TDD-red: 3e3c2db | src/lib/trading/marketState.test.ts | src/copy/marketSwitch.ts
+- TDD-red: 726fb62 | src/pages/Trade.unknown.test.tsx | src/copy/marketSwitch.ts
+
 ## 2026-12-11 - Iteration 129, reduced motion for loading indicators (#89)
 
 The shared loading indicator fades in once and stays visible when reduced motion is enabled. It resumes spinning when the preference is switched off. The accessible Loading status remains in place.
