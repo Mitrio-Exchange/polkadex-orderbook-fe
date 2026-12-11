@@ -453,6 +453,13 @@ contain other executions. The receipt distinguishes the fills actually seen
 from the lifetime total. A withdrawn earlier file loses its attribution; a
 withdrawn primary file retains the withdrawal notice and loses its export.
 
+When the terms were read at a newer finalized height, Wallet History rechecks
+the outcome against the network and verifies its file again. Wallet rows and
+their download wait for that confirmation. **Check the outcome file once more** in
+Wallet History or Simple retries a still-older outcome with the selected terms.
+Choosing a record from discovery fills in its number. Editing either selected
+number clears the results that depended on that selection.
+
 The independent CSV includes the wallet, chain genesis, dates, source record,
 root and finalized observation, and the terms source where used. An index
 comparison needs a completed date range covering the acceptance block.

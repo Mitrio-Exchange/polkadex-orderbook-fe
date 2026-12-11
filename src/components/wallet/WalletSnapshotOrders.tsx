@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
+import { Button } from "@/ui";
 import { HISTORY as H } from "@/copy/history";
 import { archivedOrderFields as fields, orderFileSourceFields as sourceFields, OrderRecordPicker,
-  checkedFile, compareEarlierOrder, earlierOrderFile, type CheckedFile } from "./OrderFileDetails";
+  checkedFile, compareEarlierOrder, useEarlierOrderFile, type CheckedFile } from "./OrderFileDetails";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { snapshotKey } from "@/lib/indexer/tradeFile";
 import type { ArchivedOrder } from "@/lib/indexer/orderEvidence";
@@ -64,7 +65,7 @@ export function WalletSnapshotOrders({ scope, withdrawn, ...range }: WalletRange
   const priorRead = scope.reads.get(snapshotKey({ snapshotId: priorId }));
   const revoked = withdrawn.has(currentId) || read?.anchor?.status === "revoked";
   const current = revoked ? undefined : checkedFile(currentId, read);
-  const { prior, status: priorStatus } = earlierOrderFile(current, priorId, priorRead, withdrawn);
+  const { prior, status: priorStatus, retryOutcome } = useEarlierOrderFile(current, priorId, priorRead, withdrawn, scope);
   const status = revoked ? H.revoked : read?.pending ? H.checkingOrderFile : read?.failed ? H.orderFileFailed :
     read?.anchor?.status === "disputed" ? H.snapshotDisputed : read?.anchor && !current ? H.emptyOrderFile : null;
   function readCurrent(id: string) {
@@ -74,14 +75,17 @@ export function WalletSnapshotOrders({ scope, withdrawn, ...range }: WalletRange
   }
   return <section className="mt-4 space-y-3">
     {scope.discover && <NetworkRecordFinder discover={scope.discover} withdrawn={withdrawn} reads={scope.reads} onRead={readCurrent} />}
-    <OrderRecordPicker label={H.snapshotNumber} action={H.readFileOrders} pending={read?.pending ? currentId : undefined}
+    <OrderRecordPicker selected={currentId} onEdit={() => { setCurrent(""); setPrior(""); }}
+      label={H.snapshotNumber} action={H.readFileOrders} pending={read?.pending ? currentId : undefined}
       onRead={readCurrent} />
     {status && <p role="status">{status}</p>}
     {current && <>
-      <OrderResults {...range} current={current} prior={prior} />
-      <OrderRecordPicker key={currentId} label={H.earlierRecord} action={H.readEarlierTerms} before={currentId}
+      {!retryOutcome && <OrderResults {...range} current={current} prior={prior} />}
+      <OrderRecordPicker key={currentId} selected={priorId} onEdit={() => setPrior("")}
+        label={H.earlierRecord} action={H.readEarlierTerms} before={currentId}
         pending={priorRead?.pending ? priorId : undefined} onRead={id => { setPrior(id); void scope.check({ snapshotId: id }, "file"); }} />
       {priorStatus && <p role="status">{priorStatus}</p>}
+      {retryOutcome && <Button size="sm" variant="secondary" onClick={retryOutcome}>{H.retryOutcome}</Button>}
     </>}
   </section>;
 }

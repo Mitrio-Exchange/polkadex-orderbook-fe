@@ -7,6 +7,53 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 111, confirming wallet order exports (#65)
+
+Wallet History checks the outcome file again when the earlier terms were read at a newer finalized height. It withholds the wallet rows and their CSV until the outcome catches up. The exported order carries the finalized observations and roots of the two checked sources. A withdrawal removes the outcome. If the network still reports an older height, Wallet History and Simple both let the reader retry the outcome while keeping the checked terms. Editing a record number clears the results derived from that selection.
+
+**Red run.**
+
+At 433e472 all three Wallet History tests saw two outcome reads when a third should have started. At 6e3f89c both local Chrome cases reproduced that failure. At 0c7e463 editing the earlier number left the old export available. At 5bb4073 selecting a discovered outcome left its number field blank. At 7a53bec Wallet History and Simple lacked a way to retry the lagging outcome with the selected terms. The full copy check also flagged the original retry label. The first revision also exceeded the reading target. Both retry flows failed on the final label at 5262b0a before the wording was corrected.
+
+**Green run.**
+
+6,359 Vitest tests in 285 files passed. TypeScript, repository guards, the production build and 28 local Chrome history checks passed. At 320 CSS px and 200% text the browser downloaded the refreshed outcome and terms references. At 1280 CSS px it withheld a withdrawn outcome. All 12 deliberate mutations were detected and restored. The production build retained its chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| Skip confirmation when the terms were observed later | rechecks the Wallet History outcome before exporting newer terms (accepted) |
+| Read the header without verifying the outcome file again | rechecks the Wallet History outcome before exporting newer terms (accepted) |
+| Omit the explanation when the refreshed outcome is still older | rechecks the Wallet History outcome before exporting newer terms (stale) |
+| Drop the checked earlier terms from wallet rows and CSV | rechecks the Wallet History outcome before exporting newer terms (accepted) |
+| Retain joined rows after editing the earlier number | loads earlier signed order terms and removes their attribution from the download after withdrawal |
+| Keep exporting a discovered outcome after editing its number | finds and reads a wallet order file without entering a network record number |
+| Display a different number from the discovered record | finds and reads a wallet order file without entering a network record number |
+| Detach Simple from the shared confirmation | rechecks the closing file after a newer terms observation (accepted) |
+| Report the outcome file root for earlier terms | loads earlier signed order terms and removes their attribution from the download after withdrawal |
+| Retry the terms record instead of the outcome | retries a still-older outcome without exporting or rereading the selected terms |
+| Offer the standalone wallet export while its outcome is still older | retries a still-older outcome without exporting or rereading the selected terms |
+| Leave the Simple retry without a new outcome read | lets the reader retry a stale closing file while keeping the checked terms |
+
+**Pre-submission review.**
+
+Compared the complete diff with main at 56b57a0, the B4 acceptance criteria, Simple’s earlier terms check in #215 and the existing Wallet History exports. Traced manual selection, discovery, edits during a read, accepted and withdrawn files, equal-height conflicts, stale retries, wallet/date scoping and CSV provenance. The review found the discovered record and its editable number could disagree. It also found that a still-older outcome had no direct retry. Added failing checks for both findings before fixing them. Rechecked both user flows and the final diff after restoring the mutations. Used the tracked UX notes because the external copy was unavailable.
+
+**Remaining work.**
+
+B4 and FC-09 stay partial. These checks use local fixtures. Rebuilding full history from public sources and independent release-testnet qualification remain open. The next iteration covers keyboard use and 44 CSS px touch targets for Simple order lookup and Wallet History reports (#89).
+
+- TDD-red: 433e472 | src/pages/History.test.tsx | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: 433e472 | src/pages/History.test.tsx | src/components/wallet/OrderFileDetails.tsx
+- TDD-red: 6e3f89c | e2e/layout/indexed-orders.spec.ts | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: 0c7e463 | src/pages/History.test.tsx | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: 5bb4073 | src/pages/History.test.tsx | src/components/wallet/OrderFileDetails.tsx
+- TDD-red: 7a53bec | src/components/wallet/WalletSnapshotOrders.test.tsx | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: 7a53bec | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: 7a53bec | src/components/wallet/WalletSnapshotOrders.test.tsx | src/copy/history.ts
+- TDD-red: 5262b0a | src/features/simpleTrade/PastOrderLookup.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 110, index-only transfer coverage (#64)
 
 Funds added and Sends to wallet can save an index-only report when all index pages were read, no dated transfers match, and the recent source is unavailable. This also works for collected sends without a trading key. The CSV identifies the wallet, genesis, selected UTC bounds, index read time, processed height, target and gap. It records zero index matches and leaves the full transfer count and recent read time blank. If a recent read recovers, History uses the applicable combined report or matching transfer rows.

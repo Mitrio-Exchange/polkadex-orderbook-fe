@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { HISTORY as H } from "@/copy/history";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { historyHeight } from "@/lib/account/removalHistory";
@@ -7,6 +7,7 @@ import type { ArchivedOrder } from "@/lib/indexer/orderEvidence";
 import type { IndexedOrder } from "@/lib/indexer/types";
 import type { TradeSnapshotAnchor } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { Button } from "@/ui";
+import type { TradeSnapshotScope } from "./IndexedTradeList";
 import type { HistoryField } from "./IndexedHistoryList";
 import { orderReceiptFields } from "./IndexedOrderList";
 
@@ -39,7 +40,7 @@ export function checkedFile(id: string, read?: SnapshotRead): CheckedFile | unde
   if (read?.anchor?.snapshotId === id && read.file && hasTradeFile(read.anchor)) return { anchor: read.anchor, file: read.file };
 }
 
-export function earlierOrderFile(current: CheckedFile | undefined, id: string, read: SnapshotRead | undefined, withdrawn: ReadonlySet<string>) {
+function earlierOrderFile(current: CheckedFile | undefined, id: string, read: SnapshotRead | undefined, withdrawn: ReadonlySet<string>) {
   if (!id) return {};
   if (withdrawn.has(id) || read?.anchor?.status === "revoked") return { status: H.earlierWithdrawn };
   if (read?.pending) return { status: H.checkingOrderFile };
@@ -53,6 +54,26 @@ export function earlierOrderFile(current: CheckedFile | undefined, id: string, r
   return { status: H.earlierUnavailable };
 }
 
+// Terms read at a later finalized height can outlive a withdrawn outcome. Confirm the outcome
+// once for this pair, even if the refreshed node still reports the older observation.
+export function useEarlierOrderFile(current: CheckedFile | undefined, id: string, read: SnapshotRead | undefined,
+  withdrawn: ReadonlySet<string>, scope: TradeSnapshotScope) {
+  const { prior, status } = earlierOrderFile(current, id, read, withdrawn);
+  const needsConfirmation = Boolean(prior && current &&
+    BigInt(prior.anchor.finalizedHeight) > BigInt(current.anchor.finalizedHeight));
+  const currentId = current?.anchor.snapshotId;
+  const attempted = useRef<{ currentId: string; read: SnapshotRead }>();
+  useLayoutEffect(() => {
+    if (!needsConfirmation || !currentId || !read) return;
+    if (attempted.current?.currentId === currentId && attempted.current.read === read) return;
+    attempted.current = { currentId, read };
+    void scope.check({ snapshotId: currentId }, "file");
+  }, [needsConfirmation, currentId, read, scope]);
+  const retryOutcome = needsConfirmation && currentId ? () => scope.check({ snapshotId: currentId }, "file") : undefined;
+  return { prior: needsConfirmation ? undefined : prior,
+    status: needsConfirmation ? H.earlierUnavailable : status, retryOutcome };
+}
+
 export function compareEarlierOrder(row: ArchivedOrder, item: IndexedOrder) {
   if (BigInt(item.filledLots) < BigInt(row.knownFilledLots)) return H.fileDiffersIndex;
   if (row.termsSnapshotId && (row.market !== item.market || row.side !== item.side || row.type !== item.type ||
@@ -60,18 +81,19 @@ export function compareEarlierOrder(row: ArchivedOrder, item: IndexedOrder) {
   return row.termsSnapshotId && row.outcome && row.filledLots !== null ? H.fileMatchesIndex : H.partialOrderCheck;
 }
 
-export function OrderRecordPicker({ label, action, pending, before, onRead, onEdit, initialNumber = "" }: {
-  initialNumber?: string; onEdit?: () => void;
+export function OrderRecordPicker({ label, action, selected, pending, before, onRead, onEdit }: {
+  selected: string; onEdit: () => void;
   label: string; action: string; pending: string | undefined; before?: string; onRead: (id: string) => void;
 }) {
-  const [number, setNumber] = useState(initialNumber);
+  const [draft, setDraft] = useState("");
+  const number = selected || draft;
   const valid = historyHeight(number) && (before === undefined || BigInt(number) < BigInt(before)) && pending !== number;
   return <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
     event.preventDefault();
     if (valid) onRead(number);
   }}>
     <label className="grid min-w-0 gap-1 text-sm">{label}
-      <input value={number} inputMode="numeric" onChange={event => { setNumber(event.target.value); onEdit?.(); }}
+      <input value={number} inputMode="numeric" onChange={event => { setDraft(event.target.value); onEdit(); }}
         className="min-w-0 rounded border border-border bg-surface px-2 py-1" />
     </label>
     <Button type="submit" size="sm" variant="secondary" disabled={!valid}>{action}</Button>

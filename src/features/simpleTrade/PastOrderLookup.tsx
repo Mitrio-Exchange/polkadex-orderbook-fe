@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { IndexedHistoryFields } from "@/components/wallet/IndexedHistoryList";
 import { archivedOrderFields, orderFileSourceFields, OrderRecordPicker, checkedFile,
-  earlierOrderFile, compareEarlierOrder, type CheckedFile } from "@/components/wallet/OrderFileDetails";
+  useEarlierOrderFile, compareEarlierOrder, type CheckedFile } from "@/components/wallet/OrderFileDetails";
 import { checkedOrder, orderFields } from "@/components/wallet/IndexedOrderList";
 import { TradeSnapshotReads, type TradeSnapshotScope } from "@/components/wallet/IndexedTradeList";
 import { useSnapshotWithdrawals, withdrawnSnapshotKey } from "@/components/wallet/collectedSends";
@@ -41,26 +41,18 @@ function EarlierTerms({ order, current, scope, withdrawn }: {
 }) {
   const [id, setId] = useState("");
   const read = scope.reads.get(snapshotKey({ snapshotId: id }));
-  const { prior, status } = earlierOrderFile(current, id, read, withdrawn);
-  const refresh = Boolean(prior && current && BigInt(prior.anchor.finalizedHeight) > BigInt(current.anchor.finalizedHeight));
-  const attempted = useRef<typeof read>();
-  useLayoutEffect(() => {
-    if (refresh && attempted.current !== read) {
-      // The earlier terms were observed later. Check that the closing file still stands at that head.
-      attempted.current = read;
-      void scope.check({ snapshotId: order.snapshotId }, "file");
-    }
-  }, [refresh, read, order.snapshotId, scope]);
+  const { prior, status, retryOutcome } = useEarlierOrderFile(current, id, read, withdrawn, scope);
   if (!current) return null;
-  const row = !refresh && prior ? current.file.walletOrders(order.account, order.tsMs, order.tsMs, prior.file)
+  const row = prior ? current.file.walletOrders(order.account, order.tsMs, order.tsMs, prior.file)
     .find(item => item.id === order.id && item.termsSnapshotId === prior.anchor.snapshotId) : undefined;
   const comparison = row && compareEarlierOrder(row, order);
   const mismatch = comparison === H.fileDiffersIndex;
   return <>
     {!id && <p role="status">{H.orderFileEarlier}</p>}
-    <OrderRecordPicker initialNumber={id} onEdit={() => setId("")} label={H.earlierRecord} action={H.readEarlierTerms} before={order.snapshotId}
+    <OrderRecordPicker selected={id} onEdit={() => setId("")} label={H.earlierRecord} action={H.readEarlierTerms} before={order.snapshotId}
       pending={read?.pending ? id : undefined} onRead={number => { setId(number); void scope.check({ snapshotId: number }, "file"); }} />
     {status && <p role="status">{status}</p>}
+    {retryOutcome && <Button size="sm" variant="secondary" onClick={retryOutcome}>{H.retryOutcome}</Button>}
     {prior && (!row || !row.outcome || mismatch) && <p role="status">{mismatch ? H.orderFileMismatch : H.earlierUnavailable}</p>}
     {row?.outcome && prior && comparison && !mismatch && <>
       <p>{row.filledLots === null ? W.tradedUnknown : H.fileOrderGaps}</p>
