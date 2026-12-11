@@ -1,7 +1,7 @@
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
-import type { MergedTrade } from "@/lib/indexer/merge";
+import { fromAppTrade, type MergedTrade } from "@/lib/indexer/merge";
 import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { marketLabel } from "@/lib/trading/marketRef";
 import { balanceText } from "@/lib/wallet/exactCapacity";
@@ -57,12 +57,14 @@ export function tradeCsvCells(leg: WalletTradeLeg) {
   return tradeHeaders.map(header => record[header] ?? "");
 }
 
-function exchangeRecord(trade: Trade): CsvRecord {
+export const tradeSide = (side: Trade["side"]) => side === "Bid" ? H.buy : side === "Ask" ? H.sell : null;
+
+function exchangeRecord(trade: Trade & { symbol?: string }): CsvRecord {
   const role = trade.execution?.role;
   return {
-    [H.tradeId]: trade.tradeId, [H.dateColumn]: trade.timestamp.toISOString(), [H.market]: marketLabel(trade.market),
+    [H.tradeId]: trade.tradeId, [H.dateColumn]: trade.timestamp.toISOString(), [H.market]: marketLabel(trade.market, trade.symbol),
     [H.role]: role === "maker" ? H.maker : role === "taker" ? H.taker : "",
-    [H.side]: trade.side === "Bid" ? H.buy : H.sell,
+    [H.side]: tradeSide(trade.side),
     [H.lots]: trade.execution?.lots, [H.unitPrice]: trade.execution?.price,
     [H.snapshotEvidence]: H.snapshotUnchecked, [H.receivedCoin]: trade.received?.coin,
     [H.tradePrice]: historyPrice(trade), [H.recordedFill]: executedAmount(trade), [H.quoteTotal]: balanceText(trade.quote_qty),
@@ -81,13 +83,32 @@ const recordHeaders = [H.recordSource, ...tradeHeaders, H.tradePrice, H.recorded
 const rangeHeaders = [H.rangeStart, H.rangeEnd, H.exchangeReadColumn, H.indexReadColumn, H.coverageColumn,
   H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn];
 
-export function ReconciledTradeCsv({ fills, receipts, range, rejected }: {
-  fills: MergedTrade<Trade>[]; receipts: Map<string, WalletTradeLeg[]>; range: TradeCsvRange; rejected: number;
+// The index supplies the row for an overlapping ID. For a gateway-only ID, the
+// gateway's duplicate receipts must agree before we can count either one.
+function conflictingRecentTrades(recent: Trade[], indexed: ReadonlyMap<string, WalletTradeLeg[]>) {
+  const seen = new Map<string, Trade>();
+  for (const trade of recent) {
+    if (indexed.has(trade.tradeId) || !fromAppTrade(trade)) continue;
+    const previous = seen.get(trade.tradeId);
+    if (previous) {
+      const before = exchangeRecord(previous);
+      const after = exchangeRecord(trade);
+      if (previous.market?.id !== trade.market?.id ||
+          recordHeaders.some(header => (before[header] ?? "") !== (after[header] ?? ""))) return true;
+    }
+    seen.set(trade.tradeId, trade);
+  }
+  return false;
+}
+
+export function ReconciledTradeCsv({ fills, receipts, range, recent, rejected }: {
+  fills: MergedTrade<Trade>[]; receipts: Map<string, WalletTradeLeg[]>; range: TradeCsvRange; recent: Trade[]; rejected: number;
 }) {
+  if (conflictingRecentTrades(recent, receipts)) return <p role="status" className="text-sm text-muted">{H.conflictingExchangeTrades}</p>;
   // The list and download use the same ordered fills. A self-trade has a row for each wallet receipt.
   const rows = fills.flatMap<Trade | WalletTradeLeg>(fill => fill.source === "gateway" ? [fill.trade] : receipts.get(fill.id)!);
   const { index } = range;
-  const coverage = [range.exchangeCoverage, H.indexedTradesComplete, rejected ? H.unmatchedTrades : ""].filter(Boolean).join(" ");
+  const coverage = [range.exchangeCoverage, H.indexedTradesComplete, rejected ? H.unmatchedTrades : "", rejected ? H.skippedTradeRows : ""].filter(Boolean).join(" ");
   return <ExportCsvButton rows={rows} headers={[...recordHeaders, ...rangeHeaders]}
     label={H.exportTradeRange} filenameLabel={H.tradeRangeFile}
     toRow={row => {

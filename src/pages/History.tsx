@@ -27,7 +27,7 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
 import { Button, Card } from "@/ui";
-import { executedAmount, historyPrice, type IndexRangeRead } from "@/components/wallet/TradeCsv";
+import { executedAmount, historyPrice, tradeSide, type IndexRangeRead } from "@/components/wallet/TradeCsv";
 import { depositHash } from "@/lib/wallet/depositHistory";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
@@ -409,7 +409,7 @@ const recentTradeFields: HistoryField<RecentTrade>[] = [
   { label: HISTORY.tradeId, value: trade => trade.tradeId },
   { label: HISTORY.dateColumn, value: trade => historyDate(trade.timestamp) ?? null, time: true },
   { label: HISTORY.market, value: trade => marketLabel(trade.market, trade.symbol) },
-  { label: HISTORY.side, value: trade => trade.side === "Bid" ? HISTORY.buy : HISTORY.sell },
+  { label: HISTORY.side, value: trade => tradeSide(trade.side) },
   { label: HISTORY.tradePrice, value: trade => displayHistoryDecimal(historyPrice(trade), trade.market?.quotePrecision) },
   { label: HISTORY.recordedFill, value: trade => displayHistoryDecimal(executedAmount(trade), trade.market?.basePrecision) },
   { label: HISTORY.snapshotEvidence, value: () => HISTORY.snapshotUnchecked },
@@ -466,7 +466,7 @@ function TradeHistoryContent({ recent, indexed, indexRead }: {
           headers={["Pair", "Side", "Price", "Amount", HISTORY.baseCoin, HISTORY.quoteTotal, HISTORY.quoteCoin, HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
-            t.side === "Bid" ? "Buy" : "Sell",
+            tradeSide(t.side),
             historyPrice(t),
             executedAmount(t),
             t.market?.baseAsset?.ticker,
@@ -498,7 +498,7 @@ function TradeHistoryContent({ recent, indexed, indexRead }: {
             <RowDate timestamp={t.timestamp} />
             <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
           </span>
-          <span className={t.side === "Bid" ? "text-up" : "text-down"}>{t.side === "Bid" ? "Buy" : "Sell"}</span>
+          <span className={t.side === "Bid" ? "text-up" : "text-down"}>{tradeSide(t.side) ?? UNKNOWN_FIGURE}</span>
           <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(historyPrice(t), t.market?.quotePrecision)}</span>
           <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(executedAmount(t), t.market?.basePrecision)}</span>
         </div>

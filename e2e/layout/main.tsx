@@ -5,6 +5,8 @@ import { Header } from "../../src/components/layout/Header";
 import { Trade } from "../../src/pages/Trade";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IndexedOrderExport, IndexedTradeExport } from "../../src/components/wallet/IndexedHistoryExport";
+import { IndexedTradeList } from "../../src/components/wallet/IndexedTradeList";
+import { HISTORY } from "../../src/copy/history";
 import orderFixture from "../../src/lib/indexer/fixtures/myOrders.json";
 import tradeFixture from "../../src/lib/indexer/fixtures/myTrades.page1.json";
 import health from "../../src/lib/indexer/fixtures/health.json";
@@ -28,7 +30,9 @@ createRoot(document.getElementById("root")!).render(
         {params.has("trades") ? (
           <QueryClientProvider client={new QueryClient()}>
             <IndexedTradeExport url="/layout-trade-index" genesis={health.data._metadata.genesisHash}
-              account={trade.maker} from={tradeDate} through={tradeDate} />
+              account={trade.maker} from={tradeDate} through={tradeDate}
+              renderHistory={(rows, index) => rows && index && <IndexedTradeList rows={rows}
+                csvRange={{ index, exchangeTime: tradeDate.toISOString(), exchangeCoverage: HISTORY.coverage.trades }} />} />
           </QueryClientProvider>
         ) : params.has("orders") ? (
           <QueryClientProvider client={new QueryClient()}>

@@ -42,6 +42,8 @@ export const HISTORY = {
   exchangeReadColumn: "Exchange last read (UTC)",
   indexReadColumn: "Index last read (UTC)",
   exportRecentTrades: "Export recent trades",
+  conflictingExchangeTrades: "Two exchange records disagree on the same trade. Check the recent trades CSV.",
+  skippedTradeRows: "See the recent trades CSV for rows left out of this file.",
   unmatchedTrades: "Some exchange trades could not be matched by ID and time.",
   exportIndexedTrades: "Export indexed trades",
   indexedTradesComplete: "All trade pages returned by the index for these dates.",

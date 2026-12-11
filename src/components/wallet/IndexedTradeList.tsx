@@ -42,21 +42,21 @@ export function IndexedTradeList({ rows, recent, csvRange }: { rows: WalletTrade
   const merged = mergeTrades(recent?.trades ?? [], indexed, fromAppTrade, { revocationsChecked: false });
   const fills = merged.rows.reverse();
   return <>
-    {csvRange && <ReconciledTradeCsv fills={fills} receipts={receipts} range={csvRange} rejected={merged.rejected} />}
+    {csvRange && <ReconciledTradeCsv fills={fills} receipts={receipts} range={csvRange} recent={recent?.trades ?? []} rejected={merged.rejected} />}
     <IndexedHistoryList rows={fills} title={recent ? H.tradesForDates : H.indexedTrades}
-    newer={H.newerTrades} older={H.olderTrades} pageLabel={H.tradePage} renderRow={row => {
-      if (row.source === "gateway") return <>
-        <p className="mb-2 text-xs text-muted">{H.exchangeRecord}</p>
-        {recent?.render(row.trade)}
-      </>;
-      return <>
-        {recent && <p className="mb-2 text-xs text-muted">{H.indexRecord}</p>}
-        <IndexedHistoryFields fields={fillFields} row={row.trade} />
-        {receipts.get(row.id)!.map(leg => <div key={leg.role} role="group" aria-label={roleName(leg)} className="mt-3 border-l-2 border-border pl-3">
-          <IndexedHistoryFields fields={receiptFields} row={leg} />
-          {leg.side === "buy" && <p className="mt-1 text-xs text-muted">{leg.gross === null ? H.buyReceiptsUnknown : H.matchedBuyTotals}</p>}
-        </div>)}
-      </>;
-    }} />
+      newer={H.newerTrades} older={H.olderTrades} pageLabel={H.tradePage} renderRow={row => {
+        if (row.source === "gateway") return <>
+          <p className="mb-2 text-xs text-muted">{H.exchangeRecord}</p>
+          {recent?.render(row.trade)}
+        </>;
+        return <>
+          {recent && <p className="mb-2 text-xs text-muted">{H.indexRecord}</p>}
+          <IndexedHistoryFields fields={fillFields} row={row.trade} />
+          {receipts.get(row.id)!.map(leg => <div key={leg.role} role="group" aria-label={roleName(leg)} className="mt-3 border-l-2 border-border pl-3">
+            <IndexedHistoryFields fields={receiptFields} row={leg} />
+            {leg.side === "buy" && <p className="mt-1 text-xs text-muted">{leg.gross === null ? H.buyReceiptsUnknown : H.matchedBuyTotals}</p>}
+          </div>)}
+        </>;
+      }} />
   </>;
 }
