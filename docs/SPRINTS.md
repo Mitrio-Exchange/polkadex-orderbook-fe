@@ -7,6 +7,89 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 117, Funds and History in Help and recovery (#56)
+
+Help and recovery now use the same Funds, History and Send to wallet names as navigation. A waiting or priced trade points to View Order History. Advanced uses the list names from History. A refused send suggests checking the amount and balance in Funds. When the reply is unclear, check History before sending more coins. The saved request links to the withdrawals list.
+
+**Red run.**
+
+With .env.example loaded, ran `node_modules/.bin/vitest run src/copy/destinationNames.test.ts src/pages/Transfer.gate.test.tsx` at afae3aa. 17 failed and 34 passed. The rename test reported "expected 'Open Funds' to contain 'Balances'" and the saved send had no link named /History/. Node history stayed distinct.
+
+At dfe6506 added the Trade.pro, WaitingTrades, messages, SetPriceTrade and copy tests to the run. 40 failed and 1,945 passed. Advanced had no Order History button with the list's capitalization, waiting trades linked as Check my trades, a refused send lacked a balance check and Simple still said Check your history. During implementation the copy checks caught "jargon open order" and "hard to read: 1.75 syllables a word". At ef66c3d the waiting-trades test also failed to find View Order History. Shortened the links to View Order History and View History. The checks and word list stayed intact.
+
+**Green run.**
+
+The focused run passed all 1,985 tests. With .env.example loaded, the full Vitest suite passed 6,437 tests in 288 files. TypeScript, yarn guards and yarn build passed. The build retained the large-chunk warning. Local Chrome passed 66 layout tests, 16 hosted wallet and practice tests, 17 independent static-site tests and one maintenance test. These included offline Help search, risk pages at three widths, order lookup and wallet file controls.
+
+**Mutation probes.**
+
+Reverted each changed message separately and ran destinationNames.test.ts. The last probe changed the link target and ran Transfer.gate.test.tsx. All 35 changes failed a test and were restored before the full run.
+
+| Restored change | Failing test (substring) |
+| --- | --- |
+| Revert collect.afterReview | checked collection |
+| Revert collect.uncertain | uncertain collection |
+| Revert collect.checkedCall | confirmed collection call |
+| Revert collect.partial | partial collection |
+| Revert help.action (held coins in Help) | held coins in Help |
+| Revert help.body (waiting trade guidance) | waiting trade guidance |
+| Revert help.action (waiting trade action) | waiting trade action |
+| Revert help.body (wallet send guidance) | wallet send guidance |
+| Revert history.sections | section navigation |
+| Revert history.lists | list navigation |
+| Revert history.tradeList | trade list |
+| Revert history.orderList | order list |
+| Revert history.historyList | export list heading |
+| Revert lost reply risk | lost reply risk |
+| Revert orderRecovery.history | saved trade action |
+| Revert orderRecovery.resting | resting order report |
+| Revert orderRecovery.filled | filled order report |
+| Revert orderRecovery.closed | closed order report |
+| Revert pricedOrder.orders | priced order action |
+| Revert sendToWallet.savedHere | return to saved send |
+| Revert sendToWallet.pending | uncertain send |
+| Revert sendToWallet.refused | refused send |
+| Revert sendToWallet.writeAfter | unsaved send reply |
+| Revert shell.runtimeReview | network change |
+| Revert simpleTrade.unknownResult | uncertain Simple trade |
+| Revert simpleTrade.viewHistory | Simple result action |
+| Revert terminal.orderHistory | Advanced orders |
+| Revert terminal.tradeHistory | Advanced trades |
+| Revert transferProgress.refused | refused transfer |
+| Revert transferProgress.unknown | uncertain transfer |
+| Revert transferProgress.activity | transfer list |
+| Revert transferProgress.funds | transfer balance |
+| Revert waitingTrades.pastNoIndex | waiting trade file |
+| Revert waitingTrades.history | waiting trade action |
+| Route saved sends to deposits | restores a saved send on entry |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main c1152ee, #56, the view names in #221 and the following and lookup flows from #213 and #215. Traced Help links, Simple outcomes, both order lookup paths, Advanced list buttons, collection and saved sends. Review found two links called Check my trades that went to Order History, duplicate list names and a refusal with no remedy. Added the failing cases before changing those messages. Rechecked the final diff, including uncertain replies, the separate node history wording and the saved-send href. The default risk text and export headings are unchanged. No transaction, routing, copy guard or verification policy changed.
+
+**Remaining work.**
+
+The wider vocabulary and refusal audit and independent usability checks remain open under #56. Local Chrome does not qualify release-testnet trading or physical devices. Next is a portable, read-only followed-order reference under #92.
+
+- TDD-red: afae3aa | src/copy/destinationNames.test.ts | src/copy/collect.ts
+- TDD-red: afae3aa | src/copy/destinationNames.test.ts | src/copy/help.ts
+- TDD-red: afae3aa | src/copy/destinationNames.test.ts | src/copy/orderRecovery.ts
+- TDD-red: afae3aa | src/copy/destinationNames.test.ts | src/copy/sendToWallet.ts
+- TDD-red: afae3aa | src/copy/destinationNames.test.ts | src/copy/simpleTrade.ts
+- TDD-red: dfe6506 | src/copy/destinationNames.test.ts | src/copy/history.ts
+- TDD-red: dfe6506 | src/copy/destinationNames.test.ts | src/copy/legal.ts
+- TDD-red: dfe6506 | src/copy/destinationNames.test.ts | src/copy/pricedOrder.ts
+- TDD-red: dfe6506 | src/copy/destinationNames.test.ts | src/copy/sendToWallet.ts
+- TDD-red: dfe6506 | src/copy/destinationNames.test.ts | src/copy/shell.ts
+- TDD-red: dfe6506 | src/copy/destinationNames.test.ts | src/copy/terminal.ts
+- TDD-red: dfe6506 | src/copy/destinationNames.test.ts | src/copy/transferProgress.ts
+- TDD-red: dfe6506 | src/copy/destinationNames.test.ts | src/copy/waitingTrades.ts
+- TDD-red: afae3aa | src/pages/Transfer.gate.test.tsx | src/copy/transferProgress.ts
+- TDD-red: dfe6506 | src/pages/Transfer.gate.test.tsx | src/copy/sendToWallet.ts
+- TDD-red: dfe6506 | src/pages/Trade.pro.test.tsx | src/copy/terminal.ts
+- TDD-red: dfe6506 | src/features/simpleTrade/messages.test.ts | src/copy/simpleTrade.ts
+- TDD-red: ef66c3d | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+
 ## 2026-12-11 - Iteration 116, keyboard focus in the wallet dialog (#89)
 
 Opening Connect wallet with the keyboard moves focus into the dialog. Tab and Shift+Tab stay inside. Escape closes the current dialog and returns focus to its opener. If setup removes the selected action or disables it while waiting for a wallet, keyboard navigation stays in the dialog. Wallet dialogs and transaction sheets now share the same keyboard behavior.
