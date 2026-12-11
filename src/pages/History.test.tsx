@@ -2358,6 +2358,33 @@ describe("indexed trade range export", () => {
     expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
   });
 
+  it.each([["4849", "aa"], ["4850", "aa"], ["4851", "33"]])(
+    "rejects incompatible finalized observations on disjoint discovery pages (%s, %s)", async (height, byte) => {
+      historySource = { state: "none" };
+      const first = { first: "47", last: "40", finalizedHeight: finalRecord.finalizedHeight, finalizedHash: finalRecord.finalizedHash, records: [] };
+      findTradeRecords.mockReset().mockResolvedValueOnce(first).mockResolvedValueOnce({ ...first, first: "39", last: "32",
+        finalizedHash: "0x" + byte.repeat(32), finalizedHeight: height });
+      serveTradeFile(signedFill);
+      await userEvent.click(screen.getByRole("button", { name: "Find network records" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Find older records" }));
+      expect(await screen.findByText("Could not read the network records.")).toBeVisible();
+      expect(screen.queryByText("Checked records 39 to 32.")).toBeNull();
+    });
+
+  it("withdraws the displayed proof when discovery contradicts its signed root at the same head", async () => {
+    historySource = { state: "none" };
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    findTradeRecords.mockReset().mockResolvedValue({ first: "47", last: "40", finalizedHeight: finalRecord.finalizedHeight,
+      finalizedHash: finalRecord.finalizedHash, records: [{ ...finalRecord, outcomesRoot: "0x" + "de".repeat(32) }] });
+    serveTradeFile(signedFill);
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read trades from this record" }));
+    await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    await userEvent.click(screen.getByRole("button", { name: "Find network records" }));
+    await screen.findByText("Could not read the network records.");
+    expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
+  });
+
   it("checks a chosen file against the record found at the finalized discovery head", async () => {
     historySource = { state: "none" };
     findTradeRecords.mockReset().mockResolvedValue({ first: "47", last: "40", finalizedHash: finalRecord.finalizedHash,

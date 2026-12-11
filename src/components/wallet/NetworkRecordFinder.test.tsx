@@ -15,6 +15,7 @@ it("shows the checked range and head, opens only usable records and reads the ne
   expect(discover).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Find network records" }));
   expect(await screen.findByText("Checked records 47 to 40.")).toBeVisible();
+  expect(screen.getByText("These records cover all wallets. Read a file to check your wallet for these dates.")).toBeVisible();
   expect(screen.getByText(hash)).toBeVisible();
   expect(screen.getByText("400")).toBeVisible();
   for (const id of ["46", "45", "44", "43"]) expect(screen.queryByRole("button", { name: "Read record " + id })).toBeNull();
