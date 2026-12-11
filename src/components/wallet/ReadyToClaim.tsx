@@ -1,51 +1,107 @@
+import { useEffect, useRef, useState } from "react";
+import { COLLECTION_FEE_AGE, type CollectionReview, type CollectionLeaf } from "@orderbook/core/utils/orderbookService/venue/collectionFee";
+import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { depositInteger } from "@/lib/wallet/depositHistory";
 import { useWithdrawsProvider } from "@orderbook/core/providers/user/withdrawsProvider";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 
 import { Button, Card, Spinner } from "@/ui";
-import { num } from "@/lib/format";
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { venueNative } from "@/config/venue";
 import { displaySymbol } from "@/lib/chain/displaySymbol";
-import { claimState, claimHint, type ClaimItem } from "@/lib/wallet/claims";
+import { claimState, claimHint, type ClaimGroup, type ClaimItem } from "@/lib/wallet/claims";
 import { COLLECT as T } from "@/copy/collect";
 
-/**
- * The second half of a withdrawal.
- *
- * Moving trading -> funding takes two actions. `useWithdraw` posts a signed
- * payload to the matching engine, which queues it into a snapshot; the funds
- * are released only when `ocex.claimWithdraw(sid)` is submitted. Until this
- * component existed the app did the first and had no way to do the second:
- * `WithdrawsProvider` was never mounted and nothing called the claim path, so
- * withdrawn money sat claimable and unreachable while the success toast said it
- * "will be credited in a few minutes".
- *
- * IT LIVES IN ACTIVITY, NOT ON A PAGE OF ITS OWN. Backlog E5-S6 is explicit
- * about that: a claim screen nobody navigates to is how this stayed invisible.
- * It appears beside the withdrawals the user came to look at.
- *
- * ONE BUTTON PER SNAPSHOT, NOT PER ASSET. `claimWithdraw` takes a snapshot id
- * and releases everything queued in it. A button per asset would imply a choice
- * that does not exist and charge several fees for one transaction.
- */
+function targetLeaf(item: ClaimItem): CollectionLeaf | null {
+  const places = item.asset?.decimal;
+  const index = item.index;
+  if (!item.asset?.id || typeof index !== "number" || !Number.isSafeInteger(index) || index < 0 || typeof places !== "number" ||
+    !Number.isInteger(places) || places < 0 || places > 38 || !item.amountText) return null;
+  const value = textUnits(item.amountText, places);
+  return value !== null && value > 0n ? { index, asset: item.asset.id, units: value.toString() } : null;
+}
+
+// Remount when the wallet or the displayed leaves change. Late reads belong to their original group.
+function CollectGroup({ group }: { group: ClaimGroup }) {
+  const { onQuoteClaimFee, onFetchClaimWithdraw, claimsInLoading } = useWithdrawsProvider();
+  const { selectedWallet } = useConnectWalletProvider();
+  const { onToogleConnectExtension } = useSettingsProvider();
+  const address = selectedWallet?.address;
+  const [attempt, setAttempt] = useState(0);
+  const [quote, setQuote] = useState<CollectionReview | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const mounted = useRef(false);
+  const sending = useRef(false);
+  const [working, setWorking] = useState(false);
+  const [leaves] = useState(() => group.items.map(targetLeaf));
+  const sid = group.sid;
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setQuote(null); setFailed(false);
+    const read = async () => {
+      if (!address || submitted) return;
+      if (!leaves.every((leaf): leaf is CollectionLeaf => leaf !== null)) throw Error();
+      const q = await onQuoteClaimFee({ main: address, sid, leaves });
+      if (!live) return;
+      if (!q || q.main !== address || q.snapshotId !== sid || !depositInteger(q.available, 128) ||
+        !/^(0|[1-9][0-9]*)$/.test(q.fee) || !Number.isInteger(q.decimals) || q.decimals < 0 || q.decimals > 38 ||
+        !q.symbol || q.indexes.length !== leaves.length || q.indexes.some((index, i) => index !== leaves[i].index)) throw Error();
+      const left = q.quotedAt + COLLECTION_FEE_AGE - Date.now();
+      if (!(left > 0 && left <= COLLECTION_FEE_AGE)) throw Error();
+      setQuote(q);
+      timer = setTimeout(() => { if (live) { setQuote(null); setFailed(true); } }, left);
+    };
+    void read().catch(() => { if (live) setFailed(true); });
+    return () => { live = false; clearTimeout(timer); };
+  }, [address, sid, leaves, onQuoteClaimFee, attempt, submitted]);
+  const short = quote ? BigInt(quote.fee) - BigInt(quote.available) : 0n;
+  const busy = working || claimsInLoading.includes(group.sid);
+  const submit = async () => {
+    if (!selectedWallet || !address) { onToogleConnectExtension(true); return; }
+    if (sending.current || busy || !quote || short > 0n) return;
+    const age = Date.now() - quote.quotedAt;
+    if (age < 0 || age >= COLLECTION_FEE_AGE) { setQuote(null); setFailed(true); return; }
+    sending.current = true; setWorking(true);
+    try {
+      await onFetchClaimWithdraw({ selectedWallet, sid: group.sid, review: quote,
+        assetIds: group.items.flatMap(i => i.asset?.id ? [i.asset.id] : []), isCurrent: () => mounted.current });
+    } finally {
+      sending.current = false;
+      if (mounted.current) { setWorking(false); setQuote(null); setSubmitted(true); }
+    }
+  };
+  return <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-3">
+    <div className="text-sm min-w-0">
+      {group.items.map((item, i) => <span key={i} className="mr-3 break-all">
+        <span className="font-semibold">{item.amountText ?? UNKNOWN_FIGURE}</span>{" "}
+        <span className="text-muted">{displaySymbol(item.asset?.ticker ?? item.asset?.symbol ?? item.asset?.id)}</span>
+      </span>)}
+      <p className="text-xs text-muted">{claimHint(group.items.length, venueNative?.symbol ?? "")}</p>
+      {address && (submitted ? <p role="status">{T.afterReview}</p> : failed ? <p role="status">{T.quoteFailed}</p> : quote
+        ? <p>{T.estimatedFee(unitsText(quote.fee, quote.decimals), quote.symbol)}</p>
+        : <p role="status">{T.readingFee}</p>)}
+      {short > 0n && quote && <p role="status">{T.feeShort(unitsText(short, quote.decimals), quote.symbol)}</p>}
+      {address && (submitted || failed || short > 0n) && <Button size="sm" variant="secondary"
+        onClick={() => { setSubmitted(false); setQuote(null); setAttempt(a => a + 1); }}>{T.retryFee}</Button>}
+    </div>
+    <Button size="sm" variant="secondary" disabled={busy || (!!address && (!quote || short > 0n))}
+      onClick={() => { void submit(); }}>{busy ? T.collecting : !address ? T.connectToCollect : T.collectYourself}</Button>
+  </div>;
+}
+
 export function ReadyToClaim({
   withdrawals,
 }: {
   withdrawals: ReadonlyArray<{ snapshot_id?: unknown; status?: unknown }> | null | undefined;
 }) {
-  const { onFetchClaimWithdraw, claimsInLoading } = useWithdrawsProvider() as {
-    onFetchClaimWithdraw: (a: {
-      selectedWallet: unknown;
-      sid: number;
-      assetIds?: string[];
-    }) => Promise<void>;
-    claimsInLoading?: number[];
-  };
-  const { selectedWallet } = useConnectWalletProvider() as { selectedWallet?: unknown };
-  const { onToogleConnectExtension } = useSettingsProvider() as {
-    onToogleConnectExtension: (open: boolean) => void;
-  };
-
+  const { selectedWallet } = useConnectWalletProvider();
   const state = claimState(withdrawals);
   if (state.kind === "none") return null;
 
@@ -97,52 +153,11 @@ export function ReadyToClaim({
         <p className="font-semibold text-sm">
           {state.assetCount === 1 ? T.readyOne : T.readyMany(String(state.assetCount))}
         </p>
-        <p className="text-muted text-xs mt-1">
-          {/* A claim is a transaction on the venue's chain, paid in its native token. */}
-          {claimHint(state.assetCount, venueNative?.symbol ?? "")}
-        </p>
       </div>
 
-      {state.groups.map((g) => {
-        const busy = (claimsInLoading ?? []).includes(g.sid);
-        return (
-          <div
-            key={g.sid}
-            className="flex items-center justify-between gap-4 border-t border-border pt-3"
-          >
-            <div className="text-sm min-w-0">
-              {g.items.map((it: ClaimItem, i: number) => (
-                <span key={i} className="mr-3 whitespace-nowrap">
-                  <span className="font-semibold">{num(Number(it.amount), 6)}</span>{" "}
-                  <span className="text-muted">
-                    {displaySymbol(it.asset?.ticker ?? it.asset?.symbol ?? it.asset?.id)}
-                  </span>
-                </span>
-              ))}
-            </div>
-            {/* Secondary: the network is sending these (ruling 74); collecting by hand is the fallback. */}
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                if (needsWallet) {
-                  onToogleConnectExtension(true);
-                  return;
-                }
-                onFetchClaimWithdraw({
-                  selectedWallet,
-                  sid: g.sid,
-                  assetIds: g.items
-                    .map((it) => it.asset?.id)
-                    .filter((x): x is string => typeof x === "string"),
-                });
-              }}
-            >
-              {busy ? T.collecting : needsWallet ? T.connectToCollect : T.collectYourself}
-            </Button>
-          </div>
-        );
+      {state.groups.map(group => {
+        const identity = JSON.stringify([selectedWallet?.address, group.sid, group.items.map(targetLeaf)]);
+        return <CollectGroup key={identity} group={group} />;
       })}
 
       {/* Says WHY the wallet is needed, which the button label cannot carry.

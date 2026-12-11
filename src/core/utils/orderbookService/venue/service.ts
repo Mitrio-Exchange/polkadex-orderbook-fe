@@ -32,6 +32,7 @@ import { makeCancelJournal, cancelObservation, withBrowserCancelLock, type Cance
 import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { HOME } from "@/copy/home";
+import { COLLECT } from "@/copy/collect";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { STOP_TRADE } from "@/copy/stopTrade";
@@ -714,8 +715,11 @@ export const createVenueService = (deps: {
       });
     },
     // api.md §7: a leaf's claim, with the proof the gateway serves this account; any wallet may submit it.
-    claim: async (leaf: { snapshotId: number; index: number }): Promise<Extrinsic> => {
+    claim: async (leaf: { snapshotId: number; index: number; asset?: string; units?: string }): Promise<Extrinsic> => {
       const proof = await read(t, (token) => rest.withdrawalProof(token, leaf.snapshotId, leaf.index));
+      if (proof.snapshot_id !== leaf.snapshotId || proof.index !== leaf.index || !sameAccount(proof.account, t.mainAddress) ||
+        !proof.accepted || proof.status === "revoked" || (leaf.asset !== undefined && proof.asset !== leaf.asset) ||
+        (leaf.units !== undefined && proof.amount !== leaf.units)) throw Error(COLLECT.quoteChanged);
       return calls.claimWithdrawal(proof.snapshot_id, proof.withdrawal, proof.proof);
     },
   });

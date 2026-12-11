@@ -348,55 +348,118 @@ describe("trading accounts on the settlement pallet", () => {
   });
 });
 
-describe("claims", () => {
-  it("claims each claimable withdrawal of the snapshot, in turn, and nothing else", async () => {
-    account.withdrawals.mockResolvedValue([
-      { snapshot_id: 2, index: 0, status: "READY: fast lane, paid at once" },
-      { snapshot_id: 2, index: 1, status: "WAITING: slow lane opens at block 1300 (now 1100)" },
-      { snapshot_id: 2, index: 3, status: "READY: slow lane" },
-      { snapshot_id: 5, index: 0, status: "READY: slow lane" },
-    ]);
-    let claim: (a: { selectedWallet: unknown; sid: number }) => Promise<void> = async () => undefined;
-    const Probe = () => {
-      claim = useWithdrawsProvider().onFetchClaimWithdraw as never;
-      return null;
+describe("reviewed collection calls", () => {
+  const main = "0x" + "11".repeat(32);
+  const payer = { ...funding, address: main };
+  const leaf = (index: number) => ({ index, asset: "native", units: "5" });
+  const ready = (sid: number, index: number, status = "READY: slow lane") => ({
+    snapshot_id: sid, index, status, asset: { id: "native", decimal: 0 }, amountText: "5",
+  });
+  let price = 4n;
+  let funds = 100n;
+  let approved: (() => Promise<void>) | undefined;
+  let signedMethod: string | undefined;
+  let finalEvents: { event: { section: string; method: string } }[] = [];
+  const claim = (index: number) => {
+    const tx = extrinsic(`claim-${index}`);
+    return { ...tx, method: { toHex: () => "0x" + index.toString(16).padStart(2, "0") },
+      paymentInfo: vi.fn(async () => ({ partialFee: price })),
+      signAsync: vi.fn(async (address: string) => {
+        const signed = await tx.signAsync(address);
+        await approved?.();
+        return { ...signed, method: { toHex: () => signedMethod ?? "0x" + index.toString(16).padStart(2, "0") }, send: (cb: (value: unknown) => void) => {
+          sent.push(`claim-${index}`);
+          cb({ status: { isFinalized: true }, events: finalEvents });
+          return Promise.resolve(() => {});
+        } };
+      }),
     };
-    render(
-      <QueryClientProvider client={client}>
-        <WithdrawsProvider>
-          <Probe />
-        </WithdrawsProvider>
-      </QueryClientProvider>
-    );
-    await act(() => claim({ selectedWallet: funding, sid: 2 }));
-    expect(account.claim.mock.calls.map(([leaf]) => leaf)).toEqual([
-      { snapshotId: 2, index: 0 },
-      { snapshotId: 2, index: 3 },
-    ]);
+  };
+  function panel() {
+    return renderHook(() => useWithdrawsProvider(), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}><WithdrawsProvider>{children}</WithdrawsProvider></QueryClientProvider>,
+    });
+  }
+  beforeEach(() => {
+    price = 4n; funds = 100n; approved = undefined; signedMethod = undefined;
+    finalEvents = [{ event: { section: "system", method: "ExtrinsicSuccess" } }];
+    profile.selectedAddresses.mainAddress = main;
+    const config = venueConfig.ok ? venueConfig.config : null;
+    venue.connection.mockReturnValue({ isReady: Promise.resolve({
+      events: {}, genesisHash: { toHex: () => config!.genesisHash },
+      consts: { venueSettlement: { venueId: config!.venueId }, balances: { existentialDeposit: 1n } },
+      runtimeVersion: { specVersion: 1, transactionVersion: 1 }, rpc: { system: { properties: async () => ({
+        tokenSymbol: { isSome: false }, tokenDecimals: { isSome: false },
+      }) } }, query: { system: { account: async () => ({ data: { free: funds, reserved: 0n, frozen: 0n } }) } },
+    }) } as never);
+    account.claim.mockImplementation(async ({ index }) => claim(index));
+  });
+  afterEach(() => {
+    venue.connection.mockImplementation(() => ({ isReady: Promise.resolve({ events: {}, genesisHash: { toHex: () => venueConfig.ok ? venueConfig.config.genesisHash : "" } }) }));
+    account.claim.mockImplementation(async ({ index }) => extrinsic(`claim-${index}`));
+  });
+  it("prices without signing and collects only the reviewed ready leaves from the selected snapshot", async () => {
+    account.withdrawals.mockResolvedValue([ready(2, 0), ready(2, 1, "DISPUTED: held"), ready(2, 3), ready(5, 0)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(0), leaf(3)] });
+    expect(review.fee).toBe("8"); expect(sent).toEqual([]);
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review }));
     expect(sent).toEqual(["claim-0", "claim-3"]);
+    expect(signedBy).toEqual([main, main]);
     expect(toast.onHandleError).not.toHaveBeenCalled();
   });
-
-  it("never claims a send a dispute holds (venue ruling 82, sprint 10)", async () => {
-    account.withdrawals.mockResolvedValue([
-      { snapshot_id: 6, index: 0, status: "DISPUTED: the slow lane waits for a dispute on an earlier snapshot" },
-      { snapshot_id: 6, index: 1, status: "READY: slow lane" },
-    ]);
-    let claim: (a: { selectedWallet: unknown; sid: number }) => Promise<void> = async () => undefined;
-    const Probe = () => {
-      claim = useWithdrawsProvider().onFetchClaimWithdraw as never;
-      return null;
-    };
-    render(
-      <QueryClientProvider client={client}>
-        <WithdrawsProvider>
-          <Probe />
-        </WithdrawsProvider>
-      </QueryClientProvider>
-    );
-    await act(() => claim({ selectedWallet: funding, sid: 6 }));
-    // Only the ready leaf: the held one is left for the verifiers once the dispute ends.
-    expect(account.claim.mock.calls.map(([leaf]) => leaf)).toEqual([{ snapshotId: 6, index: 1 }]);
+  it.each(["fee", "funds", "wallet", "held", "method"])("holds collection when the reviewed terms change (%s)", async kind => {
+    account.withdrawals.mockResolvedValue([ready(2, 1)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1)] });
+    if (kind === "fee") price++;
+    if (kind === "funds") funds = 4n;
+    if (kind === "held") account.withdrawals.mockResolvedValue([ready(2, 1, "DISPUTED: held")]);
+    if (kind === "method") account.claim.mockImplementationOnce(async () => claim(3));
+    const selectedWallet = kind === "wallet" ? { ...payer, address: "0x" + "33".repeat(32) } : payer;
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: selectedWallet as never, sid: 2, review }));
+    expect(sent).toEqual([]); expect(toast.onHandleError).toHaveBeenCalled();
+  });
+  it("sends only the same call bytes that were priced and reviewed", async () => {
+    account.withdrawals.mockResolvedValue([ready(2, 1)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1)] });
+    signedMethod = "0x02";
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review }));
+    expect(signedBy).toEqual([main]);
+    expect(sent).toEqual([]);
+  });
+  it("holds a late wallet approval after the collector leaves the page", async () => {
+    account.withdrawals.mockResolvedValue([ready(2, 1)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1)] });
+    let current = true;
+    approved = async () => { current = false; };
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review, isCurrent: () => current }));
+    expect(signedBy).toEqual([main]);
+    expect(sent).toEqual([]);
+  });
+  it("keeps a missing finalized receipt uncertain and leaves the other reviewed leaf alone", async () => {
+    finalEvents = [];
+    account.withdrawals.mockResolvedValue([ready(2, 1), ready(2, 2)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1), leaf(2)] });
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review }));
+    expect(sent).toEqual(["claim-1"]);
+    expect(toast.onHandleError).toHaveBeenCalledWith("We could not confirm the call. Check History before you try again.");
+  });
+  it("checks the next leaf again after a partial collection and stops when its fee rises", async () => {
+    account.withdrawals.mockResolvedValue([ready(2, 0), ready(2, 3)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(0), leaf(3)] });
+    account.claim.mockImplementation(async ({ index }) => {
+      const tx = claim(index);
+      if (index === 3 && sent.length) price = 9n;
+      return tx;
+    });
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review }));
+    expect(sent).toEqual(["claim-0"]);
+    expect(toast.onHandleError).toHaveBeenCalled();
   });
 });
 
@@ -528,4 +591,19 @@ it("records each transfer read when its own response arrives, including an empty
     expect(result.current.depositCheckedAt).toBeUndefined();
     expect(result.current.withdrawCheckedAt).toBeUndefined();
   } finally { clock.mockRestore(); }
+});
+
+it("never signs a manual collection that has no reviewed fee", async () => {
+  account.withdrawals.mockResolvedValue([{ snapshot_id: 2, index: 0, status: "READY: slow lane" }]);
+  const { result } = renderHook(() => useWithdrawsProvider(), {
+    wrapper: ({ children }) => <QueryClientProvider client={client}><WithdrawsProvider>{children}</WithdrawsProvider></QueryClientProvider>,
+  });
+  await act(async () => result.current.onFetchClaimWithdraw({ selectedWallet: funding as never, sid: 2 }));
+  expect(sent).toEqual([]);
+  expect(account.claim).not.toHaveBeenCalled();
+});
+
+it("returns an unavailable fee when the collection provider is missing", async () => {
+  const { result } = renderHook(() => useWithdrawsProvider());
+  await expect(result.current.onQuoteClaimFee({ main: funding.address, sid: 1, leaves: [] })).rejects.toThrow();
 });

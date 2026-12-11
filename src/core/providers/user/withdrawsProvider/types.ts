@@ -1,6 +1,7 @@
 import { FC, PropsWithChildren } from "react";
 import { ExtensionAccount } from "@aksumite/react-providers";
 
+import type { CollectionReview, CollectionTarget } from "../../../utils/orderbookService/venue/collectionFee";
 import { WithdrawsClaimFetch } from "./actions";
 
 export interface WithdrawsState {
@@ -13,6 +14,7 @@ export interface WithdrawsState {
 }
 
 export type WithdrawsContextProps = WithdrawsState & {
+  onQuoteClaimFee: (target: CollectionTarget) => Promise<CollectionReview>;
   onFetchClaimWithdraw: (value: OnFetchClaimWithdraw) => Promise<void>;
 };
 
@@ -27,5 +29,7 @@ export interface WithdrawsProps {
 
 export type OnFetchClaimWithdraw = WithdrawsClaimFetch["payload"] & {
   selectedWallet?: ExtensionAccount;
+  review?: CollectionReview;
+  isCurrent?: () => boolean;
 };
 export type WithdrawsComponent = FC<PropsWithChildren<WithdrawsProps>>;
