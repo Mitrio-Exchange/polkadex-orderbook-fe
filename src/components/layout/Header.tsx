@@ -32,7 +32,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   return (
     // Wraps at large text (WCAG 1.4.10): one 56px row otherwise, and at 200% on a phone the buttons
     // move under the logo instead of pushing every page sideways.
-    <header className="max-md:[&_:is(a,button)]:min-h-[44px] max-md:[&_:is(a,button)]:min-w-[44px] relative md:sticky md:top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 min-h-14 border-b border-border bg-bg">
+    <header className="max-md:[&_:is(a,button)]:min-h-[44px] max-md:[&_:is(a,button)]:min-w-[44px] relative md:sticky md:top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-[16px] py-2 min-h-14 border-b border-border bg-bg">
       <div className="flex items-center gap-3 lg:gap-6">
         <Link className="inline-flex items-center justify-center" to="/" aria-label={SHELL.home(BRAND.name)}>
           <Logo withWordmark={false} className="md:hidden" />
@@ -57,7 +57,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
         </nav>
       </div>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto max-w-full flex flex-wrap items-center gap-2">
         {/*
           On smaller screens, Funds in the navigation leads to the same action.
           Keep this shortcut for desktops so the tablet header fits on one row.
@@ -116,7 +116,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
             )}
           </div>
         ) : (
-          <Button size="sm" onClick={() => onToogleConnectExtension(true)}>
+          <Button size="sm" className="max-w-full px-[12px] [overflow-wrap:anywhere]" onClick={() => onToogleConnectExtension(true)}>
             {SHELL.connect}
           </Button>
         )}

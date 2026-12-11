@@ -103,3 +103,54 @@ test("the draft handoff warns for the side it replaces and preserves the other s
   await expect(sell.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly })).not.toBeChecked();
   await expect(buy.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
 });
+
+test.describe("Simple trade reflow on a phone", () => {
+  test.use({ viewport: { width: 320, height: 844 }, hasTouch: true, isMobile: true });
+
+  for (const scale of [2, 4]) {
+    test(`keeps Simple controls inside 320 CSS px at ${scale * 100}% text`, async ({ page }) => {
+      await page.goto("/trading/UnitVQ?view=simple");
+      const main = page.getByRole("main");
+      const amount = main.getByRole("textbox").first();
+      await amount.fill("12.3");
+      const actions = [
+        main.getByRole("button", { name: "Find a market" }),
+        main.getByRole("button", { name: TERMS.advanced, exact: true }),
+        main.getByRole("button", { name: "Check prices", exact: true }),
+        main.getByRole("tab", { name: SIMPLE_TRADE.buy, exact: true }),
+        main.getByRole("tab", { name: SIMPLE_TRADE.sell, exact: true }),
+        amount,
+        main.getByRole("button", { name: "Check again", exact: true }),
+        main.getByRole("button", { name: TERMS.advancedView, exact: true }),
+        main.getByRole("button", { name: "Show waiting trades", exact: true }),
+      ];
+      const normal = await Promise.all(actions.map(action => action.evaluate(el => parseFloat(getComputedStyle(el).fontSize))));
+      await page.evaluate(async factor => {
+        document.documentElement.style.fontSize = factor * 100 + "%";
+        await document.fonts.ready;
+      }, scale);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+      const connect = page.getByRole("banner").getByRole("button", { name: "Connect wallet" });
+      await expect(connect).toBeVisible();
+      expect.soft(await connect.evaluate(el => el.getBoundingClientRect().right), "Header wallet").toBeLessThanOrEqual(321);
+      for (const [i, action] of actions.entries()) {
+        const measured = await action.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          return {
+            label: el.getAttribute("aria-label") || el.textContent || el.tagName,
+            fits: rect.left >= -1 && rect.right <= 321 && rect.width > 0 && el.scrollWidth <= el.clientWidth + 1,
+            font: parseFloat(getComputedStyle(el).fontSize),
+          };
+        });
+        expect.soft(measured.fits, measured.label).toBe(true);
+        if (i > 0) expect.soft(measured.font, measured.label).toBeGreaterThanOrEqual(normal[i] * scale - 0.1);
+      }
+      await expect(amount).toHaveValue("12.3");
+      await main.getByText("Move a draft to your wallet browser").press("Enter");
+      const picker = main.getByLabel("Open draft file");
+      await expect(picker).toBeVisible();
+      expect.soft(await picker.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(321);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+    });
+  }
+});

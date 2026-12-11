@@ -21,14 +21,20 @@ for (const width of [320, 390, 1440]) {
         expect(rect!.x + rect!.width).toBeLessThanOrEqual(width);
       }
       if (width === 390 && text === 200) {
-        const sharesRow = await sentence.evaluate((el) => {
-          const box = el.getBoundingClientRect();
-          return Array.from(el.parentElement!.children).some((other) => {
-            const neighbor = other.getBoundingClientRect();
-            return other !== el && neighbor.top < box.bottom && neighbor.bottom > box.top;
+        // Exercise default metrics and wider glyphs without changing the viewport.
+        for (const spacing of ["normal", "0.12em"]) {
+          await page.getByRole("button", { name: TERMS.advanced, exact: true }).evaluate((el, value) => {
+            el.style.letterSpacing = value;
+          }, spacing);
+          const sharesRow = await sentence.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return Array.from(el.parentElement!.children).some(other => {
+              const neighbor = other.getBoundingClientRect();
+              return other !== el && neighbor.top < box.bottom && neighbor.bottom > box.top;
+            });
           });
-        });
-        expect(sharesRow, "the day summary shares a row at 390px").toBe(true);
+          expect.soft(sharesRow, `day summary shares a row with letter spacing ${spacing}`).toBe(true);
+        }
       }
       const dimensions = await sentence.evaluate((el) => ({
         content: el.scrollWidth, box: el.clientWidth,

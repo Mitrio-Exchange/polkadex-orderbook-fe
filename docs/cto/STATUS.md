@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 121. Simple trade and the wallet draft picker fit a 320 CSS px screen at 200% and 400% text in local Chrome. Touch sizes and device checks remain open (#89). Next is guidance after network transfer refusals (#56).
+
 2026-12-11, Iteration 120. A balance refusal links to Funds and keeps the amount editable. Unavailable pairs point to Markets. Missing replies stay unknown. The wider refusal review remains open (#56). Next is large-text reflow on Simple (#89).
 
 2026-12-11, Iteration 119. Wallet setup actions meet the 44 CSS px target on the tested phone and tablet layouts. Background notices cannot intercept Close. An unavailable readiness check stays beside its retry action. Physical-device, screen-reader and performance qualification remain open (#89). Next is guidance for refused trades (#56).
