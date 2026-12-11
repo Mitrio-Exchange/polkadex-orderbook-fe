@@ -18,6 +18,8 @@ it("shows the checked range and head, opens only usable records and reads the ne
   expect(screen.getByText("These records cover all wallets. Read a file to check your wallet for these dates.")).toBeVisible();
   expect(screen.getByText(hash)).toBeVisible();
   expect(screen.getByText("400")).toBeVisible();
+  expect(screen.getByText("Record 46. This network record is in dispute.")).toBeVisible();
+  expect(screen.getByText("Record 45. Network record withdrawn")).toBeVisible();
   for (const id of ["46", "45", "44", "43"]) expect(screen.queryByRole("button", { name: "Read record " + id })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Read record 47" }));
   expect(onRead).toHaveBeenCalledWith("47");
@@ -35,6 +37,7 @@ it("keeps a failed older lookup distinct from an empty page and retries the same
   fireEvent.click(screen.getByRole("button", { name: "Find network records" }));
   fireEvent.click(await screen.findByRole("button", { name: "Find older records" }));
   expect(await screen.findByText("Could not read the network records.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Read record 47" })).toBeNull();
   expect(screen.queryByText("No order or trade files found in this range.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Checked records 39 to 32.")).toBeVisible();

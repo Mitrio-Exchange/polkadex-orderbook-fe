@@ -522,6 +522,7 @@ describe("finalized trade snapshot", () => {
       const top = await read.tradeSnapshotPage({ genesis: target.genesis });
       expect(top).toMatchObject({ first: highest, last: "18446744073709551608", records: [] });
       expect(cells.snapshots).toHaveBeenCalledTimes(8);
+      expect(cells.snapshots).toHaveBeenNthCalledWith(1, highest);
       const older = await read.tradeSnapshotPage({ genesis: target.genesis, before: top.last! });
       expect(older).toMatchObject({ first: "18446744073709551607", last: "18446744073709551600" });
       expect(cells.snapshots).toHaveBeenCalledTimes(16);
@@ -529,6 +530,13 @@ describe("finalized trade snapshot", () => {
       cells.snapshotNonce.mockReset().mockImplementation(() => answer(text(chain.nonce)));
       cells.snapshots.mockReset().mockImplementation(() => json(exit.base));
     }
+  });
+
+  it("bounds a stalled lookup for the latest finalized records", async () => {
+    vi.useFakeTimers(); chain.hang = true;
+    const result = expect(reader().reader.tradeSnapshotPage({ genesis: target.genesis })).rejects.toThrow(/did not answer/);
+    await vi.advanceTimersByTimeAsync(20001);
+    await result;
   });
 
   it("reports an empty venue tip without querying record zero", async () => {
@@ -547,6 +555,8 @@ describe("finalized trade snapshot", () => {
     await expect(read.tradeSnapshotPage({ genesis: headHash })).rejects.toThrow();
     expect(finalised.query.venueSettlement.snapshotNonce).not.toHaveBeenCalled();
     exit.base = { ...record, summary: { ...summary, snapshotId: "1" } };
+    await expect(read.tradeSnapshotPage({ genesis: target.genesis })).rejects.toThrow();
+    finalised.query.venueSettlement.snapshotNonce.mockResolvedValueOnce(text("02"));
     await expect(read.tradeSnapshotPage({ genesis: target.genesis })).rejects.toThrow();
     chain.nonce = 0;
     finalised.query.system.number.mockResolvedValueOnce(text("bad"));
