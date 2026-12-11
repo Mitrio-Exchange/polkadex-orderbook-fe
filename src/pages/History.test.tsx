@@ -1249,7 +1249,7 @@ describe("collection evidence in Sends to wallet", () => {
   const pageOf = (nodes: unknown[], endCursor: string | null, hasNextPage = false) => ({
     data: { ...healthFixture.data, venueWithdrawals: { nodes, pageInfo: { endCursor, hasNextPage } } },
   });
-  const combinedCoverage = "Recent sends and collection records read from the history source.";
+  const combinedCoverage = "Recent sends and collected sends read so far.";
 
   it("reads older records with an empty gateway list and keeps unknown coins in exact smallest units", async () => {
     lists = { ...ROWS, allWithdrawals: [] };
@@ -1263,7 +1263,7 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.getByText(source.extrinsicHash)).toBeVisible();
     const [header, row] = await downloadHistoryCsv();
     const fields = header.replace(/^\uFEFF/, "").split(",");
-    expect(["Asset","Amount","Amount in smallest units","Rows shown","Last read (UTC)"].map(name => row.split(",")[fields.indexOf(name)]))
+    expect(["Asset","Amount","Amount in the coin's smallest units","Rows shown","Last read (UTC)"].map(name => row.split(",")[fields.indexOf(name)]))
       .toEqual([source.asset, "", "9007199254740993000001", combinedCoverage, ""]);
   });
 
@@ -1282,9 +1282,9 @@ describe("collection evidence in Sends to wallet", () => {
     const calls = serve([pageOf([source], "first", true), { errors: [{ message: "unavailable" }] }, pageOf([second], "last")]);
     start();
     await userEvent.click(loadCollections());
-    expect(await screen.findByText("More collection records are available.")).toBeVisible();
+    expect(await screen.findByText("There are more sends to read.")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Load more collected sends" }));
-    expect(await screen.findByText("Could not load collection records. Try again.")).toBeVisible();
+    expect(await screen.findByText("Could not read these sends. Try again.")).toBeVisible();
     expect(screen.getByText("Send reference 12-0")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Load more collected sends" }));
     expect(await screen.findByText("Send reference 13-1")).toBeVisible();
@@ -1296,7 +1296,7 @@ describe("collection evidence in Sends to wallet", () => {
     serve([pageOf([source], "last")]);
     start();
     await userEvent.click(loadCollections());
-    expect(await screen.findByText("Some records disagree with the recent sends.")).toBeVisible();
+    expect(await screen.findByText("The send records do not match.")).toBeVisible();
     expect(screen.getAllByText("Send reference 12-0")).toHaveLength(1);
     expect(await exportedDates()).toEqual([["12-0", "", ""]]);
   });
@@ -1330,7 +1330,7 @@ describe("collection evidence in Sends to wallet", () => {
       await userEvent.click(loadCollections());
       expect(await screen.findByText("Network height 4826")).toBeVisible();
       const [header, row] = await downloadHistoryCsv();
-      expect(row.split(",")[header.split(",").indexOf("Rows shown")]).toBe("Collection records only. Recent sends could not be read.");
+      expect(row.split(",")[header.split(",").indexOf("Rows shown")]).toBe("Collected sends read so far. Could not read the recent sends.");
     } finally { wallet.trade = "5Trade"; }
   });
 
@@ -1339,8 +1339,30 @@ describe("collection evidence in Sends to wallet", () => {
     serve([collectionResult]);
     start();
     await userEvent.click(loadCollections());
-    expect(await screen.findByText("Some records disagree with the recent sends.")).toBeVisible();
+    expect(await screen.findByText("The send records do not match.")).toBeVisible();
     expect(await exportedDates()).toEqual([["12-0", "", ""], ["12-0", "", ""]]);
+  });
+
+  it("records a failed first attempt in the export of the recent list", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    serve([{ errors: [{ message: "offline" }] }]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText("Could not read these sends. Try again.");
+    const [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Rows shown")]).toContain("Could not read these sends. Try again.");
+    expect(screen.queryByText("No collection records in this read.")).toBeNull();
+  });
+
+  it("refuses an overlap when coin scales conflict across the source rows", async () => {
+    lists = { ...ROWS, allWithdrawals: [ { ...collected, amountText: "120", asset: { ...collected.asset, decimal: 8 } },
+      { ...collected, index: 1, status: "PENDING", amountText: "2" }] };
+    serve([pageOf([source], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText(combinedCoverage);
+    expect(screen.getByText("The send records do not match.")).toBeVisible();
+    expect(screen.queryByText("Network height 4826")).toBeNull();
   });
 
   it("offers the lookup only when a history source is configured", () => {
