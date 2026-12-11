@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -68,4 +68,40 @@ describe("keyboard navigation in a modal", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opener).toHaveFocus();
   });
+});
+
+it("preserves the password field's autofocus under StrictMode and restores the opener on close", async () => {
+  function Unlock() {
+    const [open, setOpen] = useState(false);
+    return <><button onClick={() => setOpen(true)}>Unlock</button>
+      <Modal open={open} title="Unlock wallet" onClose={() => setOpen(false)}>
+        <input autoFocus aria-label="Password" type="password" />
+      </Modal></>;
+  }
+  render(<StrictMode><Unlock /></StrictMode>);
+  const opener = screen.getByRole("button", { name: "Unlock" });
+  await userEvent.click(opener);
+  expect(screen.getByLabelText("Password")).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(opener).toHaveFocus();
+});
+
+it("returns to the underlying dialog if the initiating control disappears during wallet setup", async () => {
+  function WalletStep() {
+    const [step, setStep] = useState<"start" | "connect" | "done">("start");
+    return <><Modal open title="Review" onClose={() => {}}>
+      {step === "done" ? <button key="next">Next step</button> : <button key="get" onClick={() => setStep("connect")}>Get wallet</button>}
+    </Modal>
+    <Modal open={step === "connect"} title="Wallet" onClose={() => setStep("done")}>
+      <button>Choose wallet</button>
+    </Modal></>;
+  }
+  render(<WalletStep />);
+  await userEvent.click(screen.getByRole("button", { name: "Get wallet" }));
+  const wallet = screen.getByRole("dialog", { name: "Wallet" });
+  expect(wallet.contains(document.activeElement)).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  const review = screen.getByRole("dialog", { name: "Review" });
+  expect(within(review).getByRole("button", { name: "Next step" })).toBeVisible();
+  expect(review.contains(document.activeElement)).toBe(true);
 });
