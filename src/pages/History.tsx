@@ -1,3 +1,4 @@
+import { RecentTransferDetails, transferPageHeaders } from "@/components/wallet/RecentTransferDetails";
 import { LastRead } from "@/components/wallet/HistoryLastRead";
 import { TransferRecordLink } from "@/components/wallet/TransferRecordLink";
 import BigNumber from "bignumber.js";
@@ -548,27 +549,34 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
     emptyText={range ? HISTORY.noMatchingTransfers : isSend ? HISTORY.noRecentSends : HISTORY.noRecentAdds}
   />;
   const listState = resolveListState(state.props);
-  const checkedAt = isSend ? transfers.withdrawCheckedAt : transfers.depositCheckedAt;
+  const readTime = isSend ? transfers.withdrawCheckedAt : transfers.depositCheckedAt;
+  const checkedAt = typeof readTime === "number" && Number.isFinite(new Date(readTime).getTime()) ? readTime : undefined;
   const recentAvailable = listState === "empty" || listState === "ready";
   const lastRead = recentAvailable && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} label={HISTORY.transferLastRead} /> : null;
   const account = selectedAddresses?.mainAddress;
+  const recentDetails = recentAvailable && range && checkedAt !== undefined && venueConfig.ok && account && accountHex(account).ok
+    ? <RecentTransferDetails items={items} tab={tab} range={range} checkedAt={checkedAt}
+        account={account} genesis={venueConfig.config.genesisHash}
+        indexGap={indexerSetting.state === "ready" ? HISTORY.indexReadFailed : HISTORY.indexNotRead} />
+    : null;
   if (connected && indexerSetting.state === "ready" && venueConfig.ok && account) {
     return <>{lastRead}
       {listState !== "ready" && listState !== "empty" && state}
       {isSend ? <IndexedSends items={listState === "ready" ? items : []} emptyState={listState === "empty" ? state : null}
-        recentAvailable={recentAvailable}
+        recentAvailable={recentAvailable} recentDetails={recentDetails}
         range={range} checkedAt={recentAvailable ? checkedAt : undefined} url={indexerSetting.url} genesis={venueConfig.config.genesisHash} account={account} />
         : <IndexedDeposits items={listState === "ready" ? items : []} range={range} checkedAt={checkedAt}
-          url={indexerSetting.url} config={venueConfig.config} account={account} recentFailed={state.props.isError} recentAvailable={recentAvailable}
+          url={indexerSetting.url} config={venueConfig.config} account={account} recentFailed={state.props.isError} recentAvailable={recentAvailable} recentDetails={recentDetails}
           emptyState={listState === "empty" ? state : null} />}
     </>;
   }
-  if (listState !== "ready") return <>{lastRead}{state}</>;
+  if (listState !== "ready") return <>{lastRead}{state}{recentDetails}</>;
   return <>
     {lastRead}
     {isSend && <ReadyToClaim withdrawals={items} />}
     <TransferRows items={items} tab={tab} range={range} checkedAt={checkedAt} />
+    {recentDetails}
   </>;
 }
 
@@ -608,9 +616,9 @@ function TransferReadButtons({ pager, pageRead, firstLabel, nextLabel, rangeLabe
   </>;
 }
 
-function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyState, recentFailed, recentAvailable }: {
+function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyState, recentFailed, recentAvailable, recentDetails }: {
   items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; config: VenueConfig; account: string;
-  emptyState: ReactElement | null; recentFailed?: boolean; recentAvailable: boolean;
+  emptyState: ReactElement | null; recentFailed?: boolean; recentAvailable: boolean; recentDetails?: ReactElement | null;
 }) {
   const pager = useIndexedHistoryPages("deposits", url, config.genesisHash, account, range?.dateFrom.getTime(), range?.dateTo.getTime());
   const { list, sourceChanged, paused } = pager;
@@ -636,14 +644,15 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
         {proof.isError && <span role="status">{HISTORY.collectionFailed}</span>}
       </div>)}
     </div>
+    {list.isError && !list.isFetching && recentDetails}
     {rows.length || reportFor ? <TransferRows items={rows} pageRead={pageRead} tab="deposits" range={range} checkedAt={checkedAt}
       reportFor={reportFor}
       coverage={[HISTORY.coverage.deposits, ...messages].join(" ")} /> : emptyState}
   </>;
 }
 
-function IndexedSends({ items, range, checkedAt, url, genesis, account, emptyState, recentAvailable }: {
-  items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; genesis: string; account: string; emptyState?: ReactElement | null; recentAvailable: boolean;
+function IndexedSends({ items, range, checkedAt, url, genesis, account, emptyState, recentAvailable, recentDetails }: {
+  items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; genesis: string; account: string; emptyState?: ReactElement | null; recentAvailable: boolean; recentDetails?: ReactElement | null;
 }) {
   const recent = useCheckedSends(items, url, genesis, account);
   const pager = useIndexedHistoryPages("withdrawals", url, genesis, account,
@@ -676,12 +685,12 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
         {conflict && <p>{HISTORY.collectionsConflict}</p>}
       </div>
     </div>
+    {list.isError && !list.isFetching && recentDetails}
     {rows.length || reportFor ? <TransferRows items={rows} pageRead={pageRead} tab="withdrawals" range={range} checkedAt={checkedAt}
       reportFor={reportFor} coverage={coverage} /> : emptyState}
   </>;
 }
 
-const transferPageHeaders = [HISTORY.indexReadColumn, HISTORY.lastPageHeight, HISTORY.lastPageTarget, HISTORY.lastPageGap];
 function transferPageCells(pageRead: TransferRowsProps["pageRead"]) {
   return [pageRead?.readAt === undefined ? undefined : new Date(pageRead.readAt).toISOString(),
     pageRead?.height, pageRead?.target, pageRead?.gap.toString()];
