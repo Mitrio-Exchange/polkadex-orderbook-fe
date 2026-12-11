@@ -14,6 +14,7 @@ import { ASSET, MARKET, type ScopeInput } from "@/venue/codec";
 import { VenueError } from "@/venue/errors";
 import type { ExitRecord } from "@/venue/exitGate";
 
+import { historyHash, historyHeight } from "@/lib/account/removalHistory";
 import type { Asset } from "../types";
 import { unitsText } from "./units";
 import { CHAIN_TYPES } from "./bareExtrinsic";
@@ -44,7 +45,21 @@ const isBalanceUnit = (value: bigint | undefined): value is bigint =>
   typeof value === "bigint" && value >= 0n && value < (1n << 128n);
 
 // The reads this module makes, so a test can stand in for a node.
+export type TradeSnapshotTarget = { genesis: string; snapshotId: string; blockNumber: string };
+export type TradeSnapshotAnchor = Omit<TradeSnapshotTarget, "genesis"> & {
+  outcomesRoot: string; finalizedHash: string; finalizedHeight: string;
+  status: "accepted" | "disputed" | "revoked"; governance: false;
+};
+
+// A codec can encode a large u64 as hexadecimal in JSON. Never round through a JS number.
+function snapshotInteger(value: unknown): string | null {
+  if (typeof value === "number") return Number.isSafeInteger(value) && value >= 0 ? String(value) : null;
+  if (typeof value === "string" && /^0x[0-9a-f]{1,16}$/i.test(value)) return BigInt(value).toString();
+  return historyHeight(value) ? value : null;
+}
+
 export type ChainReader = {
+  tradeSnapshotAnchor: (target: TradeSnapshotTarget) => Promise<TradeSnapshotAnchor>;
   assetMeta: (id: bigint) => Promise<{ symbol: string; name: string; decimals: number } | null>;
   ownerOf: (proxy: string) => Promise<string | null>;
   proxiesOf: (main: string) => Promise<string[]>;
@@ -183,6 +198,36 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
     );
 
   const reader: ChainReader = {
+    async tradeSnapshotAnchor({ genesis, snapshotId, blockNumber }) {
+      if (!historyHash(genesis) || genesis.toLowerCase() !== expected.genesisHash.toLowerCase() ||
+          !historyHeight(snapshotId) || !historyHeight(blockNumber)) {
+        throw new VenueError({ kind: "invalid", message: "Invalid indexed snapshot reference." });
+      }
+      return timed(ready().then(async api => {
+        const head = await api.rpc.chain.getFinalizedHead();
+        const finalizedHash = head.toHex();
+        if (!historyHash(finalizedHash)) throw new VenueError({ kind: "malformed", message: "Invalid finalized block hash." });
+        const at = await api.at(head);
+        if (String(named(at, "consts", "venueId")) !== String(expected.venueId)) {
+          throw new VenueError({ kind: "config", message: "The finalized block belongs to another venue." });
+        }
+        const [stored, height] = await Promise.all([
+          (named(at, "query", "snapshots") as Storage)(snapshotId), at.query.system.number(),
+        ]);
+        const finalizedHeight = height.toString();
+        const record = stored.toJSON() as { kind?: string; status?: string; acceptedAt?: unknown;
+          summary?: { snapshotId?: unknown; outcomesRoot?: unknown } } | null;
+        const outcomesRoot = record?.summary?.outcomesRoot;
+        const status = record?.status?.toLowerCase();
+        if (record?.kind?.toLowerCase() !== "operator" || !historyHash(outcomesRoot) ||
+            (status !== "accepted" && status !== "disputed" && status !== "revoked") ||
+            snapshotInteger(record.summary?.snapshotId) !== snapshotId || snapshotInteger(record.acceptedAt) !== blockNumber ||
+            !historyHeight(finalizedHeight) || BigInt(blockNumber) > BigInt(finalizedHeight)) {
+          throw new VenueError({ kind: "malformed", message: "No matching finalized operator snapshot." });
+        }
+        return { snapshotId, blockNumber, finalizedHash, finalizedHeight, outcomesRoot, status, governance: false as const };
+      }), "for the finalized trade snapshot");
+    },
     assetMeta: (id) =>
       timed(
         ready().then(async (api) => {

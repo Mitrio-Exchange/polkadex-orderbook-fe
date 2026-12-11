@@ -46,7 +46,7 @@ import { mergeCollectedSends, stillUncollected, useIndexedHistoryPages } from "@
 import { CollectionDetails, CollectionRecord, hasSendReference, transferDate, useCheckedSends, type CheckedSend } from "@/components/wallet/CollectionRecord";
 import { fromAppTrade } from "@/lib/indexer/merge";
 import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
-import { IndexedTradeList } from "@/components/wallet/IndexedTradeList";
+import { IndexedTradeList, type TradeSnapshotScope } from "@/components/wallet/IndexedTradeList";
 import { IndexedHistoryFields, type HistoryField } from "@/components/wallet/IndexedHistoryList";
 import { IndexedOrderExport, IndexedTradeExport, type IndexedHistoryRange } from "@/components/wallet/IndexedHistoryExport";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
@@ -419,10 +419,11 @@ function TradeHistoryRows({ range }: { range?: IndexedHistoryRange }) {
   const recent = useTradeHistory(DEFAULT_BATCH_LIMIT);
   if (!range) return <TradeHistoryContent recent={recent} />;
   return <IndexedTradeExport {...range} recent={recent.isError || recent.isLoading ? undefined : recent.trades}
-    renderHistory={(indexed, indexRead) => <TradeHistoryContent recent={recent} indexed={indexed} indexRead={indexRead} />} />;
+    renderHistory={(indexed, indexRead, snapshotScope) => <TradeHistoryContent recent={recent} indexed={indexed} indexRead={indexRead} snapshotScope={snapshotScope} />} />;
 }
 
-function TradeHistoryContent({ recent, indexed, indexRead }: {
+function TradeHistoryContent({ recent, indexed, indexRead, snapshotScope }: {
+  snapshotScope?: TradeSnapshotScope;
   recent: ReturnType<typeof useTradeHistory>; indexed?: WalletTradeLeg[] | null; indexRead?: IndexRangeRead | null;
 }) {
   const { dateFrom, dateTo } = useSessionProvider();
@@ -448,7 +449,7 @@ function TradeHistoryContent({ recent, indexed, indexRead }: {
     exchangeTime: checkedAt === undefined ? "" : new Date(checkedAt).toISOString(),
     exchangeCoverage: rangeCoverage("trades", hasUndated),
   } : undefined;
-  const indexedList = indexed && <IndexedTradeList rows={indexed} csvRange={csvRange}
+  const indexedList = indexed && <IndexedTradeList rows={indexed} csvRange={csvRange} snapshotScope={snapshotScope}
     recent={ready ? { trades, render: trade => <IndexedHistoryFields fields={recentTradeFields} row={trade} /> } : undefined} />;
   if (!ready) return <>{lastRead}{state}{indexedList}</>;
   // The recent export retains the entire exchange response. Rows with an unreadable ID or
