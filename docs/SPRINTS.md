@@ -7,6 +7,63 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 105, checking past waiting trades in Simple (#92)
+
+In Simple, open Waiting trades and enter an order ID to check its latest indexed record for this wallet and pair. A matching finalized file shows the outcome, reason, original and traded lots, and the lots still waiting at that record. It also identifies the finalized block and the index's height and lag. A funding wallet can check an order without a trading key. When the index is unset, Order History can read a network file directly.
+
+**Red run.**
+
+At e44a24f, two client cases failed with `orderRecord is not a function` and the Simple flow could not find the Order ID field. At a8d9b66, Vitest reported ten client and contract failures, and the component suite could not import PastOrderLookup. Both Chrome widths failed at the missing input. The cross-view withdrawal tests at 639d5d0 and the no-key, input and retry cases at abc7df3 preceded the implementation. Review tests at fb59025 exposed three backward or missing index observations and the absent public-file fallback. The fallback test uses the canonical order tab at 386339b. At c8bf98d, the partial-fill fixture confirmed four traded and six waiting but lacked the current-holds guidance. The full copy checks rejected two strings, and 7cbbb6a pinned the simpler fallback before its fix.
+
+**Green run.**
+
+With Node 22 and .env.example, 6,285 Vitest tests in 285 files passed. TypeScript, repository guards and the production build passed. Sixteen Chrome checks passed for historical trades, orders, empty ranges and the Simple order lookup, including 320 px with 200% text and 1280 px. The index and chain responses were fixtures. The archive check read real SCALE bytes from the tracked venue vector.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| drop the preceding revision from the request | sends the orderings and filters INDEXER.md section 3 states |
+| send an invalid market | refuses an invalid past order reference before contacting the index ({"market":"other"}) |
+| send wallet identity to an unidentified deployment | requires the same identified chain and deployment before and after sending the order reference |
+| accept data from a switched deployment | requires the same identified chain and deployment before and after sending the order reference |
+| accept a different market | refuses a waiting trade index row for the wrong market or order |
+| allow duplicate latest snapshot IDs | keeps a withdrawn latest revision and refuses inconsistent or ambiguous order revisions |
+| accept a drop in cumulative fills | keeps a withdrawn latest revision and refuses inconsistent or ambiguous order revisions |
+| send the route spelling as the index market | checks one past waiting trade from Simple against its signed file without resolving a lost stop receipt |
+| skip the signed file check | displays an expired outcome only after checking the snapshot and gives exact lot counts |
+| accept a record beyond index coverage | suppresses a receipt outside index coverage or after another history view learns a withdrawal |
+| present mismatching index terms | keeps the past outcome unknown for wrong terms |
+| overstate the remaining lots after a partial fill | shows a partial fill at the record and explains where to check current holds |
+| forget an earlier index withdrawal | keeps an affirmative index withdrawal across a retry that returns an unflagged row |
+| hide a finalized withdrawal from Wallet History | shares a finalized withdrawal learned in Simple with Wallet History |
+| carry a pending order across wallets and pairs | drops an unfinished lookup when the wallet or pair changes |
+| accept a regressing index height | withholds an outcome after the same index contradicts an earlier lookup (lower height) |
+| accept a regressing order revision | withholds an outcome after the same index contradicts an earlier lookup (older snapshot) |
+| treat a previously observed order as absent | withholds an outcome after the same index contradicts an earlier lookup (missing row) |
+
+**Pre-submission review.**
+
+Compared the complete branch diff with main at 359bc32, the #92 acceptance checklist, #138 to #140 stop recovery, and the Wallet History file checks from #208 to #210. Traced the selected funding wallet and pair from Simple through index health, the bounded order query, the signed file and the second finalized read. Review found that a repeat lookup could accept an older height, an older revision or a missing previously observed order. All three now remove the outcome and allow a fresh retry. The no-index case gained a public-file link for a wallet without a trading key. A constructed partial window verified the outstanding lot calculation and prompted clearer guidance about current holds. Rechecked account changes, contradictory files, withdrawal propagation, saved stop requests and both browser widths after the fixes. The tracked UX notes were available for review. The separate maintained copy was unavailable.
+
+**Not done.**
+
+FC-02 and #92 stay partial. The outcome describes one matched record. A later change, a gap between files or an order in an earlier file can leave the full result unknown. A cancelled order does not identify which stop request the venue accepted. Cross-window and portable recovery, exact held balances after a closed order, live fill/cancel races, deployed index qualification and independent review remain open. The next P0 slice is a dated recent-only empty history export under #64.
+
+- TDD-red: e44a24f | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+- TDD-red: e44a24f | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+- TDD-red: e44a24f | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+- TDD-red: a8d9b66 | src/lib/indexer/client.test.ts | src/lib/indexer/rows.ts
+- TDD-red: a8d9b66 | src/lib/indexer/contract.test.ts | src/lib/indexer/queries.ts
+- TDD-red: a8d9b66 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: 639d5d0 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 639d5d0 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: abc7df3 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: fb59025 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: 386339b | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+- TDD-red: c8bf98d | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: 7cbbb6a | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+
 ## 2026-12-11 - Iteration 104, finding finalized wallet history records (#65)
 
 In Wallet History, Find network records now lets a wallet open an order or trade file without typing its record number. The first search starts at the venue's latest snapshot counter, and Find older records scans the next eight IDs or the remaining range. The source height, final block hash and scanned IDs are visible. The listing covers the whole venue. Choosing an accepted record checks its file again and filters the results to this wallet and date range. Searches require no index, wallet signature or gateway session.

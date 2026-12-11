@@ -13,6 +13,11 @@ import { STOP_TRADE } from "@/copy/stopTrade";
 import type { WaitingTrade } from "@/lib/trade/waitingTrades";
 import { waitingTradeCurrent } from "@/lib/trade/stopTrade";
 import { StopWaitingTrade } from "./StopWaitingTrade";
+import { useTrader } from "@orderbook/core/hooks/venueQueries";
+import { venueMarketId } from "@orderbook/core/utils/orderbookService/venue/mapping";
+import { venueConfig } from "@/config/venue";
+import { indexerSetting } from "@/config/indexer";
+import { PastOrderLookup } from "./PastOrderLookup";
 import { CancelRecovery } from "./CancelRecovery";
 import { useCancelRecovery } from "@orderbook/core/hooks/useCancelRecovery";
 
@@ -29,10 +34,22 @@ export function WaitingTrades({ disabled = false, onBusyChange, ...props }: Prop
     <button type="button" aria-expanded={open} aria-controls={`${id}-body`} disabled={disabled || managing}
       className="text-accent-2 underline py-2 disabled:opacity-50" onClick={() => setOpen(value => !value)}>{open ? T.hide : T.show}</button>
     <div id={`${id}-body`}>
+      {open && !disabled && !managing && venueConfig.ok &&
+        <WalletPastOrder genesis={venueConfig.config.genesisHash} market={venueMarketId(props.marketId)} />}
       {open && (disabled ? <p>{T.finish}</p> : <WaitingTradesGate key={props.marketId} {...props} onBusyChange={reportBusy} />)}
     </div>
     <CancelRecovery disabled={disabled || managing} />
   </section>;
+}
+
+function WalletPastOrder(props: { genesis: string; market: string }) {
+  const { mainAddress } = useTrader();
+  if (!mainAddress) return null;
+  if (indexerSetting.state !== "ready") return <div className="space-y-2 py-2">
+    <p>{T.pastNoIndex}</p>
+    <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>
+  </div>;
+  return <PastOrderLookup {...props} url={indexerSetting.url} account={mainAddress} />;
 }
 
 function WaitingTradesGate(props: Props) {
@@ -103,7 +120,7 @@ function WaitingTradesList({ marketId, base, quote, gate, onBusyChange }: Props 
     <p className="text-xs text-muted">{T.source}</p><p className="text-xs text-muted">{T.missing}</p>
     <div className="flex flex-wrap gap-3 text-xs">
       <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.open)}>{T.manage}</Link>
-      <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>
+      {indexerSetting.state === "ready" && <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>}
     </div>
     <p className="text-xs text-muted">{T.draft}</p>
     <UnlockModal open={!!gate.unlockFor} account={gate.pair} purpose={T.purpose} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />

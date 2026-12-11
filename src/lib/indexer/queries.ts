@@ -50,6 +50,16 @@ export const MY_ORDERS = `query MyOrders($account: String!, $after: Cursor, $fir
   }
 }`;
 
+// Keep the runner-up to detect conflicting or unordered revisions of the same order.
+export const ORDER_RECORD = `query OrderRecord($account: String!, $market: String!, $id: String!) {
+  _metadata { genesisHash lastProcessedHeight targetHeight deployments }
+  venueOrders(first: 2, orderBy: [SNAPSHOT_ID_DESC],
+    filter: { account: { equalTo: $account }, market: { equalTo: $market }, id: { equalTo: $id } }) {
+    nodes { ${ORDER_FIELDS} }
+    ${PAGE}
+  }
+}`;
+
 export const ORDER_RANGE = `query OrderRange($account: String!, $fromMs: BigFloat!, $throughMs: BigFloat!, $after: Cursor, $first: Int!) {
   _metadata { genesisHash lastProcessedHeight targetHeight deployments }
   venueOrders(first: $first, after: $after, orderBy: [SNAPSHOT_ID_ASC, ID_ASC],

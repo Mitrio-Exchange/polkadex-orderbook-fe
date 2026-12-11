@@ -1,0 +1,165 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { concat, compact } from "@/venue/scale";
+import { merkleLevels } from "@/venue/exit";
+import { hexToU8a, u8aToHex } from "@polkadot/util";
+import health from "@/lib/indexer/fixtures/health.json";
+import vector from "@/venue/fixtures/outcomes-vectors.json";
+import { readHealth } from "@/lib/indexer/rows";
+import { withdrawnSnapshotKey } from "@/components/wallet/collectedSends";
+import { IndexedOrderExport } from "@/components/wallet/IndexedHistoryExport";
+import { PastOrderLookup } from "./PastOrderLookup";
+
+const chain = vi.hoisted(() => vi.fn());
+vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ tradeSnapshotAnchor: chain }) }));
+const source = readHealth(health.data._metadata, "health");
+const owner = "0x507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d";
+const anchor = { snapshotId: "47", blockNumber: "300", finalizedHeight: "500", finalizedHash: "0x" + "ab".repeat(32),
+  status: "accepted", governance: false, outcomesRoot: vector.outcomes_root, archiveUrl: "https://archive.example" };
+const closed = { account: owner, market: "native_local:1", id: "23", snapshotId: "47", side: "sell", type: "limit",
+  price: "300", lots: "4", filledLots: "0", tsMs: "1700000025000", outcome: "closed", reason: "Expired", revoked: false };
+const props = { url: "/order-index", genesis: source.genesisHash!, account: owner, market: closed.market };
+let client: QueryClient;
+beforeEach(() => { client = new QueryClient(); chain.mockReset().mockResolvedValue(anchor); });
+afterEach(() => { vi.unstubAllGlobals(); client.clear(); });
+
+function responses(rows: typeof closed[], fails = false, height = 4840, archive = hexToU8a(vector.outcomes_scale)) {
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(archive));
+    if (fails) return new Response(null, { status: 503 });
+    const meta = { ...health.data._metadata, lastProcessedHeight: height };
+    const query = JSON.parse(String(init?.body)).query;
+    return new Response(JSON.stringify({ data: { _metadata: meta, ...(query.includes("venueOrders") && {
+      venueOrders: { nodes: rows, pageInfo: { hasNextPage: false, endCursor: rows.length ? "end" : null } },
+    }) } }));
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+const tree = (settings = props) => <QueryClientProvider client={client}><PastOrderLookup {...settings} /></QueryClientProvider>;
+function check(id = "23") {
+  fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: id } });
+  fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+}
+
+it.each([["expired", closed, "Expired"], ["filled", { ...closed, id: "20", lots: "10", filledLots: "10",
+  price: "250", outcome: "filled", reason: "Filled", tsMs: "1700000022000" }, "Filled"]])(
+  "displays an %s outcome only after checking the snapshot and gives exact lot counts", async (_case, fixture, label) => {
+    const row = fixture as typeof closed; responses([row]); render(tree()); check(row.id);
+    const group = within(await screen.findByRole("group", { name: "Past order " + row.id }));
+    await group.findByText("This order matches the file.");
+    expect(group.getAllByText(String(label)).length).toBeGreaterThan(0);
+    expect(group.getByText("Lots traded").nextElementSibling).toHaveTextContent(row.filledLots);
+    expect(group.getByText("Lots still waiting").nextElementSibling).toHaveTextContent("0");
+    expect(group.getByText("Index height").nextElementSibling).toHaveTextContent("4840");
+    expect(group.getByText(anchor.finalizedHash)).toBeVisible();
+    expect(chain).toHaveBeenCalledTimes(2);
+  });
+
+it.each([["missing", [], false, "The index has no match for this order."],
+  ["failed", [], true, "Could not read this order from the index."],
+  ["withdrawn", [{ ...closed, revoked: true }], false, "Network record withdrawn"],
+  ["wrong terms", [{ ...closed, lots: "9" }], false, "This order and the file do not match."]])(
+  "keeps the past outcome unknown for %s", async (_case, rows, fail, expected) => {
+    responses(rows as typeof closed[], fail === true);
+    render(tree()); check();
+    expect(await screen.findByText(String(expected))).toBeVisible();
+    expect(screen.queryByText("Recorded outcome")).toBeNull();
+    if (_case !== "wrong terms") expect(chain).not.toHaveBeenCalled();
+  });
+
+it("suppresses a receipt outside index coverage or after another history view learns a withdrawal", async () => {
+  responses([closed], false, 299); render(tree()); check();
+  expect(await screen.findByText("The index has not reached this order record.")).toBeVisible();
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+  responses([closed]); check();
+  await screen.findByText("This order matches the file.");
+  act(() => { client.setQueryData(withdrawnSnapshotKey(props.url, props.genesis, source.deployment), new Set(["47"])); });
+  await screen.findByText("Network record withdrawn");
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
+
+it("drops an unfinished lookup when the wallet or pair changes", async () => {
+  let finish!: (value: Response) => void;
+  const fetch = vi.fn(() => new Promise<Response>(yes => { finish = yes; }));
+  vi.stubGlobal("fetch", fetch);
+  const view = render(tree()); check();
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  view.rerender(tree({ ...props, account: "0x" + "ab".repeat(32), market: "native_local:2" }));
+  await act(async () => finish(new Response(JSON.stringify(health))));
+  expect(screen.getByLabelText("Order ID")).toHaveValue("");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(chain).not.toHaveBeenCalled();
+});
+
+it("shares a finalized withdrawal learned in Simple with Wallet History", async () => {
+  responses([closed]); chain.mockResolvedValue({ ...anchor, status: "revoked" });
+  render(<QueryClientProvider client={client}>
+    <PastOrderLookup {...props} />
+    <IndexedOrderExport url={props.url} genesis={props.genesis} account={props.account}
+      from={new Date(0)} through={new Date(1800000000000)} />
+  </QueryClientProvider>);
+  check();
+  await screen.findByText("Network record withdrawn");
+  fireEvent.change(screen.getByLabelText("Network record number"), { target: { value: "47" } });
+  fireEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+  expect(screen.getAllByText("Network record withdrawn")).toHaveLength(2);
+  expect(chain).toHaveBeenCalledTimes(1);
+});
+
+it("keeps an affirmative index withdrawal across a retry that returns an unflagged row", async () => {
+  responses([{ ...closed, revoked: true }]); render(tree()); check();
+  await screen.findByText("Network record withdrawn");
+  responses([closed]); check();
+  await screen.findByText("Network record withdrawn");
+  expect(chain).not.toHaveBeenCalled();
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
+
+it("removes a previous receipt when a retry contradicts its finalized block", async () => {
+  responses([closed]); render(tree()); check();
+  await screen.findByText("This order matches the file.");
+  chain.mockResolvedValue({ ...anchor, finalizedHash: "0x" + "cd".repeat(32) });
+  check();
+  await screen.findByText("Could not check the order file.");
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
+
+it("clears a checked result on edit and requires an exact u64 order ID", async () => {
+  responses([closed]); render(tree()); check();
+  await screen.findByText("This order matches the file.");
+  for (const id of ["023", "-1", "18446744073709551616", ""]) {
+    fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: id } });
+    expect(screen.getByRole("button", { name: "Check past order" })).toBeDisabled();
+    expect(screen.queryByText("Recorded outcome")).toBeNull();
+  }
+});
+
+it.each(["lower height", "older snapshot", "missing row"])(
+  "withholds an outcome after the same index contradicts an earlier lookup (%s)", async reason => {
+    responses([closed]); render(tree()); check();
+    await screen.findByText("This order matches the file.");
+    responses(reason === "missing row" ? [] : [{ ...closed, snapshotId: reason === "older snapshot" ? "46" : "47" }],
+      false, reason === "lower height" ? 4839 : 4841);
+    check();
+    expect(await screen.findByText("The index changed. Check this order again.")).toBeVisible();
+    expect(screen.queryByText("Recorded outcome")).toBeNull();
+    expect(chain).toHaveBeenCalledTimes(2);
+    responses([closed], false, 4842); check();
+    expect(await screen.findByText("This order matches the file.")).toBeVisible();
+  });
+
+it("shows a partial fill at the record and explains where to check current holds", async () => {
+  // This constructed window ends after four of the maker's ten lots have traded.
+  const records = vector.records.slice(0, 4);
+  const window = concat(compact(records.length), ...records.map(record => hexToU8a(record.scale)));
+  const levels = merkleLevels(records.map(record => hexToU8a(record.leaf_hash)));
+  chain.mockResolvedValue({ ...anchor, outcomesRoot: u8aToHex(levels[levels.length - 1][0]) });
+  responses([{ ...closed, id: "20", lots: "10", filledLots: "4", price: "250", outcome: "resting",
+    reason: "", tsMs: "1700000021000" }], false, 4840, window);
+  render(tree()); check("20");
+  await screen.findByText("This order matches the file.");
+  expect(screen.getByText("Lots still waiting").nextElementSibling).toHaveTextContent(/^6$/);
+  expect(screen.getByText("Lots traded").nextElementSibling).toHaveTextContent(/^4$/);
+  expect(screen.getByText("Check waiting trades for funds held now.")).toBeVisible();
+});

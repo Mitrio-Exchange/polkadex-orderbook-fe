@@ -1,0 +1,120 @@
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { IndexedHistoryFields } from "@/components/wallet/IndexedHistoryList";
+import { checkedOrder, orderFields } from "@/components/wallet/IndexedOrderList";
+import { TradeSnapshotReads, type TradeSnapshotScope } from "@/components/wallet/IndexedTradeList";
+import { useSnapshotWithdrawals, withdrawnSnapshotKey } from "@/components/wallet/collectedSends";
+import { venueConfig } from "@/config/venue";
+import { HISTORY as H } from "@/copy/history";
+import { WAITING_TRADES as W } from "@/copy/waitingTrades";
+import { historyHeight } from "@/lib/account/removalHistory";
+import { createIndexerClient } from "@/lib/indexer/client";
+import { blocksBehindTarget } from "@/lib/indexer/coverage";
+import { snapshotKey } from "@/lib/indexer/tradeFile";
+import type { IndexedOrder, IndexerHealth } from "@/lib/indexer/types";
+import { Button } from "@/ui";
+
+type Props = { url: string; genesis: string; account: string; market: string };
+type Found = { order: IndexedOrder | null; source: IndexerHealth };
+
+function IndexCoverage({ source }: { source: IndexerHealth }) {
+  const gap = blocksBehindTarget(source);
+  return <>
+    <dl className="text-xs text-muted"><dt>{W.indexHeight}</dt><dd>{source.lastProcessedHeight}</dd></dl>
+    <p className="text-xs text-muted">{gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
+  </>;
+}
+
+function OrderResult({ order, source, scope, withdrawn }: {
+  order: IndexedOrder; source: IndexerHealth; scope?: TradeSnapshotScope; withdrawn: boolean;
+}) {
+  const check = useRef(scope?.check);
+  check.current = scope?.check;
+  useLayoutEffect(() => {
+    if (!withdrawn) void check.current?.({ snapshotId: order.snapshotId }, "file");
+  }, [order, withdrawn]);
+  const row = checkedOrder(order, scope?.reads.get(snapshotKey(order)));
+  const anchor = row.check?.anchor;
+  const behind = anchor && BigInt(source.lastProcessedHeight) < BigInt(anchor.blockNumber);
+  const status = withdrawn ? H.revoked : behind ? W.pastBehind : row.check?.label;
+  return <section role="group" aria-label={W.pastGroup(order.id)} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+    {status === H.orderFileMatch ? <>
+      <p>{W.pastScope}</p>
+      <p>{W.pastHold}</p>
+      <IndexedHistoryFields row={row} fields={[...orderFields, {
+        label: W.lotsWaiting, value: value => value.outcome === "resting"
+          ? (BigInt(value.lots) - BigInt(value.filledLots)).toString() : "0",
+      }]} />
+    </> : <p role="status">{status}</p>}
+    <IndexCoverage source={source} />
+  </section>;
+}
+
+function Lookup({ url, genesis, account, market }: Props) {
+  const field = useId();
+  const [id, setId] = useState("");
+  const [result, setResult] = useState<Found | "loading" | "failed" | "changed">();
+  const found = typeof result === "object" ? result : undefined;
+  const { network } = useSnapshotWithdrawals(url, genesis, found?.source);
+  const client = useQueryClient();
+  // Keep each observed order's position while this wallet and market are open.
+  const positions = useRef(new Map<string, { height: bigint; snapshot?: bigint }>());
+  const active = useRef<AbortController>();
+  useLayoutEffect(() => () => active.current?.abort(), []);
+
+  async function lookup() {
+    if (!historyHeight(id) || active.current) return;
+    const job = new AbortController();
+    active.current = job;
+    setResult("loading");
+    try {
+      const reply = await createIndexerClient({ url }).orderRecord({ genesis, account, market, id }, job.signal);
+      if (job.signal.aborted) return;
+      if (!reply.ok) { setResult("failed"); return; }
+      const { order, source } = reply.value;
+      if (order?.revoked) {
+        client.setQueryData<Set<string>>(withdrawnSnapshotKey(url, source.genesisHash, source.deployment),
+          previous => new Set([...(previous ?? []), order.snapshotId]));
+      }
+      const key = JSON.stringify([source.deployment, id]);
+      const previous = positions.current.get(key);
+      const height = BigInt(source.lastProcessedHeight);
+      const snapshot = order ? BigInt(order.snapshotId) : undefined;
+      if (previous && (height < previous.height ||
+          (previous.snapshot !== undefined && (snapshot === undefined || snapshot < previous.snapshot)))) {
+        setResult("changed");
+        return;
+      }
+      positions.current.set(key, { height, snapshot });
+      setResult(reply.value);
+    } finally {
+      if (active.current === job) active.current = undefined;
+    }
+  }
+
+  return <div className="min-w-0 space-y-2 border-t border-border py-3">
+    <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void lookup(); }}>
+      <label htmlFor={field} className="min-w-0">{H.orderId}
+        <input id={field} inputMode="numeric" value={id} className="block w-full rounded border border-border bg-surface px-2 py-1"
+          onChange={event => {
+            active.current?.abort(); active.current = undefined;
+            setResult(undefined); setId(event.target.value);
+          }} />
+      </label>
+      <Button type="submit" variant="secondary" size="sm" disabled={!historyHeight(id) || result === "loading"}>{W.checkPast}</Button>
+    </form>
+    {result === "loading" && <p role="status">{W.pastReading}</p>}
+    {result === "changed" && <p role="status">{W.pastChanged}</p>}
+    {result === "failed" && <p role="status">{W.pastFailed}</p>}
+    <TradeSnapshotReads network={venueConfig.ok ? network : undefined}>{scope => found && <>
+      {!found.order && <><p role="status">{W.pastMissing}</p><IndexCoverage source={found.source} /></>}
+      {found.order && <OrderResult order={found.order} source={found.source} scope={scope}
+        withdrawn={found.order.revoked || network.withdrawn.has(found.order.snapshotId)} />}
+    </>}</TradeSnapshotReads>
+  </div>;
+}
+
+export function PastOrderLookup(props: Props) {
+  const config = venueConfig.ok ? venueConfig.config : undefined;
+  return <Lookup key={JSON.stringify([props.url, props.genesis, props.account, props.market, config?.pallet, config?.venueId, config?.rpcUrl])} {...props} />;
+}

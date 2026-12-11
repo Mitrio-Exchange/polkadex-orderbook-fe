@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Header } from "../../src/components/layout/Header";
+import { PastOrderLookup } from "../../src/features/simpleTrade/PastOrderLookup";
 import { Trade } from "../../src/pages/Trade";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IndexedOrderExport, IndexedTradeExport } from "../../src/components/wallet/IndexedHistoryExport";
@@ -34,7 +35,12 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("trades") ? (
+        {params.has("waitingOutcome") ? (
+          <QueryClientProvider client={new QueryClient()}>
+            <PastOrderLookup url="/layout-order-index" genesis={health.data._metadata.genesisHash}
+              account={params.get("account") ?? order.account} market="native_local:1" />
+          </QueryClientProvider>
+        ) : params.has("trades") ? (
           <QueryClientProvider client={new QueryClient()}>
             <IndexedTradeExport url="/layout-trade-index" genesis={health.data._metadata.genesisHash}
               account={params.get("account") ?? trade.maker} from={tradeDate} through={tradeDate}

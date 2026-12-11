@@ -72,10 +72,10 @@ const optionalHash = (v: unknown, where: string): string | null =>
 // import src/venue: `native` or `local:<id>`, and `<base>_<quote>`.
 const ASSET_TEXT = "(native|local:(0|[1-9][0-9]{0,38}))";
 const ASSET = new RegExp(`^${ASSET_TEXT}$`);
-const MARKET = new RegExp(`^${ASSET_TEXT}_${ASSET_TEXT}$`);
+export const INDEXED_MARKET = new RegExp(`^${ASSET_TEXT}_${ASSET_TEXT}$`);
 const asset = (v: unknown, where: string): string => (typeof v === "string" && ASSET.test(v) ? v : bad(where, "is not an asset"));
 const market = (v: unknown, where: string): string =>
-  typeof v === "string" && MARKET.test(v) ? v : bad(where, "is not a market id");
+  typeof v === "string" && INDEXED_MARKET.test(v) ? v : bad(where, "is not a market id");
 
 // SubQuery stores a Date as Postgres timestamp without time zone and writes it in UTC, so a
 // reply usually carries no zone: such a value is read as UTC, never in the browser's local zone.

@@ -69,6 +69,71 @@ describe("what is sent and how much is read", () => {
   });
 });
 
+describe("an indexed outcome for a waiting trade", () => {
+  const target = { genesis: healthFixture.data._metadata.genesisHash, account: ALICE, market: "native_local:1", id: "57" };
+  const row = myOrders.data.venueOrders.nodes[0];
+  it("checks the index identity before looking up the latest revision of one wallet order and pair", async () => {
+    const calls: { query: string; variables: Record<string, unknown> }[] = [];
+    const fetch: FetchLike = (_url, init) => {
+      const sent = JSON.parse(init.body); calls.push(sent);
+      return reply(calls.length === 1 ? healthFixture : { data: { ...healthFixture.data,
+        venueOrders: { nodes: [row], pageInfo: { hasNextPage: false, endCursor: "one" } } } });
+    };
+    const result = await createIndexerClient({ url: URL, fetch }).orderRecord(target);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].variables).toEqual({});
+    expect(calls[1].variables).toMatchObject({ account: ALICE, market: target.market, id: target.id });
+    expect(calls[1].query).toContain("SNAPSHOT_ID_DESC");
+    expect(result).toMatchObject({ ok: true, value: { order: { id: "57", snapshotId: "11", outcome: "cancelled" },
+      source: { genesisHash: target.genesis } } });
+  });
+
+  it.each([{ id: "01" }, { id: "18446744073709551616" }, { market: "other" }, { account: "broken" }, { genesis: "bad" }])(
+    "refuses an invalid past order reference before contacting the index (%j)", async change => {
+      const fetch = vi.fn(one(healthFixture));
+      expect((await createIndexerClient({ url: URL, fetch }).orderRecord({ ...target, ...change })).ok).toBe(false);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+  it("requires the same identified chain and deployment before and after sending the order reference", async () => {
+    const meta = healthFixture.data._metadata;
+    for (const [before, after, calls] of [
+      [{ ...meta, genesisHash: CAROL }, meta, 1], [{ ...meta, deployments: {} }, meta, 1],
+      [meta, { ...meta, genesisHash: CAROL }, 2], [meta, { ...meta, deployments: { "1": "different" } }, 2],
+      [meta, { ...meta, lastProcessedHeight: 4000 }, 2],
+    ] as const) {
+      const fetch = vi.fn<FetchLike>((_url, init) => reply(JSON.parse(init.body).query.includes("venueOrders")
+        ? { data: { _metadata: after, venueOrders: { nodes: [row], pageInfo: { hasNextPage: false, endCursor: "end" } } } }
+        : { data: { _metadata: before } }));
+      expect((await createIndexerClient({ url: URL, fetch }).orderRecord(target)).ok).toBe(false);
+      expect(fetch).toHaveBeenCalledTimes(calls);
+    }
+  });
+
+  it("keeps a withdrawn latest revision and refuses inconsistent or ambiguous order revisions", async () => {
+    const lookup = (nodes: object[], more = false) => createIndexerClient({ url: URL, fetch: (_url, init) =>
+      reply(JSON.parse(init.body).query.includes("venueOrders") ? { data: { ...healthFixture.data,
+        venueOrders: { nodes, pageInfo: { hasNextPage: more, endCursor: nodes.length ? "end" : null } } } } : healthFixture),
+    }).orderRecord(target);
+    const older = { ...row, snapshotId: "9", outcome: "resting", reason: null, tsMs: "1794994811000" };
+    expect(await lookup([{ ...row, revoked: true }, older], true)).toMatchObject({ ok: true, value: { order: { snapshotId: "11", revoked: true } } });
+    expect(await lookup([])).toMatchObject({ ok: true, value: { order: null } });
+    for (const rows of [[row, row], [older, row], [row, { ...older, side: "sell" }], [row, { ...older, price: "1" }],
+      [row, { ...older, lots: "2" }], [row, { ...older, tsMs: "1794994813000" }], [row, { ...older, filledLots: "1" }]]) {
+      expect((await lookup(rows)).ok).toBe(false);
+    }
+  });
+
+  it("refuses a waiting trade index row for the wrong market or order", async () => {
+    for (const change of [{ market: "native_local:2" }, { id: "58" }, { account: CAROL }]) {
+      const fetch: FetchLike = (_url, init) => reply(JSON.parse(init.body).query.includes("venueOrders") ? { data: {
+        ...healthFixture.data, venueOrders: { nodes: [{ ...row, ...change }], pageInfo: { hasNextPage: false, endCursor: "end" } },
+      } } : healthFixture);
+      expect((await createIndexerClient({ url: URL, fetch }).orderRecord(target)).ok).toBe(false);
+    }
+  });
+});
+
 describe("a good reply", () => {
   it("is read, as the fixture tests prove the fixture is", async () => {
     const client = createIndexerClient({ url: URL, fetch: one(tradesPage1) });

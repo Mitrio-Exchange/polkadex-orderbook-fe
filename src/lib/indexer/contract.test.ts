@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { createIndexerClient, type FetchLike } from "./client";
 import { refreshList, resilientStorage } from "./cache";
-import { DEPOSIT_FIELDS, HEALTH, MARKET_TRADES, MY_DEPOSITS, MY_ORDERS, MY_TRADES, MY_WITHDRAWALS, ORDER_FIELDS, REVOKED_SNAPSHOTS, TRADE_FIELDS, WITHDRAWAL_FIELDS } from "./queries";
+import { DEPOSIT_FIELDS, HEALTH, MARKET_TRADES, MY_DEPOSITS, MY_ORDERS, ORDER_RECORD, MY_TRADES, MY_WITHDRAWALS, ORDER_FIELDS, REVOKED_SNAPSHOTS, TRADE_FIELDS, WITHDRAWAL_FIELDS } from "./queries";
 import health from "./fixtures/health.json";
 import marketTrades from "./fixtures/marketTrades.json";
 import myDeposits from "./fixtures/myDeposits.json";
@@ -88,6 +88,10 @@ describe("the fixtures and the queries match INDEXER.md", () => {
     expect(MY_TRADES).toContain("orderBy: [SEQ_ASC, FILL_ASC]");
     expect(MY_TRADES).toContain("filter: { or: [{ maker: { equalTo: $account } }, { taker: { equalTo: $account } }] }");
     expect(MY_ORDERS).toContain("orderBy: [SNAPSHOT_ID_ASC, ID_ASC]");
+    expect(ORDER_RECORD).toContain("orderBy: [SNAPSHOT_ID_DESC]");
+    expect(ORDER_RECORD).toContain("first: 2");
+    for (const key of ["account", "market", "id"]) expect(ORDER_RECORD).toContain(key + ": { equalTo: $" + key + " }");
+    expect(ORDER_RECORD).toContain(ORDER_FIELDS);
     expect(MY_DEPOSITS).toContain("orderBy: [BLOCK_NUMBER_ASC, ID_ASC]");
     expect(MY_WITHDRAWALS).toContain("orderBy: [BLOCK_NUMBER_ASC, ID_ASC]");
     expect(MARKET_TRADES).toContain("tsMs: { greaterThanOrEqualTo: $fromMs }");
