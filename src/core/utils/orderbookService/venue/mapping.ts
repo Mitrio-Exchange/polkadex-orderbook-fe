@@ -94,6 +94,7 @@ export const toUserTrade = (w: WireTrade, t: Terms, market: Market, main: string
     market,
     // The indexer builds its VenueTrade id the same way, so History can merge the two.
     tradeId: tradeId(w.seq, w.maker_order_id, w.taker_order_id),
+    execution: { role: maker ? "maker" : "taker", price: w.price, lots: w.lots },
     price: Number(price),
     priceText: price,
     qty: Number(lotsText(w.lots, t)),

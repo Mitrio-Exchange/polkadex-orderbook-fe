@@ -60,6 +60,8 @@ export type MaybePaginated<T> = {
 export interface Trade {
   market: MarketBase;
   tradeId: string;
+  /** Exact gateway fill terms. Older mapped records may only have the wallet receipt. */
+  execution?: { role: "maker" | "taker"; price: string; lots: string };
   price: number;
   priceText?: string;
   qty: number;
