@@ -158,6 +158,21 @@ it("rejects later fills and resting sizes contradicted by the earlier signed exe
   expect(single(laterFill).walletOrders(trade.maker, 0, 1800000000000, earlier)).toEqual([]);
 });
 
+it("totals exact signed receipts by order for the taker buy and both executions of the maker sell", () => {
+  const window = verifyOutcomes(file, anchor);
+  const maker: IndexedOrder = { ...closedOrder, id: "20", account: trade.maker, side: "sell", lots: "10",
+    filledLots: "10", tsMs: 1700000022000 };
+  expect(window.orderReceipt(closedOrder)).toEqual({ coin: "native", fee: "1", gross: "400", net: "399" });
+  expect(window.orderReceipt(maker)).toEqual({ coin: "local:1", fee: "2", gross: "2500", net: "2498" });
+});
+
+it("withholds a signed order receipt for partial executions or conflicting terms", () => {
+  expect(single(bytesOf(3)).orderReceipt(closedOrder)).toBeNull();
+  const window = verifyOutcomes(file, anchor);
+  expect(window.orderReceipt({ ...closedOrder, lots: "5" })).toBeNull();
+  expect(window.orderReceipt({ ...closedOrder, revoked: true })).toBeNull();
+});
+
 it("checks an indexed order against its acceptance, executions and final outcome in one signed file", () => {
   const window = verifyOutcomes(file, anchor);
   expect(window.orderEvidence(closedOrder)).toBe("matched");

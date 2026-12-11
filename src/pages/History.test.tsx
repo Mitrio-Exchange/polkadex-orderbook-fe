@@ -3940,6 +3940,46 @@ describe("indexed order history for the selected dates", () => {
     return { items, archive };
   }
 
+  it("exports the exact signed order receipt even when no index was configured", async () => {
+    historySource = { state: "none" };
+    wallet.main = orderOwner;
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    const view = open([]);
+    const date = new Date(Number(signedOrder.tsMs)); view.rerender(tree(date, date));
+    const api = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale"
+        ? new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale))) : api(input, init)));
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    const list = await screen.findByRole("list", { name: "Wallet orders in the checked file" });
+    const row = within(list).getByRole("listitem");
+    expect(within(row).getByText("Net in the coin's smallest units").nextElementSibling).toHaveTextContent("399");
+    const [head, line] = await downloadHistoryCsv("Save wallet orders from this file");
+    const field = (label: string) => line.split(",")[head.split(",").indexOf(label)];
+    expect([field("Coin received"), field("Fee (smallest units)"), field("Gross in the coin's smallest units"),
+      field("Net in the coin's smallest units")]).toEqual(["native", "1", "400", "399"]);
+    expect(field("Final network record ID")).toBe(orderAnchor.finalizedHash);
+  });
+
+  it("includes the proven coin and execution totals in both wallet order CSVs and drops them on withdrawal", async () => {
+    wallet.trade = "5Trade";
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    const { items: [item] } = await showSignedOrders();
+    await userEvent.click(within(item).getByRole("button", { name: "Check order file" }));
+    await within(item).findByText("This order matches the file.");
+    async function receipt(label: string) {
+      const [head, line] = await downloadHistoryCsv(label);
+      return ["Coin received", "Fee (smallest units)", "Gross in the coin's smallest units", "Net in the coin's smallest units"].map(field =>
+        line.split(",")[head.split(",").indexOf(field)]);
+    }
+    for (const label of [save, combinedOrders]) expect(await receipt(label)).toEqual(["native", "1", "400", "399"]);
+    const source = readHealth(healthFixture.data._metadata, "health");
+    act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["47"])); });
+    await within(item).findByText("Network record withdrawn");
+    for (const label of [save, combinedOrders]) expect(await receipt(label)).toEqual(["", "", "", ""]);
+  });
+
   it.each(["funding wallet", "trading key"])("checks a past order from Wallet History and exports the finalized evidence (%s)", async mode => {
     readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
     if (mode === "trading key") wallet.trade = "5Trade";
