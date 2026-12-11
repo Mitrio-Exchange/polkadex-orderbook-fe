@@ -1,3 +1,4 @@
+import { TransferRangeDetails, transferPageCells, type TransferReportScope } from "@/components/wallet/TransferRangeDetails";
 import { RecentTransferDetails, transferPageHeaders } from "@/components/wallet/RecentTransferDetails";
 import { LastRead } from "@/components/wallet/HistoryLastRead";
 import { TransferRecordLink } from "@/components/wallet/TransferRecordLink";
@@ -535,6 +536,10 @@ function TradeHistoryContent({ recent, connected, indexed, indexRead, snapshotSc
   );
 }
 
+function validReadTime(time: number | undefined) {
+  return typeof time === "number" && Number.isFinite(new Date(time).getTime()) ? time : undefined;
+}
+
 function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | null }) {
   const connected = useIsConnected();
   const { selectedAddresses } = useProfile();
@@ -550,7 +555,7 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
   />;
   const listState = resolveListState(state.props);
   const readTime = isSend ? transfers.withdrawCheckedAt : transfers.depositCheckedAt;
-  const checkedAt = typeof readTime === "number" && Number.isFinite(new Date(readTime).getTime()) ? readTime : undefined;
+  const checkedAt = validReadTime(readTime);
   const recentAvailable = listState === "empty" || listState === "ready";
   const lastRead = recentAvailable && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} label={HISTORY.transferLastRead} /> : null;
@@ -586,13 +591,13 @@ function transferPageRead(pages?: readonly { source?: IndexerHealth; readAt?: nu
   if (!page) return undefined;
   // Cached pages from before source coverage was retained still supply their transfer rows.
   if (!page.source) return null;
-  return { readAt: page.readAt, height: page.source.lastProcessedHeight,
+  return { readAt: validReadTime(page.readAt), height: page.source.lastProcessedHeight,
     target: page.source.targetHeight, gap: blocksBehindTarget(page.source) };
 }
 type TransferRowsProps = {
   items: CheckedSend[]; tab: TransferTab; range: DateRange | null; checkedAt?: number; coverage?: string;
   pageRead?: ReturnType<typeof transferPageRead>;
-  reportFor?: { account: string; genesis: string };
+  reportFor?: TransferReportScope;
 };
 
 function TransferReadButtons({ pager, pageRead, firstLabel, nextLabel, rangeLabel }: {
@@ -629,7 +634,7 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
   const { rows, checks, unresolved } = useIndexedDeposits(items, events, assets, url, config, account);
   const hasMore = !sourceChanged && list.hasNextPage;
   const allRead = range && data && !hasMore && !list.isFetching && !list.isError && !unresolved;
-  const reportFor = allRead && recentAvailable ? { account, genesis: config.genesisHash } : undefined;
+  const reportFor = allRead ? { account, genesis: config.genesisHash, indexOnly: !recentAvailable } : undefined;
   const messages = [allRead && HISTORY.allDepositPages, paused && HISTORY.depositRangePaused, data && HISTORY.depositPagesRead, recentFailed && HISTORY.depositLogFailed, hasMore && HISTORY.depositsRemain,
     list.isError && (sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.depositPagesFailed),
     data && !events.length && !list.isError && HISTORY.depositsEmpty, unresolved && HISTORY.depositMatches].filter(Boolean);
@@ -667,7 +672,7 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   const { rows, confirmed, conflict } = mergeCollectedSends(recent, events, [...assets, ...items.map(row => row.asset)]);
   const source = recentAvailable ? HISTORY.collectionsCoverage : HISTORY.onlyCollections;
   const allRead = range && data && !hasMore && !list.isError && !list.isFetching && !conflict;
-  const reportFor = allRead && recentAvailable ? { account, genesis } : undefined;
+  const reportFor = allRead ? { account, genesis, indexOnly: !recentAvailable } : undefined;
   const coverage = data || list.isError ? [data ? source : HISTORY.coverage.withdrawals, hasMore && HISTORY.collectionsRemain,
     list.isError && issue, conflict && HISTORY.collectionsConflict, allRead && HISTORY.allCollectionPages].filter(Boolean).join(" ") : undefined;
   return <>
@@ -691,33 +696,20 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   </>;
 }
 
-function transferPageCells(pageRead: TransferRowsProps["pageRead"]) {
-  return [pageRead?.readAt === undefined ? undefined : new Date(pageRead.readAt).toISOString(),
-    pageRead?.height, pageRead?.target, pageRead?.gap.toString()];
-}
-
 function TransferRows({ items, tab, range, checkedAt, coverage, pageRead, reportFor }: TransferRowsProps) {
   const rows = range ? items.filter(row => {
     const date = transferDate(row);
     return date && date >= range.dateFrom && date <= range.dateTo;
   }) : items;
   const hasUndated = range !== null && items.some(row => !transferDate(row));
-  const missingTime = checkedAt === undefined || pageRead?.readAt === undefined;
   return <>
     {hasUndated && <p className="px-4 py-2 text-sm text-muted">{HISTORY.undatedOmitted}</p>}
     {rows.length > 0
       ? <TxList items={rows} pageRead={pageRead} tab={tab} range={range} coverage={coverage} hasUndated={hasUndated} checkedAt={checkedAt} />
       : <div className="space-y-2 px-4 py-6">
-          <p className="text-sm text-muted">{HISTORY.noMatchingTransfers}</p>
-          {range && reportFor && (missingTime ? <p className="text-sm text-muted">{HISTORY.missingRangeTime}</p> : <ExportCsvButton
-            rows={[reportFor]} label={HISTORY.saveRangeDetails} filenameLabel={HISTORY[tab]}
-            headers={[HISTORY.transferList, HISTORY.archiveWallet, HISTORY.networkGenesis,
-              HISTORY.rangeStart, HISTORY.rangeEnd,
-              HISTORY.matchingTransfers, HISTORY.coverageColumn,
-              HISTORY.lastReadColumn, ...transferPageHeaders]}
-            toRow={scope => [HISTORY[tab], scope.account, scope.genesis, historyDate(range.dateFrom), historyDate(range.dateTo),
-              rows.length, [coverage, hasUndated && HISTORY.undatedOmitted].filter(Boolean).join(" "),
-              new Date(checkedAt).toISOString(), ...transferPageCells(pageRead)]} />)}
+          {range && reportFor ? <TransferRangeDetails scope={reportFor} tab={tab} range={range}
+            pageRead={pageRead} checkedAt={checkedAt} coverage={coverage} hasUndated={hasUndated} />
+            : <p className="text-sm text-muted">{HISTORY.noMatchingTransfers}</p>}
         </div>}
   </>;
 }
