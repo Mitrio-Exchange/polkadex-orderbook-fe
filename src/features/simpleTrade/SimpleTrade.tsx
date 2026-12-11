@@ -115,6 +115,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const readiness = useOrderReadiness(!!market);
 
   const { side, typed } = draft;
+  const tabs = useRef<Record<Side, HTMLButtonElement | null>>({ buy: null, sell: null });
   const setSide = (side: Side) => setDraft((current) => ({ ...current, side }));
   const setTyped = (typed: string) => setDraft((current) => ({ ...current, typed }));
   const [stage, setStage] = useState<Stage>({ at: "form" });
@@ -253,7 +254,23 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           {(["buy", "sell"] as const).map((s) => (
             <button
               key={s}
+              ref={(node) => { tabs.current[s] = node; }}
               role="tab"
+              tabIndex={side === s ? 0 : -1}
+              onKeyDown={(event) => {
+                if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                let next: Side;
+                switch (event.key) {
+                  case "Home": next = "buy"; break;
+                  case "End": next = "sell"; break;
+                  case "ArrowLeft":
+                  case "ArrowRight": next = s === "buy" ? "sell" : "buy"; break;
+                  default: return;
+                }
+                event.preventDefault();
+                setSide(next);
+                tabs.current[next]?.focus();
+              }}
               aria-selected={side === s}
               onClick={() => setSide(s)}
               className={cn(
