@@ -75,6 +75,7 @@ type HistoryRenderer<R> = (rows: R[] | null, indexRead: IndexRangeRead | null, s
 type ExportProps<K extends RangeKind, R> = IndexedHistoryRange & {
   view: RangeFormat<K, R>;
   renderHistory?: HistoryRenderer<R>;
+  renderDownload?: (rows: R[], index: IndexRangeRead) => ReactNode;
   recent?: Trade[];
 };
 
@@ -129,6 +130,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
       <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
       {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
       {note && <p className="text-xs text-muted">{note}</p>}
+      {props.renderDownload?.(rows, indexRead)}
       <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
         label={view.save} filenameLabel={view.file}
         toRow={row => [...view.cells(row), indexRead.from, indexRead.through, indexRead.checkedAt, view.complete,
@@ -140,7 +142,9 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   </div>;
 }
 
-export function IndexedOrderExport(props: IndexedHistoryRange) { return <RangeExport {...props} view={orders} />; }
+export function IndexedOrderExport(props: IndexedHistoryRange & { renderDownload?: ExportProps<"orders", IndexedOrder>["renderDownload"] }) {
+  return <RangeExport {...props} view={orders} />;
+}
 export function IndexedTradeExport(props: IndexedHistoryRange & {
   recent?: Trade[]; renderHistory?: HistoryRenderer<WalletTradeLeg>;
 }) {

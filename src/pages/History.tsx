@@ -27,6 +27,7 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
 import { Button, Card } from "@/ui";
+import { ReconciledOrderCsv } from "@/components/wallet/OrderCsv";
 import { executedAmount, historyPrice, tradeSide, type IndexRangeRead } from "@/components/wallet/TradeCsv";
 import { depositHash } from "@/lib/wallet/depositHistory";
 import { balanceText } from "@/lib/wallet/exactCapacity";
@@ -150,13 +151,7 @@ export function History() {
             </div>
           </div>
           <div className="min-h-[300px]">
-            {tab === HISTORY_TAB.trades && indexedRange && selectedAddresses.tradeAddress
-              ? <TradeHistoryRows range={indexedRange} />
-              : <>
-                <HistoryList tab={tab} transferRange={transferRange} />
-                {tab === HISTORY_TAB.trades && indexedRange && <IndexedTradeExport {...indexedRange} />}
-                {tab === HISTORY_TAB.orders && indexedRange && <IndexedOrderExport {...indexedRange} />}
-              </>}
+            <HistoryList tab={tab} transferRange={transferRange} indexedRange={indexedRange ?? undefined} />
           </div>
         </Card>
       </ConnectGate>
@@ -164,13 +159,9 @@ export function History() {
   );
 }
 
-const historyLists = {
-  open: OpenOrders,
-  orders: OrderHistoryRows,
-  trades: TradeHistoryRows,
-};
-
-function HistoryList({ tab, transferRange = null }: { tab: HistoryTab; transferRange?: DateRange | null }) {
+function HistoryList({ tab, transferRange = null, indexedRange }: {
+  tab: HistoryTab; transferRange?: DateRange | null; indexedRange?: IndexedHistoryRange;
+}) {
   const { selectedAddresses } = useProfile();
   if (tab !== HISTORY_TAB.deposits && selectedAddresses?.mainAddress && !selectedAddresses.tradeAddress) {
     const prompt = <p className="px-4 py-6 text-sm text-muted">
@@ -182,11 +173,15 @@ function HistoryList({ tab, transferRange = null }: { tab: HistoryTab; transferR
       <IndexedSends items={[]} range={transferRange} recentAvailable={false} url={indexerSetting.url}
         genesis={venueConfig.config.genesisHash} account={selectedAddresses.mainAddress} />
     </>;
-    return prompt;
+    return <>{prompt}
+      {indexedRange && tab === HISTORY_TAB.trades && <IndexedTradeExport {...indexedRange} />}
+      {indexedRange && tab === HISTORY_TAB.orders && <IndexedOrderExport {...indexedRange} />}
+    </>;
   }
   if (tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals) return <TransferHistory tab={tab} range={transferRange} />;
-  const List = historyLists[tab];
-  return <List />;
+  if (tab === HISTORY_TAB.orders) return <OrderHistoryRows range={indexedRange} />;
+  if (tab === HISTORY_TAB.trades) return <TradeHistoryRows range={indexedRange} />;
+  return <OpenOrders />;
 }
 
 export function OrderHistory() {
@@ -329,7 +324,7 @@ function displayHistoryDecimal(value: string | null, places?: number): string {
   return decimal.toFormat(Math.max(minimum, decimal.decimalPlaces() ?? 0));
 }
 
-function OrderHistoryRows() {
+function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {
   const { dateFrom, dateTo } = useSessionProvider();
   // rowsPerPage is a required argument - the previous `useOrderHistory() as any`
   // passed none, so the page size reached the API as undefined.
@@ -349,16 +344,21 @@ function OrderHistoryRows() {
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} observedDates={observedDates} /> : null;
-  if (notReady(state)) return <>{lastRead}{state}</>;
+  const indexed = range && <IndexedOrderExport {...range} renderDownload={connected && !isLoading && !isError
+    ? (rows, index) => <ReconciledOrderCsv indexed={rows} recent={orderHistory} index={index}
+        exchangeTime={checkedAt === undefined ? "" : new Date(checkedAt).toISOString()} exchangeCoverage={rangeCoverage("orders", hasUndated)} />
+    : undefined} />;
+  if (notReady(state)) return <>{lastRead}{state}{indexed}</>;
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr]";
   return (
-    <Table cols="5">
+    <><Table cols="5">
       {/* Exports exactly the rows rendered below, so a filtered view exports
           the filtered thing. Renders nothing when the list is empty. */}
       {lastRead}
       <div className="flex justify-end px-3 pt-2">
         <ExportCsvButton
           rows={orderHistory}
+          label={range ? HISTORY.exportRecentOrders : undefined}
           filenameLabel="order history"
           headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.orderId, HISTORY.recordedFill, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
@@ -396,7 +396,7 @@ function OrderHistoryRows() {
           <span className="text-right text-muted">{orderStatusText(o.status)}</span>
         </div>
       ))}
-    </Table>
+    </Table>{indexed}</>
   );
 }
 

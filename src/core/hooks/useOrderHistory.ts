@@ -36,13 +36,13 @@ export const useOrderHistory = (
     error: orderHistoryError,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: QUERY_KEYS.orderHistory(
+    queryKey: [...QUERY_KEYS.orderHistory(
       dateFrom,
       dateTo,
       address,
       rowsPerPage,
       basedOnFundingAccount
-    ),
+    ), mainAddress],
     enabled: shouldFetchOrderHistory,
     // venue api.md §9: the account's newest orders arrive whole, so there is one page and no token.
     queryFn: async () => historyRangePage((await venueService().account(trader).orders()).history, dateFrom, dateTo),
