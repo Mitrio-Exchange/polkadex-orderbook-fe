@@ -1,6 +1,6 @@
 // Drive the shipping account provider with Nova's documented browser marker and Polkadot.js bridge.
 import { expect, test } from "@playwright/test";
-import { CONNECT_WALLET, DEVICE_SETUP, TERMS } from "../lib/words";
+import { CONNECT_WALLET, DEVICE_SETUP, SETUP_REVIEW, TERMS } from "../lib/words";
 
 declare global {
   interface Window {
@@ -92,4 +92,24 @@ test("a phone can copy its market without sending a draft to the wallet browser"
   }
   await page.keyboard.press("Escape");
   await expect(amount).toHaveValue("123.456");
+});
+
+test("keeps the keyboard inside Get a wallet and returns it to Connect wallet", async ({ page }) => {
+  await page.goto("/trading/UnitVQ?view=simple");
+  const opener = page.getByRole("button", { name: TERMS.connectWallet, exact: true }).first();
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+  await expect(dialog.getByRole("heading", { name: CONNECT_WALLET.getWallet })).toBeVisible();
+  await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  const first = dialog.getByRole("button", { name: "Close" });
+  const last = dialog.getByRole("button", { name: SETUP_REVIEW.advanced });
+  await first.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(last).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
