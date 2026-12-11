@@ -3068,7 +3068,7 @@ describe("indexed order history for the selected dates", () => {
       await screen.findByRole("button", { name: save });
       expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
       expect(screen.queryByText("No recent orders to show.")).toBeNull();
-      expect(screen.getByText("Waiting for a connection to read your recent orders.")).toBeVisible();
+      expect(screen.getByText("Your orders will load when you are back online.")).toBeVisible();
       await act(async () => onlineManager.setOnline(true));
       expect(await screen.findByRole("button", { name: combinedOrders })).toBeEnabled();
     } finally {
