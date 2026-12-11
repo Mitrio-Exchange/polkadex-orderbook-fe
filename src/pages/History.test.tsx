@@ -2012,6 +2012,9 @@ describe("indexed trade range export", () => {
     await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
     expect(await within(receipt).findByText(outcomesRoot)).toBeVisible();
     expect(within(receipt).getByText(finalizedHash)).toBeVisible();
+    expect(within(receipt).getByText("Final network record ID").nextElementSibling).toHaveTextContent(finalizedHash);
+    expect(within(receipt).getByText("Final network height").nextElementSibling).toHaveTextContent("4850");
+    expect(within(receipt).getByText("Trade file root").nextElementSibling).toHaveTextContent(outcomesRoot);
     expect(within(receipt).getByText("4850")).toBeVisible();
     expect(within(receipt).getByText("The trade file still needs a check.")).toBeVisible();
     expect(readTradeAnchor.mock.calls[0][0]).toMatchObject({

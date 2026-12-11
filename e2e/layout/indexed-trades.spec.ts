@@ -43,7 +43,7 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     const sell = trades.data.venueTrades.nodes[1];
     await page.route("**/layout-trade-index", async route => {
       const { query } = route.request().postDataJSON();
-      const pageInfo = { endCursor: null, hasNextPage: false };
+      const pageInfo = { endCursor: "last", hasNextPage: false };
       const data = query.includes("venueTrades") ? { ...health.data, venueTrades: { nodes: [{ ...sell, revoked: false }], pageInfo } }
         : query.includes("venueSnapshots") ? { ...health.data, venueSnapshots: { nodes: [], pageInfo } } : health.data;
       await route.fulfill({ json: { data } });
