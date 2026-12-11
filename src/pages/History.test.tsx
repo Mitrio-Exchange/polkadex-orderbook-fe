@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format } from "date-fns";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as SessionContext } from "@orderbook/core/providers/user/sessionProvider/context";
 import { useOrderHistory as readOrders } from "@orderbook/core/hooks/useOrderHistory";
 import { useTradeHistory as readTrades } from "@orderbook/core/hooks/useTradeHistory";
@@ -14,6 +14,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import type { IndexerSetting } from "@/config/indexer";
 import healthFixture from "@/lib/indexer/fixtures/health.json";
+import fillsFixture from "@/lib/indexer/fixtures/myTrades.page1.json";
 import depositFixture from "@/lib/indexer/fixtures/myDeposits.json";
 import withdrawalFixture from "@/lib/indexer/fixtures/myWithdrawals.json";
 import { History, OrderHistory, TradeHistory } from "./History";
@@ -453,7 +454,7 @@ describe("snapshot evidence for recent gateway history", () => {
   });
 });
 
-async function downloadHistoryCsv() {
+async function downloadHistoryCsv(label = "Export CSV") {
   const capture = vi.fn();
   const original = URL.createObjectURL;
   const revoke = URL.revokeObjectURL;
@@ -461,7 +462,7 @@ async function downloadHistoryCsv() {
   URL.revokeObjectURL = vi.fn();
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   try {
-    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await userEvent.click(screen.getByRole("button", { name: label }));
     const csv = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
@@ -1770,5 +1771,158 @@ describe("indexed deposits in Funds added", () => {
       client.clear();
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("indexed trade range export", () => {
+  const [buy, sell] = fillsFixture.data.venueTrades.nodes;
+  const from = new Date(Number(buy.tsMs));
+  const through = new Date(Number(sell.tsMs));
+  const read = "Read indexed trades for these dates";
+  const download = "Export indexed trades";
+  const db = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function page(nodes: unknown[], endCursor: string | null, hasNextPage = false) {
+    return { data: { ...healthFixture.data, venueTrades: { nodes, pageInfo: { endCursor, hasNextPage } } } };
+  }
+  const accountCalls = vi.fn();
+  function serve(responses: unknown[], health: unknown = healthFixture) {
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (!query.includes("venueTrades")) return new Response(JSON.stringify(health));
+      accountCalls(variables);
+      return new Response(JSON.stringify(responses.shift()));
+    }));
+  }
+  const tree = (start = from, end = through) => <QueryClientProvider client={db}>
+    <MemoryRouter initialEntries={["/wallet/activity?tab=trades"]}>
+      <SessionContext value={{ dateFrom: start, dateTo: end, dispatchUserSessionData: vi.fn() }}><History /></SessionContext>
+    </MemoryRouter>
+  </QueryClientProvider>;
+  beforeEach(() => {
+    accountCalls.mockClear();
+    historySource = { state: "ready", url: "/history-index" };
+    wallet.main = buy.taker;
+    wallet.trade = "";
+  });
+  afterEach(() => {
+    db.clear();
+    wallet.main = "5Main";
+    wallet.trade = "5Trade";
+    historySource = { state: "none" };
+    vi.unstubAllGlobals();
+  });
+
+  it("reads both inclusive boundaries on demand without a trading key and exports the exact legs and coverage", async () => {
+    const gross = "90071992547409930123";
+    serve([page([buy], "one", true), page([{ ...sell, taker: sell.maker, quoteAmount: gross, revoked: true }], "two")]);
+    const view = render(tree());
+    expect(accountCalls).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: download })).toBeVisible();
+    expect(accountCalls.mock.calls.map(([v]) => [v.after, v.account, v.fromMs, v.throughMs])).toEqual(
+      [null, "one"].map(after => [after, buy.taker, buy.tsMs, sell.tsMs]));
+    const [header, ...lines] = await downloadHistoryCsv(download);
+    const fields = header.split(",");
+    const records = lines.map(line => Object.fromEntries(line.split(",").map((v, i) => [fields[i], v])));
+    expect(records).toHaveLength(3);
+    const find = (id: string, role: string) => records.find(r => r["Trade ID"] === id && r.Role === role);
+    expect(find(buy.id, "Order that matched it")).toMatchObject({ Side: "Buy", "Date (UTC)": from.toISOString(), "Size (lots)": buy.lots,
+      "Price (quote units per lot)": buy.price, "Quote sum in the coin's smallest units": buy.quoteAmount, "Coin received": "native",
+      "Fee (smallest units)": buy.takerFee, "Gross in the coin's smallest units": "", "Net in the coin's smallest units": "",
+      "Network record": "Network record not checked", "Amount note": "Buy totals are blank. The index gives the size in lots.", "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
+      "Rows shown": "All trade pages returned by the index for these dates." });
+    expect(find(sell.id, "Order on the book")).toMatchObject({ Side: "Sell", "Coin received": "local:1", "Fee (smallest units)": sell.makerFee,
+      "Gross in the coin's smallest units": gross, "Net in the coin's smallest units": (BigInt(gross) - BigInt(sell.makerFee)).toString(),
+      "Network record": "Network record withdrawn" });
+    expect(find(sell.id, "Order that matched it")).toMatchObject({ Side: "Buy", "Fee (smallest units)": sell.takerFee, "Coin received": "native",
+      "Size (lots)": "", "Quote sum in the coin's smallest units": "",
+      "Trade size note": "Size and quote sum appear once per trade ID." });
+    expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
+    view.rerender(tree(through, through));
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+    view.rerender(tree());
+    wallet.main = sell.taker;
+    view.rerender(tree());
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+  });
+
+  it("withholds the export on an interrupted range and resumes at the failed cursor", async () => {
+    wallet.trade = "5Trade";
+    serve([page([buy], "one", true), { errors: [{ message: "temporarily unavailable" }] }, page([sell], "two")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Could not read these records. Try again.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: download })).toBeVisible();
+    expect(accountCalls.mock.calls.map(([v]) => v.after)).toEqual([null, "one", "one"]);
+  });
+
+  it.each([
+    ["overlapping fill IDs", [buy, { ...buy, fill: buy.fill + 1 }]],
+    ["a negative seller receipt", [{ ...sell, makerFee: (BigInt(sell.quoteAmount) + 1n).toString() }]],
+  ])("refuses ambiguous accounting for %s", async (_reason, nodes) => {
+    serve([page(nodes as unknown[], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The trade records do not match. Try the read again.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+  });
+
+  it("pauses after 20 pages and exports only after the last page", async () => {
+    serve(Array.from({ length: 21 }, (_, i) => {
+      const seq = String(200 + i);
+      return page([{ ...buy, seq, id: `${seq}:${buy.makerOrder}:${buy.takerOrder}` }], seq, i < 20);
+    }));
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("This read paused. Read again for more records.")).toBeVisible();
+    expect(accountCalls).toHaveBeenCalledTimes(20);
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: download })).toBeVisible();
+    expect(await downloadHistoryCsv(download)).toHaveLength(22);
+    expect(accountCalls.mock.lastCall?.[0].after).toBe("219");
+  });
+
+  it("can re-read a finished range from the start and replace a conflicting or stale result", async () => {
+    serve([page([buy, { ...buy, fill: buy.fill + 1 }], "one"), page([sell], "two"), page([], null)]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText("The trade records do not match. Try the read again.");
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: download })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The index returned no trades for these dates.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+    expect(accountCalls.mock.calls.map(([v]) => v.after)).toEqual([null, null, null]);
+  });
+
+  it("finishes an offline read with a retry and no empty claim", async () => {
+    const online = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    try {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+      render(tree());
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      expect(await screen.findByText("Could not read these records. Try again.")).toBeVisible();
+      expect(screen.getByRole("button", { name: read })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: download })).toBeNull();
+      expect(screen.queryByText("The index returned no trades for these dates.")).toBeNull();
+    } finally {
+      onlineManager.setOnline(online);
+    }
+  });
+
+  it("distinguishes a successful empty range from unavailable chain evidence", async () => {
+    serve([], { data: { _metadata: { ...healthFixture.data._metadata, genesisHash: buy.taker } } });
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("Could not read these records. Try again.")).toBeVisible();
+    expect(accountCalls).not.toHaveBeenCalled();
+    serve([page([], null)]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The index returned no trades for these dates.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
   });
 });
