@@ -139,10 +139,12 @@ export const toOpenOrder = (
 ): Order => {
   const remaining = BigInt(o.remaining_lots) * t.lot;
   const quantity = h ? BigInt(h.qty) : remaining;
+  const price = priceText(o.price, t);
   return {
     tradeAddress,
     orderId: String(o.order_id),
-    price: Number(priceText(o.price, t)),
+    price: Number(price),
+    priceText: price,
     averagePrice: UNKNOWN,
     type: "LIMIT",
     status: "OPEN",
@@ -153,6 +155,7 @@ export const toOpenOrder = (
     side: sideOf(o.side),
     quantity: unitsText(quantity, t.baseDecimals),
     filledQuantity: unitsText(quantity - remaining, t.baseDecimals),
+    remainingQuantity: unitsText(remaining, t.baseDecimals),
   };
 };
 

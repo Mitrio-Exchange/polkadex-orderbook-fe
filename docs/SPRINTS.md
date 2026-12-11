@@ -7,6 +7,32 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 65, Waiting order amounts and CSV (#64)
+
+The Waiting tab shows the limit price and the amount still on the book for each order. Its CSV exports those amounts, the order ID, pair, side, coin units, status, available UTC order date and the scope of the read. Both views use the venue's decimal price and remaining lots. For older rows the app can subtract the recorded fill from the order size. Missing or inconsistent amounts stay unknown. Loading, failed and empty lists offer no download.
+
+**Red run.**
+
+At b3ced51, running `yarn vitest run src/pages/History.test.tsx src/core/utils/orderbookService/venue/mapping.test.ts` produced six failures and 127 passes. Waiting had no export or remaining-size heading. Both mapping cases returned undefined for the source price text. Compiling the public order type test also failed with TS2344 because remainingQuantity was absent.
+
+**Green run.**
+
+All 5,292 tests in 273 files passed, including 100 History tests and 33 venue mapping tests. Application TypeScript, the public Order type test, repository guards and the production build passed. All 13 deliberate mutations were caught and restored.
+
+**Mutation probes.**
+
+- The mapping tests caught rounding the exact price and substituting the original size for the remaining lots. The public type test caught making the new field mandatory for older records.
+- The screen test caught rounding the displayed price, showing the original size, ignoring older fills and guessing a replacement for a damaged remaining amount.
+- The CSV cases caught exporting the original size, assigning Sell to a missing side, swapping the coin units, exporting historical coverage and dropping the UTC date. The failed-read test caught exporting cached rows after an error.
+
+**Not done.**
+
+Waiting describes the current book. The export makes no claim about historical range coverage or fees. Full indexed History and live reconciliation remain open under #64. UX review used the repository copy because the maintained notes were unavailable.
+
+- TDD-red: b3ced51 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: b3ced51 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/venue/mapping.ts
+- TDD-red: b3ced51 | src/core/utils/orderbookService/types.test.ts | src/core/utils/orderbookService/types.ts
+
 ## 2026-12-10 - Iteration 64, rebuilding inconsistent transfer caches (#63)
 
 Indexed deposits and withdrawals now validate the saved list and its resume point together. A resume point must identify a stored transfer in the latest block. Repeated IDs, out-of-order rows and inconsistent empty or complete states trigger a fresh read from the first page. A valid partial read can resume even when its last source row sorts before another transfer in the same block.

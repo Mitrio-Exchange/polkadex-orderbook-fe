@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-10, Iteration 65. PR #170 merged. Waiting shows and exports the exact limit price and size still on the book (#64). Full indexed History remains open. Chain Transfers (#63) is queued for December 11.
+
 2026-12-10, Iteration 64. PR #169 merged. Indexed transfer caches rebuild when their rows and resume point disagree (#63). Live indexed reconciliation remains open. History v2 (#64) is queued for December 11.
 
 2026-12-10, Iteration 63. PR #168 merged. Transfer history shows and exports the last successful read time for each list (#64). Full indexed coverage remains open. Chain Transfers (#63) is queued for December 11.
@@ -32,8 +34,6 @@
 
 2026-12-10, Iteration 49. PR #154 merged. Recent order and trade rows display exact venue prices, consistent with CSV exports (#64). Chain transfers (#63) are queued for December 11.
 
-2026-12-10, Iteration 48. PR #153 merged. Withdrawal rows and CSV exports show the shared gateway/indexer reference (#63). Live indexed reconciliation remains open.
-
-Iterations 3 through 47 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
+Iterations 3 through 48 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.
 
 Newest first, dated, under 40 lines. Repo: Mitrio-Exchange/polkadex-orderbook-fe. Engineering record: docs/SPRINTS.md (status), docs/HANDOVER.md, docs/RELEASE-BACKLOG.md (frozen). Older entries: git history of this file.

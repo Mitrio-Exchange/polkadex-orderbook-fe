@@ -11,6 +11,9 @@ import { useSessionProvider } from "@orderbook/core/providers/user/sessionProvid
 import { useEffect, useState, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
+import { WAITING_TRADES } from "@/copy/waitingTrades";
+import { fillAmounts } from "@orderbook/core/helpers/fillReport";
+import type { Market, Order } from "@orderbook/core/utils/orderbookService/types";
 import {
   useOpenOrders,
   useOrderHistory,
@@ -241,7 +244,7 @@ function RowDate({ timestamp }: { timestamp: unknown }) {
 
 function OpenOrders() {
   const connected = useIsConnected();
-  const { openOrders, isLoading, isError } = useOpenOrders(undefined as any);
+  const { openOrders, isLoading, isError } = useOpenOrders();
   // Was `isLoading -> Loader; !length -> Empty`, with no failure branch at all.
   // Because these hooks use initialData: [], a failed read reached this code as
   // an empty array and rendered "No open orders" to someone who had some.
@@ -258,24 +261,49 @@ function OpenOrders() {
     />
   );
   if (notReady(state)) return state;
+  const rows = openOrders.map((order: Order & { id?: string; symbol?: string }) => {
+    const market: Partial<Market> = order.market;
+    return {
+      order, market, id: order.orderId ?? order.id, pair: marketLabel(order.market, order.symbol),
+      side: order.side === "Bid" ? T.buy : order.side === "Ask" ? T.sell : undefined,
+      price: historyPrice(order),
+      remaining: order.remainingQuantity === undefined ? fillAmounts(order).remainder : balanceText(order.remainingQuantity),
+      status: orderStatusText(order.status),
+    };
+  });
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr_0.8fr]";
   return (
     <Table cols="6">
-      <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount", "~Status", "~Action"]} />
-      {openOrders.map((o: any, i: number) => (
-        <div key={o.orderId ?? o.id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50 items-center`}>
-          <span>{marketLabel(o.market, o.symbol)}<RowDate timestamp={o.timestamp} /></span>
-          <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
-          <span className="text-right mono">{stepped(o.price, o.market?.quotePrecision)}</span>
-          <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
-          <span className="text-right text-muted">{orderStatusText(o.status)}</span>
+      <div className="flex justify-end px-3 pt-2">
+        <ExportCsvButton
+          rows={rows}
+          filenameLabel={TERMS.waiting}
+          headers={[HISTORY.orderId, "Pair", "Side", "Price", WAITING_TRADES.remaining, HISTORY.baseCoin, HISTORY.quoteCoin, "Status", HISTORY.dateColumn, HISTORY.coverageColumn]}
+          toRow={({ order, market, id, pair, side, price, remaining, status }) => [
+            id,
+            pair,
+            side,
+            price,
+            remaining,
+            market?.baseAsset?.ticker,
+            market?.quoteAsset?.ticker,
+            status,
+            historyDate(order.timestamp),
+            HISTORY.coverage.open,
+          ]}
+        />
+      </div>
+      <HeadRow grid={grid} items={["Pair", "Side", "~Price", `~${WAITING_TRADES.remaining}`, "~Status", "~Action"]} />
+      {rows.map(({ order, market, id, pair, side, price, remaining, status }, i) => (
+        <div key={id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50 items-center`}>
+          <span>{pair}<RowDate timestamp={order.timestamp} /></span>
+          <span className={side ? (order.side === "Bid" ? "text-up" : "text-down") : "text-muted"}>{side ?? UNKNOWN_FIGURE}</span>
+          <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(price, market?.quotePrecision)}</span>
+          <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(remaining, market?.basePrecision)}</span>
+          <span className="text-right text-muted">{status}</span>
           <span className="text-right">
-            {/*
-              Same component as the trading panel. Two cancel buttons that
-              disagree about what is cancellable is how one of them ends up
-              wrong, and this is the write that removes a live obligation.
-            */}
-            <CancelOrderButton order={{ orderId: o.orderId ?? o.id, market: marketId(o.market) ?? o.symbol, status: o.status }} />
+            {/* The trading panel uses the same button and cancellation rules. */}
+            <CancelOrderButton order={{ orderId: id, market: marketId(order.market) ?? order.symbol, status: order.status }} />
           </span>
         </div>
       ))}
