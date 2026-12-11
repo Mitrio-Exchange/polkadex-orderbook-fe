@@ -21,8 +21,9 @@ const has = (map: object, key: string | null | undefined): key is string =>
   typeof key === "string" && Object.prototype.hasOwnProperty.call(map, key);
 
 const CORE_WORDS: Record<string, keyof typeof T.why> = {
-  InsufficientFunds: "stillUpdating", BelowMinNotional: "tooSmall",
-  VenueHalted: "marketClosed", MarketDisabled: "marketClosed", UnknownMarket: "marketClosed",
+  InsufficientFunds: "insufficientFunds", BelowMinNotional: "tooSmall",
+  ZeroPrice: "zeroPrice", PriceNotOnTick: "priceStep", ZeroQty: "zeroAmount", QtyNotOnLot: "amountStep",
+  AlreadyExpired: "expired", VenueHalted: "stopped", MarketDisabled: "marketClosed", UnknownMarket: "marketClosed",
 };
 
 /** Why a venue call failed, in the copy deck's words; the venue's own sentence is never shown. */
@@ -61,9 +62,10 @@ export const plainReason = (f: TradeFailure): string => {
       return W.noAnswer;
     case "rejected":
       // The core's reason arrives as rejectionText's sentence (src/venue/errors.ts REJECTIONS).
-      if (/does not cover/.test(f.message)) return W.stillUpdating;
+      if (/does not cover/.test(f.message)) return W.insufficientFunds;
       if (/below this market's minimum/.test(f.message)) return W.tooSmall;
-      if (/not trading|halted|does not list/.test(f.message)) return W.marketClosed;
+      if (/halted/.test(f.message)) return W.stopped;
+      if (/not trading|does not list/.test(f.message)) return W.marketClosed;
       // Never guess a device remedy from prose when the refusal name is absent.
       return W.other;
     default:

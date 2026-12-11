@@ -27,7 +27,7 @@ import { amountText } from "@/lib/trade/display";
 import { displayPlaces } from "@/config/display";
 import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
 import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
-import { depositLink } from "@/lib/routes/wallet";
+import { depositLink, TRADE, WALLET } from "@/lib/routes/wallet";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { fundingContext, fundingShortfall, fundingState, type FundingDraft } from "@/lib/wallet/fundingDraft";
 import { venueConfig } from "@/config/venue";
@@ -485,6 +485,7 @@ function Result({
   onAgain: () => void;
 }) {
   const v = resultView(result, side, coins);
+  const refusal = "error" in result && result.error.kind === "rejected" ? result.error.reason : null;
   const deviceProblem = "error" in result ? deviceFailureProblem(result.error) : null;
   return (
     <div className="flex flex-col gap-4 items-center text-center py-2" role="status" aria-live="polite">
@@ -504,10 +505,15 @@ function Result({
       <Button full size="lg" onClick={onDone} autoFocus>
         {T.done}
       </Button>
+      {refusal === "InsufficientFunds" && (
+        <Link to={WALLET.root} className="text-sm text-accent-2 underline">{TERMS.funds}</Link>
+      )}
       {uncertainResult(result) ? (
         <Link to={historyLink(HISTORY_TAB.orders, { check: true })} className="text-sm text-accent-2 underline">
           {T.viewHistory}
         </Link>
+      ) : refusal === "MarketDisabled" || refusal === "UnknownMarket" ? (
+        <Link to={TRADE.markets} className="text-sm text-accent-2 underline">{TERMS.markets}</Link>
       ) : v.tone !== "good" && (!deviceProblem || canEditDeviceFailure(deviceProblem)) && (
         <button type="button" className="text-sm text-muted hover:text-text" onClick={onAgain}>
           {T.tryAgain}
