@@ -97,9 +97,8 @@ describe("the result", () => {
   );
 
   it.each([
-    ["InsufficientFunds", "stillUpdating"],
     ["BelowMinNotional", "tooSmall"],
-    ["VenueHalted", "marketClosed"],
+    ["VenueHalted", "stopped"],
     ["MarketDisabled", "marketClosed"],
     ["UnknownMarket", "marketClosed"],
   ] as const)("uses %s without depending on its sentence", (reason, words) => {
@@ -111,6 +110,31 @@ describe("the result", () => {
     ["DailyNotionalExceeded", "window"], ["OrderNotionalExceeded", "perTrade"], ["OutOfScopeMarket", "pair"],
   ] as const)("gives %s its own device explanation", (reason, issue) => {
     expect(plainReason({ kind: "rejected", reason, message: "changed words" })).toBe(D.reason[issue]);
+  });
+
+  it.each([
+    ["InsufficientFunds", /check.*balance/i],
+    ["MarketDisabled", /choose.*pair|another market/i],
+    ["UnknownMarket", /choose.*pair|another market/i],
+    ["VenueHalted", /check back|wait/i],
+    ["ZeroPrice", /price.*above zero/i],
+    ["PriceNotOnTick", /price.*step/i],
+    ["ZeroQty", /amount.*above zero/i],
+    ["QtyNotOnLot", /amount.*step/i],
+    ["AlreadyExpired", /time|end date/i],
+  ] as const)("gives a concrete remedy for %s without guessing at a missing reply", (reason, remedy) => {
+    const error = { kind: "rejected", reason, message: "private server text" };
+    const detail = plainReason(error);
+    expect(detail).toMatch(remedy);
+    expect(detail).not.toMatch(/private server text|still updating/i);
+    expect(copyProblems(detail)).toEqual([]);
+    expect(resultView({ error: { ...error, kind: "network" } }, "buy", coins))
+      .toEqual({ tone: "warn", headline: T.unknownResult, detail: null });
+  });
+
+  it("does not send a user to another pair when the entire exchange has stopped", () => {
+    expect(plainReason({ kind: "rejected", reason: "VenueHalted", message: "server" }))
+      .not.toBe(plainReason({ kind: "rejected", reason: "MarketDisabled", message: "server" }));
   });
 
   it("does not misclassify a new named refusal using an old sentence", () => {
@@ -156,7 +180,7 @@ describe("the result", () => {
       detail: "New orders are paused for a moment. Please try again soon.",
     });
     expect(plainReason({ kind: "bad_nonce", message: "the nonce must be greater than 12" })).toBe("Another tab sent an order at the same time. Try again.");
-    expect(plainReason({ kind: "rejected", message: "Your trading balance does not cover this order." })).toBe("Your funds are still updating. Try again in a moment.");
+    expect(plainReason({ kind: "rejected", message: "Your trading balance does not cover this order." })).toMatch(/check.*balance/i);
     expect(plainReason({ kind: "unknown", message: "" })).toBe("Please try again.");
     // The reviewed adapter preserves names. Missing names cannot justify device changes.
     expect(plainReason({ kind: "rejected", message: "Your trading key's permission has expired." })).toBe(T.why.other);

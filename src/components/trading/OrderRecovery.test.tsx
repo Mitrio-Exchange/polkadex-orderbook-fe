@@ -44,6 +44,17 @@ describe("an unresolved trade after reopening the app", () => {
     await userEvent.click(screen.getByRole("button", { name: T.done }));
     expect(state.acknowledge).toHaveBeenCalledWith(pending.body.client_id);
   });
+  it("gives a next check for a matching refused request without guessing the cause or resending", async () => {
+    state.attempt = { ...pending, state: "matched", match: { order_id: 31, outcome: "rejected", filled_lots: "0" } };
+    open();
+    expect(screen.getByText(T.source)).toBeVisible();
+    expect(screen.getByText(T.reports.rejected)).toHaveTextContent(/check.*amount.*balance/i);
+    expect(screen.queryByRole("button", { name: T.check })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: T.done }));
+    expect(state.acknowledge).toHaveBeenCalledWith(pending.body.client_id);
+    expect(state.check).not.toHaveBeenCalled();
+  });
+
   it("shows an unreadable journal as a blocker, not an empty state", () => {
     state.failed = true;
     open();
