@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hasTradeFile, readTradeFile, sameFinalizedSnapshot, snapshotKey, type SnapshotRead, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import { Button } from "@/ui";
 import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
-import type { TradeSnapshotAnchor, TradeSnapshotTarget } from "@orderbook/core/utils/orderbookService/venue/chain";
+import type { TradeSnapshotAnchor, TradeSnapshotPage, TradeSnapshotTarget } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { HISTORY as H } from "@/copy/history";
 import { fromAppTrade, mergeTrades } from "@/lib/indexer/merge";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
@@ -35,6 +35,7 @@ type SnapshotReference = Omit<TradeSnapshotTarget, "genesis">;
 type NetworkScope = { genesis: string; withdrawn: ReadonlySet<string>; markWithdrawn: (id: string) => void };
 export type TradeSnapshotScope = {
   reads: SnapshotReads;
+  discover?: (before?: string) => Promise<TradeSnapshotPage>;
   selected?: { snapshotId: string; manual: boolean; read?: SnapshotRead };
   check: (fill: SnapshotReference, mode: "network" | "file") => Promise<void>;
 };
@@ -53,6 +54,42 @@ export function TradeSnapshotReads({ network, children }: {
     return () => { for (const request of requests.values()) request.abort(); };
   }, []);
   if (!network) return children();
+  function storeRead(id: string, read: SnapshotRead, blockNumber?: string) {
+    const key = snapshotKey(read.anchor ?? { snapshotId: id, blockNumber: blockNumber ?? lastAnchor.current.get(id)?.blockNumber });
+    setReads(previous => {
+      const next = new Map(previous);
+      for (const other of next.keys()) if (other.startsWith(id + "/")) next.delete(other);
+      next.set(snapshotKey({ snapshotId: id }), read);
+      return next.set(key, read);
+    });
+  }
+  async function discover(before?: string) {
+    if (!network) throw new Error("Missing venue network");
+    const job = new AbortController();
+    active.current.get("discovery")?.abort();
+    active.current.set("discovery", job);
+    try {
+      const target = before === undefined ? { genesis: network.genesis } : { genesis: network.genesis, before };
+      const page = await venueService().tradeSnapshotPage(target);
+      job.signal.throwIfAborted();
+      for (const anchor of page.records) {
+        const previous = lastAnchor.current.get(anchor.snapshotId);
+        if (previous && !sameFinalizedSnapshot(previous, anchor)) throw new Error("Conflicting finalized snapshot");
+      }
+      for (const anchor of page.records) {
+        const id = anchor.snapshotId;
+        lastAnchor.current.set(id, anchor);
+        if (anchor.status === "revoked") network.markWithdrawn(id);
+        if (anchor.status !== "accepted") {
+          active.current.get(id)?.abort();
+          storeRead(id, { anchor });
+        }
+      }
+      return page;
+    } finally {
+      if (active.current.get("discovery") === job) active.current.delete("discovery");
+    }
+  }
   async function check(fill: SnapshotReference, mode: "network" | "file") {
     if (!network) return;
     const id = fill.snapshotId;
@@ -63,18 +100,7 @@ export function TradeSnapshotReads({ network, children }: {
     const job = new AbortController();
     active.current.set(id, job);
     const show = (read: SnapshotRead) => {
-      if (job.signal.aborted) return;
-      // An independent lookup and an indexed row can refer to the same snapshot.
-      // Invalidate the earlier result, then bind any new evidence to the actual acceptance block.
-      const key = snapshotKey(read.anchor ?? { snapshotId: id,
-        blockNumber: fill.blockNumber ?? lastAnchor.current.get(id)?.blockNumber });
-      setReads(previous => {
-        const next = new Map(previous);
-        for (const other of next.keys()) if (other.startsWith(id + "/")) next.delete(other);
-        // An indexed order references the snapshot by ID alone. Trades also require the exact acceptance block.
-        next.set(snapshotKey({ snapshotId: id }), read);
-        return next.set(key, read);
-      });
+      if (!job.signal.aborted) storeRead(id, read, fill.blockNumber);
     };
     show({ pending: mode });
     const target = { genesis: network.genesis, snapshotId: fill.snapshotId, blockNumber: fill.blockNumber };
@@ -107,7 +133,7 @@ export function TradeSnapshotReads({ network, children }: {
     }
   }
   const selected = selection && { ...selection, read: reads.get(snapshotKey(selection)) };
-  return children({ reads, check, selected });
+  return children({ reads, check, discover, selected });
 }
 
 const anchorFields: HistoryField<TradeSnapshotAnchor>[] = [
