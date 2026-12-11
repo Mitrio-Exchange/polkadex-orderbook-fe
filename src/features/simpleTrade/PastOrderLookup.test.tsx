@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { hexToU8a } from "@polkadot/util";
+import { concat, compact } from "@/venue/scale";
+import { merkleLevels } from "@/venue/exit";
+import { hexToU8a, u8aToHex } from "@polkadot/util";
 import health from "@/lib/indexer/fixtures/health.json";
 import vector from "@/venue/fixtures/outcomes-vectors.json";
 import { readHealth } from "@/lib/indexer/rows";
@@ -21,9 +23,9 @@ let client: QueryClient;
 beforeEach(() => { client = new QueryClient(); chain.mockReset().mockResolvedValue(anchor); });
 afterEach(() => { vi.unstubAllGlobals(); client.clear(); });
 
-function responses(rows: typeof closed[], fails = false, height = 4840) {
+function responses(rows: typeof closed[], fails = false, height = 4840, archive = hexToU8a(vector.outcomes_scale)) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    if (String(url) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(hexToU8a(vector.outcomes_scale)));
+    if (String(url) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(archive));
     if (fails) return new Response(null, { status: 503 });
     const meta = { ...health.data._metadata, lastProcessedHeight: height };
     const query = JSON.parse(String(init?.body)).query;
@@ -146,3 +148,18 @@ it.each(["lower height", "older snapshot", "missing row"])(
     responses([closed], false, 4842); check();
     expect(await screen.findByText("This order matches the file.")).toBeVisible();
   });
+
+it("shows a partial fill at the record and explains where to check current holds", async () => {
+  // This constructed window ends after four of the maker's ten lots have traded.
+  const records = vector.records.slice(0, 4);
+  const window = concat(compact(records.length), ...records.map(record => hexToU8a(record.scale)));
+  const levels = merkleLevels(records.map(record => hexToU8a(record.leaf_hash)));
+  chain.mockResolvedValue({ ...anchor, outcomesRoot: u8aToHex(levels[levels.length - 1][0]) });
+  responses([{ ...closed, id: "20", lots: "10", filledLots: "4", price: "250", outcome: "resting",
+    reason: "", tsMs: "1700000021000" }], false, 4840, window);
+  render(tree()); check("20");
+  await screen.findByText("This order matches the file.");
+  expect(screen.getByText("Lots still waiting").nextElementSibling).toHaveTextContent(/^6$/);
+  expect(screen.getByText("Lots traded").nextElementSibling).toHaveTextContent(/^4$/);
+  expect(screen.getByText("Check waiting trades for funds held now.")).toBeVisible();
+});
