@@ -30,3 +30,24 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
       node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
   });
 }
+
+for (const [width, text] of [[320, 200], [1280, 100]]) {
+  test(`follows and forgets an order across a browser reload at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const url = `/e2e/layout/index.html?follow&text=${text}`;
+    await page.goto(url);
+    const open = () => page.getByRole("button", { name: "Show waiting trades" }).click();
+    await open();
+    await page.getByRole("group", { name: "Trade 23" }).getByRole("button", { name: "Follow order" }).click();
+    await page.reload(); await open();
+    await expect(page.getByText("Followed order 23")).toBeVisible();
+    await page.goto(url + "&gone"); await open();
+    await expect(page.getByRole("group", { name: "Trade 23" })).toHaveCount(0);
+    const forget = page.getByRole("button", { name: "Forget order" });
+    expect(await forget.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+      el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
+    await forget.click();
+    await page.reload(); await open();
+    await expect(page.getByText("Followed order 23")).toHaveCount(0);
+  });
+}
