@@ -25,7 +25,7 @@ export const MOVE_FUNDS = {
   amount: "Amount",
   max: "Max",
   chooseCoin: "Choose a coin to move.",
-  haveInWallet: (amount: string) => `You have ${amount} in your wallet.`,
+  haveInWallet: (amount: string) => `You have ${amount} for this move.`,
   haveReady: (amount: string) => `You have ${amount} ready to trade.`,
   walletFirst: "Connect your wallet before you move coins.",
   sameNetwork: (chain: string) => `These moves stay on ${chain}.`,

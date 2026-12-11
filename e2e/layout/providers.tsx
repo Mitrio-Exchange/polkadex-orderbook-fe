@@ -23,7 +23,7 @@ export const useDepthBook = () => ({ data: { asks: [], bids: [] }, isPending: fa
 export const useFunds = () => new URLSearchParams(location.search).has("funds") ? {
   assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
   balances: ["native", "local:7"].map(id => ({ asset: { id, ticker: "UNIT", name: "Unit", decimal: 18 },
-    freeText: "9007199254740993.000000000000000001", reservedText: "0.000000000000000009", onChainBalance: "3" })),
+    freeText: "9007199254740993.000000000000000001", reservedText: "0.000000000000000009", onChainBalance: "3", walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
 } : { balances: [], tradingBalanceState: "loading" };
 export const useRecentTrades = () => ({ list: [] });
 export const useOpenOrders = () => ({ openOrders: [] });

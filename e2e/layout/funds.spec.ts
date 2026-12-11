@@ -10,6 +10,10 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
       const row = rows.nth(index);
       await expect(row.getByText("9007199254740993.00000000000000001 UNIT")).toBeVisible();
       await expect(row.getByRole("link", { name: `Add UNIT (${id})` })).toHaveAttribute("href", `/wallet/transfer?direction=to-trading&asset=${encodeURIComponent(id)}`);
+      if (id === "native") {
+        await expect(row.getByText("9007199254740993.000000000000000019")).toBeVisible();
+        await expect(row.getByText("Unlocked in wallet")).toBeVisible();
+      }
       expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     }
   });

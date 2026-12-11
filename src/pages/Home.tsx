@@ -13,6 +13,7 @@ import { TRANSFER_STATUS } from "@/copy/transferStatus";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { TRADE, WALLET, transferLink } from "@/lib/routes/wallet";
 import { marketLabel } from "@/lib/trading/marketRef";
+import { walletHoldingText } from "@/lib/wallet/overview";
 import { transferStatusKind, type TransferDirection } from "@/lib/wallet/transferStatus";
 import { Card } from "@/ui";
 import { Page, PageTitle } from "./_shared";
@@ -89,7 +90,7 @@ function HomeAccount({ main, hasKey }: { main: string; hasKey: boolean }) {
           <h3 className="font-semibold">{row.asset.ticker}</h3>
           <dl className="space-y-1 text-sm">
             {([
-              [TERMS.inWallet, walletReady && row.onChainBalance],
+              [TERMS.inWallet, walletReady && walletHoldingText(row)],
               [TERMS.readyToTrade, tradingReady && row.freeText],
               [TERMS.inWaitingTrades, tradingReady && row.reservedText],
             ] as const).map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-x-3">

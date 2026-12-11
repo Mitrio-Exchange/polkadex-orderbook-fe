@@ -55,6 +55,7 @@ export function useFunds() {
 
   const {
     onChainBalances,
+    walletTotals,
     isOnChainBalanceLoading,
     isOnChainBalanceSuccess,
     isOnChainBalanceStale,
@@ -107,9 +108,10 @@ export function useFunds() {
         freeText: tradingBalance ? tradingBalance.freeText : tradingBalances ? "0" : undefined,
         reservedText: tradingBalance ? tradingBalance.reservedText : tradingBalances ? "0" : undefined,
         onChainBalance,
+        walletTotalText: walletTotals?.get(currentAssetId),
       };
     });
-  }, [isAssetsFetched, tradingBalances, onChainBalances, assetsList]);
+  }, [isAssetsFetched, tradingBalances, onChainBalances, walletTotals, assetsList]);
 
   const getFreeProxyBalance = (assetId: string) => {
     const balance = balances?.find(

@@ -43,3 +43,19 @@ it("hides known zero in every part but keeps a coin held only in waiting trades"
   expect(isZeroRow(toAssetRow({ ...zero, reservedText: "0.000001" }, "ready", "ready"))).toBe(false);
   expect(isZeroRow(toAssetRow({ ...zero, onChainBalance: undefined }, "ready", "ready"))).toBe(false);
 });
+
+it("keeps a native total with an unknown unlocked part visible, including measured zero", () => {
+  const native = { ...balance, asset: { ...balance.asset, id: "native" }, freeText: "0", reservedText: "0",
+    walletTotalText: "0", onChainBalance: undefined };
+  const row = toAssetRow(native, "ready", "ready");
+  expect(row).toMatchObject({ wallet: "0", unlocked: null });
+  expect(isZeroRow(row)).toBe(false);
+  expect(isZeroRow(toAssetRow({ ...native, onChainBalance: "0" }, "ready", "ready"))).toBe(true);
+});
+
+it.each(["stale", "failed", "loading"] as const)("withholds both native parts from a %s wallet observation", status => {
+  const native = { ...balance, asset: { ...balance.asset, id: "native" }, walletTotalText: "8", onChainBalance: "3" };
+  expect(toAssetRow(native, "ready", status)).toMatchObject({
+    wallet: null, unlocked: null, cachedWallet: true, ready: balance.freeText,
+  });
+});

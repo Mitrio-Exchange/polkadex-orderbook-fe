@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 86, native wallet totals and unlocked funds (#60)
+
+Funds and its Advanced tab show the native wallet total and the unlocked amount separately. The wallet total includes free and reserved coins from one account read. Frozen coins already belong to the account. Home uses the same exact total. Add uses the unlocked balance and still reserves fees and the wallet minimum when calculating Max.
+
+**Red run.** At b5862b6 five tests failed. Funds showed only the unlocked amount, hid fully locked and unmeasured native coins under Hide zero, and the chain reader lacked the detailed read. At ba1a59d nine of ten additional source, cache and Funds checks failed. A further test failed when the frozen field was missing. The native Add Max regression already passed with a larger wallet total present. Both browser checks failed to find the native total before the implementation. At 8fcc5db four review checks failed because Home showed the unlocked figure under the wallet-total label and Add described the unlocked figure as the whole wallet. A separate over-balance check failed on its message. The first full run caught a long word in that message. At 9931318 the copy and Add tests both failed before the wording was simplified.
+
+**Green run.** With Node 22 and the tracked configuration example, 5,836 tests passed in 278 files. Application TypeScript, repository guards and the production build passed. The browser checks passed at 320 px with 200% text and 1280 px with default text. The build retains the existing bundle-size warning.
+
+**Mutation probes.** Thirty-one distinct deliberate changes made targeted tests fail. All were restored before the full run.
+
+| Tests | Changes caught |
+| --- | --- |
+| One account observation, maximum native total | Omit reserved coins, add frozen twice, round the sum, ignore frozen when sizing, allow negative unlocked units, reject the largest valid total, replace local holdings with zero |
+| Missing fields, invalid amounts, legacy holdings | Substitute zero for missing reserved or frozen, accept invalid free or reserved, accept an overflowing sum, return total from the spendable-only API |
+| Funding address, spendable-only cache, changing native total | Omit the catalogue, use the wrong wallet, discard old spendable values, treat a legacy amount as the total, size from the new total, substitute unlocked for the new total, drop the total from memo dependencies |
+| Funds labels, unread native parts, unknown zero | Swap native and local sources, expose either cached wallet component during an unavailable read, lose the cached-total indicator, hide a partial zero, label unlocked as total, drop the missing-total message |
+| Home and Add | Report unlocked as the total on Home, mislabel Add's source, calculate Add Max from locked holdings, describe unlocked funds as all wallet holdings |
+
+The first cache probe passed incorrectly because the fixture recreated the asset list at every render. Commit 2975b00 holds the catalogue stable and catches a change to the total with identical unlocked funds. Funds already hid a stale value through its status label. At 6b7e875 the row-level tests also caught stale totals and unlocked amounts reaching a caller behind that label.
+
+**Pre-submission review.** Reviewed the final diff against main at c2bf858, #60, the exact figures in #188 and the freshness rules in #190. Traced the chain read through the service and query cache to Funds, Advanced, Home, Add, Send and the existing wallet provider. Found that Home and Add used the same label for two different values. After the review tests failed, Home adopted the Funds total and Add identified its unlocked input. Rechecked cached and partial data, a total-only update, hiding zero, overflows, values beyond JavaScript number precision and the existing fee and minimum rules. The external UX notes were unavailable, so the review used the tracked copy.
+
+**Not done.** Issue #60 and FC-08 remain partial. Local assets keep their existing on-chain balance and transfer restrictions. For native Add, the unlocked figure uses the existing free-minus-frozen rule with a floor of zero. Fees and the minimum still apply. Fixture results cover the frontend behavior. Independent review and release-testnet evidence for locked funds, source freshness and in-flight transfers remain open.
+
+- TDD-red: b5862b6 | src/core/utils/orderbookService/venue/chain.test.ts | src/core/utils/orderbookService/venue/chain.ts
+- TDD-red: ba1a59d | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: ba1a59d | src/core/hooks/useFunds.freshness.test.tsx | src/core/hooks/useOnChainBalances.ts
+- TDD-red: ba1a59d | src/core/hooks/useFunds.freshness.test.tsx | src/core/hooks/useFunds.ts
+- TDD-red: b5862b6 | src/pages/Funds.test.tsx | src/lib/wallet/overview.ts
+- TDD-red: b5862b6 | src/pages/Funds.test.tsx | src/pages/Wallet.tsx
+- TDD-red: b5862b6 | src/pages/Funds.test.tsx | src/copy/funds.ts
+- TDD-red: 8fcc5db | src/pages/Home.test.tsx | src/pages/Home.tsx
+- TDD-red: 8fcc5db | src/pages/Transfer.fees.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 8fcc5db | src/pages/Transfer.fees.test.tsx | src/copy/moveFunds.ts
+
 ## 2026-12-11 - Iteration 85, indexed orders in wallet History (#64)
 
 Order History now shows the latest recorded result for each indexed wallet order in the selected dates. Each row pairs exact sizes, prices, traded lots and source references with their units. A completed read opens on the newest orders, with ten shown at a time. The CSV includes the whole range from any page. The read time and its age appear alongside the index’s last reported height gap.

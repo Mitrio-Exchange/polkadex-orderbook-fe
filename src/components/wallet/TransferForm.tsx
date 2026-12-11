@@ -34,6 +34,7 @@ import { depositExtrinsic } from "@/lib/wallet/depositExtrinsic";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { CHAIN } from "@/config/brand";
 import { venueConfig, venueNative } from "@/config/venue";
+import { FUNDS } from "@/copy/funds";
 import { ADD_FUNDS as T } from "@/copy/addFunds";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { SEND_TO_WALLET as S } from "@/copy/sendToWallet";
@@ -96,6 +97,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const tickerMatch = !exactAsset && !/^(native|local:[0-9]+)$/.test(assetId) ? byTicker.get(assetId) : undefined;
   const row = assetId ? rows.find(r => r.id === assetId) ?? tickerMatch ?? undefined : rows[0];
   const selectedId = row?.id;
+  const balanceLabel = !withdrawal && selectedId === "native" ? FUNDS.unlocked : copy.from;
   // Bind a bookmark or default to the ID before a balance refresh can repoint the entered amount.
   useEffect(() => {
     if (selectedId && !exactAsset) setAssetChoice({ value: selectedId, exact: true });
@@ -323,7 +325,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         label={M.amount}
         hint={
           row
-            ? `${copy.from}: ${available === null ? UNKNOWN_FIGURE : amountText(available, 38, "down")} ${row.ticker}`
+            ? `${balanceLabel}: ${available === null ? UNKNOWN_FIGURE : amountText(available, 38, "down")} ${row.ticker}`
             : undefined
         }
       >

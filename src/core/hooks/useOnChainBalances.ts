@@ -4,6 +4,7 @@ import { BALANCE_MAX_AGE_MS, balanceReadStale } from "@/lib/wallet/balanceFreshn
 import { QUERY_KEYS } from "../constants";
 import { useProfile } from "../providers/user/profile";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
+import type { WalletHoldings } from "../utils/orderbookService/venue/chain";
 import { venueService } from "../utils/orderbookService/venue/service";
 
 // What the funding account holds on the chain the venue settles on (VENUE_RPC_URL), per asset id.
@@ -20,12 +21,12 @@ export const useOnChainBalances = () => {
     isSuccess,
     isStale,
     dataUpdatedAt,
-    data: onChainBalances,
+    data,
     isError,
     status,
-  } = useQuery({
+  } = useQuery<WalletHoldings | Map<string, string>>({
     queryKey: QUERY_KEYS.onChainBalances(mainAddress),
-    queryFn: () => venueService().holdings(mainAddress),
+    queryFn: () => venueService().walletHoldings(mainAddress),
     enabled: shouldFetchChainBalance,
     staleTime: BALANCE_MAX_AGE_MS,
     refetchOnMount: false,
@@ -37,7 +38,9 @@ export const useOnChainBalances = () => {
     isOnChainBalanceLoading: isLoading,
     isOnChainBalanceSuccess: isSuccess,
     isOnChainBalanceStale: balanceReadStale(isStale, dataUpdatedAt),
-    onChainBalances: onChainBalances,
+    // Prior reads cached only the amounts used for transfer sizing.
+    onChainBalances: data instanceof Map ? data : data?.spendable,
+    walletTotals: data instanceof Map ? undefined : data?.total,
     isOnChainBalanceError: isError,
     onChainBalanceStatus: status,
   };

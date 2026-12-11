@@ -38,6 +38,11 @@ export type ClaimRecord = {
   disputePending?: boolean;
 };
 
+export type WalletHoldings = { total: Map<string, string>; spendable: Map<string, string> };
+
+const isBalanceUnit = (value: bigint | undefined): value is bigint =>
+  typeof value === "bigint" && value >= 0n && value < (1n << 128n);
+
 // The reads this module makes, so a test can stand in for a node.
 export type ChainReader = {
   assetMeta: (id: bigint) => Promise<{ symbol: string; name: string; decimals: number } | null>;
@@ -45,6 +50,7 @@ export type ChainReader = {
   proxiesOf: (main: string) => Promise<string[]>;
   registered: (main: string) => Promise<boolean>;
   allowlist: () => Promise<Listed[]>;
+  walletHoldings: (main: string, assets: Asset[]) => Promise<WalletHoldings>;
   holdings: (main: string, assets: Asset[]) => Promise<Map<string, string>>;
   depositLog: (main: string, assets: string[]) => Promise<LoggedDeposit[]>;
   claimRecord: (leaf: { snapshotId: number; index: number; asset: string }) => Promise<ClaimRecord>;
@@ -207,25 +213,34 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
         ),
         "for the assets it takes"
       ),
-    // What leaves freely: native free less frozen, and each asset's balance.
-    holdings: (main, assets) =>
+    holdings: async (main, assets) => (await reader.walletHoldings(main, assets)).spendable,
+    walletHoldings: (main, assets) =>
       timed(
         ready().then(async (api) => {
-          const held = new Map<string, string>();
+          const spendable = new Map<string, string>();
+          const total = new Map<string, string>();
           for (const asset of assets) {
-            let units: bigint;
             if (asset.id === "native") {
               const { data } = await api.query.system.account(main);
-              const free = data.free.toBigInt();
-              const frozen = data.frozen.toBigInt();
-              units = free > frozen ? free - frozen : 0n;
+              const free = data.free?.toBigInt();
+              const frozen = data.frozen?.toBigInt();
+              const reserved = data.reserved?.toBigInt();
+              if (!isBalanceUnit(free)) continue;
+              // Frozen units are already part of the account. Add reserved units once.
+              if (isBalanceUnit(reserved) && isBalanceUnit(free + reserved)) {
+                total.set(asset.id, unitsText(free + reserved, asset.decimal));
+              }
+              if (isBalanceUnit(frozen)) {
+                spendable.set(asset.id, unitsText(free > frozen ? free - frozen : 0n, asset.decimal));
+              }
             } else {
               const account = await api.query.assets.account(BigInt(asset.id.slice("local:".length)), main);
-              units = account.isSome ? account.unwrap().balance.toBigInt() : 0n;
+              const amount = unitsText(account.isSome ? account.unwrap().balance.toBigInt() : 0n, asset.decimal);
+              total.set(asset.id, amount);
+              spendable.set(asset.id, amount);
             }
-            held.set(asset.id, unitsText(units, asset.decimal));
           }
-          return held;
+          return { total, spendable };
         }),
         "for an account's balances"
       ),
