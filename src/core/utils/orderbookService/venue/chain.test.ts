@@ -556,7 +556,7 @@ describe("finalized trade snapshot", () => {
     expect(finalised.query.venueSettlement.snapshotNonce).not.toHaveBeenCalled();
     exit.base = { ...record, summary: { ...summary, snapshotId: "1" } };
     await expect(read.tradeSnapshotPage({ genesis: target.genesis })).rejects.toThrow();
-    finalised.query.venueSettlement.snapshotNonce.mockResolvedValueOnce(text("02"));
+    finalised.query.venueSettlement.snapshotNonce.mockResolvedValueOnce(text("00"));
     await expect(read.tradeSnapshotPage({ genesis: target.genesis })).rejects.toThrow();
     chain.nonce = 0;
     finalised.query.system.number.mockResolvedValueOnce(text("bad"));
