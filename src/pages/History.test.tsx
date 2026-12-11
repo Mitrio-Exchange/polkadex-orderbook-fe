@@ -1422,6 +1422,94 @@ describe("collection evidence in Sends to wallet", () => {
     expect(accountReads.mock.calls.map(([args]) => args.after)).toEqual([null, "p1", "p2"]);
   });
 
+  const allPages = () => screen.getByRole("button", { name: "Read all collected sends for these dates" });
+  const readComplete = "All collection pages from this source were read.";
+  const eventAt = (n: number) => ({ ...source, id: n + "-0", snapshotId: String(n),
+    blockNumber: String(4800 + n), timestamp: collectionTime });
+
+  it("resumes a partial read after failure and discloses the partial rows in the CSV", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const reads = serve([pageOf([eventAt(10)], "one", true), { errors: [{ message: "offline" }] },
+      pageOf([eventAt(11)], "two", true), pageOf([eventAt(12)], "three")]);
+    start();
+    expect(screen.queryByRole("button", { name: "Read all collected sends for these dates" })).toBeNull();
+    await userEvent.click(loadCollections());
+    await screen.findByText("Send reference 10-0");
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    await screen.findByText("Could not read these sends. Try again.");
+    expect(screen.queryByText(readComplete)).toBeNull();
+    const [header, line] = await downloadHistoryCsv();
+    expect(line.split(",")[header.split(",").indexOf("Rows shown")]).toContain("Could not read these sends. Try again.");
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    expect(await exportedDates()).toHaveLength(3);
+    expect(reads.mock.calls.map(([v]) => v.after)).toEqual([null, "one", "one", "two"]);
+  });
+
+  it("pauses at the history reader's 20-page budget and continues from the saved cursor", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const reads = serve(Array.from({ length: 21 }, (_, k) => pageOf([eventAt(k)], "p" + k, k < 20)));
+    start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    await screen.findByText("This read paused. Read again for more sends.");
+    expect(screen.queryByText(readComplete)).toBeNull();
+    expect(reads).toHaveBeenCalledTimes(20);
+    const [header, ...rows] = await downloadHistoryCsv();
+    expect(rows).toHaveLength(20);
+    expect(rows[0].split(",")[header.split(",").indexOf("Rows shown")]).toContain("There are more sends to read.");
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    expect(reads).toHaveBeenCalledTimes(21);
+    expect(reads.mock.calls[20][0].after).toBe("p19");
+  });
+
+  it.each(["stop", "dates", "wallet", "unmount"])("stops reading the old range on %s", async action => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const calls = vi.fn();
+    let finish!: () => void;
+    let signal!: AbortSignal;
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (!query.includes("venueWithdrawals")) return new Response(JSON.stringify(healthFixture));
+      calls(variables);
+      if (!variables.after) return new Response(JSON.stringify(pageOf([eventAt(10)], "one", true)));
+      signal = init.signal;
+      await new Promise<void>(resolve => { finish = resolve; });
+      return new Response(JSON.stringify(pageOf([eventAt(11)], "two", true)));
+    }));
+    const view = start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    await waitFor(() => expect(calls).toHaveBeenCalledTimes(2));
+    if (action === "stop") await userEvent.click(screen.getByRole("button", { name: "Stop reading" }));
+    if (action === "dates") await userEvent.click(screen.getByRole("button", { name: "Show all dates" }));
+    if (action === "wallet") {
+      wallet.main = "0x" + "22".repeat(32);
+      view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
+    }
+    if (action === "unmount") view.unmount();
+    expect(signal.aborted).toBe(true);
+    await act(async () => finish());
+    expect(calls).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(readComplete)).toBeNull();
+    if (action === "stop") {
+      expect(screen.getByText("Send reference 10-0")).toBeVisible();
+      expect(allPages()).toBeEnabled();
+    }
+  });
+
+  it("keeps a conflicted final page from claiming the range is complete", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    serve([pageOf([source], "last")]);
+    start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    await screen.findByText("The send records do not match.");
+    expect(screen.queryByText(readComplete)).toBeNull();
+  });
+
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
     start();
