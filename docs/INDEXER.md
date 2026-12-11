@@ -320,8 +320,19 @@ after the last page. Each order appears once, with its latest outcome in the
 requested range (outcome time, then snapshot ID). An exact repeat is harmless.
 Conflicting terms across revisions or different facts for one order in one
 snapshot require a new read. Market orders have no limit price. Size and traded
-lots remain exact. Order rows do not supply execution fees or gross and net
-receipts, so those CSV fields stay blank.
+lots remain exact. Index rows alone leave receipt amounts blank. Checking a
+matching finalized file supplies the received coin, fee, gross and net when
+every executed lot is accounted for. Buy proceeds use the signed base amount.
+Sell proceeds use the signed quote amount. Each order pays its own maker or
+taker fee. An invalid execution with zero lots, zero units on either side,
+or a fee above that leg's proceeds leaves the receipt unknown. Reading a
+withdrawal clears previously checked indexed receipt amounts.
+
+The independently reconstructed order uses the same receipt calculation. Two
+checked windows can contribute when their observed executions cover the full
+traded size. A closed order with missing executions can have a known filled
+size and unknown proceeds. A checked unfilled order with signed terms and an
+outcome can have a known zero fee, gross and net in its received coin.
 
 Order History uses the same completed range for the on-screen list. Each page
 shows up to ten orders, newest first. Changing pages reads from the completed

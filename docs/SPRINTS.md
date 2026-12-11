@@ -7,6 +7,63 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 103, signed historical order receipts (#64)
+
+Wallet Order History now shows the coin received, fee, gross and net in the coin's smallest units when the signed executions account for every traded lot. The indexed order download, combined date-range download and independent wallet order download carry those same values. A buy receives base units and a sell receives quote units. A self-trade credits each order with its own role's fee. When two checked files supply the evidence, both remain identified in the independent download.
+
+**Red run.**
+
+At d97c13f, four focused Vitest tests failed. The order projection had no orderReceipt method, the independently rebuilt order had no net field, and the indexed download returned [undefined, "", "", ""] for a buy that received 400 native units and paid 1. At eb88992, cross-file totals and a self-trade with unequal fees failed. Four local Chrome cases failed to find the net or its CSV values. The stricter model and component assertions at ba4cba4 failed on a missing receipt and a missing Coin received label. During review, the normal combined export at bbd1d73 reported quote coin at column index 26 and fee at 18, reversing their established order. Focused files: outcomes.test.ts, WalletSnapshotOrders.test.tsx, History.test.tsx and indexed-orders.spec.ts.
+
+**Green run.**
+
+6,208 Vitest tests in 283 files passed with .env.example loaded. TypeScript, yarn guards and the production build passed. Fourteen local Chrome checks covered order, trade and empty-range history. The signed order cases checked receipt values in the actual downloaded CSVs at 320 px with 200% text and at 1280 px. Chrome used the venue's published file vector and fixture RPC/index responses. The production build retained its existing chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| trust a withdrawn indexed row | withholds a signed order receipt for partial executions or conflicting terms |
+| publish a receipt with conflicting indexed terms | withholds a signed order receipt for partial executions or conflicting terms |
+| swap the received base and quote amounts | totals exact signed receipts by order for the taker buy and both executions of the maker sell |
+| swap the maker and taker fees of a self-trade | keeps each side's fee and exact units when one wallet owns both sides |
+| drop the first execution from the gross total | totals exact signed receipts by order for the taker buy and both executions of the maker sell |
+| drop the first execution fee | totals exact signed receipts by order for the taker buy and both executions of the maker sell |
+| export gross as net | totals exact signed receipts by order for the taker buy and both executions of the maker sell |
+| name the base coin on a sell receipt | totals exact signed receipts by order for the taker buy and both executions of the maker sell |
+| accept a zero-lot execution as receipt evidence | withholds the receipt if a single fill charged more than it paid or had no lots |
+| accept an execution without paid base units | withholds the receipt if a single fill charged more than it paid or had no lots |
+| accept an execution without paid quote units | withholds the receipt if a single fill charged more than it paid or had no lots |
+| allow a fee above its execution proceeds | withholds the receipt if a single fill charged more than it paid or had no lots |
+| replace invalid earlier amounts with zero | withholds the receipt if a single fill charged more than it paid or had no lots |
+| publish a partial sum across a missing execution | combines exact receipt amounts across two signed order files only when every traded lot is accounted for |
+| publish zero amounts with no signed order outcome | combines exact receipt amounts across two signed order files only when every traded lot is accounted for |
+| omit fees from the checked earlier source | combines exact receipt amounts across two signed order files only when every traded lot is accounted for |
+| omit proceeds from the checked earlier source | combines exact receipt amounts across two signed order files only when every traded lot is accounted for |
+| discard the signed receipt before the indexed list and CSVs | includes the proven coin and execution totals in both wallet order CSVs and drops them on withdrawal |
+| describe a known indexed amount as unknown | includes the proven coin and execution totals in both wallet order CSVs and drops them on withdrawal |
+| describe a known combined order amount as unknown | includes the proven coin and execution totals in both wallet order CSVs and drops them on withdrawal |
+| display an unknown-total notice when all receipts are known | includes the proven coin and execution totals in both wallet order CSVs and drops them on withdrawal |
+| move existing receipt columns before the quote coin | includes the proven coin and execution totals in both wallet order CSVs and drops them on withdrawal |
+| hide receipt fields in the independently rebuilt order | shows the signed receipt in the independent order list |
+| write the net proceeds into the archived fee column | exports the exact signed order receipt even when no index was configured |
+
+**Pre-submission review.**
+
+Reviewed the full branch against main at 5aa7abf, B3, the signed order reconstruction from #208 and the existing trade receipt and CSV paths. Traced the wallet, order ID, role, market, as-of dates and finalized source from the decoded executions through all three downloads. Checked two-order self-trades, values above JavaScript's safe integer limit, partial earlier windows, a completely observed zero and withdrawal after a successful read. The first implementation moved the existing columns in the combined CSV. A failing compatibility test preceded the fix and now checks column order and uniqueness. A zero-quote mutation originally passed because the fee check also rejected that fill. The updated fixture sets its fee to zero so the intended guard is independently exercised. Reviewed the restored final diff, copy and evidence again. Used the tracked UX learnings because the separately maintained copy was unavailable.
+
+**Not done.**
+
+B3 and FC-09 remain partial. Receipt amounts require complete signed execution evidence. A known lifetime lot count alone cannot establish how much the wallet received. Release-testnet source qualification and independent review remain open. The next B4 iteration covers finding finalized records from Wallet History.
+
+- TDD-red: d97c13f | src/lib/indexer/outcomes.test.ts | src/lib/indexer/orderEvidence.ts
+- TDD-red: eb88992 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: ba4cba4 | src/components/wallet/WalletSnapshotOrders.test.tsx | src/components/wallet/WalletSnapshotOrders.tsx
+- TDD-red: d97c13f | src/pages/History.test.tsx | src/components/wallet/IndexedOrderList.tsx
+- TDD-red: d97c13f | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: d97c13f | src/pages/History.test.tsx | src/components/wallet/OrderCsv.tsx
+- TDD-red: bbd1d73 | src/pages/History.test.tsx | src/components/wallet/OrderCsv.tsx
+
 ## 2026-12-11 - Iteration 102, rebuilding signed wallet orders (#65)
 
 Wallet > History > Order History now accepts a network record number. A funding wallet can read its orders for the chosen dates directly from the checked public outcomes file, even when the index is unconfigured or omits an order. The receipt and CSV show the signed order ID, terms, outcome, known fills and finalized evidence. An earlier record can supply original terms for later activity. Both records' evidence stays identifiable. Refusals and partial updates leave unsupported amounts and terms blank.
