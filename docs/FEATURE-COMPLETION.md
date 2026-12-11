@@ -120,6 +120,8 @@ Iteration 129 checked the shared loading indicator in Advanced at first render a
 
 Iteration 130 checked missing and failed market lookups in the trading screen. Advanced order refusals and the broader copy audit remain open (#56).
 
+Iteration 131 verified keyboard side selection and focus to and from the Simple amount in Chrome. Broader accessibility and performance qualification remains open (#89).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 131, Simple keyboard navigation (#89)
+
+Simple Buy and Sell share one tab stop. Left and Right wrap between sides. Home selects Buy and End selects Sell. Tab reaches the amount and Shift+Tab returns to the selected side. Modified shortcuts keep their browser behaviour.
+
+**Red run.**
+
+At eafc82f ran `vitest run src/features/simpleTrade/SimpleTrade.test.tsx -t "Simple keyboard"` and Chrome `playwright test --config=e2e/wallet-draft.config.ts -g "Simple keyboard"`. Both component cases failed toHaveFocus. Right left focus on Buy and Tab stopped on Sell before the amount. Chrome reported Sell inactive after ArrowRight. Review added repeated Home and End and modifier checks at 9a88b3d. All three component cases failed, including End returning true instead of false for default handling.
+
+**Green run.**
+
+All three focused cases and the Chrome flow passed. The full suite passed 6,511 tests in 289 files. App and browser TypeScript checks, guards and build passed with the existing chunk warning. Local Chrome passed 69 layout, 32 hosted, 17 static-site and one maintenance test.
+
+**Mutation probes.**
+
+Each probe failed a Simple keyboard navigation test and was restored before the full run.
+
+| Change | Failing check |
+| --- | --- |
+| Put both buttons in the tab order | Tab to amount |
+| Omit focus transfer | Right arrow focus |
+| Omit side selection | Selected state |
+| Drop Left | Arrow wrap |
+| Toggle on End | Repeated End |
+| Handle Alt+Left | Modified shortcuts |
+| Allow scrolling on End | Default prevention |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 6bfc97a, #89, the reflow change f3b9b8b and existing phone touch tests. Traced the Simple trade route, draft updates, disabled fieldset, amount and order review. Added endpoint and shortcut coverage before implementation to catch accidental side changes. Rechecked the final diff for keyboard and click selection, focus returning from the field and unintended submission. Keyboard and pointer changes share the same draft setter.
+
+**Remaining work.**
+
+Keep #89 open. Desktop Chrome and component tests do not establish screen reader, physical device, app switching, zoom or performance qualification. Next is Advanced refusal guidance (#56). Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: eafc82f | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: eafc82f | e2e/tests/13-wallet-draft.spec.ts | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 9a88b3d | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+
 ## 2026-12-11 - Iteration 130, unavailable market guidance (#56)
 
 Simple and Advanced now suggest checking the connection when the market list fails. After a successful lookup with no matching pair, the alert names the pair and suggests checking the link or browsing Markets. The checked market switcher deck supplies both messages and the link label.

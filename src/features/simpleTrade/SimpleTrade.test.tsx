@@ -1,6 +1,6 @@
 import { TERMS } from "@/copy/terms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -107,6 +107,61 @@ beforeEach(() => {
   state.chartFails = false;
   state.waitingFails = false;
   state.entryReady = true; state.busy.mockReset();
+});
+
+describe("Simple keyboard navigation", () => {
+  it("moves focus and selection together without submitting an order", async () => {
+    const user = userEvent.setup();
+    open();
+    const buy = screen.getByRole("tab", { name: T.buy });
+    const sell = screen.getByRole("tab", { name: T.sell });
+    buy.focus();
+    for (const [key, selected, other] of [
+      ["ArrowRight", sell, buy], ["ArrowRight", buy, sell],
+      ["ArrowLeft", sell, buy], ["ArrowLeft", buy, sell],
+      ["End", sell, buy], ["End", sell, buy],
+      ["Home", buy, sell], ["Home", buy, sell],
+    ] as const) {
+      await user.keyboard(`{${key}}`);
+      expect(selected).toHaveFocus();
+      expect(selected).toHaveAttribute("aria-selected", "true");
+      expect(selected.tabIndex).toBe(0);
+      expect(other).toHaveAttribute("aria-selected", "false");
+      expect(other.tabIndex).toBe(-1);
+    }
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("prevents scrolling only for plain navigation keys", () => {
+    open();
+    const buy = screen.getByRole("tab", { name: T.buy });
+    buy.focus();
+    for (const modifier of ["altKey", "metaKey", "ctrlKey", "shiftKey"]) {
+      expect(fireEvent.keyDown(buy, { key: "ArrowLeft", [modifier]: true })).toBe(true);
+    }
+    expect(fireEvent.keyDown(buy, { key: "ArrowDown" })).toBe(true);
+    expect(buy).toHaveFocus();
+    expect(buy).toHaveAttribute("aria-selected", "true");
+    expect(fireEvent.keyDown(buy, { key: "End" })).toBe(false);
+  });
+
+  it("tabs directly to the amount and returns to the selected side", async () => {
+    const user = userEvent.setup();
+    open();
+    const buy = screen.getByRole("tab", { name: T.buy });
+    const sell = screen.getByRole("tab", { name: T.sell });
+    buy.focus();
+    await user.tab();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(buy).toHaveFocus();
+    await user.click(sell);
+    await user.tab();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(sell).toHaveFocus();
+    expect(buy.tabIndex).toBe(-1);
+  });
 });
 
 describe("buying with the Simple view", () => {
