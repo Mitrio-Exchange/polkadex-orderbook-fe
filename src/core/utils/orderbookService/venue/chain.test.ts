@@ -493,6 +493,19 @@ describe("finalized trade snapshot", () => {
   const summary = { snapshotId: "0x0020000000000001", outcomesRoot };
   const record = { summary, acceptedAt: 31, kind: "Operator", status: "Accepted" };
 
+  it("discovers the accepted block from finalized storage when a wallet supplies only the snapshot number", async () => {
+    exit.base = record;
+    const found = await reader().reader.tradeSnapshotAnchor({ genesis: target.genesis, snapshotId: target.snapshotId }, { archive: true });
+    expect(found).toMatchObject({ snapshotId: target.snapshotId, blockNumber: "31", finalizedHash: headHash, finalizedHeight: "58", outcomesRoot });
+    expect(finalised.query.venueSettlement.snapshots).toHaveBeenCalledWith(target.snapshotId);
+  });
+
+  it.each([null, "broken", 9007199254740992, 59])("rejects an invalid discovered acceptance block (%s)", async acceptedAt => {
+    exit.base = { ...record, acceptedAt } as typeof exit.base;
+    await expect(reader().reader.tradeSnapshotAnchor({ genesis: target.genesis, snapshotId: target.snapshotId })).rejects.toThrow();
+    expect(finalised.query.venueSettlement.snapshots).toHaveBeenCalledWith(target.snapshotId);
+  });
+
   it.each(["Accepted", "Revoked", "Disputed"])("pins a %s operator record and height to the same finalized hash", async status => {
     exit.base = { ...record, status };
     const result = await reader().reader.tradeSnapshotAnchor(target);

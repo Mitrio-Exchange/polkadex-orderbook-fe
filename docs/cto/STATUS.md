@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 98. PR #203 merged at 9f28427. Wallet Trade History now reads one finalized snapshot by number, exports its fills for the selected wallet, and checks them against an index that has reached the snapshot (#65). Next is a coverage download for a completed transfer date range with zero matches (#64). Past-order reconstruction, deployed handler qualification and independent review remain open.
+
 2026-12-11, Iteration 97. PR #202 merged at 62fe108. Funds added and Sends to wallet show the latest successful index page's age and height gap and retain its source data in CSV (#64). A failed read preserves the previous observation. Next is rebuilding wallet fills from a selected snapshot's public file (#65). Deployed handler, independent review and release-testnet qualification remain open.
 
 2026-12-11, Iteration 96. PR #201 merged at d77509e. Wallet History and both dated exports now distinguish a matching fill, a mismatch, a dispute and a withdrawal (#65). Manual retries reject stale observations. Next is the age and height gap of the last indexed page in dated deposit and collected-send history (#64). Live handler qualification and independent rebuilding and review remain open.

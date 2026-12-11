@@ -7,6 +7,71 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 98, rebuild wallet trades from a finalized snapshot (#65)
+
+In Wallet > History > Trades, enter a network record number to rebuild the selected wallet's trades for the chosen dates. The app gets the snapshot's acceptance block from finalized venue storage and checks the full archive file before listing any fills. The wallet can download those fills even when the index is offline or unconfigured. When a completed index read covers the acceptance block, each file row shows whether the index agrees, differs or lacks the trade. A lagging index shows how far the comparison can go. An indexed trade's existing file check also opens this list.
+
+**Red run.**
+
+At 8f360b8, the focused Vitest runs on the wallet History route, the venue chain reader and the outcomes decoder failed on missing independent file reconstruction, lookup by number and wallet-scoped fills. At a800c16 the component and route tests failed on the missing number picker and file statuses. Review tests at 8e9f39a exposed missing wallet, network and role evidence, an archive fetch for a known withdrawal and a final lookup without the discovered height. Chrome also failed on the absent wallet column. At 58567ec three checks failed on a lagging index, missing comparison metadata and the lost block reference on retry. At 742964c an indexed network retry still displayed a stale manual file error. The full copy suite rejected 12 labels. At 300e612 four component cases failed on the revised network-record and wallet labels before the copy fix.
+
+**Green run.**
+
+With Node 22 and the tracked example settings, 6,105 Vitest cases passed in 282 files. TypeScript, repository guards and the production build passed. Eight local Chrome cases passed at 320 px with 200% text and 1280 px. The browser opened Wallet History, checked an indexed fill, reloaded and used the record number directly, then downloaded and inspected the file. These tests used fixture network responses. The build reports its existing chunk-size warning.
+
+**Mutation probes.**
+
+| Restored change | Failing test |
+| --- | --- |
+| require an indexed height for an independent lookup | discovers the accepted block from finalized storage when a wallet supplies only the snapshot number |
+| accept an indexed reference that disagrees with the chain | rejects wrong acceptance height |
+| accept a discovered block beyond the finalized head | rejects an invalid discovered acceptance block (59) |
+| return the snapshot ID as its block number | discovers the accepted block from finalized storage when a wallet supplies only the snapshot number |
+| drop wallet fills on the taker side | reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds |
+| include trades belonging only to other wallets | reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds |
+| exclude a trade at the beginning of the selected dates | reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds |
+| exclude a trade at the end of the selected dates | reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds |
+| substitute lots for the archived base amount | reconstructs wallet fills from the verified file with exact amounts and inclusive date bounds |
+| fetch an archive already known to be withdrawn | uses a known withdrawal on a manual lookup without rereading its file |
+| lose the block association on a manual retry | keeps a manual retry tied to the previously observed indexed block while pending and after failure |
+| omit the discovered acceptance block from the final observation | pins the discovered acceptance height on the second read of a manual file |
+| lose the selected file result | reads a chosen snapshot with the index unconfigured and exports only this wallet's trades |
+| accept an invalid entered snapshot number | accepts the largest exact snapshot number and leaves other snapshot numbers unread |
+| treat every archived fill as missing from a completed index | rebuilds the wallet's missing fill from a checked snapshot and separates it from the index (funding wallet) |
+| report an omitted fill before the index could contain it | attributes an empty index comparison to its last processed height 299 |
+| treat the acceptance height as still outside the index | attributes an empty index comparison to its last processed height 300 |
+| label a missing index row as a match | rebuilds the wallet's missing fill from a checked snapshot and separates it from the index (funding wallet) |
+| equate conflicting terms when trade IDs match | compares a conflicting index row with the original file and removes the rebuilt download on withdrawal |
+| keep the rebuilt download after an index withdrawal | compares a conflicting index row with the original file and removes the rebuilt download on withdrawal |
+| export the observed block as the network genesis | reads a chosen snapshot with the index unconfigured and exports only this wallet's trades |
+| replace the index observation with the chain height | attributes an empty index comparison to its last processed height 299 |
+| lose the second wallet role on a self-trade | labels the wallet role independently for a rebuilt both trade |
+| make independent rebuilds depend on a successful index page | reads a chosen snapshot with the index unconfigured and exports only this wallet's trades |
+| hide trade reconstruction on a network without an index | reads a chosen snapshot with the index unconfigured and exports only this wallet's trades |
+| claim an empty wallet range implies no trades at all | reports a standalone snapshot with no wallet fills without exporting its records |
+| show an old manual file status for a new network retry | keeps an indexed network retry distinct from the previous manual file check |
+
+**Pre-submission review.**
+
+Reviewed the final diff against main at 9f28427, B4's public-source rebuild and revocation criteria, and earlier trade receipt, date range and withdrawal changes. Followed the funding-wallet and trading-key routes, a cold read without the index, and retries after failure, dispute or withdrawal. Fixed missing source identity and wallet roles in the download, pinned the second lookup to the discovered acceptance height, suppressed requests for known withdrawals and preserved the association with indexed receipts across retries. Review also found a false missing-trade claim when the index had yet to reach the snapshot, and a stale error when switching from a manual file check to a network retry. The final copy pass replaced terms that failed the product's reading checks. The tracked UX notes were available for review. The maintained external copy was unavailable.
+
+**Not done.**
+
+B4 and FC-09 remain partial. This reconstructs one chosen operator snapshot. An empty wallet result applies only to its file and date range. Past-order reconstruction across windows, deployed handler qualification, an independent public-source rebuild and independent review remain open. The fixture browser runs supply no release-testnet evidence.
+
+- TDD-red: 8f360b8 | src/core/utils/orderbookService/venue/chain.test.ts | src/core/utils/orderbookService/venue/chain.ts
+- TDD-red: 8f360b8 | src/lib/indexer/outcomes.test.ts | src/lib/indexer/outcomes.ts
+- TDD-red: 8f360b8 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 8f360b8 | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 8f360b8 | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 8f360b8 | src/pages/History.test.tsx | src/lib/indexer/tradeFile.ts
+- TDD-red: 8f360b8 | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: a800c16 | src/components/wallet/WalletSnapshotTrades.test.tsx | src/components/wallet/WalletSnapshotTrades.tsx
+- TDD-red: 8e9f39a | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 58567ec | src/pages/History.test.tsx | src/components/wallet/WalletSnapshotTrades.tsx
+- TDD-red: 742964c | src/pages/History.test.tsx | src/components/wallet/IndexedTradeList.tsx
+- TDD-red: 300e612 | src/components/wallet/WalletSnapshotTrades.test.tsx | src/copy/history.ts
+
 ## 2026-12-11 - Iteration 97, last successful index page in wallet transfers (#64)
 
 In Wallet History, Funds added and Sends to wallet show when the last successful index page was read and how far it was behind its target. The CSV carries its UTC read time, processed height, target and exact gap. The recent transfer list's read time keeps its own column. Partial results retain the last successful observation and the reason the read stopped.
