@@ -52,6 +52,7 @@ describe("marketUnavailableMessage", () => {
   it("names the market and offers the two real explanations", () => {
     const msg = marketUnavailableMessage("NOPE-1");
     expect(msg).toContain("NOPE-1");
+    expect(msg).toMatch(/check the link or browse markets/i);
     // "Something went wrong" would leave the user with no next action. Delisted
     // or a bad link are the two things they can actually check.
     expect(msg.toLowerCase()).toContain("delisted");
