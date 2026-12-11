@@ -312,6 +312,21 @@ snapshot, not by time: a newly indexed row always belongs to a later snapshot
 than every row already read, so it always comes after the cursor, while a row
 sharing the cursor's time could sort before it and be skipped.
 
+**Check past order in Simple.** The OrderRecord query verifies the deployment
+and genesis before sending the funding wallet, pair and exact order ID. It reads
+at most two revisions by descending snapshot ID, checks identity and immutable
+terms, and uses the newest record. Under the same deployment a repeated check
+in the open panel rejects a lower height, an older snapshot or a missing order
+that the index had already returned. Each result shows the index height and lag.
+
+The app checks the selected snapshot's archive against its finalized root,
+rechecks the finalized record and compares the order terms and outcome. A
+withdrawal learned by Simple or Wallet History removes the receipt. The lots
+refer to that file's point in time. The open waiting list supplies current
+held funds. A signed order closure cannot identify the particular stop request
+that caused it. The deployed GraphQL filter and venue runtime still need
+qualification together.
+
 **Order export for a date range.** `OrderRange` adds the same inclusive UTC
 millisecond filter as `TradeRange` to the account filter and uses the past-order
 cursor order above. The client verifies genesis and deployment before sending
