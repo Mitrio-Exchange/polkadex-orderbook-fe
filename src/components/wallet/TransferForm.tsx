@@ -4,11 +4,11 @@ import { DepositRecoveryFile } from "@/components/wallet/DepositRecoveryFile";
 import { WalletRemainder } from "@/components/wallet/WalletRemainder";
 import { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
 import { useLocalDepositLimit } from "@orderbook/core/hooks/useLocalDepositLimit";
-import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import type { TransferOutcome, TransferPhase } from "@/lib/wallet/transferProgress";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
@@ -44,8 +44,8 @@ import { exactFundingAmount, fundingContext, fundingShortfall, type FundingDraft
 import { amountText } from "@/lib/trade/display";
 import { sameAccount } from "@/venue/codec";
 
-export function TransferForm({ draft, mainAddress, ignored, onFundingBusy }: {
-  draft: FundingDraft | null; mainAddress: string; ignored?: boolean; onFundingBusy?: (busy: boolean) => void;
+export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, afterApplied }: {
+  draft: FundingDraft | null; mainAddress: string; ignored?: boolean; onFundingBusy?: (busy: boolean) => void; afterApplied?: ReactNode;
 }) {
   const inTrade = !!onFundingBusy;
   const [params, setParams] = useSearchParams();
@@ -212,16 +212,22 @@ export function TransferForm({ draft, mainAddress, ignored, onFundingBusy }: {
   };
 
   if (!busy && savedDeposit) {
-    const details = <DepositRecovery recovery={recovery} onDone={() => { setResult(null); setFailure(false); }} />;
     const saved = recovery.attempt;
-    if (inTrade && saved && (!result || !("hash" in result.outcome) || result.outcome.hash !== saved.hash)) {
+    const sameSend = !!result && !!saved && "hash" in result.outcome && result.outcome.hash === saved.hash;
+    const sameReceipt = sameSend && saved.outcome.state === "finalized" && saved.assetId === draft?.assetId &&
+      textUnits(result.amount, saved.decimals)?.toString() === saved.units &&
+      (result.outcome.state === "unknown" || (result.outcome.state === "finalized" &&
+        result.outcome.ingressNonce === saved.outcome.ingressNonce && result.outcome.blockHash === saved.outcome.blockHash));
+    const details = <DepositRecovery recovery={recovery} afterApplied={sameReceipt ? afterApplied : undefined}
+      onDone={() => { setResult(null); setFailure(false); }} />;
+    if (inTrade && saved && !sameSend) {
       return <details><summary className="cursor-pointer font-semibold">
         {saved.outcome.state === "unknown" ? R.pending : R.title}
       </summary>{details}</details>;
     }
     return details;
   }
-  if (result) return <TransferResult result={result} back={() => { setResult(null); setFailure(false); }}
+  if (result) return <TransferResult afterApplied={afterApplied} result={result} back={() => { setResult(null); setFailure(false); }}
     tab={direction === "to-funding" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits} />;
 
   return (

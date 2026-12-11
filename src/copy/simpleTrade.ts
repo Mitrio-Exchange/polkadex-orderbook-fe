@@ -61,6 +61,11 @@ export const SIMPLE_TRADE = {
   notTradable: "This market is closed right now.",
 
   // The review sheet.
+  checkingFundedBalance: "Checking your trading funds...",
+  fundedBalanceUnknown: "We could not check your trading funds.",
+  fundedBalanceShort: "Your trading funds do not yet cover this trade.",
+  fundedQuoteUnavailable: "This trade is not ready to review.",
+  retryFundedBalance: "Check trading funds again",
   reviewBuy: (coin: string) => `Buy ${coin}?`,
   reviewSell: (coin: string) => `Sell ${coin}?`,
   neverMore: (amount: string, coin: string) => `Never more than ${amount} ${coin}.`,

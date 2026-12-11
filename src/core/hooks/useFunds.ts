@@ -133,7 +133,11 @@ export function useFunds() {
     tradingBalanceState: !shouldFetchTradingBalance || isTradingBalanceFetching ? "loading" as const
       : isTradingBalanceError ? "failed" as const : isTradingBalanceSuccess ? "ready" as const : "loading" as const,
     tradingBalanceError,
-    refreshTradingBalance: async () => { if (shouldFetchTradingBalance) await refetchTradingBalance(); },
+    refreshTradingBalance: async () => {
+      if (!shouldFetchTradingBalance) return null;
+      const read = await refetchTradingBalance();
+      return read.isSuccess && read.fetchStatus === "idle" ? read.data : null;
+    },
     getFreeProxyBalance,
     onChangeChainBalance,
 

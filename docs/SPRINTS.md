@@ -7,6 +7,38 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 73, review the original trade after funding (#58)
+
+After the network confirms a Simple funding transfer and the exchange reports processing its sequence, the app reads the account's spendable balance again. If that exact balance covers the original budget, it opens a new review using the current book. The review shows the checked amount. Only the user's trade confirmation places an order.
+
+A failed read, missing exact units, insufficient funds or an unavailable quote keeps the transfer result visible. The user can check again without sending another deposit. Leaving the sheet cancels its handoff. The saved transfer path offers the handoff only for the same submitted transfer. Changing wallet or trade scope invalidates a funded review.
+
+**Red run.**
+
+At e9aba82 the selected tests reported eight failures and one pass. No balance refresh ran after the receipt, the funded review never opened and useFunds returned undefined on refresh. At ff6f59d the retry control and in-flight check were missing. At c26c840 both receipt-result tests could not find the applied action. At 1d4f1ef the funded review was missing “Ready to trade” and the amount read.
+
+**Green run.**
+
+Node 22 with the tracked example settings. All 5,443 tests in 274 files passed along with TypeScript, guards and the production build. The focused funding, Simple and account suites passed 90 tests.
+
+**Mutation probes.**
+
+Twelve deliberate changes failed and were restored. Account-hook tests caught returning cached rows on a failed refresh or treating an unavailable account as a fresh empty read. Funding tests caught accepting another coin, using a rounded amount, losing the shortfall message, returning to a review with another wallet, sizing the trade from the new balance in place of the original budget, hiding the ready status and disabling retry. Receipt tests caught acting on a pending check, passing another saved receipt through, and dropping the handoff from the matching journal result.
+
+The shortfall mutation initially left the sheet open because the quote also rejected the overspend. The strengthened test at e283962 caught the incorrect user-facing reason.
+
+**Not done.**
+
+The checked amount comes from the authenticated account balance. The public progress watermark alone cannot identify credit for a specific transfer. Live credit qualification, restoring the open tracker after reload, and independent wallet testing remain open. Tests use mock wallet and venue responses. Review used the repository UX notes because the maintained external copy was unavailable. The build retained its large-chunk warning.
+
+- TDD-red: e9aba82 | src/core/hooks/useFunds.test.tsx | src/core/hooks/useFunds.ts
+- TDD-red: e9aba82 | src/pages/AddFunds.flow.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: e9aba82 | src/pages/AddFunds.flow.test.tsx | src/features/simpleTrade/FundedTradeCheck.tsx
+- TDD-red: ff6f59d | src/pages/AddFunds.flow.test.tsx | src/copy/simpleTrade.ts
+- TDD-red: c26c840 | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: c26c840 | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferResult.tsx
+- TDD-red: c26c840 | src/pages/AddFunds.flow.test.tsx | src/components/wallet/DepositRecovery.tsx
+
 ## 2026-12-11 - Iteration 72, add funds over a Simple trade (#58)
 
 From a Simple buy or sell, Add funds now opens over the trade. It selects the coin being spent and fills in the exact shortfall. The existing wallet form calculates the network fee, amount that stays in the wallet and Max. It asks for one wallet confirmation and shows signing, network and exchange progress in the sheet. Back retains the original trade amount. The shared form still serves direct wallet links and hash routes.

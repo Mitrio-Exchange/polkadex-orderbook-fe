@@ -13,11 +13,11 @@ import { useDepositProgress, type DepositProgressTarget } from "@orderbook/core/
 export type TransferResultValue = { outcome: TransferOutcome; amount: string; ticker: string;
   context: (FundingContext & { gatewayUrl: string }) | null };
 
-function TradingUpdate({ target }: { target: DepositProgressTarget }) {
+function TradingUpdate({ target, afterApplied }: { target: DepositProgressTarget; afterApplied?: ReactNode }) {
   const { state, checking, refresh } = useDepositProgress(target);
   return <div className="flex flex-col gap-2">
     <p role="status">{checking ? T.checking : state === "applied" ? T.applied : state === "failed" ? T.checkFailed : T.waiting}</p>
-    {state === "applied" && !checking ? <p className="text-xs text-muted">{T.reported}</p>
+    {state === "applied" && !checking ? <><p className="text-xs text-muted">{T.reported}</p>{afterApplied}</>
       : <Button variant="secondary" disabled={checking} onClick={() => { void refresh(); }}>{T.check}</Button>}
   </div>;
 }
@@ -32,10 +32,10 @@ export function TransferReference({ hash }: { hash: string }) {
   </div>;
 }
 
-export function TransferResult({ result, back, scope, title = T.title, backLabel = T.again, busy = false, tab }: {
+export function TransferResult({ result, back, scope, title = T.title, backLabel = T.again, busy = false, tab, afterApplied }: {
   result: TransferResultValue; back: () => void; scope?: ReactNode; title?: string; backLabel?: string; busy?: boolean;
   /** The History tab this move appears on. Without it, a received send goes to withdrawals and anything else to deposits. */
-  tab?: HistoryTab;
+  tab?: HistoryTab; afterApplied?: ReactNode;
 }) {
   const { outcome } = result;
   const hash = "hash" in outcome ? outcome.hash : undefined;
@@ -46,7 +46,7 @@ export function TransferResult({ result, back, scope, title = T.title, backLabel
     <p>{T.summary(amountText(result.amount, 38), result.ticker)}</p>
     <p role="status">{message}</p>
     {outcome.state === "finalized" && (result.context
-      ? <TradingUpdate key={hash} target={{ ...result.context, receipt: outcome }} />
+      ? <TradingUpdate key={hash} afterApplied={afterApplied} target={{ ...result.context, receipt: outcome }} />
       : <p role="status">{T.checkFailed}</p>)}
     {outcome.state === "requested" && <p>{T.claim}</p>}
     {outcome.state === "requested" && <p>{T.claimFallback}</p>}
