@@ -7,6 +7,29 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 62, withdrawals outside the trading catalogue (#63)
+
+Sends to wallet keeps pending requests and accepted withdrawals for assets that leave the trading catalogue. It reuses known asset details, reads missing details from the chain once per asset per snapshot, and uses the reported decimals for exact amounts. A native send can be listed before markets load. If any required asset has no metadata, the read fails and the next refresh can recover.
+
+**Red run.**
+
+At eb83d39, running `yarn vitest run src/core/utils/orderbookService/venue/service.test.ts` gave four failures and 97 passes. The mixed-asset snapshot returned one of three expected rows. A native send fetched /markets once. Both missing-metadata cases resolved with only the native row instead of rejecting the partial result.
+
+**Green run.**
+
+All 5,252 tests in 273 files passed, including all 101 venue-service tests. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+- The mixed-asset snapshot test caught dropping a pending request, dropping an accepted leaf, reading repeated asset metadata twice, substituting zero decimals, and including a proposed leaf.
+- The native-send test caught reintroducing the dependency on the market catalogue. Both missing-metadata cases caught substituting the native asset for an unknown asset. All seven changes were restored.
+
+**Not done.**
+
+This covers the gateway withdrawal snapshot. Full indexed transfer history, event dates and live gateway/indexer reconciliation still require venue indexer handlers and a qualified deployment. #63 remains open.
+
+- TDD-red: eb83d39 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+
 ## 2026-12-10 - Iteration 61, date ranges for transfer history (#64)
 
 Funds added and Sends to wallet show all recent records until a date range is applied. The two lists share the selected local dates, including both boundary days, independently of the order and trade range. Their CSV files contain the same rows as the screen and include the requested UTC bounds. An applied range discloses omitted undated records on screen and in exported rows. Show all dates restores those records. The collection panel continues to use the full set of current sends.
