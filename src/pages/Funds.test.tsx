@@ -77,7 +77,7 @@ describe("the Funds page", () => {
     expect(adds).toContain(WALLET.deposit);
     expect(adds).toContain(transferLink("to-trading"));
     expect(screen.queryByRole("link", { name: "Move coins" })).toBeNull();
-    expect(href(TERMS.sendToWallet)).toBe(WALLET.withdraw);
+    expect(href(TERMS.sendToWallet)).toBe("/wallet/send");
     expect(href(TERMS.trade)).toBe(TRADE.markets);
     // History lives inside Funds now that the bar does not link it (UX.md 1),
     // and opens on the withdrawals tab, where sends are collected.

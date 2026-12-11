@@ -24,6 +24,12 @@ describe("resolveLegacyRoute", () => {
     expect(resolveLegacyRoute("/history")).toBe(WALLET.activity);
   });
 
+  it("routes existing withdrawal bookmarks to the canonical one-screen send form", () => {
+    expect(WALLET.withdraw).toBe("/wallet/send");
+    expect(resolveLegacyRoute("/wallet/withdraw/?asset=local%3A9")).toBe("/wallet/send?asset=local%3A9");
+    expect(resolveLegacyRoute("/wallet/send")).toBeNull();
+  });
+
   it("KEEPS the query string, because pre-selection travels in it", () => {
     // Dropping it lands the user on a blank form having silently discarded
     // their choice - a loss nobody reports, because it looks like the app just

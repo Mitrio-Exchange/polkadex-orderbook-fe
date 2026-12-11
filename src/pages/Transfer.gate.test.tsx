@@ -222,3 +222,44 @@ describe("transfer", () => {
     expect(screen.queryByRole("link", { name: DEVICE_ACCESS.setup })).toBeNull();
   });
 });
+
+describe("canonical Send to wallet", () => {
+  it("shows the destination and submits only the spendable trading balance, even with a deposit direction in the link", async () => {
+    render("/wallet/send/?direction=to-trading&asset=native");
+    expect(screen.getByRole("heading", { name: M.sendTitle })).toBeVisible();
+    expect(screen.getByText("Goes to your wallet")).toBeVisible();
+    expect(screen.getByText("5Main")).toBeVisible();
+    expect(screen.queryByRole("button", { name: M.toTrading })).toBeNull();
+    expect(screen.getByRole("link", { name: M.otherNetwork })).toHaveAttribute("href", WALLET.bridge);
+    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
+    await userEvent.click(screen.getByRole("button", { name: M.max }));
+    expect(screen.getByPlaceholderText("0.00")).toHaveValue("50");
+    expect(withdrawMutate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(withdrawMutate).toHaveBeenCalledOnce();
+    expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ asset: "native", amount: "50" }));
+    expect(depositMutate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the send connected to its wallet and clears a previous wallet's amount", async () => {
+    const path = "/wallet/send?asset=native";
+    const view = render(path);
+    await typeAmount("3");
+    addresses.mainAddress = "5Other";
+    view.rerender(<MemoryRouter initialEntries={[path]}><Transfer /></MemoryRouter>);
+    expect(screen.getByText("5Other")).toBeVisible();
+    expect(screen.queryByText("5Main")).toBeNull();
+    expect(screen.getByPlaceholderText("0.00")).toHaveValue("");
+    expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the chosen coin, the wallet destination and collection guidance on the same screen", () => {
+    render("/wallet/send?asset=unavailable");
+    expect(screen.getByText(SEND_TO_WALLET.collect)).toBeVisible();
+    expect(screen.getByText(SEND_TO_WALLET.collectFallback)).toBeVisible();
+    expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+});
