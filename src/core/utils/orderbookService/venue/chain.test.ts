@@ -52,6 +52,7 @@ const finalised = {
       highestLive: vi.fn(() => answer(text(7))),
       halted: vi.fn(() => json(exit.halted)),
       haltedSince: vi.fn(() => json(exit.haltedSince)),
+      venueEndpoints: vi.fn(() => json({ archiveUrl: "0x" + Buffer.from("https://archive.example/venue").toString("hex") })),
       snapshots: vi.fn((_id: number) => json(exit.base)),
       openDisputes: vi.fn(() => answer(text(exit.openDisputes))),
     },
@@ -519,6 +520,17 @@ describe("finalized trade snapshot", () => {
     { ...target, blockNumber: "18446744073709551616" }])("refuses an incompatible indexed reference before storage", async input => {
     await expect(reader().reader.tradeSnapshotAnchor(input)).rejects.toThrow();
     expect(finalised.query.venueSettlement.snapshots).not.toHaveBeenCalled();
+  });
+
+  it("reads the archive directory from the same finalized venue only for a requested trade file", async () => {
+    exit.base = record;
+    const chain = reader().reader;
+    await chain.tradeSnapshotAnchor(target);
+    expect(finalised.query.venueSettlement.venueEndpoints).not.toHaveBeenCalled();
+    const result = await chain.tradeSnapshotAnchor(target, { archive: true });
+    expect(result.archiveUrl).toBe("https://archive.example/venue");
+    expect(finalised.query.venueSettlement.venueEndpoints).toHaveBeenCalledTimes(1);
+    expect(api.at).toHaveBeenCalledWith(head);
   });
 
   it("rejects a rounded codec number even when the requested text equals its rounded value", async () => {

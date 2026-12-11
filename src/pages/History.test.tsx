@@ -2052,6 +2052,56 @@ describe("indexed trade range export", () => {
     expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe("Network record not checked");
   });
 
+  it.each(["revoked", "disputed", "changed root", "older head", "fork at same height", "offline"])(
+    "withholds a signed match when the final read changes after downloading (%s)", async problem => {
+    const after = { ...finalRecord };
+    if (problem === "revoked" || problem === "disputed") after.status = problem;
+    if (problem === "changed root") after.outcomesRoot = "0x" + "22".repeat(32);
+    if (problem === "older head") after.finalizedHeight = "4849";
+    if (problem === "fork at same height") after.finalizedHash = "0x" + "44".repeat(32);
+    const archive = serveTradeFile(signedFill);
+    readTradeAnchor.mockReset().mockImplementation(async () => {
+      if (!archive.mock.calls.length) return finalRecord;
+      if (problem === "offline") throw new Error("unavailable");
+      return after;
+    });
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await within(item).findByText(finalRecord.outcomesRoot);
+    await userEvent.click(within(item).getByRole("button", { name: "Check trade file" }));
+    const feedback = problem === "revoked" ? "Network record withdrawn" :
+      problem === "disputed" ? "This network record is in dispute." : "Could not check the trade file.";
+    expect(await within(item).findByText(feedback)).toBeVisible();
+    expect(archive).toHaveBeenCalledTimes(1);
+    expect(csvRecords(await downloadHistoryCsv(download))[0]["Network record"]).toBe(
+      problem === "revoked" ? "Network record withdrawn" : "Network record not checked");
+  });
+
+  it("exports signed inclusion and its observation height in the combined wallet CSV and clears them on recheck", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [] };
+    const archive = serveTradeFile(signedFill);
+    const newHead = { ...finalRecord, finalizedHeight: "4851", finalizedHash: "0x" + "45".repeat(32) };
+    readTradeAnchor.mockReset().mockImplementation(async () => archive.mock.calls.length ? newHead : finalRecord);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await within(item).findByText(finalRecord.outcomesRoot);
+    await userEvent.click(within(item).getByRole("button", { name: "Check trade file" }));
+    expect(await within(item).findByText("Trade matches the signed file")).toBeVisible();
+    expect(within(item).getByText(newHead.finalizedHeight)).toBeVisible();
+    const [combined] = csvRecords(await downloadHistoryCsv("Export trades for these dates"));
+    expect(combined).toMatchObject({ "Network record": "Trade matches the signed file", "Final network height": "4851",
+      "Final network record ID": newHead.finalizedHash });
+    readTradeAnchor.mockRejectedValue(new Error("offline"));
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    expect(await within(item).findByText("Could not check this network record.")).toBeVisible();
+    expect(within(item).queryByText("Trade matches the signed file")).toBeNull();
+    const [again] = csvRecords(await downloadHistoryCsv(download));
+    expect(again).toMatchObject({ "Network record": "Network record not checked", "Final network height": "", "Final network record ID": "" });
+  });
+
   it("reads the selected indexed trade's finalized commitment on demand and keeps file inclusion unchecked", async () => {
     const outcomesRoot = "0x" + "39".repeat(32);
     const finalizedHash = "0x" + "a3".repeat(32);
