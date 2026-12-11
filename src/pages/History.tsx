@@ -363,7 +363,7 @@ function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {
           headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.orderId, HISTORY.recordedFill, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
-            o.side === "Bid" ? "Buy" : "Sell",
+            tradeSide(o.side),
             historyPrice(o),
             o.quantity,
             o.status,
@@ -390,7 +390,7 @@ function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {
             <RowDate timestamp={o.timestamp} />
             <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
           </span>
-          <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
+          <span className={o.side === "Bid" ? "text-up" : o.side === "Ask" ? "text-down" : "text-muted"}>{tradeSide(o.side) ?? UNKNOWN_FIGURE}</span>
           <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(historyPrice(o), o.market?.quotePrecision)}</span>
           <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
           <span className="text-right text-muted">{orderStatusText(o.status)}</span>

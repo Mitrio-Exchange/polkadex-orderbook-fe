@@ -1,3 +1,4 @@
+import { venueMarketId } from "@orderbook/core/utils/orderbookService/venue/mapping";
 import type { Order } from "@orderbook/core/utils/orderbookService/types";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
@@ -14,7 +15,9 @@ const headers = [H.recordSource, ...orderFields.map(field => field.label), H.tra
 const rangeHeaders = [H.rangeStart, H.rangeEnd, H.exchangeReadColumn, H.indexReadColumn, H.coverageColumn,
   H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn];
 type Cells = Record<string, string | null | undefined>;
-type ExportRow = { id: string; tsMs: number; cells: Cells; marketId: string | null };
+type ExportRow = { id: string; tsMs: number } & (
+  { source: "index"; order: IndexedOrder } | { source: "exchange"; cells: Cells; marketId: string | null }
+);
 
 function exchangeCells(order: Order & { symbol?: string }): Cells {
   return {
@@ -33,9 +36,7 @@ export function ReconciledOrderCsv({ recent, indexed, index, exchangeTime, excha
 }) {
   const byId = new Map<string, ExportRow>();
   for (const order of indexed) {
-    const cells = Object.fromEntries(orderFields.map(field => [field.label, field.value(order)]));
-    byId.set(order.id, { id: order.id, tsMs: order.tsMs, marketId: order.market,
-      cells: { ...cells, [H.recordSource]: H.indexRecord, [H.amountNote]: H.orderAmountsUnknown } });
+    byId.set(order.id, { source: "index", id: order.id, tsMs: order.tsMs, order });
   }
   let skipped = false;
   for (const order of recent) {
@@ -46,18 +47,31 @@ export function ReconciledOrderCsv({ recent, indexed, index, exchangeTime, excha
       continue;
     }
     const previous = byId.get(id);
-    if (previous?.cells[H.recordSource] === H.indexRecord) continue;
-    const cells = exchangeCells(order);
     const market = marketId(order.market);
-    if (previous && (previous.marketId !== market || headers.some(header => previous.cells[header] !== cells[header]))) {
-      return <p role="status" className="text-sm text-muted">{H.conflictingExchangeOrders}</p>;
+    if (previous?.source === "index") {
+      const indexedOrder = previous.order;
+      const wrongMarket = market !== null && venueMarketId(market) !== indexedOrder.market;
+      const wrongSide = (order.side === "Bid" || order.side === "Ask") && (order.side === "Bid") !== (indexedOrder.side === "buy");
+      const wrongType = (order.type === "LIMIT" || order.type === "MARKET") && order.type.toLowerCase() !== indexedOrder.type;
+      if (wrongMarket || wrongSide || wrongType) return <p role="status" className="text-sm text-muted">{H.conflictingOrders}</p>;
+      continue;
     }
-    byId.set(id, { id, tsMs, marketId: market, cells });
+    const cells = exchangeCells(order);
+    if (previous && (previous.marketId !== market || headers.some(header => (previous.cells[header] ?? "") !== (cells[header] ?? "")))) {
+      return <p role="status" className="text-sm text-muted">{H.conflictingOrders}</p>;
+    }
+    byId.set(id, { source: "exchange", id, tsMs, marketId: market, cells });
   }
   // IDs are canonical decimal u64 strings. At equal times, length then digits give exact numeric order.
   const rows = [...byId.values()].sort((a, b) => b.tsMs - a.tsMs || b.id.length - a.id.length || b.id.localeCompare(a.id));
   const coverage = [exchangeCoverage, H.indexedOrdersComplete, H.sharedOrderSource, skipped ? H.skippedOrders : ""].filter(Boolean).join(" ");
   return <ExportCsvButton rows={rows} headers={[...headers, ...rangeHeaders]} label={H.exportOrderRange} filenameLabel={H.orderRangeFile}
-    toRow={({ cells }) => [...headers.map(header => cells[header]), index.from, index.through, exchangeTime,
-      index.checkedAt, coverage, index.height, index.target, index.gap, index.withdrawalNote]} />;
+    toRow={row => {
+      const cells: Cells = row.source === "exchange" ? row.cells : {
+        ...Object.fromEntries(orderFields.map(field => [field.label, field.value(row.order)])),
+        [H.recordSource]: H.indexRecord, [H.amountNote]: H.orderAmountsUnknown,
+      };
+      return [...headers.map(header => cells[header]), index.from, index.through, exchangeTime,
+        index.checkedAt, coverage, index.height, index.target, index.gap, index.withdrawalNote];
+    }} />;
 }
