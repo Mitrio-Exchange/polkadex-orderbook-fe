@@ -348,6 +348,10 @@ describe("looking up one collected withdrawal", () => {
     const { client } = reader(meta, { data: { _metadata: meta, venueWithdrawals: connection([row]), ...damage as object } });
     expect((await client.collectionRecord(target)).ok).toBe(false);
   });
+  it("distinguishes a one-unit mismatch beyond the safe integer limit", async () => {
+    const { client } = reader(meta, { data: { _metadata: meta, venueWithdrawals: connection([{ ...row, amount: "9007199254740993" }]) } });
+    expect((await client.collectionRecord({ ...target, amount: "9007199254740992" })).ok).toBe(false);
+  });
   it("accepts collection to another recipient and an unavailable transaction hash", async () => {
     const { client } = reader(meta, { data: { _metadata: meta, venueWithdrawals: connection([{ ...row, recipient: CAROL, extrinsicHash: null }]) } });
     expect(await client.collectionRecord(target)).toMatchObject({ ok: true, value: { recipient: CAROL, extrinsicHash: null } });
