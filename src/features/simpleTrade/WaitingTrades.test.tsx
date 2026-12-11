@@ -188,7 +188,7 @@ describe("waiting trades inside Simple", () => {
         venueId: 0, account: owner, market: "native_local:7", orderId: "14" };
       const open = () => fireEvent.click(screen.getByText("Order reference file"));
       const choose = (text: () => Promise<string>, size = 300) =>
-        fireEvent.change(screen.getByLabelText("Open order reference"), { target: { files: [{ size, text }] } });
+        fireEvent.change(screen.getByLabelText("Choose order file"), { target: { files: [{ size, text }] } });
       const read = (blob: Blob) => new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
@@ -310,7 +310,7 @@ describe("waiting trades inside Simple", () => {
 
       it("clears a preview on malformed input and lets the same file be picked again", async () => {
         mount(); open();
-        const input = screen.getByLabelText("Open order reference") as HTMLInputElement;
+        const input = screen.getByLabelText("Choose order file") as HTMLInputElement;
         Object.defineProperty(input, "value", { writable: true, value: "order.json" });
         choose(async () => JSON.stringify(record));
         const apply = await screen.findByRole("button", { name: "Follow order 14" });

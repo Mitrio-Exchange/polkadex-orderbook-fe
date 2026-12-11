@@ -114,7 +114,7 @@ test("moves a followed order into a fresh phone browser after the live row is go
     await expect(order).toHaveValue("");
     const files = phone.getByText("Order reference file", { exact: true });
     await files.press("Enter");
-    const picker = phone.getByLabel("Open order reference");
+    const picker = phone.getByLabel("Choose order file");
     await picker.setInputFiles(await file.path());
     const confirm = phone.getByRole("button", { name: "Follow order 23" });
     await expect(confirm).toBeVisible();
