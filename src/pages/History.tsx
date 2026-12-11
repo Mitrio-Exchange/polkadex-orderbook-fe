@@ -604,15 +604,17 @@ function TransferReadButtons({ pager, pageRead, firstLabel, nextLabel, rangeLabe
   pager: TransferPager; pageRead?: ReturnType<typeof transferPageRead>; firstLabel: string; nextLabel: string; rangeLabel?: string;
 }) {
   const { list, readPage, readRange, reading, stopRange, sourceChanged } = pager;
+  const busy = list.fetchStatus !== "idle";
   const more = !sourceChanged && list.hasNextPage;
   return <>
-    <Button size="sm" variant="secondary" disabled={list.isFetching || reading} onClick={() => void readPage()}>
+    <Button size="sm" variant="secondary" disabled={busy || reading} onClick={() => void readPage()}>
       {more ? nextLabel : firstLabel}
     </Button>
     {rangeLabel && (reading || sourceChanged || !list.data || more) && <Button size="sm" variant="secondary" className="ml-2"
-      disabled={!reading && list.isFetching} onClick={reading ? stopRange : () => void readRange()}>
+      disabled={!reading && busy} onClick={reading ? stopRange : () => void readRange()}>
       {reading ? HISTORY.stopReading : rangeLabel}
     </Button>}
+    {list.isPaused && <p role="status" className="text-xs text-muted">{HISTORY.indexWaitingConnection}</p>}
     {pageRead === null && <p className="text-xs text-muted">{HISTORY.lastPageUnknown}</p>}
     {pageRead && <>
       {pageRead.readAt !== undefined && <LastRead checkedAt={pageRead.readAt} label={HISTORY.indexedLastRead} />}
@@ -633,7 +635,7 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
   const events = data?.pages.flatMap(page => page.rows) ?? [];
   const { rows, checks, unresolved } = useIndexedDeposits(items, events, assets, url, config, account);
   const hasMore = !sourceChanged && list.hasNextPage;
-  const allRead = range && data && !hasMore && !list.isFetching && !list.isError && !unresolved;
+  const allRead = range && data && !hasMore && list.fetchStatus === "idle" && !list.isError && !unresolved;
   const reportFor = allRead ? { account, genesis: config.genesisHash, indexOnly: !recentAvailable } : undefined;
   const messages = [allRead && HISTORY.allDepositPages, paused && HISTORY.depositRangePaused, data && HISTORY.depositPagesRead, recentFailed && HISTORY.depositLogFailed, hasMore && HISTORY.depositsRemain,
     list.isError && (sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.depositPagesFailed),
@@ -671,7 +673,7 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   const events = data?.pages.flatMap(page => page.rows) ?? [];
   const { rows, confirmed, conflict } = mergeCollectedSends(recent, events, [...assets, ...items.map(row => row.asset)]);
   const source = recentAvailable ? HISTORY.collectionsCoverage : HISTORY.onlyCollections;
-  const allRead = range && data && !hasMore && !list.isError && !list.isFetching && !conflict;
+  const allRead = range && data && !hasMore && list.fetchStatus === "idle" && !list.isError && !conflict;
   const reportFor = allRead ? { account, genesis, indexOnly: !recentAvailable } : undefined;
   const coverage = data || list.isError ? [data ? source : HISTORY.coverage.withdrawals, hasMore && HISTORY.collectionsRemain,
     list.isError && issue, conflict && HISTORY.collectionsConflict, allRead && HISTORY.allCollectionPages].filter(Boolean).join(" ") : undefined;

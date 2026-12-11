@@ -36,7 +36,7 @@ for (const [kind, source, width, text] of [
   ["deposits", "recent", 320, 200], ["withdrawals", "recent", 1280, 100],
   ["deposits", "index", 320, 200], ["withdrawals", "index", 1280, 100],
 ] as const) {
-  test(`downloads a ${source}-only empty ${kind} read at ${width}px and ${text}% text`, async ({ page }) => {
+  test(`downloads ${source}-only empty ${kind} read at ${width}px and ${text}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto(`/e2e/layout/index.html?${kind}&${source}Only&text=${text}`);
     const save = page.getByRole("button", { name: `Save ${source} read details` });

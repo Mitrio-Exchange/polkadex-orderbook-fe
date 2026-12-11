@@ -29,14 +29,15 @@ export function useTransactions() {
 
   // The deposits the settlement pallet still logs, and whether the venue has applied them
   // (venue api.md §11): the chain and /healthz, so no session is needed.
+  const readsDeposits = Boolean(mainAddress?.length);
   const {
     data: depositTransactions,
-    isLoading: isDepositLoading,
+    isPending: depositPending,
     isError: isDepositError,
   } = useQuery({
     queryKey: QUERY_KEYS.transactions(mainAddress, DEPOSIT),
     queryFn: async () => page(await venueService().account(trader).deposits()),
-    enabled: Boolean(mainAddress?.length > 0),
+    enabled: readsDeposits,
     refetchInterval: TRANSFER_REFRESH_MS,
     retry: retryRead,
   });
@@ -46,7 +47,7 @@ export function useTransactions() {
   const readsWithdrawals = Boolean(mainAddress?.length && tradeAddress?.length);
   const {
     data: withdrawTransactions,
-    isLoading: isWithdrawLoading,
+    isPending: withdrawPending,
     isError: isWithdrawReadError,
   } = useQuery({
     queryKey: QUERY_KEYS.transactions(mainAddress, WITHDRAW),
@@ -84,6 +85,9 @@ export function useTransactions() {
     [getFilteredHistory, withdrawTransactions]
   );
 
+  // A first read can remain pending while offline. Disabled reads have their own account states.
+  const isDepositLoading = readsDeposits && depositPending;
+  const isWithdrawLoading = readsWithdrawals && withdrawPending;
   return {
     loading: isDepositLoading || isWithdrawLoading,
     isDepositLoading,

@@ -194,6 +194,7 @@ export const HISTORY = {
   showAllDates: "Show all dates",
   noIndexTransfersInRange: "No dated transfers matched in the index.",
   indexMatches: "Index matches",
+  indexWaitingConnection: "Waiting for a connection to read the index.",
   saveIndexDetails: "Save index read details",
   saveRecentDetails: "Save recent read details",
   skippedRecentOrders: "This list skips waiting orders and orders that were rolled back.",
