@@ -56,3 +56,17 @@ it("refuses ambiguous repeats and self-trade buys while preserving the separate 
   expect(bought).toMatchObject(unknown);
 });
 
+
+it("accepts equivalent repeated receipts and refuses conflicting repeats in either order", () => {
+  const copy = { ...trade, received: { ...receipt, gross: "2.000", net: "1.9600" } };
+  expect(legs([trade, copy])[0]).toMatchObject(known);
+  const other = { ...trade, base_qty: "3", received: { ...receipt, gross: "3", net: "2.96" } };
+  for (const repeats of [[trade, other], [other, trade], [trade, other, trade]]) {
+    expect(legs(repeats)[0]).toMatchObject(unknown);
+  }
+});
+
+it("requires the same readable timestamp that the combined list uses", () => {
+  const broken = { ...trade, timestamp: { getTime: fill.tsMs } as unknown as Date };
+  expect(legs([broken])[0]).toMatchObject(unknown);
+});

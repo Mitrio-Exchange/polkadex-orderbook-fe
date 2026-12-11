@@ -122,6 +122,8 @@ describe("book and trades", () => {
     const took = toUserTrade(fill(), terms, market, THEM);
     // The taker bought, so received base, and its fee is in base units.
     expect(took).toMatchObject({ side: "Bid", fee: 0.000004 });
+    expect(took.execution).toEqual({ role: "taker", price: "1000", lots: "2" });
+    expect(made.execution).toEqual({ role: "maker", price: "1000", lots: "2" });
   });
 });
 

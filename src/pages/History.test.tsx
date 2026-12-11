@@ -2113,6 +2113,21 @@ describe("indexed trade range export", () => {
     expect(within(list).getByText("Network record not checked")).toBeVisible();
   });
 
+  it.each(["price", "lots", "role"] as const)("withholds buy totals when the gateway execution disagrees on %s", async field => {
+    wallet.trade = "5Trade";
+    const { trade, gross } = matchedBuy();
+    lists = { ...ROWS, trades: [trade] };
+    const changed = field === "role"
+      ? { ...buy, maker: buy.taker, taker: buy.maker, makerSide: "buy", makerFee: buy.takerFee }
+      : { ...buy, [field]: String(BigInt(buy[field]) + 1n) };
+    serve([page([changed], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Trades for these dates" });
+    expect(within(list).queryByText(gross)).toBeNull();
+    expect(within(list).getByText("Buy totals are not known. The index gives the size in lots.")).toBeVisible();
+  });
+
   it("exports only matched buy proceeds and keeps an unrelated buy explicitly unknown", async () => {
     wallet.trade = "5Trade";
     const { trade, gross, net } = matchedBuy();
