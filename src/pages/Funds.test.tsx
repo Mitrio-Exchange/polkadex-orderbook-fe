@@ -240,6 +240,8 @@ it("hides only a fully known zero and reveals its measured zero total on request
   state.balances = [{ ...BALANCES[0], freeText: "0", reservedText: "0", onChainBalance: "0" }];
   page(WALLET.root, <Wallet />);
   expect(screen.getByText(FUNDS.allZero)).toBeVisible();
+  expect(screen.getByText("The wallet amount can leave out locked coins.")).toBeVisible();
+  expect(screen.queryByText(/you have zero of each coin/i)).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: FUNDS.hideZero }));
   expect(screen.getByText("0 USDT")).toBeVisible();
 });
