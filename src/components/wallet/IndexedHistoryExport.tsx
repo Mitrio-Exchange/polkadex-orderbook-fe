@@ -76,27 +76,32 @@ const trades: RangeFormat<"trades", WalletTradeLeg> = {
 };
 
 type HistoryRenderer<R> = (rows: R[] | null, indexRead: IndexRangeRead | null, snapshotScope?: TradeSnapshotScope) => ReactNode;
-type ExchangeRead = { hasRows?: boolean; checkedAt?: number; coverage?: string };
+type ExchangeRead = {
+  hasRows?: boolean; checkedAt?: number; coverage?: string;
+  observedDates?: { earliest: string; latest: string } | null;
+};
 type HistorySources = IndexedHistoryRange & { exchange?: ExchangeRead };
 
 const emptyRangeHeaders = [H.historyList, H.archiveWallet, H.networkGenesis, H.rangeStart, H.rangeEnd, H.matchingRecords,
-  H.exchangeReadColumn, H.indexReadColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.coverageColumn];
+  H.exchangeReadColumn, H.earliestRead, H.latestRead, H.indexReadColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.coverageColumn];
 
 function EmptyRangeDetails({ view, account, genesis, index, exchange }: {
   view: RangeKind; account: string; genesis: string; index: IndexRangeRead; exchange?: ExchangeRead;
 }) {
   if (exchange?.hasRows) return null;
-  if (!index.checkedAt || !index.height) return <p className="text-xs text-muted">{H.lastPageUnknown}</p>;
+  if (!index.checkedAt) return <p className="text-xs text-muted">{H.missingRangeTime}</p>;
+  if (!index.height) return null;
   const list = view === "orders" ? H.orderList : H.tradeList;
   const time = exchange?.checkedAt;
+  const observed = time === undefined ? null : exchange?.observedDates;
   const scope = [time === undefined && H.indexOnly, exchange?.coverage].filter(Boolean).join(" ");
   const coverage = [view === "orders" ? H.indexedOrdersComplete : H.indexedTradesComplete, scope].join(" ");
   return <>
-    <p className="text-xs text-muted">{scope}</p>
+    {time === undefined && <p className="text-xs text-muted">{scope}</p>}
     <ExportCsvButton rows={[index]} label={H.saveRangeDetails} filenameLabel={list}
       headers={emptyRangeHeaders}
       toRow={page => [list, account, genesis, page.from, page.through, 0, time === undefined ? "" : new Date(time).toISOString(),
-        page.checkedAt, page.height, page.target, page.gap, coverage]} />
+        observed?.earliest, observed?.latest, page.checkedAt, page.height, page.target, page.gap, coverage]} />
   </>;
 }
 

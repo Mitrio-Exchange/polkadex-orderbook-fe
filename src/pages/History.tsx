@@ -247,10 +247,11 @@ function rangeCoverage(tab: "orders" | "trades" | TransferTab, hasUndated?: bool
 
 function exchangeRangeRead(tab: "orders" | "trades", connected: boolean, count: number, read: {
   isError: boolean; isLoading: boolean; waitingForConnection?: boolean; checkedAt?: number; hasUndated?: boolean;
+  observedDates?: { earliest: string; latest: string } | null;
 }) {
   if (read.isError) return { coverage: HISTORY.exchangeReadFailed };
   if (!connected || read.isLoading || read.waitingForConnection) return undefined;
-  return { hasRows: count > 0, checkedAt: read.checkedAt,
+  return { hasRows: count > 0, checkedAt: read.checkedAt, observedDates: read.observedDates,
     coverage: read.checkedAt === undefined ? HISTORY.missingRangeTime : rangeCoverage(tab, read.hasUndated) };
 }
 
@@ -438,7 +439,8 @@ function TradeHistoryRows({ range }: { range?: IndexedHistoryRange }) {
   const recent = useTradeHistory(DEFAULT_BATCH_LIMIT);
   const connected = useIsConnected();
   if (!range) return <TradeHistoryContent recent={recent} connected={connected} />;
-  return <IndexedTradeExport {...range} exchange={exchangeRangeRead("trades", connected, recent.trades.length, recent)} recent={recent.isError || recent.isLoading ? undefined : recent.trades}
+  return <IndexedTradeExport {...range} exchange={exchangeRangeRead("trades", connected, recent.trades.length, recent)}
+    recent={recent.isError || recent.isLoading || recent.waitingForConnection ? undefined : recent.trades}
     renderHistory={(indexed, indexRead, snapshotScope) => <TradeHistoryContent recent={recent} connected={connected} indexed={indexed} indexRead={indexRead} snapshotScope={snapshotScope} />} />;
 }
 
@@ -464,13 +466,17 @@ function TradeHistoryContent({ recent, connected, indexed, indexRead, snapshotSc
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} observedDates={observedDates} /> : null;
   const ready = !notReady(state);
-  const csvRange = connected && !isLoading && !isError && indexRead ? {
+  const csvRange = connected && !isLoading && !isError && !recent.waitingForConnection && indexRead ? {
     index: indexRead,
     exchangeTime: checkedAt === undefined ? "" : new Date(checkedAt).toISOString(),
     exchangeCoverage: rangeCoverage("trades", hasUndated),
   } : undefined;
   const indexedList = indexed && <IndexedTradeList rows={indexed} csvRange={csvRange} snapshotScope={snapshotScope}
     recent={ready ? { trades, render: trade => <IndexedHistoryFields fields={recentTradeFields} row={trade} /> } : undefined} />;
+  if (connected && recent.waitingForConnection) return <>
+    <p role="status" className="px-4 py-6 text-sm text-muted">{HISTORY.tradesWaitingForConnection}</p>
+    {indexedList}
+  </>;
   if (!ready) return <>{lastRead}{state}{indexedList}</>;
   // The recent export retains the entire exchange response. Rows with an unreadable ID or
   // time stay in the original table because they cannot safely be matched to an indexed fill.
