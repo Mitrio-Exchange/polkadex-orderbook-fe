@@ -630,6 +630,8 @@ describe("account reads (api.md §4, §9)", () => {
     FakeSocket.made[0].send({ ...snapshot, seq: 6 });
     expect(publish).toHaveBeenCalledTimes(1);
     expect(publish.mock.calls[0][0][0].freeText).toBe("7");
+    FakeSocket.made[0].send({ stream: "balances", lagged: 1 });
+    expect(publish).toHaveBeenCalledTimes(1);
     stream.close();
     expect(publish).toHaveBeenCalledTimes(1);
   });

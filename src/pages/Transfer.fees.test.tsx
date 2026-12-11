@@ -237,6 +237,7 @@ it.each(["loading", "failed"])("disables Send Max while the cached exchange bala
   expect(max).toBeEnabled();
   mock.tradingState = state; view.refresh();
   expect(max).toBeDisabled();
+  expect(screen.getByText(T.balanceUnknown)).toBeVisible();
   expect(mock.price).not.toHaveBeenCalled();
 });
 

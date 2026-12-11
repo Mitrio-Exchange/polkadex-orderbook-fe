@@ -21,7 +21,8 @@ it.each([".0000001", "-1", "1oops", 1, undefined, (1n << 128n).toString()])(
 );
 
 it("ignores rounded amounts and never hides an unknown part alongside zero", () => {
-  const row = toAssetRow({ ...balance, freeText: undefined, free: 0, reservedText: "0", onChainBalance: "0" }, "ready", "ready");
+  const legacy = { ...balance, freeText: undefined, free: 0, reservedText: "0", onChainBalance: "0" };
+  const row = toAssetRow(legacy, "ready", "ready");
   expect(row).toMatchObject({ ready: null, held: "0", total: null, wallet: "0" });
   expect(isZeroRow(row)).toBe(false);
 });
@@ -30,6 +31,8 @@ it.each([["ready", "loading", true], ["failed", "ready", false]] as const)(
   "keeps the two sources independent (%s, %s)", (trading, wallet, tradingReady) => {
     const row = toAssetRow(balance, trading, wallet);
     expect(row.total).toBe(tradingReady ? "9007199254740993.00001" : null);
+    expect(row.ready).toBe(tradingReady ? balance.freeText : null);
+    expect(row.held).toBe(tradingReady ? balance.reservedText : null);
     expect(row.wallet).toBe(tradingReady ? null : "10");
   }
 );
