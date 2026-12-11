@@ -2221,6 +2221,8 @@ describe("indexed trade range export", () => {
     expect(list.children).toHaveLength(1);
     expect(list.children[0]).toHaveTextContent(buy.id);
     expect(await downloadHistoryCsv(recentDownload)).toHaveLength(12);
+    const allRows = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(allRows.map(row => row["Trade ID"])).toEqual([...recent].reverse().map(fill => fill.tradeId).concat(buy.id));
     expect(await downloadHistoryCsv(download)).toHaveLength(2);
     expect(accountCalls).toHaveBeenCalledTimes(1);
   });
@@ -2241,6 +2243,139 @@ describe("indexed trade range export", () => {
       maker_fee: buy.makerFee, taker_fee: buy.takerFee }, terms, market, buy.taker);
     return { trade, gross, net };
   }
+
+  const combinedDownload = "Export trades for these dates";
+  function csvRecords(lines: string[]) {
+    const [header, ...data] = lines;
+    const columns = header.split(",");
+    return data.map(line => Object.fromEntries(line.split(",").map((value, i) => [columns[i], value])));
+  }
+
+  it("exports one reconciled trade range with exact receipts, source coverage and both read times", async () => {
+    wallet.trade = "5Trade";
+    const { trade, gross, net } = matchedBuy();
+    const recentOnly = { ...trade, tradeId: "102:21:102", timestamp: new Date(from.getTime() + 1) };
+    const readAt = through.getTime() + 2000;
+    vi.mocked(useTradeHistory).mockReturnValue({ trades: [trade, recentOnly], checkedAt: readAt,
+      hasUndated: true, isLoading: false, isError: false } as ReturnType<typeof useTradeHistory>);
+    serve([page([buy, { ...sell, snapshotId: "13", revoked: true }], "both")]);
+    try {
+      render(tree());
+      expect(screen.queryByRole("button", { name: combinedDownload })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("list", { name: "Trades for these dates" });
+      const indexRows = csvRecords(await downloadHistoryCsv(download));
+      const recentRows = csvRecords(await downloadHistoryCsv("Export recent trades"));
+      expect(indexRows).toHaveLength(2);
+      expect(recentRows).toHaveLength(2);
+      const rows = csvRecords(await downloadHistoryCsv(combinedDownload));
+      expect(rows.map(row => row["Trade ID"]).sort()).toEqual([buy.id, sell.id, recentOnly.tradeId].sort());
+      const byId = Object.fromEntries(rows.map(row => [row["Trade ID"], row]));
+      expect(byId[buy.id]).toMatchObject({
+        "Record source": "Index record", "Gross in the coin's smallest units": gross, "Net in the coin's smallest units": net,
+      });
+      expect(byId[sell.id]).toMatchObject({ "Record source": "Index record", "Network record": "Network record withdrawn" });
+      expect(byId[recentOnly.tradeId]).toMatchObject({
+        "Record source": "Exchange record", "Date (UTC)": recentOnly.timestamp.toISOString(), "Network record": "Network record not checked",
+      });
+      for (const row of rows) {
+        expect(row["Range start (UTC)"]).toBe(from.toISOString());
+        expect(row["Range end (UTC)"]).toBe(through.toISOString());
+        expect(row["Exchange last read (UTC)"]).toBe(new Date(readAt).toISOString());
+        expect(row["Index last read (UTC)"]).toBe(indexRows[0]["Last read (UTC)"]);
+        expect(row["Rows shown"]).toContain("Older trades may be missing.");
+        expect(row["Rows shown"]).toContain("Some records had no date");
+        expect(row["Rows shown"]).toContain("All trade pages returned by the index for these dates.");
+      }
+    } finally {
+      vi.mocked(useTradeHistory).mockReset();
+    }
+  });
+
+  it("exports exact exchange amounts in coin units for a recent-only fill and names unreadable IDs left out", async () => {
+    wallet.trade = "5Trade";
+    const { trade } = matchedBuy();
+    const legacy = { ...trade, tradeId: "old" };
+    lists = { ...ROWS, trades: [trade, legacy] };
+    serve([page([], null)]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText("The index returned no trades for these dates.");
+    const rows = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      "Trade ID": trade.tradeId, Market: trade.market.name, Side: "Buy", Role: "Order that matched it",
+      "Size (lots)": buy.lots, "Price (quote units per lot)": buy.price, "Coin received": trade.received!.coin,
+      Price: trade.priceText, "Amount traded": trade.base_qty, "Base coin": "UNIT", "Quote coin": "Q",
+      "Quote total": trade.quote_qty, "Before fee": trade.received!.gross, "Trade fee": trade.received!.fee, "After fee": trade.received!.net,
+      "Gross in the coin's smallest units": "", "Fee (smallest units)": "", "Net in the coin's smallest units": "",
+      "Network record ID": "", "Exchange last read (UTC)": "", "Last page height gap": "2",
+    });
+    expect(rows[0]["Rows shown"]).toContain("Some exchange trades could not be matched by ID and time.");
+    expect(rows[0]["Rows shown"]).toContain("See the recent trades CSV for rows left out of this file.");
+    expect(await downloadHistoryCsv("Export recent trades")).toHaveLength(3);
+  });
+
+  it("exports indexed trades after a successful empty exchange read and carries a withdrawal lookup gap", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [] };
+    serveSnapshotReads([page([sell], "end")], [{ errors: [{ message: "offline" }] }]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText(revocationGap);
+    const [row] = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(row).toMatchObject({ "Trade ID": sell.id, "Record source": "Index record", "Withdrawn records": revocationGap,
+      "Last page height": "4840", "Last page target height": "4842", "Last page height gap": "2" });
+  });
+
+  it("retains the pair symbol and unknown side in an older exchange receipt", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [{ ...recentFill("102:21:102", from.getTime()), market: undefined,
+      symbol: "OLD/Q", side: undefined, priceText: "1.000000000000000001" }] };
+    serve([page([], null)]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = within(await screen.findByRole("list", { name: "Trades for these dates" })).getByRole("listitem");
+    expect(within(item).queryByText("Sell")).toBeNull();
+    const [source] = csvRecords(await downloadHistoryCsv("Export recent trades"));
+    expect(source).toMatchObject({ Pair: "OLD/Q", Side: "" });
+    const [record] = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(record).toMatchObject({ Market: "OLD/Q", Side: "", Price: "1.000000000000000001",
+      "Before fee": "", "Trade fee": "", "After fee": "", "Size (lots)": "" });
+  });
+
+  it.each(["receipt", "market ID"] as const)("allows identical exchange repeats once but withholds a mixed export for a conflicting %s", async field => {
+    wallet.trade = "5Trade";
+    const { trade } = matchedBuy();
+    lists = { ...ROWS, trades: [trade, { ...trade }] };
+    serve([page([], null)]);
+    const view = render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const rows = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(rows.map(row => row["Trade ID"])).toEqual([trade.tradeId]);
+    const different = field === "market ID" ? { ...trade, market: { ...trade.market, id: "another-market" } }
+      : { ...trade, received: { ...trade.received, net: "0" } };
+    lists = { ...ROWS, trades: [trade, different] };
+    view.rerender(tree());
+    expect(screen.queryByRole("button", { name: combinedDownload })).toBeNull();
+    expect(screen.getByText("Two exchange records disagree on the same trade. Check the recent trades CSV.")).toBeVisible();
+    expect(await downloadHistoryCsv("Export recent trades")).toHaveLength(3);
+  });
+
+  it("keeps both wallet receipts in a reconciled self-trade export and reports fill size once", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [recentFill(sell.id, through.getTime())] };
+    serve([page([{ ...sell, taker: sell.maker, revoked: true }], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("list", { name: "Trades for these dates" });
+    const rows = csvRecords(await downloadHistoryCsv(combinedDownload));
+    expect(rows.map(row => row["Trade ID"])).toEqual([sell.id, sell.id]);
+    expect(rows.map(row => row.Role).sort()).toEqual(["Order on the book", "Order that matched it"]);
+    expect(rows.map(row => row["Size (lots)"]).filter(Boolean)).toEqual([sell.lots]);
+    expect(rows.map(row => row["Fee (smallest units)"]).sort()).toEqual([sell.makerFee, sell.takerFee].sort());
+    expect(rows.every(row => row["Network record"] === "Network record withdrawn")).toBe(true);
+  });
 
   it("shows exact buy proceeds from a matched wallet receipt and identifies the source", async () => {
     wallet.trade = "5Trade";
@@ -2272,8 +2407,10 @@ describe("indexed trade range export", () => {
       await userEvent.click(screen.getByRole("button", { name: read }));
       expect(await screen.findByText(gross)).toBeVisible();
       expect(screen.getByText("Network record withdrawn")).toBeVisible();
+      expect(screen.getByRole("button", { name: combinedDownload })).toBeVisible();
       ready = false;
       view.rerender(tree());
+      expect(screen.queryByRole("button", { name: combinedDownload })).toBeNull();
       expect(screen.queryByText(gross)).toBeNull();
       const [header, row] = await downloadHistoryCsv(download);
       expect(row.split(",")[header.split(",").indexOf("Gross in the coin's smallest units")]).toBe("");

@@ -8,31 +8,12 @@ import { mergeRows, withRevocations } from "@/lib/indexer/cache";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
 import type { IndexedOrder, RowOf } from "@/lib/indexer/types";
 import { walletTradeLegs, type WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
-import { IndexedTradeList, tradeCsvCells } from "./IndexedTradeList";
+import { IndexedTradeList } from "./IndexedTradeList";
+import { tradeHeaders, tradeCsvCells, type IndexRangeRead } from "./TradeCsv";
 import { LastRead } from "./HistoryLastRead";
 import { IndexedOrderList, orderFields } from "./IndexedOrderList";
 import { Button } from "@/ui";
 import { useIndexedHistoryPages, withdrawnSnapshotKey } from "./collectedSends";
-
-const tradeHeaders = [
-  H.tradeId,
-  H.dateColumn,
-  H.market,
-  H.role,
-  H.side,
-  H.lots,
-  H.unitPrice,
-  H.quoteUnits,
-  H.receivedCoin,
-  H.feeUnits,
-  H.grossUnits,
-  H.netUnits,
-  H.snapshot,
-  H.block,
-  H.snapshotEvidence,
-  H.amountNote,
-  H.fillNote,
-];
 
 // One immutable set of order terms per ID. An exact repeat of the same
 // snapshot is harmless, but different outcomes from that snapshot are ambiguous.
@@ -89,7 +70,7 @@ const trades: RangeFormat<"trades", WalletTradeLeg> = {
   format: (rows, account, withdrawn, recent) => walletTradeLegs(withRevocations("trades", rows, withdrawn), account, recent),
 };
 
-type HistoryRenderer<R> = (rows: R[] | null) => ReactNode;
+type HistoryRenderer<R> = (rows: R[] | null, indexRead: IndexRangeRead | null) => ReactNode;
 type ExportProps<K extends RangeKind, R> = IndexedHistoryRange & {
   view: RangeFormat<K, R>;
   renderHistory?: HistoryRenderer<R>;
@@ -117,6 +98,11 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const count = view.kind === "trades" ? records.length : rows?.length ?? 0;
   const gap = source ? blocksBehindTarget(source) : null;
   const checkedAt = list.dataUpdatedAt ? new Date(list.dataUpdatedAt).toISOString() : "";
+  const indexRead = complete && rows ? {
+    from: from.toISOString(), through: through.toISOString(), checkedAt,
+    height: source?.lastProcessedHeight ?? "", target: source?.targetHeight ?? "",
+    gap: gap?.toString() ?? "", withdrawalNote,
+  } : null;
   const status = sourceChanged ? H.collectionSourceChanged : list.isError ? H.depositPagesFailed
     : complete ? (rows === null ? view.conflict : count ? view.count(count) : view.empty)
     : paused ? H.depositRangePaused : list.hasNextPage ? view.partial : null;
@@ -125,7 +111,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
       {reading ? H.stopReading : view.read}
     </Button>
     {status && <p role="status" className="text-sm text-muted">{status}</p>}
-    {complete && rows && <>
+    {indexRead && rows && <>
       <p className="text-xs text-muted">{view.complete}</p>
       {checkedAt && <LastRead checkedAt={list.dataUpdatedAt} label={H.indexedLastRead} />}
       <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
@@ -133,11 +119,11 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
       {note && <p className="text-xs text-muted">{note}</p>}
       <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
         label={view.save} filenameLabel={view.file}
-        toRow={row => [...view.cells(row), from.toISOString(), through.toISOString(), checkedAt, view.complete,
-          source?.lastProcessedHeight ?? "", source?.targetHeight ?? "", gap?.toString() ?? "", withdrawalNote]} />
+        toRow={row => [...view.cells(row), indexRead.from, indexRead.through, indexRead.checkedAt, view.complete,
+          indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
     </>}
     <Fragment key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime()])}>
-      {props.renderHistory ? props.renderHistory(rows) : rows && <List rows={rows} />}
+      {props.renderHistory ? props.renderHistory(rows, indexRead) : rows && <List rows={rows} />}
     </Fragment>
   </div>;
 }

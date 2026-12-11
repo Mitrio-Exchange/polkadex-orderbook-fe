@@ -27,7 +27,7 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
 import { Button, Card } from "@/ui";
-import { canonicalAmountText } from "@/lib/amount/amountFormat";
+import { executedAmount, historyPrice, tradeSide, type IndexRangeRead } from "@/components/wallet/TradeCsv";
 import { depositHash } from "@/lib/wallet/depositHistory";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
@@ -322,14 +322,6 @@ function OpenOrders() {
   );
 }
 
-function historyPrice(row: { priceText?: string | null; price: number }) {
-  return row.priceText === undefined ? numberText(row.price) : canonicalAmountText(row.priceText);
-}
-
-function executedAmount(trade: { base_qty?: string; qty: number }) {
-  return trade.base_qty === undefined ? numberText(trade.qty) : balanceText(trade.base_qty);
-}
-
 function displayHistoryDecimal(value: string | null, places?: number): string {
   if (value === null) return UNKNOWN_FIGURE;
   const decimal = new BigNumber(value);
@@ -417,7 +409,7 @@ const recentTradeFields: HistoryField<RecentTrade>[] = [
   { label: HISTORY.tradeId, value: trade => trade.tradeId },
   { label: HISTORY.dateColumn, value: trade => historyDate(trade.timestamp) ?? null, time: true },
   { label: HISTORY.market, value: trade => marketLabel(trade.market, trade.symbol) },
-  { label: HISTORY.side, value: trade => trade.side === "Bid" ? HISTORY.buy : HISTORY.sell },
+  { label: HISTORY.side, value: trade => tradeSide(trade.side) },
   { label: HISTORY.tradePrice, value: trade => displayHistoryDecimal(historyPrice(trade), trade.market?.quotePrecision) },
   { label: HISTORY.recordedFill, value: trade => displayHistoryDecimal(executedAmount(trade), trade.market?.basePrecision) },
   { label: HISTORY.snapshotEvidence, value: () => HISTORY.snapshotUnchecked },
@@ -427,11 +419,11 @@ function TradeHistoryRows({ range }: { range?: IndexedHistoryRange }) {
   const recent = useTradeHistory(DEFAULT_BATCH_LIMIT);
   if (!range) return <TradeHistoryContent recent={recent} />;
   return <IndexedTradeExport {...range} recent={recent.isError || recent.isLoading ? undefined : recent.trades}
-    renderHistory={indexed => <TradeHistoryContent recent={recent} indexed={indexed} />} />;
+    renderHistory={(indexed, indexRead) => <TradeHistoryContent recent={recent} indexed={indexed} indexRead={indexRead} />} />;
 }
 
-function TradeHistoryContent({ recent, indexed }: {
-  recent: ReturnType<typeof useTradeHistory>; indexed?: WalletTradeLeg[] | null;
+function TradeHistoryContent({ recent, indexed, indexRead }: {
+  recent: ReturnType<typeof useTradeHistory>; indexed?: WalletTradeLeg[] | null; indexRead?: IndexRangeRead | null;
 }) {
   const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
@@ -450,7 +442,15 @@ function TradeHistoryContent({ recent, indexed }: {
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} observedDates={observedDates} /> : null;
-  if (notReady(state)) return <>{lastRead}{state}{indexed && <IndexedTradeList rows={indexed} />}</>;
+  const ready = !notReady(state);
+  const csvRange = connected && !isLoading && !isError && indexRead ? {
+    index: indexRead,
+    exchangeTime: checkedAt === undefined ? "" : new Date(checkedAt).toISOString(),
+    exchangeCoverage: rangeCoverage("trades", hasUndated),
+  } : undefined;
+  const indexedList = indexed && <IndexedTradeList rows={indexed} csvRange={csvRange}
+    recent={ready ? { trades, render: trade => <IndexedHistoryFields fields={recentTradeFields} row={trade} /> } : undefined} />;
+  if (!ready) return <>{lastRead}{state}{indexedList}</>;
   // The recent export retains the entire exchange response. Rows with an unreadable ID or
   // time stay in the original table because they cannot safely be matched to an indexed fill.
   const separate = indexed ? trades.filter(trade => !fromAppTrade(trade)) : trades;
@@ -466,7 +466,7 @@ function TradeHistoryContent({ recent, indexed }: {
           headers={["Pair", "Side", "Price", "Amount", HISTORY.baseCoin, HISTORY.quoteTotal, HISTORY.quoteCoin, HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
-            t.side === "Bid" ? "Buy" : "Sell",
+            tradeSide(t.side),
             historyPrice(t),
             executedAmount(t),
             t.market?.baseAsset?.ticker,
@@ -487,8 +487,7 @@ function TradeHistoryContent({ recent, indexed }: {
           ]}
         />
       </div>
-      {indexed && <IndexedTradeList rows={indexed} recent={{ trades,
-        render: trade => <IndexedHistoryFields fields={recentTradeFields} row={trade} /> }} />}
+      {indexedList}
       {indexed && separate.length > 0 && <p className="px-4 py-2 text-sm text-muted">{HISTORY.unmatchedTrades}</p>}
       {separate.length > 0 && <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount"]} />}
       {separate.map((t: RecentTrade, i: number) => (
@@ -499,7 +498,7 @@ function TradeHistoryContent({ recent, indexed }: {
             <RowDate timestamp={t.timestamp} />
             <small className="block text-muted">{HISTORY.snapshotUnchecked}</small>
           </span>
-          <span className={t.side === "Bid" ? "text-up" : "text-down"}>{t.side === "Bid" ? "Buy" : "Sell"}</span>
+          <span className={t.side === "Bid" ? "text-up" : "text-down"}>{tradeSide(t.side) ?? UNKNOWN_FIGURE}</span>
           <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(historyPrice(t), t.market?.quotePrecision)}</span>
           <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(executedAmount(t), t.market?.basePrecision)}</span>
         </div>

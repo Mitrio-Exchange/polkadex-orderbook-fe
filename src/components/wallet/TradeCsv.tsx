@@ -1,0 +1,120 @@
+import { ExportCsvButton } from "@/components/common/ExportCsvButton";
+import { HISTORY as H } from "@/copy/history";
+import { canonicalAmountText } from "@/lib/amount/amountFormat";
+import { fromAppTrade, type MergedTrade } from "@/lib/indexer/merge";
+import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
+import { marketLabel } from "@/lib/trading/marketRef";
+import { balanceText } from "@/lib/wallet/exactCapacity";
+import type { Trade } from "@orderbook/core/utils/orderbookService/types";
+import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
+
+export function historyPrice(row: { priceText?: string | null; price: number }) {
+  return row.priceText === undefined ? numberText(row.price) : canonicalAmountText(row.priceText);
+}
+
+export function executedAmount(trade: { base_qty?: string; qty: number }) {
+  return trade.base_qty === undefined ? numberText(trade.qty) : balanceText(trade.base_qty);
+}
+
+export const tradeHeaders = [
+  H.tradeId,
+  H.dateColumn,
+  H.market,
+  H.role,
+  H.side,
+  H.lots,
+  H.unitPrice,
+  H.quoteUnits,
+  H.receivedCoin,
+  H.feeUnits,
+  H.grossUnits,
+  H.netUnits,
+  H.snapshot,
+  H.block,
+  H.snapshotEvidence,
+  H.amountNote,
+  H.fillNote,
+];
+
+type CsvRecord = Record<string, string | null | undefined>;
+
+function indexRecord(leg: WalletTradeLeg): CsvRecord {
+  const { fill } = leg;
+  const secondLeg = leg.role === "taker" && fill.maker === fill.taker;
+  return {
+    [H.tradeId]: fill.id, [H.dateColumn]: new Date(fill.tsMs).toISOString(), [H.market]: fill.market,
+    [H.role]: leg.role === "maker" ? H.maker : H.taker, [H.side]: leg.side === "sell" ? H.sell : H.buy,
+    [H.lots]: secondLeg ? "" : fill.lots, [H.unitPrice]: fill.price, [H.quoteUnits]: secondLeg ? "" : fill.quoteAmount,
+    [H.receivedCoin]: leg.coin, [H.feeUnits]: leg.fee, [H.grossUnits]: leg.gross, [H.netUnits]: leg.net,
+    [H.snapshot]: fill.snapshotId, [H.block]: fill.blockNumber, [H.snapshotEvidence]: fill.revoked ? H.revoked : H.snapshotUnchecked,
+    [H.amountNote]: leg.side === "buy" ? (leg.gross === null ? H.buyTotalsUnknown : H.matchedBuyTotals) : "",
+    [H.fillNote]: secondLeg ? H.fillReportedOnce : "",
+  };
+}
+
+export function tradeCsvCells(leg: WalletTradeLeg) {
+  const record = indexRecord(leg);
+  return tradeHeaders.map(header => record[header] ?? "");
+}
+
+export const tradeSide = (side: Trade["side"]) => side === "Bid" ? H.buy : side === "Ask" ? H.sell : null;
+
+function exchangeRecord(trade: Trade & { symbol?: string }): CsvRecord {
+  const role = trade.execution?.role;
+  return {
+    [H.tradeId]: trade.tradeId, [H.dateColumn]: trade.timestamp.toISOString(), [H.market]: marketLabel(trade.market, trade.symbol),
+    [H.role]: role === "maker" ? H.maker : role === "taker" ? H.taker : "",
+    [H.side]: tradeSide(trade.side),
+    [H.lots]: trade.execution?.lots, [H.unitPrice]: trade.execution?.price,
+    [H.snapshotEvidence]: H.snapshotUnchecked, [H.receivedCoin]: trade.received?.coin,
+    [H.tradePrice]: historyPrice(trade), [H.recordedFill]: executedAmount(trade), [H.quoteTotal]: balanceText(trade.quote_qty),
+    [H.baseCoin]: trade.market?.baseAsset?.ticker, [H.quoteCoin]: trade.market?.quoteAsset?.ticker,
+    [H.beforeFee]: trade.received?.gross, [H.tradeFee]: trade.received?.fee, [H.afterFee]: trade.received?.net,
+  };
+}
+
+export type IndexRangeRead = {
+  from: string; through: string; checkedAt: string; height: string; target: string; gap: string; withdrawalNote: string;
+};
+export type TradeCsvRange = { index: IndexRangeRead; exchangeTime: string; exchangeCoverage: string };
+
+const recordHeaders = [H.recordSource, ...tradeHeaders, H.tradePrice, H.recordedFill, H.baseCoin, H.quoteTotal,
+  H.quoteCoin, H.beforeFee, H.tradeFee, H.afterFee];
+const rangeHeaders = [H.rangeStart, H.rangeEnd, H.exchangeReadColumn, H.indexReadColumn, H.coverageColumn,
+  H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn];
+
+// The index supplies the row for an overlapping ID. For a gateway-only ID, the
+// gateway's duplicate receipts must agree before we can count either one.
+function conflictingRecentTrades(recent: Trade[], indexed: ReadonlyMap<string, WalletTradeLeg[]>) {
+  const seen = new Map<string, Trade>();
+  for (const trade of recent) {
+    if (indexed.has(trade.tradeId) || !fromAppTrade(trade)) continue;
+    const previous = seen.get(trade.tradeId);
+    if (previous) {
+      const before = exchangeRecord(previous);
+      const after = exchangeRecord(trade);
+      if (previous.market?.id !== trade.market?.id ||
+          recordHeaders.some(header => (before[header] ?? "") !== (after[header] ?? ""))) return true;
+    }
+    seen.set(trade.tradeId, trade);
+  }
+  return false;
+}
+
+export function ReconciledTradeCsv({ fills, receipts, range, recent, rejected }: {
+  fills: MergedTrade<Trade>[]; receipts: Map<string, WalletTradeLeg[]>; range: TradeCsvRange; recent: Trade[]; rejected: number;
+}) {
+  if (conflictingRecentTrades(recent, receipts)) return <p role="status" className="text-sm text-muted">{H.conflictingExchangeTrades}</p>;
+  // The list and download use the same ordered fills. A self-trade has a row for each wallet receipt.
+  const rows = fills.flatMap<Trade | WalletTradeLeg>(fill => fill.source === "gateway" ? [fill.trade] : receipts.get(fill.id)!);
+  const { index } = range;
+  const coverage = [range.exchangeCoverage, H.indexedTradesComplete, rejected ? H.unmatchedTrades : "", rejected ? H.skippedTradeRows : ""].filter(Boolean).join(" ");
+  return <ExportCsvButton rows={rows} headers={[...recordHeaders, ...rangeHeaders]}
+    label={H.exportTradeRange} filenameLabel={H.tradeRangeFile}
+    toRow={row => {
+      const record = "fill" in row ? indexRecord(row) : exchangeRecord(row);
+      record[H.recordSource] = "fill" in row ? H.indexRecord : H.exchangeRecord;
+      return [...recordHeaders.map(header => record[header]), index.from, index.through, range.exchangeTime,
+        index.checkedAt, coverage, index.height, index.target, index.gap, index.withdrawalNote];
+    }} />;
+}

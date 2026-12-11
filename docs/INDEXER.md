@@ -245,8 +245,16 @@ exchange fills with the completed index range. Equal trade IDs
 A withdrawn record stays visible. The combined list uses the fill time for
 ordering and labels the source of each row. An unsuccessful index read leaves
 the recent trades available. Recent records that cannot be matched by ID and
-time remain separately visible when the exchange returns them. The two CSVs
-still report their own sources. Signing evidence requires an independently
+time remain separately visible when the exchange returns them. A combined CSV includes every reconciled trade across the displayed
+pages, newest first. The two source CSVs are also available. The combined
+file retains both wallet receipts for a self-trade. Its size and quote sum
+occur on one row. Raw indexed amounts and decimal exchange amounts have
+separate columns. Each row includes source coverage, UTC bounds, both available
+read times, the final index page heights and the withdrawal lookup outcome.
+An empty successful source can contribute zero rows. A failed or loading source
+cannot supply a combined download. A conflicting recent-only trade ID requires
+checking the recent CSV. That file retains rows with unusable IDs. The combined
+file discloses the omission. Signing evidence requires an independently
 anchored outcomes file and current revocations.
 
 **My past orders:** `venueOrders` filtered by `account`, ordered by

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import health from "../../src/lib/indexer/fixtures/health.json" with { type: "json" };
 import trades from "../../src/lib/indexer/fixtures/myTrades.page1.json" with { type: "json" };
@@ -23,6 +24,16 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     await expect(list.getByText("Network record withdrawn")).toBeVisible();
     await expect(page.getByText("Checked the index for withdrawn records.")).toBeVisible();
     await expect(list.getByText(sell.takerFee)).toBeVisible();
+    const save = page.getByRole("button", { name: "Export trades for these dates" });
+    const [file] = await Promise.all([page.waitForEvent("download"), save.click()]);
+    const lines = (await readFile((await file.path())!, "utf8")).trim().split("\r\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain("Exchange last read (UTC),Index last read (UTC)");
+    for (const line of lines.slice(1)) {
+      expect(line).toContain(sell.id);
+      expect(line).toContain("Network record withdrawn");
+    }
+    expect(await save.evaluate(el => el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
     expect(await list.evaluate(el => [el, ...el.querySelectorAll("dd")].every(
       field => field.scrollWidth <= field.clientWidth + 1
     ) && el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
