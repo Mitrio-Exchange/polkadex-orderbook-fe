@@ -2310,6 +2310,21 @@ describe("indexed trade range export", () => {
     expect(csvRecords(await downloadHistoryCsv(download))[0]["Final network record ID"]).toBe("");
   });
 
+  it("keeps an indexed network retry distinct from the previous manual file check", async () => {
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const item = (await screen.findByText(signedFill.id)).closest("li")!;
+    await userEvent.type(screen.getByLabelText("Snapshot number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    readTradeAnchor.mockRejectedValueOnce(new Error("offline"));
+    await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
+    await within(item).findByText("Could not check this network record.");
+    expect(screen.queryByText("Could not check the trade file.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
+  });
+
   it("compares a conflicting index row with the original file and removes the rebuilt download on withdrawal", async () => {
     readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
     serveTradeFile({ ...signedFill, price: "251" });
