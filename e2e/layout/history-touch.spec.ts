@@ -75,3 +75,21 @@ test("a tablet user can find a wallet record and move between its file controls"
   await expect(read).toBeFocused();
   await expectTouchTarget(read);
 });
+for (const [path, label] of [
+  ["waitingOutcome", "Check past order"],
+  ["withdrawals&indexOnly", "Save index read details"],
+]) {
+  test(`the ${label} label follows large text and stays within 320 CSS pixels`, async ({ page }) => {
+    const control = page.getByRole("button", { name: label });
+    const fontSize = () => control.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    await page.goto("/e2e/layout/index.html?" + path);
+    const normal = await fontSize();
+    for (const scale of [2, 4]) {
+      await page.goto(`/e2e/layout/index.html?${path}&text=${scale * 100}`);
+      await expectTouchTarget(control);
+      expect(await fontSize()).toBeGreaterThanOrEqual(normal * scale - 0.1);
+      expect(await control.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+      if (path === "waitingOutcome") await expectTouchTarget(page.getByLabel("Order ID"));
+    }
+  });
+}
