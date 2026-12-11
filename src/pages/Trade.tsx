@@ -128,7 +128,7 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
   return (
     <div className="flex-1 flex flex-col min-w-0 [overflow-wrap:anywhere]">
       <MarketBar market={market} day={day} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
-      <div className="px-[16px] py-2 text-xs text-muted">
+      <div className="trade-actions px-[16px] py-2 text-xs text-muted">
         <p>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
         {preferenceFailed && <p role="status">{TRADE_VIEW.failed}</p>}
         {mode === "simple" && !busy && market && venueConfig.ok && (
@@ -148,7 +148,7 @@ function TradeWorkspace({ market, id, marketsLoading, mode, setMode, preferenceF
             ProGate answers the question once, before anything that depends on it.
           */}
           {mode === "simple" ? (
-            <fieldset disabled={!!handoff} className="contents">
+            <fieldset disabled={!!handoff} className="trade-actions contents">
               <SimpleTrade market={market} onAdvanced={() => switchView("pro")} draft={simple} setDraft={setSimple} onBusyChange={setBusy} pauseReads={!!handoff}
                 onSetPrice={() => { if (!busy) setHandoff({ ...simple }); }} />
             </fieldset>
@@ -369,7 +369,7 @@ function MarketBar({
   return (
     // Wraps on a narrow screen or at large text: a strip that scrolled sideways without a scrollbar
     // put the view toggle out of reach on a phone. At desktop width it stays one 64px row.
-    <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-2 px-[16px] py-2 min-h-16 border-b border-border">
+    <div className="trade-actions flex flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-2 px-[16px] py-2 min-h-16 border-b border-border">
       {/*
         Every market the venue lists, from the same hook as the Markets page
         (review 2026-11-18, 3.1 C4). It had one option and could not switch.
