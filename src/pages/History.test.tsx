@@ -2095,6 +2095,16 @@ describe("indexed deposits in Funds added", () => {
   });
 });
 
+async function emptyRangeReport() {
+  const [head, line, ...extra] = await downloadHistoryCsv("Save details for these dates");
+  expect(extra).toHaveLength(0);
+  const columns = head.split(",");
+  for (const name of ["Order ID", "Trade ID", "Amount", "Fee (smallest units)"]) {
+    expect(columns).not.toContain(name);
+  }
+  return Object.fromEntries(columns.map((column, i) => [column, line.split(",")[i]]));
+}
+
 describe("indexed trade range export", () => {
   const [buy, sell] = fillsFixture.data.venueTrades.nodes;
   const from = new Date(Number(buy.tsMs));
@@ -3113,6 +3123,45 @@ describe("indexed trade range export", () => {
     return data.map(line => Object.fromEntries(line.split(",").map((value, i) => [columns[i], value])));
   }
 
+  it("saves the observed sources for an empty trades range without creating a history row", async () => {
+    wallet.trade = "5Trade";
+    const recent = through.getTime() + 2000;
+    vi.mocked(useTradeHistory).mockReturnValue({ trades: [], isLoading: false, isError: false,
+      hasUndated: false, checkedAt: recent } as unknown as ReturnType<typeof useTradeHistory>);
+    try {
+      serve([page([], null)]);
+      render(tree());
+      expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByText("The index returned no trades for these dates.");
+      const indexTime = screen.getByText("Last read from the index").nextElementSibling?.getAttribute("datetime");
+      expect(indexTime).toBeTruthy();
+      const row = await emptyRangeReport();
+      expect(row).toMatchObject({
+        "History list": "Trade History", "Matching records": "0", "Wallet for this file": buy.taker,
+        "Network genesis hash": healthFixture.data._metadata.genesisHash,
+        "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
+        "Exchange last read (UTC)": new Date(recent).toISOString(), "Index last read (UTC)": indexTime,
+        "Last page height": "4840", "Last page target height": "4842", "Last page height gap": "2",
+      });
+      expect(row["Rows shown"]).toMatch(/index/i);
+      expect(row["Rows shown"]).toMatch(/exchange/i);
+      expect(screen.queryByRole("button", { name: combinedDownload })).toBeNull();
+    } finally { vi.mocked(useTradeHistory).mockReset(); }
+  });
+
+  it("limits an empty trades report to the index when only the funding wallet is available", async () => {
+    serve([page([], null)]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText("The index returned no trades for these dates.");
+    const row = await emptyRangeReport();
+    expect(row["Matching records"]).toBe("0");
+    expect(row["Exchange last read (UTC)"]).toBe("");
+    expect(row["Index last read (UTC)"]).toBe(screen.getByText("Last read from the index").nextElementSibling?.getAttribute("datetime"));
+    expect(row["Rows shown"]).toMatch(/only (?:the )?index|index only/i);
+  });
+
   it("exports one reconciled trade range with exact receipts, source coverage and both read times", async () => {
     wallet.trade = "5Trade";
     const { trade, gross, net } = matchedBuy();
@@ -3773,6 +3822,66 @@ describe("indexed order history for the selected dates", () => {
       expect(csv).toContain("Network record withdrawn");
       expect(csv).not.toContain(orderAnchor.finalizedHash);
     }
+  });
+
+  it("saves the observed sources for an empty orders range without creating a history row", async () => {
+    wallet.trade = "5Trade";
+    const recent = through.getTime() + 2000;
+    vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [], isLoading: false, isError: false,
+      hasUndated: false, checkedAt: recent } as unknown as ReturnType<typeof useOrderHistory>);
+    try {
+      open([page([], null)]);
+      expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByText("The index returned no orders for these dates.");
+      const indexTime = screen.getByText("Last read from the index").nextElementSibling?.getAttribute("datetime");
+      expect(indexTime).toBeTruthy();
+      const row = await emptyRangeReport();
+      expect(row).toMatchObject({
+        "History list": "Order History", "Matching records": "0", "Wallet for this file": first.account,
+        "Network genesis hash": healthFixture.data._metadata.genesisHash,
+        "Range start (UTC)": from.toISOString(), "Range end (UTC)": through.toISOString(),
+        "Exchange last read (UTC)": new Date(recent).toISOString(), "Index last read (UTC)": indexTime,
+        "Last page height": "4840", "Last page target height": "4842", "Last page height gap": "2",
+      });
+      expect(row["Rows shown"]).toMatch(/index/i);
+      expect(row["Rows shown"]).toMatch(/exchange/i);
+      expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
+  it("keeps a failed exchange read out of the empty orders report even when the hook retains its old timestamp", async () => {
+    wallet.trade = "5Trade";
+    vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [], isLoading: false, isError: true,
+      checkedAt: through.getTime() } as unknown as ReturnType<typeof useOrderHistory>);
+    try {
+      open([page([], null)]);
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByText("The index returned no orders for these dates.");
+      const row = await emptyRangeReport();
+      expect(row["Exchange last read (UTC)"]).toBe("");
+      expect(row["Rows shown"]).toMatch(/only (?:the )?index|index only/i);
+      expect(row["Rows shown"]).toMatch(/could not read|read failed/i);
+      expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+    } finally { vi.mocked(useOrderHistory).mockReset(); }
+  });
+
+  it("uses the actual index page observation in an empty orders report after the cache timestamp changes", async () => {
+    open([page([], null)]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByText("The index returned no orders for these dates.");
+    const original = (await emptyRangeReport())["Index last read (UTC)"];
+    expect(Date.parse(original)).toBeGreaterThan(0);
+    const key = ["account-order-range", "/history-index", healthFixture.data._metadata.genesisHash, wallet.main, from.getTime(), through.getTime()];
+    type Cached = { pages: { readAt?: number }[] };
+    act(() => {
+      client.setQueryData<Cached>(key, old => old && { ...old }, { updatedAt: Date.parse(original) + 60000 });
+    });
+    expect((await emptyRangeReport())["Index last read (UTC)"]).toBe(original);
+    act(() => {
+      client.setQueryData<Cached>(key, old => old && { ...old, pages: old.pages.map(page => ({ ...page, readAt: undefined })) });
+    });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull());
   });
 
   it("exports one order per ID across both date-range sources with the latest indexed outcome and separate read times", async () => {
