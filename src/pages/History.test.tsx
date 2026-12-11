@@ -2371,6 +2371,27 @@ describe("indexed trade range export", () => {
       expect(screen.queryByText("Checked records 39 to 32.")).toBeNull();
     });
 
+  it("keeps a confirmed withdrawal when another discovered record conflicts with a previous read", async () => {
+    historySource = { state: "none" };
+    const nextHead = "0x" + "aa".repeat(32);
+    const other = { ...finalRecord, snapshotId: "46" };
+    const next = { finalizedHash: nextHead, finalizedHeight: "4851" };
+    const page = { first: "47", last: "40", finalizedHash: finalRecord.finalizedHash,
+      finalizedHeight: finalRecord.finalizedHeight, records: [finalRecord, other] };
+    findTradeRecords.mockReset().mockResolvedValueOnce(page).mockResolvedValueOnce({ ...page, ...next,
+      records: [{ ...finalRecord, ...next, status: "revoked" }, { ...other, ...next, outcomesRoot: "0x" + "de".repeat(32) }] });
+    readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
+    serveTradeFile(signedFill);
+    const find = screen.getByRole("button", { name: "Find network records" });
+    await userEvent.click(find);
+    await userEvent.click(await screen.findByRole("button", { name: "Read record 47" }));
+    await screen.findByRole("list", { name: "Wallet trades in the checked file" });
+    await userEvent.click(find);
+    await screen.findByText("Could not read the network records.");
+    expect(screen.getByText("Network record withdrawn")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Export wallet trades from the checked file" })).toBeNull();
+  });
+
   it("withdraws the displayed proof when discovery contradicts its signed root at the same head", async () => {
     historySource = { state: "none" };
     readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
