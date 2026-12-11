@@ -116,6 +116,8 @@ Iteration 127 checked both motion settings for Simple trade and wallet setup in 
 
 Iteration 128 checked failed deposits and withdrawals in History and notifications, including saved notices after reload. Unknown outcomes keep their own message. The wider copy audit remains open (#56).
 
+Iteration 129 checked the shared loading indicator in Advanced at first render and after a motion preference change. Physical device and screen reader checks remain open (#89).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

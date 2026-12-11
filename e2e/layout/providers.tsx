@@ -9,7 +9,9 @@ const market = {
   quoteAsset: { id: "local:7", ticker: "VQ" },
 };
 
-export const useMarkets = () => ({ list: [market], loading: false, tickersRead: 1 });
+export const useMarkets = () => new URLSearchParams(location.search).has("loadingMarkets")
+  ? { list: [], loading: true, tickersRead: 0 }
+  : { list: [market], loading: false, tickersRead: 1 };
 export const useProfile = () => ({
   selectedAddresses: {
     mainAddress: new URLSearchParams(location.search).has("connected") ? "fixture-wallet-address" : "",

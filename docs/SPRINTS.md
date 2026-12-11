@@ -7,6 +7,39 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 129, reduced motion for loading indicators (#89)
+
+The shared loading indicator fades in once and stays visible when reduced motion is enabled. It resumes spinning when the preference is switched off. The accessible Loading status remains in place.
+
+**Red run.**
+
+In Chrome with .env.example, ran `playwright test --config=e2e/layout.config.ts -g "market loading indicator"`. At 45d36e5 the test received spin and infinite instead of opacity-only and one iteration. At d768455 both cases failed. Switching motion settings still left a rotation matrix. With reduced motion set before opening Advanced, both keyframes lacked opacity values.
+
+**Green run.**
+
+Both focused cases passed. The full suite passed 6,501 tests in 289 files. App and browser TypeScript checks, guards and build passed with the existing chunk warning. Local Chrome passed 69 layout, 31 hosted, 17 static-site and one maintenance test. The CSS change is covered by browser measurements.
+
+**Mutation probes.**
+
+Each probe failed a market-summary.spec.ts case and was restored before the full run.
+
+| Change | Failing check |
+| --- | --- |
+| Rotate once instead of fading | Initial reduced motion, missing opacity keyframes |
+| Repeat the fade indefinitely | Preference change, infinite iterations |
+| Apply the fade to all users | Default preference, expected spin |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main f8b184d, #89 and the dialog fade from #233. Traced the real Advanced loading state with the market list pending in the layout fixture. Checked the shared indicator in trade, wallet and transfer screens for dependencies on animation completion. Added a first-render regression before editing CSS because changing a preference alone did not check the actual keyframes. Rechecked the final diff, switching preferences in both directions, the visible status after the fade and returning to Simple. No production loading logic changed.
+
+**Remaining work.**
+
+Keep #89 open. The browser tests use a simulated preference and pending market list. Actual screen readers, physical devices, zoom, app switching and performance need separate evidence. Next is missing market guidance in the shared copy deck (#56). Used the repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 45d36e5 | e2e/layout/market-summary.spec.ts | src/index.css
+- TDD-red: d768455 | e2e/layout/market-summary.spec.ts | src/index.css
+
 ## 2026-12-11 - Iteration 128, failed transfer guidance in History (#56)
 
 Failed deposits and withdrawals in History suggest checking the balance in Funds. New notifications use the same words. On reload the browser shows the updated wording for matching old transfer errors without rewriting stored records. Unrecognized outcomes stay unknown.
