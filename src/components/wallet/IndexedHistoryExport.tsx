@@ -1,5 +1,5 @@
 import { Fragment, type ComponentType, type ReactNode } from "react";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
 import { blocksBehindTarget } from "@/lib/indexer/coverage";
@@ -8,7 +8,8 @@ import { mergeRows, withRevocations } from "@/lib/indexer/cache";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
 import type { IndexedOrder, RowOf } from "@/lib/indexer/types";
 import { walletTradeLegs, type WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
-import { IndexedTradeList } from "./IndexedTradeList";
+import { venueConfig } from "@/config/venue";
+import { IndexedTradeList, type TradeSnapshotScope } from "./IndexedTradeList";
 import { tradeHeaders, tradeCsvCells, type IndexRangeRead } from "./TradeCsv";
 import { LastRead } from "./HistoryLastRead";
 import { IndexedOrderList, orderFields } from "./IndexedOrderList";
@@ -41,7 +42,7 @@ type RangeFormat<K extends RangeKind, R> = {
   count: (n: number) => string;
   format: (rows: RowOf[K][], account: string, withdrawn: ReadonlySet<string>, recent?: Trade[]) => R[] | null;
   cells: (row: R) => string[];
-  List: ComponentType<{ rows: R[] }>;
+  List: ComponentType<{ rows: R[]; snapshotScope?: TradeSnapshotScope }>;
 };
 
 const orders: RangeFormat<"orders", IndexedOrder> = {
@@ -70,7 +71,7 @@ const trades: RangeFormat<"trades", WalletTradeLeg> = {
   format: (rows, account, withdrawn, recent) => walletTradeLegs(withRevocations("trades", rows, withdrawn), account, recent),
 };
 
-type HistoryRenderer<R> = (rows: R[] | null, indexRead: IndexRangeRead | null) => ReactNode;
+type HistoryRenderer<R> = (rows: R[] | null, indexRead: IndexRangeRead | null, snapshotScope?: TradeSnapshotScope) => ReactNode;
 type ExportProps<K extends RangeKind, R> = IndexedHistoryRange & {
   view: RangeFormat<K, R>;
   renderHistory?: HistoryRenderer<R>;
@@ -91,8 +92,19 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
     queryKey: withdrawnSnapshotKey(url, source?.genesisHash, source?.deployment),
     queryFn: skipToken,
   });
+  const queryClient = useQueryClient();
+  const chainWithdrawalsKey = ["finalized-withdrawn-snapshots", genesis.toLowerCase(),
+    venueConfig.ok && venueConfig.config.pallet, venueConfig.ok && venueConfig.config.venueId];
+  const chainWithdrawals = useQuery<Set<string>>({ queryKey: chainWithdrawalsKey, queryFn: skipToken });
+  const snapshotScope: TradeSnapshotScope | undefined = source && venueConfig.ok ? {
+    genesis,
+    markWithdrawn: id => queryClient.setQueryData<Set<string>>(chainWithdrawalsKey,
+      previous => new Set([...(previous ?? []), id])),
+  } : undefined;
+  const withdrawals = chainWithdrawals.data?.size
+    ? new Set([...(known.data ?? []), ...chainWithdrawals.data]) : known.data ?? noWithdrawals;
   const withdrawalNote = records.length ? (lastPage?.withdrawalsChecked ? H.withdrawnChecked : H.withdrawnGap) : "";
-  const rows = key.ok && complete ? view.format(records, key.hex, known.data ?? noWithdrawals, props.recent) : null;
+  const rows = key.ok && complete ? view.format(records, key.hex, withdrawals, props.recent) : null;
   const List = view.List;
   const note = rows?.length ? view.note(rows) : null;
   const count = view.kind === "trades" ? records.length : rows?.length ?? 0;
@@ -123,7 +135,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
           indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
     </>}
     <Fragment key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime()])}>
-      {props.renderHistory ? props.renderHistory(rows, indexRead) : rows && <List rows={rows} />}
+      {props.renderHistory ? props.renderHistory(rows, indexRead, snapshotScope) : rows && <List rows={rows} snapshotScope={snapshotScope} />}
     </Fragment>
   </div>;
 }

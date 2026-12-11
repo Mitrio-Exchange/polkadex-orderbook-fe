@@ -1,4 +1,8 @@
 import type { ReactNode } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { Button } from "@/ui";
+import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
+import type { TradeSnapshotAnchor } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { HISTORY as H } from "@/copy/history";
 import { fromAppTrade, mergeTrades } from "@/lib/indexer/merge";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
@@ -29,9 +33,43 @@ const receiptFields: HistoryField<WalletTradeLeg>[] = [
   { label: H.grossUnits, value: leg => leg.gross }, { label: H.netUnits, value: leg => leg.net },
 ];
 
+export type TradeSnapshotScope = { genesis: string; markWithdrawn: (id: string) => void };
+
+const anchorFields: HistoryField<TradeSnapshotAnchor>[] = [
+  { label: H.finalizedHash, value: anchor => anchor.finalizedHash },
+  { label: H.finalizedHeight, value: anchor => anchor.finalizedHeight },
+  { label: H.outcomesRoot, value: anchor => anchor.outcomesRoot },
+];
+
+function TradeSnapshotCheck({ fill, scope }: { fill: IndexedTrade; scope: TradeSnapshotScope }) {
+  const check = useMutation({
+    retry: false, networkMode: "always",
+    mutationFn: async () => {
+      const result = await venueService().tradeSnapshotAnchor({
+        genesis: scope.genesis, snapshotId: fill.snapshotId, blockNumber: fill.blockNumber,
+      });
+      if (result.status === "revoked") scope.markWithdrawn(result.snapshotId);
+      return result;
+    },
+  });
+  return <div className="my-2">
+    <Button size="sm" variant="secondary" disabled={check.isPending} onClick={() => check.mutate()}>
+      {check.isPending ? H.checkingSnapshot : H.checkSnapshot}
+    </Button>
+    <div role="status" className="text-sm">
+      {check.isError && H.snapshotReadFailed}
+      {check.data && check.data.status !== "revoked" && <>
+        <IndexedHistoryFields fields={anchorFields} row={check.data} />
+        <p>{check.data.status === "disputed" ? H.snapshotDisputed :
+          /^0x0{64}$/i.test(check.data.outcomesRoot) ? H.emptySnapshot : H.tradeFilePending}</p>
+      </>}
+    </div>
+  </div>;
+}
+
 type RecentTrades = { trades: Trade[]; render: (trade: Trade) => ReactNode };
 
-export function IndexedTradeList({ rows, recent, csvRange }: { rows: WalletTradeLeg[]; recent?: RecentTrades; csvRange?: TradeCsvRange }) {
+export function IndexedTradeList({ rows, recent, csvRange, snapshotScope }: { rows: WalletTradeLeg[]; snapshotScope?: TradeSnapshotScope; recent?: RecentTrades; csvRange?: TradeCsvRange }) {
   const receipts = new Map<string, WalletTradeLeg[]>();
   for (const leg of rows) {
     const group = receipts.get(leg.fill.id);
@@ -52,6 +90,8 @@ export function IndexedTradeList({ rows, recent, csvRange }: { rows: WalletTrade
         return <>
           {recent && <p className="mb-2 text-xs text-muted">{H.indexRecord}</p>}
           <IndexedHistoryFields fields={fillFields} row={row.trade} />
+          {snapshotScope && !row.trade.revoked && <TradeSnapshotCheck key={JSON.stringify([snapshotScope.genesis, row.trade.snapshotId, row.trade.blockNumber])}
+            fill={row.trade} scope={snapshotScope} />}
           {receipts.get(row.id)!.map(leg => <div key={leg.role} role="group" aria-label={roleName(leg)} className="mt-3 border-l-2 border-border pl-3">
             <IndexedHistoryFields fields={receiptFields} row={leg} />
             {leg.side === "buy" && <p className="mt-1 text-xs text-muted">{leg.gross === null ? H.buyReceiptsUnknown : H.matchedBuyTotals}</p>}

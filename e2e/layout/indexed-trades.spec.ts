@@ -38,4 +38,22 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
       field => field.scrollWidth <= field.clientWidth + 1
     ) && el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
   });
+
+  test(`an indexed fill offers its network lookup at ${width}px and ${text}% text`, async ({ page }) => {
+    const sell = trades.data.venueTrades.nodes[1];
+    await page.route("**/layout-trade-index", async route => {
+      const { query } = route.request().postDataJSON();
+      const pageInfo = { endCursor: "last", hasNextPage: false };
+      const data = query.includes("venueTrades") ? { ...health.data, venueTrades: { nodes: [{ ...sell, revoked: false }], pageInfo } }
+        : query.includes("venueSnapshots") ? { ...health.data, venueSnapshots: { nodes: [], pageInfo } } : health.data;
+      await route.fulfill({ json: { data } });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/e2e/layout/index.html?trades&text=${text}`);
+    await page.getByRole("button", { name: "Read indexed trades for these dates" }).click();
+    const action = page.getByRole("listitem").getByRole("button", { name: "Check network record" });
+    await expect(action).toBeEnabled();
+    expect(await action.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+      el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
+  });
 }

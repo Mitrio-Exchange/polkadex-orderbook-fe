@@ -31,7 +31,7 @@ createRoot(document.getElementById("root")!).render(
           <QueryClientProvider client={new QueryClient()}>
             <IndexedTradeExport url="/layout-trade-index" genesis={health.data._metadata.genesisHash}
               account={trade.maker} from={tradeDate} through={tradeDate}
-              renderHistory={(rows, index) => rows && index && <IndexedTradeList rows={rows}
+              renderHistory={(rows, index, snapshotScope) => rows && index && <IndexedTradeList rows={rows} snapshotScope={snapshotScope}
                 csvRange={{ index, exchangeTime: tradeDate.toISOString(), exchangeCoverage: HISTORY.coverage.trades }} />} />
           </QueryClientProvider>
         ) : params.has("orders") ? (

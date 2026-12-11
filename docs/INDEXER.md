@@ -69,6 +69,15 @@ The trade merge requires an exact signed fill match, its snapshot and
 acceptance block, and a fresh revocation check before it reports proof.
 It keeps revoked rows and their mark. A cached row alone carries no proof.
 
+Wallet Trade History can read the operator commitment for a selected indexed
+fill. The adapter checks the configured genesis and venue, then reads the
+snapshot and height at one finalized head. The stored summary ID and acceptance
+height must match the indexed reference. The receipt shows the root and the
+finalized observation for accepted and disputed windows, and identifies an
+empty operator window. A revoked record marks dated rows and downloads while
+its chain-scoped observation is cached. A failed lookup can be retried.
+The wallet does not yet compare the full archive file with this root.
+
 Only finalised blocks: `unfinalizedBlocks: false` in the project, so a reorg
 never shows a deposit that did not happen.
 

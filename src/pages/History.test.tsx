@@ -76,8 +76,9 @@ vi.mock("@/components/trading/CancelOrderButton", () => ({
 
 // Its wallet extension assets do not load under jsdom, and no tab here reaches a wallet.
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: null }) }));
+const readTradeAnchor = vi.hoisted(() => vi.fn());
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({
-  venueService: () => ({ account: () => ({
+  venueService: () => ({ tradeSnapshotAnchor: readTradeAnchor, account: () => ({
     trades: async () => lists.trades, orders: async () => ({ history: lists.orderHistory, open: lists.openOrders }),
     deposits: async () => lists.deposits, withdrawals: async () => lists.allWithdrawals,
   }) }),
@@ -1993,6 +1994,104 @@ describe("indexed trade range export", () => {
     expect(signal?.aborted).toBe(true);
     expect(await screen.findByRole("button", { name: read })).toBeEnabled();
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+  });
+
+  it("reads the selected indexed trade's finalized commitment on demand and keeps file inclusion unchecked", async () => {
+    const outcomesRoot = "0x" + "39".repeat(32);
+    const finalizedHash = "0x" + "a3".repeat(32);
+    readTradeAnchor.mockReset().mockResolvedValue({
+      snapshotId: buy.snapshotId, blockNumber: buy.blockNumber, outcomesRoot, finalizedHash,
+      finalizedHeight: "4850", governance: false, status: "accepted",
+    });
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Indexed trades" });
+    const receipt = within(list).getByRole("listitem");
+    expect(readTradeAnchor).not.toHaveBeenCalled();
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText(outcomesRoot)).toBeVisible();
+    expect(within(receipt).getByText(finalizedHash)).toBeVisible();
+    expect(within(receipt).getByText("Final network record ID").nextElementSibling).toHaveTextContent(finalizedHash);
+    expect(within(receipt).getByText("Final network height").nextElementSibling).toHaveTextContent("4850");
+    expect(within(receipt).getByText("Trade file root").nextElementSibling).toHaveTextContent(outcomesRoot);
+    expect(within(receipt).getByText("4850")).toBeVisible();
+    expect(within(receipt).getByText("The trade file still needs a check.")).toBeVisible();
+    expect(readTradeAnchor.mock.calls[0][0]).toMatchObject({
+      genesis: healthFixture.data._metadata.genesisHash, snapshotId: buy.snapshotId, blockNumber: buy.blockNumber,
+    });
+    const [record] = csvRecords(await downloadHistoryCsv(download));
+    expect(record["Network record"]).toBe("Network record not checked");
+  });
+
+  it("carries a finalized withdrawal into the indexed receipt and download", async () => {
+    readTradeAnchor.mockReset().mockResolvedValue({ status: "revoked", snapshotId: buy.snapshotId,
+      blockNumber: buy.blockNumber, finalizedHeight: "4850", finalizedHash: buy.taker, outcomesRoot: buy.maker, governance: false });
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const receipt = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("Network record withdrawn")).toBeVisible();
+    expect(within(receipt).queryByText("The trade file still needs a check.")).toBeNull();
+    const [record] = csvRecords(await downloadHistoryCsv(download));
+    expect(record["Network record"]).toBe("Network record withdrawn");
+  });
+
+  it("distinguishes a disputed snapshot in the history of a wallet with a trading key", async () => {
+    wallet.trade = "5Trade";
+    readTradeAnchor.mockReset().mockResolvedValue({ status: "disputed", snapshotId: buy.snapshotId,
+      blockNumber: buy.blockNumber, finalizedHeight: "4850", finalizedHash: buy.taker, outcomesRoot: buy.maker, governance: false });
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const receipt = screen.getByText(buy.id).closest("li")!;
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("This network record is in dispute.")).toBeVisible();
+    expect(within(receipt).queryByText("The trade file still needs a check.")).toBeNull();
+  });
+
+  it("reports an empty operator window for a selected fill without offering a file check", async () => {
+    readTradeAnchor.mockReset().mockResolvedValue({ status: "accepted", snapshotId: buy.snapshotId, blockNumber: buy.blockNumber,
+      finalizedHeight: "4850", finalizedHash: buy.taker, outcomesRoot: "0x" + "00".repeat(32), governance: false });
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const receipt = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("This network record has no trades.")).toBeVisible();
+    expect(within(receipt).getByText("4850")).toBeVisible();
+    expect(within(receipt).queryByText("The trade file still needs a check.")).toBeNull();
+  });
+
+  it("keeps finalized provenance with a dispute and clears it after a failed recheck", async () => {
+    readTradeAnchor.mockReset().mockResolvedValueOnce({ status: "disputed", snapshotId: buy.snapshotId, blockNumber: buy.blockNumber,
+      finalizedHeight: "4850", finalizedHash: buy.taker, outcomesRoot: buy.maker, governance: false })
+      .mockRejectedValueOnce(new Error("offline"));
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const receipt = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("This network record is in dispute.")).toBeVisible();
+    expect(within(receipt).getByText("4850")).toBeVisible();
+    expect(within(receipt).getByText(buy.taker)).toBeVisible();
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("Could not check this network record.")).toBeVisible();
+    expect(within(receipt).queryByText("4850")).toBeNull();
+  });
+
+  it("keeps an indexed receipt readable when its network commitment cannot be confirmed", async () => {
+    readTradeAnchor.mockReset().mockRejectedValue(new Error("network record unavailable"));
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const receipt = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("Could not check this network record.")).toBeVisible();
+    expect(within(receipt).getByText(buy.id)).toBeVisible();
+    expect(within(receipt).getByText("Network record not checked")).toBeVisible();
+    expect(within(receipt).getByRole("button", { name: "Check network record" })).toBeEnabled();
   });
 
   it("shows dated indexed wallet trades newest first with sell fees and exact proceeds", async () => {
