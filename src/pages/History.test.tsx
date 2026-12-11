@@ -4323,6 +4323,12 @@ describe("indexed order history for the selected dates", () => {
     expect([field("Order ID"), field("Size (lots)"), field("Lots traded"), field("Order terms record"),
       field("Order terms file root"), field("Order file root"), field("Final read ID for the terms")])
       .toEqual(["21", "4", "4", "44", anchors["44"].outcomesRoot, anchors["47"].outcomesRoot, anchors["44"].finalizedHash]);
+    await userEvent.clear(prior);
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Wallet orders in the checked file" })).toBeNull();
+    await userEvent.type(prior, "44");
+    await userEvent.click(screen.getByRole("button", { name: "Read earlier order terms" }));
+    await screen.findByRole("button", { name });
     const source = readHealth(healthFixture.data._metadata, "health");
     act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["44"])); });
     await screen.findByText("The network withdrew the file you chose for the terms.");
