@@ -133,6 +133,14 @@ it("rejects facts contradicted by a cross-window close before sending the reader
   expect(window.orderEvidence({ ...closedOrder, reason: "Expired" })).toBe("mismatch");
 });
 
+it("uses the side, owner, market and minimum traded size known from a cross-window fill", () => {
+  const window = single(bytesOf(3));
+  expect(window.orderEvidence(closedOrder)).toBe("earlier-window");
+  for (const change of [{ account: trade.maker }, { market: "other" }, { side: "sell" as const }, { filledLots: "3" }]) {
+    expect(window.orderEvidence({ ...closedOrder, ...change })).toBe("mismatch");
+  }
+});
+
 it("checks a resting size and exact lot totals above the safe integer limit", () => {
   const accepted = bytesOf(0), resting = bytesOf(1), size = 9007199254740993n;
   accepted.set(u128(size), 88);
