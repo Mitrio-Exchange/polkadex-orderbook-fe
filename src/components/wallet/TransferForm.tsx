@@ -44,8 +44,8 @@ import { exactFundingAmount, fundingContext, fundingShortfall, type FundingDraft
 import { amountText } from "@/lib/trade/display";
 import { sameAccount } from "@/venue/codec";
 
-export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, afterApplied }: {
-  draft: FundingDraft | null; mainAddress: string; ignored?: boolean; onFundingBusy?: (busy: boolean) => void; afterApplied?: ReactNode;
+export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, onBroadcast, afterApplied }: {
+  draft: FundingDraft | null; mainAddress: string; ignored?: boolean; onFundingBusy?: (busy: boolean) => void; afterApplied?: ReactNode; onBroadcast?: (hash: string) => void;
 }) {
   const inTrade = !!onFundingBusy;
   const [params, setParams] = useSearchParams();
@@ -187,14 +187,19 @@ export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, after
     const config = venueConfig.ok ? venueConfig.config : null;
     const context = fundingContext(mainAddress, config);
     const controls = { canSend, onProgress: (next: TransferPhase) => { if (canSend()) setPhase(next); } };
+    let reference: string | undefined;
+    const remember = (hash: string) => {
+      if (hash !== reference && canSend()) { reference = hash; onBroadcast?.(hash); }
+    };
     submitting.current = true; setSending(true); setPhase("preparing"); setFailure(false);
     try {
       const outcome: TransferOutcome = direction === "to-trading"
-        ? await deposit.mutateAsync({ asset: { id: row.id }, amount: readiness.text, account: selectedWallet as never, ...controls })
+        ? await deposit.mutateAsync({ asset: { id: row.id }, amount: readiness.text, account: selectedWallet as never, ...controls, onBroadcast: remember })
         : await withdraw.mutateAsync({ asset: row.id, amount: readiness.text, ...controls });
       if (!canSend()) return;
       // An absent receipt is never an optimistic success, including older adapters.
       const observed = outcome ?? { state: "unknown" as const };
+      if (direction === "to-trading" && "hash" in observed && observed.hash) remember(observed.hash);
       setResult({ outcome: observed, amount: readiness.text, ticker: row.ticker,
         context: context && config ? { ...context, gatewayUrl: config.gatewayUrl } : null });
       if (observed.state === "finalized" || observed.state === "requested") {
@@ -227,7 +232,8 @@ export function TransferForm({ draft, mainAddress, ignored, onFundingBusy, after
     }
     return details;
   }
-  if (result) return <TransferResult afterApplied={afterApplied} result={result} back={() => { setResult(null); setFailure(false); }}
+  if (result) return <TransferResult scope={inTrade && "hash" in result.outcome && result.outcome.hash
+    ? <p className="text-xs text-muted">{P.afterReload}</p> : undefined} afterApplied={afterApplied} result={result} back={() => { setResult(null); setFailure(false); }}
     tab={direction === "to-funding" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits} />;
 
   return (

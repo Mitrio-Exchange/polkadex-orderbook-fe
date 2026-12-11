@@ -35,6 +35,7 @@ import type { SimpleDraft } from "@/lib/trade/draft";
 import { actionLabel, fieldLine, resultView, reviewLines, uncertainResult, type Coins, type TradeFailure } from "./messages";
 import { ResultBalances } from "./ResultBalances";
 import { DeviceTradeHelp } from "./DeviceTradeHelp";
+import { useFundingTracker } from "./useFundingTracker";
 import { FundedTradeCheck } from "./FundedTradeCheck";
 import { RecentPrices } from "./RecentPrices";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -43,6 +44,7 @@ import { WaitingTrades } from "./WaitingTrades";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
 
 const FundingForm = lazy(async () => ({ default: (await import("@/components/wallet/TransferForm")).TransferForm }));
+const RestoredTracker = lazy(async () => ({ default: (await import("@/components/wallet/RestoredFundingTracker")).RestoredFundingTracker }));
 const CHIPS = [25, 50, 75, 100] as const;
 
 type Side = "buy" | "sell";
@@ -117,7 +119,11 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const [stage, setStage] = useState<Stage>({ at: "form" });
   const [stopBusy, setStopBusy] = useState(false);
   const current = useRef({ stage, deviceProblem }); current.current = { stage, deviceProblem };
-  const tradeBusy = stage.at !== "form" || gate.unlockFor !== null;
+  const config = venueConfig.ok ? venueConfig.config : null;
+  const trackerScope = connected && mainAddress && tradeAddress && config && market?.baseAsset && market.quoteAsset
+    ? JSON.stringify([mainAddress, tradeAddress, config, market.id, market.baseAsset.id, market.quoteAsset.id]) : null;
+  const tracker = useFundingTracker(trackerScope, draft, setDraft);
+  const tradeBusy = stage.at !== "form" || !!tracker.restored || gate.unlockFor !== null;
   const busy = tradeBusy || stopBusy;
   const report = useRef(onBusyChange); report.current = onBusyChange;
   useEffect(() => { report.current?.(busy); return () => report.current?.(false); }, [busy]);
@@ -138,7 +144,6 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const available = connected ? freeText(balances as never, payAsset?.id) : null;
   const amount = normaliseTypedAmount(typed);
   const shortfall = fundingShortfall(amount, available);
-  const config = venueConfig.ok ? venueConfig.config : null;
   const fundingScope = JSON.stringify([connected, mainAddress, tradeAddress, config, market?.id, payAsset?.id, side, typed]);
   const funding = stage.at === "funding" && stage.scope === fundingScope ? stage.draft : null;
   const [fundingBusy, setFundingBusy] = useState(false);
@@ -157,6 +162,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
     if (!funding || current.current.stage !== stage || deviceProblem || !readiness.canSubmit()) return false;
     const fresh = quoteAtBalance(market, side, amount, availableNow, book);
     if (fresh.kind !== "ok") return false;
+    tracker.clear();
     setStage({ at: "review", quote: fresh, funded: { scope: fundingScope, available: availableNow } });
     return true;
   };
@@ -214,6 +220,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
     if (!again) setTyped("");
   };
 
+  const closeFunding = () => { tracker.clear(); setStage({ at: "form" }); };
   const change = tickerChange(market?.price_change_percent_num);
 
   return (
@@ -238,7 +245,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           <RecentPrices marketId={market.id} base={coins.base} quote={coins.quote} />
         </ErrorBoundary>}
 
-        <fieldset disabled={stopBusy || stage.at === "funding"} className="contents">
+        <fieldset disabled={stopBusy || stage.at === "funding" || !!tracker.restored} className="contents">
         <div role="tablist" className="grid grid-cols-2 bg-surface-2 border border-border rounded-xl p-1">
           {(["buy", "sell"] as const).map((s) => (
             <button
@@ -361,17 +368,18 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
         </ErrorBoundary>}
       </Card>
 
-      {funding && <Sheet open label={T.addFunds} onClose={fundingBusy ? undefined : () => setStage({ at: "form" })}>
+      {(funding || tracker.restored) && <Sheet open label={T.addFunds} onClose={fundingBusy ? undefined : closeFunding}>
         <div className="flex flex-col gap-3 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
           <h2 className="text-xl font-bold">{T.addFunds}</h2>
           <ErrorBoundary label={T.addFunds}>
             <Suspense fallback={<Spinner className="w-5 h-5" />}>
-              <FundingForm draft={funding} mainAddress={mainAddress} onFundingBusy={setFundingBusy}
+              {tracker.restored && payAsset ? <RestoredTracker mainAddress={mainAddress} assetId={payAsset.id}
+                hash={tracker.restored.hash} /> : funding && <FundingForm draft={funding} mainAddress={mainAddress} onFundingBusy={setFundingBusy} onBroadcast={tracker.remember}
                 afterApplied={amount && <FundedTradeCheck assetId={funding.assetId} budget={amount}
-                  read={funds.refreshTradingBalance} review={reviewFundedTrade} />} />
+                  read={funds.refreshTradingBalance} review={reviewFundedTrade} />} />}
             </Suspense>
           </ErrorBoundary>
-          <Button variant="secondary" disabled={fundingBusy} onClick={() => setStage({ at: "form" })}>{T.back}</Button>
+          <Button variant="secondary" disabled={fundingBusy} onClick={closeFunding}>{T.back}</Button>
         </div>
       </Sheet>}
       <Sheet

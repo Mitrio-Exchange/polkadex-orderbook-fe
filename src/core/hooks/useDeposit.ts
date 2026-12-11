@@ -13,6 +13,7 @@ import { transferDeadline } from "../utils/orderbookService/venue/transferDeadli
 import { refreshFunds } from "./venueQueries";
 
 type DepositArgs = TransferControl & {
+  onBroadcast?: (hash: string) => void;
   amount: string | number;
   asset: Record<string, string | null>;
   account: ExtensionAccount;
@@ -24,7 +25,7 @@ export const useDeposit = () => {
   const queryClient = useQueryClient();
   const { mutateAsync, status } = useMutation({
     retry: false,
-    mutationFn: async ({ asset, amount, account, onProgress, canSend }: DepositArgs) => {
+    mutationFn: async ({ asset, amount, account, onProgress, canSend, onBroadcast }: DepositArgs) => {
       const live = () => { if (canSend && !canSend()) throw new Error(T.changed); };
       live();
       if (!account?.address?.trim()) throw new Error("Invalid account");
@@ -60,8 +61,9 @@ export const useDeposit = () => {
         const signed = await call.signAsync(account.address, { signer: account.signer });
         // A wallet can answer after the user left or selected another account.
         live();
-        return { ...anchor, hash: signed.hash.toHex(), assetId: id, units: units.toString(), decimals: held.decimal, ticker: held.ticker,
-          send: () => { live(); onProgress?.("network");
+        const hash = signed.hash.toHex();
+        return { ...anchor, hash, assetId: id, units: units.toString(), decimals: held.decimal, ticker: held.ticker,
+          send: () => { live(); onBroadcast?.(hash); onProgress?.("network");
             return sendDeposit(signed, { main: account.address, assetId: id, units: units.toString(), pallet: config.pallet }); },
         };
       }, canSend);
