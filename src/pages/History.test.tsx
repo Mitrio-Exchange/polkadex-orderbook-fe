@@ -1874,7 +1874,7 @@ describe("indexed trade range export", () => {
       "Size (lots)": "", "Quote sum in the coin's smallest units": "",
       "Trade size note": "Size and quote sum appear once per trade ID." });
     expect(find(buy.id, "Order that matched it")).toMatchObject({
-      "Last page height": "4840", "Last page target height": "4842", "Blocks behind on the last page": "2",
+      "Last page height": "4840", "Last page target height": "4842", "Last page height gap": "2",
     });
     expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
     view.rerender(tree(through, through));
@@ -2156,8 +2156,8 @@ describe("indexed order history for the selected dates", () => {
     });
     expect(row["Last page height"]).toBe("4900");
     expect(row["Last page target height"]).toBe("4903");
-    expect(row["Blocks behind on the last page"]).toBe("3");
-    expect(screen.getByText("The last page was 3 blocks behind its target.")).toBeVisible();
+    expect(row["Last page height gap"]).toBe("3");
+    expect(screen.getByText("The last page was 3 behind its target height.")).toBeVisible();
     expect(row["Fee (smallest units)"]).toBe("");
     expect(row["Gross in the coin's smallest units"]).toBe("");
     expect(row["Net in the coin's smallest units"]).toBe("");
