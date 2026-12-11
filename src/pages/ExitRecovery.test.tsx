@@ -76,7 +76,7 @@ it("keeps a refused exit read-only if a dispute blocks the next check", async ()
   await review();
   fireEvent.click(screen.getByRole("button", { name: "Confirm in my wallet" }));
   const refusal = await screen.findByText(/the network turned down this request/i);
-  expect(refusal).toHaveTextContent(/check again, then choose find my coins if available/i);
+  expect(refusal).toHaveTextContent(/check again, then choose find my coins if shown/i);
   api.readExitGate.mockResolvedValueOnce({ state: "closed", reason: EXIT_STATUS.reason.DisputePending });
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   expect(await screen.findByText(EXIT_STATUS.reason.DisputePending)).toBeVisible();
