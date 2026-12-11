@@ -152,7 +152,7 @@ test("keeps the dialog keyboard active while the selected wallet button is disab
 test.describe("wallet setup touch targets", () => {
   test.use({ hasTouch: true, isMobile: true });
 
-  for (const [width, height, text] of [[320, 844, 100], [320, 844, 200], [320, 844, 400], [820, 420, 100]]) {
+  for (const [width, height, text] of [[320, 844, 100], [320, 844, 200], [320, 844, 400], [320, 568, 400], [820, 420, 100]]) {
     test(`all setup actions fit and can be reached at ${width}x${height} with ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto("/trading/UnitVQ?view=simple");
@@ -191,6 +191,10 @@ test.describe("wallet setup touch targets", () => {
         }, { width, height });
         expect.soft(box.size, box.label).toBeGreaterThanOrEqual(normal[i] * text / 100 - 0.1);
         expect.soft(box, box.label).toMatchObject({ touch: true, reachable: true, fits: true });
+      }
+      if (width === 820) {
+        await close.tap({ timeout: 1500 });
+        await expect(dialog).toHaveCount(0);
       }
       if (text === 100 && width === 320) {
         await retry.tap();
