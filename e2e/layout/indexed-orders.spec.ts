@@ -35,6 +35,34 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
       field => field.scrollWidth <= field.clientWidth + 1
     ) && el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
   });
+  test(`rebuilds a missing wallet order at ${width}px and ${text}% text`, async ({ page }) => {
+    const owner = "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403";
+    const info = { endCursor: null, hasNextPage: false };
+    await page.route("**/layout-order-index", route => route.fulfill({ json: { data: {
+      ...health.data, venueOrders: { nodes: [], pageInfo: info },
+    } } }));
+    const hash = "0x" + "ab".repeat(32);
+    await page.route("**/layout-network-record", route => route.fulfill({ json: {
+      snapshotId: "47", blockNumber: "300", finalizedHeight: "500", finalizedHash: hash, outcomesRoot: vector.outcomes_root,
+      status: "accepted", governance: false, archiveUrl: new URL("/layout-archive", route.request().url()).href,
+    } }));
+    await page.route("**/layout-archive/snapshots/47/outcomes.scale", route =>
+      route.fulfill({ body: Buffer.from(vector.outcomes_scale.slice(2), "hex"), contentType: "application/octet-stream" }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/e2e/layout/index.html?orders&signed&account=${owner}&text=${text}&date=1700000021000`);
+    await page.getByRole("button", { name: "Read indexed orders for these dates" }).click();
+    await page.getByLabel("Network record number").fill("47");
+    await page.getByRole("button", { name: "Read orders from this record" }).click();
+    const row = page.getByRole("list", { name: "Wallet orders in the checked file" }).getByRole("listitem");
+    await expect(row.getByText("Missing from the index")).toBeVisible();
+    expect(await row.evaluate(el => [el, ...el.querySelectorAll("dd")].every(f => f.scrollWidth <= f.clientWidth + 1 &&
+      f.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save wallet orders from this file" }).click()]);
+    const [head, record] = (await readFile((await download.path())!, "utf8")).trim().split("\r\n");
+    const field = (label: string) => record.split(",")[head.split(",").indexOf(label)];
+    expect([field("Order ID"), field("Order terms record"), field("Wallet for this file"), field("Final network record ID")])
+      .toEqual(["21", "47", owner, hash]);
+  });
   test(`checks a signed past order and exports its source at ${width}px and ${text}% text`, async ({ page }) => {
     const row = { id: "21", snapshotId: "47", account: "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403",
       tsMs: "1700000021000", market: "native_local:1", side: "buy", type: "limit", price: "250",
