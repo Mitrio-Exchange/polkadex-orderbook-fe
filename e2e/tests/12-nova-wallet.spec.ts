@@ -78,6 +78,7 @@ test("a phone can copy its market without sending a draft to the wallet browser"
   await expect(copy).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "You can paste the market link now." })).toBeVisible();
+  await expect(copy).toBeFocused();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe(expected);
   const fresh = await browser.newContext();

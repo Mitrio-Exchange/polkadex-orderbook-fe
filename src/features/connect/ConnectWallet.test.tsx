@@ -756,6 +756,28 @@ describe("getting a wallet", () => {
     expect(wallet.connect).not.toHaveBeenCalled();
   });
 
+  it("keeps the keyboard on the copy button and sends one write while permission is pending", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockImplementation(
+      () => new Promise<void>(resolve => { finish = resolve; }));
+    render(<MemoryRouter initialEntries={["/trading/DOTUSDT"]}><ConnectWallet /></MemoryRouter>);
+    const button = screen.getByRole("button", { name: "Copy the market link" });
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(write).toHaveBeenCalledOnce();
+    await act(async () => finish());
+    expect(screen.getByText("You can paste the market link now.")).toBeVisible();
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute("aria-disabled", "true");
+  });
+
   it("offers mobile wallets with honest browser instructions", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
     wallet.status = {};

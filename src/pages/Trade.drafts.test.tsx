@@ -457,7 +457,8 @@ describe("taking a Simple draft into a wallet browser", () => {
   it("offers the current market link without the amount and explains the file handoff", async () => {
     open(); await userEvent.type(screen.getByRole("textbox"), "1234.56");
     await userEvent.click(screen.getByText("Move a draft to your wallet browser"));
-    expect(screen.getByRole("link", { name: /market link/i })).toHaveAttribute("href", "/trading/native-local%3A7?view=simple");
+    expect((screen.getByRole("link", { name: /market link/i }) as HTMLAnchorElement).href)
+      .toBe(window.location.origin + "/trading/native-local%3A7?view=simple");
     expect(screen.getByText(/file contains your trade amount/i)).toBeVisible();
     expect(screen.getByRole("button", { name: "Save draft file" })).toBeEnabled();
     expect(screen.getByLabelText("Open draft file")).toBeVisible();
