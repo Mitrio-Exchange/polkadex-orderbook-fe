@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { HashRouter, MemoryRouter, useLocation } from "react-router-dom";
 import { CONNECT_WALLET as C } from "@/copy/connectWallet";
 import { defaultConfig } from "@orderbook/core/config";
 import { TRADE } from "@/lib/routes/wallet";
@@ -697,6 +697,43 @@ describe("getting a wallet", () => {
     await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
     expect(await screen.findByRole("button", { name: /My wallet/ })).toBeVisible();
   });
+  it("gives a phone user a clean market link to copy into a wallet browser", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    const route = "/trading/native-local%3A7?view=advanced&side=sell&amount=123.45#draft";
+    render(<MemoryRouter initialEntries={[route]}><ConnectWallet /><Where /></MemoryRouter>);
+    const link = screen.getByRole("link", { name: "Market link for your wallet" }) as HTMLAnchorElement;
+    expect(link).toHaveAttribute("href", "/trading/native-local%3A7?view=simple");
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    await user.click(screen.getByRole("button", { name: "Copy the market link" }));
+    expect(write).toHaveBeenCalledWith(link.href);
+    expect(await screen.findByText("You can paste the market link now.")).toBeVisible();
+    expect(screen.getByTestId("where")).toHaveTextContent("/trading/native-local%3A7?view=advanced&side=sell&amount=123.45");
+    expect(wallet.connect).not.toHaveBeenCalled();
+  });
+
+  it("keeps the hosted path and only the market when a wallet opens a hash-routed link", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    const original = window.location.href;
+    try {
+      window.history.replaceState(null, "", "/app/index.html?draft=private#/trading/native-local%3A7?amount=123.45");
+      render(<HashRouter><ConnectWallet /></HashRouter>);
+      const link = screen.getByRole("link", { name: "Market link for your wallet" }) as HTMLAnchorElement;
+      const destination = new URL(link.href);
+      expect(destination.origin).toBe(window.location.origin);
+      expect(destination.pathname).toBe("/app/index.html");
+      expect(destination.search).toBe("");
+      expect(destination.hash).toBe("#/trading/native-local%3A7?view=simple");
+      expect(wallet.connect).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "", original);
+    }
+  });
+
   it("offers mobile wallets with honest browser instructions", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
     wallet.status = {};
