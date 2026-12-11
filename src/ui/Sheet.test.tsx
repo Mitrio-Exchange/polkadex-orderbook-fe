@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
 import { Sheet } from "./Sheet";
+import { Modal } from "./index";
 
 function Harness({ onClose }: { onClose?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -83,4 +84,27 @@ it("moves backward from the panel to the last available action", async () => {
   dialog.focus();
   await userEvent.tab({ shift: true });
   expect(screen.getByRole("button", { name: "Confirm" })).toHaveFocus();
+});
+
+it("keeps Escape in a pending sheet inside a dismissible wallet dialog", async () => {
+  const exitWallet = vi.fn();
+  render(<Modal open title="Wallet" onClose={exitWallet}>
+    <Sheet open label="Sending"><button autoFocus>Read details</button></Sheet>
+  </Modal>);
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByRole("button", { name: "Read details" })).toHaveFocus();
+  expect(exitWallet).not.toHaveBeenCalled();
+});
+
+it("includes the closed details summary at the end of the keyboard cycle", async () => {
+  render(<><button>Outside</button><Sheet open label="Setup">
+    <button>Back</button><details><summary>Request details</summary><button>Inside details</button></details>
+  </Sheet></>);
+  const back = screen.getByRole("button", { name: "Back" });
+  const summary = screen.getByText("Request details");
+  back.focus();
+  await userEvent.tab({ shift: true });
+  expect(summary).toHaveFocus();
+  await userEvent.tab();
+  expect(back).toHaveFocus();
 });

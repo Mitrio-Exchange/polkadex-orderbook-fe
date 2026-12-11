@@ -113,3 +113,17 @@ test("keeps the keyboard inside Get a wallet and returns it to Connect wallet", 
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
 });
+
+test("keeps the wallet keyboard active when the current setup action disappears", async ({ page }) => {
+  await page.goto("/trading/UnitVQ?view=simple");
+  const opener = page.getByRole("button", { name: TERMS.connectWallet, exact: true }).first();
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+  await dialog.getByRole("button", { name: SETUP_REVIEW.advanced }).press("Enter");
+  await expect(dialog.getByText(SETUP_REVIEW.importAfterWallet)).toBeVisible();
+  await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Tab");
+  await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
