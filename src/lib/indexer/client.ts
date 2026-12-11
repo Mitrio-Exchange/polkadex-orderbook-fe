@@ -266,11 +266,15 @@ export const createIndexerClient = (options: ClientOptions) => {
     kind: K,
     account: string,
     after: string | null,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    collectionGenesis?: string
   ): Promise<Result<Page<RowOf[K]>>> => {
     const key = accountHex(account);
     if (!key.ok) return fail("malformed", `the account is ${key.problem}`);
     return request(MY_QUERY[kind], { account: key.hex, after, first: pageSize }, (data) => {
+      if (collectionGenesis !== undefined && readHealth(data._metadata, "_metadata").genesisHash !== collectionGenesis) {
+        throw new RowProblem("_metadata.genesisHash", "does not match the collection network");
+      }
       const got = readConnection(data, CONNECTION[kind], READERS[kind], pageSize);
       // An indexer that ignored the filter would show someone else's rows as this account's.
       got.rows.forEach((row, i) => {
@@ -287,7 +291,8 @@ export const createIndexerClient = (options: ClientOptions) => {
     account: string,
     after: string | null,
     since: Position | null,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    collectionGenesis?: string
   ): Promise<Collected<RowOf[K]>> => {
     const rows: RowOf[K][] = [];
     let cursor = after;
@@ -295,7 +300,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     let last = since;
     let count = 0;
     while (count < maxPages) {
-      const result = await page(kind, account, cursor, signal);
+      const result = await page(kind, account, cursor, signal, collectionGenesis);
       if (!result.ok) return { rows, endCursor: cursor, hasMore: true, pages: count, error: result.error };
       const got = result.value;
       for (let i = 0; i < got.rows.length; i++) {
@@ -318,6 +323,17 @@ export const createIndexerClient = (options: ClientOptions) => {
       if (!got.hasNextPage) return { rows, endCursor: cursor, hasMore: false, pages: count, error: null };
     }
     return { rows, endCursor: cursor, hasMore: true, pages: count, error: null };
+  };
+
+  const collectionPages = async (account: string, genesis: string, after: string | null, since: Position | null,
+    signal?: AbortSignal): Promise<Collected<RowOf["withdrawals"]>> => {
+    const expected = genesis.toLowerCase();
+    const source = await health(signal);
+    if (!source.ok || source.value.genesisHash !== expected) {
+      const error = source.ok ? fail("wrongChain", "the collection source did not confirm the selected chain").error : source.error;
+      return { rows: [], endCursor: after, hasMore: true, pages: 0, error };
+    }
+    return pages("withdrawals", account, after, since, signal, expected);
   };
 
   // Every revoked snapshot's id, read in full on each refresh (revokes are rare and permanent). A
@@ -356,7 +372,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     }, signal);
   };
 
-  return { health, collectionRecord, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
+  return { health, collectionRecord, collectionPages, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
 };
 
 export type IndexerClient = ReturnType<typeof createIndexerClient>;

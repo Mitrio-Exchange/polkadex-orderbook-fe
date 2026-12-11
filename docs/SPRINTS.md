@@ -7,6 +7,30 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 68, indexed collected sends (#63)
+
+In History, Load collected sends reads one indexed page at a time for the funding wallet. Older collections appear alongside recent and pending sends, with their UTC times, network height and any transaction ID. An exact match updates the existing send and removes its claim action. Unknown coin scales retain the exact smallest units. A failed gateway read or a missing trading key still permits the independent collection read. Date filters and CSV use the merged rows and disclose partial reads.
+
+**Red run.** At c33abf0 the first acceptance test failed because Load collected sends was missing. At 6e22804 the History and client runs had 13 failures and 170 passes, including the missing collectionPages reader. At 82f2ccd two more cases failed for a funding-only wallet and an ambiguous gateway reference. The full copy suite rejected six labels for readability. At 9681b90 seven screen cases failed before the new copy, scale checks and failure disclosure. At 8357a5f three additional tests failed when cursor, coin and duplicate-leaf checks were individually removed.
+
+**Green run.** All 5,355 tests in 273 files passed, including 122 History tests and 68 indexer client tests. The full test command includes TypeScript. The production build and repository guards passed. The 22 collection UI tests also passed in Pacific/Kiritimati.
+
+**Mutation probes.**
+
+- Client tests caught sending the account before its network was confirmed, skipping the page genesis check, and omitting metadata from the withdrawal query.
+- The History tests caught dropping wallet isolation, the resume cursor, failed-page handling, a nonconsecutive cursor-cycle check and disclosure after a failed first read.
+- Merge and export cases caught accepting ambiguous recent references, conflicting scales, a different coin or a different exact amount, repeating an overlap, accepting a duplicate indexed leaf, reversing date order, keeping an already collected claim action, dropping raw units and overstating funding-only coverage.
+- The record view tests caught displaying the snapshot number as the network height. All 19 probes were restored.
+
+**Not done.** The data comes from contract fixtures. This adds indexed withdrawals to the normal History flow, with manual paging. Indexed deposits, complete requested-range export, explorer links and live venue-handler qualification remain open. The maintained UX file was unavailable, so review used its repository copy. The self-review found that an empty recent list can still have older collections and that overlapping source records can disagree on units. Both have regression coverage.
+
+- TDD-red: c33abf0 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: c33abf0 | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: 6e22804 | src/pages/History.test.tsx | src/components/wallet/CollectionRecord.tsx
+- TDD-red: 6e22804 | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+- TDD-red: 6e22804 | src/lib/indexer/client.test.ts | src/lib/indexer/queries.ts
+- TDD-red: 9681b90 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-10 - Iteration 67, verified collection dates in History (#64)
 
 After a user checks a collected send, its verified collection time appears in the withdrawal CSV. If the exchange supplied no valid send date, History also uses the collection time for sorting, local date filters and the exported row date. A dated send keeps its original date. A failed recheck clears the collection time, and switching accounts isolates the results. Filtering and exporting do not trigger another lookup.

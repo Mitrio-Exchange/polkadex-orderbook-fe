@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-10, Iteration 68. PR #173 merged. History reads older collected sends by funding wallet and merges exact recent overlaps (#63). Full range export (#64) is next. Indexed deposits and live venue-handler qualification remain open.
+
 2026-12-10, Iteration 67. PR #172 merged. Checked collection dates now contribute to recent History ranges, ordering and CSV (#64). Indexed transfer lists (#63) are next. Live venue handlers and independent qualification remain open.
 
 2026-12-10, Iteration 66. PR #171 merged. Recent collected sends support on-demand checks against matching indexed events (#63). Live handler qualification remains open. History v2 (#64) is queued for December 11.
@@ -35,5 +37,3 @@
 2026-12-10, Iteration 51. PR #156 merged. Trade History displays the executed amount used by its CSV (#64). Indexed range coverage remains open. Chain transfers (#63) are queued for December 11.
 
 2026-12-10, Iteration 50. PR #155 merged. Funds added orders settlement deposits by exact ingress nonce and includes the log reference on screen and in CSV (#63). Indexed reconciliation remains open. History v2 (#64) is queued for December 11.
-
-Iterations 3 through 49 covered wallet discovery, trade notices, Advanced wording, order sizing, verified fills, Home, keyboard trading, wallet recovery, offline help and network profiles. See prior revisions for individual entries.

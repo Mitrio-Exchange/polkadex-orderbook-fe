@@ -1220,6 +1220,187 @@ describe("collection evidence in Sends to wallet", () => {
     expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
   });
 
+  it("loads older collected sends and combines an exact overlap with the recent list once", async () => {
+    const pending = { ...collected, index: 1, status: "PENDING" };
+    lists = { ...ROWS, allWithdrawals: [pending, collected] };
+    const older = { ...source, id: "10-0", snapshotId: "10", blockNumber: "4500",
+      timestamp: "2026-11-15T10:00:00Z", amount: "120000001" };
+    const accountReads = serve([{ data: { ...healthFixture.data, venueWithdrawals: {
+      nodes: [older, { ...source, amount: "9007199254740993000001" }],
+      pageInfo: { endCursor: "last", hasNextPage: false },
+    } } }]);
+    start();
+    expect(accountReads).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Load collected sends" }));
+    expect(await screen.findByText("Send reference 10-0")).toBeVisible();
+    expect(screen.getAllByText("Send reference 12-0")).toHaveLength(1);
+    expect(screen.getByText("Send reference 12-1")).toBeVisible();
+    expect(await exportedDates()).toEqual([
+      ["12-0", collectionTime, collectionTime],
+      ["10-0", "2026-11-15T10:00:00.000Z", "2026-11-15T10:00:00.000Z"],
+      ["12-1", "", ""],
+    ]);
+    const [header, ...records] = await downloadHistoryCsv();
+    const index = header.split(",").indexOf("Amount");
+    expect(records[1].split(",")[index]).toBe("120.000001");
+  });
+
+  const loadCollections = () => screen.getByRole("button", { name: "Load collected sends" });
+  const pageOf = (nodes: unknown[], endCursor: string | null, hasNextPage = false) => ({
+    data: { ...healthFixture.data, venueWithdrawals: { nodes, pageInfo: { endCursor, hasNextPage } } },
+  });
+  const combinedCoverage = "Recent sends and collected sends read so far.";
+
+  it("reads older records with an empty gateway list and keeps unknown coins in exact smallest units", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const id = "9007199254740993-0";
+    serve([pageOf([{ ...source, id, snapshotId: "9007199254740993", amount: "9007199254740993000001" }], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByText("Send reference " + id)).toBeVisible();
+    expect(screen.getByText("9007199254740993000001 smallest units")).toBeVisible();
+    expect(screen.getByText("Network height 4826")).toBeVisible();
+    expect(screen.getByText(source.extrinsicHash)).toBeVisible();
+    const [header, row] = await downloadHistoryCsv();
+    const fields = header.replace(/^\uFEFF/, "").split(",");
+    expect(["Asset","Amount","Amount in the coin's smallest units","Rows shown","Last read (UTC)"].map(name => row.split(",")[fields.indexOf(name)]))
+      .toEqual([source.asset, "", "9007199254740993000001", combinedCoverage, ""]);
+  });
+
+  it("keeps the gateway error visible beside independently recovered collection records", async () => {
+    transferReads.isWithdrawError = true;
+    serve([pageOf([source], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByText("Send reference 12-0")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load.");
+  });
+
+  it("keeps previous pages visible when reading more fails and retries the same cursor", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const second = { ...source, id: "13-1", snapshotId: "13", index: 1, blockNumber: "4830" };
+    const calls = serve([pageOf([source], "first", true), { errors: [{ message: "unavailable" }] }, pageOf([second], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByText("There are more sends to read.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Load more collected sends" }));
+    expect(await screen.findByText("Could not read these sends. Try again.")).toBeVisible();
+    expect(screen.getByText("Send reference 12-0")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Load more collected sends" }));
+    expect(await screen.findByText("Send reference 13-1")).toBeVisible();
+    expect(calls.mock.calls.map(([vars]) => vars.after)).toEqual([null, "first", "first"]);
+  });
+
+  it("keeps a mismatched overlap unverified and shows why the records could not be combined", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    serve([pageOf([source], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByText("The send records do not match.")).toBeVisible();
+    expect(screen.getAllByText("Send reference 12-0")).toHaveLength(1);
+    expect(await exportedDates()).toEqual([["12-0", "", ""]]);
+  });
+
+  it("keeps an empty history read distinct from a failure and drops the result on wallet change", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    serve([pageOf([], null)]);
+    const view = start();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByText("No collection records in this read.")).toBeVisible();
+    wallet.main = "0x" + "22".repeat(32);
+    view.rerender(<QueryClientProvider client={history}><MemoryRouter><History /></MemoryRouter></QueryClientProvider>);
+    expect(screen.queryByText("No collection records in this read.")).toBeNull();
+  });
+  it("removes a confirmed collected leaf from the claim action", async () => {
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, status: "READY" }] };
+    serve([collectionResult]);
+    start();
+    expect(screen.getByRole("button", { name: COLLECT.collectYourself })).toBeVisible();
+    await userEvent.click(loadCollections());
+    await screen.findByText("Network height 4826");
+    expect(screen.queryByRole("button", { name: COLLECT.collectYourself })).toBeNull();
+    expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
+  });
+  it("can read collected sends with just the funding wallet and reports the limited coverage in CSV", async () => {
+    wallet.trade = "";
+    serve([pageOf([source], "last")]);
+    try {
+      start();
+      expect(screen.getByRole("link", { name: "This device" })).toBeVisible();
+      await userEvent.click(loadCollections());
+      expect(await screen.findByText("Network height 4826")).toBeVisible();
+      const [header, row] = await downloadHistoryCsv();
+      expect(row.split(",")[header.split(",").indexOf("Rows shown")]).toBe("Collected sends read so far. Could not read the recent sends.");
+    } finally { wallet.trade = "5Trade"; }
+  });
+
+  it("keeps both recent entries unverified when their send reference is ambiguous", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected, { ...collected, amountText: "2" }] };
+    serve([collectionResult]);
+    start();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByText("The send records do not match.")).toBeVisible();
+    expect(await exportedDates()).toEqual([["12-0", "", ""], ["12-0", "", ""]]);
+  });
+
+  it("records a failed first attempt in the export of the recent list", async () => {
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    serve([{ errors: [{ message: "offline" }] }]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText("Could not read these sends. Try again.");
+    const [header, row] = await downloadHistoryCsv();
+    expect(row.split(",")[header.split(",").indexOf("Rows shown")]).toContain("Could not read these sends. Try again.");
+    expect(screen.queryByText("No collection records in this read.")).toBeNull();
+  });
+
+  it("refuses an overlap when coin scales conflict across the source rows", async () => {
+    lists = { ...ROWS, allWithdrawals: [ { ...collected, amountText: "120", asset: { ...collected.asset, decimal: 8 } },
+      { ...collected, index: 1, status: "PENDING", amountText: "2" }] };
+    serve([pageOf([source], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText(combinedCoverage);
+    expect(screen.getByText("The send records do not match.")).toBeVisible();
+    expect(screen.queryByText("Network height 4826")).toBeNull();
+  });
+
+  it("stops on a previously used cursor across three pages and retains the two good pages", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const event = (n: number) => ({ ...source, id: n + "-0", snapshotId: String(n), blockNumber: String(4800 + n) });
+    serve([pageOf([event(10)], "a", true), pageOf([event(11)], "b", true), pageOf([event(12)], "a")]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText("Send reference 10-0");
+    const more = () => screen.getByRole("button", { name: "Load more collected sends" });
+    await userEvent.click(more());
+    await screen.findByText("Send reference 11-0");
+    await userEvent.click(more());
+    expect(await screen.findByText("Could not read these sends. Try again.")).toBeVisible();
+    expect(screen.queryByText("Send reference 12-0")).toBeNull();
+    expect(screen.getByText("Send reference 10-0")).toBeVisible();
+  });
+
+  it("rejects a matching amount for a different coin", async () => {
+    lists = { ...ROWS, allWithdrawals: [{ ...collected, amountText: "120" }] };
+    serve([pageOf([{ ...source, asset: "local:2" }], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText(combinedCoverage);
+    expect(screen.getByText("The send records do not match.")).toBeVisible();
+    expect(screen.queryByText("Network height 4826")).toBeNull();
+  });
+
+  it("withholds conflicting collection records that repeat a leaf ID in the source", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    serve([pageOf([source, { ...source, amount: "99" }], "last")]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText(combinedCoverage);
+    expect(screen.getByText("The send records do not match.")).toBeVisible();
+    expect(screen.queryByText("Send reference 12-0")).toBeNull();
+  });
+
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
     start();
