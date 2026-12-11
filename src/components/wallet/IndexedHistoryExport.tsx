@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
@@ -118,6 +118,11 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const { url, genesis, account, from, through, view } = props;
   const { list, readRange, reading, stopRange, paused, sourceChanged } =
     useIndexedHistoryPages(view.kind, url ?? "", genesis, account, from.getTime(), through.getTime());
+  const [orderReadVersion, setOrderReadVersion] = useState(0);
+  function startRange() {
+    if (view.kind === "orders") setOrderReadVersion(previous => previous + 1);
+    void readRange(complete);
+  }
   const complete = list.isSuccess && !list.hasNextPage && !list.isFetching;
   const records = complete ? list.data.pages.flatMap(page => page.rows) : [];
   const key = accountHex(account);
@@ -178,11 +183,11 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
     </>;
   }
   return <div className="border-t border-border px-4 py-3">
-    {url && <Button size="sm" variant="secondary" onClick={reading ? stopRange : () => void readRange(complete)}>
+    {url && <Button size="sm" variant="secondary" onClick={reading ? stopRange : startRange}>
       {reading ? H.stopReading : view.read}
     </Button>}
     <TradeSnapshotReads network={network} key={JSON.stringify([url, genesis, account, from.getTime(), through.getTime(),
-      ...chainWithdrawalsKey, source?.deployment, complete, readAt])}>{content}</TradeSnapshotReads>
+      ...chainWithdrawalsKey, view.kind === "orders" ? orderReadVersion : [source?.deployment, complete, readAt]])}>{content}</TradeSnapshotReads>
   </div>;
 }
 
