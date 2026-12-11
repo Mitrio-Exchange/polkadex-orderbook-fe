@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 111. Wallet History rechecks an outcome observed before its terms and withholds the order export while that check is pending, behind or withdrawn (#65). Simple and Wallet History support an explicit retry. The next iteration covers mobile and keyboard access to history controls (#89). Public-source replay and release-testnet qualification remain open.
+
 2026-12-11, Iteration 110. Wallet History can export zero dated matches from a completed index read while the recent transfer source is unavailable (#64). The full count stays unknown. Offline retries withhold the report until the request finishes. Next is newer finalized evidence for Wallet History order exports (#65). Deployed-source qualification remains open.
 
 2026-12-11, Iteration 109. Simple can check an earlier signed file for order terms when a later record reports the outcome (#92). Missing fills remain unknown. A newer terms observation triggers a fresh check of the closing file. Verified against local signed-file fixtures. Independent and deployed-source qualification remain open. Index-only dated transfer coverage (#64) is next.
