@@ -1,0 +1,90 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { hexToU8a } from "@polkadot/util";
+import health from "@/lib/indexer/fixtures/health.json";
+import vector from "@/venue/fixtures/outcomes-vectors.json";
+import { readHealth } from "@/lib/indexer/rows";
+import { withdrawnSnapshotKey } from "@/components/wallet/collectedSends";
+import { PastOrderLookup } from "./PastOrderLookup";
+
+const chain = vi.hoisted(() => vi.fn());
+vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ tradeSnapshotAnchor: chain }) }));
+const source = readHealth(health.data._metadata, "health");
+const owner = "0x507f203af3d289ede60f603843b3fb0dd86468f96c8f719a268aa79818f4d23d";
+const anchor = { snapshotId: "47", blockNumber: "300", finalizedHeight: "500", finalizedHash: "0x" + "ab".repeat(32),
+  status: "accepted", governance: false, outcomesRoot: vector.outcomes_root, archiveUrl: "https://archive.example" };
+const closed = { account: owner, market: "native_local:1", id: "23", snapshotId: "47", side: "sell", type: "limit",
+  price: "300", lots: "4", filledLots: "0", tsMs: "1700000025000", outcome: "closed", reason: "Expired", revoked: false };
+const props = { url: "/order-index", genesis: source.genesisHash!, account: owner, market: closed.market };
+let client: QueryClient;
+beforeEach(() => { client = new QueryClient(); chain.mockReset().mockResolvedValue(anchor); });
+afterEach(() => { vi.unstubAllGlobals(); client.clear(); });
+
+function responses(rows: typeof closed[], fails = false, height = 4840) {
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url) === anchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(hexToU8a(vector.outcomes_scale)));
+    if (fails) return new Response(null, { status: 503 });
+    const meta = { ...health.data._metadata, lastProcessedHeight: height };
+    const query = JSON.parse(String(init?.body)).query;
+    return new Response(JSON.stringify({ data: { _metadata: meta, ...(query.includes("venueOrders") && {
+      venueOrders: { nodes: rows, pageInfo: { hasNextPage: false, endCursor: rows.length ? "end" : null } },
+    }) } }));
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+const tree = (settings = props) => <QueryClientProvider client={client}><PastOrderLookup {...settings} /></QueryClientProvider>;
+function check(id = "23") {
+  fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: id } });
+  fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+}
+
+it.each([["expired", closed, "Expired"], ["filled", { ...closed, id: "20", lots: "10", filledLots: "10",
+  price: "250", outcome: "filled", reason: "Filled", tsMs: "1700000022000" }, "Filled"]])(
+  "displays an %s outcome only after checking the snapshot and gives exact lot counts", async (_case, fixture, label) => {
+    const row = fixture as typeof closed; responses([row]); render(tree()); check(row.id);
+    const group = within(await screen.findByRole("group", { name: "Past order " + row.id }));
+    await group.findByText("This order matches the file.");
+    expect(group.getAllByText(String(label)).length).toBeGreaterThan(0);
+    expect(group.getByText("Lots traded").nextElementSibling).toHaveTextContent(row.filledLots);
+    expect(group.getByText("Lots still waiting").nextElementSibling).toHaveTextContent("0");
+    expect(group.getByText("Index height").nextElementSibling).toHaveTextContent("4840");
+    expect(group.getByText(anchor.finalizedHash)).toBeVisible();
+    expect(chain).toHaveBeenCalledTimes(2);
+  });
+
+it.each([["missing", [], false, "The index has no match for this order."],
+  ["failed", [], true, "Could not read this order from the index."],
+  ["withdrawn", [{ ...closed, revoked: true }], false, "Network record withdrawn"],
+  ["wrong terms", [{ ...closed, lots: "9" }], false, "This order and the file do not match."]])(
+  "keeps the past outcome unknown for %s", async (_case, rows, fail, expected) => {
+    responses(rows as typeof closed[], fail === true);
+    render(tree()); check();
+    expect(await screen.findByText(String(expected))).toBeVisible();
+    expect(screen.queryByText("Recorded outcome")).toBeNull();
+    if (_case !== "wrong terms") expect(chain).not.toHaveBeenCalled();
+  });
+
+it("suppresses a receipt outside index coverage or after another history view learns a withdrawal", async () => {
+  responses([closed], false, 299); render(tree()); check();
+  expect(await screen.findByText("The index has not reached this order record.")).toBeVisible();
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+  responses([closed]); check();
+  await screen.findByText("This order matches the file.");
+  act(() => { client.setQueryData(withdrawnSnapshotKey(props.url, props.genesis, source.deployment), new Set(["47"])); });
+  await screen.findByText("Network record withdrawn");
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+});
+
+it("drops an unfinished lookup when the wallet or pair changes", async () => {
+  let finish!: (value: Response) => void;
+  const fetch = vi.fn(() => new Promise<Response>(yes => { finish = yes; }));
+  vi.stubGlobal("fetch", fetch);
+  const view = render(tree()); check();
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  view.rerender(tree({ ...props, account: "0x" + "ab".repeat(32), market: "native_local:2" }));
+  await act(async () => finish(new Response(JSON.stringify(health))));
+  expect(screen.getByLabelText("Order ID")).toHaveValue("");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(chain).not.toHaveBeenCalled();
+});
