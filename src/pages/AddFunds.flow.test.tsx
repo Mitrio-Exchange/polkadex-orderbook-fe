@@ -327,6 +327,52 @@ describe("reloading the Simple funding tracker", () => {
     expect(mock.deposit).toHaveBeenCalledOnce();
     expect(mock.order).not.toHaveBeenCalled();
   });
+  it.each(["missing", "different reference", "different coin"])("shows an unconfirmed result for a %s journal record", async kind => {
+    await sendAndReload(() => {
+      if (kind === "missing") return;
+      const savedHash = kind === "different reference" ? fundedReceipt.hash : hash;
+      mock.saved = { hash: savedHash, assetId: kind === "different coin" ? "native" : "local:7",
+        outcome: { ...fundedReceipt, state: "finalized", hash: savedHash }, units: "30000000", decimals: 6, ticker: "USDT" };
+      mock.progress = "applied";
+    });
+    const form = within(await screen.findByRole("dialog", { name: S.addFunds }));
+    expect(await form.findByText(P.unknown)).toBeVisible();
+    expect(form.getByText(hash)).toBeVisible();
+    expect(form.getByRole("link", { name: P.activity })).toHaveAttribute("href", `#${historyLink(HISTORY_TAB.deposits)}`);
+    expect(form.queryByText(P.applied)).toBeNull();
+    expect(form.queryByRole("button", { name: M.confirm })).toBeNull();
+    expect(mock.readTrading).not.toHaveBeenCalled();
+    expect(mock.deposit).toHaveBeenCalledOnce();
+    expect(mock.order).not.toHaveBeenCalled();
+  });
+  it("restores a sell during broadcast when the wallet reconnects after the page", async () => {
+    window.history.replaceState({ usr: { source: "market" } }, "", "/#/trading?view=simple");
+    mock.deposit.mockReturnValue(new Promise(() => undefined));
+    const view = render(ui());
+    await userEvent.click(screen.getByRole("tab", { name: S.sell }));
+    await userEvent.type(screen.getByRole("textbox"), "8,25");
+    await userEvent.click(screen.getByRole("button", { name: S.addFunds }));
+    await userEvent.click(await screen.findByRole("button", { name: M.confirm }));
+    const controls = mock.deposit.mock.calls[0][0];
+    act(() => controls.onBroadcast?.(hash));
+    view.unmount();
+    mock.owner = mock.signer = "";
+    mock.saved = { hash, assetId: "native", outcome: { ...fundedReceipt, state: "finalized", hash }, units: "8250000000000", decimals: 12, ticker: "PDEX" };
+    mock.progress = "applied";
+    const resumed = render(ui());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    mock.owner = mock.signer = "wallet-a"; resumed.rerender(ui());
+    const tracker = within(await screen.findByRole("dialog", { name: S.addFunds }));
+    await userEvent.click(await tracker.findByText(R.title, { selector: "summary" }));
+    expect(tracker.getByText(P.applied)).toBeVisible();
+    expect(screen.getByRole("tab", { name: S.sell })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByDisplayValue("8,25")).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/trading?view=simple");
+    expect(window.history.state.usr.source).toBe("market");
+    expect(mock.readTrading).not.toHaveBeenCalled();
+    expect(mock.order).not.toHaveBeenCalled();
+    expect(mock.deposit).toHaveBeenCalledOnce();
+  });
   it("withholds another wallet's tracker and budget", async () => {
     await sendAndReload(() => { mock.owner = mock.signer = "wallet-b"; });
     expect(screen.queryByRole("dialog")).toBeNull();

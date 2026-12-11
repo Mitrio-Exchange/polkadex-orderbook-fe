@@ -168,7 +168,15 @@ describe("useDeposit", () => {
     await act(() => result.current.mutateAsync({ asset: { id: "local:7" }, amount: "2.000001", account: funding as never }));
     expect(signedBy).toEqual(["5Main"]); expect(sent).toEqual(["deposit:local:7:2000001"]);
   });
+  it("provides the signed transfer reference at broadcast before the network answers", async () => {
+    const onBroadcast = vi.fn(() => { expect(sent).toEqual([]); });
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    await act(() => result.current.mutateAsync({ asset: { id: "local:7" }, amount: "1", account: funding as never, onBroadcast }));
+    expect(onBroadcast).toHaveBeenCalledWith("0xdeposit:local:7:1000000");
+    expect(sent).toEqual(["deposit:local:7:1000000"]);
+  });
   it("hands the signed deposit to durable storage before its broadcast can run", async () => {
+    const onBroadcast = vi.fn();
     const canSend = vi.fn(() => true);
     const start = vi.fn(async (prepare: () => Promise<{ send: () => Promise<unknown> }>) => {
       const prepared = await prepare();
@@ -178,8 +186,9 @@ describe("useDeposit", () => {
     });
     venue.depositRecovery.mockReturnValueOnce({ start });
     const { result } = renderHook(() => useDeposit(), { wrapper });
-    await act(async () => { await expect(result.current.mutateAsync({ asset: { id: "local:7" }, amount: "2.500001", account: funding as never, canSend })).rejects.toThrow("record write refused"); });
+    await act(async () => { await expect(result.current.mutateAsync({ asset: { id: "local:7" }, amount: "2.500001", account: funding as never, canSend, onBroadcast })).rejects.toThrow("record write refused"); });
     expect(venue.depositRecovery).toHaveBeenCalledWith("5Main");
+    expect(onBroadcast).not.toHaveBeenCalled();
     expect(start).toHaveBeenCalledWith(expect.any(Function), canSend); expect(sent).toEqual([]);
   });
   it("ends a stalled preparation without signing when the late connection finally answers", async () => {
