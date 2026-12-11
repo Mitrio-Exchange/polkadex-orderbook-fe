@@ -1701,6 +1701,7 @@ describe("collection evidence in Sends to wallet", () => {
 
   it("preserves partial collection coverage and read age across a failed next page and cache update", async () => {
     lists = { ...ROWS, allWithdrawals: [] };
+    transferReads.withdrawCheckedAt = Date.parse("2026-12-11T09:00:00Z");
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T10:00:00Z"));
     try {
       const done = pageOf([], null);
@@ -1721,6 +1722,16 @@ describe("collection evidence in Sends to wallet", () => {
       await screen.findByText("Could not read these sends. Try again.");
       expect(label().nextElementSibling).toHaveAttribute("datetime", "2026-12-11T10:00:00.000Z");
       expect(screen.getByText("The last page was 2 behind its target height.")).toBeVisible();
+      expect(screen.getByText("No dated transfers matched in the recent read.")).toBeVisible();
+      const [recentHeader, recentRow] = await downloadHistoryCsv("Save recent read details");
+      const fields = recentHeader.split(",");
+      const recentCell = (name: string) => {
+        expect(fields).toContain(name);
+        return recentRow.split(",")[fields.indexOf(name)];
+      };
+      expect(["Recent matches", "Matching transfers", "Earliest record read (UTC)", "Latest record read (UTC)",
+        "Index last read (UTC)", "Last page height", "Last page target height", "Last page height gap"].map(recentCell))
+        .toEqual(["0", "", "", "", "", "", "", ""]);
       const [header, partial] = await downloadHistoryCsv();
       const cell = (row: string, name: string) => row.split(",")[header.split(",").indexOf(name)];
       expect(cell(partial, "Index last read (UTC)")).toBe("2026-12-11T10:00:00.000Z");
