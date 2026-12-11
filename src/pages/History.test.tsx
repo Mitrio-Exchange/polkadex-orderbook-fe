@@ -2114,6 +2114,21 @@ describe("indexed trade range export", () => {
     expect(document.querySelectorAll(`time[datetime="${through.toISOString()}"]`)).toHaveLength(2);
   });
 
+  it("keeps both wallet receipts when the exchange and index report the same self-trade", async () => {
+    wallet.trade = "5Trade";
+    lists = { ...ROWS, trades: [recentFill(sell.id, through.getTime(), "Ask")] };
+    serve([page([{ ...sell, taker: sell.maker }], "self")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const list = await screen.findByRole("list", { name: "Trades for these dates" });
+    const item = within(list).getByRole("listitem");
+    const maker = within(item).getByRole("group", { name: "Order on the book" });
+    const taker = within(item).getByRole("group", { name: "Order that matched it" });
+    expect(within(maker).getByText(sell.makerFee)).toBeVisible();
+    expect(within(taker).getByText(sell.takerFee)).toBeVisible();
+    expect(screen.getAllByText(sell.id)).toHaveLength(1);
+  });
+
   it("clears the combined trade list when the connected wallet changes", async () => {
     wallet.trade = "5Trade";
     lists = { ...ROWS, trades: [recentFill(buy.id, from.getTime())] };
