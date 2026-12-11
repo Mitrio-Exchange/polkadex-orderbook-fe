@@ -3813,6 +3813,7 @@ describe("indexed order history for the selected dates", () => {
     const field = (name: string) => line.split(",")[head.split(",").indexOf(name)];
     expect([field("Order ID"), field("Size (lots)"), field("Lots traded"), field("Wallet for this file"), field("Index check")])
       .toEqual(["21", "4", "4", orderOwner, check]);
+    expect(field("Network genesis hash")).toBe(healthFixture.data._metadata.genesisHash);
     expect(field("Final network record ID")).toBe(orderAnchor.finalizedHash);
     expect(file).toHaveBeenCalledTimes(1);
     if (mode === "completed index") {
@@ -3894,6 +3895,34 @@ describe("indexed order history for the selected dates", () => {
       const [head, line] = await downloadHistoryCsv(name);
       expect(line.split(",")[head.split(",").indexOf("Index check")]).toBe(expected);
     }
+  });
+
+  it("keeps a signed order read in progress while the first index response arrives and clears it on a new range read", async () => {
+    wallet.main = orderOwner;
+    const view = open([]);
+    const date = new Date(Number(signedOrder.tsMs)); view.rerender(tree(date, date));
+    const api = globalThis.fetch;
+    let answer!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === orderAnchor.archiveUrl + "/snapshots/47/outcomes.scale") return new Response(Uint8Array.from(hexToU8a(outcomeVector.outcomes_scale)));
+      if (init?.body && JSON.parse(String(init.body)).query.includes("venueOrders")) return new Promise<Response>(resolve => { answer = resolve; });
+      return api(input, init);
+    }));
+    readTradeAnchor.mockReset().mockResolvedValue(orderAnchor);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const number = screen.getByLabelText("Network record number");
+    await userEvent.type(number, "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read orders from this record" }));
+    await screen.findByText("No index result to check");
+    const name = "Save wallet orders from this file";
+    expect(await screen.findByRole("button", { name })).toBeVisible();
+    await act(async () => answer(new Response(JSON.stringify(page([], null)))));
+    await screen.findByText("The index returned no orders for these dates.");
+    expect(screen.getByLabelText("Network record number")).toHaveValue("47");
+    expect(screen.getByText("Missing from the index")).toBeVisible();
+    expect(screen.getByRole("button", { name })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   async function showSignedOrders(rows = [signedOrder], bytes = hexToU8a(outcomeVector.outcomes_scale)) {
