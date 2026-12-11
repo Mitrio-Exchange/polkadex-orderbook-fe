@@ -51,13 +51,17 @@ function matchedBuy(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: strin
 
 function buyReceipt(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: string, candidates?: Trade[], reads?: SnapshotReads):
   Pick<WalletTradeLeg, "gross" | "net" | "buyEvidence"> {
-  const recent = matchedBuy(fill, role, fee, candidates);
   const checked = signedTrade(fill, reads);
-  if (!checked) return recent ?? { gross: null, net: null };
+  if (!checked) return matchedBuy(fill, role, fee, candidates) ?? { gross: null, net: null };
   const gross = checked.baseAmount;
   const net = BigInt(gross) - BigInt(fee);
   if (net < 0n) return { gross: null, net: null, buyEvidence: "excessFee" };
-  if (recent && recent.gross !== gross) return { gross: null, net: null, buyEvidence: "conflict" };
+  // Multiple gateway rows can share an ID. One incomplete row cannot erase a valid disagreement.
+  const conflict = fill.maker !== fill.taker && candidates?.some(candidate => {
+    const recent = buyAmounts(fill, role, fee, candidate);
+    return recent !== null && recent.gross !== gross;
+  });
+  if (conflict) return { gross: null, net: null, buyEvidence: "conflict" };
   return { gross, net: net.toString(), buyEvidence: "file" };
 }
 

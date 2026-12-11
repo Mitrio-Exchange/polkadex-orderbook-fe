@@ -64,7 +64,9 @@ const trades: RangeFormat<"trades", WalletTradeLeg> = {
   note: rows => {
     const buys = rows.filter(leg => leg.side === "buy");
     if (!buys.some(leg => leg.gross === null)) return null;
-    return buys.some(leg => leg.gross !== null) ? H.unmatchedBuyCsvNote : H.buyCsvNote;
+    if (buys.every(leg => leg.gross === null)) return H.buyCsvNote;
+    return buys.some(leg => leg.buyEvidence === "conflict" || leg.buyEvidence === "excessFee")
+      ? H.conflictingBuyCsvNote : H.unmatchedBuyCsvNote;
   },
   kind: "trades", headers: tradeHeaders, read: H.readIndexedTrades, save: H.exportIndexedTrades, file: H.indexedFile,
   complete: H.indexedTradesComplete, empty: H.indexedTradesEmpty,

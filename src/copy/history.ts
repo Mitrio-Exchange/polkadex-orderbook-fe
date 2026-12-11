@@ -44,6 +44,7 @@ export const HISTORY = {
   fileFeeExceedsBuy: "The fee is more than the buy amount in the trade file.",
   buyReceiptConflict: "The exchange and the trade file show different buy totals.",
   matchedBuyTotals: "The buy totals come from the exchange receipt for this trade.",
+  conflictingBuyCsvNote: "Some buy totals are blank. See each trade for details.",
   unmatchedBuyCsvNote: "Buy totals are blank for trades without a matching receipt.",
   buyCsvNote: "Buy totals are blank in the CSV.",
   buyReceiptsUnknown: "Buy totals are not known. The index gives the size in lots.",
