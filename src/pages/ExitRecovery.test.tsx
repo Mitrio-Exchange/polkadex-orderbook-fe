@@ -49,7 +49,24 @@ it("reviews the beneficiary and fee, submits once and shows the finalized amount
 it.each(["unknown","failed"])("keeps a %s receipt distinct from payment and never retries",async(state)=>{
   api.submitExit.mockResolvedValue({state,hash:"0x123"});mount();await review();fireEvent.click(screen.getByRole("button",{name:"Confirm in my wallet"}));
   expect(await screen.findByText("0x123")).toBeVisible();
-  expect(screen.getByText(state==="unknown"?"We could not confirm payment. Check this request before you try again.":"The network turned down this request.")).toBeVisible();
+  if (state === "unknown") {
+    expect(screen.getByText("We could not confirm payment. Check this request before you try again.")).toBeVisible();
+    expect(screen.queryByText(/turned down/i)).toBeNull();
+    expect(screen.queryByText(/check again, then choose find my coins/i)).toBeNull();
+  } else {
+    const refusal = screen.getByText(/the network turned down this request/i);
+    expect(refusal).toHaveAttribute("role", "status");
+    expect(refusal).toHaveTextContent(/check again, then choose find my coins/i);
+    expect(screen.queryByText(/could not confirm payment/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    const findAgain = await screen.findByRole("button", { name: "Find my coins" });
+    expect(findAgain).toBeEnabled();
+    fireEvent.click(findAgain);
+    expect(await screen.findByRole("button", { name: /Review native/ })).toBeVisible();
+    expect(api.prepareExit).toHaveBeenCalledTimes(2);
+    expect(api.readExitGate).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: "Confirm in my wallet" })).toBeNull();
+  }
   expect(api.submitExit).toHaveBeenCalledTimes(1);expect(screen.queryByText(/Coins paid/)).toBeNull();
 });
 
