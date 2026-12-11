@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { historyLink, HISTORY_TAB } from "@/lib/routes/history";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Outlet, useLocation } from "react-router-dom";
 import { App } from "./App";
 
@@ -82,6 +82,7 @@ describe("network record links", () => {
   ])("opens the finalized %s event directly from a shared link", async (kind, id, units, asset) => {
     const { api } = networkFixture();
     openRecord(recordPath(kind, id));
+    await act(() => vi.dynamicImportSettled());
     expect(await screen.findByRole("heading", { name: "Network record" })).toBeVisible();
     expect(await screen.findByText(blockHash)).toBeVisible();
     expect(screen.getAllByRole("main")).toHaveLength(1);
