@@ -18,10 +18,21 @@ import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
  * no test at all.
  */
 
-const state = { connected: true, balances: [] as unknown[] };
+type ReadState = "ready" | "loading" | "failed";
+const state = {
+  connected: true,
+  balances: [] as unknown[],
+  trading: "ready" as ReadState,
+  wallet: "ready" as ReadState,
+};
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useFunds: () => ({ balances: state.balances, loading: false, isError: false }),
+  useFunds: () => ({
+    balances: state.balances, assetsState: "ready",
+    tradingBalanceState: state.trading, walletBalanceState: state.wallet,
+    loading: state.trading === "loading" || state.wallet === "loading",
+    isError: state.trading === "failed" || state.wallet === "failed",
+  }),
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress: state.connected ? "5Main" : "" } }),
@@ -46,6 +57,8 @@ const TWO_ACCOUNT_WORDS = ["funding", "trading account", "deposit", "withdraw", 
 beforeEach(() => {
   state.connected = true;
   state.balances = BALANCES;
+  state.trading = "ready";
+  state.wallet = "ready";
 });
 
 describe("the Funds page", () => {
@@ -130,4 +143,67 @@ it("offers direct recovery from Funds before connecting a wallet",()=>{
   state.connected=false;
   render(<MemoryRouter><Wallet /></MemoryRouter>);
   expect(screen.getByRole("link",{name:"Take coins out directly"})).toHaveAttribute("href","/exit");
+});
+
+
+describe("per-coin holdings on Funds", () => {
+  const unit = {
+    asset: { id: "native", ticker: "UNIT", name: "Native unit", decimal: 18 },
+    freeText: "9007199254740993.000000000000000001", reservedText: "0.000000000000000009",
+    free: 9007199254740992, reserved: 9e-18, onChainBalance: "5.000000000000000003",
+  };
+  const local = {
+    asset: { id: "local:7", ticker: "UNIT", name: "Local unit", decimal: 6 },
+    freeText: "1.2", reservedText: "0.23", free: 1.2, reserved: 0.23, onChainBalance: "99",
+  };
+  // Accept either grouped or ungrouped figures, with or without a ticker.
+  const figure = (value: string) => (text: string) =>
+    text.replaceAll(",", "").split(/\s+/)[0] === value;
+
+  it("shows the full exchange total and its exact ready and held parts", () => {
+    state.balances = [unit, local];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(figure("9007199254740993.00000000000000001"))).toBeVisible();
+    expect(screen.getByText(figure(unit.freeText))).toBeVisible();
+    expect(screen.getByText(figure(unit.reservedText))).toBeVisible();
+    expect(screen.getByText(figure(unit.onChainBalance))).toBeVisible();
+    expect(screen.getByText(figure("1.43"))).toBeVisible();
+    expect(screen.queryAllByText(figure("100.43"))).toHaveLength(0);
+  });
+
+  it("opens Add for each wallet coin by its own id even when tickers match", () => {
+    state.balances = [unit, local];
+    page(WALLET.root, <Wallet />);
+    const links = screen.getAllByRole("link", { name: /^Add(?: |$)/ });
+    for (const coin of [unit, local]) {
+      const add = links.filter(link => link.getAttribute("href") === transferLink("to-trading", coin.asset.id));
+      expect(add, coin.asset.name).toHaveLength(1);
+      expect(add[0]).toBeVisible();
+    }
+  });
+
+  it("keeps a partially unknown coin visible with Hide zero on", () => {
+    state.balances = [{ ...local, free: 0, freeText: "0", reserved: NaN, reservedText: undefined, onChainBalance: "0" }];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(local.asset.name)).toBeVisible();
+    expect(screen.getByText(/total.*(?:unknown|not complete)|could not read.*total/i)).toBeVisible();
+    expect(screen.queryByText(FUNDS.allZero)).toBeNull();
+  });
+
+  it("keeps the healthy wallet amount separate when a trading refresh fails", () => {
+    state.trading = "failed";
+    state.balances = [local];
+    page(WALLET.root, <Wallet />);
+    expect(screen.queryAllByText(figure("1.2"))).toHaveLength(0);
+    expect(screen.queryAllByText(figure("1.43"))).toHaveLength(0);
+    expect(screen.getByText(figure("99"))).toBeVisible();
+  });
+
+  it("keeps the exchange total when a wallet refresh fails", () => {
+    state.wallet = "failed";
+    state.balances = [local];
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(figure("1.43"))).toBeVisible();
+    expect(screen.queryAllByText(figure("99"))).toHaveLength(0);
+  });
 });
