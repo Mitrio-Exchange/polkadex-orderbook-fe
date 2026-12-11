@@ -69,7 +69,7 @@ it("withholds the overlap nonce if the finalized event points outside the block'
   await expect(readIndexedDepositNonce(config, { ...record, extrinsicHash: null })).rejects.toThrow();
 });
 describe("opening public transfer records", () => {
-  it.each(["time", "account", "asset", "units", "nonce", "missing transaction", "phase", "height"])("withholds malformed %s evidence", async problem => {
+  it.each(["time", "account", "asset", "units", "nonce", "missing transaction", "phase", "unknown phase", "height"])("withholds malformed %s evidence", async problem => {
     const { readTransferRecord } = await import("./transferRecord");
     const { at, block, event, chain } = provider();
     if (problem === "time") at.query.timestamp.now = async () => NaN;
@@ -78,6 +78,10 @@ describe("opening public transfer records", () => {
     if (problem === "units") event.data[2] = (1n << 128n).toString();
     if (problem === "nonce") event.data[3] = "0";
     if (problem === "missing transaction") block.extrinsics.length = 0;
+    if (problem === "unknown phase") {
+      const events = await at.query.system.events();
+      events[3].phase!.isApplyExtrinsic = false;
+    }
     if (problem === "phase") {
       const events = await at.query.system.events();
       events[3].phase!.asApplyExtrinsic = -1;

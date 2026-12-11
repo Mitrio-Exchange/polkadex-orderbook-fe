@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { historyLink, HISTORY_TAB } from "@/lib/routes/history";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Outlet, useLocation } from "react-router-dom";
@@ -84,6 +84,8 @@ describe("network record links", () => {
     openRecord(recordPath(kind, id));
     expect(await screen.findByRole("heading", { name: "Network record" })).toBeVisible();
     expect(await screen.findByText(blockHash)).toBeVisible();
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(screen.getByText("2026-12-05 05:02:12 UTC")).toBeVisible();
     expect(screen.getByText(units)).toBeVisible();
     expect(screen.getByText(asset)).toBeVisible();
     expect(screen.getByText(account)).toBeVisible();
@@ -120,7 +122,7 @@ describe("network record links", () => {
 it("retries a temporarily unavailable block and handles a deposit outside a transaction", async () => {
   const { chain, events } = networkFixture();
   chain.getBlock.mockRejectedValueOnce(Error("archived data unavailable"));
-  events[0].phase.isApplyExtrinsic = false;
+  Object.assign(events[0].phase, { isApplyExtrinsic: false, isInitialization: true });
   openRecord(recordPath("deposit", "4790-0"));
   const retry = await screen.findByRole("button", { name: "Check again" });
   fireEvent.click(retry);
@@ -128,4 +130,15 @@ it("retries a temporarily unavailable block and handles a deposit outside a tran
   expect(screen.queryByText(transaction)).toBeNull();
   expect(screen.getByText("900719925474099300000001")).toBeVisible();
   expect(chain.getBlock).toHaveBeenCalledTimes(2);
+});
+
+it("shows a retry when the browser is offline and the record cannot be read", async () => {
+  const { chain } = networkFixture();
+  chain.getBlock.mockRejectedValueOnce(Error("offline"));
+  onlineManager.setOnline(false);
+  try {
+    openRecord(recordPath("deposit", "4790-0"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not verify this transfer");
+    expect(screen.getByRole("button", { name: "Check again" })).toBeEnabled();
+  } finally { onlineManager.setOnline(true); }
 });
