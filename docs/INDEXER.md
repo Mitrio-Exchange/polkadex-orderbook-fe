@@ -250,8 +250,19 @@ when a recent exchange receipt for the same wallet side supplies both. The
 screen and CSV name the receipt as the source. The match checks trade ID,
 time, market, coin IDs, executed base, quote amount, fee and net arithmetic.
 New gateway records also carry the wallet role, original price per lot and lot
-count. Consistent repeat receipts agree in smallest units. A conflict,
-unavailable exchange read or missing receipt leaves the buy totals blank.
+count. Consistent repeat receipts agree in smallest units.
+
+After a successful trade file check, History can also use the matching
+record's exact `base_amount` for the buy side. Gross is in base-coin units
+at the smallest denomination. Net subtracts the fee of the wallet's side.
+A self-trade keeps separate base and quote receipts. The screen and both
+dated trade CSVs name the file and share the same values. A fee equal to
+gross yields a known zero net. A fee greater than gross, or a different
+gross in a validated exchange receipt, leaves both totals blank and names
+the reason. A missing or incomplete exchange receipt alone cannot invalidate
+a checked file. A fresh range read or a withdrawn record removes the file
+as an amount source. A separately matched exchange receipt can still supply
+its own figures. Without either source, buy totals remain unknown.
 
 The completed range also appears on the Trade History screen, newest trade
 first. A shared timestamp is ordered by exact sequence and fill position. A
