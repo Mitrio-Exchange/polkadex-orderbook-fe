@@ -4,6 +4,7 @@ import { fromAppTrade, mergeTrades } from "@/lib/indexer/merge";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
 import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import type { IndexedTrade } from "@/lib/indexer/types";
+import { ReconciledTradeCsv, type TradeCsvRange } from "./TradeCsv";
 import { IndexedHistoryFields, IndexedHistoryList, type HistoryField } from "./IndexedHistoryList";
 
 const roleName = (leg: WalletTradeLeg) => leg.role === "maker" ? H.maker : H.taker;
@@ -28,18 +29,9 @@ const receiptFields: HistoryField<WalletTradeLeg>[] = [
   { label: H.grossUnits, value: leg => leg.gross }, { label: H.netUnits, value: leg => leg.net },
 ];
 
-export function tradeCsvCells(leg: WalletTradeLeg) {
-  const { fill } = leg;
-  const secondLeg = leg.role === "taker" && fill.maker === fill.taker;
-  return [fill.id, date(fill), fill.market, roleName(leg), sideName(leg),
-    secondLeg ? "" : fill.lots, fill.price, secondLeg ? "" : fill.quoteAmount,
-    leg.coin, leg.fee, leg.gross ?? "", leg.net ?? "", fill.snapshotId, fill.blockNumber, evidence(fill),
-    leg.side === "buy" ? (leg.gross === null ? H.buyTotalsUnknown : H.matchedBuyTotals) : "", secondLeg ? H.fillReportedOnce : ""];
-}
-
 type RecentTrades = { trades: Trade[]; render: (trade: Trade) => ReactNode };
 
-export function IndexedTradeList({ rows, recent }: { rows: WalletTradeLeg[]; recent?: RecentTrades }) {
+export function IndexedTradeList({ rows, recent, csvRange }: { rows: WalletTradeLeg[]; recent?: RecentTrades; csvRange?: TradeCsvRange }) {
   const receipts = new Map<string, WalletTradeLeg[]>();
   for (const leg of rows) {
     const group = receipts.get(leg.fill.id);
@@ -47,8 +39,11 @@ export function IndexedTradeList({ rows, recent }: { rows: WalletTradeLeg[]; rec
     else receipts.set(leg.fill.id, [leg]);
   }
   const indexed = Array.from(receipts.values(), legs => legs[0].fill);
-  const fills = mergeTrades(recent?.trades ?? [], indexed, fromAppTrade, { revocationsChecked: false }).rows.reverse();
-  return <IndexedHistoryList rows={fills} title={recent ? H.tradesForDates : H.indexedTrades}
+  const merged = mergeTrades(recent?.trades ?? [], indexed, fromAppTrade, { revocationsChecked: false });
+  const fills = merged.rows.reverse();
+  return <>
+    {csvRange && <ReconciledTradeCsv fills={fills} receipts={receipts} range={csvRange} rejected={merged.rejected} />}
+    <IndexedHistoryList rows={fills} title={recent ? H.tradesForDates : H.indexedTrades}
     newer={H.newerTrades} older={H.olderTrades} pageLabel={H.tradePage} renderRow={row => {
       if (row.source === "gateway") return <>
         <p className="mb-2 text-xs text-muted">{H.exchangeRecord}</p>
@@ -62,5 +57,6 @@ export function IndexedTradeList({ rows, recent }: { rows: WalletTradeLeg[]; rec
           {leg.side === "buy" && <p className="mt-1 text-xs text-muted">{leg.gross === null ? H.buyReceiptsUnknown : H.matchedBuyTotals}</p>}
         </div>)}
       </>;
-    }} />;
+    }} />
+  </>;
 }

@@ -27,7 +27,7 @@ import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
 import { Button, Card } from "@/ui";
-import { canonicalAmountText } from "@/lib/amount/amountFormat";
+import { executedAmount, historyPrice, type IndexRangeRead } from "@/components/wallet/TradeCsv";
 import { depositHash } from "@/lib/wallet/depositHistory";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
@@ -322,14 +322,6 @@ function OpenOrders() {
   );
 }
 
-function historyPrice(row: { priceText?: string | null; price: number }) {
-  return row.priceText === undefined ? numberText(row.price) : canonicalAmountText(row.priceText);
-}
-
-function executedAmount(trade: { base_qty?: string; qty: number }) {
-  return trade.base_qty === undefined ? numberText(trade.qty) : balanceText(trade.base_qty);
-}
-
 function displayHistoryDecimal(value: string | null, places?: number): string {
   if (value === null) return UNKNOWN_FIGURE;
   const decimal = new BigNumber(value);
@@ -427,11 +419,11 @@ function TradeHistoryRows({ range }: { range?: IndexedHistoryRange }) {
   const recent = useTradeHistory(DEFAULT_BATCH_LIMIT);
   if (!range) return <TradeHistoryContent recent={recent} />;
   return <IndexedTradeExport {...range} recent={recent.isError || recent.isLoading ? undefined : recent.trades}
-    renderHistory={indexed => <TradeHistoryContent recent={recent} indexed={indexed} />} />;
+    renderHistory={(indexed, indexRead) => <TradeHistoryContent recent={recent} indexed={indexed} indexRead={indexRead} />} />;
 }
 
-function TradeHistoryContent({ recent, indexed }: {
-  recent: ReturnType<typeof useTradeHistory>; indexed?: WalletTradeLeg[] | null;
+function TradeHistoryContent({ recent, indexed, indexRead }: {
+  recent: ReturnType<typeof useTradeHistory>; indexed?: WalletTradeLeg[] | null; indexRead?: IndexRangeRead | null;
 }) {
   const { dateFrom, dateTo } = useSessionProvider();
   const connected = useIsConnected();
@@ -450,7 +442,15 @@ function TradeHistoryContent({ recent, indexed }: {
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
     ? <LastRead checkedAt={checkedAt} hasUndated={hasUndated} observedDates={observedDates} /> : null;
-  if (notReady(state)) return <>{lastRead}{state}{indexed && <IndexedTradeList rows={indexed} />}</>;
+  const ready = !notReady(state);
+  const csvRange = connected && !isLoading && !isError && indexRead ? {
+    index: indexRead,
+    exchangeTime: checkedAt === undefined ? "" : new Date(checkedAt).toISOString(),
+    exchangeCoverage: rangeCoverage("trades", hasUndated),
+  } : undefined;
+  const indexedList = indexed && <IndexedTradeList rows={indexed} csvRange={csvRange}
+    recent={ready ? { trades, render: trade => <IndexedHistoryFields fields={recentTradeFields} row={trade} /> } : undefined} />;
+  if (!ready) return <>{lastRead}{state}{indexedList}</>;
   // The recent export retains the entire exchange response. Rows with an unreadable ID or
   // time stay in the original table because they cannot safely be matched to an indexed fill.
   const separate = indexed ? trades.filter(trade => !fromAppTrade(trade)) : trades;
@@ -487,8 +487,7 @@ function TradeHistoryContent({ recent, indexed }: {
           ]}
         />
       </div>
-      {indexed && <IndexedTradeList rows={indexed} recent={{ trades,
-        render: trade => <IndexedHistoryFields fields={recentTradeFields} row={trade} /> }} />}
+      {indexedList}
       {indexed && separate.length > 0 && <p className="px-4 py-2 text-sm text-muted">{HISTORY.unmatchedTrades}</p>}
       {separate.length > 0 && <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount"]} />}
       {separate.map((t: RecentTrade, i: number) => (
