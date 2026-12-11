@@ -2021,6 +2021,33 @@ describe("indexed trade range export", () => {
     expect(record["Network record"]).toBe("Network record not checked");
   });
 
+  it("carries a finalized withdrawal into the indexed receipt and download", async () => {
+    readTradeAnchor.mockReset().mockResolvedValue({ status: "revoked", snapshotId: buy.snapshotId,
+      blockNumber: buy.blockNumber, finalizedHeight: "4850", finalizedHash: buy.taker, outcomesRoot: buy.maker, governance: false });
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const receipt = within(await screen.findByRole("list", { name: "Indexed trades" })).getByRole("listitem");
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("Network record withdrawn")).toBeVisible();
+    expect(within(receipt).queryByText("The trade file still needs a check.")).toBeNull();
+    const [record] = csvRecords(await downloadHistoryCsv(download));
+    expect(record["Network record"]).toBe("Network record withdrawn");
+  });
+
+  it("distinguishes a disputed snapshot in the history of a wallet with a trading key", async () => {
+    wallet.trade = "5Trade";
+    readTradeAnchor.mockReset().mockResolvedValue({ status: "disputed", snapshotId: buy.snapshotId,
+      blockNumber: buy.blockNumber, finalizedHeight: "4850", finalizedHash: buy.taker, outcomesRoot: buy.maker, governance: false });
+    serve([page([buy], "done")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    const receipt = screen.getByText(buy.id).closest("li")!;
+    await userEvent.click(within(receipt).getByRole("button", { name: "Check network record" }));
+    expect(await within(receipt).findByText("This network record is in dispute.")).toBeVisible();
+    expect(within(receipt).queryByText("The trade file still needs a check.")).toBeNull();
+  });
+
   it("keeps an indexed receipt readable when its network commitment cannot be confirmed", async () => {
     readTradeAnchor.mockReset().mockRejectedValue(new Error("network record unavailable"));
     serve([page([buy], "done")]);

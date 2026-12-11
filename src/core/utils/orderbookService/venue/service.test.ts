@@ -319,6 +319,7 @@ const fakeFetch = vi.fn(answerFetch);
 const called = (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path);
 
 const fakeChain = (): ChainReader => ({
+  tradeSnapshotAnchor: vi.fn(),
   assetMeta: vi.fn(async (id: bigint) =>
     id === 7n ? { symbol: "VQ", name: "Venue Quote", decimals: 6 } : id === 8n ? { symbol: "VE", name: "Venue Eight", decimals: 6 } : null
   ),
@@ -1783,4 +1784,14 @@ it.each(["snapshot", "index", "coin", "amount", "revoked"])("holds the collectio
     routes["GET /withdrawals/2/0/proof"] = original;
     delete routes["GET /withdrawals/2/1/proof"];
   }
+});
+
+it("uses the configured reader for a selected trade snapshot without requesting a wallet session", async () => {
+  const chain = fakeChain();
+  const target = { genesis: G, snapshotId: "12", blockNumber: "452" };
+  const anchor = { ...target, outcomesRoot: G, finalizedHash: G, finalizedHeight: "495", governance: false, status: "accepted" } as const;
+  vi.mocked(chain.tradeSnapshotAnchor).mockResolvedValue(anchor);
+  await expect(service(undefined, undefined, chain).tradeSnapshotAnchor(target)).resolves.toBe(anchor);
+  expect(chain.tradeSnapshotAnchor).toHaveBeenCalledWith(target);
+  expect(chain.registered).not.toHaveBeenCalled();
 });

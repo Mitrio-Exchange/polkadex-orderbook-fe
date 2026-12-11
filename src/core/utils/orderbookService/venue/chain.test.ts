@@ -56,7 +56,7 @@ const finalised = {
       openDisputes: vi.fn(() => answer(text(exit.openDisputes))),
     },
   },
-  consts: { venueSettlement: { exitDelay: text(5) } },
+  consts: { venueSettlement: { exitDelay: text(5), venueId: text(3) } },
 };
 const api = {
   // As polkadot.js does, readiness resolves to the api itself.
@@ -484,4 +484,55 @@ it.each([{...identity, venueId: 4}, {...identity, genesisHash: "0x" + "22".repea
   await expect(connected.calls.register()).rejects.toMatchObject({kind: "config"});
   await expect(connected.reader.assetMeta(7n)).rejects.toMatchObject({kind: "config"});
   await expect(connected.reader.exitRecord()).rejects.toMatchObject({kind: "config"});
+});
+
+describe("finalized trade snapshot", () => {
+  const target = { genesis: identity.genesisHash, snapshotId: "9007199254740993", blockNumber: "31" };
+  const outcomesRoot = "0x" + "37".repeat(32);
+  const summary = { snapshotId: "0x0020000000000001", outcomesRoot };
+  const record = { summary, acceptedAt: 31, kind: "Operator", status: "Accepted" };
+
+  it.each(["Accepted", "Revoked", "Disputed"])("pins a %s operator record and height to the same finalized hash", async status => {
+    exit.base = { ...record, status };
+    const result = await reader().reader.tradeSnapshotAnchor(target);
+    expect(api.at).toHaveBeenCalledWith(head);
+    expect(finalised.query.venueSettlement.snapshots).toHaveBeenCalledWith(target.snapshotId);
+    expect(api.query.venueSettlement.snapshots).not.toHaveBeenCalled();
+    expect(result).toEqual({ snapshotId: target.snapshotId, blockNumber: "31", finalizedHash: headHash,
+      finalizedHeight: "58", outcomesRoot, status: status.toLowerCase(), governance: false });
+  });
+
+  it.each([
+    ["missing record", null],
+    ["governance", { ...record, kind: "Governance" }],
+    ["unknown status", { ...record, status: "Pending" }],
+    ["wrong acceptance height", { ...record, acceptedAt: 32 }],
+    ["unsafe JSON integer", { ...record, summary: { ...summary, snapshotId: 9007199254740992 } }],
+    ["another snapshot", { ...record, summary: { ...summary, snapshotId: "9007199254740992" } }],
+    ["short root", { ...record, summary: { ...summary, outcomesRoot: "0x12" } }],
+  ])("rejects %s", async (_name, value) => {
+    exit.base = value as typeof exit.base;
+    await expect(reader().reader.tradeSnapshotAnchor(target)).rejects.toThrow();
+  });
+
+  it.each([{ ...target, genesis: headHash }, { ...target, snapshotId: "01" },
+    { ...target, blockNumber: "18446744073709551616" }])("refuses an incompatible indexed reference before storage", async input => {
+    await expect(reader().reader.tradeSnapshotAnchor(input)).rejects.toThrow();
+    expect(finalised.query.venueSettlement.snapshots).not.toHaveBeenCalled();
+  });
+
+  it("rejects a finalized runtime for another venue", async () => {
+    api.at.mockResolvedValueOnce({ ...finalised, consts: { venueSettlement: { ...finalised.consts.venueSettlement, venueId: text(4) } } });
+    exit.base = record;
+    await expect(reader().reader.tradeSnapshotAnchor(target)).rejects.toThrow();
+    expect(finalised.query.venueSettlement.snapshots).not.toHaveBeenCalled();
+  });
+
+  it("rejects an acceptance after the finalized height or an invalid finalized hash", async () => {
+    exit.base = record;
+    finalised.query.system.number.mockResolvedValueOnce(text(30));
+    await expect(reader().reader.tradeSnapshotAnchor(target)).rejects.toThrow();
+    api.rpc.chain.getFinalizedHead.mockResolvedValueOnce({ toHex: () => "0x12" });
+    await expect(reader().reader.tradeSnapshotAnchor(target)).rejects.toThrow();
+  });
 });
