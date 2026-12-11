@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 122. A confirmed network refusal directs users to check the wallet balance in Funds and review the transfer amount, including after reload. Uncertain sends remain unresolved. The wider copy audit stays open (#56). Next are Simple touch targets (#89).
+
 2026-12-11, Iteration 121. Simple trade and the wallet draft picker fit a 320 CSS px screen at 200% and 400% text in local Chrome. Touch sizes and device checks remain open (#89). Next is guidance after network transfer refusals (#56).
 
 2026-12-11, Iteration 120. A balance refusal links to Funds and keeps the amount editable. Unavailable pairs point to Markets. Missing replies stay unknown. The wider refusal review remains open (#56). Next is large-text reflow on Simple (#89).

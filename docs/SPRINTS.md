@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 122, next steps for refused transfers (#56)
+
+When the network refuses a transfer, the status now suggests checking the wallet balance in Funds and reviewing the amount. It retains the possible fee warning. The same message appears when the user reopens a saved refusal. It makes no claim about the cause.
+
+**Red run.**
+
+At fc955c4, Vitest on AddFunds.flow.test.tsx reported one failure and one pass. At 5b4bf6d, running that file with Transfer.recovery.test.tsx and filter `definitively refused|uncertain send|restored refusal|bounded read-only` reported two failures and two passes. Both refusals expected "Check your wallet balance in Funds and review the amount" but received only "The network refused this transfer. A network fee may still apply."
+
+**Green run.**
+
+All four focused cases passed. The full suite passed 6,493 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 67 layout, 23 hosted, 17 static-site and one maintenance test.
+
+**Mutation probes.**
+
+Restored each change before running the full suite.
+
+| Change | Test that failed |
+| --- | --- |
+| Drop the suggested check | definitively refused amount and restored refusal |
+| Remove the possible fee warning | definitively refused amount |
+| Give an unknown result the refusal message | uncertain send |
+| Point View Funds to the deposit form | definitively refused amount |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 73d2eb4, #56 and the balance guidance in #226. Traced TransferResult, DepositRecovery and the wallet balance in Funds. The first pass identified a second entry after reload, so the restored refusal test failed before the shared copy changed. Verified that returning preserves the amount and acknowledging the saved result does not submit again. Exchange refusals keep their own wording. Uncertain sends and unsuccessful lookups retain their unresolved status. Rechecked the final diff after restoring probes.
+
+**Remaining work.**
+
+Keep #56 open for the broader copy audit, including guidance when device removal is refused. Next are Simple touch targets (#89). The browser and component checks use fixtures. They do not qualify the release network. Used the repository UX learnings because the maintained Mitrio file was absent. Obtain the current file before release.
+
+- TDD-red: fc955c4 | src/pages/AddFunds.flow.test.tsx | src/copy/transferProgress.ts
+- TDD-red: 5b4bf6d | src/pages/Transfer.recovery.test.tsx | src/copy/transferProgress.ts
+
 ## 2026-12-11 - Iteration 121, Simple trade at large text sizes (#89)
 
 On Simple, the amount and coin can move to separate lines. The side tabs, shortcuts and market controls wrap as text grows. The view switch scales with text. The wallet button and open draft picker stay inside the phone width.
