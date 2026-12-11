@@ -11,12 +11,13 @@ const sources = vi.hoisted(() => ({ balances: vi.fn(), holdings: vi.fn() }));
 const mainAddress = "5Main";
 const tradeAddress = "5Trade";
 const coin = { id: "native", ticker: "Unit", name: "Unit", decimal: 12 };
+const assets = [coin];
 const exchange = [{ asset: coin, free: 5, freeText: "5", reserved: 2, reservedText: "2" }];
 const wallet = new Map([["native", "10"]]);
 
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({}) }));
 vi.mock("../providers/public/orderbookServiceProvider/useOrderbookService", () => ({
-  useOrderbookService: () => ({ isReady: true, isError: false, assets: [coin] }),
+  useOrderbookService: () => ({ isReady: true, isError: false, assets }),
 }));
 vi.mock("../providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress, tradeAddress } }),
@@ -65,6 +66,20 @@ describe("Funds when a source silently stops reporting", () => {
     expect(sources.holdings).toHaveBeenCalledWith(mainAddress);
     expect(view.result.current.balances[0]).toMatchObject({ onChainBalance: "4", walletTotalText: "14.000000000001" });
     expect(view.result.current.walletBalanceState).toBe("ready");
+  });
+
+  it("updates a changed native total while the unlocked wallet map stays the same", async () => {
+    const view = open(Date.now(), Date.now());
+    const setTotal = async (amount: string) => {
+      await act(async () => {
+        client.setQueryData(QUERY_KEYS.onChainBalances(mainAddress), { spendable: wallet, total: new Map([["native", amount]]) });
+        await vi.advanceTimersByTimeAsync(5);
+      });
+    };
+    await setTotal("19");
+    expect(view.result.current.balances[0].walletTotalText).toBe("19");
+    await setTotal("18");
+    expect(view.result.current.balances[0]).toMatchObject({ walletTotalText: "18", onChainBalance: "10" });
   });
 
   it.each(["wallet", "exchange"] as const)("identifies only the old %s reading when Funds opens", source => {
