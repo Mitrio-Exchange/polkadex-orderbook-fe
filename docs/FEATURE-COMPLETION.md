@@ -112,6 +112,8 @@ Iteration 125 checked market search, the favourites filter and mobile tab focus 
 
 Iteration 126 checked direct exit refusal guidance, rechecking coins and a new dispute. No second submission occurred. Live qualification and the broader copy audit remain open.
 
+Iteration 127 checked both motion settings for Simple trade and wallet setup in Chrome, including Escape and focus return. Loading indicators and physical devices need separate checks.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
