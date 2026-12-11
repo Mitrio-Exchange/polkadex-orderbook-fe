@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 76. History exports indexed trades for a wallet and date range (#64). PR #181 (#63) is awaiting GitHub Actions billing recovery. Live venue indexer evidence, indexed orders and historical base receipts remain open.
+
 2026-12-11, Iteration 74. PR #179 merged. Reloading the Simple trade restores the signed transfer tracker and original budget (#58). Live credit evidence and independent review remain open. Network record links in transfer History (#63) are next.
 
 2026-12-11, Iteration 73. PR #178 merged. Simple checks the spendable balance after funding and opens a current review for the original budget (#58). Restoring the tracker after reload is next. Correlated live credit evidence remains open.
@@ -35,5 +37,3 @@
 2026-12-10, Iteration 58. PR #163 merged. Indexed transfer reads reject repeated cursors and retain their resume point on empty final pages (#63). Live reconciliation remains open. History v2 (#64) is queued for December 11.
 
 2026-12-10, Iteration 57. PR #162 merged. Saved indexed orders and trades are checked against the account and indexer format before reuse (#64). Live reconciliation remains open. Chain transfers (#63) are queued for December 11.
-
-2026-12-10, Iteration 56. PR #161 merged. Saved indexed transfers with damaged evidence or an account mismatch trigger a full reread (#63). Live indexed reconciliation remains open. History v2 (#64) is queued for December 11.

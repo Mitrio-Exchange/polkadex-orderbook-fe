@@ -7,7 +7,7 @@
 // the indexer fills the gap instead of the app skipping past it forever.
 import { accountHex } from "./account";
 import { follows, positionOf, type Position } from "./order";
-import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, REVOKED_SNAPSHOTS } from "./queries";
+import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, REVOKED_SNAPSHOTS, TRADE_RANGE } from "./queries";
 import { RowProblem, readDeposit, readHealth, readOrder, readTrade, readWithdrawal } from "./rows";
 import { CollectionSourceChanged } from "./types";
 import type { HistoryKind, IndexerFailure, IndexerHealth, IndexedTrade, Result, RowOf } from "./types";
@@ -82,6 +82,13 @@ export const PAGE_SIZE_MAX = 500;
 export const MAX_PAGES_DEFAULT = 20;
 export const MAX_PAGES_LIMIT = 100;
 export const TIMEOUT_MS_DEFAULT = 15_000;
+
+type TradeRange = { fromMs: number; throughMs: number };
+const validDate = (ms: number) => Number.isSafeInteger(ms) && Number.isFinite(new Date(ms).getTime());
+const validTradeRange = (r: TradeRange | undefined) =>
+  r !== undefined && validDate(r.fromMs) && validDate(r.throughMs) && r.fromMs <= r.throughMs;
+
+type AccountRead = { signal?: AbortSignal; previousDeployment?: string | null; range?: TradeRange };
 
 export type ClientOptions = {
   url: string;
@@ -270,11 +277,13 @@ export const createIndexerClient = (options: ClientOptions) => {
     after: string | null,
     signal?: AbortSignal,
     collectionGenesis?: string,
-    collectionDeployment?: string | null
+    collectionDeployment?: string | null,
+    range?: TradeRange
   ): Promise<Result<Page<RowOf[K]>>> => {
     const key = accountHex(account);
     if (!key.ok) return fail("malformed", `the account is ${key.problem}`);
-    return request(MY_QUERY[kind], { account: key.hex, after, first: pageSize }, (data) => {
+    const dates = range && { fromMs: String(range.fromMs), throughMs: String(range.throughMs) };
+    return request(range ? TRADE_RANGE : MY_QUERY[kind], { account: key.hex, after, first: pageSize, ...dates }, (data) => {
       if (collectionGenesis !== undefined) {
         const source = readHealth(data._metadata, "_metadata");
         if (source.genesisHash !== collectionGenesis) throw new RowProblem("_metadata.genesisHash", "does not match the collection network");
@@ -285,6 +294,9 @@ export const createIndexerClient = (options: ClientOptions) => {
       const got = readConnection(data, CONNECTION[kind], READERS[kind], pageSize);
       // An indexer that ignored the filter would show someone else's rows as this account's.
       got.rows.forEach((row, i) => {
+        if (range && ((row as IndexedTrade).tsMs < range.fromMs || (row as IndexedTrade).tsMs > range.throughMs)) {
+          throw new RowProblem("venueTrades.tsMs", "is outside the requested dates");
+        }
         if (!belongsTo(kind, row, key.hex)) throw new RowProblem(`${CONNECTION[kind]}.nodes[${i}]`, "is another account's");
       });
       return got;
@@ -300,7 +312,8 @@ export const createIndexerClient = (options: ClientOptions) => {
     since: Position | null,
     signal?: AbortSignal,
     collectionGenesis?: string,
-    collectionDeployment?: string | null
+    collectionDeployment?: string | null,
+    range?: TradeRange
   ): Promise<Collected<RowOf[K]>> => {
     const rows: RowOf[K][] = [];
     let cursor = after;
@@ -308,7 +321,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     let last = since;
     let count = 0;
     while (count < maxPages) {
-      const result = await page(kind, account, cursor, signal, collectionGenesis, collectionDeployment);
+      const result = await page(kind, account, cursor, signal, collectionGenesis, collectionDeployment, range);
       if (!result.ok) return { rows, endCursor: cursor, hasMore: true, pages: count, error: result.error };
       const got = result.value;
       for (let i = 0; i < got.rows.length; i++) {
@@ -333,21 +346,31 @@ export const createIndexerClient = (options: ClientOptions) => {
     return { rows, endCursor: cursor, hasMore: true, pages: count, error: null };
   };
 
-  const transferPages = async <K extends "withdrawals" | "deposits">(kind: K, account: string, genesis: string, after: string | null, since: Position | null,
-    signal?: AbortSignal, previousDeployment?: string | null): Promise<Collected<RowOf[K]> & { deployment: string | null }> => {
+  const accountPages = async <K extends "withdrawals" | "deposits" | "trades">(kind: K, account: string, genesis: string, after: string | null, since: Position | null,
+    { signal, previousDeployment, range }: AccountRead = {}): Promise<Collected<RowOf[K]> & { deployment: string | null }> => {
     const expected = genesis.toLowerCase();
-    const source = await health(signal);
     const unread = { rows: [], endCursor: after, hasMore: true, pages: 0, deployment: null };
+    if (kind === "trades" ? !validTradeRange(range) : range !== undefined) {
+      return { ...unread, error: fail("malformed", "invalid trade date range").error };
+    }
+    const source = await health(signal);
     if (!source.ok) return { ...unread, error: source.error };
     if (source.value.genesisHash !== expected) {
       return { ...unread, error: fail("wrongChain", "the collection source did not confirm the selected chain").error };
     }
     const deployment = source.value.deployment;
+    if (range && (!deployment || deployment === "[]")) {
+      return { ...unread, error: fail("malformed", "the index did not identify its deployment").error };
+    }
     if (previousDeployment !== undefined && previousDeployment !== deployment) {
       return { ...unread, error: fail("deploymentChanged", "the collection source changed since the previous page").error };
     }
-    return { ...await pages(kind, account, after, since, signal, expected, deployment), deployment };
+    return { ...await pages(kind, account, after, since, signal, expected, deployment, range), deployment };
   };
+
+  const transferPages = <K extends "deposits" | "withdrawals">(kind: K, account: string, genesis: string, after: string | null,
+    since: Position | null, signal?: AbortSignal, previousDeployment?: string | null) =>
+    accountPages(kind, account, genesis, after, since, { signal, previousDeployment });
 
   const collectionPages = (account: string, genesis: string, after: string | null, since: Position | null,
     signal?: AbortSignal, previousDeployment?: string | null) =>
@@ -389,7 +412,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     }, signal);
   };
 
-  return { health, collectionRecord, collectionPages, transferPages, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
+  return { health, collectionRecord, collectionPages, transferPages, accountPages, page, pages, marketTrades, revokedSnapshots, pageSize, maxPages, timeoutMs };
 };
 
 export type IndexerClient = ReturnType<typeof createIndexerClient>;

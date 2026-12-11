@@ -40,8 +40,9 @@ import { marketId, marketLabel } from "@/lib/trading/marketRef";
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
 import { useIndexedDeposits } from "@/components/wallet/indexedDeposits";
 import type { VenueConfig } from "@/venue/config";
-import { mergeCollectedSends, stillUncollected, useIndexedTransferPages } from "@/components/wallet/collectedSends";
+import { mergeCollectedSends, stillUncollected, useIndexedHistoryPages } from "@/components/wallet/collectedSends";
 import { CollectionDetails, CollectionRecord, hasSendReference, transferDate, useCheckedSends, type CheckedSend } from "@/components/wallet/CollectionRecord";
+import { IndexedTradeExport } from "@/components/wallet/IndexedTradeExport";
 import { ReadyToClaim } from "@/components/wallet/ReadyToClaim";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { OrderRecovery } from "@/components/trading/OrderRecovery";
@@ -103,6 +104,7 @@ export function History() {
   const [search] = useSearchParams();
   const tab = historyTab(search.get("tab"));
   const session = useSessionProvider();
+  const { selectedAddresses } = useProfile();
   const [transferRange, setTransferRange] = useState<DateRange | null>(null);
   const isTransfer = tab === HISTORY_TAB.deposits || tab === HISTORY_TAB.withdrawals;
   const range = isTransfer ? transferRange : session;
@@ -134,6 +136,10 @@ export function History() {
           </div>
           <div className="min-h-[300px]">
             <HistoryList tab={tab} transferRange={transferRange} />
+            {tab === HISTORY_TAB.trades && selectedAddresses?.mainAddress && indexerSetting.state === "ready" && venueConfig.ok && (
+              <IndexedTradeExport url={indexerSetting.url} genesis={venueConfig.config.genesisHash}
+                account={selectedAddresses.mainAddress} from={session.dateFrom} through={session.dateTo} />
+            )}
           </div>
         </Card>
       </ConnectGate>
@@ -516,7 +522,7 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
 type TransferRowsProps = { items: CheckedSend[]; tab: TransferTab; range: DateRange | null; checkedAt?: number; coverage?: string };
 
 function TransferReadButtons({ pager, firstLabel, nextLabel, rangeLabel }: {
-  pager: ReturnType<typeof useIndexedTransferPages>; firstLabel: string; nextLabel: string; rangeLabel?: string;
+  pager: ReturnType<typeof useIndexedHistoryPages>; firstLabel: string; nextLabel: string; rangeLabel?: string;
 }) {
   const { list, readPage, readRange, reading, stopRange, sourceChanged } = pager;
   const more = !sourceChanged && list.hasNextPage;
@@ -535,7 +541,7 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
   items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; config: VenueConfig; account: string;
   emptyState: ReactElement | null; recentFailed?: boolean;
 }) {
-  const pager = useIndexedTransferPages("deposits", url, config.genesisHash, account, range?.dateFrom.getTime(), range?.dateTo.getTime());
+  const pager = useIndexedHistoryPages("deposits", url, config.genesisHash, account, range?.dateFrom.getTime(), range?.dateTo.getTime());
   const { list, sourceChanged, paused } = pager;
   const { assets } = useOrderbookService();
   const data = sourceChanged ? undefined : list.data;
@@ -566,7 +572,7 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   items: Transaction[]; range: DateRange | null; checkedAt?: number; url: string; genesis: string; account: string; emptyState?: ReactElement | null; recentAvailable: boolean;
 }) {
   const recent = useCheckedSends(items, url, genesis, account);
-  const pager = useIndexedTransferPages("withdrawals", url, genesis, account,
+  const pager = useIndexedHistoryPages("withdrawals", url, genesis, account,
     range?.dateFrom.getTime(), range?.dateTo.getTime());
   const { list, paused, sourceChanged } = pager;
   const { assets } = useOrderbookService();

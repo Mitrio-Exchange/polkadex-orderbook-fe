@@ -10,19 +10,27 @@ import { hasSendReference, transferDate, type CheckedSend } from "./CollectionRe
 
 type Resume = { after: string | null; since: Position | null; previous: string[]; deployment?: string | null };
 
-export function useIndexedTransferPages<K extends "deposits" | "withdrawals">(
+export function useIndexedHistoryPages<K extends "deposits" | "withdrawals" | "trades">(
   kind: K, url: string, genesis: string, account: string, from?: number, through?: number,
 ) {
   const queryClient = useQueryClient();
-  const queryKey = useMemo(() => [kind === "withdrawals" ? "account-collection-pages" : "account-deposit-pages", url, genesis, account], [kind, url, genesis, account]);
+  const tradeFrom = kind === "trades" ? from : undefined;
+  const tradeThrough = kind === "trades" ? through : undefined;
+  const queryKey = useMemo(() => {
+    if (kind === "trades") return ["account-trade-range", url, genesis, account, tradeFrom, tradeThrough];
+    return [kind === "withdrawals" ? "account-collection-pages" : "account-deposit-pages", url, genesis, account];
+  }, [kind, url, genesis, account, tradeFrom, tradeThrough]);
   const list = useInfiniteQuery({
     queryKey,
     enabled: false,
+    networkMode: kind === "trades" ? "always" : "online",
     retry: false,
     initialPageParam: { after: null, since: null, previous: [] } as Resume,
     queryFn: async ({ pageParam, signal }) => {
       const client = createIndexerClient({ url, maxPages: 1 });
-      const page = await client.transferPages(kind, account, genesis, pageParam.after, pageParam.since, signal, pageParam.deployment);
+      const range = kind === "trades" && from !== undefined && through !== undefined ? { fromMs: from, throughMs: through } : undefined;
+      const options = { signal, previousDeployment: pageParam.deployment, range };
+      const page = await client.accountPages(kind, account, genesis, pageParam.after, pageParam.since, options);
       if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);
       if (page.error) throw new Error(page.error.detail);
       if (page.rows.length && page.endCursor && pageParam.previous.includes(page.endCursor)) throw new Error("Repeated collection cursor");
@@ -57,10 +65,10 @@ export function useIndexedTransferPages<K extends "deposits" | "withdrawals">(
     if (sourceChanged) restart();
     return !sourceChanged && list.hasNextPage ? list.fetchNextPage() : list.refetch();
   };
-  const readRange = async () => {
-    if (active.current || list.isFetching || (!sourceChanged && list.data && !list.hasNextPage)) return;
+  const readRange = async (fromStart = false) => {
+    if (active.current || list.isFetching || (!fromStart && !sourceChanged && list.data && !list.hasNextPage)) return;
     const job = new AbortController();
-    if (sourceChanged) restart();
+    if (fromStart || sourceChanged) restart();
     active.current = job;
     job.signal.addEventListener("abort", () => void queryClient.cancelQueries({ queryKey, exact: true }), { once: true });
     setReading(true);
