@@ -3863,7 +3863,7 @@ describe("indexed order history for the selected dates", () => {
       .toEqual(["21", "4", "4", "44", anchors["44"].outcomesRoot, anchors["47"].outcomesRoot, anchors["44"].finalizedHash]);
     const source = readHealth(healthFixture.data._metadata, "health");
     act(() => { client.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["44"])); });
-    await screen.findByText("The network withdrew the earlier record.");
+    await screen.findByText("The network withdrew the file you chose for the terms.");
     expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
