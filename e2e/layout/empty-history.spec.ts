@@ -31,11 +31,15 @@ for (const [kind, entity, width, zoom] of [
   });
 }
 
-for (const [kind, width, text] of [["orders", 320, 200], ["trades", 1280, 100], ["deposits", 320, 200], ["withdrawals", 1280, 100]] as const) {
-  test(`downloads a recent-only empty ${kind} read at ${width}px and ${text}% text`, async ({ page }) => {
+for (const [kind, source, width, text] of [
+  ["orders", "recent", 320, 200], ["trades", "recent", 1280, 100],
+  ["deposits", "recent", 320, 200], ["withdrawals", "recent", 1280, 100],
+  ["deposits", "index", 320, 200], ["withdrawals", "index", 1280, 100],
+] as const) {
+  test(`downloads a ${source}-only empty ${kind} read at ${width}px and ${text}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
-    await page.goto(`/e2e/layout/index.html?${kind}&recentOnly&text=${text}`);
-    const save = page.getByRole("button", { name: "Save recent read details" });
+    await page.goto(`/e2e/layout/index.html?${kind}&${source}Only&text=${text}`);
+    const save = page.getByRole("button", { name: `Save ${source} read details` });
     await expect(save).toBeVisible();
     expect(await save.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
       el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
@@ -43,7 +47,13 @@ for (const [kind, width, text] of [["orders", 320, 200], ["trades", 1280, 100], 
     const [header, line, ...extra] = (await readFile((await file.path())!, "utf8")).trim().split("\r\n");
     expect(extra).toHaveLength(0);
     const columns = header.split(",");
-    expect(line.split(",")[columns.indexOf("Recent matches")]).toBe("0");
+    const matches = source === "index" ? "Index matches" : "Recent matches";
+    expect(columns).toContain(matches);
+    expect(line.split(",")[columns.indexOf(matches)]).toBe("0");
+    if (source === "index") {
+      expect(line.split(",")[columns.indexOf("Last read (UTC)")]).toBe("");
+      expect(line.split(",")[columns.indexOf("Last page height gap")]).toBe("2");
+    }
     const count = kind === "deposits" || kind === "withdrawals" ? "Matching transfers" : "Matching records";
     expect(columns).toContain(count);
     expect(line.split(",")[columns.indexOf(count)]).toBe("");
