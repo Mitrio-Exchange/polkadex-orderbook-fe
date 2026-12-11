@@ -1,3 +1,4 @@
+import { TransferRecordLink } from "@/components/wallet/TransferRecordLink";
 import BigNumber from "bignumber.js";
 import { useQuery } from "@tanstack/react-query";
 import { indexerSetting } from "@/config/indexer";
@@ -681,6 +682,7 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage }: {
               {logBlock && <small className="block break-all text-muted">{HISTORY.depositLogBlock} {logBlock}</small>}
               {t.depositRecord && <small className="block break-all text-muted">
                 {HISTORY.depositEvent} {t.depositRecord.id}
+                <TransferRecordLink kind="deposit" record={t.depositRecord} />
                 <span className="block">{HISTORY.collectionBlock(t.depositRecord.blockNumber)}</span>
                 {t.depositRecord.extrinsicHash && <span className="block">{HISTORY.collectionTransaction} <span>{t.depositRecord.extrinsicHash}</span></span>}
               </small>}

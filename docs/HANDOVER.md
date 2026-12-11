@@ -136,8 +136,20 @@ line with details behind it.
   one branch per item, from the latest `main`. Link the pull request to its item and move the item as the
   work moves. When `main` moves, merge it into the open branches before
   merging them.
-- Ajeesh reviews and merges into `main`. Venue API changes stay in your PRs to
-  this repository under `src/venue/` (ask V2).
+- For the automated frontend backlog iterations, Ajeesh has authorized merging
+  reviewed frontend PRs. Before opening each PR, review the full diff against
+  the latest main, the issue acceptance criteria, the affected user flows and
+  the tests. Fix findings test-first, review the final diff again and record
+  findings, fixes, checks and remaining limits in the sprint notes and PR.
+  Address later review findings. Merge the exact passing head through normal
+  repository protections, preserve test-first commits, verify the merge and
+  start the next actionable item. Continue until the backlog acceptance
+  criteria have evidence. Record independent reviews and operator or human
+  qualifications separately. Deployment and account changes retain their
+  existing approval requirements.
+- Ajeesh reviews and merges work outside these automated frontend iterations.
+  Venue API changes stay in your PRs to this repository under `src/venue/`
+  (ask V2).
 - Finished work adds a section to `SPRINTS.md` (what was done and not done, red
   runs, probes, review findings) and, when it closes acceptance,
   `FEATURE-COMPLETION.md` with evidence. The next person picks up the pieces
