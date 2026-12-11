@@ -147,11 +147,13 @@ export const Providers = ({ children }: { children: ReactNode }) => {
         Stacked, not expanded: laid out in full, three notices reached down over
         the Advanced form's Buy and Sell, and a pointer on them kept them there,
         so the next order could not be started until they went. Hovering the
-        stack still opens it.
+        stack still opens it. Keep notices above the header (30) and below
+        modal controls (50) so a background error cannot intercept Close.
       */}
       <Toaster
         theme="dark"
         position="top-right"
+        className="!z-40"
         closeButton
         toastOptions={toastOptions}
       />

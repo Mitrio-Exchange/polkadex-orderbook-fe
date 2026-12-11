@@ -17,7 +17,7 @@ export function WalletMarketLink({ market }: { market: string }) {
   return <div className="flex flex-col items-start gap-2">
     <a href={href} target="_blank" rel="noopener noreferrer"
       className="inline-flex min-h-11 items-center text-accent-2 underline">{C.marketLink}</a>
-    <Button type="button" className="min-h-11" variant="secondary" aria-disabled={status === "copying"} onClick={copyMarket}>
+    <Button type="button" className="min-h-11 max-w-full px-[16px]" variant="secondary" aria-disabled={status === "copying"} onClick={copyMarket}>
       {C.copyMarket}
     </Button>
     {status === "copied" && <p role="status">{C.marketCopied}</p>}

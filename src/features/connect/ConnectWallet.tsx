@@ -231,7 +231,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
           {T.connectIntro}
         </p>
         {!extensions.some((ext) => ext.usable) && (
-          <section className="text-sm bg-surface-2 border border-border rounded-xl p-4 flex flex-col gap-3">
+          <section className="text-sm bg-surface-2 border border-border rounded-xl p-[16px] flex flex-col gap-3">
             <h3 className="font-semibold">{C.getWallet}</h3>
             <ol className="list-decimal pl-5 space-y-2">
               <li>{C.installStep}</li>
@@ -239,12 +239,12 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
               <li>{mobile ? C.mobileStep : C.returnStep}</li>
             </ol>
             <div className="flex flex-wrap gap-4 text-accent-2 underline">
-              <a href={mobile ? WALLET_DOWNLOADS.nova : WALLET_DOWNLOADS.talisman} target="_blank" rel="noopener noreferrer">{mobile ? "Nova Wallet" : "Talisman"}</a>
-              <a href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">SubWallet</a>
+              <a className="inline-flex items-center min-h-[44px]" href={mobile ? WALLET_DOWNLOADS.nova : WALLET_DOWNLOADS.talisman} target="_blank" rel="noopener noreferrer">{mobile ? "Nova Wallet" : "Talisman"}</a>
+              <a className="inline-flex items-center min-h-[44px]" href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">SubWallet</a>
             </div>
             {mobile && <p>{C.mobileNote}</p>}
             {mobile && market && <WalletMarketLink key={market} market={market} />}
-            <Button onClick={recheckWallets}>{C.recheck}</Button>
+            <Button className="min-h-[44px] px-[16px]" onClick={recheckWallets}>{C.recheck}</Button>
             {checked && <p role="status">{C.notFound}</p>}
           </section>
         )}
@@ -274,7 +274,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
           </button>
         ))}
         {importNext ? <p className="text-xs text-muted mt-1">{S.importAfterWallet}</p> : <button
-          className="text-xs text-accent-2 font-semibold mt-1"
+          className="min-h-[44px] text-xs text-accent-2 font-semibold mt-1"
           onClick={() => setImportNext(true)}
         >
           {S.advanced}
