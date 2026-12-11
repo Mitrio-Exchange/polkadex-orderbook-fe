@@ -1974,7 +1974,7 @@ describe("indexed trade range export", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     const list = await screen.findByRole("list", { name: "Indexed trades" });
     expect(within(list).queryByText(/buy totals/i)).toBeNull();
-    expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
+    expect(screen.getByText("Buy totals are blank in the CSV.")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Older trades" }));
     expect(within(list).getByText(/buy totals are not known/i)).toBeVisible();
     expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
