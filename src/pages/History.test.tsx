@@ -1929,10 +1929,11 @@ describe("indexed trade range export", () => {
 });
 
 describe("manual collection fee review", () => {
-  const quote = { main: "5Main", snapshotId: 38, indexes: [0], decimals: 12, symbol: "UNIT",
+  const quote = { main: "5Main", snapshotId: 38, indexes: [0], quotedAt: 0, decimals: 12, symbol: "UNIT",
     fee: "9007199254740993", available: "9007199254740994" };
 
   beforeEach(() => {
+    quote.quotedAt = Date.now();
     collectReview.quote.mockReset(); collectReview.submit.mockReset();
     lists = { ...ROWS, allWithdrawals: [{ ...ROWS.allWithdrawals[0], asset: { id: "local:7", ticker: "VQ", decimal: 6 },
       amountText: "0.25" }] };
@@ -1960,6 +1961,18 @@ describe("manual collection fee review", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Check fee again" }));
     expect(await screen.findByText(/Estimated fee.*9007\.199254740993 UNIT/)).toBeVisible();
     expect(collectReview.submit).not.toHaveBeenCalled();
+  });
+
+  it("blocks confirmation if the browser clock passes expiry before the timer runs", async () => {
+    collectReview.quote.mockResolvedValue(quote);
+    await open("Withdrawals");
+    expect(await screen.findByText(/Estimated fee/)).toBeVisible();
+    const now = vi.spyOn(Date, "now").mockReturnValue(quote.quotedAt + 60_001);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: COLLECT.collectYourself }));
+      expect(collectReview.submit).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Check fee again" })).toBeVisible();
+    } finally { now.mockRestore(); }
   });
 
   it("states the exact missing native fee and never opens the wallet when one base unit short", async () => {
