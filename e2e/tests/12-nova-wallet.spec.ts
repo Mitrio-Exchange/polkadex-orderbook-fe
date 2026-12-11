@@ -148,3 +148,62 @@ test("keeps the dialog keyboard active while the selected wallet button is disab
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
 });
+
+test.describe("wallet setup touch targets", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const [width, height, text] of [[320, 844, 100], [320, 844, 200], [320, 844, 400], [320, 568, 400], [820, 420, 100]]) {
+    test(`all setup actions fit and can be reached at ${width}x${height} with ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/trading/UnitVQ?view=simple");
+      await page.getByRole("button", { name: TERMS.connectWallet, exact: true }).first().tap();
+      const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+      await expect(dialog.getByRole("heading", { name: CONNECT_WALLET.getWallet })).toBeVisible();
+      const close = dialog.getByRole("button", { name: "Close" });
+      const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+      const more = dialog.getByRole("button", { name: SETUP_REVIEW.advanced });
+      const actions = [
+        close, dialog.getByRole("link", { name: "Nova Wallet" }), dialog.getByRole("link", { name: "SubWallet" }),
+        dialog.getByRole("link", { name: CONNECT_WALLET.marketLink }),
+        dialog.getByRole("button", { name: CONNECT_WALLET.copyMarket }), retry, more,
+      ];
+      const normal = await Promise.all(actions.map(action => action.evaluate(el => parseFloat(getComputedStyle(el).fontSize))));
+      await page.evaluate(scale => { document.documentElement.style.fontSize = scale + "%"; }, text);
+      await dialog.evaluate(async el => {
+        await document.fonts.ready;
+        await Promise.all(el.getAnimations().map(animation => animation.finished));
+      });
+      expect.soft(await dialog.evaluate((el, max) => el.scrollWidth <= el.clientWidth + 1 &&
+        el.getBoundingClientRect().width <= max, width)).toBe(true);
+      for (const [i, action] of actions.entries()) {
+        const box = await action.evaluate((el, bounds) => {
+          el.scrollIntoView({ block: "center", inline: "nearest" });
+          const rect = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          return {
+            label: el.getAttribute("aria-label") || el.textContent || "",
+            size: parseFloat(getComputedStyle(el).fontSize),
+            touch: rect.width >= 44 && rect.height >= 44,
+            reachable: rect.left >= -1 && rect.right <= bounds.width + 1 && rect.top >= -1 &&
+              rect.bottom <= bounds.height + 1 && el.contains(hit),
+            fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+          };
+        }, { width, height });
+        expect.soft(box.size, box.label).toBeGreaterThanOrEqual(normal[i] * text / 100 - 0.1);
+        expect.soft(box, box.label).toMatchObject({ touch: true, reachable: true, fits: true });
+      }
+      if (width === 820) {
+        await close.tap({ timeout: 1500 });
+        await expect(dialog).toHaveCount(0);
+      }
+      if (text === 100 && width === 320) {
+        await retry.tap();
+        await expect(dialog.getByText(CONNECT_WALLET.notFound)).toBeVisible();
+        await more.tap();
+        await expect(dialog.getByText(SETUP_REVIEW.importAfterWallet)).toBeVisible();
+        await close.tap();
+        await expect(dialog).toHaveCount(0);
+      }
+    });
+  }
+});

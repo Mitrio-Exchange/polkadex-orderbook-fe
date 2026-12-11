@@ -7,6 +7,52 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 119, wallet setup on small touch screens (#89)
+
+Connect wallet keeps the two wallet links, Close, I have one now and More ways to add a key at least 44 CSS px high. The panel scrolls from the top on a short landscape screen. At large text sizes the instructions wrap and the buttons leave room for their labels. A background check of trading availability now reports failure beside its retry button. It no longer tells a visitor that a trade was not sent when they have only opened the page. Other query notices still appear, below active dialogs.
+
+**Red run.**
+
+With .env.ipfs.example and Chrome, ran `playwright test --config=e2e/wallet-draft.config.ts -g "wallet setup touch targets"`. At 4160bf4 and 97f7014 all four cases failed. At 320 CSS px Close was 36 by 36, links were 20 high, recheck was 40 high and More ways was 16 high. Large text pushed actions beyond 320 px. At 820 by 420 Close was above the visible area. The second checkpoint measured against the requested screen even when content widened the layout.
+
+At 6feef75, `vitest run src/providers/QueryNotices.test.tsx` reported one failure and one pass. The readiness poll raised "Your trade was not sent" while the page already showed the failed check. With that fixed, a separate market notice still intercepted Close. At 30c3fd6 the expanded browser run had two failures and three passes. The landscape tap timed out behind the market notice. At 320 by 568 with 400% text both Copy the market link and I have one now were taller than the screen.
+
+**Green run.**
+
+Five focused browser cases and 69 focused unit tests passed. The full Vitest suite passed 6,470 tests in 289 files. TypeScript, yarn guards and yarn build passed with the existing chunk-size warning. Local Chrome passed 67 layout, 21 hosted app, 17 independent static-site and one maintenance test. The three layout-only modules have the repository’s browser-test exception to the import check. Their failing measurements preceded the class changes.
+
+**Mutation probes.**
+
+All changes below were caught and restored before the full run. The first two cases use QueryNotices.test.tsx. The other cases use wallet setup touch targets in 12-nova-wallet.spec.ts.
+
+| Restored change | Failing check |
+| --- | --- |
+| Show the poll error globally again | explains a failed background readiness check |
+| Silence every query error | keeps global feedback for other failed queries |
+| Remove the minimum sizes | 320x844 at 100%, separate failures for Close, Nova Wallet, SubWallet, recheck and More ways |
+| Center an oversized panel vertically | 820x420, Close out of reach |
+| Remove viewport bounds | 320x844 at 400%, dialog and Close outside the screen |
+| Scale button padding with text | 320x568 at 400%, Copy the market link and recheck outside the screen |
+| Allow the notice stack above the dialog | 820x420, notice intercepts Close |
+| Remove word wrapping | 320x844 at 400%, horizontal overflow |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main e049a20, #89, the wallet market link in #219 and dialog focus in #222. Traced the missing-wallet path, recheck, optional key import, keyboard navigation, shared modal and query notices. Review reproduced two notices intercepting Close and oversized buttons on a shorter phone. Added failing checks before fixing both. Verified that Simple, Set my price and Advanced display readiness inline, that other query failures still notify and that order submission and signing are unchanged. Rechecked the final diff and browser results after restoring the probes.
+
+**Remaining work.**
+
+Keep #89 open. These are local Chrome measurements of simulated touch screens and text scaling. Actual browser zoom, physical wallets, app switching, screen readers, reduced motion and representative-phone performance need separate evidence. Next is clearer guidance for known order refusals in Simple and saved trade recovery (#56).
+
+- TDD-red: 4160bf4 | e2e/tests/12-nova-wallet.spec.ts | src/features/connect/ConnectWallet.tsx
+- TDD-red: 4160bf4 | e2e/tests/12-nova-wallet.spec.ts | src/ui/index.tsx
+- TDD-red: 97f7014 | e2e/tests/12-nova-wallet.spec.ts | src/ui/index.tsx
+- TDD-red: 6feef75 | src/providers/QueryNotices.test.tsx | src/providers/Providers.tsx
+- TDD-red: 6feef75 | src/providers/QueryNotices.test.tsx | src/core/hooks/useOrderReadiness.ts
+- TDD-red: 30c3fd6 | e2e/tests/12-nova-wallet.spec.ts | src/providers/Providers.tsx
+- TDD-red: 30c3fd6 | e2e/tests/12-nova-wallet.spec.ts | src/features/connect/ConnectWallet.tsx
+- TDD-red: 30c3fd6 | e2e/tests/12-nova-wallet.spec.ts | src/features/connect/WalletMarketLink.tsx
+
 ## 2026-12-11 - Iteration 118, taking a followed order to another browser (#92)
 
 In Simple, open Waiting trades, follow an order and save its reference from Order reference file. In another browser, choose the file with the same wallet, network and pair. Review the ID and confirm before replacing a follow. Check past order then uses the new browser’s sources. Without an index, the order ID and Order History link are still available.

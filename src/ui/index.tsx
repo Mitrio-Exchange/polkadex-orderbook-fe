@@ -102,24 +102,24 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 max-w-[100vw] max-h-[100dvh] flex items-start justify-center bg-black/60 p-[16px] overflow-y-auto"
       onClick={onClose}
     >
       <DialogPanel onClose={onClose} labelledBy={title ? titleId : undefined}
         className={cn(
-          "w-full bg-surface border border-border rounded-xl shadow-2xl animate-fade mt-10 sm:mt-0",
+          "w-full min-w-0 bg-surface border border-border rounded-xl shadow-2xl animate-fade mt-[40px] sm:my-auto [overflow-wrap:anywhere]",
           width
         )}
       >
         {title && (
-          <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+          <div className="flex items-center justify-between px-[20px] py-[16px] border-b border-border">
             <div id={titleId} className="font-bold text-base">{title}</div>
-            <IconButton onClick={onClose} aria-label="Close">
-              <RiCloseLine className="w-5 h-5" />
+            <IconButton onClick={onClose} aria-label="Close" className="min-w-[44px] min-h-[44px]">
+              <RiCloseLine className="w-[20px] h-[20px]" />
             </IconButton>
           </div>
         )}
-        <div className="p-5">{children}</div>
+        <div className="p-[20px]">{children}</div>
       </DialogPanel>
     </div>
   );
