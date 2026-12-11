@@ -50,6 +50,16 @@ export const MY_ORDERS = `query MyOrders($account: String!, $after: Cursor, $fir
   }
 }`;
 
+export const ORDER_RANGE = `query OrderRange($account: String!, $fromMs: BigFloat!, $throughMs: BigFloat!, $after: Cursor, $first: Int!) {
+  _metadata { genesisHash lastProcessedHeight targetHeight deployments }
+  venueOrders(first: $first, after: $after, orderBy: [SNAPSHOT_ID_ASC, ID_ASC],
+    filter: { account: { equalTo: $account },
+      tsMs: { greaterThanOrEqualTo: $fromMs, lessThanOrEqualTo: $throughMs } }) {
+    nodes { ${ORDER_FIELDS} }
+    ${PAGE}
+  }
+}`;
+
 export const MY_DEPOSITS = `query MyDeposits($account: String!, $after: Cursor, $first: Int!) {
   _metadata { genesisHash lastProcessedHeight targetHeight deployments }
   venueDeposits(

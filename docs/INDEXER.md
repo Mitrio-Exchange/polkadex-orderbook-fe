@@ -234,6 +234,21 @@ snapshot, not by time: a newly indexed row always belongs to a later snapshot
 than every row already read, so it always comes after the cursor, while a row
 sharing the cursor's time could sort before it and be skipped.
 
+**Order export for a date range.** `OrderRange` adds the same inclusive UTC
+millisecond filter as `TradeRange` to the account filter and uses the past-order
+cursor order above. The client verifies genesis and deployment before sending
+the account, then verifies them again on each data page. The download opens
+after the last page. Each order appears once, with its latest outcome in the
+requested range (outcome time, then snapshot ID). An exact repeat is harmless.
+Conflicting terms across revisions or different facts for one order in one
+snapshot require a new read. Market orders have no limit price. Size and traded
+lots remain exact. Order rows do not supply execution fees or gross and net
+receipts, so those CSV fields stay blank.
+
+Both range exports include the final data page's processed height, target and
+reported gap. These readings describe that page. The index can advance between
+pages, and the selected dates need not cover the order's entire lifetime.
+
 **Revoked snapshots:** every `venueSnapshots` row with `revoked: { equalTo: true }`,
 ordered by `[ID_ASC]`, read in full on each refresh. The handler marks a revoked
 snapshot's trades and orders in place, but the app's cursor has usually passed

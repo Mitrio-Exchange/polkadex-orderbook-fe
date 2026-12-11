@@ -4,31 +4,32 @@ import type { Asset, Transaction } from "@orderbook/core/utils/orderbookService/
 import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { createIndexerClient, MAX_PAGES_DEFAULT } from "@/lib/indexer/client";
 import { positionOf, type Position } from "@/lib/indexer/order";
-import { CollectionSourceChanged, type IndexedWithdrawal } from "@/lib/indexer/types";
+import { CollectionSourceChanged, type HistoryKind, type IndexedWithdrawal } from "@/lib/indexer/types";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { hasSendReference, transferDate, type CheckedSend } from "./CollectionRecord";
 
 type Resume = { after: string | null; since: Position | null; previous: string[]; deployment?: string | null };
 
-export function useIndexedHistoryPages<K extends "deposits" | "withdrawals" | "trades">(
+export function useIndexedHistoryPages<K extends HistoryKind>(
   kind: K, url: string, genesis: string, account: string, from?: number, through?: number,
 ) {
   const queryClient = useQueryClient();
-  const tradeFrom = kind === "trades" ? from : undefined;
-  const tradeThrough = kind === "trades" ? through : undefined;
+  const dated = kind === "trades" || kind === "orders";
+  const rangeFrom = dated ? from : undefined;
+  const rangeThrough = dated ? through : undefined;
   const queryKey = useMemo(() => {
-    if (kind === "trades") return ["account-trade-range", url, genesis, account, tradeFrom, tradeThrough];
+    if (dated) return [kind === "orders" ? "account-order-range" : "account-trade-range", url, genesis, account, rangeFrom, rangeThrough];
     return [kind === "withdrawals" ? "account-collection-pages" : "account-deposit-pages", url, genesis, account];
-  }, [kind, url, genesis, account, tradeFrom, tradeThrough]);
+  }, [dated, kind, url, genesis, account, rangeFrom, rangeThrough]);
   const list = useInfiniteQuery({
     queryKey,
     enabled: false,
-    networkMode: kind === "trades" ? "always" : "online",
+    networkMode: dated ? "always" : "online",
     retry: false,
     initialPageParam: { after: null, since: null, previous: [] } as Resume,
     queryFn: async ({ pageParam, signal }) => {
       const client = createIndexerClient({ url, maxPages: 1 });
-      const range = kind === "trades" && from !== undefined && through !== undefined ? { fromMs: from, throughMs: through } : undefined;
+      const range = rangeFrom !== undefined && rangeThrough !== undefined ? { fromMs: rangeFrom, throughMs: rangeThrough } : undefined;
       const options = { signal, previousDeployment: pageParam.deployment, range };
       const page = await client.accountPages(kind, account, genesis, pageParam.after, pageParam.since, options);
       if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);

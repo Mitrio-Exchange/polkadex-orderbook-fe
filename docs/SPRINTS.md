@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 83, indexed order exports for a wallet and date range (#64)
+
+Order History can export the connected wallet's indexed orders for the selected dates. Each CSV row gives the latest recorded outcome for one order in that range, its UTC date, exact lots, lots traded, optional limit price, reason and source snapshot. Order records do not contain fees or gross and net trade amounts. Those cells stay blank and the file explains why. The trade and order exports now include the last data page's processed height, target and gap.
+
+**Red run.** At 933185f, three History tests failed because the order read action was missing. At 79d2632, 18 tests failed and one passed against the old code. The client lacked the dated order query and the UI could not distinguish a completed read, a partial read or conflicting revisions. At d0ac8f8, four tests failed on a priced market order, the recorded outcome and traded-lot labels, and the state after stopping. At caac508, five tests failed on missing final-page metadata and an unsupported range passed to a transfer reader. At 36005c5, two tests failed before the height-gap wording met the copy guard. Commit 0609988 caught cache collisions between the two tabs and between end dates during mutation testing.
+
+**Green run.** With Node 22 and the tracked configuration example, 5,773 tests in 276 files passed. TypeScript, the repository guards and the production build passed. The build retains its existing bundle-size warning.
+
+**Mutation probes.** Observed 39 failing probe runs across 38 distinct deliberate changes, all restored. Removing the price guard was checked separately for a changed limit price and for switching to a market order.
+
+| Test name or pattern | Changes caught |
+| --- | --- |
+| requests the connected account | drop the account filter, start-date filter or snapshot-first order |
+| indexed order range reads | request trades for orders, skip either date bound, accept missing dates or transfer ranges, use preflight heights, trust wrong-network or redeployed data, allow an unidentified index |
+| refuses a limit price attached | accept a priced market order |
+| names a successfully read empty order range | remove the order read action |
+| clears the last wallet, keeps an order range separate | share results across wallets, start dates, end dates or order/trade tabs |
+| withholds an order export when | resume an old deployment's cursor |
+| withholds conflicting | ignore changed market, side, price/type or size, or contradictory dates, traded lots, outcome, reason or revocation in one snapshot |
+| exports each order once | duplicate a revision, round traded lots, hide revocation, invent a zero fee, omit the missing-total disclosure, report first-page heights or mislabel historical coverage |
+| reads both inclusive boundaries | turn a missing market price into zero |
+| keeps a partial order range, does not export an index failure | allow a partial download or call a failed read empty |
+
+**Pre-submission review.** Reviewed the changes against main at 37dfaca, #64, the existing #182 trade export, the index schema and the normal wallet History flow. Traced account disclosure, inclusive bounds, pagination and stop/resume, deployment changes, exact quantities, revocations and conflicting revisions. Preflight heights can differ from the final page, so both exports now use metadata from the actual last page. The low-level reader now rejects unsupported transfer ranges before it sends an account. The copy guard prompted simpler outcome, progress and height-gap wording. Mutation testing found a redundant order-type comparison: validated market and limit orders necessarily differ in whether they have a price. Removed the redundant check and verified both a type change and a changed limit price still block the download. Rechecked wallet, tab and date changes, failure versus empty results, and the full diff with those fixes. The external maintained UX notes were unavailable; review used the tracked copy.
+
+**Not done.** #64 and FC-09 remain partial. The on-screen list still uses recent gateway orders. A complete index read covers the pages returned by that deployment for the requested dates. It has no pinned chain height across pages and does not prove live chain coverage or verify a snapshot root. Historical buy-side base receipts, independent review and qualification of a deployed venue indexer still need evidence.
+
+- TDD-red: 933185f | src/pages/History.test.tsx | src/components/wallet/IndexedTradeExport.tsx
+- TDD-red: 933185f | src/pages/History.test.tsx | src/components/wallet/IndexedHistoryExport.tsx
+- TDD-red: 933185f | src/pages/History.test.tsx | src/components/wallet/collectedSends.ts
+- TDD-red: 933185f | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 933185f | src/pages/History.test.tsx | src/copy/history.ts
+- TDD-red: 79d2632 | src/lib/indexer/client.test.ts | src/lib/indexer/client.ts
+- TDD-red: 79d2632 | src/lib/indexer/client.test.ts | src/lib/indexer/queries.ts
+- TDD-red: d0ac8f8 | src/lib/indexer/rows.test.ts | src/lib/indexer/rows.ts
+
 ## 2026-12-11 - Iteration 82, one exchange holding per coin (#60)
 
 Funds and the Advanced trading screen show one exchange holding per coin. Its total is the exact sum of ready and held amounts. A separate line shows the wallet reading and opens Add with that coin selected. Coin IDs distinguish shared tickers. Only three measured zeros hide a coin. Loading, an unreadable component, a failed read with an older value and an absent trading device have distinct messages. No pending transfer amount contributes to the total.
