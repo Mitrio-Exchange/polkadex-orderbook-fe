@@ -385,6 +385,14 @@ describe("reading the funding wallet's collected sends", () => {
     expect(query.query).toMatch(/_metadata\s*\{[^}]*genesisHash/);
     expect(query.variables).toEqual({ account: ALICE, after: null, first: PAGE_SIZE_DEFAULT });
   });
+  it("pins collection pages to the reported deployment, including the page response", async () => {
+    const { client, fetch } = make(meta.genesisHash, { data: { ...answer(meta.genesisHash).data,
+      _metadata: { ...meta, deployments: { "1": "a-rebuilt-source" } } } });
+    const got = await client.collectionPages(ALICE, meta.genesisHash, null, null);
+    expect(got.error).toBeTruthy();
+    expect(got.rows).toHaveLength(0);
+    expect(JSON.parse(fetch.mock.calls[1][1].body).query).toMatch(/_metadata\s*\{[^}]*deployments/);
+  });
   it.each([null, CAROL])("withholds the account when the source network is %s", async other => {
     const { fetch, client } = make(other, answer(meta.genesisHash));
     const got = await client.collectionPages(ALICE, meta.genesisHash, null, null);

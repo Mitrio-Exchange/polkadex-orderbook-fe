@@ -1510,6 +1510,32 @@ describe("collection evidence in Sends to wallet", () => {
     expect(screen.queryByText(readComplete)).toBeNull();
   });
 
+  it("discards an interrupted collection traversal when the indexer was rebuilt and retries from page one", async () => {
+    lists = { ...ROWS, allWithdrawals: [] };
+    const meta = healthFixture.data._metadata;
+    let generation = "first";
+    const reads = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      const metadata = { ...meta, deployments: { "1": generation } };
+      if (!query.includes("venueWithdrawals")) return new Response(JSON.stringify({ data: { _metadata: metadata } }));
+      reads(variables.after);
+      const body = generation === "first" ? pageOf([eventAt(10)], "old", true) : pageOf([eventAt(12)], "new");
+      generation = "second";
+      return new Response(JSON.stringify({ data: { ...body.data, _metadata: metadata } }));
+    }));
+    start();
+    await applyDay(new Date(collectionTime));
+    await userEvent.click(allPages());
+    await screen.findByText("The history source changed. Read the list again.");
+    expect(screen.queryByText("Send reference 10-0")).toBeNull();
+    expect(screen.queryByText(readComplete)).toBeNull();
+    expect(reads.mock.calls).toEqual([[null]]);
+    await userEvent.click(allPages());
+    await screen.findByText(readComplete);
+    expect(await exportedDates()).toEqual([["12-0", collectionTime, collectionTime]]);
+    expect(reads.mock.calls).toEqual([[null], [null]]);
+  });
   it("offers the lookup only when a history source is configured", () => {
     historySource = { state: "none" };
     start();
