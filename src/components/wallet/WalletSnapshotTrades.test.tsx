@@ -7,8 +7,8 @@ it("accepts the largest exact snapshot number and leaves other snapshot numbers 
   const check = vi.fn();
   render(<WalletSnapshotTrades genesis={"0x" + "aa".repeat(32)} account={"0x" + "11".repeat(32)} from={new Date(0)} through={new Date(1)}
     scope={{ check, reads: new Map() }} indexed={null} withdrawn={new Set()} />);
-  const input = screen.getByLabelText("Snapshot number");
-  const submit = screen.getByRole("button", { name: "Read wallet trades from snapshot" });
+  const input = screen.getByLabelText("Network record number");
+  const submit = screen.getByRole("button", { name: "Read trades from this record" });
   for (const invalid of ["01", "-1", "1.5", "18446744073709551616"]) {
     await userEvent.clear(input);
     await userEvent.type(input, invalid);
@@ -34,7 +34,7 @@ it.each(["maker", "taker", "both"])("labels the wallet role independently for a 
     indexed={[]} withdrawn={new Set()} />);
   expect(screen.getByText("Role").nextElementSibling).toHaveTextContent(position === "both" ? "Both sides" :
     position === "maker" ? "Order on the book" : "Order that matched it");
-  expect(screen.getByText("Maker account").nextElementSibling).toHaveTextContent(maker);
-  expect(screen.getByText("Taker account").nextElementSibling).toHaveTextContent(taker);
+  expect(screen.getByText("Wallet for the order on the book").nextElementSibling).toHaveTextContent(maker);
+  expect(screen.getByText("Wallet for the order that matched it").nextElementSibling).toHaveTextContent(taker);
   expect(screen.getAllByRole("listitem")).toHaveLength(1);
 });

@@ -112,10 +112,10 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
       node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= document.documentElement.clientWidth + 1))).toBe(true);
 
     await page.reload();
-    await page.getByLabel("Snapshot number").fill("47");
-    await page.getByRole("button", { name: "Read wallet trades from snapshot" }).click();
+    await page.getByLabel("Network record number").fill("47");
+    await page.getByRole("button", { name: "Read trades from this record" }).click();
     const rebuilt = page.getByRole("list", { name: "Wallet trades in the checked file" });
-    await expect(rebuilt.getByText("Index comparison unavailable")).toBeVisible();
+    await expect(rebuilt.getByText("No index result to check")).toBeVisible();
     await expect(rebuilt.getByText(fill.taker, { exact: true })).toBeVisible();
     await expect(rebuilt.getByRole("listitem")).toHaveCount(1);
     const exportFile = page.getByRole("button", { name: "Export wallet trades from the checked file" });
@@ -123,11 +123,11 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     const [head, row] = (await readFile((await walletFile.path())!, "utf8")).trim().split("\r\n");
     const column = (label: string) => row.split(",")[head.split(",").indexOf(label)];
     expect(column("Network genesis hash")).toBe(health.data._metadata.genesisHash);
-    expect(column("Wallet account")).toBe(fill.taker);
-    expect(column("Base amount (smallest units)")).toBe("400");
+    expect(column("Wallet for this file")).toBe(fill.taker);
+    expect(column("Base sum in the coin's smallest units")).toBe("400");
     expect(column("Final network record ID")).toBe(finalizedHash);
     expect(fileReads).toBe(2);
-    for (const element of [rebuilt, exportFile, page.getByRole("button", { name: "Read wallet trades from snapshot" })]) {
+    for (const element of [rebuilt, exportFile, page.getByRole("button", { name: "Read trades from this record" })]) {
       expect(await element.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
         el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
     }

@@ -2211,18 +2211,18 @@ describe("indexed trade range export", () => {
     historySource = { state: "none" };
     readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
     const file = serveTradeFile(signedFill, undefined, [], signedFill.taker, Number(signedFill.tsMs) + 1000);
-    const input = await screen.findByLabelText("Snapshot number");
+    const input = await screen.findByLabelText("Network record number");
     await userEvent.type(input, "47");
-    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read trades from this record" }));
     const rebuilt = await screen.findByRole("list", { name: "Wallet trades in the checked file" });
     expect(within(rebuilt).getAllByRole("listitem")).toHaveLength(1);
     expect(within(rebuilt).getByText(signedFill.id)).toBeVisible();
-    expect(within(rebuilt).getByText("Index comparison unavailable")).toBeVisible();
+    expect(within(rebuilt).getByText("No index result to check")).toBeVisible();
     const saved = csvRecords(await downloadHistoryCsv("Export wallet trades from the checked file"));
     expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ "Trade ID": signedFill.id, "Index comparison": "Index comparison unavailable",
-      "Base amount (smallest units)": "400", "Final network record ID": finalRecord.finalizedHash,
-      "Wallet account": signedFill.taker, "Maker account": signedFill.maker, "Taker account": signedFill.taker,
+    expect(saved[0]).toMatchObject({ "Trade ID": signedFill.id, "Index check": "No index result to check",
+      "Base sum in the coin's smallest units": "400", "Final network record ID": finalRecord.finalizedHash,
+      "Wallet for this file": signedFill.taker, "Wallet for the order on the book": signedFill.maker, "Wallet for the order that matched it": signedFill.taker,
       "Network genesis hash": healthFixture.data._metadata.genesisHash, "Role": "Order that matched it" });
     expect(file).toHaveBeenCalledTimes(1);
   });
@@ -2245,7 +2245,7 @@ describe("indexed trade range export", () => {
     const saved = csvRecords(await downloadHistoryCsv("Export wallet trades from the checked file"));
     expect(saved).toHaveLength(2);
     expect(saved.find(row => row["Trade ID"] === "22:20:22")).toMatchObject({
-      "Index comparison": "Missing from the index", "Base amount (smallest units)": "600",
+      "Index check": "Missing from the index", "Base sum in the coin's smallest units": "600",
       "Final network height": finalRecord.finalizedHeight, "Final network record ID": finalRecord.finalizedHash,
     });
     expect(csvRecords(await downloadHistoryCsv(download))).toHaveLength(1);
@@ -2257,8 +2257,8 @@ describe("indexed trade range export", () => {
     const file = serveTradeFile({ ...signedFill, revoked: true });
     await userEvent.click(screen.getByRole("button", { name: read }));
     await screen.findByText("Network record withdrawn");
-    await userEvent.type(screen.getByLabelText("Snapshot number"), "47");
-    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read trades from this record" }));
     await waitFor(() => expect(screen.getAllByText("Network record withdrawn")).toHaveLength(2));
     expect(readTradeAnchor).not.toHaveBeenCalled();
     expect(file).not.toHaveBeenCalled();
@@ -2269,8 +2269,8 @@ describe("indexed trade range export", () => {
     historySource = { state: "none" };
     readTradeAnchor.mockReset().mockResolvedValue(finalRecord);
     serveTradeFile(signedFill);
-    await userEvent.type(screen.getByLabelText("Snapshot number"), "47");
-    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read trades from this record" }));
     await screen.findByRole("list", { name: "Wallet trades in the checked file" });
     expect(readTradeAnchor.mock.calls.at(-1)?.[0]).toEqual({ genesis: healthFixture.data._metadata.genesisHash,
       snapshotId: "47", blockNumber: "300" });
@@ -2282,13 +2282,13 @@ describe("indexed trade range export", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     await screen.findByText("The index returned no trades for these dates.");
     const indexTime = screen.getByText("Last read from the index").nextElementSibling?.getAttribute("datetime");
-    await userEvent.type(screen.getByLabelText("Snapshot number"), "47");
-    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read trades from this record" }));
     const list = await screen.findByRole("list", { name: "Wallet trades in the checked file" });
-    const comparison = height === "300" ? "Missing from the index" : "The index had not reached this snapshot.";
+    const comparison = height === "300" ? "Missing from the index" : "The index had not reached this record.";
     expect(within(list).getByText(comparison)).toBeVisible();
     const [row] = csvRecords(await downloadHistoryCsv("Export wallet trades from the checked file"));
-    expect(row).toMatchObject({ "Index comparison": comparison, "Last page height": height, "Index last read (UTC)": indexTime });
+    expect(row).toMatchObject({ "Index check": comparison, "Last page height": height, "Index last read (UTC)": indexTime });
   });
 
   it("keeps a manual retry tied to the previously observed indexed block while pending and after failure", async () => {
@@ -2300,8 +2300,8 @@ describe("indexed trade range export", () => {
     await within(item).findByText(finalRecord.finalizedHeight);
     let fail!: () => void;
     readTradeAnchor.mockImplementationOnce(() => new Promise((_ok, reject) => { fail = () => reject(new Error("offline")); }));
-    await userEvent.type(screen.getByLabelText("Snapshot number"), "47");
-    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read trades from this record" }));
     try {
       const [row] = csvRecords(await downloadHistoryCsv(download));
       expect(row).toMatchObject({ "Network record": "Checking trade file", "Final network record ID": "" });
@@ -2315,8 +2315,8 @@ describe("indexed trade range export", () => {
     serveTradeFile(signedFill);
     await userEvent.click(screen.getByRole("button", { name: read }));
     const item = (await screen.findByText(signedFill.id)).closest("li")!;
-    await userEvent.type(screen.getByLabelText("Snapshot number"), "47");
-    await userEvent.click(screen.getByRole("button", { name: "Read wallet trades from snapshot" }));
+    await userEvent.type(screen.getByLabelText("Network record number"), "47");
+    await userEvent.click(screen.getByRole("button", { name: "Read trades from this record" }));
     await screen.findByRole("list", { name: "Wallet trades in the checked file" });
     readTradeAnchor.mockRejectedValueOnce(new Error("offline"));
     await userEvent.click(within(item).getByRole("button", { name: "Check network record" }));
@@ -2336,8 +2336,8 @@ describe("indexed trade range export", () => {
     expect(within(list).getByText("Differs from the index")).toBeVisible();
     expect(within(list).getByText("250", { exact: true })).toBeVisible();
     const [row] = csvRecords(await downloadHistoryCsv("Export wallet trades from the checked file"));
-    expect(row).toMatchObject({ "Index comparison": "Differs from the index", "Price (quote units per lot)": "250",
-      "Base amount (smallest units)": "400", "Trade file root": finalRecord.outcomesRoot });
+    expect(row).toMatchObject({ "Index check": "Differs from the index", "Price (quote units per lot)": "250",
+      "Base sum in the coin's smallest units": "400", "Trade file root": finalRecord.outcomesRoot });
     const source = readHealth(healthFixture.data._metadata, "index");
     act(() => { db.setQueryData(withdrawnSnapshotKey("/history-index", source.genesisHash, source.deployment), new Set(["47"])); });
     await within(item).findByText("Network record withdrawn");
@@ -2353,8 +2353,8 @@ describe("indexed trade range export", () => {
     if (status === "failed") readTradeAnchor.mockRejectedValue(new Error("offline"));
     else readTradeAnchor.mockResolvedValue(final);
     const file = serveTradeFile(signedFill, undefined, [], "0x" + "11".repeat(32));
-    const input = await screen.findByLabelText("Snapshot number");
-    const go = screen.getByRole("button", { name: "Read wallet trades from snapshot" });
+    const input = await screen.findByLabelText("Network record number");
+    const go = screen.getByRole("button", { name: "Read trades from this record" });
     await userEvent.type(input, "18446744073709551616");
     expect(go).toBeDisabled();
     expect(readTradeAnchor).not.toHaveBeenCalled();
