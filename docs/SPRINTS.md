@@ -7,6 +7,32 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-10 - Iteration 63, read times for transfer history (#64)
+
+Funds added and Sends to wallet each show when their last successful read finished, in UTC, and how long ago it was. Empty results also show the read time. Every exported transfer row carries that list's read time alongside its event date. Older cached rows without a recorded read time keep a blank field. A failed or loading list does not display a successful read time.
+
+**Red run.**
+
+At 073a6f6, `yarn vitest run src/core/hooks/venueFunds.test.tsx src/pages/History.test.tsx` reported six failures and 120 passes. The hook returned undefined when the send response arrived. Neither populated nor empty lists showed the read label on either tab. The older-row export returned undefined for the missing CSV column.
+
+**Green run.**
+
+All 5,259 tests in 273 files passed, including 93 History tests and 33 funds hook tests. TypeScript, repository guards and the production build passed.
+
+**Mutation probes.**
+
+- The independent-response hook test caught using render time and reusing the deposit timestamp for withdrawals.
+- The screen and CSV tests caught swapping the lists' read times, exporting the event date as the read time and labeling the transfer read as an exchange read.
+- The empty-list tests caught omitting a successful empty read and showing old times during loading or failure. The older-cache test caught filling a missing time with the Unix epoch.
+
+**Not done.**
+
+The time records when the app received that list, including an empty response. Full indexed history, event dates for undated transfers and live reconciliation remain open under #64. UX review used the repository copy because the maintained notes were unavailable.
+
+- TDD-red: 073a6f6 | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useTransactions.ts
+- TDD-red: 073a6f6 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 073a6f6 | src/pages/History.test.tsx | src/copy/history.ts
+
 ## 2026-12-10 - Iteration 62, withdrawals outside the trading catalogue (#63)
 
 Sends to wallet keeps pending requests and accepted withdrawals for assets that leave the trading catalogue. It reuses known asset details, reads missing details from the chain once per asset per snapshot, and uses the reported decimals for exact amounts. A native send can be listed before markets load. If any required asset has no metadata, the read fails and the next refresh can recover.

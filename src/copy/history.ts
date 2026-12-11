@@ -16,6 +16,7 @@ export const HISTORY = {
   deposits: "Funds added",
   withdrawals: "Sends to wallet",
   lastRead: "Last read from the exchange",
+  transferLastRead: "Last read of this list",
   earliestRead: "Earliest record read (UTC)",
   latestRead: "Latest record read (UTC)",
   lastReadColumn: "Last read (UTC)",
