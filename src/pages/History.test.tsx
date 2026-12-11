@@ -2918,7 +2918,7 @@ describe("indexed order history for the selected dates", () => {
     const overlapWire = { order_id: Number(first.id), ts_ms: from.getTime(), market: first.market, side: "buy",
       price: first.price, qty: older.lots, tif: "gtc", post_only: false, outcome: "resting",
       filled_lots: "0", client_id: "0x" + "00".repeat(16) } as const;
-    const overlap = toPastOrder(overlapWire, terms, market, wallet.trade);
+    const overlap = toPastOrder({ ...overlapWire, outcome: "closed" }, terms, market, wallet.trade);
     const exchangeOnly = toPastOrder({ ...overlapWire, order_id: 111, ts_ms: from.getTime() + 1, side: "sell",
       qty: "900719925474099300000001", outcome: "closed", filled_lots: "1" }, terms, market, wallet.trade);
     vi.mocked(useOrderHistory).mockReturnValue({ orderHistory: [overlap, exchangeOnly], checkedAt: readAt,
@@ -2944,6 +2944,11 @@ describe("indexed order history for the selected dates", () => {
         expect(row["Exchange last read (UTC)"]).toBe(new Date(readAt).toISOString());
         expect(row["Index last read (UTC)"]).toBe(indexTime);
         expect(row["Rows shown"]).toContain("Some past orders may be left out.");
+        expect(row["Rows shown"]).toContain("Shared order IDs use the latest record from the index for these dates.");
+        expect(row["Last page height"]).toBe(String(healthFixture.data._metadata.lastProcessedHeight));
+        expect(row["Last page target height"]).toBe(String(healthFixture.data._metadata.targetHeight));
+        expect(row["Last page height gap"]).toBe("2");
+        expect(row["Withdrawn records"]).toBe("Checked the index for withdrawn records.");
       }
     } finally { vi.mocked(useOrderHistory).mockReset(); }
   });
@@ -3015,10 +3020,41 @@ describe("indexed order history for the selected dates", () => {
     lists = { ...ROWS, orderHistory: [order, conflict] };
     open([page([first], "one")]);
     await userEvent.click(screen.getByRole("button", { name: read }));
-    expect(await screen.findByText("Two exchange records disagree on the same order. Check the recent orders CSV.")).toBeVisible();
+    expect(await screen.findByText("The same order has two sets of details. Check the files from each source.")).toBeVisible();
     expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
     expect(await downloadHistoryCsv("Export recent orders")).toHaveLength(3);
     expect(await downloadHistoryCsv(save)).toHaveLength(2);
+  });
+
+  it.each(["market", "side", "type"] as const)("preserves the source downloads when an overlapping order has a different %s", async difference => {
+    wallet.trade = "5Trade";
+    const market = { ...MARKET, id: first.market.replace("_", "-") };
+    const order = { ...ROWS.orderHistory[0], orderId: first.id, side: "Bid", type: "LIMIT", market, timestamp: from };
+    const conflict = difference === "market" ? { ...order, market: { ...market, id: "native-local:42" } }
+      : difference === "type" ? { ...order, type: "MARKET", priceText: null } : { ...order, side: "Ask" };
+    lists = { ...ROWS, orderHistory: [conflict] };
+    open([page([first], "one")]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("The same order has two sets of details. Check the files from each source.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
+    expect(await downloadHistoryCsv("Export recent orders")).toHaveLength(2);
+    expect(await downloadHistoryCsv(save)).toHaveLength(2);
+  });
+
+  it("keeps the exchange side unknown in both order files when a legacy record lacks it", async () => {
+    wallet.trade = "5Trade";
+    const order = { ...ROWS.orderHistory[0], timestamp: from, side: undefined, market: undefined, symbol: "OLD/Q" };
+    lists = { ...ROWS, orderHistory: [order] };
+    open([page([], null)]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("button", { name: combinedOrders });
+    for (const [label, pair] of [[combinedOrders, "Market"], ["Export recent orders", "Pair"]]) {
+      const [head, line] = await downloadHistoryCsv(label);
+      const row = Object.fromEntries(head.split(",").map((header, i) => [header, line.split(",")[i]]));
+      expect(row[pair]).toBe("OLD/Q");
+      expect(row.Side).toBe("");
+    }
+    expect(screen.queryByText("Sell", { exact: true })).toBeNull();
   });
 
   it("marks only orders with withdrawn snapshots across account pages and exports the list check", async () => {
