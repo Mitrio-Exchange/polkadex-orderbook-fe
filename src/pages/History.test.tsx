@@ -1817,7 +1817,9 @@ describe("indexed trade range export", () => {
     expect(find(sell.id, "Order on the book")).toMatchObject({ Side: "Sell", "Coin received": "local:1", "Fee (smallest units)": sell.makerFee,
       "Gross in the coin's smallest units": gross, "Net in the coin's smallest units": (BigInt(gross) - BigInt(sell.makerFee)).toString(),
       "Network record": "Network record withdrawn" });
-    expect(find(sell.id, "Order that matched it")).toMatchObject({ Side: "Buy", "Fee (smallest units)": sell.takerFee, "Coin received": "native" });
+    expect(find(sell.id, "Order that matched it")).toMatchObject({ Side: "Buy", "Fee (smallest units)": sell.takerFee, "Coin received": "native",
+      "Size (lots)": "", "Quote sum in the coin's smallest units": "",
+      "Fill note": "Size and quote sum appear once per trade ID." });
     expect(screen.getByText(/buy totals are blank/i)).toBeVisible();
     view.rerender(tree(through, through));
     expect(screen.queryByRole("button", { name: download })).toBeNull();
@@ -1848,6 +1850,22 @@ describe("indexed trade range export", () => {
     await userEvent.click(screen.getByRole("button", { name: read }));
     expect(await screen.findByText("The trade records do not match. Try the read again.")).toBeVisible();
     expect(screen.queryByRole("button", { name: download })).toBeNull();
+  });
+
+  it("pauses after 20 pages and exports only after the last page", async () => {
+    serve(Array.from({ length: 21 }, (_, i) => {
+      const seq = String(200 + i);
+      return page([{ ...buy, seq, id: `${seq}:${buy.makerOrder}:${buy.takerOrder}` }], seq, i < 20);
+    }));
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText("This read paused. Read again for more records.")).toBeVisible();
+    expect(accountCalls).toHaveBeenCalledTimes(20);
+    expect(screen.queryByRole("button", { name: download })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByRole("button", { name: download })).toBeVisible();
+    expect(await downloadHistoryCsv(download)).toHaveLength(22);
+    expect(accountCalls.mock.lastCall?.[0].after).toBe("219");
   });
 
   it("can re-read a finished range from the start and replace a conflicting or stale result", async () => {
