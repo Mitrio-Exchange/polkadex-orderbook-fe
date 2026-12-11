@@ -10,6 +10,9 @@ export function useOrderReadiness(enabled: boolean) {
   const queryKey = ["venue", "orderReadiness", config?.gatewayUrl, config?.genesisHash, config?.venueId];
   const query = useQuery({
     queryKey, queryFn: ({ signal }) => venueService().orderReadiness(signal), enabled,
+    // This poll has its own status and retry button. The preflight error
+    // mentions an unsent order, even when the user has never submitted one.
+    meta: { errorShownInline: true },
     retry: false, gcTime: 0, staleTime: 0,
     // Run the bounded read even when navigator reports offline, so the screen
     // gets a failure instead of an indefinitely queued query.

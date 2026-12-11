@@ -100,7 +100,8 @@ const queryClient = new QueryClient({
   // useMutation), so the error toasts the core hooks used to raise individually
   // now live here, once, for every query. Mirrors apps/hestia.
   queryCache: new QueryCache({
-    onError: (error) => {
+    onError: (error, query) => {
+      if (query.meta?.errorShownInline) return;
       // Was `String(error ?? "")` guarded by `if (message)`, which meant a
       // rejection carrying nothing produced NO toast at all - a failed query
       // that looked like a query that never ran.
