@@ -1259,13 +1259,21 @@ describe("funds (api.md §5.3, §7, §11)", () => {
   const acceptedSend = (asset: string) => ({
     asset, amount: "2001", snapshot_id: 2, index: 1, accepted: true, status: "accepted", slow_lane_opens_at: 1240,
   });
-  const readSends = async (venue: ReturnType<typeof service>, withdrawals: ReturnType<typeof acceptedSend>[], pending: ReturnType<typeof pendingSend>[]) => {
+  const readSends = async (venue: ReturnType<typeof service>, withdrawals: ReturnType<typeof acceptedSend>[], pending: ReturnType<typeof pendingSend>[], main = state.granted) => {
     const next = FakeSocket.made.length;
     const read = venue.account(trader).withdrawals();
     await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(next + 1));
-    FakeSocket.made[next].send({ stream: "withdrawals", seq: 40, main: state.granted, withdrawals, pending });
+    FakeSocket.made[next].send({ stream: "withdrawals", seq: 40, main, withdrawals, pending });
     return read;
   };
+
+  it("refuses collection rows from a different wallet before looking up their claims", async () => {
+    const chain = fakeChain();
+    const venue = service(undefined, undefined, chain);
+    const rows = readSends(venue, [acceptedSend("native")], [pendingSend("native")], "0x" + "33".repeat(32));
+    await expect(rows).rejects.toThrow();
+    expect(chain.claimRecord).not.toHaveBeenCalled();
+  });
 
   it("keeps pending and accepted sends for an asset outside the catalogue with exact chain units", async () => {
     const chain = fakeChain();

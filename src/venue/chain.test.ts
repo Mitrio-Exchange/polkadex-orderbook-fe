@@ -304,3 +304,9 @@ it("rejects malformed halt data and unsigned block heights before declaring the 
   await expect(read({...good,halted:storage(()=>({toJSON:()=>"unknown"}))})).rejects.toThrow();
   await expect(read({...good,openDisputes:storage(()=>({toString:()=>" "}))})).rejects.toThrow();
 });
+
+it("keeps an unreadable marker from becoming a venue collection observation", async () => {
+  const rpc = node();
+  rpc.best.claimedIndex.mockResolvedValueOnce({ isNone: "false" });
+  await expect(claimRecord(rpc.api, "VenueSettlement")({ snapshot_id: 7, index: 0, asset: "native" })).rejects.toThrow();
+});

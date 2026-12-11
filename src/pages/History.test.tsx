@@ -1136,7 +1136,7 @@ describe("collection evidence in Sends to wallet", () => {
     serve([collectionResult, { errors: [{ message: "gone" }] }]);
     start();
     await userEvent.click(button());
-    const indexed = "A collection record was found. Check the network record for its destination.";
+    const indexed = "We found a record. Open it to check where the coins went.";
     expect(await screen.findByText(indexed)).toBeVisible();
     const [header, row] = await downloadHistoryCsv();
     expect(row.split(",")[header.split(",").indexOf("Status")]).toBe(indexed);
@@ -1343,7 +1343,7 @@ describe("collection evidence in Sends to wallet", () => {
     serve([collectionResult]);
     start();
     const observed = "A collection was seen. The wallet payment still needs a check.";
-    const indexed = "A collection record was found. Check the network record for its destination.";
+    const indexed = "We found a record. Open it to check where the coins went.";
     expect(screen.getByText(observed)).toBeVisible();
     expect(screen.queryByRole("button", { name: COLLECT.collectYourself })).toBeNull();
     let [header, row] = await downloadHistoryCsv();

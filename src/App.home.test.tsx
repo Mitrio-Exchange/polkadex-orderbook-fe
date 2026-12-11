@@ -107,9 +107,9 @@ describe("network record links", () => {
   it.each([
     ["venueSettlement", "claimWithdrawal", "The network paid these coins to the wallet shown."],
     ["venueSettlement", "claimWithdrawalUnsigned", "The network paid these coins to the wallet shown."],
-    ["venueSettlement", "claimWithdrawalTo", "The network sent these coins to another venue."],
-    ["utility", "batchAll", "The network confirmed collection. The destination is unknown."],
-    ["otherPallet", "claimWithdrawal", "The network confirmed collection. The destination is unknown."],
+    ["venueSettlement", "claimWithdrawalTo", "The network sent these coins to another exchange."],
+    ["utility", "batchAll", "The network recorded this send. We do not know where the coins went."],
+    ["otherPallet", "claimWithdrawal", "The network recorded this send. We do not know where the coins went."],
   ])("identifies the destination of a finalized collection from its own call (%s.%s)", async (section, method, expected) => {
     const { block, events } = networkFixture();
     events.shift();
@@ -137,7 +137,7 @@ describe("network record links", () => {
       openRecord(recordPath("withdrawal", "9007199254740993-2"));
       expect(await screen.findByText(blockHash)).toBeVisible();
       expect(screen.getByText(problem === "zero" ? "No coins were paid in this collection." :
-        "The network confirmed collection. The destination is unknown.")).toBeVisible();
+        "The network recorded this send. We do not know where the coins went.")).toBeVisible();
       expect(screen.queryByText("The network paid these coins to the wallet shown.")).toBeNull();
     },
   );
@@ -150,7 +150,7 @@ describe("network record links", () => {
     events.push({ event: { section: "system", method: "ExtrinsicSuccess", data: [] }, phase: events[1].phase });
     openRecord(recordPath("withdrawal", "9007199254740993-2"));
     expect(await screen.findByText(blockHash)).toBeVisible();
-    expect(screen.getByText("The network confirmed collection. The destination is unknown.")).toBeVisible();
+    expect(screen.getByText("The network recorded this send. We do not know where the coins went.")).toBeVisible();
     expect(screen.queryByText("The network paid these coins to the wallet shown.")).toBeNull();
   });
 
