@@ -112,6 +112,27 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it.each([
+    ["Buy", "ask", "1"],
+    ["Sell", "bid", "9007199254740993.02"],
+  ])("announces the active %s draft and exact quote when a book price switches Market to Limit", async (side, level, price) => {
+    await renderPro();
+    if (side === "Sell") await userEvent.click(screen.getByRole("button", { name: "Sell" }));
+    await userEvent.click(screen.getByRole("button", { name: "Market" }));
+    const row = screen.getByRole("button", { name: `Use ${level} price ${price} VQ` });
+    row.focus();
+    await userEvent.keyboard("{Enter}");
+    const notice = screen.getByText(/limit/i, { selector: '[aria-live="polite"]' });
+    expect(notice).toHaveTextContent(side);
+    expect(notice).toHaveTextContent(`${price} VQ`);
+    expect(notice).toHaveTextContent(/not sent|no order was placed/i);
+    expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue(price);
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
+    await userEvent.keyboard("{Enter}");
+    expect(notice).toBeEmptyDOMElement();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it.each(["Price (VQ)", "Amount (Unit)"])("focuses the right Advanced input from its visible %s label", async label => {
     await renderPro();
     const input = screen.getByRole("textbox", { name: label });
