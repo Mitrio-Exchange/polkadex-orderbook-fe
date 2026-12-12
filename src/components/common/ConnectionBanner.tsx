@@ -44,7 +44,7 @@ export function ConnectionBanner() {
     >
       {connectionWarning()}
       {import.meta.env.VITE_VENUE_FALLBACK_RPC_URL && <div>
-        <p>{SHELL.reconnectInfo}</p>
+        <p>{SHELL.reloadNotice}</p>
         <button type="button" className="min-h-11 px-3 underline" onClick={() => window.location.reload()}>{SHELL.checkNodes}</button>
       </div>}
     </div>

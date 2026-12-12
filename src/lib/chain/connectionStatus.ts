@@ -28,8 +28,8 @@
  * Because the bug WAS a ternary. The property that matters is that every state
  * maps to exactly one status and that no state falls through to a default, and
  * that is a property worth asserting in a test rather than re-deriving at each
- * call site. Import-free apart from the chain's name (`CHAIN`, brand.ts, itself
- * import-free), so it is testable without a renderer.
+ * call site. Only the network name and copy are needed, so this is testable
+ * without a renderer.
  *
  * PORTED TO MM 2026-08-14 from OFE, per UX learnings 4.5.
  *
@@ -45,6 +45,7 @@
  * it. What it changes is that the minute is no longer silent, and that the state
  * after it is stated honestly.
  */
+import { SHELL } from "@/copy/shell";
 import { CHAIN } from "@/config/brand";
 
 export type ApiConnectionStatus = "connected" | "connecting" | "unavailable";
@@ -80,11 +81,8 @@ export const apiConnectionStatus = (
  * retrying by itself and a session can recover without a reload, so
  * saying "failed" would overstate how final this is.
  */
-export const apiConnectionLabel = (status: ApiConnectionStatus): string => {
-  if (status === "connected") return "Connected";
-  if (status === "connecting") return "Connecting";
-  return "No connection";
-};
+export const apiConnectionLabel = (status: ApiConnectionStatus): string =>
+  SHELL.connectionLabels[status];
 
 /**
  * Severity, for whatever renders it.
@@ -123,12 +121,6 @@ export const shouldWarnAboutConnection = (
   state?: ApiConnectionState | null
 ): boolean => apiConnectionStatus(state) === "unavailable";
 
-/**
- * What to tell them, in one sentence, about their situation rather than ours.
- *
- * Names the consequence, because "no connection" alone leaves a trader
- * wondering whether their resting orders are at risk. They are not: orders live
- * on the exchange, not in this browser tab.
- */
-export const connectionWarning = (): string =>
-  `No connection to the ${CHAIN.name} network. Prices may be stale and orders cannot be placed. Existing orders are unaffected and we are still retrying.`;
+// An error can also mean a failed network check. We cannot infer that the
+// client is retrying or that a previously submitted trade has stopped.
+export const connectionWarning = (): string => SHELL.connectionWarning(CHAIN.name);
