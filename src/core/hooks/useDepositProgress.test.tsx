@@ -72,7 +72,7 @@ it.each(["wallet", "gateway", "missing"])("offers no inactive check after a %s c
   render(progressResult(change === "missing" ? null : target), { wrapper });
   expect(screen.getByText(P.finalized)).toBeVisible();
   expect(screen.queryByRole("button", { name: P.check })).toBeNull();
-  expect(screen.getByText(/original wallet.*network/i)).toHaveTextContent(/do not send.*again/i);
+  expect(screen.getByText(/same wallet.*network/i)).toHaveTextContent(/do not send.*again/i);
   expect(mock.read).not.toHaveBeenCalled();
 });
 
