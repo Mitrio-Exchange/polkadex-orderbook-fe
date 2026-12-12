@@ -366,3 +366,15 @@ it("does not refer to a missing Max control in the signed-out preview", () => {
   expect(screen.queryByRole("button", { name: "Max" })).toBeNull();
   expect(screen.queryByText(/Max is off/)).toBeNull();
 });
+
+it("describes the current route on the focused swap control after a reversal", async () => {
+  const user = userEvent.setup();
+  render(<Bridge />);
+  const change = screen.getByRole("button", { name: "Swap direction" });
+  expect(change).toHaveAccessibleDescription(`From ${away} To ${home}`);
+  change.focus();
+  await user.keyboard("{Enter}");
+  expect(change).toHaveFocus();
+  expect(change).toHaveAccessibleDescription(`From ${home} To ${away}`);
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});
