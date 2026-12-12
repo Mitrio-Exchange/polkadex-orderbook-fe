@@ -93,6 +93,44 @@ describe("recovery file access", () => {
     }
   });
 
+  it("describes storage errors on the review action without marking the file invalid", async () => {
+    open(); await choose();
+    vi.spyOn(state.records, "set").mockImplementation(() => { throw new Error("quota"); });
+    const use = await screen.findByRole("button", { name: T.fileUse });
+    await userEvent.click(use);
+    expect(await screen.findByText(T.fileStoreFailed)).toHaveFocus();
+    expect(use).toHaveAccessibleDescription(expect.stringContaining(T.fileStoreFailed));
+    expect(screen.getByLabelText(T.fileChoose)).not.toHaveAttribute("aria-invalid", "true");
+    expect(state.read).not.toHaveBeenCalled();
+  });
+
+  it("refocuses a repeated download failure and clears it after retry", async () => {
+    await state.controller.restore(text());
+    const fail = () => { throw new Error("blocked"); };
+    vi.mocked(saveAs).mockImplementationOnce(fail).mockImplementationOnce(fail);
+    open();
+    const save = await screen.findByRole("button", { name: T.fileSave });
+    expect(save).toHaveAccessibleDescription(expect.stringContaining(T.filePublic));
+    await userEvent.click(save);
+    await userEvent.click(save);
+    expect(screen.getByText(T.fileDownloadFailed)).toHaveFocus();
+    await userEvent.click(save);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(save).toHaveAccessibleDescription(expect.stringContaining(T.fileDownload));
+  });
+
+  it("drops a download warning when the saved request is cleared in another tab", async () => {
+    await state.controller.restore(text());
+    vi.mocked(saveAs).mockImplementationOnce(() => { throw new Error("blocked"); });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: T.fileSave }));
+    await screen.findByText(T.fileDownloadFailed);
+    state.records.clear();
+    act(() => { window.dispatchEvent(new Event("storage")); });
+    await screen.findByLabelText(T.fileChoose);
+    expect(screen.queryByText(T.fileDownloadFailed)).toBeNull();
+  });
+
   it("links a failed download to the save action and focuses the warning", async () => {
     await state.controller.restore(text());
     vi.mocked(saveAs).mockImplementationOnce(() => { throw new Error("blocked"); });
