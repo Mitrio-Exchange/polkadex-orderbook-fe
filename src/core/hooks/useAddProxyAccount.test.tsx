@@ -108,6 +108,21 @@ describe("device setup before a signature", () => {
     expect(f.send).not.toHaveBeenCalled();
   });
 
+  it("can still check an existing receipt without a signer", async () => {
+    const f = fixture();
+    f.loseResponse();
+    const view = open();
+    await reviewAndConfirm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.pending);
+    view.unmount();
+    h.missing = "signer";
+    open(store().read());
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(await screen.findByRole("button", { name: T.review })).toBeEnabled();
+    expect(f.signed.signAsync).toHaveBeenCalledOnce();
+    expect(f.send).toHaveBeenCalledOnce();
+  });
+
   it.each(["store", "wallet", "key"])("keeps a saved receipt check-only with missing %s", async missing => {
     const f = fixture();
     f.loseResponse();
