@@ -846,6 +846,18 @@ describe("Advanced order approval", () => {
         tif: "gtc", expiresAtMs: now + 3_600_000 }));
     } finally { clock.mockRestore(); }
   });
+  it("keeps review actions touch sized through stale review and Back", async () => {
+    const view = open(); await toPro(); await enterPro(); await userEvent.click(buy());
+    expect.soft(confirm()).toHaveClass("min-h-[44px]");
+    const back = sheet().getByRole("button", { name: "Back" });
+    expect.soft(back).toHaveClass("min-h-[44px]");
+    state.key = "new-key"; view.redraw();
+    expect.soft(sheet().getByRole("button", { name: O.refreshReview })).toHaveClass("min-h-[44px]");
+    await userEvent.click(back);
+    expect(screen.getByDisplayValue("12.3")).toBeVisible();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("returns to the same draft on Back and never enables skipping Simple review", async () => {
     open(); await toPro(); await enterPro(); await userEvent.click(buy());
     await userEvent.click(sheet().getByRole("button", { name: "Back" }));

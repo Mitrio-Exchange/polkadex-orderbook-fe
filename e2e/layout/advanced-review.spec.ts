@@ -3,7 +3,7 @@ import { ORDER_OPTIONS as O, SIMPLE_TRADE as S } from "../lib/words";
 import { ORDER_READINESS } from "../../src/copy/orderReadiness";
 
 test.use({ reducedMotion: "reduce" });
-for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [1280, 720, 100]]) {
+for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360, 100], [1280, 720, 100]]) {
   for (const stale of [false, true]) {
     test(`Advanced review ${stale ? "refresh" : "place"} at ${width}px and ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -32,6 +32,10 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [1280, 72
         expect.soft(box.width, name).toBeGreaterThanOrEqual(44);
         await expect.soft(button).toBeInViewport({ ratio: 0.99, timeout: 600 });
       }
+      await page.keyboard.press("Tab");
+      await expect(dialog.getByRole("button", { name: ORDER_READINESS.retry })).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(dialog.getByRole("button", { name: S.back, exact: true })).toBeFocused();
     });
   }
 }
