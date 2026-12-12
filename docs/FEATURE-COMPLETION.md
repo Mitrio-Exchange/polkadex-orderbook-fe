@@ -201,6 +201,8 @@ Iteration 166 checked transfer downloads, changed public details and uncertain h
 
 Iteration 167 checked transfer file review, keyboard cancellation and touch targets at 320 CSS pixels. Device and screen reader qualification remains open.
 
+Iteration 168 checked transfer import error privacy and explicit retry. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

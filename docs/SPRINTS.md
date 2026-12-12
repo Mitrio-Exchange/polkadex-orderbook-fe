@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 168, Transfer file error guidance (#56)
+
+Transfer file imports show only messages appropriate to the read, preview or save step. Unknown failures no longer display browser lock keys or file details. If saving cannot be confirmed, the message asks the trader to check saved details before trying again.
+
+**Red run.**
+
+With .env.example, Vitest DepositRecoveryFile.test.tsx at 1cbf845 displayed a private filename, a save message during a read and raw lock information. At 0050e9e a message with extra private text was visible and an uncertain save was described as a definite failure. Chrome with .env.ipfs.example exposed the simulated private lock error and journal key in the Use action description.
+
+**Green run.**
+
+All 1,917 focused file, recovery, form and copy tests passed. The full suite passed 6,852 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 20 static-site and one maintenance case. The simulated lock failure left no journal. An explicit keyboard retry after restoring browser locks saved the reference with an unknown outcome and cleared the error.
+
+**Mutation probes.**
+
+Thirteen mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Show raw preview or restore error | Unexpected preview or restore failure |
+| Drop early size handling | Oversized file |
+| Match only the start of a message | Private suffix |
+| Accept wallet or save error on initial read | Browser read stage |
+| Drop preview remedies | Known preview guidance |
+| Omit lock, blocked or preview remedies during restore | Known restore guidance |
+| Show a rejected string | Non-error rejection |
+| Claim definite failure or omit check before retry | Save confirmation |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main c086e5e, #56, #279 import descriptions and #278 transfer download outcomes. Traced file size, preview validation, wallet and network changes, lock acquisition and journal readback. Added checks for early size errors, a wallet message at the wrong step, non-error rejections and an explicit browser retry. Rechecked exact message matching, preview retention, journal state and unchanged transfer submission behavior.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. The browser fixture used a local development wallet and simulated lock failure without live venue qualification. Next check keyboard focus after transfer file failures (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 1cbf845 | src/components/wallet/DepositRecoveryFile.test.tsx | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: 0050e9e | src/components/wallet/DepositRecoveryFile.test.tsx | src/copy/depositRecovery.ts
+- TDD-red: 0050e9e | e2e/ipfs/local-backup.spec.ts | src/components/wallet/DepositRecoveryFile.tsx
+
 ## 2026-12-12 - Iteration 167, Transfer file import access (#89)
 
 Transfer file import now associates help and validation with the file picker. Review warnings and save errors describe the Use action. Cancel returns focus to the picker or the file disclosure if the picker is disabled. Both disclosures, the picker and both review actions have a 44 CSS pixel minimum height.
