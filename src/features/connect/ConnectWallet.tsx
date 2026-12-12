@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
@@ -153,9 +153,28 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     [extensionAccounts, selectedExtension]
   );
 
+  const lastExtension = useRef("");
+  const attempted = useRef<HTMLButtonElement | null>(null);
+  const choices = useRef<HTMLDivElement>(null);
+  const hasAccounts = fundingAccounts.length > 0;
+  useEffect(() => {
+    if (busy || !choices.current) return;
+    if (step === "accounts") {
+      const previous = attempted.current;
+      attempted.current = null;
+      focusChoice(previous?.isConnected ? previous : choices.current.querySelector<HTMLButtonElement>("[data-wallet-choice]")
+        ?? choices.current.querySelector("button"));
+    } else if (step === "extensions" && lastExtension.current) {
+      const buttons = choices.current.querySelectorAll<HTMLButtonElement>("[data-extension]");
+      const previous = Array.from(buttons).find(button => button.dataset.extension === lastExtension.current && !button.disabled);
+      focusChoice(previous ?? choices.current.querySelector("button:enabled"));
+    }
+  }, [step, busy, hasAccounts, selectedExtension?.id, walletProblem]);
+
   // A wallet shares its accounts only once it has allowed this site, so choosing it asks it to,
   // on the user's tap; one it has allowed already is not asked again.
   async function chooseExtension(ext: { id: string; title: string }) {
+    lastExtension.current = ext.id;
     setWalletProblem(null);
     if (!canEnableWallet(injectedWallets()?.[ext.id])) {
       recheckWallets();
@@ -227,7 +246,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   /* ---------- render ---------- */
   if (step === "extensions")
     return (
-      <div className="flex flex-col gap-3">
+      <div ref={choices} className="flex flex-col gap-3">
         <p className="text-sm text-muted -mt-1 mb-1">
           {T.connectIntro}
         </p>
@@ -254,6 +273,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         {extensions.map((ext) => (
           <button
             key={ext.id}
+            data-extension={ext.id}
             disabled={!ext.usable || busy}
             onClick={() => {
               if (ext.usable && !busy) void chooseExtension(ext);
@@ -285,8 +305,9 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
   if (step === "accounts")
     return (
-      <div className="flex flex-col gap-3">
-        <BackBtn onClick={() => setStep("extensions")} label="Choose account" />
+      <div ref={choices} className="flex flex-col gap-3">
+        <BackBtn disabled={busy} onClick={() => { setWalletProblem(null); setStep("extensions"); }} label="Choose account" />
+        {walletProblem && <p role="alert" className="text-sm text-down">{walletProblem}</p>}
         {!selectedExtension?.id && <p>{C.chooseWallet}</p>}
         {selectedExtension?.id && fundingAccounts.length === 0 && (
           <EmptyWalletAccounts key={selectedExtension.id} id={selectedExtension.id}
@@ -298,7 +319,11 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         {fundingAccounts.map((a) => (
           <button
             key={a.address}
-            onClick={async () => {
+            data-wallet-choice
+            disabled={busy}
+            onClick={async event => {
+              const button = event.currentTarget;
+              setWalletProblem(null);
               setBusy(true);
               try {
                 await onSelectWallet?.(a);
@@ -307,6 +332,9 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
                 // this render's list is the previous wallet's (review of sprint 4).
                 setChosen(a.address);
                 setStep("deciding");
+              } catch {
+                attempted.current = button;
+                setWalletProblem(C.selectionFailed);
               } finally {
                 setBusy(false);
               }
@@ -438,6 +466,14 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   );
 }
 
+// The modal catches focus when a control disappears or becomes disabled.
+// Preserve any other choice the user made while the wallet was responding.
+function focusChoice(button?: HTMLButtonElement | null) {
+  if (!button || button.disabled) return;
+  const active = document.activeElement;
+  if (active === document.body || active === button.closest('[role="dialog"]')) button.focus();
+}
+
 // Retry state belongs to this wallet's empty list. Leaving it discards an outstanding reply.
 function EmptyWalletAccounts({ id, connect, onMissing }: {
   id: string;
@@ -445,6 +481,11 @@ function EmptyWalletAccounts({ id, connect, onMissing }: {
   onMissing: () => void;
 }) {
   const [status, setStatus] = useState<"idle" | "asking" | "checked" | "refused">("idle");
+
+  const retryBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (status === "checked" || status === "refused") focusChoice(retryBox.current?.querySelector("button"));
+  }, [status]);
 
   async function retry() {
     if (!canEnableWallet(injectedWallets()?.[id])) {
@@ -461,9 +502,9 @@ function EmptyWalletAccounts({ id, connect, onMissing }: {
   }
 
   return (
-    <div className="flex flex-col gap-2 text-sm bg-surface-2 border border-border rounded-xl p-4">
+    <div ref={retryBox} className="flex flex-col gap-2 text-sm bg-surface-2 border border-border rounded-xl p-4">
       <p>{C.shareAccount}</p>
-      <Button variant="secondary" onClick={retry} disabled={status === "asking"}>{C.checkAccounts}</Button>
+      <Button data-wallet-choice className="min-h-[44px] min-w-[44px]" variant="secondary" onClick={retry} disabled={status === "asking"}>{C.checkAccounts}</Button>
       {status === "asking" && <p role="status">{T.walletAsking}</p>}
       {status === "checked" && <p role="status">{C.noSharedAccounts}</p>}
       {status === "refused" && <p role="alert">{T.walletRefused}</p>}
@@ -471,9 +512,9 @@ function EmptyWalletAccounts({ id, connect, onMissing }: {
   );
 }
 
-function BackBtn({ onClick, label }: { onClick: () => void; label: string }) {
+function BackBtn({ onClick, label, disabled }: { onClick: () => void; label: string; disabled?: boolean }) {
   return (
-    <button onClick={onClick} className={cn("flex items-center gap-2 text-sm font-semibold")}>
+    <button disabled={disabled} onClick={onClick} className={cn("min-h-[44px] min-w-[44px] flex items-center gap-2 text-sm font-semibold")}>
       <RiArrowLeftLine className="w-4 h-4 text-muted" /> {label}
     </button>
   );
