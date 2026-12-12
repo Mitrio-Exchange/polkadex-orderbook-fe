@@ -54,6 +54,122 @@ beforeEach(() => {
   state.nodeClose.mockReset().mockResolvedValue(undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
+describe("saved removal access", () => {
+  it("describes the status check with its current outcome and target key", async () => {
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(T.pending));
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(state.proxy));
+    expect(state.check).not.toHaveBeenCalled();
+  });
+
+  it("makes network details and the status action large enough for touch", async () => {
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    expect(screen.getByText(T.details)).toHaveClass("min-h-[44px]");
+    expect(check).toHaveClass("min-h-[44px]");
+  });
+
+  it("describes a storage retry and provides a touch target", async () => {
+    state.readError = true;
+    render(<Panel />, { wrapper });
+    const retry = await screen.findByRole("button", { name: T.retry });
+    expect(retry).toHaveAccessibleDescription(T.readFailed);
+    expect(retry).toHaveClass("min-h-[44px]");
+  });
+
+  it("does not attach the previous error to a replacement request for the same wallet", async () => {
+    state.attempts.set(state.main, pending());
+    state.check.mockRejectedValueOnce(new Error("offline"));
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByRole("button", { name: T.check }));
+    await screen.findByText(T.checkFailed);
+    const replacement = { ...pending(), hash: "0x" + "34".repeat(32), proxy: "0x" + "56".repeat(32) };
+    state.attempts.set(state.main, replacement);
+    act(() => { window.dispatchEvent(new Event("storage")); });
+    await screen.findByText(replacement.proxy);
+    expect(screen.queryByText(T.checkFailed)).toBeNull();
+    expect(screen.getByRole("button", { name: T.check })).toHaveAccessibleDescription(expect.stringContaining(replacement.proxy));
+  });
+
+  it("does not attribute a previous node to a new saved request", async () => {
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    await waitFor(() => expect(state.nodeClose).toHaveBeenCalledOnce());
+    await screen.findByText("archive.test");
+    state.attempts.set(state.main, { ...pending(), hash: "0x" + "34".repeat(32), proxy: "0x" + "56".repeat(32) });
+    act(() => { window.dispatchEvent(new Event("storage")); });
+    await screen.findByText("0x" + "56".repeat(32));
+    expect(screen.queryByText("archive.test")).toBeNull();
+  });
+
+  it("keeps focus on network details when a delayed lookup fails", async () => {
+    let fail!: (reason: Error) => void;
+    state.check.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByRole("button", { name: T.check }));
+    const stop = await screen.findByRole("button", { name: T.historyStop });
+    const details = screen.getByText(T.details);
+    details.focus();
+    await act(async () => fail(new Error("offline")));
+    await screen.findByText(T.checkFailed);
+    expect(details).toHaveFocus();
+    expect(stop).toHaveClass("min-h-[44px]");
+  });
+
+  it("focuses the warning again on an immediate failed retry", async () => {
+    state.attempts.set(state.main, pending());
+    state.check.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("offline"));
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    await userEvent.click(check);
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    await userEvent.click(check);
+    await waitFor(() => expect(state.check).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
+  });
+
+  it("does not reuse focus from a successful check for an unrelated node failure", async () => {
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByRole("button", { name: T.check }));
+    await waitFor(() => expect(state.check).toHaveBeenCalledOnce());
+    await userEvent.click(screen.getByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    let fail!: (reason: Error) => void;
+    state.nodeCheck.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    const node = screen.getByRole("button", { name: T.nodeCheck });
+    await userEvent.click(node);
+    await waitFor(() => expect(node).toBeDisabled());
+    const details = screen.getByText(T.details);
+    details.focus();
+    details.blur();
+    expect(document.body).toHaveFocus();
+    await act(async () => fail(new Error("offline")));
+    expect(await screen.findByRole("alert")).not.toHaveFocus();
+  });
+
+  it("focuses a failed keyboard lookup and describes the retry without resubmitting", async () => {
+    state.attempts.set(state.main, pending());
+    state.check.mockRejectedValueOnce(new Error("offline"));
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    check.focus();
+    await userEvent.keyboard("{Enter}");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveFocus();
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(T.checkFailed));
+    expect(state.check).toHaveBeenCalledOnce();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+});
+
 describe("removal recovery with real hooks and rendered status", () => {
   it("uses a chosen node only after explicit action and closes it after all search pages", async () => {
     state.attempts.set(state.main, searching());
@@ -188,6 +304,7 @@ describe("removal recovery with real hooks and rendered status", () => {
     await userEvent.click(await screen.findByRole("button", { name: T.historyContinue }));
     state.readError = true; act(() => { window.dispatchEvent(new Event("storage")); });
     expect(await screen.findByText(T.readFailed)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: T.historyStop })).toHaveClass("min-h-[44px]");
     await userEvent.click(screen.getByRole("button", { name: T.historyStop }));
     await waitFor(() => expect(state.check.mock.calls[0][2].aborted).toBe(true));
   });
