@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { keyElsewhereMessage } from "./backup";
-import { gateDecision, signingRoute, tradingKeyMessage, unlockToReadMessage } from "./signingGate";
+import { gateDecision, signingRoute, tradingKeyMessage, unlockToReadMessage, unlockToSignMessage, otherAccountMessage } from "./signingGate";
 
 describe("signingRoute", () => {
   it("routes to the extension when there is no separate trading account", () => {
@@ -44,9 +44,17 @@ describe("gateDecision", () => {
   });
 
   it("names the remedy, and does not send anyone to their wallet to sign", () => {
-    expect(tradingKeyMessage()).toMatch(/trading account/);
+    expect(tradingKeyMessage()).toMatch(/choose.*key/i);
+    expect(tradingKeyMessage()).toMatch(/device|browser/i);
     expect(tradingKeyMessage()).not.toMatch(/approve|extension popup/i);
-    expect(unlockToReadMessage()).toMatch(/^Unlock your trading account/);
+    expect(unlockToReadMessage()).toMatch(/^Unlock this device/i);
+    expect(unlockToReadMessage()).toMatch(/orders.*(funds|balances)/i);
+    expect(unlockToSignMessage()).toMatch(/^Unlock this device/i);
+    expect(unlockToSignMessage()).not.toBe(unlockToReadMessage());
+    expect(otherAccountMessage()).toMatch(/(choose|select|switch).*wallet/i);
+    for (const message of [tradingKeyMessage(), unlockToReadMessage(), unlockToSignMessage(), otherAccountMessage()]) {
+      expect(message).not.toMatch(/account|signature|\bsign\b|extension/i);
+    }
   });
 
   it("asks for an unlock only on the local route", () => {
@@ -114,4 +122,12 @@ describe("gateDecision", () => {
       if (d.action === "unlock") expect(d.address.length).toBeGreaterThan(0);
     }
   });
+});
+
+it.each([true, false, undefined])("refuses a blank local key before unlock or write, locked: %s", isLocked => {
+  for (const address of ["", "   "]) {
+    expect(gateDecision({ route: "local", address, isLocked })).toEqual({
+      action: "blocked", reason: "chooseKey", message: tradingKeyMessage(),
+    });
+  }
 });
