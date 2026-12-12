@@ -1,5 +1,5 @@
 import { TRADE_VIEW } from "@/copy/tradeView";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createChart,
   type CandlestickData,
@@ -137,6 +137,16 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
 
   /* ---------------- the library ---------------- */
 
+  const selectedInterval = useRef<HTMLButtonElement>(null);
+  const retryPanel = useRef<HTMLDivElement | null>(null);
+  // Automatic recovery can remove Try again while the user is still on it.
+  const trackRetry = useCallback((panel: HTMLDivElement | null) => {
+    if (!panel && retryPanel.current?.contains(document.activeElement)) {
+      selectedInterval.current?.focus();
+    }
+    retryPanel.current = panel;
+  }, []);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -217,17 +227,18 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   const label = RESOLUTIONS.find((r) => r.value === resolution)?.label ?? resolution;
 
   return (
-    <Card className="relative h-[340px] overflow-hidden flex flex-col">
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border">
-        <div role="group" aria-label={CHART_COPY.interval} className="flex gap-1">
+    <Card className="relative min-h-[340px] overflow-hidden flex flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border">
+        <div role="group" aria-label={CHART_COPY.interval} className="flex flex-wrap gap-1">
           {RESOLUTIONS.map((r) => (
             <button
               key={r.value}
+              ref={r.value === resolution ? selectedInterval : undefined}
               type="button"
               onClick={() => setResolution(r.value)}
               aria-pressed={r.value === resolution}
               className={cn(
-                "px-2 py-1 rounded-md text-xs font-semibold",
+                "min-w-[44px] min-h-[44px] px-2 py-1 rounded-md text-xs font-semibold",
                 r.value === resolution ? "bg-surface-2 text-text" : "text-muted hover:text-text"
               )}
             >
@@ -237,7 +248,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
         </div>
         {/* Quiet, because the chart is still right up to its last good bar. */}
         {view.state === "ready" && error && (
-          <span className="text-[11px] text-muted">{CHART_COPY.stale}</span>
+          <span role="status" className="text-[11px] text-muted">{CHART_COPY.stale}</span>
         )}
       </div>
 
@@ -248,7 +259,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
           {candleRows.length > bars.length && <span>{TRADE_VIEW.gaps}</span>}
         </div>
       )}
-      <div className="relative flex-1 min-h-0">
+      <div className="relative flex-1 min-h-[180px] grid">
         <div
           ref={containerRef}
           role="img"
@@ -256,21 +267,24 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
           className={cn("absolute inset-0", view.state !== "ready" && "invisible")}
         />
         {view.state !== "ready" && (
-          <div className="absolute inset-0 grid place-items-center px-6 text-center">
+          <div className="grid place-items-center p-4 text-center">
             {view.state === "loading" ? (
-              <div className="flex items-center gap-2 text-sm text-muted">
-                <Spinner className="w-4 h-4" />
+              <div role="status" className="flex items-center gap-2 text-sm text-muted">
+                <div aria-hidden="true"><Spinner className="w-4 h-4" /></div>
                 {CHART_COPY.loading}
               </div>
             ) : view.state === "failed" ? (
-              <div className="flex flex-col items-center gap-3">
+              <div key="retry" ref={trackRetry} className="flex flex-col items-center gap-3">
                 <p role="alert" className="text-sm text-muted">{CHART_COPY.failed}</p>
-                <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+                <Button className="min-h-[44px] min-w-[44px]" variant="secondary" size="sm" onClick={() => {
+                  selectedInterval.current?.focus();
+                  setReloadKey((k) => k + 1);
+                }}>
                   {CHART_COPY.retry}
                 </Button>
               </div>
             ) : (
-              <p className="text-sm text-muted max-w-xs">
+              <p role="status" className="text-sm text-muted max-w-xs">
                 {view.state === "empty"
                   ? (resolution === "1D" ? CHART_COPY.emptyDaily : CHART_COPY.empty)
                   : view.state === "unsupported"

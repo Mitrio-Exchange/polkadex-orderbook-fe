@@ -1,3 +1,4 @@
+import { PriceChart } from "../../src/components/trading/PriceChart";
 import { CancelOrderButton } from "../../src/components/trading/CancelOrderButton";
 import { AllMarketsCancel } from "../../src/components/trading/AllMarketsCancel";
 import { CancelAllOrdersButton } from "../../src/components/trading/CancelAllOrdersButton";
@@ -58,7 +59,7 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (
+        {params.has("priceChart") ? <div className="p-3"><PriceChart marketName="PDEX/USDT" /></div> : params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (
           <div className="px-3">
             {["61", "62"].map(orderId => (
               <div key={orderId} className="flex justify-between items-center gap-2 py-2">

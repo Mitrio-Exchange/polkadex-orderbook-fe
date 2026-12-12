@@ -7,6 +7,50 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 207, Advanced chart access (#89)
+
+Advanced chart intervals and retry controls have 44 px minimum targets. They wrap with large text. Loading, empty periods and paused updates have status roles. If the focused retry button disappears, focus returns to the selected interval.
+
+**Red run.**
+
+With .env.example at bc57226, 4 failed and 19 passed in the component suite. Three Chrome tests failed. At 3c20c0f, 5 failed and 20 passed with automatic recovery added. Chrome still had three failures.
+
+**Green run.**
+
+All 25 component and four focused Chrome cases passed. The full suite passed 7,157 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 151 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop loading status | Loading context |
+| Expose nested spinner | Single loading status |
+| Drop empty status | Empty period |
+| Drop paused status | Paused updates |
+| Remove retry panel tracking | Automatic focus |
+| Focus interval on every price arrival | Focus elsewhere |
+| Target default interval | Daily retry |
+| Shrink interval buttons | Phone targets |
+| Shrink retry | Phone targets |
+| Skip manual focus | Chrome Enter |
+| Collapse plot | Double text |
+
+A first probe removing the focus condition passed because the browser retained the outside target. Moving focus after bars arrived exposed the regression in the same test.
+
+**Pre-submission review.**
+
+Reviewed the full diff against main c604e30, #89, #317 reflow, #318 polling and the Advanced trade layout. Component focus checks passed before Chrome did. Explicit focus on retry fixed Enter in Chrome. Checked full visibility after vertical scrolling. Added a timed recovery check at 320 px with double text, including stale updates and price gaps. Rechecked the final diff and test evidence.
+
+**Remaining work.**
+
+Keep #89 open. Chrome used the real chart with simulated history. Screen readers, physical devices, 400% zoom, app switching and performance still need qualification. Next check device signing messages (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: bc57226 | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+- TDD-red: bc57226 | e2e/layout/price-chart.spec.ts | src/components/trading/PriceChart.tsx
+- TDD-red: 3c20c0f | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+
 ## 2026-12-12 - Iteration 206, Advanced chart recovery (#56)
 
 Advanced charts retry the full history window after an initial failure or long gap. A failed read no longer looks like an empty market. Existing prices remain visible during retries. Chart messages and interval labels use shared copy.
