@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";\nimport { describe, expect, it } from "vitest";
 
 import {
   canSignHere,
@@ -32,7 +32,9 @@ describe("classifyTradingAccounts", () => {
 
     // Asserts the SHAPE of the note - it names where the key is and what to do
     // - without pinning the sentence, which would break on any rewording.
+    expect(entry.note).toBe(S.keyElsewhere);
     expect(entry.note).toContain("another browser");
+    expect(entry.note).toMatch(/backup file/i);
     expect(String(entry.note).length).toBeGreaterThan(20);
   });
 
@@ -60,7 +62,9 @@ describe("classifyTradingAccounts", () => {
 
     expect(entries).toHaveLength(1);
     expect(entries[0].state).toBe("unregistered");
-    expect(entries[0].note).toContain("Not registered on chain");
+    expect(entries[0].note).toBe(S.keyNotReady);
+    expect(entries[0].note).toMatch(/set up|choose/i);
+    expect(entries[0].note).not.toMatch(/on chain/i);
   });
 
   it("reports every account exactly once across the three states", () => {

@@ -35,7 +35,7 @@ test("the connect flow lists the wallet's accounts and names a key held in anoth
     await connect(app.page, "e2e Fe4");
     const text = await said(app.page, info, "trading-step-elsewhere");
     expect(text).toMatch(/another browser|other browser|elsewhere|this browser/i);
-    await expect(app.page.locator("button:disabled", { hasText: "Trading account" }).first()).toBeVisible();
+    await expect(app.page.locator("button:disabled", { hasText: SETUP_REVIEW.deviceKey }).first()).toBeVisible();
   } finally { await close(app, info); }
 });
 
