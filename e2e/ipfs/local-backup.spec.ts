@@ -1,3 +1,4 @@
+import { SEND_TO_WALLET as send } from "../../src/copy/sendToWallet";
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -366,4 +367,48 @@ test("reviews a transfer file import and cancels by keyboard at 320 CSS pixels",
   await expect(page.getByText(transfer.fileStoreFailed, { exact: true })).toHaveCount(0);
   const restored = await page.evaluate(key => localStorage.getItem(key), journal);
   expect(JSON.parse(restored!)).toMatchObject({ imported: true, hash, outcome: { state: "unknown", hash } });
+});
+
+test("checks saved send retry and History at 320 CSS pixels", async ({ page }) => {
+  await cryptoWaitReady();
+  const main = new Keyring({ type: "sr25519", ss58Format: 42 }).addFromUri("//Alice").address;
+  const pallet = process.env.VENUE_PALLET!;
+  const scope = JSON.stringify(["venue-withdrawal", 1, process.env.VENUE_GENESIS_HASH!.toLowerCase(),
+    Number(process.env.VENUE_ID), pallet.charAt(0).toLowerCase() + pallet.slice(1), main]);
+  await page.addInitScript(({ key, main, scope }) => {
+    localStorage.setItem(key, JSON.stringify({ mainAddress: main, tradeAddress: "" }));
+    localStorage.setItem(scope, "unreadable");
+  }, { key: savedAccountKey, main, scope });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("./#/wallet/send");
+  const retry = page.getByRole("button", { name: send.retryRead });
+  await expect(retry).toBeVisible();
+  await expect.soft(retry).toHaveAccessibleDescription(send.readFailed, { timeout: 800 });
+  const saved = page.getByRole("region", { name: send.saved });
+  const history = saved.getByRole("link");
+  const measure = async (control: typeof retry) => {
+    for (const size of [100, 200]) {
+      await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, size);
+      const box = (await control.boundingBox())!;
+      expect.soft(box.height).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width).toBeGreaterThanOrEqual(44);
+      expect.soft(box.x).toBeGreaterThanOrEqual(0);
+      expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  };
+  await measure(retry);
+  await page.evaluate(({ main, scope }) => {
+    localStorage.setItem(scope, JSON.stringify({ scope, attempts: [
+      { main, nonce: 1, asset: "native", amount: "5", decimals: 0, ticker: "Unit", state: "pending", seq: null },
+    ] }));
+  }, { main, scope });
+  await retry.press("Enter");
+  await expect(saved).toBeVisible();
+  await expect.soft(saved).toBeFocused({ timeout: 800 });
+  await page.keyboard.press("Tab");
+  await expect.soft(history).toBeFocused({ timeout: 800 });
+  await measure(history);
+  await expect(history).toHaveAttribute("href", /wallet\/activity\?tab=withdrawals$/);
 });

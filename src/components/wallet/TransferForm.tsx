@@ -8,7 +8,7 @@ import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/ven
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import type { TransferOutcome, TransferPhase } from "@/lib/wallet/transferProgress";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
@@ -185,6 +185,17 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       nativeBalance: walletBalanceState === "ready" ? nativeRow?.funding : null,
       nativeDecimals: venueNative.decimals, fee: quotedFeeText(quote) }) : null;
   const savedSends = withdrawal ? withdraw.attempts : undefined;
+  const savedId = useId();
+  const [retryFocused, setRetryFocused] = useState(false);
+  const showRetry = withdrawal && (withdraw.readFailed || (retryFocused && withdraw.reading));
+  useLayoutEffect(() => {
+    if (!retryFocused || showRetry) return;
+    setRetryFocused(false);
+    if (withdrawal && document.activeElement === document.body) {
+      document.getElementById(savedId + (savedSends?.length ? "-records" : "-coin"))?.focus();
+    }
+  }, [retryFocused, showRetry, withdrawal, savedId, savedSends]);
+
   const samePending = !!row && hasDecimals && savedSends?.some(a => a.state === "pending" && a.asset === row.id &&
     textUnits(amount, decimals)?.toString() === a.amount);
   const sendHeld = withdrawal && (withdraw.readFailed || withdraw.reading || samePending);
@@ -262,9 +273,13 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   return (
     <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
       {direction === "to-trading" && <DepositRecoveryFile recovery={recovery} disabled={busy} onReviewChange={setFileReview} />}
-      {withdrawal && withdraw.readFailed && <div>
-        <p role="alert">{S.readFailed}</p>
-        <Button variant="secondary" onClick={withdraw.retrySaved}>{S.retryRead}</Button>
+      {showRetry && <div>
+        <p role="alert" id={savedId}>{S.readFailed}</p>
+        <Button variant="secondary" className="min-h-[44px] max-w-full" aria-describedby={savedId}
+          onFocus={() => setRetryFocused(true)} onBlur={() => setRetryFocused(false)}
+          aria-disabled={withdraw.reading} onClick={() => { if (!withdraw.reading) withdraw.retrySaved(); }}>
+          {S.retryRead}
+        </Button>
       </div>}
       {!fixedDirection && <fieldset disabled={busy} className="contents">
         <Segmented
@@ -289,7 +304,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       </div>}
 
       <Field label={M.coin}>
-        <Select disabled={busy || inTrade} value={row?.id ?? ""} onChange={(e) => {
+        <Select id={savedId + "-coin"} disabled={busy || inTrade} value={row?.id ?? ""} onChange={(e) => {
           setAssetChoice({ value: e.target.value, exact: true }); setAmount(""); setSuggested(false);
         }}>
           {!row && <option value="">{loading ? T.loadingCoin : T.pickCoin}</option>}
@@ -432,7 +447,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
           </Link>
         </span>
       </div>
-      {!!savedSends?.length && !withdraw.readFailed && <section aria-label={S.saved} className="grid gap-2">
+      {!!savedSends?.length && !withdraw.readFailed && <section id={savedId + "-records"} tabIndex={-1} aria-label={S.saved} className="grid gap-2">
         <h2 className="font-semibold">{S.saved}</h2>
         <ul className="grid gap-2">{savedSends.slice().reverse().map(a => <li key={a.nonce}>
           <p>{unitsText(a.amount, a.decimals)} {S.namedCoin(a.ticker, a.asset)}</p>
@@ -440,7 +455,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
           {a.seq !== null && <p>{S.exchangeRecord(a.seq)}</p>}
           <p>{a.state === "requested" ? S.received : a.state === "refused" ? S.refused : S.pending}</p>
         </li>)}</ul>
-        <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-accent-2">{P.activity}</Link>
+        <Link to={historyLink(HISTORY_TAB.withdrawals)} className="inline-flex items-center min-h-[44px] text-accent-2">{P.activity}</Link>
       </section>}
     </Card>
   );

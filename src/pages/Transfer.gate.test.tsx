@@ -30,6 +30,7 @@ const localFunds = { ...nativeFunds, asset: { ...nativeFunds.asset, id: "local:7
 let funds = [nativeFunds];
 let savedRequests: { nonce: number; asset: string; amount: string; decimals: number; ticker: string; state: string; seq: number | null }[] = [];
 let savedFailed = false;
+let savedReading = false;
 const retrySaved = vi.fn();
 
 let addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
@@ -40,7 +41,7 @@ let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
 
 vi.mock("@orderbook/core/hooks", () => ({
   useDeposit: () => ({ mutateAsync: depositMutate, loading: false }),
-  useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed, retrySaved }),
+  useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed, reading: savedReading, retrySaved }),
   useFunds: () => ({
     walletBalanceState: "ready", tradingBalanceState: "ready", balances: funds,
   }),
@@ -100,7 +101,7 @@ const render = (path: string) =>
 
 beforeEach(() => {
   funds = [nativeFunds];
-  savedRequests = []; savedFailed = false; retrySaved.mockClear();
+  savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockClear();
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
@@ -406,6 +407,68 @@ it("tells the sender where the request can be read again after confirmation", as
   await typeAmount("2");
   await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByText("Open Send to wallet on this device to see your saved request.")).toBeVisible();
+});
+
+it("gives the saved send retry a touch target", () => {
+  savedFailed = true;
+  render("/wallet/send");
+  const retry = screen.getByRole("button", { name: SEND_TO_WALLET.retryRead });
+  expect(retry).toHaveClass("min-h-[44px]");
+});
+
+it("gives saved send History a touch target without moving focus on entry", () => {
+  savedRequests = [{ nonce: 1, asset: "native", amount: "5", decimals: 0, ticker: "Unit", state: "pending", seq: null }];
+  render("/wallet/transfer?direction=to-funding");
+  const region = screen.getByRole("region", { name: SEND_TO_WALLET.saved });
+  expect(region).not.toHaveFocus();
+  expect(within(region).getByRole("link")).toHaveClass("min-h-[44px]");
+});
+
+it("moves keyboard focus from a successful retry to the recovered sends", async () => {
+  savedFailed = true;
+  const route = <MemoryRouter initialEntries={["/wallet/send"]}><Transfer /></MemoryRouter>;
+  const view = rtlRender(route);
+  const retry = screen.getByRole("button", { name: SEND_TO_WALLET.retryRead });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(retrySaved).toHaveBeenCalledOnce();
+  savedFailed = false;
+  savedRequests = [{ nonce: 1, asset: "native", amount: "5", decimals: 0, ticker: "Unit", state: "pending", seq: null }];
+  view.rerender(<MemoryRouter initialEntries={["/wallet/send"]}><Transfer /></MemoryRouter>);
+  const region = screen.getByRole("region", { name: SEND_TO_WALLET.saved });
+  expect(region).toHaveFocus();
+  await userEvent.tab();
+  expect(within(region).getByRole("link")).toHaveFocus();
+  expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
+it("describes why the saved send retry is needed", () => {
+  savedFailed = true;
+  render("/wallet/send");
+  expect(screen.getByRole("button", { name: SEND_TO_WALLET.retryRead })).toHaveAccessibleDescription(SEND_TO_WALLET.readFailed);
+});
+
+it.each([true, false])("keeps a pending saved read accessible and respects deliberate blur (%s)", async blur => {
+  savedFailed = true;
+  const route = () => <MemoryRouter initialEntries={["/wallet/send"]}><Transfer /></MemoryRouter>;
+  const view = rtlRender(route());
+  const retry = screen.getByRole("button", { name: SEND_TO_WALLET.retryRead });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  savedFailed = false;
+  savedReading = true;
+  view.rerender(route());
+  expect(retry).toHaveFocus();
+  expect(retry).toHaveAttribute("aria-disabled", "true");
+  await userEvent.keyboard("{Enter}");
+  expect(retrySaved).toHaveBeenCalledOnce();
+  if (blur) retry.blur();
+  savedReading = false;
+  view.rerender(route());
+  expect(retry).not.toBeInTheDocument();
+  if (blur) expect(document.body).toHaveFocus();
+  else expect(screen.getByRole("combobox")).toHaveFocus();
+  expect(withdrawMutate).not.toHaveBeenCalled();
 });
 
 it("lets the sender reread a failed local record without sending coins", async () => {

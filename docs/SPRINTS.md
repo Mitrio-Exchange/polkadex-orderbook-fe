@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 173, Saved send access (#89)
+
+The saved send retry describes the failed read. It keeps keyboard focus during a pending read and ignores repeated activation. On success, focus moves to the recovered records or the coin selector if there are none. Moving focus away cancels that handoff. The retry and saved History link have a minimum height of 44 CSS pixels.
+
+**Red run.**
+
+With .env.example, Vitest Transfer.gate.test.tsx at 6083b72 reported 3 failed and 34 passed for missing target sizes and focus. At 0f74731 Chrome with .env.ipfs.example measured 42 and 24 pixels, an empty description and inactive focus on both the region and link. At b812dc2 Vitest reported 6 failed and 34 passed including missing description and lost focus during delayed reads.
+
+**Green run.**
+
+All 137 focused transfer, recovery, progress and funding tests passed. The full suite passed 6,885 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 21 static-site and one maintenance case. At 320 CSS pixels both controls met 44 by 44 at 100% and 200% text. Enter recovered a local record and Tab reached History.
+
+**Mutation probes.**
+
+Ten mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove either minimum height | Retry and History touch targets |
+| Omit the retry description | Failed read description |
+| Drop focus tracking or region tab index | Keyboard recovery |
+| Hide retry during a read or drop disabled state or click guard | Pending read |
+| Ignore blur or break the coin selector ID | Intentional blur and empty recovery |
+
+**Pre-submission review.**
+
+Compared the diff with main f4f4c44, #89, #284 saved send guidance and #283 transfer result access. Traced both routes, local storage failure, the query retry and the withdrawal History link. Review identified the pending read, deliberate blur and empty result cases. Added failing tests before implementation. Rechecked the final diff for initial focus, repeated activation, a missing record and read-only recovery. Chrome used local development data with remote services blocked.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, physical devices, screen readers, actual zoom, reduced motion, app switching and phone performance budgets. Next check transfer errors for technical details and conflicting retry advice (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 6083b72 | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 0f74731 | e2e/ipfs/local-backup.spec.ts | src/components/wallet/TransferForm.tsx
+- TDD-red: b812dc2 | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+
 ## 2026-12-12 - Iteration 172, Saved send guidance (#56)
 
 Saved sends warn against sending the same coins again when the reply is unclear, missing from storage or affected by a change in another tab. A failed read names the button that reads the record again. An accepted request points to the wallet and to History for possible collection without promising arrival.
