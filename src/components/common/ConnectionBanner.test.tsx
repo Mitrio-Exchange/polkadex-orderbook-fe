@@ -100,13 +100,14 @@ it("offers a fresh session after a disconnection only when an alternate RPC is c
   expect(screen.getByRole("button",{name:"Check both links again"})).toBeVisible();
 });
 
-it.each(["gateway", "rpc"])("points a %s outage to History before a repeat attempt", async service => {
+it.each(["gateway", "rpc"])("points the %s outage to History before a repeat attempt", async service => {
   vi.stubEnv("VITE_STATUS_FEED_URL", "https://status.example.invalid/state.json");
   const state = snapshot();
   state.services.gateway = "up";
   if (service === "gateway") state.services.gateway = "down";
   else state.services.rpc = "down";
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify(state)));
+  render(<ConnectionBanner />);
   const status = await screen.findByRole("status");
   expect(status).toHaveTextContent(/check.*History.*before.*try/i);
 });
