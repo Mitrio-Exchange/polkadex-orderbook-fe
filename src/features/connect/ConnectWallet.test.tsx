@@ -239,6 +239,20 @@ describe("connecting through a reviewed device setup", () => {
     expect(provider.onRegisterTradeAccount).toHaveBeenCalledWith(expect.objectContaining({ mnemonic: "", resumeProxy: "old-proxy", deviceApproval: approval }));
   });
 
+  it("checks the original scope when only a later reviewed market is still listed", async () => {
+    const approval = { mode: "direct", scope: { markets: ["local:9_local:7", "local:2_local:7"],
+      max_order_notional: "100", daily_notional: "500", expires_at: 9000 }, checkOnly: true };
+    setup.data = { ...(setup.data as object), pending: { proxy: "old-proxy", approval } };
+    await reachSetup();
+    expect(screen.getByRole("alert")).toHaveTextContent(T.pending);
+    expect(screen.getByText(S.perTrade("0.0001", "USDT"))).toBeVisible();
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(provider.onRegisterTradeAccount).toHaveBeenCalledWith(expect.objectContaining({
+      mnemonic: "", resumeProxy: "old-proxy", deviceApproval: approval,
+    }));
+  });
+
   it("distinguishes an unreadable saved setup from network failure before signing", async () => {
     setup.isError = true;
     setup.error = { kind: "config", reason: "setup_unreadable", message: "internal detail" };

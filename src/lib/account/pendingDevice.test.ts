@@ -31,6 +31,13 @@ describe("resuming an uncertain device setup", () => {
 
   it.each([
     { markets: [] },
+    { markets: [123] },
+    { max_order_notional: null },
+    { max_order_notional: "0" },
+    { daily_notional: "99" },
+    { daily_notional: null },
+    { expires_at: null },
+    { expires_at: 0 },
     { markets: ["native_local:7", "native_local:7"] },
     { markets: ["native_local:7", "local:2_local:8"] },
     { markets: Array.from({ length: MAX_SCOPE_MARKETS + 1 }, (_, i) => "local:" + (100 + i) + "_local:7") },
@@ -42,6 +49,19 @@ describe("resuming an uncertain device setup", () => {
     localStorage.setItem(key, raw);
     expect(() => store.read()).toThrow(expect.objectContaining({ reason: "setup_unreadable", message: T.savedUnreadable }));
     expect(localStorage.getItem(key)).toBe(raw);
+  });
+
+  it.each(["", "broken"])("keeps even an empty or broken record blocked (%j)", raw => {
+    const store = storeFor("chain-a", 1, main);
+    store.write({ proxy, approval });
+    localStorage.setItem(localStorage.key(0)!, raw);
+    expect(() => store.read()).toThrow(expect.objectContaining({ reason: "setup_unreadable" }));
+  });
+
+  it("distinguishes denied storage from an absent record", () => {
+    const blocked = { ...localStorage, getItem: () => { throw new Error("private detail"); } } as Storage;
+    expect(() => pendingDeviceStore("chain-a", 1, main, blocked).read())
+      .toThrow(expect.objectContaining({ reason: "setup_unreadable", message: T.savedUnreadable }));
   });
 
   it("saves only public permissions and resumes as a status check", () => {
