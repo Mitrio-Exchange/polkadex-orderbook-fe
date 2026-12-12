@@ -149,6 +149,22 @@ it.each(["reading", "readFailed"] as const)("withholds empty sends during a save
   expect(activity.getByText("No sends in progress.")).toBeVisible();
 });
 
+it("keeps the saved check when the venue fails and drops stale data when the local read fails", () => {
+  connect();
+  txs.isWithdrawError = true;
+  savedSends.attempts = [{ state: "pending", nonce: 13 }];
+  const view = render(ui());
+  const activity = section("In progress");
+  expect(activity.getByText("We could not read your sends.")).toBeVisible();
+  expect(activity.getByRole("link", { name: /check.*saved send/i })).toBeVisible();
+  txs.isWithdrawError = false;
+  savedSends.readFailed = true;
+  view.rerender(ui());
+  expect(activity.getByText("We could not check saved requests on this device.")).toBeVisible();
+  expect(activity.queryByRole("link", { name: /check.*saved send/i })).toBeNull();
+  expect(activity.getByRole("link", { name: /91.*SEND/ })).toBeVisible();
+});
+
 it("keeps one saved check alongside live sends and clears it only on journal resolution", () => {
   connect();
   txs.allWithdrawals = [move("PENDING", "SEND")];
