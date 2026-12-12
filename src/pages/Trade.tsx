@@ -1,7 +1,7 @@
 import { TERMINAL } from "@/copy/terminal";
 import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
 import { HISTORY } from "@/copy/history";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useMarkets, useBookLevels, useDepthBook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
@@ -712,12 +712,15 @@ function LabeledInput({
   problem?: string | null;
   autoFocus?: boolean;
 }) {
+  const id = useId();
+  const errorId = id + "-error";
   return (
     <div>
-      <div className="text-[11px] text-muted mb-1">{label}</div>
-      <Input aria-label={label} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
+      <label htmlFor={id} className="block text-[11px] text-muted mb-1">{label}</label>
+      <Input id={id} aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined}
+        inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
       {problem && (
-        <p role="alert" className="text-[11px] text-down mt-1">
+        <p id={errorId} role="alert" className="text-[11px] text-down mt-1">
           {problem}
         </p>
       )}
