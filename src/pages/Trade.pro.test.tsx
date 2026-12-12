@@ -121,6 +121,13 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it("keeps a touch target for the Advanced action on both sides", async () => {
+    await renderPro();
+    expect(screen.getByRole("button", { name: "Buy Unit" })).toHaveClass("min-h-[44px]");
+    await userEvent.click(screen.getByRole("button", { name: "Sell" }));
+    expect(screen.getByRole("button", { name: "Sell Unit" })).toHaveClass("min-h-[44px]");
+  });
+
   it("omits blank order units and distinguishes each action from the side control", async () => {
     data.markets = [{ ...MARKET, baseAsset: { ...MARKET.baseAsset, ticker: " " },
       quoteAsset: { ...MARKET.quoteAsset, ticker: undefined } }];

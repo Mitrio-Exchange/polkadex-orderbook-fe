@@ -46,3 +46,16 @@ for (const [width, text] of [[320, 100], [320, 200], [1024, 100], [1280, 100], [
     }
   });
 }
+
+test("Advanced wallet connection has a phone touch target before sign in", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/e2e/layout/index.html?advancedWaiting");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+  const connect = form.getByRole("button", { name: TERMS.connectWallet, exact: true });
+  await connect.focus();
+  await expect(connect).toBeFocused();
+  await expect(connect).toBeInViewport({ ratio: 0.99 });
+  expect((await connect.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
