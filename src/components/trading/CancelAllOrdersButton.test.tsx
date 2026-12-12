@@ -1,11 +1,13 @@
+import { TERMINAL } from "@/copy/terminal";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CancelAllOrdersButton } from "./CancelAllOrdersButton";
 
 const bulk = vi.hoisted(() => vi.fn());
+let pending = false;
 const pair = { isLocked: true, unlock: vi.fn(() => { throw new Error("Password required"); }) };
-vi.mock("@orderbook/core/hooks", () => ({ useCancelAllOrders: () => ({ mutateAsync: bulk, isPending: false }) }));
+vi.mock("@orderbook/core/hooks", () => ({ useCancelAllOrders: () => ({ mutateAsync: bulk, isPending: pending }) }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { getPair: () => pair } }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" } }),
@@ -13,6 +15,7 @@ vi.mock("@orderbook/core/providers/user/profile", () => ({
 
 beforeEach(() => {
   bulk.mockReset().mockResolvedValue(1);
+  pending = false;
   pair.isLocked = true;
 });
 
@@ -22,6 +25,19 @@ function control(market = "PDEX-2", marketLabel = "PDEX/USDT") {
 const action = { name: "Cancel all on PDEX/USDT" };
 const review = () => userEvent.click(screen.getByRole("button", action));
 const confirm = () => userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+
+it("keeps the named action disabled while waiting for unlock", async () => {
+  render(control());
+  await review(); await confirm();
+  expect(screen.getByRole("button", action)).toBeDisabled();
+  expect(bulk).not.toHaveBeenCalled();
+});
+
+it("uses the shared pending label while cancellation is in flight", () => {
+  pending = true;
+  render(control());
+  expect(screen.getByRole("button", { name: TERMINAL.cancelling })).toBeDisabled();
+});
 
 it("names the reviewed market when unlocking", async () => {
   render(control());
