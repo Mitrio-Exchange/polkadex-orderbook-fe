@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 156, Local key removal feedback (#56)
+
+The browser now names the key during removal and reports success once. If the provider throws, the page keeps technical details private, explains that the outcome is unknown and asks the user to reload and check the keys. A failed attempt clears the typed confirmation. A missing tool still has its own guidance.
+
+**Red run.**
+
+With .env.example, vitest on TradingAccounts.test.tsx at 68d13a6 exposed private storage detail and gave a generic saved status instruction for a non-Error. At 8881335 the page showed a chain prompt and a vague success message, and localRemoval.test.tsx received an extra provider alert. Review test e54f691 expected an empty field and received REMOVE twice. Moved the focus assertion before the second click at f9c4086 because a pointer interaction changes focus.
+
+**Green run.**
+
+All 1,905 focused page, provider and copy tests passed. The initial concurrent run hit a five-second timeout in serviceRpc.test.ts. Both RPC tests passed alone and the unchanged full suite passed 6,733 tests in 291 files on rerun. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All seven changes failed tests and were restored before verification.
+
+| Change | Failing check |
+| --- | --- |
+| Forward the original error, use generic failure text or remove the reload instruction | Private local removal failures |
+| Keep typed confirmation | Private local removal failures, fresh confirmation |
+| Restore chain progress or remove the key from the success notice | Local progress and one success |
+| Restore the second provider notice | Provider leaves feedback to the page |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main e21c46f, #56, #262 export errors and #264 warning focus. Traced the local store, selection reset and session cleanup through the provider. Found the duplicate provider alert, chain wording during local removal and a confirmation still valid after failure. Added failing tests before each correction. Rechecked missing tools, retries, focus, copy checks and separation from exchange fee review.
+
+**Remaining work.**
+
+Keep #56 open for the wider language audit. Provider tests use a simulated store. Chrome checked cancellation with a development key. No live key was removed. Next check keyboard and touch access to the exchange removal fee review (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain its latest copy before release.
+
+- TDD-red: 68d13a6 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 68d13a6 | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+- TDD-red: 8881335 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 8881335 | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+- TDD-red: 8881335 | src/core/providers/user/connectWalletProvider/localRemoval.test.tsx | src/core/providers/user/connectWalletProvider/index.tsx
+- TDD-red: e54f691 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+
 ## 2026-12-12 - Iteration 155, Local key removal access (#89)
 
 Opening local key removal focuses the confirmation field and describes the backup requirement. Only the active trading key warns of disconnection. Each key exposes its expanded state. Cancellation returns focus to its opener and failure focuses the warning. Controls have a minimum height of 44 CSS pixels.
