@@ -1,6 +1,8 @@
+import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import type { ScopeInput } from "@/venue/codec";
 import { MARKET } from "@/venue/codec";
-import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { parseDecimal, pow10, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 
 // Product defaults (decision D7). Duration is 90 runtime rolling windows, not a fixed number of days.
 export const DEVICE_LIMITS = { perOrder: "1000", rolling: "5000", windows: 90 } as const;
@@ -42,27 +44,38 @@ export const scopePlan = (markets: { id: string; quoteAsset: { id: string } }[],
   return { state: "ready", markets: ids };
 };
 
+export class DeviceScopeError extends Error {}
+
+function limitUnits(text: string, decimals: number): bigint {
+  const amount = parseDecimal(text);
+  if (!amount || !amount.digits) throw new DeviceScopeError(T.invalid);
+  if (amount.scale > decimals) throw new DeviceScopeError(T.limitSize);
+  const units = amount.digits * pow10(decimals - amount.scale);
+  if (units >= 2n ** 128n) throw new DeviceScopeError(T.limitSize);
+  return units;
+}
+
 export const buildDeviceScope = (input: {
   markets: string[]; quoteDecimals: number; perOrder: string; rolling: string; block: number; dailyWindow: number;
 }): ScopeInput => {
   const markets = input.markets.map((m) => m.replace("-", "_"));
   // Empty means EVERY market to the pallet, with no quote restriction: never send it by mistake.
-  if (markets.length === 0) throw new Error("No markets to trade. Load the markets first.");
-  if (markets.length > MAX_SCOPE_MARKETS) throw new Error("Too many markets for one device.");
+  if (markets.length === 0) throw new DeviceScopeError(S.noMarkets);
+  if (markets.length > MAX_SCOPE_MARKETS) throw new DeviceScopeError(S.tooMany);
   // One quote coin per scope, because both limits are counted in it; each market once.
   if (new Set(markets).size !== markets.length || new Set(markets.map((m) => m.split("_")[1])).size > 1) {
-    throw new Error("The markets must be different and share one quote coin.");
+    throw new DeviceScopeError(T.marketDetails);
   }
   if (markets.some((m) => !MARKET.test(m)) || !Number.isInteger(input.quoteDecimals) || input.quoteDecimals < 0 || input.quoteDecimals > 38) {
-    throw new Error("The market's units are not known.");
+    throw new DeviceScopeError(T.marketDetails);
   }
-  const perOrder = textUnits(input.perOrder.trim(), input.quoteDecimals);
-  const rolling = textUnits(input.rolling.trim(), input.quoteDecimals);
+  const perOrder = limitUnits(input.perOrder, input.quoteDecimals);
+  const rolling = limitUnits(input.rolling, input.quoteDecimals);
+  if (rolling < perOrder) throw new DeviceScopeError(T.invalid);
   const expiry = input.block + input.dailyWindow * DEVICE_LIMITS.windows;
-  if (perOrder === null || rolling === null || perOrder <= 0n || rolling < perOrder || rolling >= 2n ** 128n ||
-      !Number.isSafeInteger(input.block) || input.block < 0 || !Number.isSafeInteger(input.dailyWindow) ||
+  if (!Number.isSafeInteger(input.block) || input.block < 0 || !Number.isSafeInteger(input.dailyWindow) ||
       input.dailyWindow <= 0 || !Number.isSafeInteger(expiry)) {
-    throw new Error("Use positive limits. The total must cover one trade.");
+    throw new DeviceScopeError(T.networkTiming);
   }
   return { markets, max_order_notional: perOrder.toString(), daily_notional: rolling.toString(), expires_at: expiry };
 };

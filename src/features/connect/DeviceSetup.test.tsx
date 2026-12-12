@@ -37,6 +37,60 @@ const open = (props = {}) => {
   button. The limits form is behind "Change limits".
 */
 describe("the one setup screen", () => {
+  it.each([{ dailyWindow: 0 }, { block: -1 }, { block: Number.MAX_SAFE_INTEGER }])(
+    "explains unavailable network timing before wallet setup with %j", async change => {
+      const { confirm, estimate } = open({ facts: { ...facts, ...change }, sponsorEnabled: false });
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(/network/i);
+      expect(alert).toHaveTextContent(T.networkTiming);
+      expect(alert).not.toHaveTextContent(T.invalid);
+      expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+      expect(estimate).not.toHaveBeenCalled();
+      expect(confirm).not.toHaveBeenCalled();
+    }
+  );
+
+  it("asks for refreshed market details when coin precision is unknown", async () => {
+    const { confirm, estimate } = open({ sponsorEnabled: false, markets: [
+      { id: "native-local:7", baseAsset: pdex, quoteAsset: { ...usdt, decimal: -1 } },
+    ] });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/market/i);
+    expect(alert).toHaveTextContent(T.marketDetails);
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(estimate).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it.each(["0.0000001", "340282366920938463463374607431769"])(
+    "explains precision or size for %s and lets the user correct it before signing", async value => {
+      const { confirm } = open();
+      await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+      const input = screen.getByLabelText(/Most per trade/);
+      await userEvent.clear(input);
+      await userEvent.type(input, value);
+      await userEvent.click(screen.getByRole("button", { name: T.review }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(/smallest unit/i);
+      expect(screen.getByRole("alert")).toHaveTextContent(T.limitSize);
+      expect(input).toHaveValue(value);
+      expect(confirm).not.toHaveBeenCalled();
+      await userEvent.clear(input);
+      await userEvent.type(input, "12.000001");
+      await userEvent.click(screen.getByRole("button", { name: T.review }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(confirm.mock.calls[0][0].scope.max_order_notional).toBe("12000001");
+    }
+  );
+
+  it("keeps unexpected setup errors out of the wallet review", async () => {
+    const { confirm } = open({ facts: { ...facts, get block() { throw new Error("internal detail"); } } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.invalid);
+    expect(screen.queryByText(/internal detail/)).toBeNull();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it("states D7's limits in the market's coin and confirms every market priced in it", async () => {
     const { confirm } = open();
     const review = await screen.findByRole("region", { name: S.title });

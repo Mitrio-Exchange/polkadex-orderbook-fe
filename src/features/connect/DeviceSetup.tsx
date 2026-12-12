@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Asset, Market } from "@orderbook/core/utils/orderbookService/types";
 import type { DeviceApproval, DeviceSetupFacts } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
 import { amountText } from "@/lib/trade/display";
-import { buildDeviceScope, deviceAmountText, DEVICE_LIMITS, quoteMarkets, scopePlan } from "@/lib/account/deviceScope";
+import { buildDeviceScope, DeviceScopeError, deviceAmountText, DEVICE_LIMITS, quoteMarkets, scopePlan } from "@/lib/account/deviceScope";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
 import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { Button } from "@/ui";
@@ -66,7 +66,10 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
     try {
       approval = { mode: input.mode, scope: buildDeviceScope({ markets: input.markets, quoteDecimals: input.quote.decimal,
         perOrder: input.perOrder, rolling: input.rolling, block: facts.block, dailyWindow: facts.dailyWindow }) };
-    } catch { setError(T.invalid); return; }
+    } catch (error) {
+      setError(error instanceof DeviceScopeError ? error.message : T.invalid);
+      return;
+    }
     inFlight.current = true;
     setBusy(true);
     try {

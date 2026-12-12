@@ -145,6 +145,8 @@ Iteration 138 checked Add funds and Send to wallet input corrections locally, in
 
 Iteration 139 checked Simple result touch targets at 320px and at 390px with double text. Device qualification remains open (#89).
 
+Iteration 140 checked device setup guidance and exact limit correction locally. The wider copy audit remains open (#56).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
