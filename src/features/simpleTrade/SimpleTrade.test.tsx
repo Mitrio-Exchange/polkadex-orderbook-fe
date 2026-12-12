@@ -1,3 +1,4 @@
+import { ORDER_READINESS } from "@/copy/orderReadiness";
 import { TERMS } from "@/copy/terms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -373,6 +374,11 @@ describe("buying with the Simple view", () => {
     await user.click(opener);
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByRole("button", { name: label })).toHaveFocus();
+    await user.tab({ shift: true });
+    const check = dialog.getByRole("button", { name: ORDER_READINESS.retry });
+    expect(check).toHaveFocus();
+    expect(check).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    await user.tab();
     await user.tab();
     const back = dialog.getByRole("button", { name: T.back });
     expect(back).toHaveFocus();
