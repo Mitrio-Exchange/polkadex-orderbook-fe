@@ -150,6 +150,8 @@ test("reviews a saved removal file and cancels by keyboard at 320 CSS pixels", a
   await expect(download).toHaveAccessibleDescription(/check.*downloads.*request file/i, { timeout: 600 });
   await expect(page.getByText(copy.pending, { exact: true })).toBeVisible();
 
+  // Reopen the saved request outside the automatic restore lookup.
+  await page.reload();
   const disclosure = page.getByText(copy.nodeTitle, { exact: true });
   await disclosure.press("Enter");
   const link = page.getByLabel(copy.nodeLabel);
