@@ -140,6 +140,7 @@ describe("linked keys page with its real query hook", () => {
     vi.mocked(Date.now).mockReturnValue(now + change);
     act(() => { window.dispatchEvent(new Event("focus")); });
     expect(await review.findByText(R.feeExpired)).toBeInTheDocument();
+    expect(review.getByRole("textbox")).toHaveAccessibleDescription(expect.stringContaining(R.feeExpired));
     expect(review.queryByText("0.000000000001 UNIT")).not.toBeInTheDocument();
     expect(review.getByRole("button", { name: "Remove from the exchange" })).toBeDisabled();
     expect(state.remove).not.toHaveBeenCalled();
@@ -540,6 +541,102 @@ it("tells the trader which backup file and password restore a key", async () => 
   await userEvent.click(await screen.findByRole("button", { name: "Use a backup file to restore a key" }));
   expect(screen.getByText(R.restoreHelp)).toBeVisible();
   expect(screen.getByText(R.filePasswordHint)).toBeVisible();
+});
+
+describe("exchange removal access", () => {
+  async function begin() {
+    open();
+    const trigger = await screen.findByRole("button", { name: T.removeExchange });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    const panel = screen.getByRole("group", { name: T.removeExchange });
+    const review = within(panel);
+    await review.findByText("0.000000000001 UNIT");
+    return {
+      trigger, panel,
+      input: review.getByRole("textbox"),
+      refresh: review.getByRole("button", { name: R.feeRefresh }),
+      cancel: review.getByRole("button", { name: "Not now" }),
+      confirm: review.getByRole("button", { name: T.removeExchange }),
+    };
+  }
+
+  it("focuses the fee review before typing and announces its expanded state", async () => {
+    const { trigger, panel, confirm } = await begin();
+    expect(panel).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(confirm).toBeDisabled();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
+  it("connects the confirmation field to consequences and the current estimate", async () => {
+    const { input } = await begin();
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(T.removeChain));
+    expect(input).toHaveAccessibleDescription(expect.stringContaining("0.000000000001 UNIT"));
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.orders));
+  });
+
+  it("returns to the opener after cancelling without submitting a request", async () => {
+    const { trigger, cancel } = await begin();
+    cancel.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("replaces a stale fee with the refusal and focuses the warning before retry", async () => {
+    state.remove.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason: "removal_fee_review", message: R.feeChanged }));
+    const { panel, input, confirm, refresh } = await begin();
+    await userEvent.type(input, "REMOVE");
+    await userEvent.click(confirm);
+    const warning = await within(panel).findByRole("alert");
+    expect(warning).toHaveFocus();
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.feeChanged));
+    expect(input).not.toHaveAccessibleDescription(expect.stringContaining("0.000000000001 UNIT"));
+    expect(confirm).toBeDisabled();
+    state.estimate.mockResolvedValueOnce({ fee: "2", symbol: "UNIT", decimals: 12, tokenSource: "node", quotedAt: Date.now() });
+    await userEvent.click(refresh);
+    await within(panel).findByText("0.000000000002 UNIT");
+    expect(input).toHaveAccessibleDescription(expect.stringContaining("0.000000000002 UNIT"));
+    expect(input).not.toHaveAccessibleDescription(expect.stringContaining(R.feeChanged));
+    expect(state.remove).toHaveBeenCalledOnce();
+  });
+
+  it("describes loading and failed estimates without moving focus away from typing", async () => {
+    let reject!: (error: Error) => void;
+    state.estimate.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: T.removeExchange }));
+    const review = within(screen.getByRole("group", { name: T.removeExchange }));
+    const input = review.getByRole("textbox");
+    await userEvent.type(input, "REM");
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.feeLoading));
+    await act(async () => reject(new Error("offline")));
+    await review.findByText(R.feeFailed);
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.feeFailed));
+    expect(input).toHaveFocus();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
+  it("returns to the key name when a pending request disables the opener", async () => {
+    const { trigger, input, cancel } = await begin();
+    state.removal = { version: 1, main: state.main, proxy: state.proxy, hash: `0x${"ab".repeat(32)}`,
+      beforeBlock: "1000", createdAt: 1, observedBlock: null, state: "pending" };
+    act(() => { window.dispatchEvent(new Event(DEVICE_REMOVAL_EVENT)); });
+    await waitFor(() => expect(trigger).toBeDisabled());
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.blocked));
+    await userEvent.click(cancel);
+    expect(screen.getByText(S.deviceKey)).toHaveFocus();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
+  it("gives every fee review action a touch target", async () => {
+    const { trigger, refresh, input, cancel, confirm } = await begin();
+    for (const control of [trigger, refresh, input, cancel, confirm]) {
+      expect(control).toHaveClass("min-h-[44px]");
+    }
+  });
 });
 
 describe("local removal", () => {
