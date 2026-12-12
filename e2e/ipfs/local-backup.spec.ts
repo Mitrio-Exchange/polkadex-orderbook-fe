@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
 import { DEPOSIT_RECOVERY as transfer } from "../../src/copy/depositRecovery";
+import { TRANSFER_PROGRESS as progress } from "../../src/copy/transferProgress";
 import { DEVICE_ACCESS as access } from "../../src/copy/deviceAccess";
 import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
 
@@ -242,6 +243,24 @@ test("checks saved transfer node access and correction at 320 CSS pixels", async
   await expect(download).toHaveAccessibleDescription(/check your downloads for the transfer file/i, { timeout: 600 });
   await expect(page.getByText(transfer.pending, { exact: true })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBe(saved);
+
+  // Advance the local fixture to a confirmed network receipt while the exchange is offline.
+  await page.evaluate(({ journal, saved, hash }) => {
+    localStorage.setItem(journal, JSON.stringify({ ...JSON.parse(saved),
+      outcome: { state: "finalized", hash, blockHash: "0x" + "ef".repeat(32), ingressNonce: "41" } }));
+    window.dispatchEvent(new StorageEvent("storage", { key: journal }));
+  }, { journal, saved, hash });
+  await expect(page.getByText(progress.finalized, { exact: true })).toBeVisible();
+  await expect(page.getByText(progress.checkFailed, { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: progress.activity, exact: true })).toHaveAttribute("href", /#\/wallet\/activity\?tab=deposits$/);
+  await page.route("**/healthz", route => route.fulfill({ json: {
+    role: "sequencer", last_ingress_nonce: 41, chain_lag: 0, order_entry_open: true, fatal: false,
+  } }));
+  await page.getByRole("button", { name: progress.check, exact: true }).press("Enter");
+  await expect(page.getByText(progress.applied, { exact: true })).toContainText(/caught up/i, { timeout: 2000 });
+  await expect(page.getByText(progress.reported, { exact: true })).toContainText(/does not confirm.*balance/i);
+  await expect(page.getByRole("link", { name: progress.funds, exact: true })).toHaveAttribute("href", /#\/wallet$/);
+
 });
 
 test("reviews a transfer file import and cancels by keyboard at 320 CSS pixels", async ({ page }) => {

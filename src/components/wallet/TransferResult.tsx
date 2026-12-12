@@ -14,7 +14,8 @@ export type TransferResultValue = { outcome: TransferOutcome; amount: string; ti
   context: (FundingContext & { gatewayUrl: string }) | null };
 
 function TradingUpdate({ target, afterApplied }: { target: DepositProgressTarget; afterApplied?: ReactNode }) {
-  const { state, checking, refresh } = useDepositProgress(target);
+  const { state, checking, refresh, contextMismatch } = useDepositProgress(target);
+  if (contextMismatch) return <p role="status">{T.checkContext}</p>;
   return <div className="flex flex-col gap-2">
     <p role="status">{checking ? T.checking : state === "applied" ? T.applied : state === "failed" ? T.checkFailed : T.waiting}</p>
     {state === "applied" && !checking ? <><p className="text-xs text-muted">{T.reported}</p>{afterApplied}</>
@@ -47,7 +48,7 @@ export function TransferResult({ result, back, scope, title = T.title, backLabel
     <p role="status">{message}</p>
     {outcome.state === "finalized" && (result.context
       ? <TradingUpdate key={hash} afterApplied={afterApplied} target={{ ...result.context, receipt: outcome }} />
-      : <p role="status">{T.checkFailed}</p>)}
+      : <p role="status">{T.checkContext}</p>)}
     {outcome.state === "requested" && <p>{T.claim}</p>}
     {outcome.state === "requested" && <p>{T.claimFallback}</p>}
     {outcome.state === "unknown" && <p>{T.noRepeat}</p>}
