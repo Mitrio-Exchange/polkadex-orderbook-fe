@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 195, Advanced waiting list access (#89)
+
+Advanced order list buttons wrap, scale with text and have a minimum height of 44px. Shared list buttons expose the selected option. Waiting orders have table headings and cells. Each row stacks with visible labels when its panel narrows, including when the order book moves beside it. A blocked cancellation warning spans the row.
+
+**Red run.**
+
+At 1467ee3 with .env.example, 1 failed and 49 passed. Chrome failed four cases with 37.5px controls and overflowing lists. At 51740c7, 2 failed and 49 passed. All six browser cases failed, including fixed 13px text and cramped rows. Review at 7d70259 found a blocked warning squeezed under the label. One Chrome case failed and six passed.
+
+**Green run.**
+
+All 51 Advanced tests and seven focused Chrome cases passed. The full suite passed 7,062 tests in 292 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 120 layout, 43 hosted, 22 static-site and one maintenance case. Checked 320px at normal and double text, 640, 900, 1024 and 1280px with reduced motion.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Clear selection | Switch lists by keyboard |
+| Remove a heading role or row role separately | Six named columns |
+| Drop minimum height or freeze text separately | Phone button height and double text |
+| Remove stacked labels | 1024px split layout |
+| Disable stacking | Narrow row bounds |
+| Remove full warning width | Blocked cancellation |
+
+The first scale probe matched two rules. Restricted it to the list controls and reran all eight.
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 3f38b75, #89, #306 exact waiting amounts and #305 single cancellation access. Followed the Advanced toggle into the order lists, Tab and reverse Tab, selection, exact values, cancellation focus and blocked states. Added a failing warning-width test and rechecked visible labels. The inline copy guard flagged a line of six deck references as prose. Listed them separately and reran all checks. No changes to signing or order writes.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, screen readers, physical devices, mobile keyboards, switching apps, actual zoom and phone performance budgets. Chrome used simulated data with chart and submission disabled. Next check Advanced recent trade read states (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 1467ee3 | src/pages/Trade.pro.test.tsx | src/ui/index.tsx
+- TDD-red: 1467ee3 | e2e/layout/advanced-waiting.spec.ts | src/pages/Trade.tsx
+- TDD-red: 1467ee3 | e2e/layout/advanced-waiting.spec.ts | src/index.css
+- TDD-red: 51740c7 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 51740c7 | e2e/layout/advanced-waiting.spec.ts | src/index.css
+- TDD-red: 7d70259 | e2e/layout/advanced-waiting.spec.ts | src/index.css
+
 ## 2026-12-12 - Iteration 194, Advanced waiting order details (#56)
 
 The Advanced waiting list now labels and shows the amount still waiting. It uses the reported remainder or, for older orders without that field, subtracts known fills exactly. Missing or invalid details show a neutral placeholder. Advanced and History share the same price, side, remainder and decimal display rules.
