@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDeviceRemoval, withRemovalLock } from "./deviceRemoval";
+import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
+import { createDeviceRemoval, withRemovalLock, describeRemovalRequestError } from "./deviceRemoval";
 import type { RemovalFeeQuote } from "./removalFee";
 import type { RemovalHistory } from "./removalHistory";
 import { encodeRemovalRecovery } from "./removalRecoveryFile";
@@ -25,6 +26,15 @@ const fixture = () => {
   return { entries, storage, read, send, prepare, options, removal: createDeviceRemoval(options) };
 };
 describe("durable device removal", () => {
+  it("recognizes a local preparation refusal without trusting lookalike errors", async () => {
+    const f = fixture();
+    f.prepare.mockRejectedValueOnce(new Error("private wallet failure"));
+    const error = await f.removal.start(proxy, wallet as never, review).catch(cause => cause);
+    expect(f.send).not.toHaveBeenCalled();
+    expect(describeRemovalRequestError(error)).toBe(T.notSent);
+    expect(describeRemovalRequestError(new Error(T.notSent))).toBe(T.pending);
+  });
+
   it("moves public request details to a fresh browser as pending without a wallet or network call", async () => {
     const source = fixture(); await source.removal.start(proxy, wallet as never, review);
     source.read.mockResolvedValue({ linked: false, block: "1001", receipt: "success" }); await source.removal.check(hash);
