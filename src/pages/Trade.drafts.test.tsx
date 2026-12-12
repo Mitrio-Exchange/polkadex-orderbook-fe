@@ -847,6 +847,7 @@ describe("Advanced order approval", () => {
     } finally { clock.mockRestore(); }
   });
   it("keeps review actions touch sized through stale review and Back", async () => {
+    state.key = "";
     const view = open(); await toPro(); await enterPro(); await userEvent.click(buy());
     expect.soft(confirm()).toHaveClass("min-h-[44px]");
     const back = sheet().getByRole("button", { name: "Back" });
