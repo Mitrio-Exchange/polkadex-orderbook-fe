@@ -1,0 +1,60 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it, vi } from "vitest";
+import { CancelAllOrdersButton } from "./CancelAllOrdersButton";
+
+const bulk = vi.hoisted(() => vi.fn());
+const pair = { isLocked: true, unlock: vi.fn() };
+vi.mock("@orderbook/core/hooks", () => ({ useCancelAllOrders: () => ({ mutateAsync: bulk, isPending: false }) }));
+vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { getPair: () => pair } }) }));
+vi.mock("@orderbook/core/providers/user/profile", () => ({
+  useProfile: () => ({ selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" } }),
+}));
+
+beforeEach(() => {
+  bulk.mockReset().mockResolvedValue(1);
+  pair.isLocked = true;
+});
+
+function control(market = "PDEX-2", marketLabel = "PDEX/USDT") {
+  return <CancelAllOrdersButton orders={[{ orderId: "61", status: "OPEN", market }]} market={market} marketLabel={marketLabel} />;
+}
+const action = { name: "Cancel all on PDEX/USDT" };
+const review = () => userEvent.click(screen.getByRole("button", action));
+const confirm = () => userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+
+it("names the reviewed market when unlocking", async () => {
+  render(control());
+  await review(); await confirm();
+  expect(await screen.findByText(/password to cancel .*PDEX\/USDT/i)).toBeVisible();
+  expect(bulk).not.toHaveBeenCalled();
+});
+
+it.each(["review", "unlock"])("drops the old %s when switching to a different market", async step => {
+  const view = render(control());
+  await review();
+  if (step === "unlock") await confirm();
+  expect(screen.getByRole("dialog")).toBeVisible();
+  view.rerender(control("UNIT-2", "UNIT/USDT"));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(bulk).not.toHaveBeenCalled();
+});
+
+it("does not revive confirmation when orders return", async () => {
+  const view = render(control());
+  await review();
+  view.rerender(<CancelAllOrdersButton orders={null} market="PDEX-2" />);
+  view.rerender(control());
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(bulk).not.toHaveBeenCalled();
+});
+
+it("sends only the market ID after explicit approval", async () => {
+  pair.isLocked = false;
+  render(control());
+  await review();
+  expect(bulk).not.toHaveBeenCalled();
+  await confirm();
+  expect(bulk).toHaveBeenCalledTimes(1);
+  expect(bulk).toHaveBeenCalledWith({ market: "PDEX-2" });
+});
