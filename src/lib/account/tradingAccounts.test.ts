@@ -1,4 +1,5 @@
-import { SETUP_REVIEW as S } from "@/copy/setupReview";\nimport { describe, expect, it } from "vitest";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
+import { describe, expect, it } from "vitest";
 
 import {
   canSignHere,
