@@ -47,6 +47,7 @@ describe("keyElsewhereMessage", () => {
       thing is the encrypted JSON.
     */
     const msg = keyElsewhereMessage();
+    expect(msg).toMatch(/key.*browser/i);
     expect(msg).toContain("Export a backup file there");
     expect(msg).toContain("import it here");
   });

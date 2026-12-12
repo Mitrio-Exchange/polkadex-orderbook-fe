@@ -368,6 +368,8 @@ describe("linked keys page with its real query hook", () => {
     const unlock = screen.getByLabelText(R.unlockPassword);
     expect(unlock).toHaveFocus();
     expect(unlock).toHaveAccessibleDescription(R.unlockFailed);
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "x");
+    expect(unlock).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("alert")).toHaveTextContent(/key password/i);
     await userEvent.type(unlock, "retry");
     expect(screen.queryByRole("alert")).toBeNull();
