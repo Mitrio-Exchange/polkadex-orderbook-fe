@@ -23,8 +23,8 @@ export type DeviceSetupProps = {
 
 const quoteOf = (markets: Market[], id: string | null | undefined): Asset | undefined =>
   markets.find((m) => m.quoteAsset?.id === id)?.quoteAsset;
-const quoteOfMarket = (markets: Market[], market: string | undefined): Asset | undefined =>
-  markets.find((m) => m.id.replace("-", "_") === market)?.quoteAsset;
+export const savedQuote = (markets: Market[], resume?: DeviceApproval): Asset | undefined =>
+  resume && markets.find(m => resume.scope.markets.includes(m.id.replace("-", "_")))?.quoteAsset;
 
 /**
  * Setting up this device (stories A3 and D1, sprint 4).
@@ -36,12 +36,12 @@ const quoteOfMarket = (markets: Market[], market: string | undefined): Asset | u
  */
 export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onConfirm, onEstimate, onBack, resume }: DeviceSetupProps) {
   const [quoteId, setQuoteId] = useState(() =>
-    quoteOfMarket(markets, resume?.scope.markets[0])?.id ?? quoteOf(markets, quote)?.id ?? markets[0]?.quoteAsset?.id ?? "");
+    savedQuote(markets, resume)?.id ?? quoteOf(markets, quote)?.id ?? markets[0]?.quoteAsset?.id ?? "");
   const [perOrder, setPerOrder] = useState<string>(DEVICE_LIMITS.perOrder);
   const [rolling, setRolling] = useState<string>(DEVICE_LIMITS.rolling);
   const [mode, setMode] = useState<DeviceApproval["mode"]>(sponsorEnabled && facts.sponsorEligible ? "sponsored" : "direct");
   const [review, setReview] = useState<Review | null>(() => {
-    const previous = quoteOfMarket(markets, resume?.scope.markets[0]);
+    const previous = savedQuote(markets, resume);
     return resume && previous ? { approval: resume, quote: previous, fee: null } : null;
   });
   const [editing, setEditing] = useState(false);
@@ -132,6 +132,11 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
       }
       const failure = e as { kind?: string; reason?: string } | null;
       const name = failure?.reason ?? failure?.kind ?? "unknown";
+      if (name === "setup_unreadable") {
+        setPending(true);
+        setError(T.savedUnreadable);
+        return;
+      }
       const localHelp = {
         setup_storage: T.storage, setup_other_tab: T.otherTab, setup_no_locks: T.noLocks,
         setup_store_unavailable: T.keyStoreUnavailable, setup_wallet_missing: T.walletMissing, setup_restore_key: T.restoreKey,

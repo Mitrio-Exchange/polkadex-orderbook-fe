@@ -17,7 +17,7 @@ import { getCurrentMarket } from "@orderbook/core/helpers/getCurrentMarket";
 import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { TERMS } from "@/copy/terms";
 import { WalletMarketLink } from "./WalletMarketLink";
-import { DeviceSetup } from "./DeviceSetup";
+import { DeviceSetup, savedQuote } from "./DeviceSetup";
 import { SaveBackup } from "./SaveBackup";
 import { ImportKey } from "./ImportKey";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
@@ -66,13 +66,14 @@ function SetupStep({ main, proxy, from, onBack, onConfirm }: {
   const setup = useDeviceSetup(main);
   const [freshFacts, setFreshFacts] = useState<DeviceSetupFacts>();
   if (setup.isError || !venueNative) return <div className="flex flex-col gap-3">
-    <p role="alert">{T.loadFailed}</p>
+    <p role="alert">{setup.error && typeof setup.error === "object" && "reason" in setup.error && setup.error.reason === "setup_unreadable"
+      ? T.savedUnreadable : T.loadFailed}</p>
     <Button onClick={() => setup.refetch()}>{T.retry}</Button>
     <Button variant="secondary" onClick={onBack}>{T.back}</Button>
   </div>;
   if (!setup.data) return <div role="status"><Spinner />{T.loading}</div>;
   const { facts, markets, pending } = setup.data;
-  if (pending && !markets.some((m) => m.id.replace("-", "_") === pending.approval.scope.markets[0])) {
+  if (pending && !savedQuote(markets, pending.approval)) {
     return <div><p role="alert">{T.pendingPair}</p><Button variant="secondary" onClick={onBack}>{T.back}</Button></div>;
   }
   // Decision D7: the device trades every market priced in the coin of the market the user came
