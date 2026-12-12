@@ -70,6 +70,8 @@ export const ORDER_OPTIONS = {
   },
   /** The order service's own checks on the options, before anything is signed. */
   check: {
+    amountStep: (lot: string, ticker: string) => `The amount must be a whole multiple of ${lot} ${ticker}.`,
+    priceStep: (tick: string, ticker: string) => `The price must be a whole multiple of ${tick} ${ticker}.`,
     expiryPassed: "This expiry time has passed. Choose a later one.",
     postOnlyRests: `Pick ${GTC} to use ${ADVANCED_TERMS.postOnly}.`,
   },

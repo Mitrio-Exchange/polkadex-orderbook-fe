@@ -35,6 +35,7 @@ import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { HOME } from "@/copy/home";
 import { COLLECT } from "@/copy/collect";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
+import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { STOP_TRADE } from "@/copy/stopTrade";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
@@ -122,10 +123,8 @@ export type Book = { bids: string[][]; asks: string[][] };
 // The account's resting orders and its newest orders of every outcome, newest first (api.md §9).
 export type AccountOrdersView = { seq: number; open: Order[]; history: Order[] };
 
-export const amountStepMessage = (lot: string, ticker: string): string =>
-  `The amount must be a whole multiple of ${lot} ${ticker}.`;
-export const priceStepMessage = (tick: string, ticker: string): string =>
-  `The price must be a whole multiple of ${tick} ${ticker}.`;
+export const amountStepMessage = ORDER_OPTIONS.check.amountStep;
+export const priceStepMessage = ORDER_OPTIONS.check.priceStep;
 
 // The funding wallet as the signer of a main account's venue request: a wallet's raw signature wraps
 // the bytes in <Bytes></Bytes>, the form the gateway takes for a main account (pallet spec ruling 66).
@@ -148,7 +147,7 @@ const refuseOrderInput = (message: string): never => {
 export const orderFields = (o: OrderArgs, terms: Terms) => {
   const text = typeof o.amount === "string" ? o.amount.trim() : numberText(o.amount);
   const qty = text === null ? null : textUnits(text, terms.baseDecimals);
-  if (qty === 0n) refuseOrderInput(rejectionText("ZeroQty"));
+  if (qty === 0n) refuseOrderInput(SIMPLE_TRADE.why.zeroAmount);
   if (qty === null || qty % terms.lot !== 0n) {
     return refuseOrderInput(amountStepMessage(lotsText(1n, terms), o.market.baseAsset.ticker));
   }
@@ -163,7 +162,7 @@ export const orderFields = (o: OrderArgs, terms: Terms) => {
   const expiry = expires_at_ms === null ? {} : { expires_at_ms };
   if (o.type === "MARKET") return { market: terms.venueId, side, order_type: { type: "market" as const, qty }, ...expiry };
   const price = perLotPrice(o.price, terms);
-  if (price === 0n) refuseOrderInput(rejectionText("ZeroPrice"));
+  if (price === 0n) refuseOrderInput(SIMPLE_TRADE.why.zeroPrice);
   if (price === null || price % terms.tick !== 0n) {
     return refuseOrderInput(priceStepMessage(priceText(terms.tick, terms), o.market.quoteAsset.ticker));
   }
