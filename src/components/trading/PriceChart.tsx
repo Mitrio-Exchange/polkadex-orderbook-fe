@@ -49,8 +49,6 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   const [loading, setLoading] = useState(false);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** A poll failed while a chart was already on screen. Quiet, not a takeover. */
-  const [stale, setStale] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   const view = chartView({ configured, marketName, loading, error, bars, loadedOnce });
@@ -65,10 +63,11 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     let inFlight = false;
     let backoffMs = 0;
     let stopped = false;
+    // A short update cannot establish whether the full history was empty.
+    let needsHistory = true;
 
     setBars([]);
     setError(null);
-    setStale(false);
     setLoadedOnce(false);
     setLoading(true);
 
@@ -83,27 +82,31 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       month for everyone), never two requests at once (a 45s reply behind a 15s
       poll stacks up), and a 429 backs off instead of retrying at full rate.
     */
-    const tick = async () => {
+    const tick = async (first = false) => {
       timer = null;
       if (stopped) return;
-      if (document.visibilityState !== "visible" || inFlight) {
+      if (!first && document.visibilityState !== "visible") {
         schedule(nextPollDelay({ resolution, previousBackoffMs: backoffMs, status: null }).delayMs);
         return;
       }
       inFlight = true;
+      const readWindow = needsHistory ? initialWindow : pollWindow;
       const result = await fetchHistory({
-        marketName, resolution, ...pollWindow(resolution, Date.now()), signal: controller.signal,
+        marketName, resolution, ...readWindow(resolution, Date.now()), signal: controller.signal,
       });
       inFlight = false;
       if (stopped) return;
 
-      if (result.kind === "bars") {
-        setBars((current) => mergeBars(current, result.bars));
-        setStale(false);
-      } else if (result.kind === "error") {
-        // Keep the chart. A refresh that failed is not a reason to wipe history.
+      setLoading(false);
+      setLoadedOnce(true);
+      if (result.kind === "error") {
+        // chartView keeps any existing bars visible while the warning is shown.
         console.warn(result.message);
-        setStale(true);
+        setError(result.message || CHART_COPY.failed);
+      } else {
+        needsHistory = false;
+        setError(null);
+        if (result.kind === "bars") setBars(current => mergeBars(current, result.bars));
       }
       const next = nextPollDelay({ resolution, previousBackoffMs: backoffMs, status: result.status });
       backoffMs = next.backoffMs;
@@ -112,29 +115,14 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
 
     // Coming back to the tab should not wait out a stale timer.
     const onVisible = () => {
-      if (document.visibilityState === "visible" && timer && !inFlight) {
+      if (document.visibilityState === "visible" && timer && !inFlight && !backoffMs) {
         clearTimeout(timer);
         schedule(0);
       }
     };
     document.addEventListener("visibilitychange", onVisible);
 
-    (async () => {
-      const result = await fetchHistory({
-        marketName, resolution, ...initialWindow(resolution, Date.now()), signal: controller.signal,
-      });
-      if (stopped) return;
-      setLoading(false);
-      setLoadedOnce(true);
-      if (result.kind === "bars") setBars(result.bars);
-      if (result.kind === "error") {
-        console.warn(result.message);
-        setError(result.message);
-      }
-      // Poll even after an empty or failed first load: a market with no trades
-      // yet will get one, and a transient failure should heal on its own.
-      schedule(nextPollDelay({ resolution, previousBackoffMs: 0, status: result.status }).delayMs);
-    })();
+    void tick(true);
 
     return () => {
       stopped = true;
@@ -220,19 +208,18 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     series.setData(candleRows);
   }, [bars, candleRows]);
 
-  // A new market or interval should frame its own data, not the previous zoom.
+  const hasBars = bars.length > 0;
   useEffect(() => {
-    if (bars.length > 0) chartRef.current?.timeScale().fitContent();
-    // Only on the first bars for a given market/interval, not on every poll.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadedOnce, marketName, resolution]);
+    // Frame the first bars even when they arrive on a later poll. Preserve zoom after that.
+    if (hasBars) chartRef.current?.timeScale().fitContent();
+  }, [hasBars]);
 
   const label = RESOLUTIONS.find((r) => r.value === resolution)?.label ?? resolution;
 
   return (
     <Card className="relative h-[340px] overflow-hidden flex flex-col">
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border">
-        <div role="group" aria-label="Candle interval" className="flex gap-1">
+        <div role="group" aria-label={CHART_COPY.interval} className="flex gap-1">
           {RESOLUTIONS.map((r) => (
             <button
               key={r.value}
@@ -249,7 +236,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
           ))}
         </div>
         {/* Quiet, because the chart is still right up to its last good bar. */}
-        {view.state === "ready" && stale && (
+        {view.state === "ready" && error && (
           <span className="text-[11px] text-muted">{CHART_COPY.stale}</span>
         )}
       </div>
