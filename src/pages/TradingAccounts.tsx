@@ -161,6 +161,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
   const error = problem?.message;
   const setError = (message: string | null) => setProblem(message ? { message } : null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const unlockHelpId = useId();
   const passwordId = useId();
   const confirmId = useId();
   const helpId = useId();
@@ -333,10 +334,14 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     className="min-h-[44px]"
                     autoFocus
                     value={password}
-                    onChange={(ev) => setPassword(ev.target.value)}
-                    placeholder={R.unlockHelp}
+                    onChange={(ev) => {
+                      setPassword(ev.target.value);
+                      if (error === R.backupFailed) setError(null);
+                    }}
+                    aria-describedby={unlockHelpId}
                   />
                 </Field>
+                <p id={unlockHelpId} className="text-xs text-muted">{R.unlockHelp}</p>
                 <Field label={R.backupPassword}>
                   <Input id={passwordId} className="min-h-[44px]" type="password" autoComplete="new-password"
                     aria-invalid={weak} aria-describedby={helpId} value={backupPassword}
