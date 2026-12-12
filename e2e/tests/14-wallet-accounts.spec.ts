@@ -96,6 +96,16 @@ for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
       await expect.soft(choice).toHaveAccessibleName(index ? name : "SubWallet", { timeout: 500 });
       await expect.soft(choice).toHaveAccessibleDescription(index ? address : CONNECT_WALLET.detected, { timeout: 500 });
       const box = (await choice.boundingBox())!;
+      // When the whole choice cannot fit, show the start of the name first.
+      const firstLine = await choice.evaluate(el => {
+        const label = el.querySelector(".font-semibold")!;
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const line = range.getClientRects()[0];
+        return { top: line.top, bottom: line.bottom };
+      });
+      expect.soft(firstLine.top).toBeGreaterThanOrEqual(0);
+      expect.soft(firstLine.bottom).toBeLessThanOrEqual(720);
       expect.soft(box.width).toBeGreaterThanOrEqual(44);
       expect.soft(box.height).toBeGreaterThanOrEqual(44);
       expect.soft(await choice.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
