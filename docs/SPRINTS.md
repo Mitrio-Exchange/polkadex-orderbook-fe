@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 200, Advanced order wording (#56)
+
+Advanced reuses the shared side, order type, field, action and unlock wording. Unavailable tickers leave no empty parentheses. Buy order and Sell order distinguish the actions from side choices when the coin name is missing. A pending action keeps its visible name and exposes its busy state.
+
+**Red run.**
+
+With .env.example at de8cc4e, 3 failed and 1,950 passed. The form had typed wording, blank units and an unnamed action during placement. The first fix still announced Loading before the action name.
+
+**Green run.**
+
+All 2,039 focused copy, Advanced and draft tests passed. The full suite passed 7,094 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 132 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Replace either missing coin action with its side control label | Distinct Buy and Sell actions |
+| Swap the price or amount wording separately | Unavailable units |
+| Clear busy state or drop the action name separately | Pending placement |
+| Retype Limit or the unlock purpose separately | Advanced copy guard |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 1f013d7, #56, #311 order choices and #310 unit handling. Checked both sides, keyboard controls, missing tickers and the existing review and unlock flows. Made the small spinner decorative so the name remains stable. Added a browser check at de88188 for a long ticker on a 320 pixel phone with 200% text. It passed on the first run and the full layout rerun. No changes to order checks, signing or submission. No further findings.
+
+**Remaining work.**
+
+Keep #56 open for the broader vocabulary and remedy audit and independent review. Pending placement used simulated data. Next check Advanced field and error accessibility (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: de8cc4e | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: de8cc4e | src/copy/copy.test.ts | src/pages/Trade.tsx
+
 ## 2026-12-12 - Iteration 199, Advanced order choice access (#89)
 
 Advanced keeps keyboard focus on the chosen Buy or Sell button when switching forms. Side and order type buttons now share the waiting list controls’ 44 CSS pixel minimum height, wrapping and scalable text.
