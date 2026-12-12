@@ -32,7 +32,6 @@ import {
 import { toast } from "sonner";
 
 import { Modal, Button, Spinner, cn } from "@/ui";
-import { trunc } from "@/lib/format";
 
 type Step = "extensions" | "accounts" | "deciding" | "trading" | "setup" | "done" | "advanced";
 
@@ -424,30 +423,34 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
       <div ref={choices} className="flex flex-col gap-3">
         <BackBtn onClick={() => setStep("accounts")} label={C.backToAddresses} />
         <p className="text-sm text-muted -mt-1">{S.chooseIntro}</p>
-        {entries.map((e) => {
+        {entries.map((e, index) => {
           const pair = byAddress.get(e.address);
           const usable = e.state === "usable";
+          const id = `${choiceId}-key-${index}`;
           return (
             <button
               key={e.address}
               data-key-choice
+              onFocus={showChoiceStart}
+              aria-labelledby={id}
+              aria-describedby={e.note ? `${id}-address ${id}-note` : `${id}-address`}
               disabled={!usable}
               onClick={() => {
                 if (!usable || !pair) return;
                 onSelectTradingAccount?.(pair);
                 finish();
               }}
-              className="flex items-center gap-3 p-3.5 border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left disabled:opacity-60"
+              className="flex items-center min-h-[44px] min-w-0 [overflow-wrap:anywhere] gap-3 p-3.5 border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left disabled:opacity-60"
             >
               <RiShieldKeyholeLine className="w-5 h-5 text-accent-2 shrink-0" />
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-sm">
+                <div id={id} className="font-semibold text-sm">
                   {e.name || S.deviceKey}
                 </div>
-                <div className="text-xs text-muted mono">{trunc(e.address)}</div>
+                <div id={`${id}-address`} className="text-xs text-muted mono">{e.address}</div>
                 {/* Says what to DO. An account listed as unusable with no
                     explanation reads as an account that has been lost. */}
-                {e.note && <div className="text-xs text-muted mt-1">{e.note}</div>}
+                {e.note && <div id={`${id}-note`} className="text-xs text-muted mt-1">{e.note}</div>}
               </div>
             </button>
           );
