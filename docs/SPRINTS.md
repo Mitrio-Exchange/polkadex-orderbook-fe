@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 184, Small share guidance (#56)
+
+When a share is below the market minimum, Advanced explains how to correct the amount. The slider references the status message only while relevant. Clearing a manual edit or recovering lost prices no longer brings back a rejected choice.
+
+**Red run.**
+
+With .env.example, Trade.drafts.test.tsx at 397cfde reported 2 failed and 75 passed. The warning omitted a next step and stayed visible after loss of the book. At 5c90107 the same file reported 5 failed and 75 passed including missing status semantics and obsolete advice returning after a manual edit or price recovery.
+
+**Green run.**
+
+All 1,978 focused draft, Advanced, sizing and copy tests passed. The full suite passed 6,981 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 89 layout, 40 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Ten mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove the next step | Amount correction |
+| Omit status role | Invalid share after zero |
+| Remove the ID or the slider reference | Slider description |
+| Keep the reference or warning on a valid choice | Preset correction |
+| Warn at zero | Silent reset |
+| Allow an empty pick without sizing data | Lost book |
+| Keep obsolete choices | Price recovery |
+| Forget choices only during an outage | Manual edit and clear |
+
+**Pre-submission review.**
+
+Reviewed the complete diff against main 4104efd, #56, #295 sizing access and #294 duration guidance. Followed slider input through the minimum check, preset correction, manual edits and market data loss. Review caught stale warnings after recovery and a missing status role. Added failing tests before implementation. Rechecked zero, valid selections, description cleanup and unchanged draft and placement calculations.
+
+**Remaining work.**
+
+Keep #56 open for the wider journey vocabulary and remedy audit and independent review. Tests used simulated funds and market data. Actual screen reader announcements still need device checks. Next check access to maker and taker explanations without hovering (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 397cfde | src/pages/Trade.drafts.test.tsx | src/copy/orderOptions.ts
+- TDD-red: 397cfde | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderSizingControls.tsx
+- TDD-red: 5c90107 | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderSizingControls.tsx
+
 ## 2026-12-12 - Iteration 183, Advanced sizing access (#89)
 
 Advanced sizing presets form a named Share of funds group on each side. The four buttons and slider have keyboard focus rings and at least 44px touch targets.
