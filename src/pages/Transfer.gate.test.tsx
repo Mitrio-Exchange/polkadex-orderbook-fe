@@ -242,6 +242,35 @@ describe("transfer", () => {
 });
 
 describe("canonical Send to wallet", () => {
+  it.each([TERMS.history, M.otherNetwork])("gives the %s link a touch target", name => {
+    render("/wallet/send");
+    expect(screen.getByRole("link", { name })).toHaveClass("min-h-[44px]");
+  });
+
+  it("names the amount independently of Max and describes the available balance", () => {
+    render("/wallet/send");
+    const input = screen.getByPlaceholderText("0.00");
+    expect(input).toHaveAccessibleName(M.amount);
+    expect(input).toHaveAccessibleDescription(/50 Unit/);
+    expect(screen.getByRole("button", { name: M.max }).closest("label")).toBeNull();
+  });
+
+  it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])("describes an invalid amount and clears the error after correction at %s", async path => {
+    render(path);
+    const input = screen.getByPlaceholderText("0.00");
+    await typeAmount("1000");
+    const warning = screen.getByRole("alert");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(warning.textContent!));
+    await userEvent.clear(input);
+    await typeAmount("2");
+    expect(input).not.toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(/Unit/);
+    expect(warning).not.toBeInTheDocument();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+    expect(depositMutate).not.toHaveBeenCalled();
+  });
+
   it("shows the destination and submits only the spendable trading balance, even with a deposit direction in the link", async () => {
     render("/wallet/send/?direction=to-trading&asset=native");
     expect(screen.getByRole("heading", { name: M.sendTitle })).toBeVisible();
