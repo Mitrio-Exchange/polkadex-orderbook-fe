@@ -95,3 +95,40 @@ test("restores an encrypted development key locally and recognizes it after relo
   await submit.click();
   await expect(page.getByText(copy.alreadyHere)).toBeVisible();
 });
+
+test("reviews a saved removal file and cancels by keyboard at 320 CSS pixels", async ({ page }) => {
+  await cryptoWaitReady();
+  const keyring = new Keyring({ type: "sr25519", ss58Format: 88 });
+  const main = keyring.addFromUri("//Alice").address;
+  const request = {
+    format: "venue-removal-recovery", version: 1, main, proxy: keyring.addFromUri("//Bob").address,
+    genesisHash: process.env.VENUE_GENESIS_HASH, venueId: Number(process.env.VENUE_ID),
+    pallet: process.env.VENUE_PALLET, hash: "0x" + "ab".repeat(32), beforeBlock: "1000", createdAt: 1,
+  };
+  await page.addInitScript(({ key, address }) => {
+    localStorage.setItem(key, JSON.stringify({ mainAddress: address, tradeAddress: "" }));
+  }, { key: savedAccountKey, address: main });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("./#/wallet/accounts");
+  const summary = page.getByText(copy.fileTitle, { exact: true });
+  await summary.press("Enter");
+  const picker = page.getByLabel(copy.fileChoose);
+  await expect(picker).toBeEnabled();
+  await picker.setInputFiles({ name: "request.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(request)) });
+  const use = page.getByRole("button", { name: copy.fileUse });
+  const cancel = page.getByRole("button", { name: copy.fileCancel });
+  await expect(use).toBeVisible();
+  await expect.soft(use).toHaveAccessibleDescription(copy.fileReview + " " + copy.fileBlocks, { timeout: 600 });
+  for (const control of [summary, picker, use, cancel]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await cancel.press("Enter");
+  await expect(picker).toBeFocused({ timeout: 600 });
+  await expect(use).toHaveCount(0);
+});

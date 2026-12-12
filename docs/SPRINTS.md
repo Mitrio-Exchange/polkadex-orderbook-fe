@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 161, Recovery file access (#89)
+
+The recovery file picker describes public file contents, and the review action explains what importing will do. Cancelling returns focus to the picker. File, storage and download feedback is linked to the relevant control. A warning clears when its request disappears. Controls have a minimum height of 44 CSS pixels.
+
+**Red run.**
+
+Vitest with .env.example on RemovalRecoveryFile.test.tsx at 5290865 reported five failures for descriptions, focus, invalid state and touch height. At 06859fe Chrome with .env.ipfs.example on local-backup measured heights of 20, 26, 40 and 42 px at 320 CSS pixels. The review description was empty and the picker inactive after cancellation. At 3d3a630 eight tests failed, including storage, download and cross-tab checks. Review case 9eb192e lost disclosure focus on a delayed failure.
+
+**Green run.**
+
+All 165 focused account, recovery and file checks passed. The full suite passed 6,792 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 18 static-site and one maintenance case. At 320 CSS pixels all four import controls fit and measured at least 44 by 44. Keyboard cancellation returned focus to the picker.
+
+**Mutation probes.**
+
+All 18 mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Omit help, privacy, review or blocking guidance | Picker and review descriptions |
+| Skip focus return | Keyboard cancellation |
+| Drop invalid state or error link | Invalid file warning |
+| Remove minimum height from disclosure, picker, import or cancel | Import controls |
+| Remove save height or failed download link | Failed download |
+| Omit download status or repeated warning focus | Repeated download and retry |
+| Skip storage warning focus | Storage error |
+| Force focus after moving away | Delayed storage error |
+| Keep obsolete download warning | Request cleared in another tab |
+
+**Pre-submission review.**
+
+Reviewed the diff against main 7e7af3f, #89, #268 status focus and #269 file guidance. Traced file selection, preview, keyboard cancellation, storage, download retry and cross-tab removal. Found obsolete download warnings could reach the picker and delayed storage errors could move focus from another control. Added failing tests before clearing feedback on request changes and limiting focus moves. Rechecked the final diff and narrow browser flow.
+
+**Remaining work.**
+
+Keep #89 open. Local Chrome previewed a development fixture without submitting a request. Physical devices, screen readers, zoom, app switching and performance budgets remain unverified. Next review recovery file download wording and uncertain results (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 5290865 | src/components/account/RemovalRecoveryFile.test.tsx | src/components/account/RemovalRecoveryFile.tsx
+- TDD-red: 06859fe | e2e/ipfs/local-backup.spec.ts | src/components/account/RemovalRecoveryFile.tsx
+- TDD-red: 3d3a630 | src/components/account/RemovalRecoveryFile.test.tsx | src/components/account/RemovalRecoveryFile.tsx
+- TDD-red: 9eb192e | src/components/account/RemovalRecoveryFile.test.tsx | src/components/account/RemovalRecoveryFile.tsx
+
 ## 2026-12-12 - Iteration 160, Saved removal lookup guidance (#56)
 
 Saved removal checks use checked guidance for history, receipt, network and timeout errors. Unknown errors keep the result pending and direct users to check their connection or chosen node. File preview and save failures give separate instructions. A node cleanup failure no longer hides a receipt mismatch.
