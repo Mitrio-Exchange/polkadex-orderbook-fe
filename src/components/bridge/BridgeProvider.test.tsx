@@ -102,3 +102,12 @@ it("drops cached native funds on disconnect", () => {
   rerender();
   expect(result.current.selectedAssetBalance).toBeUndefined();
 });
+
+it.each([true, false])("tracks the selected asset while native loading is %s", nativeLoading => {
+  fixture.native.mockReturnValue({ isLoading: nativeLoading });
+  fixture.tokens.mockReturnValue({ balances: new Map(), isLoading: !nativeLoading });
+  const { result } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  expect(result.current.sourceBalancesLoading).toBe(nativeLoading);
+  act(() => result.current.onSelectAsset(BRIDGE_TOKENS.usdc));
+  expect(result.current.sourceBalancesLoading).toBe(!nativeLoading);
+});

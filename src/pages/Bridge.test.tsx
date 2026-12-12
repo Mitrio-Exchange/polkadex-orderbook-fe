@@ -11,6 +11,7 @@ import { Bridge } from "./Bridge";
 
 const wallet = vi.hoisted(() => ({
   live: true,
+  loading: false,
   assetBalance: 5 as number | undefined,
   decimals: 12,
   ids: new Map<string, string>(),
@@ -32,6 +33,7 @@ vi.mock("@/components/bridge/Web3ModalProvider", () => ({ BridgeWalletProvider: 
 vi.mock("@/components/bridge/BridgeProvider", () => ({
   BridgeProvider: ({ children }: PropsWithChildren) => children,
   useBridgeProvider: () => ({
+    sourceBalancesLoading: wallet.loading,
     isEvmSource: true, onSwitchChain: vi.fn(), onSelectAsset: vi.fn(),
     setTransferAmount: vi.fn(), selectedAssetBalance: wallet.assetBalance, substrateAssetIds: wallet.ids,
     substrateDecimals: new Map([["WETH", wallet.decimals]]),
@@ -66,6 +68,7 @@ const send = () => fireEvent.click(screen.getByRole("button", { name: /^(Bridge|
 beforeEach(() => {
   vi.resetAllMocks();
   wallet.live = true;
+  wallet.loading = false;
   wallet.assetBalance = 5;
   wallet.decimals = 12;
   wallet.ids = new Map([["WETH", "3"]]);
@@ -668,4 +671,39 @@ it("does not move focus to Send when it did not start there", async () => {
   send();
   await act(async () => finish("fixture"));
   expect(document.body).toHaveFocus();
+});
+
+it.each(["in", "out"])("waits for the %s source balance before reporting a read error", dir => {
+  wallet.loading = true;
+  wallet.assetBalance = undefined;
+  wallet.ids.clear();
+  const page = render(<Bridge />);
+  if (dir === "out") swap();
+  enterAmount();
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  expect(action).toBeDisabled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("status")).toHaveTextContent(/checking.*balance/i);
+  expect(action).toHaveAccessibleDescription(/checking.*balance/i);
+  wallet.loading = false;
+  page.rerender(<Bridge />);
+  expect(screen.getByRole("alert")).toHaveTextContent(dir === "out" ? /source network/i : /check.*balance/i);
+  expect(action).toBeDisabled();
+  wallet.ids.set("WETH", "3");
+  wallet.assetBalance = 5;
+  page.rerender(<Bridge />);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(action).toBeEnabled();
+});
+
+it.each(["connect", "switch"])("explains the %s step instead of a failed balance read", step => {
+  if (step === "connect") wallet.evm = "";
+  else wallet.chainId = mainnet.id;
+  wallet.assetBalance = undefined;
+  render(<Bridge />);
+  enterAmount();
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  expect(action).toBeDisabled();
+  expect(screen.queryByText(/could not check your balance/i)).toBeNull();
+  expect(action).toHaveAccessibleDescription(step === "connect" ? /connect wallet/i : /switch to/i);
 });
