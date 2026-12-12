@@ -1,3 +1,4 @@
+import { copyProblems } from "@/copy/check";
 import {
   bridgeCosts,
   gasExplanation,
@@ -220,4 +221,35 @@ it.each([0.5, 1e-18])("explains that a wallet with part of the fee reserve (%s) 
   expect(gasExplanation(costs.gas, "ETH")).toBe(
     `Move more ${CHAIN.nativeSymbol} to your ${CHAIN.name} wallet before you send.`,
   );
+});
+
+describe("bridge fee guidance", () => {
+  it.each([
+    [null, false], [0, false], [0.5, false], [2, false], [0, true], [0.5, true],
+  ] as const)("uses plain language with balance %s and conversion %s", (pdexBalance, autoGasEnabled) => {
+    const costs = bridgeCosts(input({ pdexBalance, autoGasEnabled }));
+    const text = [
+      ...groupByPayer(costs.lines).map(group => group.heading),
+      ...costs.lines.flatMap(line => [line.label, line.note]),
+      gasExplanation(costs.gas, "USDC"),
+    ];
+    for (const message of text) {
+      if (message) expect.soft(copyProblems(message), message).toEqual([]);
+    }
+  });
+
+  it("avoids sending someone with no fee coin back through the blocked bridge", () => {
+    const message = gasExplanation(gasReadiness(0, 1.5, false), "USDC")!;
+    expect(message).toContain("1.5 " + CHAIN.nativeSymbol);
+    expect(message).toContain("USDC");
+    expect(message).not.toContain("Bridge " + CHAIN.nativeSymbol + " first");
+    expect(message).toMatch(/send|move/i);
+    expect(message).toContain(CHAIN.name);
+  });
+
+  it("does not claim an empty wallet when conversion is enabled for a partial balance", () => {
+    const message = gasExplanation(gasReadiness(0.5, 1.5, true), "USDC")!;
+    expect(message).not.toMatch(/do not hold any|hold none/i);
+    expect(message).toContain(CHAIN.nativeSymbol);
+  });
 });

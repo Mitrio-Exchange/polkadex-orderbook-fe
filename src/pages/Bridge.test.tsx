@@ -251,3 +251,18 @@ it("shows a decimal example on a bad bridge amount and clears it on correction",
   expect(wallet.inbound).not.toHaveBeenCalled();
   expect(wallet.outbound).not.toHaveBeenCalled();
 });
+
+it("describes the source fee before confirmation in both preview directions", () => {
+  wallet.live = false;
+  render(<Bridge />);
+  enterAmount();
+  for (const coin of ["ETH", CHAIN.nativeSymbol]) {
+    expect(screen.getByText("Network fee in " + coin)).toBeVisible();
+    expect(screen.getByText(/before you confirm/i)).toBeVisible();
+    expect(screen.queryByText(/before you approve/i)).toBeNull();
+    expect(screen.getByText("Your wallet shows this fee.")).toBeVisible();
+    swap();
+  }
+  expect(wallet.inbound).not.toHaveBeenCalled();
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});

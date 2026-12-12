@@ -391,3 +391,12 @@ it("keeps connection labels and guidance in checked copy", () => {
   expect(helper).toMatch(/from ["']@\/copy\//);
   expect(helper).not.toMatch(/(?:return|=>)\s*["'`](Connected|Connecting|No connection)["'`]|`No connection to/);
 });
+
+it("keeps the bridge fee labels and advice in the checked deck", () => {
+  const sources = import.meta.glob<string>(["../lib/bridge/feeBreakdown.ts", "../components/bridge/BridgeFees.tsx"], {
+    query: "?raw", import: "default", eager: true,
+  });
+  const helper = sources["../lib/bridge/feeBreakdown.ts"];
+  expect(helper).not.toMatch(/(?:label:|note:|return|"(?:source-wallet|from-the-amount|polkadex-account)":)\s+["`][A-Z$]/);
+  expect(sources["../components/bridge/BridgeFees.tsx"]).not.toContain(">You receive<");
+});
