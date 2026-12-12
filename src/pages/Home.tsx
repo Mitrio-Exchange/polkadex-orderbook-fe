@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useFunds, useMarkets, useOpenOrders, useTransactions } from "@orderbook/core/hooks";
+import { useFunds, useMarkets, useOpenOrders, useTransactions, useWithdraw } from "@orderbook/core/hooks";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
 import { useOrderRecovery } from "@orderbook/core/hooks/useOrderRecovery";
@@ -73,6 +73,11 @@ function HomeAccount({ main, hasKey }: { main: string; hasKey: boolean }) {
   const moves = useTransactions();
   const savedOrder = useOrderRecovery();
   const savedAdd = useDepositRecovery(main);
+  const savedSends = useWithdraw(true);
+  // Live rows lack the local nonce. Link to the journal once without counting
+  // another transfer or guessing a match from the amount.
+  const sendsUnread = savedSends.reading || savedSends.readFailed;
+  const pendingSend = !sendsUnread && savedSends.attempts?.some(a => a.state === "pending");
   const walletReady = funds.walletBalanceState === "ready";
   const tradingReady = hasKey && funds.tradingBalanceState === "ready";
   const setup = <p>{T.keyNeeded} <Link className={linkStyle} to={WALLET.accounts}>{TERMS.thisDevice}</Link></p>;
@@ -105,9 +110,11 @@ function HomeAccount({ main, hasKey }: { main: string; hasKey: boolean }) {
     <Panel title={T.activity}>
       {hasKey ? <WaitingOrders /> : setup}
       <PendingMoves rows={moves.deposits} direction="deposit" loading={moves.isDepositLoading} failed={moves.isDepositError} />
-      {hasKey && <PendingMoves rows={moves.allWithdrawals} direction="withdrawal" loading={moves.isWithdrawLoading} failed={moves.isWithdrawError} />}
-      {(savedOrder.failed || savedAdd.failed) && <p role="alert">{T.savedFailed}</p>}
-      {(savedOrder.loading || savedAdd.loading) && <p role="status">{T.checkingSaved}</p>}
+      {hasKey && <PendingMoves rows={moves.allWithdrawals} direction="withdrawal" loading={moves.isWithdrawLoading} failed={moves.isWithdrawError}
+        hideEmpty={sendsUnread || pendingSend} />}
+      {pendingSend && <Link className={linkStyle} to={WALLET.withdraw}>{T.savedSend}</Link>}
+      {(savedOrder.failed || savedAdd.failed || savedSends.readFailed) && <p role="alert">{T.savedFailed}</p>}
+      {(savedOrder.loading || savedAdd.loading || savedSends.reading) && <p role="status">{T.checkingSaved}</p>}
       {!savedOrder.failed && savedOrder.attempt?.state === "pending" &&
         <Link className={linkStyle} to={historyLink(HISTORY_TAB.orders, { check: true })}>{T.savedTrade}</Link>}
       {!savedAdd.failed && savedAdd.attempt?.outcome.state === "unknown" &&
@@ -128,15 +135,15 @@ function WaitingOrders() {
   </li>)}</ul>;
 }
 
-function PendingMoves({ rows, direction, loading, failed }: {
-  rows: Transaction[]; direction: TransferDirection; loading: boolean; failed: boolean;
+function PendingMoves({ rows, direction, loading, failed, hideEmpty = false }: {
+  rows: Transaction[]; direction: TransferDirection; loading: boolean; failed: boolean; hideEmpty?: boolean;
 }) {
   const adding = direction === "deposit";
   if (failed) return <p role="alert">{adding ? T.addsFailed : T.sendsFailed}</p>;
   if (loading) return <p role="status">{adding ? T.checkingAdds : T.checkingSends}</p>;
   const pending = rows.map(row => ({ row, kind: transferStatusKind(row.status, direction) }))
     .filter(({ kind }) => kind !== "added" && kind !== "failed");
-  if (!pending.length) return <p>{adding ? T.noAdds : T.noSends}</p>;
+  if (!pending.length) return hideEmpty ? null : <p>{adding ? T.noAdds : T.noSends}</p>;
   return <ul className="space-y-2">
     {pending.map(({ row, kind }, index) => <li key={`${row.snapshot_id ?? ""}/${row.stid}/${index}`}>
       <Link className={linkStyle} to={historyLink(adding ? HISTORY_TAB.deposits : HISTORY_TAB.withdrawals)}>

@@ -60,6 +60,8 @@ zero-fill or unknown outcomes. The review also found that FC-11 can miss
 a saved pending send on Home (#61). Live payout and order qualification
 remain open. See the Project 1 review in SPRINTS.md for the other checks.
 
+**FC-11 follow-up, iteration 135.** The Home finding above passed independent code review. A saved pending send now suppresses the empty state and links to Send without guessing a match to a live amount. Live wallet qualification and covered market data remain outstanding.
+
 ## 3. Preserve decentralization in every row
 
 - Users keep their keys. No recovery or convenience feature may upload a seed,

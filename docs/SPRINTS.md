@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 135, Pending sends on Home (#61)
+
+Home reads the connected wallet’s saved sends. A pending request adds one link to Send, including after reload or without a trading key. Home withholds the empty message while a request is unresolved or local storage is loading or unreadable. The exchange list remains separate.
+
+**Red run.**
+
+With .env.example ran `vitest run src/pages/Home.test.tsx`. At 8def280 five failed and 14 passed. Home claimed no sends or lacked the saved request link. At b73f616 six failed including a missing recovery link when the exchange read failed.
+
+**Green run.**
+
+All 20 Home tests passed. The full suite passed 6,534 tests in 289 files. App and browser TypeScript checks, guards and build passed with the existing chunk warning. Local Chrome passed 69 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each change failed a Home.test.tsx case and was restored before the full run.
+
+| Change | Failing check |
+| --- | --- |
+| Disable the saved request read | Recovery after remount |
+| Show empty while pending | Recovery with a trading key |
+| Ignore loading | Reading saved requests |
+| Ignore storage failure | Failed saved request read |
+| Trust stale attempts after failure | Independent source failures |
+| Require a trading key | Recovery without a key |
+| Link to Funds instead of Send | Saved request destination |
+| Keep the link after acceptance | Journal resolution |
+| Hide the link during exchange failure | Independent source failures |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 1f61a05, #61, the original Home implementation #123, the send tracker #184 and the finding in #239. Traced the connected wallet, account and network query key, storage change events, venue rows and Send route. Extended failure coverage before implementation. A separate Codex reviewer rechecked the fix and found no blocking implementation issues. Accepted that review and verified the final diff. Live rows lack the local request nonce, so Home offers one journal link without adding a second amount, guessing identity from amounts or resending.
+
+**Remaining work.**
+
+The implementation finding for #61 is resolved. Tests use fixtures and a remounted Home. Live FC-11 qualification, daily figures (#52) and exact lost-reply reconciliation (#59) remain separate. Next is local order validation copy under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 8def280 | src/pages/Home.test.tsx | src/pages/Home.tsx
+- TDD-red: 8def280 | src/pages/Home.test.tsx | src/copy/home.ts
+- TDD-red: b73f616 | src/pages/Home.test.tsx | src/pages/Home.tsx
+
 ## 2026-12-11 - Iteration 134, Generic order refusal guidance (#56)
 
 When the venue confirms a refusal without a recognised reason, both trade views ask the user to check the order details. Simple returns to the draft without resending. The shared helper now points uncertain writes to History before considering any hint about the cause.
