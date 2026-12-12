@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   RiArrowLeftRightLine,
   RiInformationLine,
@@ -167,6 +167,11 @@ function BridgeForm({
 
   // An EVM wallet is needed on both sides: the funding source (deposit) or the
   // receiving address (withdraw).
+  const problemId = useId();
+  const reasonId = useId();
+  const unknownMax = typeof balance === "number" && capacity.movable && capacity.max === null && assetIsGasCurrency;
+  const maxReason = !capacity.movable || unknownMax ? reasonId : undefined;
+  const amountDetails = [amountProblem && problemId, maxReason].filter(Boolean).join(" ") || undefined;
   const preview = !onSubmit;
   const canSubmit =
     capacity.movable &&
@@ -178,7 +183,7 @@ function BridgeForm({
     !submitting;
 
   return (
-    <Card className="p-5 flex flex-col gap-3">
+    <Card className="p-[12px] sm:p-5 flex flex-col gap-3 [overflow-wrap:anywhere]">
       {isDeposit && draft && <TradeNeed draft={draft} />}
       <Segmented
         value={dir}
@@ -187,17 +192,17 @@ function BridgeForm({
           { value: "in", label: B.toNetwork(SUBSTRATE.name) },
           { value: "out", label: B.toNetwork(EVM.name) },
         ]}
-        className="mb-1"
+        className="mb-1 [&>button]:min-h-[44px] [&>button]:px-[8px]"
       />
 
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-[8px]">
         <ChainBox role="From" name={sourceChain.name} />
         <button
           onClick={() => setDir(isDeposit ? "out" : "in")}
-          className="grid place-items-center w-8 h-8 rounded-lg bg-surface-2 border border-border text-muted hover:text-text transition"
+          className="grid place-items-center justify-self-center w-[44px] h-[44px] rounded-lg bg-surface-2 border border-border text-muted hover:text-text transition"
           aria-label="Swap direction"
         >
-          <RiArrowLeftRightLine className="w-4 h-4" />
+          <RiArrowLeftRightLine className="w-[16px] h-[16px]" />
         </button>
         <ChainBox role="To" name={destChain.name} />
       </div>
@@ -216,7 +221,7 @@ function BridgeForm({
       )}
 
       <Field label="Token">
-        <Select value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
+        <Select className="min-h-[44px] px-[12px]" value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
           {TOKENS.map((t) => (
             <option key={t.id} value={t.id}>
               {display(t.ticker)} - {t.name}
@@ -227,6 +232,9 @@ function BridgeForm({
 
       <Field label="Amount">
         <Input
+          className="min-h-[44px] px-[12px]"
+          aria-invalid={amountProblem ? true : undefined}
+          aria-describedby={amountDetails}
           inputMode="decimal"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -234,24 +242,24 @@ function BridgeForm({
         />
       </Field>
       {!capacity.movable && (
-        <p role="alert" className="text-[11px] text-down mt-1">
+        <p id={reasonId} role="alert" className="text-[11px] text-down mt-1">
           {capacity.reason}
         </p>
       )}
-      {capacity.movable && capacity.max === null && assetIsGasCurrency && (
-        <p className="text-[11px] text-muted mt-1">
+      {unknownMax && (
+        <p id={reasonId} className="text-[11px] text-muted mt-1">
           {/* Says why Max is unavailable. A disabled control with no reason
               is the defect 5.8 is about. */}
           {B.maxUnknown(display(token.ticker), sourceChain.name)}
         </p>
       )}
       {amountProblem && (
-        <p role="alert" className="text-[11px] text-down mt-1">
+        <p id={problemId} role="alert" className="text-[11px] text-down mt-1">
           {amountProblem}
         </p>
       )}
       {typeof balance === "number" && (
-        <div className="flex justify-between text-xs text-muted -mt-1">
+        <div className="flex flex-wrap items-center justify-between text-xs text-muted -mt-1">
           <span>
             Balance: <span className="mono">{balance.toFixed(4)}</span> {display(token.ticker)}
           </span>
@@ -261,7 +269,8 @@ function BridgeForm({
             because gas leaves this same balance and we cannot quote it.
           */}
           <button
-            className="text-accent-2 font-semibold disabled:opacity-40"
+            aria-describedby={maxReason}
+            className="min-w-[44px] min-h-[44px] text-accent-2 font-semibold disabled:opacity-40"
             disabled={!capacity.movable || capacity.max === null}
             onClick={() =>
               capacity.movable &&
@@ -426,7 +435,7 @@ function BridgeLiveInner() {
 
 export function Bridge() {
   return (
-    <Page className="max-w-md">
+    <Page className="max-w-md px-[12px] sm:px-4">
       <PageTitle title="Bridge" subtitle={B.subtitle} />
       {activeNetwork.network === "mainnet" ? <p role="status">{B.mainnetUnavailable}</p> : bridgeExecutionEnabled ? (
         <ConnectGate label={B.connectMain(CHAIN.name)}>
@@ -443,9 +452,9 @@ export function Bridge() {
 
 function ChainBox({ role, name }: { role: string; name: string }) {
   return (
-    <div className="bg-surface-2 border border-border rounded-xl px-3 py-2 min-w-0">
+    <div className="bg-surface-2 border border-border rounded-xl px-[12px] py-2 min-w-0">
       <div className="text-[11px] text-muted">{role}</div>
-      <div className="text-sm font-semibold truncate">{name}</div>
+      <div className="text-sm font-semibold">{name}</div>
     </div>
   );
 }
