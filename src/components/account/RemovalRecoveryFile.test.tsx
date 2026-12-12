@@ -53,6 +53,58 @@ beforeEach(() => {
     lock: async (_key, run) => run(), read: state.read, prepare: state.prepare,
   });
 });
+describe("recovery file access", () => {
+  it("describes the picker and review action before importing", async () => {
+    open(); await choose();
+    const use = await screen.findByRole("button", { name: T.fileUse });
+    const picker = screen.getByLabelText(T.fileChoose);
+    expect(picker).toHaveAccessibleDescription(expect.stringContaining(T.fileHelp));
+    expect(picker).toHaveAccessibleDescription(expect.stringContaining(T.filePublic));
+    expect(use).toHaveAccessibleDescription(expect.stringContaining(T.fileReview));
+    expect(use).toHaveAccessibleDescription(expect.stringContaining(T.fileBlocks));
+    expect(state.records.size).toBe(0);
+  });
+
+  it("returns to the picker after keyboard cancellation", async () => {
+    open(); await choose();
+    const cancel = await screen.findByRole("button", { name: T.fileCancel });
+    cancel.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByLabelText(T.fileChoose)).toHaveFocus();
+    expect(screen.queryByRole("button", { name: T.fileUse })).toBeNull();
+    expect(state.read).not.toHaveBeenCalled();
+  });
+
+  it("links an invalid file warning to the picker", async () => {
+    open(); await choose(file("invalid"));
+    await screen.findByText(T.fileInvalid);
+    const picker = screen.getByLabelText(T.fileChoose);
+    expect(picker).toHaveAttribute("aria-invalid", "true");
+    expect(picker).toHaveAccessibleDescription(expect.stringContaining(T.fileInvalid));
+    expect(state.records.size).toBe(0);
+  });
+
+  it("gives import controls touch targets", async () => {
+    open(); await choose();
+    const use = await screen.findByRole("button", { name: T.fileUse });
+    for (const control of [screen.getByText(T.fileTitle), screen.getByLabelText(T.fileChoose),
+      use, screen.getByRole("button", { name: T.fileCancel })]) {
+      expect(control).toHaveClass("min-h-[44px]");
+    }
+  });
+
+  it("links a failed download to the save action and focuses the warning", async () => {
+    await state.controller.restore(text());
+    vi.mocked(saveAs).mockImplementationOnce(() => { throw new Error("blocked"); });
+    open();
+    const save = await screen.findByRole("button", { name: T.fileSave });
+    await userEvent.click(save);
+    expect(await screen.findByText(T.fileDownloadFailed)).toHaveFocus();
+    expect(save).toHaveAccessibleDescription(expect.stringContaining(T.fileDownloadFailed));
+    expect(save).toHaveClass("min-h-[44px]");
+  });
+});
+
 describe("portable request files with the real recovery hook and journal", () => {
   it("previews public details, then explicitly restores pending and checks without signing", async () => {
     open(); await choose();
