@@ -155,6 +155,7 @@ describe("searching the public market list", () => {
     expect(screen.getByRole("button", { name: "Unit/VQ" })).toBeVisible();
     await userEvent.type(search, "absent");
     expect(screen.getByText(MARKET_SWITCH.noMatch)).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(MARKET_SWITCH.noMatch);
     expect(screen.queryByText(HOME.noMarkets)).toBeNull();
     await userEvent.clear(search);
     expect(screen.getByRole("button", { name: "Unit/VQ" })).toBeVisible();
@@ -183,4 +184,12 @@ it("keeps a pair with a blank display name searchable and its actions named", as
   await userEvent.type(screen.getByRole("textbox"), "LOCAL:1");
   expect(screen.getByRole("button", { name: "local:1-local:7" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Add local:1-local:7 to favourites" })).toBeVisible();
+});
+
+it("keeps separate touch targets for favouriting and opening a pair", () => {
+  data.list = [market("a", "Unit/VQ", {})];
+  open();
+  for (const name of ["Add Unit/VQ to favourites", "Unit/VQ"]) {
+    expect(screen.getByRole("button", { name })).toHaveClass("min-h-[44px]", "min-w-[44px]");
+  }
 });

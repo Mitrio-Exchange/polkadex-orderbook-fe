@@ -1,10 +1,11 @@
 // The ticker was read, but it has no daily figures.
+const marketsList = new URLSearchParams(location.search).has("marketsList");
 const market = {
   id: "native-local:7",
-  name: "Unit/VQ",
+  name: marketsList ? "LONGASSETNAME/LONGQUOTENAME" : "Unit/VQ",
   last: new URLSearchParams(location.search).has("preciseLast") ? "9007199254740993.000001" : "0.5",
-  volume: null,
-  price_change_percent_num: Number.NaN,
+  volume: marketsList ? 1234567 : null,
+  price_change_percent_num: marketsList ? 2.5 : Number.NaN,
   baseAsset: { id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },
   quoteAsset: { id: "local:7", ticker: "VQ" },
 };
@@ -12,6 +13,7 @@ const market = {
 export const useMarkets = () => new URLSearchParams(location.search).has("loadingMarkets")
   ? { list: [], loading: true, tickersRead: 0 }
   : { list: [market], loading: false, tickersRead: 1 };
+export const useOrderHistory = () => ({ orderHistory: [] });
 export const useProfile = () => ({
   selectedAddresses: {
     mainAddress: new URLSearchParams(location.search).has("connected") ? "fixture-wallet-address" : "",
