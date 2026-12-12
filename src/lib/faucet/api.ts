@@ -110,19 +110,29 @@ const errorFrom = async (response: Response): Promise<string> => {
   return `The faucet refused the request (${response.status}).`;
 };
 
-const post = async <T>(path: string, body: unknown): Promise<T> => {
+export class FaucetError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+const post = async <T extends { success: boolean }>(path: string, body: unknown): Promise<T> => {
   assertConfigured();
   const response = await fetch(`${BASE_URL}${path}`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error(await errorFrom(response));
+  if (!response.ok) throw new FaucetError(await errorFrom(response), response.status);
+  let reply: T;
   try {
-    return (await response.json()) as T;
+    reply = await response.json();
   } catch {
     throw new Error(NOT_JSON);
   }
+  if (reply?.success === false) throw new FaucetError("Faucet refused", response.status);
+  if (reply?.success !== true) throw new Error("Unconfirmed faucet reply");
+  return reply;
 };
 
 /**
@@ -134,11 +144,20 @@ const post = async <T>(path: string, body: unknown): Promise<T> => {
 export const faucetRegister = (address: string): Promise<RegisterResult> =>
   post<RegisterResult>("/api/register", { address });
 
-export const faucetDrip = (address: string, asset: string): Promise<DripResult> =>
-  post<DripResult>("/api/drip", { address, asset });
+export const faucetDrip = async (address: string, asset: string): Promise<DripResult> => {
+  const reply = await post<DripResult>("/api/drip", { address, asset });
+  if (reply.asset !== undefined && reply.asset !== asset) throw new Error("Unexpected faucet asset");
+  return reply;
+};
 
-export const faucetDripSepolia = (
+export const faucetDripSepolia = async (
   address: string,
   token: string
-): Promise<DripSepoliaResult> =>
-  post<DripSepoliaResult>("/api/drip/sepolia", { address, token });
+): Promise<DripSepoliaResult> => {
+  const reply = await post<DripSepoliaResult>("/api/drip/sepolia", { address, token });
+  if ((reply.token !== undefined && reply.token !== token) ||
+      (reply.address !== undefined && reply.address?.toLowerCase() !== address.toLowerCase())) {
+    throw new Error("Unexpected Sepolia faucet reply");
+  }
+  return reply;
+};

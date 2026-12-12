@@ -1,6 +1,10 @@
 import { TERMS } from "./terms";
 
 export const FAUCET = {
+  limit: "Too many requests. Wait and try again later.",
+  registration: "We could not set up this address. Check the address and try again.",
+  refused: "The request was turned down. Check the address, coin and network before you try again.",
+  unknown: "We could not confirm if the coins were sent. Check your wallet before you try again.",
   intro: "These coins have no value. Use them only on test networks.",
   unavailable: "Test coins are off on this network",
   routes: (network: string) => `Test coins only work on test networks. Check the bridge for routes to ${network}.`,

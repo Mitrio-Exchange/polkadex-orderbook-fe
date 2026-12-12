@@ -18,7 +18,6 @@ import {
   isNativeToken,
   addressProblem,
   primaryAction,
-  faucetErrorMessage,
   dripSummary,
   nativeTokenNote,
   remainingCopy,
@@ -26,6 +25,7 @@ import {
   type FaucetToken,
 } from "@/lib/faucet/faucet";
 import {
+  FaucetError,
   faucetEnabled,
   faucetRegister,
   faucetDrip,
@@ -105,6 +105,7 @@ function FaucetForm() {
   const [token, setToken] = useState<FaucetToken | undefined>();
   const [address, setAddress] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [result, setResult] = useState<LastResult | null>(null);
 
   /*
@@ -128,9 +129,9 @@ function FaucetForm() {
     network.id === "polkadex" ? selectedAddresses?.mainAddress : undefined;
 
   useEffect(() => {
-    if (addressEdited || !connectedAddress) return;
+    if (submitting || addressEdited || !connectedAddress) return;
     if (address !== connectedAddress) setAddress(connectedAddress);
-  }, [addressEdited, connectedAddress, address]);
+  }, [submitting, addressEdited, connectedAddress, address]);
 
   // Restore the last network once, after mount. Storage is user-controlled, so
   // the value goes through findFaucetNetwork rather than being trusted.
@@ -166,19 +167,27 @@ function FaucetForm() {
     setResult(null);
   };
 
+  useEffect(() => {
+    setProblem(null);
+    setResult(null);
+  }, [network.id, token, address]);
+
   const addressError = addressProblem(network.id, address);
   const action = primaryAction({ token, address, addressError, submitting });
 
   const request = async () => {
-    if (!token) return;
+    if (!token || submitting) return;
     const trimmed = address.trim();
+    let registering = network.id === "polkadex";
     setSubmitting(true);
+    setProblem(null);
     setResult(null);
     try {
       if (network.id === "polkadex") {
         // Register first. It is idempotent, and the drip refuses an address the
         // service has never seen.
         await faucetRegister(trimmed);
+        registering = false;
         const drip = await faucetDrip(trimmed, token.wire);
         const summary = dripSummary({ amount: drip.amount, token, network: network.id });
         setResult({ ...summary, remaining: remainingCopy(drip) });
@@ -194,12 +203,14 @@ function FaucetForm() {
         toast.success(summary.title, { description: summary.body });
       }
     } catch (error) {
-      // Never `error.message`: this catches whatever the service, the proxy or
-      // fetch itself threw, and the annotation would be a claim rather than a
-      // check. See faucetErrorMessage.
-      const message = faucetErrorMessage(error);
-      toast.error("Request failed", { description: message });
-      setResult(null);
+      // A lost reply after a drip may mean the coins were already sent.
+      const status = error instanceof FaucetError ? error.status : undefined;
+      const message = status === 429 ? FAUCET.limit
+        : registering ? FAUCET.registration
+        : status === 200 || status === 400 || status === 422 ? FAUCET.refused
+        : FAUCET.unknown;
+      setProblem(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -226,6 +237,7 @@ function FaucetForm() {
       <Card className="p-5">
         <Field label="Network" hint={network.purpose}>
           <Select
+            disabled={submitting}
             value={network.id}
             onChange={(e) => {
               const next = findFaucetNetwork(e.target.value);
@@ -242,6 +254,7 @@ function FaucetForm() {
 
         <Field label="Token">
           <Select
+            disabled={submitting}
             id={TOKEN_FIELD_ID}
             value={token?.wire ?? ""}
             onChange={(e) =>
@@ -278,6 +291,7 @@ function FaucetForm() {
           }
         >
           <Input
+            disabled={submitting}
             id={ADDRESS_FIELD_ID}
             value={address}
             autoComplete="off"
@@ -313,6 +327,7 @@ function FaucetForm() {
         {action.label}
       </Button>
 
+      {problem && <p role="alert" className="text-sm text-down">{problem}</p>}
       {result && (
         <Card className="p-5 flex flex-col gap-2">
           <div className="font-semibold text-sm">{result.title}</div>
