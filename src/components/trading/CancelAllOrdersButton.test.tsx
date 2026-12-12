@@ -39,6 +39,20 @@ it("uses the shared pending label while cancellation is in flight", () => {
   expect(screen.getByRole("button", { name: TERMINAL.cancelling })).toBeDisabled();
 });
 
+it("keeps market cancellation actions touch sized and returns focus without sending", async () => {
+  render(control());
+  const trigger = screen.getByRole("button", action);
+  expect.soft(trigger).toHaveClass("min-h-[44px]");
+  await review();
+  const dialog = within(screen.getByRole("dialog"));
+  const keep = dialog.getByRole("button", { name: TERMINAL.keep });
+  expect.soft(keep).toHaveClass("min-h-[44px]");
+  expect.soft(dialog.getByRole("button", action)).toHaveClass("min-h-[44px]");
+  await userEvent.click(keep);
+  expect(trigger).toHaveFocus();
+  expect(bulk).not.toHaveBeenCalled();
+});
+
 it("names the reviewed market when unlocking", async () => {
   render(control());
   await review(); await confirm();

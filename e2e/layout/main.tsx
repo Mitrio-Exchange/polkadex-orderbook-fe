@@ -1,3 +1,4 @@
+import { CancelAllOrdersButton } from "../../src/components/trading/CancelAllOrdersButton";
 import { AdvancedOrderReview } from "../../src/components/trading/AdvancedOrderReview";
 import { captureOrder } from "../../src/lib/trade/advancedReview";
 import type { Market } from "../../src/core/utils/orderbookService";
@@ -54,7 +55,12 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("advancedReview") ? (
+        {params.has("marketCancel") ? (
+          <div className="flex flex-wrap px-3">
+            <CancelAllOrdersButton orders={[{ orderId: "61", status: "OPEN", market: "native-local:7" }]}
+              market="native-local:7" marketLabel={params.has("longMarket") ? "LONGASSETNAME/LONGQUOTENAME" : "Unit/VQ"} />
+          </div>
+        ) : params.has("advancedReview") ? (
           <AdvancedOrderReview review={captureOrder({
             id: "a-b", baseAsset: { id: "a", ticker: "Unit", decimal: 2 }, quoteAsset: { id: "b", ticker: "VQ", decimal: 2 },
             orderTerms: { lot: "25", tick: "1", minNotional: "100" }, makerFeeBps: 10, takerFeeBps: 20,

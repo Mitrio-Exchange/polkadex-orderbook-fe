@@ -93,7 +93,7 @@ function MarketCancel({ scope, marketLabel }: {
     <>
       <Button
         variant="secondary"
-        size="sm"
+        className="min-h-[44px] max-w-full [overflow-wrap:anywhere]"
         disabled={cancelAll.isPending || gate.unlockFor !== null}
         onClick={() => setConfirming(true)}
       >
@@ -110,11 +110,11 @@ function MarketCancel({ scope, marketLabel }: {
         <p className="text-xs text-muted mt-2">
           {TRADE_VIEW.losePlace}
         </p>
-        <div className="flex gap-2 justify-end mt-4">
-          <Button variant="secondary" size="sm" onClick={() => setConfirming(false)}>
+        <div className="flex flex-wrap gap-2 justify-end mt-4">
+          <Button variant="secondary" className="min-h-[44px] max-w-full" onClick={() => setConfirming(false)}>
             {TERMINAL.keep}
           </Button>
-          <Button size="sm" onClick={run}>
+          <Button className="min-h-[44px] max-w-full" onClick={run}>
             {label}
           </Button>
         </div>
