@@ -753,6 +753,24 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("distinguishes an empty market draft from an unavailable whole-order estimate", async () => {
+    open(); await toPro();
+    expect(screen.getByText(O.limitValue).nextElementSibling).toHaveTextContent(/^-/);
+    await userEvent.click(screen.getByRole("button", { name: O.market, exact: true }));
+    const value = () => screen.getByText(O.estimatedValue).nextElementSibling;
+    expect(value()).toHaveTextContent(/^-/);
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    await userEvent.type(amount, "1001");
+    expect(value()).toHaveTextContent(O.unknown);
+    expect(screen.getByText(O.noQuote)).toBeVisible();
+    await userEvent.clear(amount);
+    expect(value()).toHaveTextContent(/^-/);
+    await userEvent.type(amount, "10");
+    expect(value()).toHaveTextContent("8 USDT");
+    expect(screen.queryByText(O.noQuote)).not.toBeInTheDocument();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("shows both rates and the applicable fee estimates, switching the paying and received coins", async () => {
     open(); await toPro(); await enterPro();
     const line = (name: string) => screen.getByText(name, { exact: true }).parentElement!;
