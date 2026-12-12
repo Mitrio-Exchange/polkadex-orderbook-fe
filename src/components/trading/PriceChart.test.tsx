@@ -397,3 +397,19 @@ describe("chart access", () => {
     expect(daily).toHaveFocus();
   });
 });
+
+describe("automatic retry focus", () => {
+  it.each([true, false])("preserves the chart keyboard position when retry has focus: %s", async (focused) => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "error", message: "offline", status: null })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+    render(<><PriceChart marketName="WETH/USDT" /><button>Elsewhere</button></>);
+    await flush();
+    const other = screen.getByRole("button", { name: "Elsewhere" });
+    const retry = screen.getByRole("button", { name: CHART_COPY.retry });
+    (focused ? retry : other).focus();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.getByRole("img")).toBeVisible();
+    expect(focused ? screen.getByRole("button", { name: "1h" }) : other).toHaveFocus();
+  });
+});
