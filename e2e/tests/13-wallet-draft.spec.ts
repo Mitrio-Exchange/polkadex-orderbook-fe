@@ -341,3 +341,15 @@ test("Advanced book grouping stays reachable at 320px and large text", async ({ 
   await grouping.selectOption("100");
   await expect(grouping).toHaveValue("100");
 });
+
+test("signed-out shortcut help describes price selection without offering review", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const help = page.getByText(/B selects Buy/);
+  await expect(help).toBeVisible();
+  await expect(help).toContainText(/on a book price/i);
+  await expect(help).not.toContainText(/Enter (sends|opens)/i, { timeout: 600 });
+  expect(await help.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 320)).toBe(true);
+});

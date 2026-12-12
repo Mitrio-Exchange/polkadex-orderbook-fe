@@ -52,7 +52,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useCreateOrder: () => ({ mutateAsync: state.place, isPending: false }),
   useCancelAllOrders: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => true }));
+vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => !!state.main }));
 vi.mock("@/lib/account/useSigningGate", async () => {
   const { useRef, useState } = await import("react");
   return { useSigningGate: () => {
@@ -713,6 +713,14 @@ it("updates shortcut help when Settings changes with an amount focused", async (
   act(() => { saveSkipAdvancedReview(false); });
   expect(shortcutHelp()).toHaveTextContent(/Enter opens .*review/i);
   expect(amount).toHaveValue("12.3");
+});
+
+it("retires Enter placement guidance when the wallet disconnects", async () => {
+  const view = openQuick(); await toPro();
+  expect(shortcutHelp()).toHaveTextContent(/Enter sends the order without review/i);
+  state.main = ""; state.key = ""; view.redraw();
+  expect(shortcutHelp()).not.toHaveTextContent(/Enter (sends|opens)/i);
+  expect(shortcutHelp()).toHaveTextContent(/on a book price/i);
 });
 
 it("explains that Enter opens review by default", async () => {
