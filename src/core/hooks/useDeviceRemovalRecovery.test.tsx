@@ -54,6 +54,44 @@ beforeEach(() => {
   state.nodeClose.mockReset().mockResolvedValue(undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
+describe("recovery node access", () => {
+  async function begin() {
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    const summary = await screen.findByText(T.nodeTitle);
+    await userEvent.click(summary);
+    return {
+      summary, input: screen.getByLabelText(T.nodeLabel),
+      check: screen.getByRole("button", { name: T.nodeCheck }),
+    };
+  }
+
+  it("gives the disclosure, node link and check action touch targets", async () => {
+    const { summary, input, check } = await begin();
+    for (const control of [summary, input, check]) expect(control).toHaveClass("min-h-[44px]");
+  });
+
+  it("describes trust and scope on the check action before contacting a node", async () => {
+    const { check } = await begin();
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(T.nodeTrust));
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(T.nodeScope));
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(T.nodeUnverified));
+    expect(state.nodeOpen).not.toHaveBeenCalled();
+  });
+
+  it("returns to the invalid link after keyboard submission from the check button", async () => {
+    const { input, check } = await begin();
+    await userEvent.type(input, "ws://archive.test");
+    check.focus();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByText(T.nodeUrl);
+    expect(input).toHaveFocus();
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(T.nodeUrl));
+    expect(state.nodeOpen).not.toHaveBeenCalled();
+    expect(state.check).not.toHaveBeenCalled();
+  });
+});
+
 describe("saved removal feedback", () => {
   it.each([
     new VenueError({ kind: "network", message: "private endpoint details" }),
