@@ -39,8 +39,14 @@ export const describeRemovalCheckError = (error: unknown, chosenNode: boolean) =
 export const describeRemovalFileError = (error: unknown, stage: "read" | "store") => {
   if (stage === "store" && error instanceof RemovalRefusal) return error.remedy;
   if (error instanceof VenueError && error.kind === "invalid") {
-    const remedy = [T.fileInvalid, T.fileTooLarge, T.fileWallet, T.fileNetwork].find(text => text === error.message);
-    if (remedy) return remedy;
+    if (error.reason === "removal_recovery_file") {
+      const remedy = [T.fileInvalid, T.fileTooLarge, T.fileWallet, T.fileNetwork].find(text => text === error.message);
+      if (remedy) return remedy;
+    }
+    if (stage === "read" && error.reason === null) {
+      if (error.message === T.fileTooLarge) return T.fileTooLarge;
+      if (error.message === T.fileNetwork) return T.fileNetwork;
+    }
   }
   return stage === "read" ? T.fileReadFailed : T.fileStoreFailed;
 };

@@ -94,6 +94,7 @@ export function useDeviceRemovalRecovery(main: string) {
   const currentRequest = current && action.variables?.hash === query.data?.hash;
   const nodeUrl = currentRequest && action.variables?.kind === "check" ? action.variables.nodeUrl : undefined;
   const closeFailed = closeError?.main === main && closeError.hash === query.data?.hash;
+  const lookupError = currentRequest && action.isError ? describeRemovalCheckError(action.error, !!nodeUrl) : null;
   const search = (job: Job) => {
     if (active.current) return Promise.reject(new Error(T.checking));
     active.current = job; setStopped(null); setCloseError(null);
@@ -104,8 +105,8 @@ export function useDeviceRemovalRecovery(main: string) {
     loading: !!main && query.isPending,
     failed: query.isError,
     busy: current && action.isPending,
-    checkFailed: closeFailed || currentRequest && action.isError,
-    checkError: closeFailed ? T.nodeClose : describeRemovalCheckError(action.error, !!nodeUrl),
+    checkFailed: closeFailed || !!lookupError,
+    checkError: closeFailed ? [lookupError, T.nodeClose].filter(Boolean).join(" ") : lookupError ?? T.checkFailed,
     stopped: stopped?.main === main && stopped.hash === query.data?.hash,
     refresh: query.refetch,
     nodeHost: nodeUrl ? new URL(nodeUrl).host : null,
