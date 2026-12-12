@@ -1,3 +1,4 @@
+import { ADD_FUNDS } from "@/copy/addFunds";
 import { venueConfig } from "@/config/venue";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
@@ -226,17 +227,32 @@ describe("useDeposit", () => {
     expect(stale(QUERY_KEYS.tradingBalances("5Main"))).toBe(true);
   });
 
-  it("asks no wallet for an asset the venue does not take, or for nothing", async () => {
+  it.each([{ decimal: 1.5 }, { decimal: -1 }, { decimal: 39 }, { ticker: " " }])(
+    "checks refreshed deposit coin details before signing with %j", async change => {
+      venue.markets.mockResolvedValueOnce({ markets: [], assets: [{ ...VQ, ...change }], lookup: new Map() });
+      const { result } = renderHook(() => useDeposit(), { wrapper });
+      await act(async () => {
+        await expect(result.current.mutateAsync({ asset: { id: VQ.id }, amount: "1", account: funding as never }))
+          .rejects.toThrow(ADD_FUNDS.coinDetails);
+      });
+      expect(venue.calls.deposit).not.toHaveBeenCalled();
+      expect(signedBy).toEqual([]);
+    }
+  );
+
+  it.each([
+    ["missing wallet", "local:7", "1", "", ADD_FUNDS.connect],
+    ["missing coin", "local:9", "1", funding.address, ADD_FUNDS.coinDetails],
+    ["less than one unit", "local:7", "0.0000001", funding.address, ADD_FUNDS.precise],
+    ["bad suffix", "local:7", "1.234567junk", funding.address, ADD_FUNDS.precise],
+  ])("shows deposit guidance for %s without signing", async (_, id, amount, address, message) => {
     const { result } = renderHook(() => useDeposit(), { wrapper });
     await act(async () => {
-      await expect(result.current.mutateAsync({ asset: { id: "local:9" }, amount: 1, account: funding as never })).rejects.toThrow(
-        /not an asset this venue takes/
-      );
-      await expect(result.current.mutateAsync({ asset: { id: "local:7" }, amount: 0.0000001, account: funding as never })).rejects.toThrow(
-        /above zero/
-      );
+      await expect(result.current.mutateAsync({ asset: { id }, amount, account: { ...funding, address } as never })).rejects.toThrow(message);
     });
+    expect(venue.calls.deposit).not.toHaveBeenCalled();
     expect(signedBy).toEqual([]);
+    expect(sent).toEqual([]);
   });
 });
 

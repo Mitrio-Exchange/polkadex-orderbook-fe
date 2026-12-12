@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 138, Transfer validation (#56)
+
+Send to wallet and Add funds check the entire amount before cutting excess decimal places. Both reject units outside the unsigned 128-bit range. Add funds checks refreshed coin details. Pre-sign errors now use checked copy for missing wallet, coin and amount problems.
+
+**Red run.**
+
+With .env.example ran vitest on service.test.ts. At bae712a four cases failed. The service echoed an asset ID and the malformed amount 12..3 reached the mock signer. At 94ca773 added units.test.ts, venueFunds.test.tsx and copy.test.ts to the run. Fifteen failures included ignored suffixes, overflow and raw deposit errors. At e786d2b four more cases exposed a fractional precision conversion error, wrong guidance and a blank ticker reaching submission in the mock.
+
+**Green run.**
+
+All 2,020 focused tests passed. The full suite passed 6,563 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 69 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed the indicated check and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Skip full decimal validation | Check all digits before cutting places |
+| Allow one above the maximum | Final unit bound |
+| Substitute pending for missing coin or malformed amount separately | Send guidance for each |
+| Permit zero | Zero send |
+| Change zero to one in guidance | Zero send wording |
+| Replace connect, coin details and precision guidance separately | Missing wallet, missing coin and sub-unit deposit |
+| Remove blank ticker, integer, low and high precision checks separately | Refreshed deposit details for each |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main ea34f72, #56, #243, the local balance checks in fbf934c and recovery in c4ff2e8. Traced TransferForm through useWithdraw and useDeposit, including pre-send errors and the uncertain result path. Finding a shared conversion helper led to the additional deposit, metadata and boundary tests before fixes. Rechecked valid Max flooring, exact maximum, missing wallet, no signature or submit on invalid inputs, and unchanged recovery after send. The malformed inputs were reproduced at the service and hook boundaries. There is no evidence that the normal form sent them live.
+
+**Remaining work.**
+
+Keep #56 open for the wider journey audit. Next check Simple result touch targets (#89). Local checks do not qualify a live deployment. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: bae712a | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: bae712a | src/core/utils/orderbookService/venue/service.test.ts | src/copy/sendToWallet.ts
+- TDD-red: 94ca773 | src/core/utils/orderbookService/venue/units.test.ts | src/core/utils/orderbookService/venue/units.ts
+- TDD-red: 94ca773 | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useDeposit.ts
+- TDD-red: e786d2b | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useDeposit.ts
+
 ## 2026-12-11 - Iteration 137, Simple refusal keyboard focus (#89)
 
 After a refused Simple buy or sale, Try again focuses the preserved amount. Each form links its own guidance to the field. Keyboard focus has a visible outline.

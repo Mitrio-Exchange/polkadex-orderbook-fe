@@ -28,7 +28,7 @@ export const useDeposit = () => {
     mutationFn: async ({ asset, amount, account, onProgress, canSend, onBroadcast }: DepositArgs) => {
       const live = () => { if (canSend && !canSend()) throw new Error(T.changed); };
       live();
-      if (!account?.address?.trim()) throw new Error("Invalid account");
+      if (!account?.address?.trim()) throw new Error(ADD_FUNDS.connect);
       if (!venueConfig.ok) throw new Error(T.notReady);
       const config = venueConfig.config;
       const venue = venueService();
@@ -37,9 +37,10 @@ export const useDeposit = () => {
         const { call, units, held, anchor } = await transferDeadline(async signal => {
           const held = (await venue.markets()).assets.find(a => a.id === id);
           signal.throwIfAborted(); live();
-          if (!held) throw new Error(`${id || "That asset"} is not an asset this venue takes`);
+          if (!held || !held.ticker.trim() || !Number.isInteger(held.decimal) || held.decimal < 0 || held.decimal > 38)
+            throw new Error(ADD_FUNDS.coinDetails);
           const units = floorUnits(amount, held.decimal);
-          if (!units) throw new Error(`Enter an amount of ${held.ticker} above zero`);
+          if (!units) throw new Error(ADD_FUNDS.precise);
           const api = await venue.connection().isReady;
           signal.throwIfAborted(); live();
           if (api.genesisHash.toHex().toLowerCase() !== config.genesisHash.toLowerCase()) throw new Error(T.notReady);
