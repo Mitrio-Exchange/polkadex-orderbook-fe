@@ -24,6 +24,27 @@ class RemovalRefusal extends VenueError {
 }
 const fail = (message: string): never => { throw new RemovalRefusal(message); };
 
+export const describeRemovalCheckError = (error: unknown, chosenNode: boolean) => {
+  if (error instanceof RemovalRefusal) return error.remedy;
+  if (error instanceof VenueError) {
+    const { kind, reason, message } = error;
+    if (kind === "network" && reason === "removal_history" && message === T.historyFailed) return T.historyFailed;
+    if (kind === "invalid" && reason === "removal_receipt_mismatch" && message === T.receiptMismatch) return T.receiptMismatch;
+    if (kind === "config" && reason === "removal_node_identity" && message === T.nodeNetwork) return T.nodeNetwork;
+    if (chosenNode && kind === "network" && reason === null && message === T.nodeTimeout) return T.nodeTimeout;
+  }
+  return chosenNode ? T.nodeFailed : T.checkFailed;
+};
+
+export const describeRemovalFileError = (error: unknown, stage: "read" | "store") => {
+  if (stage === "store" && error instanceof RemovalRefusal) return error.remedy;
+  if (error instanceof VenueError && error.kind === "invalid") {
+    const remedy = [T.fileInvalid, T.fileTooLarge, T.fileWallet, T.fileNetwork].find(text => text === error.message);
+    if (remedy) return remedy;
+  }
+  return stage === "read" ? T.fileReadFailed : T.fileStoreFailed;
+};
+
 const checkedFeeMessage = (error: unknown) => {
   if (!(error instanceof VenueError) || error.kind !== "invalid" || error.reason !== "removal_fee_review") return;
   return [T.feeFailed, T.feeMismatch, T.feeChanged, T.feeExpired].find(text => text === error.message);

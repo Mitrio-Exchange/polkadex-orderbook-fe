@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { venueConfig } from "@/config/venue";
 import { sameAccount } from "@/venue/codec";
-import { DEVICE_REMOVAL_EVENT, type RemovalAttempt } from "@/lib/account/deviceRemoval";
+import { DEVICE_REMOVAL_EVENT, describeRemovalCheckError, type RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useProfile } from "../providers/user/profile";
 import { refreshAccounts } from "./venueQueries";
 import { moreRemovalHistory, REMOVAL_SEARCH_PAGES } from "@/lib/account/removalHistory";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
-import { VenueError } from "@/venue/errors";
 import { parseRemovalRecovery } from "@/lib/account/removalRecoveryFile";
 import { removalNodeUrl } from "@/lib/account/removalNode";
 
@@ -93,6 +92,7 @@ export function useDeviceRemovalRecovery(main: string) {
   });
   const current = action.variables?.main === main;
   const currentRequest = current && action.variables?.hash === query.data?.hash;
+  const nodeUrl = currentRequest && action.variables?.kind === "check" ? action.variables.nodeUrl : undefined;
   const closeFailed = closeError?.main === main && closeError.hash === query.data?.hash;
   const search = (job: Job) => {
     if (active.current) return Promise.reject(new Error(T.checking));
@@ -105,10 +105,10 @@ export function useDeviceRemovalRecovery(main: string) {
     failed: query.isError,
     busy: current && action.isPending,
     checkFailed: closeFailed || currentRequest && action.isError,
-    checkError: closeFailed ? T.nodeClose : action.error instanceof VenueError ? action.error.message : T.checkFailed,
+    checkError: closeFailed ? T.nodeClose : describeRemovalCheckError(action.error, !!nodeUrl),
     stopped: stopped?.main === main && stopped.hash === query.data?.hash,
     refresh: query.refetch,
-    nodeHost: currentRequest && action.variables?.kind === "check" && action.variables.nodeUrl ? new URL(action.variables.nodeUrl).host : null,
+    nodeHost: nodeUrl ? new URL(nodeUrl).host : null,
     check: (hash: string) => search({ main, hash, kind: "check", stop: new AbortController() }),
     checkAtNode: (hash: string, url: string) => search({ main, hash, kind: "check", nodeUrl: removalNodeUrl(url), stop: new AbortController() }),
     restore: (text: string) => search({ main, hash: parseRemovalRecovery(text).hash, text, kind: "restore", stop: new AbortController() }),

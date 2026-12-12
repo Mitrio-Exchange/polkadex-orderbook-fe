@@ -4,6 +4,7 @@ import { venueConfig } from "@/config/venue";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
 import { assertRecoveryContext, parseRemovalRecovery, type RemovalRecoveryFile as RequestFile } from "@/lib/account/removalRecoveryFile";
 import { downloadRemovalFile, readRemovalFile } from "@/lib/account/removalRecoveryIO";
+import { describeRemovalFileError } from "@/lib/account/deviceRemoval";
 import { VenueError } from "@/venue/errors";
 import { Button, Card } from "@/ui";
 
@@ -32,14 +33,14 @@ export function RemovalRecoveryFile({ main, recovery: r }: { main: string; recov
       assertRecoveryContext(parsed, main, venueConfig.config);
       if (generation.current === ticket) setPreview({ text, file: parsed });
     } catch (e) {
-      if (generation.current === ticket) setError(e instanceof VenueError ? e.message : T.fileReadFailed);
+      if (generation.current === ticket) setError(describeRemovalFileError(e, "read"));
     } finally { if (generation.current === ticket) setReading(false); }
   };
   const useFile = async () => {
     if (!preview || blocked || reading) return;
     const ticket = ++generation.current; setError(null);
     try { await r.restore(preview.text); if (generation.current === ticket) setPreview(null); }
-    catch (e) { if (generation.current === ticket) setError(e instanceof VenueError ? e.message : T.fileStoreFailed); }
+    catch (e) { if (generation.current === ticket) setError(describeRemovalFileError(e, "store")); }
   };
   if (!main) return null;
   return <Card className="p-4 flex flex-col gap-3 text-sm">
