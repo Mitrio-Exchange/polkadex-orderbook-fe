@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 197, Advanced recent trade access (#89)
+
+Advanced recent trades now form a keyboard-scrollable table with price and size headings. The headings show quote and base units when available and stay visible while scrolling. A cached table is linked to its warning. An empty list adds no extra focus stop.
+
+**Red run.**
+
+At 6ea4b82 with .env.example, 1 failed and 58 passed. Chrome failed all four cases because the recent trades had no accessible table. At 7965643, 2 failed and 58 passed including the missing units and cached warning case. Four Chrome cases still failed.
+
+**Green run.**
+
+All 2,034 focused tests passed. The full suite passed 7,087 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 125 layout, 43 hosted, 22 static-site and one maintenance case. Checked Home, End, arrow keys and Tab with reduced motion at 320px, 640px and 1280px, including double text and a twelve-character unit on a phone.
+
+**Mutation probes.**
+
+Nine mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove focusability or show an extra trade separately | Keyboard access and latest twenty trades |
+| Swap each unit separately | Price and size column names |
+| Unlink warning or retain blank units separately | Cached table description and headings |
+| Render an empty table | Empty market |
+| Remove sticky headings or disable scrolling separately | Phone keyboard navigation |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 5c538aa, #89, #308 read states and #307 responsive waiting rows. Traced the Advanced view, keyboard shortcuts, cached warnings, missing tickers and empty states. Added a browser check for overlap between a long heading and the last trade at double text. It passed. Confirmed that the existing row order, limit, values and order actions are unchanged.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, screen readers, physical devices, mobile keyboards, switching apps, actual zoom and phone performance budgets. Chrome used simulated trades without signing. Next check exact recent trade figures in Advanced (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 6ea4b82 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 6ea4b82 | e2e/layout/advanced-recent.spec.ts | src/pages/Trade.tsx
+- TDD-red: 6ea4b82 | src/pages/Trade.pro.test.tsx | src/copy/terminal.ts
+- TDD-red: 7965643 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 7965643 | e2e/layout/advanced-recent.spec.ts | src/pages/Trade.tsx
+
 ## 2026-12-12 - Iteration 196, Advanced recent trade read states (#56)
 
 Advanced now distinguishes an empty recent trade list from a read in progress, a paused connection or a failed read. A failed refresh keeps previous trades visible with a warning. Check trades retries the same pair, with focus on the heading while the control changes. The Advanced deck owns the order book heading.

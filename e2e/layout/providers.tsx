@@ -5,7 +5,7 @@ const market = {
   last: "0.5",
   volume: null,
   price_change_percent_num: Number.NaN,
-  baseAsset: { id: "native", ticker: "Unit" },
+  baseAsset: { id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },
   quoteAsset: { id: "local:7", ticker: "VQ" },
 };
 
@@ -27,7 +27,10 @@ export const useFunds = () => new URLSearchParams(location.search).has("funds") 
   balances: ["native", "local:7"].map(id => ({ asset: { id, ticker: "UNIT", name: "Unit", decimal: 18 },
     freeText: "9007199254740993.000000000000000001", reservedText: "0.000000000000000009", onChainBalance: "3", walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
 } : { balances: [], tradingBalanceState: "loading" };
-export const useRecentTrades = () => ({ list: [] });
+export const useRecentTrades = () => ({
+  list: new URLSearchParams(location.search).has("advancedRecent")
+    ? Array.from({ length: 21 }, (_, i) => ({ price: 123456789.25 - i, qty: 123456789.5 + i })) : [],
+});
 export const useOrderReadiness = () => ({
   state: "open", checking: false, canSubmit: () => false, refresh: async () => {},
 });

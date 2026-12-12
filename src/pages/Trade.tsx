@@ -469,6 +469,7 @@ function OrderbookPanel({
 }) {
   const { list: trades, loading, isError, isFetching, isPaused, refetch } = useRecentTrades(market?.id || id);
   const tradesHeading = useId();
+  const tradesWarning = useId();
   const tradesTitle = useRef<HTMLHeadingElement>(null);
   const [multiple, setMultiple] = useState<1 | 10 | 100>(1);
   const asks = bestLevels(book?.asks ?? [], "Ask").slice(0, 12).reverse();
@@ -492,10 +493,10 @@ function OrderbookPanel({
       <section aria-labelledby={tradesHeading} className="border-t border-border">
         <h2 id={tradesHeading} ref={tradesTitle} tabIndex={-1} className="px-3 py-2 text-xs font-semibold text-muted">{TERMINAL.recentTrades}</h2>
         {isPaused ? (
-          <p role="status" className="px-3 pb-2 text-sm">{trades.length ? TERMINAL.tradesPausedCached : TERMINAL.tradesPaused}</p>
+          <p id={tradesWarning} role="status" className="px-3 pb-2 text-sm">{trades.length ? TERMINAL.tradesPausedCached : TERMINAL.tradesPaused}</p>
         ) : isError ? (
           <div className="px-3 pb-2 text-sm">
-            <p role="alert">{trades.length ? TERMINAL.tradesStale : TERMINAL.tradesFailed}</p>
+            <p id={tradesWarning} role="alert">{trades.length ? TERMINAL.tradesStale : TERMINAL.tradesFailed}</p>
             <Button variant="secondary" className="mt-2 min-h-[44px] max-w-full" disabled={isFetching}
               onClick={() => {
                 // The retry can disappear immediately. Keep Enter away from the order shortcut.
@@ -508,17 +509,25 @@ function OrderbookPanel({
         ) : !trades.length && (
           <p role="status" className="px-3 pb-2 text-sm">{loading || isFetching ? TERMINAL.tradesLoading : TERMINAL.tradesEmpty}</p>
         )}
-        <div className="max-h-40 overflow-y-auto no-scrollbar">
-          {trades.slice(0, 20).map((t: any, i: number) => (
-            <div key={i} className="grid grid-cols-2 px-3 py-1 text-xs">
-              {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
-              <span className={cn("mono", tradeToneClass(t.price_change))}>
-                {stepped(t.price ?? t[0], market?.quotePrecision)}
-              </span>
-              <span className="text-right mono text-muted">{stepped(t.qty ?? t.amount ?? t[1], market?.basePrecision)}</span>
+        {trades.length > 0 && (
+          <div role="table" aria-labelledby={tradesHeading} tabIndex={0}
+            aria-describedby={isPaused || isError ? tradesWarning : undefined}
+            className="max-h-40 overflow-y-auto text-xs [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-2">
+            <div role="row" className="sticky top-0 grid grid-cols-2 gap-2 px-3 py-1 bg-surface text-muted">
+              <span role="columnheader">{TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)}</span>
+              <span role="columnheader" className="text-right">{TERMINAL.tradeColumn(TERMINAL.size, market?.baseAsset?.ticker)}</span>
             </div>
-          ))}
-        </div>
+            {trades.slice(0, 20).map((t: any, i: number) => (
+              <div key={i} role="row" className="grid grid-cols-2 gap-2 px-3 py-1">
+                {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
+                <span role="cell" className={cn("mono", tradeToneClass(t.price_change))}>
+                  {stepped(t.price ?? t[0], market?.quotePrecision)}
+                </span>
+                <span role="cell" className="text-right mono text-muted">{stepped(t.qty ?? t.amount ?? t[1], market?.basePrecision)}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </Card>
   );
