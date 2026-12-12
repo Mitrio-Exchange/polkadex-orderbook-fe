@@ -52,6 +52,30 @@ const finalized = async (api: ApiPromise, config: BindingConfig) => {
   return { at, pallet, block: integer(header.number) };
 };
 
+/**
+ * Blocks the block time is measured over when the chain publishes none.
+ *
+ * A development chain can run with no BABE constant and a timestamp minimum
+ * period of 0, so no constant says how long a block takes. The chain's own
+ * clock still does: `timestamp.now` at the finalized head and this many blocks
+ * before it. It is an average, which is why the setup review says "about".
+ * Anything that stops the measurement keeps the block time unknown, and the
+ * review says it could not check, rather than guessing.
+ */
+export const MEASURE_BLOCKS = 100;
+type ClockAt = { query: { timestamp?: { now?: () => Promise<Codec> } } };
+const measuredBlockTime = async (api: ApiPromise, at: ClockAt, block: number): Promise<number | null> => {
+  if (block < MEASURE_BLOCKS || !at.query.timestamp?.now) return null;
+  try {
+    const earlier = await api.at(await api.rpc.chain.getBlockHash(block - MEASURE_BLOCKS)) as unknown as ClockAt;
+    const [now, then] = await Promise.all([at.query.timestamp.now(), earlier.query.timestamp?.now?.()]);
+    const ms = Math.round((Number(now.toString()) - Number(then?.toString())) / MEASURE_BLOCKS);
+    return Number.isSafeInteger(ms) && ms > 0 ? ms : null;
+  } catch {
+    return null;
+  }
+};
+
 // All registration and eligibility reads use one finalized state, never the best unconfirmed head.
 export const readDeviceSetup = (api: ApiPromise, config: BindingConfig, main: string): Promise<DeviceSetupFacts> => bounded((async () => {
   const { at, pallet, block } = await finalized(api, config);
@@ -78,10 +102,11 @@ export const readDeviceSetup = (api: ApiPromise, config: BindingConfig, main: st
   }));
   const blockTime = (at.consts ?? api.consts).babe?.expectedBlockTime;
   const minimumPeriod = (at.consts ?? api.consts).timestamp?.minimumPeriod;
-  const blockTimeMs = blockTime ? integer(blockTime) : minimumPeriod ? integer(minimumPeriod) * 2 : null;
+  const published = blockTime ? integer(blockTime) : minimumPeriod ? integer(minimumPeriod) * 2 : 0;
+  const blockTimeMs = published > 0 ? published : await measuredBlockTime(api, at as unknown as ClockAt, block);
   return {
     block, registered, sponsorEligible: qualifies.some(Boolean), dailyWindow: integer(constants.dailyWindow),
-    blockTimeMs: blockTimeMs && blockTimeMs > 0 ? blockTimeMs : null,
+    blockTimeMs,
     deposit: (BigInt(constants.proxyDeposit.toString()) + (registered ? 0n : BigInt(constants.registrationDeposit.toString()))).toString(),
   };
 })());
