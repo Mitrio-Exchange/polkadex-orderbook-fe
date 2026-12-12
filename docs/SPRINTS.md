@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Independent review of Project 1 at 5f255d9
+
+Three separate Codex reviewers checked journey features, CI and hosting, and
+the earlier layout and wording fixes. The author checked their findings
+against main and the regression evidence. The following merged scopes passed
+with no outstanding findings. This supersedes their earlier pending review
+notes. Live FC qualification and human sign-offs remain separate.
+
+| Issue | Merged PR | Verified scope |
+| --- | --- | --- |
+| #62 | #118 (12c5fdf) | Demo funds and storage are isolated. The practice journey handles refusals, partial fills and lost replies without wallet signing. |
+| #67 | #120 (7d2939f) | Exact sizing, fees, market search and favourites work. Clicking a book level edits the draft without submitting. |
+| #68 | #121 (78cc8f7) | Advanced review defaults on. Approval is rechecked around signing. Unknown and zero fills avoid success notices. Simple still requires review. See also #120 and #238. |
+| #71 | #119 (11ea50f) | Nginx enforces headers on nested routes. The static build checks its CSP and uses local fonts with external requests blocked. |
+| #72 | #119 (11ea50f) | Drive and retired dependencies are removed. Bundle comparisons are recorded and encrypted local restoration works after reload. |
+| #75 | #116 (f0efe9d) | CI runs the guards. Automatic deck discovery and the zero allowance for inline sentences pass. Coverage limits remain under #56. |
+| #84 | #126 (0bb87e2) | Searchable help works on static hosting without external services. Diagnostics use an allowlist and a preview before copying. |
+| #85 | #127 (ca4e90f) | CI exercises mainnet exclusions and profile isolation. Deployment compatibility remains with #76. |
+| #100 | #107 (2fde066) | Header tests cover phone branding, sticky positioning from 768px and the one-row tablet layout with Add funds starting at 1024px. |
+| #101 | #107 (2fde066) | The missing-day summary wraps at 320px and 390px with enlarged text. #106 supplied regression coverage. #52 still needs the daily feed. |
+| #102 | #110 (532495c) | Local input corrections stay distinct from gateway messages. Zero fills and unknown results use informational notices. Collection is described as conditional. |
+
+**Review response.** Accepted the Home finding under #61. When the saved
+withdrawal is pending and the venue has no row yet, Home can report no
+sends in progress. Check the local journal before making that claim.
+Keep #69 open for #64 history coverage. Keep #58, #60, #63 and #76 open
+for correlated funding, balance reconciliation, deployed indexer and
+operator-confirmed network evidence respectively.
+
+**Verification.** Main CI and Layout passed at 5f255d9. Local checks passed
+6,516 tests in 289 files, both TypeScript checks, guards and build. Chrome
+passed 69 layout, 32 hosted, 17 static and one maintenance case. The profile
+and IPFS suites passed 27 and 12 tests. The tagged release tests initially
+rejected inherited development URLs. With the release workflow environment
+they passed 26 Node and 21 Python tests. No release or live transactions
+were made. The separate Mitrio UX file was unavailable for comparison.
+
 ## 2026-12-11 - Iteration 132, Advanced refusal guidance (#56)
 
 Advanced order refusals now suggest reducing the amount for insufficient funds, changing the limit price for a post-only order that would trade immediately, trying a smaller amount when the whole order could not trade at once, or choosing a later expiry. A lost reply still directs the user to History.

@@ -1,5 +1,11 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Project 1 review at 5f255d9. Independent Codex reviews cleared
+the implementation scopes of #62, #67, #68, #71, #72, #75, #84, #85, #100, #101, #102.
+This replaces earlier pending review notes for those scopes. Home can omit
+a pending send (#61). Operators still need to qualify the release venue
+(#88). CEO decisions remain open under #99 and #103.
+
 2026-12-11, Iteration 132. Four confirmed Advanced refusals now explain the next action. A lost reply still points to History. The broader copy audit remains open (#56). Next is Simple tab accessibility (#89).
 
 2026-12-11, Iteration 131. Keyboard users can switch Simple Buy and Sell and tab to the amount. Device and screen reader checks remain open (#89). Next is Advanced refusal guidance (#56).
