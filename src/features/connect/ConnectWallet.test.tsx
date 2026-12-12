@@ -743,6 +743,18 @@ describe("adding a key from its secret words", () => {
     expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
   });
 
+  it("announces a changed key recovery warning while the checkbox has focus", async () => {
+    limits.value = { state: "unknown", why: "read_failed" };
+    await openImport();
+    await userEvent.keyboard(" ");
+    limits.value = { state: "unknown", why: "not_linked" };
+    act(() => store.bump());
+    expect(screen.getByText(S.notLinked)).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByRole("checkbox")).toHaveFocus();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: S.useKey })).toBeDisabled();
+  });
+
   it("shows the key's limits from the chain before storing it", async () => {
     limits.value = { state: "known", scope };
     access.data = { main: "main", block: "1000", maxProxies: 3, dailyWindow: "7200", devices: [] };
