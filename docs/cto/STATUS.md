@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 156. Local key removal feedback and fresh confirmation passed local checks. Wider copy work remains open (#56). Next check exchange removal fee review (#89).
+
 2026-12-12, Iteration 155. Local removal focus and touch checks passed locally. Device qualification remains open (#89). Next check local removal errors (#56).
 
 2026-12-11, Iteration 154. Backup export wording and unlock retry passed local checks. Wider copy review remains open (#56). Next check local removal access (#89).
