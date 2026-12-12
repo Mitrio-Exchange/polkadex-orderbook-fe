@@ -1,18 +1,19 @@
+import { BRIDGE_TOKENS } from "@/config/bridge";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { BridgeProvider, useBridgeProvider } from "./BridgeProvider";
 
 const fixture = vi.hoisted(() => ({
-  address: "first", account: vi.fn(), metadata: vi.fn(),
+  evm: "0x" + "1".repeat(40), native: vi.fn(), tokens: vi.fn(), address: "first", account: vi.fn(), metadata: vi.fn(),
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress: fixture.address } }),
 }));
-vi.mock("wagmi", () => ({ useAccount: () => ({}), useBalance: () => ({}) }));
+vi.mock("wagmi", () => ({ useAccount: () => ({ isConnected: !!fixture.evm, address: fixture.evm }), useBalance: fixture.native }));
 vi.mock("@/lib/hyperbridge/useHyperbridgeFees", () => ({ useHyperbridgeFees: () => ({ fees: {} }) }));
 vi.mock("@/lib/hyperbridge/useSubstrateNativeBalance", () => ({ useSubstrateNativeBalance: () => ({ balance: null }) }));
 vi.mock("@/lib/hyperbridge/useAllEvmTokenBalances", () => ({
-  useAllEvmTokenBalances: () => ({ balances: new Map() }),
+  useAllEvmTokenBalances: fixture.tokens,
 }));
 vi.mock("@/lib/hyperbridge/substrateApiSingleton", () => ({
   getSubstrateApi: async () => ({ query: { assets: {
@@ -21,6 +22,9 @@ vi.mock("@/lib/hyperbridge/substrateApiSingleton", () => ({
 }));
 
 beforeEach(() => {
+  fixture.evm = "0x" + "1".repeat(40);
+  fixture.native.mockReset().mockReturnValue({});
+  fixture.tokens.mockReset().mockReturnValue({ balances: new Map() });
   fixture.address = "first";
   fixture.metadata.mockResolvedValue([[{ args: [3] }, { toJSON: () => ({ symbol: "WETH", decimals: 12 }) }]]);
   fixture.account.mockResolvedValue({ toJSON: () => ({ balance: "1500000000000" }) });
@@ -59,4 +63,42 @@ it("never pairs a duplicate ticker with another asset's scale", async () => {
   await waitFor(() => expect(result.current.substrateAssetIds.has("USDC")).toBe(true));
   expect(result.current.substrateAssetIds.has("WETH")).toBe(false);
   expect(result.current.substrateDecimals.has("WETH")).toBe(false);
+});
+
+it.each(["weth", "usdc"])("leaves unread inbound %s unknown in the form and picker", id => {
+  const { result } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  const asset = BRIDGE_TOKENS[id];
+  act(() => result.current.onSelectAsset(asset));
+  expect(result.current.selectedAssetBalance).toBeUndefined();
+  expect(result.current.sourceBalances).toContainEqual({ ticker: asset.ticker, amount: undefined });
+});
+
+it("reads native funds on the bridge chain and skips cached data after a failure", () => {
+  const data = { value: 0n, decimals: 18 };
+  fixture.native.mockReturnValue({ data });
+  const { result, rerender } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  expect(result.current.selectedAssetBalance).toBe(0);
+  expect(fixture.native).toHaveBeenLastCalledWith(expect.objectContaining({ chainId: 11155111 }));
+  fixture.native.mockReturnValue({ data, isError: true });
+  rerender();
+  expect(result.current.selectedAssetBalance).toBeUndefined();
+});
+
+it("uses the current connected address on the first render after a wallet change", () => {
+  const { rerender } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  fixture.tokens.mockClear();
+  fixture.native.mockClear();
+  fixture.evm = "0x" + "2".repeat(40);
+  rerender();
+  expect(fixture.tokens.mock.calls[0][0]).toBe(fixture.evm);
+  expect(fixture.native.mock.calls[0][0].address).toBe(fixture.evm);
+});
+
+it("drops cached native funds on disconnect", () => {
+  fixture.native.mockReturnValue({ data: { value: 100n, decimals: 2 } });
+  const { result, rerender } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  expect(result.current.selectedAssetBalance).toBe(1);
+  fixture.evm = "";
+  rerender();
+  expect(result.current.selectedAssetBalance).toBeUndefined();
 });

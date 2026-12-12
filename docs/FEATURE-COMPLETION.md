@@ -309,6 +309,8 @@ Iteration 220 checked Bridge balance guidance and transfer scale. Wider copy rev
 
 Iteration 221 checked Bridge fee access. Device qualification remains open.
 
+Iteration 222 checked EVM wallet balances. Live qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

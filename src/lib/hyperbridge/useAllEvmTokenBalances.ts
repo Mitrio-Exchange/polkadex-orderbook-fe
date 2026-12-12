@@ -35,7 +35,9 @@ export function useAllEvmTokenBalances(
   options?: { rpcUrl?: string }
 ) {
   const rpcUrl = options?.rpcUrl ?? defaultEvmChain.rpcUrl;
-  const tokensKey = tokens?.map((t) => t.ticker).join(",") ?? "";
+  const [revision, setRevision] = useState(0);
+  const refetch = useCallback(() => setRevision(n => n + 1), []);
+  const scope = JSON.stringify([address, rpcUrl, tokens, revision]);
 
   const publicClient = useMemo(
     () =>
@@ -43,46 +45,39 @@ export function useAllEvmTokenBalances(
     [rpcUrl]
   );
 
-  const [balances, setBalances] = useState<Map<string, number>>(new Map());
-  const [isLoading, setIsLoading] = useState(false);
-
-  const fetchAll = useCallback(async () => {
-    const evmAddr =
-      address && isAddress(address) ? (address as `0x${string}`) : undefined;
-    if (!evmAddr || !tokens?.length) {
-      setBalances(new Map());
-      return;
-    }
-
-    setIsLoading(true);
-    const result = new Map<string, number>();
-    try {
-      await Promise.all(
-        (tokens ?? []).map(async ({ ticker, tokenAddress, decimals }) => {
-          try {
-            const raw = await publicClient.readContract({
-              address: tokenAddress,
-              abi: ERC20_ABI,
-              functionName: "balanceOf",
-              args: [evmAddr],
-            });
-            result.set(ticker, parseFloat(formatUnits(raw, decimals)));
-          } catch {
-            result.set(ticker, 0);
-          }
-        })
-      );
-    } finally {
-      setBalances(result);
-      setIsLoading(false);
-    }
-    // tokensKey is a stable string proxy for the tokens array - intentional
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address, publicClient, tokensKey]);
+  const [loaded, setLoaded] = useState<{ scope: string; balances: Map<string, number> }>();
+  const owner = address && isAddress(address) ? address : undefined;
 
   useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+    setLoaded(undefined);
+    if (!owner || !tokens?.length) return;
 
-  return { balances, isLoading, refetch: fetchAll };
+    let cancelled = false;
+    const balances = new Map<string, number>();
+    void Promise.all(tokens.map(async ({ ticker, tokenAddress, decimals }) => {
+      try {
+        const raw = await publicClient.readContract({
+          address: tokenAddress,
+          abi: ERC20_ABI,
+          functionName: "balanceOf",
+          args: [owner],
+        });
+        balances.set(ticker, Number(formatUnits(raw, decimals)));
+      } catch {
+        // Only a successful read can establish an empty wallet.
+      }
+    })).then(() => {
+      if (!cancelled) setLoaded({ scope, balances });
+    });
+    return () => { cancelled = true; };
+    // The scope includes the full token specs, even for inline arrays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owner, publicClient, scope]);
+
+  const current = loaded?.scope === scope;
+  return {
+    balances: current ? loaded.balances : new Map<string, number>(),
+    isLoading: !!owner && !!tokens?.length && !current,
+    refetch,
+  };
 }
