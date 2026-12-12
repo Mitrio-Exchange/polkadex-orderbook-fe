@@ -273,6 +273,10 @@ button.history-csv {
     gap: 0.5rem;
     text-align: right;
   }
+  .waiting-row > [role="cell"] > [role="alert"] {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
   .waiting-row > [role="cell"]::before {
     content: attr(data-label);
     @apply text-muted text-left font-sans;
