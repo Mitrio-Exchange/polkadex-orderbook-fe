@@ -1,3 +1,4 @@
+import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import {
   createContext,
@@ -67,7 +68,7 @@ interface BridgeContextProps {
   sourceBalancesLoading: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   transferConfig: any;
-  selectedAssetBalance: number;
+  selectedAssetBalance: number | undefined;
   supportedSourceChains: BridgeChainConfig[];
   supportedDestinationChains: BridgeChainConfig[];
   onSwitchChain: () => void;
@@ -80,6 +81,7 @@ interface BridgeContextProps {
   sourceBalances: any[];
   // ticker (uppercase) → on-chain assetId, discovered from chain metadata
   substrateAssetIds: Map<string, string>;
+  substrateDecimals: Map<string, number>;
 }
 
 const BridgeContext = createContext<BridgeContextProps | undefined>(undefined);
@@ -177,16 +179,18 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
   } = useAllEvmTokenBalances(evmAddress, evmTokenSpecs, { rpcUrl: evmChain.rpcUrl });
 
   // ── Balances (Substrate side) ─────────────────────────────────────────────
-  const substrateAddress = substrateAccount?.address;
+  const { selectedAddresses } = useProfile();
+  const substrateAddress = selectedAddresses?.mainAddress;
 
   const substrateTokenSpecs = useMemo(
-    () => supportedAssets.map((t) => ({ ticker: t.ticker, decimals: t.decimals })),
+    () => supportedAssets.map((t) => ({ ticker: t.ticker })),
     [supportedAssets],
   );
 
   const {
     balances: substrateAllBalances,
     assetIds: substrateAssetIds,
+    assetDecimals: substrateDecimals,
     isLoading: substrateBalancesLoading,
     refetch: refetchSubstrateBalances,
   } = useAllSubstrateBalances(substrateAddress, substrateTokenSpecs, {
@@ -205,7 +209,7 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
         ? ethBalance
         : (evmAllTokenBalances.get(selectedAsset.ticker) ?? 0);
     }
-    return substrateAllBalances.get(selectedAsset.ticker) ?? 0;
+    return substrateAllBalances.get(selectedAsset.ticker);
   }, [
     isEvmSource,
     selectedAsset.ticker,
@@ -321,6 +325,7 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
         supportedAssets,
         sourceBalances,
         substrateAssetIds,
+        substrateDecimals,
         transferAmount,
         setTransferAmount,
         refetchSourceBalance,

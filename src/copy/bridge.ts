@@ -10,6 +10,7 @@ export const BRIDGE = {
   balance: "Balance",
   max: "Max",
   tiny: "This balance is too small for Max. Enter the amount by hand.",
+  unread: "We could not check your balance. Check your wallet and try again.",
   missingRoute: "We could not check this coin on the source network. Choose another coin or check again later.",
   precision: (places: number) => `Use at most ${places} decimal places for this coin.`,
   empty: (coin: string) => `You have no ${coin} here. Choose another coin or add more to your wallet.`,

@@ -11,7 +11,7 @@ import { Bridge } from "./Bridge";
 
 const wallet = vi.hoisted(() => ({
   live: true,
-  assetBalance: 5,
+  assetBalance: 5 as number | undefined,
   decimals: 12,
   ids: new Map<string, string>(),
   nativeBalance: 2 as number | null,
@@ -495,7 +495,7 @@ it("keeps missing source precision out of the submit path", () => {
 });
 
 it("does not offer to send from an unread balance", () => {
-  wallet.assetBalance = undefined as unknown as number;
+  wallet.assetBalance = undefined;
   render(<Bridge />);
   swap();
   enterAmount();

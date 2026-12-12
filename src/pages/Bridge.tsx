@@ -92,6 +92,7 @@ interface FormProps {
   submitting?: boolean;
   onConnectEvm?: () => void;
   outboundId?: number;
+  outboundPlaces?: number;
   onSubmit?: (amount: string, token: BridgeTokenConfig, isDeposit: boolean) => void;
 }
 
@@ -108,7 +109,7 @@ function TradeNeed({ draft }: { draft: FundingDraft }) {
 
 function BridgeForm({
   state, evmReady, evmActionLabel, evmLabel, balance, pdexBalance = null,
-  submitting, onConnectEvm, onSubmit, outboundId,
+  submitting, onConnectEvm, onSubmit, outboundId, outboundPlaces,
 }: FormProps) {
   const { dir, setDir, tokenId, setTokenId, amount, setAmount, token } = state;
   const { selectedAddresses } = useProfile();
@@ -131,12 +132,13 @@ function BridgeForm({
     message; it is the same dead end with less information.
   */
   const amt = amountForDisplay(amount);
+  const places = isDeposit ? token.decimals : outboundPlaces;
   const exact = canonicalAmountText(amount);
   const amountProblem = describeAmountProblem(amount, {
     balance: typeof balance === "number" ? balance : null,
     ticker: display(token.ticker),
-  }) ?? (exact && isDeposit && !fitsScale(exact, token.decimals)
-    ? B.precision(token.decimals)
+  }) ?? (exact && places !== undefined && !fitsScale(exact, places)
+    ? B.precision(places)
     : exact && typeof balance === "number" && new BigNumber(exact).gt(balance)
       ? AMOUNT_INPUT.balance(new BigNumber(balance).toFixed(), display(token.ticker))
       : null);
@@ -154,9 +156,12 @@ function BridgeForm({
   */
   const assetIsGasCurrency = isDeposit && display(token.ticker) === "ETH";
   const unavailable = !!onSubmit && !isDeposit && outboundId === undefined;
-  const capacity = unavailable ? { movable: false as const, reason: B.missingRoute } : bridgeCapacity({
+  const unread = !!onSubmit && (balance === undefined || !Number.isFinite(balance) || balance < 0);
+  const capacity = unavailable || unread
+    ? { movable: false as const, reason: unavailable ? B.missingRoute : B.unread }
+    : bridgeCapacity({
     coin: display(token.ticker),
-    places: isDeposit ? token.decimals : 8,
+    places,
     assetIsGasCurrency,
     assetBalance: typeof balance === "number" ? balance : null,
     gasBalance: typeof balance === "number" && assetIsGasCurrency ? balance : null,
@@ -400,7 +405,9 @@ function BridgeLiveInner() {
   // A symbol alone is not enough to select an outbound asset.
   const configured = state.token.chains.polkadex?.assetId;
   const discovered = bridge.substrateAssetIds.get(state.token.ticker.toUpperCase());
-  const outboundId = configured && configured === discovered && /^(0|[1-9]\d*)$/.test(configured)
+  const outboundPlaces = bridge.substrateDecimals.get(state.token.ticker.toUpperCase());
+  const outboundId = outboundPlaces !== undefined && Number.isInteger(outboundPlaces) &&
+    outboundPlaces > 0 && outboundPlaces <= 255 && configured && configured === discovered && /^(0|[1-9]\d*)$/.test(configured)
     && Number.isSafeInteger(Number(configured)) ? Number(configured) : undefined;
 
   const onSubmit = async (amt: string, token: BridgeTokenConfig, isDeposit: boolean) => {
@@ -447,6 +454,7 @@ function BridgeLiveInner() {
       evmActionLabel={needsNetworkSwitch ? B.switchNetwork(EVM.name) : B.connectOther(EVM.name)}
       evmLabel={evmAddress ? `${evmAddress.slice(0, 6)}…${evmAddress.slice(-4)}` : undefined}
       outboundId={outboundId}
+      outboundPlaces={outboundId === undefined ? undefined : outboundPlaces}
       balance={bridge.selectedAssetBalance}
       // The gas question turns entirely on this number: Polkadex charges its
       // fee in PDEX, and a first-time bridger holds none.

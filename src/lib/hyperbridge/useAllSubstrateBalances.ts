@@ -66,11 +66,14 @@ export function useAllSubstrateBalances(
   const [assetDecimals, setAssetDecimals] = useState<Map<string, number>>(
     new Map()
   );
+  const scope = JSON.stringify([address, wsUrl, tokensKey, refreshCount]);
+  const [loadedScope, setLoadedScope] = useState<string>();
   const [isLoading, setIsLoading] = useState(false);
 
   const refetch = useCallback(() => setRefreshCount((c) => c + 1), []);
 
   useEffect(() => {
+    setLoadedScope(undefined);
     if (!address || !tokens?.length) {
       setBalances(new Map());
       return;
@@ -102,8 +105,8 @@ export function useAllSubstrateBalances(
             // 0/undefined rather than trusting it: a missing value would become
             // 10^0 = 1 and render the raw integer balance as if it were whole
             // tokens, which looks like an enormous balance rather than an error.
-            const dec = Number(m?.decimals);
-            if (Number.isFinite(dec) && dec > 0) {
+            const dec = m?.decimals;
+            if (typeof dec === "number" && Number.isInteger(dec) && dec > 0 && dec <= 255) {
               tickerToDecimals.set(sym.toUpperCase(), dec);
             }
           }
@@ -121,7 +124,6 @@ export function useAllSubstrateBalances(
             const key = ticker.toUpperCase();
             const assetId = tickerToAssetId.get(key);
             if (!assetId) {
-              result.set(ticker, 0);
               return;
             }
 
@@ -129,9 +131,8 @@ export function useAllSubstrateBalances(
             const decimals = tickerToDecimals.get(key) ?? fallbackDecimals;
             if (decimals === undefined) {
               console.warn(
-                `[useAllSubstrateBalances] no on-chain decimals for ${ticker} (asset ${assetId}) and no fallback given - reporting 0 rather than guessing a scale.`
+                `[useAllSubstrateBalances] no on-chain decimals for ${ticker} (asset ${assetId}) and no fallback given - skipping unread balance.`
               );
-              result.set(ticker, 0);
               return;
             }
 
@@ -147,12 +148,13 @@ export function useAllSubstrateBalances(
               );
               result.set(ticker, Number(raw) / Math.pow(10, decimals));
             } catch {
-              result.set(ticker, 0);
+              // No entry means unread. Only a successful read can establish zero.
             }
           })
         );
 
         if (!cancelled) {
+          setLoadedScope(scope);
           setBalances(result);
           setAssetIds(tickerToAssetId);
           setAssetDecimals(tickerToDecimals);
@@ -175,5 +177,9 @@ export function useAllSubstrateBalances(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address, wsUrl, tokensKey, refreshCount]);
 
+  if (loadedScope !== scope) return {
+    balances: new Map<string, number>(), assetIds: new Map<string, string>(),
+    assetDecimals: new Map<string, number>(), isLoading, refetch,
+  };
   return { balances, assetIds, assetDecimals, isLoading, refetch };
 }
