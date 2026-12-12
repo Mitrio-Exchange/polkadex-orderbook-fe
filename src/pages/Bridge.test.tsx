@@ -11,6 +11,7 @@ import { Bridge } from "./Bridge";
 
 const wallet = vi.hoisted(() => ({
   live: true,
+  assetBalance: 5,
   nativeBalance: 2 as number | null,
   chainId: 0,
   main: "trader",
@@ -30,7 +31,7 @@ vi.mock("@/components/bridge/BridgeProvider", () => ({
   BridgeProvider: ({ children }: PropsWithChildren) => children,
   useBridgeProvider: () => ({
     isEvmSource: true, onSwitchChain: vi.fn(), onSelectAsset: vi.fn(),
-    setTransferAmount: vi.fn(), selectedAssetBalance: 5,
+    setTransferAmount: vi.fn(), selectedAssetBalance: wallet.assetBalance,
   }),
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
@@ -62,6 +63,7 @@ const send = () => fireEvent.click(screen.getByRole("button", { name: /^(Bridge|
 beforeEach(() => {
   vi.resetAllMocks();
   wallet.live = true;
+  wallet.assetBalance = 5;
   wallet.nativeBalance = 2;
   activeNetwork.network = "testnet";
   wallet.chainId = sepolia.id;
@@ -346,4 +348,21 @@ it.each(["Swap direction", "Max"])("gives %s a full bridge touch target", name =
   const control = screen.getByRole("button", { name });
   expect(control.className).toMatch(/(?:min-)?h-(?:11|\[44px\])/);
   expect(control.className).toMatch(/(?:min-)?w-(?:11|\[44px\])/);
+});
+
+it("describes an empty source balance on both the amount and Max", () => {
+  wallet.assetBalance = 0;
+  render(<Bridge />);
+  const warning = screen.getByRole("alert");
+  const max = screen.getByRole("button", { name: "Max" });
+  expect(max).toBeDisabled();
+  expect(max).toHaveAccessibleDescription(warning.textContent!);
+  expect(screen.getByRole("textbox", { name: "Amount" })).toHaveAccessibleDescription(warning.textContent!);
+});
+
+it("does not refer to a missing Max control in the signed-out preview", () => {
+  wallet.live = false;
+  render(<Bridge />);
+  expect(screen.queryByRole("button", { name: "Max" })).toBeNull();
+  expect(screen.queryByText(/Max is off/)).toBeNull();
 });
