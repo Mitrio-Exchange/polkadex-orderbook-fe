@@ -440,6 +440,20 @@ describe("linked keys page with its real query hook", () => {
     expect(state.success).not.toHaveBeenCalled();
   });
 
+  it("links backup export unlock help and clears a failed attempt when edited", async () => {
+    state.export.mockImplementation(() => { throw new Error("failed"); });
+    await startBackupExport();
+    const unlock = screen.getByLabelText(R.unlockPassword);
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "my backup file phrase");
+    await userEvent.type(screen.getByLabelText(R.backupConfirm), "my backup file phrase");
+    await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(R.backupFailed);
+    await userEvent.type(unlock, "changed");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(unlock).toHaveAccessibleDescription(R.unlockHelp);
+    expect(state.export).toHaveBeenCalledOnce();
+  });
+
   it("shows an export failure in the backup form without a success toast", async () => {
     state.local = [{ address: state.proxy }];
     state.export.mockImplementation(() => { throw new Error("file writer failed"); });
