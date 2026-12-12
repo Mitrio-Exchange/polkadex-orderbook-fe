@@ -1,3 +1,5 @@
+import { MOVE_FUNDS as move } from "../../src/copy/moveFunds";
+import { TERMS } from "../../src/copy/terms";
 import { SEND_TO_WALLET as send } from "../../src/copy/sendToWallet";
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
@@ -411,4 +413,40 @@ test("checks saved send retry and History at 320 CSS pixels", async ({ page }) =
   await expect.soft(history).toBeFocused({ timeout: 800 });
   await measure(history);
   await expect(history).toHaveAttribute("href", /wallet\/activity\?tab=withdrawals$/);
+});
+
+test("checks transfer amount corrections and links at 320 CSS pixels", async ({ page }) => {
+  await cryptoWaitReady();
+  const main = new Keyring({ type: "sr25519", ss58Format: 42 }).addFromUri("//Alice").address;
+  await page.addInitScript(({ key, main }) => {
+    localStorage.setItem(key, JSON.stringify({ mainAddress: main, tradeAddress: "" }));
+  }, { key: savedAccountKey, main });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("./#/wallet/send");
+  const input = page.getByPlaceholder("0.00", { exact: true });
+  await expect(input).toBeVisible();
+  await expect.soft(input).toHaveAccessibleName(move.amount, { timeout: 600 });
+  const history = page.getByRole("note").getByRole("link", { name: TERMS.history });
+  const bridge = page.getByRole("link", { name: move.otherNetwork });
+  for (const size of [100, 200]) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, size);
+    for (const control of [input, history, bridge]) {
+      const box = (await control.boundingBox())!;
+      expect.soft(box.height).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width).toBeGreaterThanOrEqual(44);
+      expect.soft(box.x).toBeGreaterThanOrEqual(0);
+      expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  }
+  await input.fill("0");
+  const warning = page.getByRole("alert").filter({ hasText: /greater than zero/i });
+  await expect(warning).toBeVisible();
+  await expect.soft(input).toHaveAccessibleDescription(/greater than zero/i, { timeout: 600 });
+  await expect.soft(input).toHaveAttribute("aria-invalid", "true", { timeout: 600 });
+  await input.fill("1");
+  await expect(warning).toHaveCount(0);
+  await expect(input).not.toHaveAccessibleDescription(/greater than zero/i);
+  await expect(input).toBeFocused();
 });
