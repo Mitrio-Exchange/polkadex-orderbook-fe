@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 141, Simple review reflow (#89)
+
+Simple buy and sale reviews keep the funding notice, amounts and controls in one scrollable area. Long amounts wrap and Back and Check again have minimum 44 CSS pixel targets.
+
+**Red run.**
+
+Ran vitest on SimpleTrade.test.tsx with .env.example. The initial test assumed Shift+Tab reached Back. Correcting that assumption at 344c80a exposed two missing Back targets. At 98811b3 the reverse path exposed two missing Check again targets. With Review exported to the layout fixture, six Chrome simple-review cases failed. Buttons measured 16 and 20 pixels high and enlarged headings were above the viewport. The funded case added at 14f6ee4 failed when the notice was removed.
+
+**Green run.**
+
+All 49 Simple component tests and eight focused Chrome cases passed. The full suite passed 6,588 tests in 289 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 85 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove Back minimum width | Buy and sell review keyboard loop |
+| Remove Check again minimum height | Reverse tab from confirm |
+| Remove scrolling | Chrome review at 320px with double text |
+| Hide funded balance | Chrome funded buy |
+| Remove wrapping | Chrome long amounts at double text |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 35068ae, #89, retry focus in #244 and result scrolling in #246. Traced Simple buy and sale through the review, including the funding and device conditions. Review found a second small control and off-screen amounts. Added keyboard and browser coverage before fixing them. Rechecked focus return, draft preservation and Back without a submission. Chrome measures the real Review and Sheet with fixture quotes. Component tests enter through the trade form.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, zoom, mobile keyboards, app switching, screen readers and performance. Next check device setup errors before signing (#56). Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 344c80a | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 98811b3 | src/features/simpleTrade/SimpleTrade.test.tsx | src/components/trading/OrderReadinessStatus.tsx
+- TDD-red: 98811b3 | e2e/layout/simple-review.spec.ts | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 14f6ee4 | e2e/layout/simple-review.spec.ts | src/features/simpleTrade/SimpleTrade.tsx
+
 ## 2026-12-11 - Iteration 140, Device setup guidance (#56)
 
 Device setup now distinguishes missing network timing, market details, unsupported precision or size, and invalid limits. The review only displays errors from the checked scope builder. Users can correct a limit and review the exact units before confirming.

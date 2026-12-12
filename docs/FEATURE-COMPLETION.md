@@ -147,6 +147,8 @@ Iteration 139 checked Simple result touch targets at 320px and at 390px with dou
 
 Iteration 140 checked device setup guidance and exact limit correction locally. The wider copy audit remains open (#56).
 
+Iteration 141 checked Simple review keyboard access and reflow at 320, 390 and 640 CSS pixels. Physical device evidence remains open (#89).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
