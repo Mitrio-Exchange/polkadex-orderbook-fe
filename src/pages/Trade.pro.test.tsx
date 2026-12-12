@@ -593,9 +593,29 @@ it("associates the Advanced waiting row with its six column headings", async () 
 describe("Advanced recent trades", () => {
   const panel = () => within(screen.getByRole("region", { name: "Recent trades" }));
 
+  it("names recent trade columns with units and exposes only the latest twenty trades", async () => {
+    data.trades = Array.from({ length: 21 }, (_, i) => ({ price: 100 - i, qty: i + 1 }));
+    await renderPro();
+    const table = panel().getByRole("table", { name: "Recent trades" });
+    expect(table).toHaveAttribute("tabindex", "0");
+    const columns = within(table).getAllByRole("columnheader");
+    expect(columns).toHaveLength(2);
+    expect(columns[0]).toHaveAccessibleName(/price.*VQ/i);
+    expect(columns[1]).toHaveAccessibleName(/size.*Unit/i);
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(21);
+    expect(within(rows[1]).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["100", "1"]);
+    expect(within(rows[20]).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["81", "20"]);
+    table.focus();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(table).toHaveFocus();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it("reports an empty market only after a successful read", async () => {
     await renderPro();
     expect(panel().getByRole("status")).toHaveTextContent(/no recent trades/i);
+    expect(panel().queryByRole("table")).toBeNull();
     expect(panel().queryByRole("alert")).toBeNull();
   });
 
