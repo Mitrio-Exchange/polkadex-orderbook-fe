@@ -4,7 +4,8 @@ import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { deviceAmountText } from "@/lib/account/deviceScope";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
-import type { DepositRecoveryFile as PublicFile } from "@/lib/wallet/depositRecoveryFile";
+import { venueConfig } from "@/config/venue";
+import { encodeDepositRecovery, type DepositRecoveryFile as PublicFile } from "@/lib/wallet/depositRecoveryFile";
 import { downloadDepositFile, readDepositFile } from "@/lib/wallet/depositRecoveryIO";
 import { Button } from "@/ui";
 
@@ -66,14 +67,26 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
   if (!r.main) return null;
   if (r.attempt) return <div className="border-t border-border pt-3 flex flex-col gap-3 text-sm">
     <h3 className="font-semibold">{T.fileTitle}</h3>
-    <p className="text-xs text-muted">{T.fileHelp}</p><p className="text-xs text-muted">{T.filePublic}</p>
-    <Button variant="secondary" onClick={() => {
-      setDownloaded(false); setError("");
-      try { downloadDepositFile(r.exportFile(r.attempt!.hash)); setDownloaded(true); }
-      catch { setError(T.fileDownloadFailed); }
-    }}>{T.fileSave}</Button>
-    {downloaded && <p role="status">{T.fileDownload}</p>}
-    {error && <p role="alert">{error}</p>}
+    <p id={`${id}-help`} className="text-xs text-muted">{T.fileHelp}</p>
+    <p id={`${id}-public`} className="text-xs text-muted">{T.filePublic}</p>
+    <Button variant="secondary"
+      aria-describedby={`${id}-help ${id}-public${downloaded || error ? ` ${id}-feedback` : ""}`}
+      onClick={() => {
+        setDownloaded(false); setError("");
+        try {
+          const attempt = r.attempt;
+          if (!attempt || !venueConfig.ok) return setError(T.filePrepareFailed);
+          const current = r.exportFile(attempt.hash);
+          // Compare public details only. Search progress can change during export.
+          if (current !== encodeDepositRecovery(attempt, venueConfig.config)) return setError(T.filePrepareFailed);
+          if (downloadDepositFile(current) === "requested") setDownloaded(true);
+          else setError(T.fileDownloadFailed);
+        } catch {
+          setError(T.filePrepareFailed);
+        }
+      }}>{T.fileSave}</Button>
+    {downloaded && <p id={`${id}-feedback`} role="status">{T.fileDownload}</p>}
+    {error && <p id={`${id}-feedback`} role="alert">{error}</p>}
   </div>;
   return <details className="border-b border-border pb-3 text-sm">
     <summary className="cursor-pointer">{T.fileTitle}</summary>

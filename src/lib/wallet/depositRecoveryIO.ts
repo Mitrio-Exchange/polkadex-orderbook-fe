@@ -12,7 +12,13 @@ export const readDepositFile = (file: File): Promise<string> => new Promise((res
 
 // FileSaver owns Blob URL cleanup. A browser download request is not evidence
 // that the user kept the file, so it never changes the journal or its result.
-export function downloadDepositFile(text: string): void {
+export function downloadDepositFile(text: string): "requested" | "unknown" {
   const file = parseDepositRecovery(text);
-  FileSaver.saveAs(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }), `transfer-${file.hash.slice(2, 14)}.json`);
+  const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+  try {
+    FileSaver.saveAs(blob, `transfer-${file.hash.slice(2, 14)}.json`);
+    return "requested";
+  } catch {
+    return "unknown";
+  }
 }
