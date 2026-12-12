@@ -254,3 +254,21 @@ it("shows a recovered result and a separate cleanup failure without losing ackno
   await userEvent.click(screen.getByRole("button", { name: T.done })); await screen.findByPlaceholderText("0.00");
   expect(mock.acknowledge).toHaveBeenCalledWith(hash);
 });
+
+it("announces a restored reference copy separately from the pending transfer", async () => {
+  mock.saved = saved;
+  const user = userEvent.setup();
+  open();
+  const copy = await screen.findByRole("button", { name: P.copy });
+  const notice = screen.getByRole("status", { name: P.copy });
+  expect(notice).toBeEmptyDOMElement();
+  copy.focus();
+  await user.keyboard("{Enter}");
+  expect(await navigator.clipboard.readText()).toBe(hash);
+  expect(notice).toHaveTextContent(P.copied);
+  expect(copy).toHaveFocus();
+  expect(screen.getByText(T.pending)).toBeVisible();
+  expect(mock.check).not.toHaveBeenCalled();
+  expect(mock.deposit).not.toHaveBeenCalled();
+  expect(mock.acknowledge).not.toHaveBeenCalled();
+});
