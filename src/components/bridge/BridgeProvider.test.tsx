@@ -48,3 +48,15 @@ it("keeps a failed balance read distinct from an empty wallet", async () => {
   await waitFor(() => expect(result.current.substrateAssetIds.get("WETH")).toBe("3"));
   expect(result.current.selectedAssetBalance).toBeUndefined();
 });
+
+it("never pairs a duplicate ticker with another asset's scale", async () => {
+  fixture.metadata.mockResolvedValue([
+    [{ args: [9] }, { toJSON: () => ({ symbol: "WETH", decimals: 18 }) }],
+    [{ args: [3] }, { toJSON: () => ({ symbol: "WETH", decimals: 12 }) }],
+    [{ args: [4] }, { toJSON: () => ({ symbol: "USDC", decimals: 6 }) }],
+  ]);
+  const { result } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  await waitFor(() => expect(result.current.substrateAssetIds.has("USDC")).toBe(true));
+  expect(result.current.substrateAssetIds.has("WETH")).toBe(false);
+  expect(result.current.substrateDecimals.has("WETH")).toBe(false);
+});

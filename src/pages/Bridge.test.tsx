@@ -423,6 +423,7 @@ it("never overrides the outbound chain scale with the Ethereum scale", async () 
   await act(async () => send());
   const request = wallet.outbound.mock.calls[0][0];
   expect(request.assetId).toBe(3);
+  expect(request.expectedDecimals).toBe(12);
   expect(request).not.toHaveProperty("decimals");
 });
 

@@ -60,3 +60,10 @@ it("scales long decimals without a floating point round trip", async () => {
   await transferSubstrateToEvm({ ...request, amount: "123456.123456789123" });
   expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({ amount: 123456123456789123n }));
 });
+
+it("stops before the wallet if the scale changed since the balance was read", async () => {
+  const stale = { ...request, expectedDecimals: 6 };
+  await expect(transferSubstrateToEvm(stale)).rejects.toThrow();
+  expect(mocks.enable).not.toHaveBeenCalled();
+  expect(mocks.send).not.toHaveBeenCalled();
+});
