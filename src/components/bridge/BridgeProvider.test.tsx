@@ -111,3 +111,18 @@ it.each([true, false])("tracks the selected asset while native loading is %s", n
   act(() => result.current.onSelectAsset(BRIDGE_TOKENS.usdc));
   expect(result.current.sourceBalancesLoading).toBe(!nativeLoading);
 });
+
+it("reports an outbound wallet change as loading before effects run", async () => {
+  const snapshots: boolean[] = [];
+  const { result, rerender } = renderHook(() => {
+    const bridge = useBridgeProvider();
+    if (fixture.address === "next") snapshots.push(bridge.sourceBalancesLoading);
+    return bridge;
+  }, { wrapper: BridgeProvider });
+  act(() => result.current.onSwitchChain());
+  await waitFor(() => expect(result.current.selectedAssetBalance).toBe(1.5));
+  fixture.address = "next";
+  rerender();
+  expect(snapshots[0]).toBe(true);
+  await waitFor(() => expect(result.current.sourceBalancesLoading).toBe(false));
+});
