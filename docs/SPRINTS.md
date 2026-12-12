@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 132, Advanced refusal guidance (#56)
+
+Advanced order refusals now suggest reducing the amount for insufficient funds, changing the limit price for a post-only order that would trade immediately, trying a smaller amount when the whole order could not trade at once, or choosing a later expiry. A lost reply still directs the user to History.
+
+**Red run.**
+
+At d44e6ea ran `vitest run src/core/hooks/venueWrites.test.tsx src/lib/trade/orderFailure.test.ts`. Four failed and 26 passed. The error callback received the reason alone in each case. The expected amount, limit price, smaller amount and later expiry actions were missing. The lost reply case passed before the change.
+
+**Green run.**
+
+Both focused files plus src/copy/copy.test.ts passed 1,828 tests. The full suite passed 6,516 tests in 289 files. App and browser TypeScript checks, guards and build passed with the existing chunk warning. Local Chrome passed 69 layout, 32 hosted, 17 static-site and one maintenance test.
+
+**Mutation probes.**
+
+Each change failed the named useCreateOrder case in venueWrites.test.tsx. Restored all five before running the suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove the amount remedy | InsufficientFunds |
+| Remove the price remedy | PostOnlyWouldCross |
+| Remove the smaller amount suggestion | FillOrKillUnfillable |
+| Remove the later time suggestion | AlreadyExpired |
+| Treat an unknown result as insufficient funds | Lost reply with refusal text |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main ad4a46e, #56, the Advanced options copy in 6a8f534 and the refusal mapping introduced in 9236330. Traced the Advanced confirmation through useCreateOrder to orderFailureText and the error callback. Checked the available amount, price and expiry choices, one write per case, no success notice and a lost reply with misleading text. Rechecked that only the confirmed refusal deck changed in production. No changes to submission, signing or automatic retry.
+
+**Remaining work.**
+
+Keep #56 open for the broader copy audit, including generic refusal guidance. The hook tests simulate venue responses. They do not qualify a release deployment. Next check how Simple Buy and Sell identify their form for assistive technology (#89). Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: d44e6ea | src/core/hooks/venueWrites.test.tsx | src/copy/advancedOrder.ts
+
 ## 2026-12-11 - Iteration 131, Simple keyboard navigation (#89)
 
 Simple Buy and Sell share one tab stop. Left and Right wrap between sides. Home selects Buy and End selects Sell. Tab reaches the amount and Shift+Tab returns to the selected side. Modified shortcuts keep their browser behaviour.

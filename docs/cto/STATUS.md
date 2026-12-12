@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 132. Four confirmed Advanced refusals now explain the next action. A lost reply still points to History. The broader copy audit remains open (#56). Next is Simple tab accessibility (#89).
+
 2026-12-11, Iteration 131. Keyboard users can switch Simple Buy and Sell and tab to the amount. Device and screen reader checks remain open (#89). Next is Advanced refusal guidance (#56).
 
 2026-12-11, Iteration 130. Failed market reads now suggest checking the connection. Missing pairs offer a link check and Markets. Advanced refusal guidance remains open (#56). Next is Simple keyboard navigation (#89).
