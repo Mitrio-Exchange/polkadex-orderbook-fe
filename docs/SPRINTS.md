@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 172, Saved send guidance (#56)
+
+Saved sends warn against sending the same coins again when the reply is unclear, missing from storage or affected by a change in another tab. A failed read names the button that reads the record again. An accepted request points to the wallet and to History for possible collection without promising arrival.
+
+**Red run.**
+
+With .env.example, Vitest Transfer.gate.test.tsx and destinationNames.test.ts at 06ab3dd reported 3 failed and 69 passed. Pending lacked a warning and received lacked History and collection guidance. At 682f1a3 the same run reported 7 failed and 68 passed including missing warnings for changed and unsaved records and missing retry instructions.
+
+**Green run.**
+
+All 2,059 focused transfer, copy and service tests passed. The full suite passed 6,879 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 20 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Seven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove pending guidance | Restored send on entry |
+| Omit collection | Received request versus arrival |
+| Hardcode History | Renamed destination for accepted sends |
+| Drop the retry name or duplicate warning | Failed recovery read |
+| Drop guidance after a tab change or lost reply | Warnings against sending again |
+
+**Pre-submission review.**
+
+Compared the diff with main 5df94ef, #56 and the transfer result guidance in #282 and #283. Traced both send routes, matching pending requests, refusal, the storage journal and the History withdrawals link to collection. Found additional retry wording risks on read failure, failed reply storage and concurrent changes. Added failing tests before fixing those cases. Rechecked the final diff for uncertain outcomes, shared names and read-only recovery.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Local tests do not establish live settlement or device qualification. Next check saved send access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 06ab3dd | src/pages/Transfer.gate.test.tsx | src/copy/sendToWallet.ts
+- TDD-red: 06ab3dd | src/copy/destinationNames.test.ts | src/copy/sendToWallet.ts
+- TDD-red: 682f1a3 | src/pages/Transfer.gate.test.tsx | src/copy/sendToWallet.ts
+- TDD-red: 682f1a3 | src/copy/destinationNames.test.ts | src/copy/sendToWallet.ts
+
 ## 2026-12-12 - Iteration 171, Transfer result access (#89)
 
 Transfer result buttons and destination links have a minimum height of 44 CSS pixels. The check action describes its current status, keeps focus while busy and ignores further activation during a read. When the focused action disappears, focus moves to the report or changed wallet guidance. The report includes the balance caveat in its accessible description.

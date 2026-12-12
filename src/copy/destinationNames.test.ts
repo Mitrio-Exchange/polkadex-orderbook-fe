@@ -36,6 +36,7 @@ describe("the destination named in Help and recovery instructions", () => {
     ["confirmed collection call", COLLECT.checkedCall, TERMS.history],
     ["partial collection", COLLECT.partial, TERMS.history],
     ["uncertain send", SEND_TO_WALLET.pending, TERMS.history],
+    ["accepted send awaiting collection", SEND_TO_WALLET.received, TERMS.history],
     ["unsaved send reply", SEND_TO_WALLET.writeAfter, TERMS.history],
     ["return to saved send", SEND_TO_WALLET.savedHere, TERMS.sendToWallet],
     ["refused send", SEND_TO_WALLET.refused, TERMS.funds],
@@ -63,11 +64,22 @@ describe("the destination named in Help and recovery instructions", () => {
     for (const message of [SEND_TO_WALLET.refused, TRANSFER_PROGRESS.refused]) {
       expect(message).toMatch(/check.*amount.*balance/i);
     }
+    expect(TRANSFER_PROGRESS.unknown).toContain("before");
     for (const message of [SEND_TO_WALLET.pending, TRANSFER_PROGRESS.unknown]) {
       expect(message).toMatch(/no clear reply|could not confirm/);
-      expect(message).toContain("before");
+      expect(message).toContain(TERMS.history);
       expect(message).not.toMatch(/said no|refused/);
     }
+  });
+
+  it.each([
+    ["unsaved reply", SEND_TO_WALLET.writeAfter],
+    ["changed record", SEND_TO_WALLET.changed],
+    ["pending reply", SEND_TO_WALLET.pending],
+  ])("warns against sending again after a %s", (_, message) => {
+    expect(message).toMatch(/do not send.*again/i);
+    expect(message).toContain(TERMS.history);
+    expect(message).not.toMatch(/try again|not sent|said no/i);
   });
 
   it("keeps the node's recent history distinct from the user's destination", () => {

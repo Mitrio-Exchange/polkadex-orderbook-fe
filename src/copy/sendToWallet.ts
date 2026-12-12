@@ -1,5 +1,8 @@
 import { COLLECT } from "./collect";
-import { TERMS } from "./terms";
+import { TERMS, inSentence } from "./terms";
+
+const retryRead = "Read saved sends again";
+const checkSend = `Check ${TERMS.history}. Do not send these coins again.`;
 
 export const SEND_TO_WALLET = {
   connect: "Connect your wallet to send coins to it",
@@ -10,16 +13,16 @@ export const SEND_TO_WALLET = {
   savedHere: `Open ${TERMS.sendToWallet} on this device to see your saved request.`,
   requestNumber: (n: number) => `Request ${n}`,
   exchangeRecord: (n: number) => `Exchange record ${n}`,
-  pending: `We have no clear reply. Check ${TERMS.history} before you send the same coins again.`,
-  received: "The exchange got your request. Check your wallet to see if the coins arrived.",
+  pending: `We have no clear reply. ${checkSend}`,
+  received: `The exchange got your request. Check your wallet to see if the coins arrived. If not, open ${TERMS.history} to see if you can ${inSentence(TERMS.collect)} them.`,
   refused: `The exchange said no to this request. Check the amount and your balance in ${TERMS.funds}.`,
-  readFailed: "Your saved sends could not be read. Check this browser before trying again.",
-  retryRead: "Read saved sends again",
+  readFailed: `We could not read your saved sends. Choose ${retryRead}. Do not send the same coins again.`,
+  retryRead,
   amountError: "Use an amount above zero. Check this coin's smallest unit and size limit.",
   coinDetails: "We could not read this coin's details. Check again before sending it.",
   writeBefore: "This browser could not save your request. Your coins were not sent.",
-  writeAfter: `This browser could not save the reply. Check ${TERMS.history} before trying again.`,
-  changed: "A send changed in another tab. Check your saved sends and try again.",
+  writeAfter: `This browser could not save the reply. ${checkSend}`,
+  changed: `A send changed in another tab. Check your saved sends. ${checkSend}`,
   destination: "Goes to your wallet",
   /* The same sentences the send form shows (COLLECT.afterSend, COLLECT.fallback). */
   collect: COLLECT.afterSend,
