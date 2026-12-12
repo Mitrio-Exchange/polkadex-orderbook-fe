@@ -7,6 +7,51 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 204, Markets search and wording (#56)
+
+Markets and the trading bar now search both coin names, symbols and pair labels. Surrounding spaces and case do not affect matches. Empty markets, no matches and connection failures have distinct messages. A blank pair name falls back to its id for search, selection and favourites. The page, favourite actions and list messages use shared copy.
+
+**Red run.**
+
+With .env.example at ea23a40, 7 failed and 1,928 passed. Correcting the failed read fixture at ea36018 left 6 failures and 1,929 passes. At 1e3a07d the expanded symbol checks reported 8 failed and 2,016 passed. At b8c3d7e, 2 failed and 2,029 passed for blank display names.
+
+**Green run.**
+
+All 2,031 focused tests passed. The full suite passed 7,128 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 143 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Keep surrounding spaces or remove the search label | Whitespace and named search |
+| Use query presence for an empty venue or hide a failed read | Empty and failed list states |
+| Omit the asset name, base symbol or quote symbol separately | Pair and finder searches |
+| Drop fallback wording in the list or finder separately | Missing market names |
+| Reverse the favourite action | Remove action wording |
+| Retype the title | Shared page copy |
+
+**Pre-submission review.**
+
+Reviewed the diff against main c1a1f70, #56, #315 market navigation and #314 daily figures. Traced public list loading, failed reads, search clearing, favourites and the existing finder. Corrected the USD fixture that supplied VQ as its symbol. Found that blank names made a pair impossible to identify. Added failing tests and used the shared market label in both paths. Verified daily columns still depend on the full list. No signing or order changes.
+
+**Remaining work.**
+
+Keep #56 open for wider copy and remedy review. Market searches used simulated data. Next check Markets keyboard access and phone reflow (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: ea23a40 | src/pages/Markets.test.tsx | src/pages/Markets.tsx
+- TDD-red: ea23a40 | src/pages/Markets.test.tsx | src/components/common/ListState.tsx
+- TDD-red: ea23a40 | src/lib/lists/listState.test.ts | src/lib/lists/listState.ts
+- TDD-red: ea23a40 | src/lib/lists/listState.test.ts | src/copy/listState.ts
+- TDD-red: ea23a40 | src/lib/markets/favourites.test.ts | src/lib/markets/favourites.ts
+- TDD-red: ea23a40 | src/lib/markets/favourites.test.ts | src/copy/marketSwitch.ts
+- TDD-red: 1e3a07d | src/lib/trading/marketOptions.test.ts | src/lib/trading/marketOptions.ts
+- TDD-red: 1e3a07d | src/pages/Markets.test.tsx | src/pages/Markets.tsx
+- TDD-red: 1e3a07d | src/pages/Trade.pro.test.tsx | src/lib/trading/marketOptions.ts
+- TDD-red: b8c3d7e | src/pages/Markets.test.tsx | src/pages/Markets.tsx
+- TDD-red: b8c3d7e | src/lib/trading/marketOptions.test.ts | src/lib/trading/marketOptions.ts
+
 ## 2026-12-12 - Iteration 203, Market bar access (#89)
 
 Choosing a market returns keyboard focus to the selector. Selecting the current pair through search keeps the draft even on a friendly URL. Tab closes search when focus leaves the finder in either direction. The selector, finder, results, favourites and view controls have larger targets. Market notes and price labels follow text size settings.

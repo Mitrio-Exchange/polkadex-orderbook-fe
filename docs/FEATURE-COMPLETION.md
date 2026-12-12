@@ -273,6 +273,8 @@ Iteration 202 checked Market summary wording and precision. Wider copy review re
 
 Iteration 203 checked Market bar access. Device qualification remains open.
 
+Iteration 204 checked Markets search and wording. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
