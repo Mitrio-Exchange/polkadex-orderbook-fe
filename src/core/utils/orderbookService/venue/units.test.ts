@@ -96,6 +96,18 @@ describe("floorUnits", () => {
     expect(floorUnits("0.0000001", 6)).toBe(0n);
   });
 
+  it.each(["12..3", "1.2.3", "1.234567x", "2.0000001e2"])("checks all of %s before cutting places", text => {
+    expect(floorUnits(text, 6)).toBeNull();
+  });
+
+  it("bounds the final units and accepts the largest exact amount", () => {
+    const maximum = (1n << 128n) - 1n;
+    expect(floorUnits(maximum.toString(), 0)).toBe(maximum);
+    expect(floorUnits("  .59 ", 1)).toBe(5n);
+    expect(floorUnits("2.", 0)).toBe(2n);
+    expect(floorUnits((maximum + 1n).toString(), 0)).toBeNull();
+  });
+
   it("has no units for what is not an amount", () => {
     for (const bad of [Number.NaN, -1, "abc", "1e-7"]) expect(floorUnits(bad, 6)).toBeNull();
   });

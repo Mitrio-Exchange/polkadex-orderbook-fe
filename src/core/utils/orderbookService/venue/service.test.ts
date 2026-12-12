@@ -1452,6 +1452,8 @@ describe("funds (api.md §5.3, §7, §11)", () => {
   it.each([
     ["missing coin", "local:99999", "1", SEND_TO_WALLET.coinDetails],
     ["malformed amount", "native", "12..3", SEND_TO_WALLET.amountError],
+    ["invalid suffix", "native", "1.000000000000x", SEND_TO_WALLET.amountError],
+    ["overflow", "native", "1" + "0".repeat(27), SEND_TO_WALLET.amountError],
     ["zero amount", "native", "0", SEND_TO_WALLET.amountError],
     ["less than one unit", "native", "0.0000000000001", SEND_TO_WALLET.amountError],
   ])("shows checked send guidance for %s before asking the wallet", async (_, asset, amount, message) => {
