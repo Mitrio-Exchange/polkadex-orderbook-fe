@@ -43,7 +43,7 @@ import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
 import { backupPasswordIssue } from "@/lib/account/downloadBackup";
 import { useRemovalFee } from "@orderbook/core/hooks/useRemovalFee";
 import { removalFeeFresh, type RemovalFeeQuote } from "@/lib/account/removalFee";
-import { VenueError } from "@/venue/errors";
+import { describeRemovalFeeError, describeRemovalRequestError } from "@/lib/account/deviceRemoval";
 
 /**
  * Trading accounts: what exists, what can sign here, and how to get a key out.
@@ -633,7 +633,7 @@ function RemovalConfirm({
         {blocked ? <p id={feeId} className="text-xs">{R.blocked}</p>
           : needsReview ? null
           : fee.isFetching || !fee.data && !fee.isError ? <p id={feeId} role="status" className="text-xs">{R.feeLoading}</p>
-          : fee.isError ? <p id={feeId} role="alert" className="text-xs text-down">{fee.error instanceof VenueError ? fee.error.message : R.feeFailed}</p>
+          : fee.isError ? <p id={feeId} role="alert" className="text-xs text-down">{describeRemovalFeeError(fee.error)}</p>
           : !fee.fresh ? <p id={feeId} role="alert" className="text-xs text-down">{R.feeExpired}</p>
           : fee.data && <>
             <dl id={feeId} className="text-sm"><dt>{R.fee}</dt><dd className="font-semibold break-all">{deviceAmountText(fee.data.fee, fee.data.decimals)} {fee.data.symbol}</dd></dl>
@@ -670,7 +670,7 @@ function RemovalConfirm({
           setError(null);
           try { await onConfirm(kind === "chain" ? fee.data : undefined); }
           catch (err) {
-            setError(err instanceof Error ? err.message : R.removeFailed);
+            setError(local && err instanceof Error ? err.message : describeRemovalRequestError(err));
             setTyped("");
             if (kind === "chain") setNeedsReview(true);
           } finally { setBusy(false); }
