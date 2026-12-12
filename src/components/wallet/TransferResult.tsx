@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { copy } from "@/lib/format";
 import { Card, Button } from "@/ui";
 import { WALLET } from "@/lib/routes/wallet";
@@ -67,7 +67,8 @@ function ReferenceCopy({ hash }: { hash: string }) {
   </div>;
 }
 
-export function TransferResult({ result, back, scope, title = T.title, backLabel = T.again, busy = false, tab, afterApplied }: {
+export function TransferResult({ result, outcomeRef, back, scope, title = T.title, backLabel = T.again, busy = false, tab, afterApplied }: {
+  outcomeRef?: Ref<HTMLParagraphElement>;
   result: TransferResultValue; back?: () => void; scope?: ReactNode; title?: string; backLabel?: string; busy?: boolean;
   /** The History tab this move appears on. Without it, a received send goes to withdrawals and anything else to deposits. */
   tab?: HistoryTab; afterApplied?: ReactNode;
@@ -79,7 +80,7 @@ export function TransferResult({ result, back, scope, title = T.title, backLabel
   return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={title}>
     <h2 className="text-lg font-bold">{title}</h2>
     <p>{T.summary(amountText(result.amount, 38), result.ticker)}</p>
-    <p role="status">{message}</p>
+    <p ref={outcomeRef} tabIndex={-1} role="status">{message}</p>
     {outcome.state === "finalized" && (result.context
       ? <TradingUpdate key={hash} afterApplied={afterApplied} target={{ ...result.context, receipt: outcome }} />
       : <p role="status">{T.checkContext}</p>)}

@@ -15,14 +15,17 @@ import { DepositNodeChoice } from "./DepositNodeChoice";
 
 export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recovery: ReturnType<typeof useDepositRecovery>; onDone?: () => void; afterApplied?: ReactNode }) {
   const id = useId();
-  const stopFocused = useRef(false);
+  const focused = useRef<"search" | "stop" | null>(null);
+  const outcome = useRef<HTMLParagraphElement>(null);
+  const resolved = !!r.attempt && r.attempt.outcome.state !== "unknown";
   useLayoutEffect(() => {
-    if (r.busy) return;
-    if (stopFocused.current && document.activeElement === document.body) {
-      document.getElementById(`${id}-search`)?.focus();
+    if (r.busy && !resolved) return;
+    if (focused.current && document.activeElement === document.body) {
+      if (resolved) outcome.current?.focus();
+      else if (focused.current === "stop") document.getElementById(`${id}-search`)?.focus();
     }
-    stopFocused.current = false;
-  }, [r.busy, id]);
+    if (resolved || focused.current === "stop") focused.current = null;
+  }, [r.busy, resolved, id]);
 
   const withdraw = <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
   const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p>
@@ -36,7 +39,7 @@ export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recover
   if (a.outcome.state !== "unknown") {
     const config = venueConfig.ok ? venueConfig.config : null;
     return <div className="flex flex-col gap-3">
-      <TransferResult afterApplied={afterApplied} title={T.title} scope={scope} backLabel={T.done} busy={r.busy}
+      <TransferResult outcomeRef={outcome} afterApplied={afterApplied} title={T.title} scope={scope} backLabel={T.done} busy={r.busy}
         result={{ amount: unitsText(BigInt(a.units), a.decimals), ticker: a.ticker, outcome: a.outcome,
           // Journal reads already compare wallet bytes. Use its current display
           // address for the existing progress hook's strict UI identity guard.
@@ -62,13 +65,15 @@ export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recover
     {r.closeError && <p role="alert">{r.closeError}</p>}
     <Button id={`${id}-search`} className="min-h-[44px] aria-disabled:opacity-50"
       aria-describedby={description} aria-disabled={r.busy} aria-busy={r.busy}
+      onFocus={() => { focused.current = "search"; }}
+      onBlur={() => { focused.current = null; }}
       onClick={() => { if (!r.busy) void r.check(a.hash); }}>
       {r.busy ? T.checking : more ? T.more : T.check}
     </Button>
     {r.busy && <Button variant="secondary" className="min-h-[44px] aria-disabled:opacity-50"
       aria-disabled={r.stopped} aria-describedby={description}
-      onFocus={() => { stopFocused.current = true; }}
-      onBlur={() => { stopFocused.current = false; }}
+      onFocus={() => { focused.current = "stop"; }}
+      onBlur={() => { focused.current = null; }}
       onClick={() => { if (!r.stopped) r.stop(); }}>{T.stop}</Button>}
     <DepositNodeChoice key={`${r.main}:${a.hash}`} recovery={r} hash={a.hash} />
     <TransferReference hash={a.hash} />
