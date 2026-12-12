@@ -605,3 +605,67 @@ it("blocks inbound Send with balance guidance when the wallet read fails", () =>
   expect(screen.getByRole("alert")).toHaveTextContent(/check.*balance/i);
   expect(wallet.inbound).not.toHaveBeenCalled();
 });
+
+it.each(["connect", "switch"])("provides a full touch target for the %s wallet prompt", kind => {
+  if (kind === "connect") wallet.evm = "";
+  else wallet.chainId = mainnet.id;
+  render(<Bridge />);
+  const name = kind === "connect" ? `Connect wallet on ${away}` : `Switch to ${away}`;
+  const prompt = screen.getByRole("button", { name });
+  expect(prompt).toHaveClass("min-h-[44px]");
+  expect(prompt).toHaveAttribute("aria-haspopup", "dialog");
+});
+
+it.each(["in", "out"])("announces a pending %s request in a persistent status and clears it on return", async dir => {
+  let finish!: (id: string) => void;
+  const write = dir === "in" ? wallet.inbound : wallet.outbound;
+  write.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+  render(<Bridge />);
+  if (dir === "out") swap();
+  enterAmount();
+  const status = screen.getByRole("status");
+  expect(status).toBeEmptyDOMElement();
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(status).toHaveTextContent("Waiting for your wallet and the network...");
+  expect(action).toHaveAttribute("aria-busy", "true");
+  expect(write).toHaveBeenCalledOnce();
+  await act(async () => finish("fixture"));
+  expect(status).toBeInTheDocument();
+  expect(status).toBeEmptyDOMElement();
+  expect(action).not.toHaveAttribute("aria-busy", "true");
+});
+
+it.each(["lost", "moved"])("handles %s keyboard focus after a wallet refusal", async focus => {
+  let decline!: (reason: unknown) => void;
+  wallet.inbound.mockImplementationOnce(() => new Promise((_, reject) => { decline = reject; }));
+  render(<Bridge />);
+  enterAmount();
+  const amount = screen.getByRole("textbox", { name: "Amount" });
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(action).toBeDisabled();
+  amount.focus();
+  if (focus === "lost") {
+    amount.blur();
+    expect(document.body).toHaveFocus();
+  }
+  await act(async () => decline({ code: 4001 }));
+  expect(action).toBeEnabled();
+  expect(focus === "lost" ? action : amount).toHaveFocus();
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  expect(wallet.inbound).toHaveBeenCalledOnce();
+});
+
+it("does not move focus to Send when it did not start there", async () => {
+  let finish!: (id: string) => void;
+  wallet.inbound.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+  render(<Bridge />);
+  enterAmount();
+  expect(document.body).toHaveFocus();
+  send();
+  await act(async () => finish("fixture"));
+  expect(document.body).toHaveFocus();
+});
