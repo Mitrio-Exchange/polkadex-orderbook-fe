@@ -467,6 +467,20 @@ describe("connecting from a market", () => {
 });
 
 describe("an Advanced limit order's options", () => {
+  it.each(["never", "1h"] as const)("keeps the chosen waiting order expiry on review for %s", async expiry => {
+    open(); await toPro(); await enterPro();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: O.expires }), expiry);
+    const now = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+      const review = within(screen.getByRole("dialog", { name: O.reviewTitle }));
+      expect(review.getByText(O.expires)).toBeVisible();
+      const expected = expiry === "never" ? O.expiries.never : new Date(now + 3_600_000).toLocaleString();
+      expect(review.getByText(expected)).toBeVisible();
+      expect(state.place).not.toHaveBeenCalled();
+    } finally { clock.mockRestore(); }
+  });
+
   it("explains that a waiting order can also end at its chosen expiry", async () => {
     open(); await toPro();
     const tif = screen.getByRole("combobox", { name: O.tif });
@@ -479,6 +493,7 @@ describe("an Advanced limit order's options", () => {
     open(); await toPro();
     const tif = screen.getByRole("combobox", { name: O.tif });
     await userEvent.selectOptions(tif, choice);
+    expect(tif).toHaveAccessibleDescription(choice === "ioc" ? /rest is cancelled/i : /in full.*not at all/i);
     expect(tif).toHaveAccessibleDescription(new RegExp(O.tifs.gtc));
     expect(tif).toHaveAccessibleDescription(new RegExp(O.postOnly));
     expect(tif).toHaveAccessibleDescription(/expir/i);
