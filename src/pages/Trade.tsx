@@ -1,5 +1,6 @@
 import { ADVANCED_TERMS } from "@/copy/advancedTerms";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
+import { balanceText } from "@/lib/wallet/exactCapacity";
 import { displayHistoryDecimal, historyPrice, remainingAmount, tradeSide } from "@/lib/trading/orderDetails";
 import { TERMINAL } from "@/copy/terminal";
 import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
@@ -521,9 +522,15 @@ function OrderbookPanel({
               <div key={i} role="row" className="grid grid-cols-2 gap-2 px-3 py-1">
                 {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
                 <span role="cell" className={cn("mono", tradeToneClass(t.price_change))}>
-                  {stepped(t.price ?? t[0], market?.quotePrecision)}
+                  {t.priceText === undefined
+                    ? stepped(t.price ?? t[0], market?.quotePrecision)
+                    : displayHistoryDecimal(balanceText(t.priceText), market?.quotePrecision)}
                 </span>
-                <span role="cell" className="text-right mono text-muted">{stepped(t.qty ?? t.amount ?? t[1], market?.basePrecision)}</span>
+                <span role="cell" className="text-right mono text-muted">
+                  {t.qtyText === undefined
+                    ? stepped(t.qty ?? t.amount ?? t[1], market?.basePrecision)
+                    : displayHistoryDecimal(balanceText(t.qtyText), market?.basePrecision)}
+                </span>
               </div>
             ))}
           </div>

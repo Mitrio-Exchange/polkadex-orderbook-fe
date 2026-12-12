@@ -72,12 +72,18 @@ export const toMarket = (w: WireMarket, base: Asset, quote: Asset): { market: Ma
 export const toLevels = (levels: Level[], t: Terms): string[][] =>
   levels.map((level) => [priceText(level.price, t), lotsText(level.lots, t)]);
 
-export const toPublicTrade = (w: WireTrade, t: Terms): PublicTrade => ({
-  price: Number(priceText(w.price, t)),
-  qty: Number(lotsText(w.lots, t)),
-  isReverted: false,
-  timestamp: new Date(w.ts_ms),
-});
+export const toPublicTrade = (w: WireTrade, t: Terms): PublicTrade => {
+  const price = priceText(w.price, t);
+  const qty = lotsText(w.lots, t);
+  return {
+    priceText: price,
+    qtyText: qty,
+    price: Number(price),
+    qty: Number(qty),
+    isReverted: false,
+    timestamp: new Date(w.ts_ms),
+  };
+};
 
 // api.md §8: the maker's fee is in what the maker received and the taker's in what the taker did.
 export const toUserTrade = (w: WireTrade, t: Terms, market: Market, main: string): Trade => {
