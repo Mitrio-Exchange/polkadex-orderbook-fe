@@ -210,3 +210,98 @@ it("returns to the file disclosure if a refresh disables the picker during revie
   expect(screen.getByText(T.fileTitle)).toHaveFocus();
   expect(r.restore).not.toHaveBeenCalled();
 });
+
+it("keeps unexpected preview errors out of transfer file guidance", async () => {
+  r.previewFile.mockImplementationOnce(() => { throw Error("private-file.json: wallet-a"); });
+  view();
+  await choose();
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(T.fileReadFailed);
+  expect(alert).not.toHaveTextContent(/private-file|wallet-a/);
+  expect(screen.getByLabelText(T.fileChoose)).toHaveAccessibleDescription(expect.stringContaining(T.fileReadFailed));
+  expect(r.restore).not.toHaveBeenCalled();
+});
+
+it("keeps browser read failures private even if they resemble a save error", async () => {
+  const read = vi.spyOn(io, "readDepositFile").mockRejectedValueOnce(Error(T.fileStoreFailed));
+  try {
+    view();
+    await choose();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
+    expect(r.previewFile).not.toHaveBeenCalled();
+  } finally { read.mockRestore(); }
+});
+
+it("keeps unexpected restore failures private and leaves the transfer preview available", async () => {
+  r.restore.mockRejectedValueOnce(Error("lock failed for wallet-a: private-path"));
+  view();
+  await choose();
+  const action = await screen.findByRole("button", { name: T.fileUse });
+  await userEvent.click(action);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/check.*saved details before/i);
+  expect(alert).not.toHaveTextContent(/private-path|wallet-a|lock failed/i);
+  expect(action).toHaveAccessibleDescription(expect.stringContaining(T.fileStoreFailed));
+  expect(action).toBeEnabled();
+  expect(r.restore).toHaveBeenCalledOnce();
+});
+
+it.each([T.fileInvalid, T.fileTooLarge, T.fileNetwork, T.fileWallet, T.fileChanged])(
+  "preserves the specific preview remedy for %s", async message => {
+    r.previewFile.mockImplementationOnce(() => { throw Error(message); });
+    view();
+    await choose();
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(r.restore).not.toHaveBeenCalled();
+  },
+);
+
+it.each([T.fileInvalid, T.fileTooLarge, T.fileNetwork, T.fileWallet, T.fileChanged,
+  T.noLocks, T.otherTab, T.blocked, T.readFailed])("keeps a known restore remedy for %s", async message => {
+  r.restore.mockRejectedValueOnce(Error(message));
+  view();
+  await choose();
+  await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+});
+
+it("keeps a failed save confirmation uncertain and gives a check before retrying", async () => {
+  r.restore.mockRejectedValueOnce(Error(T.fileStoreFailed));
+  view();
+  await choose();
+  await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/could not confirm.*saved.*check saved details before/i);
+});
+
+it("does not show a preview remedy with a private suffix", async () => {
+  r.previewFile.mockImplementationOnce(() => { throw Error(T.fileWallet + " private-path"); });
+  view();
+  await choose();
+  expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
+});
+
+it("preserves the size remedy before preview without revealing the filename", async () => {
+  view();
+  await userEvent.click(screen.getByText(T.fileTitle));
+  await userEvent.upload(screen.getByLabelText(T.fileChoose), new File(["x".repeat(16385)], "private-file.json"));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(T.fileTooLarge);
+  expect(alert).not.toHaveTextContent("private-file");
+  expect(r.previewFile).not.toHaveBeenCalled();
+});
+
+it("does not mislabel an initial file read as a wallet mismatch", async () => {
+  const read = vi.spyOn(io, "readDepositFile").mockRejectedValueOnce(Error(T.fileWallet));
+  try {
+    view();
+    await choose();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
+  } finally { read.mockRestore(); }
+});
+
+it("keeps non-error rejections out of file guidance", async () => {
+  r.previewFile.mockImplementationOnce(() => { throw "private-file.json"; });
+  view();
+  await choose();
+  expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
+});

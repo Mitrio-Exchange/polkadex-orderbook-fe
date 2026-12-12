@@ -295,4 +295,25 @@ test("reviews a transfer file import and cancels by keyboard at 320 CSS pixels",
   await expect(picker).toBeFocused({ timeout: 600 });
   await expect(use).toHaveCount(0);
   expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBeNull();
+
+  // Simulate a browser lock error that would expose the wallet and storage key.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.locks, "request", {
+      configurable: true,
+      value: async (key: string) => { throw new Error("private-lock-error " + key); },
+    });
+  });
+  await picker.setInputFiles({ name: "transfer.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  await use.press("Enter");
+  await expect(use).toHaveAccessibleDescription([transfer.fileReview, transfer.fileBlocks, transfer.fileStoreFailed].join(" "), { timeout: 2000 });
+  await expect(page.getByText("private-lock-error", { exact: false })).toHaveCount(0);
+  await expect(use).toBeEnabled();
+  expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBeNull();
+
+  await page.evaluate(() => Reflect.deleteProperty(navigator.locks, "request"));
+  await use.press("Enter");
+  await expect(page.getByText(transfer.pending, { exact: true })).toBeVisible();
+  await expect(page.getByText(transfer.fileStoreFailed, { exact: true })).toHaveCount(0);
+  const restored = await page.evaluate(key => localStorage.getItem(key), journal);
+  expect(JSON.parse(restored!)).toMatchObject({ imported: true, hash, outcome: { state: "unknown", hash } });
 });
