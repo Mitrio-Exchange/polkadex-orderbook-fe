@@ -32,10 +32,14 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
   const [importing, setImporting] = useState(false);
   const blocked = disabled || r.loading || r.failed || r.busy || !!r.attempt;
   const liveBlocked = useRef(blocked); liveBlocked.current = blocked;
+  // Reset feedback when the public file changes, even if the transfer hash
+  // stays the same. A status or search cursor update leaves the file intact.
+  const saved = r.attempt;
   useEffect(() => {
     generation.current++; setPreview(null); setError(""); setReading(false); setDownloaded(false); setImporting(false);
     return () => { generation.current++; };
-  }, [r.main, r.attempt?.hash]);
+  }, [r.main, saved?.hash, saved?.main, saved?.beforeBlock, saved?.beforeHash, saved?.assetId,
+    saved?.units, saved?.decimals, saved?.ticker, saved?.createdAt]);
   useEffect(() => { onReviewChange?.(reading || !!preview); }, [reading, preview, onReviewChange]);
   useEffect(() => () => { onReviewChange?.(false); }, [onReviewChange]);
   const choose = async (file: File | undefined) => {
