@@ -7,6 +7,50 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 140, Device setup guidance (#56)
+
+Device setup now distinguishes missing network timing, market details, unsupported precision or size, and invalid limits. The review only displays errors from the checked scope builder. Users can correct a limit and review the exact units before confirming.
+
+**Red run.**
+
+Ran vitest with .env.example on DeviceSetup.test.tsx and deviceScope.test.ts. At 1fe5ba0 ten failures included network and market errors asking users to change limits. Adding copy.test.ts and correction cases at 5efa54e exposed 15 failures including excess precision and size. After an initial fix, at 7a4a280 three cases gave size guidance for negative, blank or nonnumeric limits. The boundary test at 1c63b75 failed when the upper bound allowed one extra unit.
+
+**Green run.**
+
+All 1,864 focused tests passed. The full suite passed 6,586 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 77 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Allow one extra unit or reject equal limits | Exact maximum |
+| Replace empty or excessive market guidance separately | Empty list and market cap |
+| Give limit guidance for market errors | Duplicate market |
+| Accept another decimal place | Rolling precision |
+| Treat zero as a size problem | Invalid per-trade amount |
+| Ignore the fractional scale | Exact large amount |
+| Replace timing guidance or suppress checked errors | Invalid window and setup review |
+| Forward any error | Unexpected internal detail |
+| Drop network from the remedy | Timing alert |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 334a0db and #56, including the default review from 6c291f3 and retry handling from cbf5de4. Traced initial and edited reviews through fee estimation and confirmation. Added tests after finding misleading size guidance for malformed limits. Rechecked fractional units, equal limits, overflow, correction without early signing, unchanged approval values and uncertain outcomes. The scope still refuses empty lists and never truncates amounts.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Next check Simple review reflow and keyboard access (#89). Local tests do not qualify live wallet prompts. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 1fe5ba0 | src/features/connect/DeviceSetup.test.tsx | src/features/connect/DeviceSetup.tsx
+- TDD-red: 1fe5ba0 | src/features/connect/DeviceSetup.test.tsx | src/copy/deviceSetup.ts
+- TDD-red: 5efa54e | src/features/connect/DeviceSetup.test.tsx | src/copy/deviceSetup.ts
+- TDD-red: 1fe5ba0 | src/lib/account/deviceScope.test.ts | src/lib/account/deviceScope.ts
+- TDD-red: 5efa54e | src/lib/account/deviceScope.test.ts | src/lib/account/deviceScope.ts
+- TDD-red: 7a4a280 | src/lib/account/deviceScope.test.ts | src/lib/account/deviceScope.ts
+- TDD-red: 1c63b75 | src/lib/account/deviceScope.test.ts | src/lib/account/deviceScope.ts
+
 ## 2026-12-11 - Iteration 139, Simple result touch targets (#89)
 
 Simple trade results give retry, Funds, History, Markets and device help actions a minimum width and height of 44 CSS pixels. Long results scroll inside the sheet so the headline stays reachable at double text size.
