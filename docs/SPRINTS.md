@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 187, Advanced review access (#89)
+
+Advanced order review stacks each value below its label on narrow screens. Wider sheets keep the pair on one row. Place order, Review again and Back each have a 44px minimum height.
+
+**Red run.**
+
+Chrome with .env.example at fa25f58 failed all six review cases. The primary button measured 40px and Back measured 42px. At 320px and double text the long value was only 76% visible and Value broke across four lines. At 296e848 all eight cases failed including landscape. The first component fixture replaced an active key and dismissed review. Corrected it to select the first key at 7c0774b and reran against main source. Vitest reported 1 failed and 89 passed with all three action heights missing. At 0526a83 all eight Chrome cases failed with the added narrow stacking check.
+
+**Green run.**
+
+All 90 draft and review tests and eight focused Chrome cases passed. The full suite passed 6,987 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 97 layout, 43 hosted, 22 static-site and one maintenance case. Covered 320 by 568 at normal and double text size, 640 by 360 and 1280 by 720 with reduced motion.
+
+**Mutation probes.**
+
+Five mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove minimum height from Place order, Review again or Back individually | Draft through stale review and Back |
+| Restore the old narrow grid | Stacked caption and exact long value |
+| Remove the wide two-column layout | Landscape and desktop row alignment |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 6eb8fa3, #89, #298 value labels and #294 expiry choices. Added landscape and keyboard wrap checks and corrected the stale fixture before final verification. Rechecked long values, forward and reverse Tab, independent refresh and place actions and returning to the same draft. Only presentation changed in production.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, physical devices, screen readers, actual zoom, mobile keyboards, app switching and phone performance budgets. Chrome used captured review terms with simulated readiness and no signing. Next check market cancellation wording (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: fa25f58 | e2e/layout/advanced-review.spec.ts | src/components/trading/AdvancedOrderReview.tsx
+- TDD-red: 296e848 | e2e/layout/advanced-review.spec.ts | src/components/trading/AdvancedOrderReview.tsx
+- TDD-red: 7c0774b | src/pages/Trade.drafts.test.tsx | src/components/trading/AdvancedOrderReview.tsx
+- TDD-red: 0526a83 | e2e/layout/advanced-review.spec.ts | src/components/trading/AdvancedOrderReview.tsx
+
 ## 2026-12-12 - Iteration 186, Advanced value labels (#56)
 
 Advanced drafts use the same value labels as review. Limit orders show the value at the chosen price. Market orders show a current estimate. A missing whole-order estimate reads Unknown for a valid amount while an empty draft keeps its placeholder.
