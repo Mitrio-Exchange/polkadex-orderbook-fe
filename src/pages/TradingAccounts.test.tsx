@@ -331,6 +331,25 @@ describe("linked keys page with its real query hook", () => {
     expect(screen.queryByText(R.failed)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: R.check })).toBeEnabled();
   });
+  it("keeps local backup export available while linked keys load without enabling removal", async () => {
+    let finish!: (value: unknown) => void;
+    state.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    state.local = [{ address: state.proxy }];
+    open();
+    expect(screen.getByText(T.loading)).toBeVisible();
+    expect(screen.queryByRole("button", { name: T.removeExchange })).toBeNull();
+    expect(screen.queryByRole("button", { name: T.removeHere })).toBeNull();
+    const start = screen.getByRole("button", { name: /back up/i });
+    await userEvent.click(start);
+    const field = screen.getByLabelText(R.backupPassword);
+    await userEvent.type(field, "my backup file phrase");
+    await act(async () => finish(snapshot()));
+    expect(await screen.findByText(T.noCaps)).toBeVisible();
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("my backup file phrase");
+    expect(state.export).not.toHaveBeenCalled();
+  });
+
   async function startBackupExport() {
     state.local = [{ address: state.proxy }];
     open();
