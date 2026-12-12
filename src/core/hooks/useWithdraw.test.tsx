@@ -74,3 +74,14 @@ it("refreshes the tracker on a same-tab write and never waits for network access
     expect(mock.getSigner).not.toHaveBeenCalled();
   } finally { onlineManager.setOnline(true); }
 });
+
+it("reports whether a retry replaced stale saved requests without signing", async () => {
+  mock.withdrawalAttempts.mockReset().mockReturnValueOnce([]).mockImplementationOnce(() => { throw Error("unreadable"); })
+    .mockReturnValue([{ nonce: 9 }]);
+  const { result } = renderHook(() => useWithdraw(true), { wrapper });
+  await waitFor(() => expect(result.current.attempts).toEqual([]));
+  await act(async () => { expect(await result.current.retrySaved()).toBe(false); });
+  await act(async () => { expect(await result.current.retrySaved()).toBe(true); });
+  await waitFor(() => expect(result.current.attempts).toEqual([{ nonce: 9 }]));
+  expect(mock.getSigner).not.toHaveBeenCalled();
+});

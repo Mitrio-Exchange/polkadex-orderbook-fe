@@ -107,7 +107,7 @@ const render = (path: string) =>
 beforeEach(() => {
   transferError.mockClear();
   funds = [nativeFunds];
-  savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockClear();
+  savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockReset();
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
@@ -444,8 +444,13 @@ it("offers the named read action and holds confirmation after a late storage fai
   const confirm = screen.getByRole("button", { name: M.confirm });
   await userEvent.click(confirm);
   expect(confirm).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: SEND_TO_WALLET.retryRead }));
-  expect(retrySaved).toHaveBeenCalledOnce();
+  retrySaved.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const retry = screen.getByRole("button", { name: SEND_TO_WALLET.retryRead });
+  await userEvent.click(retry);
+  expect(confirm).toBeDisabled();
+  await userEvent.click(retry);
+  expect(confirm).toBeEnabled();
+  expect(retrySaved).toHaveBeenCalledTimes(2);
   expect(withdrawMutate).toHaveBeenCalledOnce();
 });
 
