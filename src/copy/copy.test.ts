@@ -302,6 +302,6 @@ it("checks the wording of the Advanced book price actions and order type change"
   const messages = allStrings(DECKS["./terminal.ts"]);
   expect(messages.some(text => /use bid price/i.test(text))).toBe(true);
   expect(messages.some(text => /use ask price/i.test(text))).toBe(true);
-  expect(messages).toContain("Price unavailable");
+  expect(messages).toContain("No price to use");
   expect(messages.some(text => /limit/i.test(text) && /not sent|no order was placed/i.test(text))).toBe(true);
 });
