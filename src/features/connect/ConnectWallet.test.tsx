@@ -1240,3 +1240,30 @@ describe("wallet discovery with mixed availability", () => {
     expect(screen.queryByText(C.notFound)).toBeNull();
   });
 });
+
+it("focuses a newly detected wallet when the last check button disappears", async () => {
+  wallet.status = {};
+  Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+  const retry = screen.getByRole("button", { name: C.recheck });
+  Object.defineProperty(window, "injectedWeb3", { value: { talisman: { enable: vi.fn() } }, configurable: true });
+  await userEvent.click(retry);
+  expect(screen.getByRole("button", { name: /Talisman/ })).toHaveFocus();
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
+
+it("keeps a check for the last missing wallet and clears the prior refusal", async () => {
+  wallet.status = { talisman: "installed", "subwallet-js": "installed", "metamask-polkadot-snap": "installed" };
+  const injected = { talisman: { enable: vi.fn() }, "subwallet-js": {} as { enable?: () => void } };
+  Object.defineProperty(window, "injectedWeb3", { value: injected, configurable: true });
+  wallet.connect.mockResolvedValueOnce(false);
+  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+  await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(T.walletRefused);
+  injected["subwallet-js"].enable = vi.fn();
+  await userEvent.click(screen.getByRole("button", { name: /^check.*wallet/i }));
+  expect(screen.getByRole("button", { name: /SubWallet/ })).toHaveFocus();
+  expect(screen.getByRole("button", { name: /^check.*wallet/i })).toBeEnabled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(wallet.connect).toHaveBeenCalledTimes(1);
+});
