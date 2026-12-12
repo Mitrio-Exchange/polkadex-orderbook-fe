@@ -21,7 +21,8 @@ it("explains how to correct a rejected node link without repeating private detai
     if (error instanceof Error) message = error.message;
   }
   expect(message).toContain("wss://");
-  expect(message).toMatch(/spaces/i);
+  expect(message).toMatch(/without spaces/i);
+  expect(message).toMatch(/name or (?:IP )?address/i);
   expect(message).toMatch(/user ?names?/i);
   expect(message).toMatch(/passwords?/i);
   expect(message).toContain("#");
@@ -30,6 +31,7 @@ it("explains how to correct a rejected node link without repeating private detai
 });
 
 it("accepts the full link limit and explains how to fix longer links", () => {
+  expect(removalNodeUrl("wss://192.0.2.1")).toBe("wss://192.0.2.1/");
   const link = "wss://node.test/".padEnd(2048, "a");
   expect(removalNodeUrl(link)).toBe(link);
   expect(() => removalNodeUrl(link + "a")).toThrow(/2,?048 characters/i);
