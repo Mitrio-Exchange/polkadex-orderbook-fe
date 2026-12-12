@@ -373,7 +373,7 @@ describe("buying with the Simple view", () => {
     await user.click(opener);
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByRole("button", { name: label })).toHaveFocus();
-    await user.tab({ shift: true });
+    await user.tab();
     const back = dialog.getByRole("button", { name: T.back });
     expect(back).toHaveFocus();
     expect(back).toHaveClass("min-h-[44px]", "min-w-[44px]");
