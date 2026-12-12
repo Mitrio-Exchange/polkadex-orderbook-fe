@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 198, Exact recent trade figures (#56)
+
+Advanced recent trades now show venue decimal prices and sizes from both initial and streamed fills. Figures keep significant places beyond the market minimum. Invalid text shows the shared unknown figure. Older records without decimal fields still use the previous numeric display.
+
+**Red run.**
+
+With .env.example at b4801a4, 5 failed and 248 passed across the mapper, service, type and screen tests. The mapper discarded decimal text and the table displayed rounded figures.
+
+**Green run.**
+
+All 256 focused tests passed including the recent trades hook. The full suite passed 7,090 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 125 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Round the price or lot size through Number separately | Large public fill mapping |
+| Clear the numeric price | Existing numeric fill |
+| Treat null price or size as absent separately | Unknown figures in Advanced |
+| Swap quote or base precision separately | Zero padding in Advanced |
+| Skip the previous numeric quantity | Legacy trade row |
+
+**Pre-submission review.**
+
+Reviewed the diff against main 59f876a, #56, #309 table access, #308 read states and #306 waiting details. Traced both read paths through the shared mapper and checked the numeric hook consumers, long values, explicit zero, malformed values and older records. No changes to the venue conversion scale, order entry, signing or trade direction. No further findings.
+
+**Remaining work.**
+
+Keep #56 open for the broader vocabulary and remedy audit and independent review. Simulated trades only. The venue price conversion still has its existing 38 decimal place limit. Next check Advanced form access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: b4801a4 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: b4801a4 | src/core/utils/orderbookService/types.test.ts | src/core/utils/orderbookService/types.ts
+- TDD-red: b4801a4 | src/core/utils/orderbookService/venue/mapping.test.ts | src/core/utils/orderbookService/venue/mapping.ts
+
 ## 2026-12-12 - Iteration 197, Advanced recent trade access (#89)
 
 Advanced recent trades now form a keyboard-scrollable table with price and size headings. The headings show quote and base units when available and stay visible while scrolling. A cached table is linked to its warning. An empty list adds no extra focus stop.

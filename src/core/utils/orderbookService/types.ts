@@ -75,6 +75,8 @@ export interface Trade {
 }
 
 export interface PublicTrade {
+  priceText?: string;
+  qtyText?: string;
   price: number;
   qty: number;
   isReverted: boolean;

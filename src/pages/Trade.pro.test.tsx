@@ -593,6 +593,26 @@ it("associates the Advanced waiting row with its six column headings", async () 
 describe("Advanced recent trades", () => {
   const panel = () => within(screen.getByRole("region", { name: "Recent trades" }));
 
+  it("shows exact public trade amounts before rounded numbers and keeps malformed text unknown", async () => {
+    data.markets = [{ ...MARKET, quotePrecision: 3, basePrecision: 2 }];
+    data.trades = [
+      { priceText: "9007199254740993.000001", qtyText: "0.000000000001", price: 9007199254740992, qty: 0 },
+      { priceText: "bad", qtyText: "-5", price: 1, qty: 2 },
+      { priceText: null, qtyText: null, price: 1, qty: 2 },
+      { priceText: "0", qtyText: "0", price: 1, qty: 2 },
+      { price: 1.25, qty: 2.5 },
+    ];
+    await renderPro();
+    const rows = panel().getAllByRole("row").slice(1);
+    expect(rows.map(row => within(row).getAllByRole("cell").map(cell => cell.textContent))).toEqual([
+      ["9,007,199,254,740,993.000001", "0.000000000001"],
+      [UNKNOWN_FIGURE, UNKNOWN_FIGURE],
+      [UNKNOWN_FIGURE, UNKNOWN_FIGURE],
+      ["0.000", "0.00"],
+      ["1.250", "2.50"],
+    ]);
+  });
+
   it("names recent trade columns with units and exposes only the latest twenty trades", async () => {
     data.trades = Array.from({ length: 21 }, (_, i) => ({ price: 100 - i, qty: i + 1 }));
     await renderPro();

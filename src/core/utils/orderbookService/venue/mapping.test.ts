@@ -112,7 +112,7 @@ describe("book and trades", () => {
   });
 
   it("shows a fill at its price and size, with its time", () => {
-    expect(toPublicTrade(fill(), terms)).toEqual({ price: 1, qty: 0.002, isReverted: false, timestamp: new Date(1_759_159_000_000) });
+    expect(toPublicTrade(fill(), terms)).toEqual({ price: 1, qty: 0.002, priceText: "1", qtyText: "0.002", isReverted: false, timestamp: new Date(1_759_159_000_000) });
   });
 
   it("reads my side and my fee from whether I made or took the fill", () => {
@@ -324,4 +324,9 @@ it.each([true, false])("keeps the book's decimal price and remaining lots with h
   );
   expect(order.priceText).toBe("9007199254740993123.456");
   expect(order.remainingQuantity).toBe("9007199254740993.001");
+});
+
+it("preserves the public trade price and lot size beyond safe integer precision", () => {
+  const row = toPublicTrade(fill({ price: "9007199254740993123456", lots: "9007199254740993001" }), terms);
+  expect(row).toMatchObject({ priceText: "9007199254740993123.456", qtyText: "9007199254740993.001" });
 });
