@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 169, Transfer file warning focus (#89)
+
+Transfer file save and download errors receive keyboard focus when the user stays on the action or the browser drops focus while saving. A late failure respects focus moved to another control. Repeated failures remain reachable and the warning adds no Tab stop.
+
+**Red run.**
+
+With .env.example, Vitest DepositRecoveryFile.test.tsx at 472f1f4 found the warning unfocused after save, preparation and browser handoff failures. With .env.ipfs.example at d22f745 Chrome reported inactive focus on the save warning after a simulated lock failure.
+
+**Green run.**
+
+All 1,923 focused recovery, transfer and copy tests passed. The full suite passed 6,858 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 20 static-site and one maintenance case. At 320 CSS pixels and 200% text the warning came into view. Two Shift+Tab steps reached Use, and Enter restored the pending reference.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove save trigger, warning ref or negative tab index | Failed keyboard save |
+| Omit preparation or handoff trigger, export ref or active button check | Download failure |
+| Skip changed record trigger or depend only on message text | Repeated stale export |
+| Ignore focus moved to the disclosure | Late failure |
+| Remove document body fallback | Disabled button focus loss |
+
+**Pre-submission review.**
+
+Compared the full diff with main 6fb8344, #89, #278 downloads, #279 cancellation and #280 private lock guidance. Traced failed saves, downloads, late results and keyboard retry. Added repeated same-message and dropped-focus coverage. At f6b3198 jsdom ignored blur on a disabled button, so 8f08837 removed a focused stand-in to reproduce body focus. Rechecked final focus conditions, unchanged public file checks, no extra Tab stop and successful retry.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, screen readers, physical devices, app switching, actual zoom, reduced motion and phone performance budgets. Chrome used an offline fixture. Next check Funds and History guidance after confirmed transfers (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 472f1f4 | src/components/wallet/DepositRecoveryFile.test.tsx | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: d22f745 | e2e/ipfs/local-backup.spec.ts | src/components/wallet/DepositRecoveryFile.tsx
+
 ## 2026-12-12 - Iteration 168, Transfer file error guidance (#56)
 
 Transfer file imports show only messages appropriate to the read, preview or save step. Unknown failures no longer display browser lock keys or file details. If saving cannot be confirmed, the message asks the trader to check saved details before trying again.
