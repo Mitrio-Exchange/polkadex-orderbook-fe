@@ -54,6 +54,39 @@ beforeEach(() => {
   state.nodeClose.mockReset().mockResolvedValue(undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
+describe("saved removal feedback", () => {
+  it.each([
+    new VenueError({ kind: "network", message: "private endpoint details" }),
+    new VenueError({ kind: "network", reason: "removal_history", message: "private history details" }),
+    new VenueError({ kind: "network", message: T.confirmed }),
+  ])("keeps unknown lookup errors out of the status and retry description (%#)", async cause => {
+    state.attempts.set(state.main, pending());
+    state.check.mockRejectedValueOnce(cause);
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    await userEvent.click(check);
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.checkFailed);
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(T.checkFailed));
+    expect(screen.getByText(T.pending)).toBeVisible();
+    expect(screen.queryByText(cause.message)).toBeNull();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it("gives a chosen node remedy without repeating a private path or switching nodes", async () => {
+    state.attempts.set(state.main, pending());
+    state.nodeCheck.mockRejectedValueOnce(new VenueError({ kind: "network", message: "archive.test/path?token=private" }));
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test/path?token=private");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.nodeFailed);
+    expect(screen.queryByText(/token=private/)).toBeNull();
+    expect(screen.getByText(T.pending)).toBeVisible();
+    expect(state.check).not.toHaveBeenCalled();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+});
+
 describe("saved removal access", () => {
   it("describes the status check with its current outcome and target key", async () => {
     state.attempts.set(state.main, pending());
