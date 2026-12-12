@@ -542,6 +542,61 @@ it("tells the trader which backup file and password restore a key", async () => 
   expect(screen.getByText(R.filePasswordHint)).toBeVisible();
 });
 
+describe("local removal", () => {
+  async function begin() {
+    state.local = [{ address: state.proxy }];
+    open();
+    const trigger = await screen.findByRole("button", { name: T.removeHere });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    const panel = within(screen.getByRole("group", { name: T.removeHere }));
+    return {
+      trigger,
+      input: panel.getByRole("textbox"),
+      cancel: panel.getByRole("button", { name: "Not now" }),
+      confirm: panel.getByRole("button", { name: T.removeHere }),
+    };
+  }
+
+  it("focuses the confirmation field and describes backup and disconnect consequences", async () => {
+    const { input, confirm } = await begin();
+    expect(input).toHaveFocus();
+    expect(input).toHaveAccessibleDescription(T.removeLocal + " " + T.endLocal);
+    expect(confirm).toBeDisabled();
+  });
+
+  it("returns focus to the opener after keyboard cancellation even with a complete word", async () => {
+    state.removeHere = vi.fn();
+    const { input, trigger, confirm, cancel } = await begin();
+    await userEvent.type(input, "REMOVE");
+    expect(confirm).toBeEnabled();
+    await userEvent.tab();
+    expect(cancel).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(state.removeHere).not.toHaveBeenCalled();
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(screen.queryByRole("group", { name: T.removeHere })).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("provides touch targets for opening, typing, cancelling and confirming", async () => {
+    const { trigger, input, cancel, confirm } = await begin();
+    for (const control of [trigger, input, cancel, confirm]) {
+      expect(control).toHaveClass("min-h-[44px]");
+    }
+  });
+
+  it("focuses an unavailable tool warning after a failed confirmation", async () => {
+    const { input, confirm } = await begin();
+    await userEvent.type(input, "REMOVE");
+    await userEvent.click(confirm);
+    const failure = await screen.findByRole("alert");
+    expect(failure).toHaveTextContent(R.removeUnavailable);
+    expect(failure).toHaveFocus();
+    expect(state.success).not.toHaveBeenCalled();
+  });
+});
+
 it("keeps the local key when the browser removal tool is unavailable", async () => {
   state.local = [{ address: state.proxy }];
   open();
