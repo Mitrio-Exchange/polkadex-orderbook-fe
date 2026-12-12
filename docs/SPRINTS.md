@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 203, Market bar access (#89)
+
+Choosing a market returns keyboard focus to the selector. Selecting the current pair through search keeps the draft even on a friendly URL. Tab closes search when focus leaves the finder in either direction. The selector, finder, results, favourites and view controls have larger targets. Market notes and price labels follow text size settings.
+
+**Red run.**
+
+With .env.example, d7c4d15 reported 3 failed and 64 passed plus four failing browser cases. Switching lost focus, search stayed open after Tab and some targets measured only 24 pixels. At 22f234c one failed and 68 passed because reselecting the current pair by its id cleared a draft opened on a friendly URL.
+
+**Green run.**
+
+All 155 focused Advanced and draft tests and 14 Chrome market summary cases passed. The full suite passed 7,113 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 143 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Nine mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Compare against the URL alone or skip focus on the same pair | Friendly URL draft and focus |
+| Drop the destination id | Selector focus after switching |
+| Leave search open on exit | Forward Tab |
+| Close search on internal focus movement | Reverse Tab |
+| Drop focus restoration on Escape | Keyboard dismissal |
+| Remove the view control minimum height | Phone view buttons |
+| Shrink the search trigger | Phone finder size |
+| Fix the daily note at 11 pixels | Double text on a phone |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main b794f77, #89, #314 price reflow, #313 field access and #311 focus. Traced keyboard navigation, native selection, favourites and workspace resets. Found that the route can name the current pair by symbol while the finder uses the market id. Added a failing test and compared the resolved id before navigation. Verified real market changes still reset drafts, reverse Tab and Escape, and 320, 768 and 1280 pixel layouts. No order or signing changes.
+
+**Remaining work.**
+
+Keep #89 open for the remaining journeys, screen reader, full zoom, device and performance qualification. Chrome used simulated data. Next check Markets search, empty states and shared wording (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: d7c4d15 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: d7c4d15 | src/pages/Trade.pro.test.tsx | src/components/trading/MarketFinder.tsx
+- TDD-red: d7c4d15 | e2e/layout/market-summary.spec.ts | src/pages/Trade.tsx
+- TDD-red: d7c4d15 | e2e/layout/market-summary.spec.ts | src/components/trading/MarketFinder.tsx
+- TDD-red: 22f234c | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+
 ## 2026-12-12 - Iteration 202, Market summary wording and precision (#56)
 
 Markets, Simple, the trading summary and the Advanced book preserve the decimal last price reported by the venue. Small prices stay visible and long figures wrap. The summary and list use shared labels. Prices and volume reject negative values and malformed text. Signed changes remain valid.
