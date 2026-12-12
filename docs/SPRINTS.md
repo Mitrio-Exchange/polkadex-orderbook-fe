@@ -13,7 +13,7 @@ Saved transfers now use the same accessible node controls as key removals. Both 
 
 **Red run.**
 
-With .env.example, Vitest Transfer.recovery.test.tsx at b711740 failed on size, missing description and focus. Chrome with .env.ipfs.example at a5a7097 measured 20 and 42 pixel targets, an empty description and lost focus. At 8f5e3bf the two-panel removal test passed before extraction while the three transfer tests remained red.
+With .env.example, Vitest Transfer.recovery.test.tsx at b711740 failed on size, missing description and focus. Chrome with .env.ipfs.example at a5a7097 measured 20 and 42 pixel targets, an empty description and lost focus. At 8f5e3bf the two-panel removal test passed before extraction while the three transfer tests remained red. The transfer failures drove extraction from RemovalNodeChoice. Its own behavior was already green and stayed unchanged.
 
 **Green run.**
 
@@ -34,13 +34,14 @@ Thirteen mutations failed tests and were restored before the final suite.
 
 **Pre-submission review.**
 
-Compared the full diff with main 45b042a, #89, #275 removal access and #276 link guidance. Traced both forms, repeated invalid submission, privacy, busy state, normalized links and separate error handling. Added the enlarged text check during review. The first guard run could not reach the new form from page tests within two imports. Added a direct hook and form test for keyboard correction and the exact saved hash, then reran the checks. No guard exclusions.
+Compared the full diff with main 45b042a, #89, #275 removal access and #276 link guidance. Traced both forms, repeated invalid submission, privacy, busy state, normalized links and separate error handling. Added the enlarged text check during review. The first guard run could not reach the new form from page tests within two imports. Added a direct hook and form test for keyboard correction and the exact saved hash, then reran the checks. The sprint evidence check also required a row for the source of the extraction. Added it against the driving transfer failure. No guard exclusions.
 
 **Remaining work.**
 
 Keep #89 open for physical devices, screen readers, full keyboard journeys, app switching, actual zoom, reduced motion and phone performance budgets. Local fixtures do not qualify a live venue. Next check transfer file download outcomes (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
 
 - TDD-red: b711740 | src/pages/Transfer.recovery.test.tsx | src/components/wallet/DepositNodeChoice.tsx
+- TDD-red: b711740 | src/pages/Transfer.recovery.test.tsx | src/components/account/RemovalNodeChoice.tsx
 - TDD-red: b711740 | src/pages/Transfer.recovery.test.tsx | src/components/common/RecoveryNodeChoice.tsx
 - TDD-red: a5a7097 | e2e/ipfs/local-backup.spec.ts | src/components/common/RecoveryNodeChoice.tsx
 
