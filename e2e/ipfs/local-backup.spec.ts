@@ -295,4 +295,17 @@ test("reviews a transfer file import and cancels by keyboard at 320 CSS pixels",
   await expect(picker).toBeFocused({ timeout: 600 });
   await expect(use).toHaveCount(0);
   expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBeNull();
+
+  // Simulate a browser lock error that would expose the wallet and storage key.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.locks, "request", {
+      value: async (key: string) => { throw new Error("private-lock-error " + key); },
+    });
+  });
+  await picker.setInputFiles({ name: "transfer.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  await use.press("Enter");
+  await expect(use).toHaveAccessibleDescription([transfer.fileReview, transfer.fileBlocks, transfer.fileStoreFailed].join(" "), { timeout: 2000 });
+  await expect(page.getByText("private-lock-error", { exact: false })).toHaveCount(0);
+  await expect(use).toBeEnabled();
+  expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBeNull();
 });

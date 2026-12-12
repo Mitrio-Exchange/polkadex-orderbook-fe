@@ -245,3 +245,37 @@ it("keeps unexpected restore failures private and leaves the transfer preview av
   expect(action).toBeEnabled();
   expect(r.restore).toHaveBeenCalledOnce();
 });
+
+it.each([T.fileInvalid, T.fileTooLarge, T.fileNetwork, T.fileWallet, T.fileChanged])(
+  "preserves the specific preview remedy for %s", async message => {
+    r.previewFile.mockImplementationOnce(() => { throw Error(message); });
+    view();
+    await choose();
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(r.restore).not.toHaveBeenCalled();
+  },
+);
+
+it.each([T.fileInvalid, T.fileTooLarge, T.fileNetwork, T.fileWallet, T.fileChanged,
+  T.noLocks, T.otherTab, T.blocked, T.readFailed])("keeps a known restore remedy for %s", async message => {
+  r.restore.mockRejectedValueOnce(Error(message));
+  view();
+  await choose();
+  await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+});
+
+it("keeps a failed save confirmation uncertain and gives a check before retrying", async () => {
+  r.restore.mockRejectedValueOnce(Error(T.fileStoreFailed));
+  view();
+  await choose();
+  await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/could not confirm.*saved.*check saved details before/i);
+});
+
+it("does not show a preview remedy with a private suffix", async () => {
+  r.previewFile.mockImplementationOnce(() => { throw Error(T.fileWallet + " private-path"); });
+  view();
+  await choose();
+  expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
+});
