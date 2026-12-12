@@ -287,3 +287,39 @@ test.describe("Market finder touch and reflow", () => {
     });
   }
 });
+
+test("Advanced corrections stay with the right side and field across the 1280px breakpoint", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const buy = page.getByRole("group", { name: "Buy order", exact: true });
+  const sell = page.getByRole("group", { name: "Sell order", exact: true });
+  const price = buy.getByRole("textbox", { name: /Price/ });
+  const amount = sell.getByRole("textbox", { name: /Amount/ });
+  await buy.getByText("Price (VQ)", { exact: true }).click();
+  await expect.soft(price).toBeFocused({ timeout: 600 });
+  await price.fill("1..2");
+  await sell.getByText("Amount (Unit)", { exact: true }).click();
+  await expect.soft(amount).toBeFocused({ timeout: 600 });
+  await amount.fill("0");
+  await expect.soft(price).toHaveAccessibleDescription(/price.*digits/i, { timeout: 600 });
+  await expect.soft(amount).toHaveAccessibleDescription(/amount.*greater than zero/i, { timeout: 600 });
+  await expect(sell.getByRole("textbox", { name: /Price/ })).not.toHaveAttribute("aria-invalid", "true");
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect(buy).toHaveCount(0);
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  await expect.soft(amount).toHaveAttribute("aria-invalid", "true", { timeout: 600 });
+  const warning = sell.getByText(/amount.*greater than zero/i);
+  for (const control of [amount, warning]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await amount.fill(".12");
+  await expect(amount).toBeFocused();
+  await expect(warning).toHaveCount(0);
+  await expect(amount).not.toHaveAttribute("aria-describedby");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.soft(price).toHaveAccessibleDescription(/price.*digits/i, { timeout: 600 });
+  await expect(amount).toHaveValue(".12");
+});
