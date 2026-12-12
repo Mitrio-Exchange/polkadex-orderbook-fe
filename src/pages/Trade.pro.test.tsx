@@ -112,6 +112,36 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it.each(["Price (VQ)", "Amount (Unit)"])("focuses the right Advanced input from its visible %s label", async label => {
+    await renderPro();
+    const input = screen.getByRole("textbox", { name: label });
+    await userEvent.click(screen.getByText(label));
+    expect(input).toHaveFocus();
+    expect(input).not.toHaveAttribute("aria-invalid", "true");
+    expect(input).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("describes each invalid Advanced field separately and clears only the corrected error", async () => {
+    await renderPro();
+    const price = screen.getByRole("textbox", { name: /Price/ });
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    await userEvent.type(price, "1..2");
+    await userEvent.type(amount, "0");
+    const priceError = screen.getByText(/price.*digits/i);
+    const amountError = screen.getByText(/amount.*greater than zero/i);
+    expect(price).toHaveAttribute("aria-invalid", "true");
+    expect(amount).toHaveAttribute("aria-invalid", "true");
+    expect(price).toHaveAccessibleDescription(priceError.textContent!);
+    expect(amount).toHaveAccessibleDescription(amountError.textContent!);
+    await userEvent.clear(price);
+    await userEvent.type(price, ".12");
+    expect(price).toHaveFocus();
+    expect(price).not.toHaveAttribute("aria-invalid", "true");
+    expect(price).not.toHaveAttribute("aria-describedby");
+    expect(amount).toHaveAccessibleDescription(amountError.textContent!);
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it("keeps amount advice when switching away from a bad limit price", async () => {
     await renderPro();
     await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "1..2");
