@@ -10,10 +10,10 @@ import { TERMS, inSentence } from "./terms";
 export const ADVANCED_ORDER = {
   refused: {
     /* The Simple view checks the balance before it sends, so there this means funds still updating. */
-    InsufficientFunds: `Not enough coins are ${inSentence(TERMS.readyToTrade)} for this order.`,
+    InsufficientFunds: `Not enough coins are ${inSentence(TERMS.readyToTrade)} for this order. Reduce the amount.`,
     /* The options' refusals (api.md section 5.1): the venue's sentences name post-only and fill-or-kill. */
-    PostOnlyWouldCross: "This would have traded at once, so it was not placed.",
-    FillOrKillUnfillable: "It could not all trade at once, so nothing traded.",
-    AlreadyExpired: "Its expiry time had passed, so it was not placed.",
+    PostOnlyWouldCross: "This would have traded at once, so it was not placed. Change the limit price.",
+    FillOrKillUnfillable: "It could not all trade at once, so nothing traded. Try a smaller amount.",
+    AlreadyExpired: "The order was not placed because it expired. Choose a later expiry time.",
   },
 } as const;
