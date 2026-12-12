@@ -29,6 +29,7 @@ export const CONNECT_WALLET = {
   unavailable: "This wallet is not ready to connect.",
   notFound: "No wallet found yet. Open your wallet, then check again.",
   shareAccount: "Open your wallet and share an address with this site.",
+  selectionFailed: "We could not use this address. Try again or choose a different one.",
   checkAccounts: "Check wallet again",
   noSharedAccounts: "Your wallet has not shared an address yet.",
   chooseWallet: "Choose a wallet to see its addresses.",

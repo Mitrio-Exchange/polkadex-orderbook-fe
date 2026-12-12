@@ -7,6 +7,49 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 145, Wallet selection access (#89, #56)
+
+Wallet selection moves focus to the first shared address or the retry action. Back restores the chosen wallet. If it disappeared, focus goes to discovery. Back and retry have 44 CSS pixel minimum targets. A switch disables conflicting choices until it finishes. Failed switches give a checked message and return focus to the attempted address.
+
+**Red run.**
+
+With .env.example ran vitest on ConnectWallet.test.tsx. At e7cd749 two cases lost account focus or lacked a full Back target. At c4f4f34 four cases failed. Chrome with .env.ipfs.example and 14-wallet-accounts found inactive controls and 20 and 42 pixel targets. At 1d331d8 three more cases exposed missing wallet focus and competing selections. At 5dac893 a rejected switch produced an unhandled rejection and no alert.
+
+**Green run.**
+
+Wallet and copy tests passed 1,877 cases. The full suite passed 6,645 tests in 289 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop address marker or forget the chosen extension | Keyboard selection and Back |
+| Remove empty wallet marker | Empty list and newly shared address |
+| Shrink Back | Touch target |
+| Force focus after a delayed reply | Close retains focus |
+| Allow simultaneous switches | Second address disabled |
+| Forget attempted address | Failed switch |
+| Remove discovery fallback | Wallet disappears |
+| Add jargon | Checked copy |
+| Skip focus on retry refusal | Chrome SubWallet retry |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 1add3da, #89, #56, the modal behavior from #250 and saved setup handling in #251. Traced discovery, refusal, empty accounts, delayed sharing, Back and account selection. Added tests for competing choices and failed switches before fixing them. TypeScript caught a generic fallback element and passed after narrowing the selector to a button. Rechecked the sell draft, request count and no setup on Back or failure.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, zoom, mobile keyboards, app switching, screen readers and performance. Chrome uses a simulated wallet. Next check address chooser wording under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: e7cd749 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: c4f4f34 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 1d331d8 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 5dac893 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: c4f4f34 | e2e/tests/14-wallet-accounts.spec.ts | src/features/connect/ConnectWallet.tsx
+- TDD-red: 5dac893 | src/features/connect/ConnectWallet.test.tsx | src/copy/connectWallet.ts
+
 ## 2026-12-11 - Iteration 144, Saved device scope (#56)
 
 A saved device setup can include the full reviewed list of markets priced in one coin. Recovery preserves their order, checks the original receipt and can use another listed market from that scope if the first disappeared. Unreadable records show a linked-device check instead of a connection error.
