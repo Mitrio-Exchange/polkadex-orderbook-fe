@@ -53,7 +53,8 @@ function beforeTransferError(error: unknown, withdrawal: boolean): string {
     ? [...common, S.pending, S.changed, S.readFailed, S.writeBefore, S.coinDetails, S.amountError]
     : [...common, R.readFailed, R.storage, R.blocked, R.changed, T.connect, T.coinDetails, T.precise, T.noCoins,
       L.accountFrozen, L.assetFrozen, L.inactive, L.changed, L.failed];
-  return error instanceof Error && remedies.includes(error.message) ? error.message : P.notSent;
+  const message = error instanceof Error ? error.message : null;
+  return remedies.find(text => text === message) ?? P.notSent;
 }
 
 export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false, onFundingBusy, onBroadcast, afterApplied }: {
