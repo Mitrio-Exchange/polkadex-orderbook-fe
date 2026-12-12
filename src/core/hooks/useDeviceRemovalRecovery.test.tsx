@@ -79,6 +79,21 @@ describe("recovery node access", () => {
     expect(state.nodeOpen).not.toHaveBeenCalled();
   });
 
+  it("exposes the error when focus arrives, including a repeated submission", async () => {
+    const { input, check } = await begin();
+    await userEvent.type(input, "ws://archive.test");
+    const states: (string | null)[] = [];
+    input.addEventListener("focus", () => states.push(input.getAttribute("aria-invalid")));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      check.focus();
+      await userEvent.keyboard("{Enter}");
+    }
+    expect(states).toEqual(["true", "true"]);
+    await userEvent.clear(input);
+    expect(input).toHaveAttribute("aria-invalid", "false");
+    expect(input).toHaveAccessibleDescription(`${RECOVERY_PRIVACY.reports} ${RECOVERY_PRIVACY.node}`);
+  });
+
   it("returns to the invalid link after keyboard submission from the check button", async () => {
     const { input, check } = await begin();
     await userEvent.type(input, "ws://archive.test");
