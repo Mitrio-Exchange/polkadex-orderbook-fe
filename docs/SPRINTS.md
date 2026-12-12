@@ -13,7 +13,7 @@ Advanced reuses the shared side, order type, field, action and unlock wording. U
 
 **Red run.**
 
-With .env.example at de8cc4e, 3 failed and 1,950 passed. The form had typed wording, blank units and an unnamed action during placement. The first fix still announced Loading before the action name.
+With .env.example at de8cc4e, 3 failed and 1,950 passed. The form had typed wording, blank units and an action named only Loading during placement. The first fix still announced Loading before the action name.
 
 **Green run.**
 
