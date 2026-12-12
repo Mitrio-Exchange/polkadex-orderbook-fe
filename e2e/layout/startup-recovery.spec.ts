@@ -25,3 +25,16 @@ for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
     await expect(retry).toHaveAccessibleDescription(/reloads the page.*History/i);
   });
 }
+
+test("keyboard retry reloads the current recovery page", async ({ page }) => {
+  await page.goto("/e2e/layout/index.html?startupFailure&text=100");
+  const url = page.url();
+  const retry = page.getByRole("button", { name: "Check both links again" });
+  await retry.focus();
+  await Promise.all([
+    page.waitForEvent("framenavigated", { predicate: frame => frame === page.mainFrame(), timeout: 3000 }),
+    page.keyboard.press("Enter"),
+  ]);
+  await expect(page).toHaveURL(url);
+  await expect(retry).toBeVisible();
+});
