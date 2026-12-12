@@ -33,6 +33,7 @@ describe("resuming an uncertain device setup", () => {
     { markets: [] },
     { markets: [123] },
     { markets: ["bad_local:7"] },
+    { max_order_notional: 100 },
     { max_order_notional: 9007199254740992 },
     { daily_notional: 9007199254740992 },
     { max_order_notional: null },
