@@ -1,6 +1,8 @@
 const mainAddress = "0x" + "ab".repeat(32);
 export const useTrader = () => ({ mainAddress, tradeAddress: mainAddress });
-export const useSigningGate = () => ({ issue: null, unlockFor: null, run: () => { throw Error("Fixture cannot sign"); } });
+export const useSigningGate = () => ({ issue: null, unlockFor: null,
+  blocked: new URLSearchParams(location.search).has("blockedCancel") ? "Check this device before cancelling." : null,
+  run: () => { throw Error("Fixture cannot sign"); } });
 export const useStopWaitingTrade = () => { throw Error("Fixture cannot stop orders"); };
 export const useCancelRecovery = () => ({ attempts: [] });
 export const useWaitingTrades = () => {

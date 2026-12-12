@@ -36,10 +36,27 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360
         fits: el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().left >= 0,
       };
     });
-    if (width === 320 || width === 1024) expect.soft(geometry.stacked).toBe(true);
+    if (width === 320 || width === 1024) {
+      expect.soft(geometry.stacked).toBe(true);
+      const headings = await main.getByRole("columnheader").allTextContents();
+      expect(headings).toHaveLength(6);
+      const labels = await row.getByRole("cell").evaluateAll(cells =>
+        cells.map(cell => getComputedStyle(cell, "::before").content));
+      expect(labels).toEqual(headings.map(label => JSON.stringify(label)));
+    }
     if (width === 900) expect.soft(geometry.across).toBe(true);
     expect.soft(geometry.fits).toBe(true);
     expect.soft(await row.evaluate(el => Array.from(el.children).every(cell =>
       cell.scrollWidth <= cell.clientWidth && cell.getBoundingClientRect().right <= innerWidth))).toBe(true);
   });
 }
+
+test("the single cancellation warning uses the full width beneath the action", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/e2e/layout/index.html?advancedWaiting&connected&blockedCancel&text=200");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const alert = main.getByRole("table", { name: TERMINAL.waitingTrades }).getByRole("alert");
+  await expect(alert).toBeVisible();
+  expect(await alert.evaluate(el => el.clientWidth >= el.parentElement!.clientWidth - 1)).toBe(true);
+});
