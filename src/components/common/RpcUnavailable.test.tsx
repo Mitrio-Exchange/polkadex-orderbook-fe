@@ -13,3 +13,11 @@ it("keeps the risk disclosure reachable when neither RPC passes verification", a
   render(<MemoryRouter initialEntries={["/risks"]}><RpcUnavailable /></MemoryRouter>);
   expect(await screen.findByRole("heading", { name: "Trading risks", level: 1 })).toBeVisible();
 });
+
+it("explains the reload and where to check after network access returns", () => {
+  render(<MemoryRouter initialEntries={["/"]}><RpcUnavailable /></MemoryRouter>);
+  const main = screen.getByRole("main");
+  expect(main).toHaveTextContent(/reloads the page/i);
+  expect(main).toHaveTextContent(/check.*Funds.*History.*before.*try/i);
+  expect(screen.getByRole("button", { name: "Check both links again" })).toBeEnabled();
+});

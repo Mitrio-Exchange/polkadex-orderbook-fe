@@ -98,6 +98,10 @@ it("offers a fresh session after a disconnection only when an alternate RPC is c
   vi.stubEnv("VITE_VENUE_FALLBACK_RPC_URL","wss://backup.invalid");
   render(<ConnectionBanner />);
   expect(screen.getByRole("button",{name:"Check both links again"})).toBeVisible();
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent(/reloads the page/i);
+  expect(alert.textContent?.match(/History/g)).toHaveLength(1);
+  expect(alert).not.toHaveTextContent(/past trades/i);
 });
 
 it.each(["gateway", "rpc"])("points the %s outage to History before a repeat attempt", async service => {

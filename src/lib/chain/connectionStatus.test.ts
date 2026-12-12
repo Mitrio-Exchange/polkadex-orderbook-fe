@@ -1,3 +1,4 @@
+import { copyProblems } from "@/copy/check";
 import { CHAIN } from "@/config/brand";
 import { describe, expect, it } from "vitest";
 
@@ -97,4 +98,11 @@ describe("connectionWarning", () => {
   it("names the chain from CHAIN, not a typed literal (review 2026-11-18, 2.4)", () => {
     expect(connectionWarning()).toContain(`${CHAIN.name} network`);
   });
+});
+
+it("checks the displayed network warning for readability and explains new trades", () => {
+  const text = connectionWarning();
+  expect(copyProblems(text)).toEqual([]);
+  expect(text).toMatch(/(cannot|can.t|wait).*trade/i);
+  expect(text).toMatch(/Funds.*History/);
 });
