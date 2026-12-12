@@ -1,3 +1,5 @@
+import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { describe, expect, it } from "vitest";
 import { buildDeviceScope, deviceAmountText, MAX_SCOPE_MARKETS, quoteMarkets, scopePlan } from "./deviceScope";
 
@@ -9,6 +11,18 @@ const input = {
 const market = (id: string, quote: string) => ({ id, quoteAsset: { id: quote } });
 
 describe("the permissions a beginner reviews", () => {
+  it.each([
+    [{ markets: [] }, S.noMarkets],
+    [{ markets: Array(MAX_SCOPE_MARKETS + 1).fill("native-local:7") }, S.tooMany],
+    [{ markets: ["native-local:7", "native_local:7"] }, T.marketDetails],
+    [{ quoteDecimals: 39 }, T.marketDetails],
+    [{ perOrder: "0" }, T.invalid],
+    [{ dailyWindow: 0 }, T.networkTiming],
+  ] as [Partial<typeof input>, string][])("uses checked setup guidance for %j", (change, guidance) => {
+    expect(guidance).toBeTruthy();
+    expect(() => buildDeviceScope({ ...input, ...change })).toThrow(guidance);
+  });
+
   it("uses exact quote units, the listed markets and an explicit expiry", () => {
     expect(buildDeviceScope(input)).toEqual({
       markets: ["native_local:7"], max_order_notional: "1000000000",

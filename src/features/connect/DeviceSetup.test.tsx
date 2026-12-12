@@ -37,6 +37,31 @@ const open = (props = {}) => {
   button. The limits form is behind "Change limits".
 */
 describe("the one setup screen", () => {
+  it.each([{ dailyWindow: 0 }, { block: -1 }, { block: Number.MAX_SAFE_INTEGER }])(
+    "explains unavailable network timing before wallet setup with %j", async change => {
+      const { confirm, estimate } = open({ facts: { ...facts, ...change }, sponsorEnabled: false });
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(/network/i);
+      expect(alert).toHaveTextContent(T.networkTiming);
+      expect(alert).not.toHaveTextContent(T.invalid);
+      expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+      expect(estimate).not.toHaveBeenCalled();
+      expect(confirm).not.toHaveBeenCalled();
+    }
+  );
+
+  it("asks for refreshed market details when coin precision is unknown", async () => {
+    const { confirm, estimate } = open({ sponsorEnabled: false, markets: [
+      { id: "native-local:7", baseAsset: pdex, quoteAsset: { ...usdt, decimal: -1 } },
+    ] });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/market/i);
+    expect(alert).toHaveTextContent(T.marketDetails);
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(estimate).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it("states D7's limits in the market's coin and confirms every market priced in it", async () => {
     const { confirm } = open();
     const review = await screen.findByRole("region", { name: S.title });
