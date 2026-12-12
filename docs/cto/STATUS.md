@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 224. Bridge balance guidance passed local checks. The copy audit remains open (#56). Next check Add funds address controls (#89).
+
 2026-12-12, Iteration 223. Bridge wallet prompts passed local checks. Device qualification remains open (#89). Next check bridge balance loading guidance (#56).
 
 2026-12-12, Iteration 222. EVM wallet balance checks passed local checks. Live qualification remains open (#91). Next check bridge wallet prompts (#89).
