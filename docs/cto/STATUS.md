@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 174. Transfer error guidance passed local checks. Wider copy review remains open (#56). Next check transfer form touch targets (#89).
+
 2026-12-12, Iteration 173. Saved send access passed local checks. Device qualification remains open (#89). Next check transfer errors (#56).
 
 2026-12-12, Iteration 172. Saved send guidance passed local checks. Wider copy review remains open (#56). Next check saved send access (#89).

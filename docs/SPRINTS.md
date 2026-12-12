@@ -7,6 +7,50 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 174, Transfer error guidance (#56)
+
+Transfer notices and inline errors use the same known remedies. Raw wallet errors stay out of notifications. A failed read during confirmation offers the saved send retry and holds confirmation through the reread. The form keeps a live deposit minimum and treats exceptions after submission or broadcast as uncertain.
+
+**Red run.**
+
+With .env.example, Vitest Transfer.gate.test.tsx at b4ce255 reported 6 failed and 40 passed. The alert said to try again and the notification included private wallet text. At 7ebe36e 18 failed including late read, remedy and uncertain outcome checks. At 3756323 useWithdraw.test.tsx expected false and received undefined. At 9f5f001 three checks failed for cached reads, error message access and structured deposit minimums in useWithdraw, Transfer.gate and venueFunds. At bde4adf the form still showed generic advice instead of the exact minimum.
+
+**Green run.**
+
+All 348 focused transfer, recovery, funds, hook and service tests passed. The full suite passed 6,909 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 21 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Sixteen mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop pending, changed or storage advice | Saved send alerts |
+| Drop coin or lock remedy | Known send and add funds corrections |
+| Leak error descriptions or accept arbitrary text | Private wallet and storage errors |
+| Skip the late read hold or ignore failed retry | Confirmation after late read failure |
+| Drop submission tracking or broadcast reference guard | Uncertain progress and reference retention |
+| Report every retry as successful or omit cached refresh state | Saved request hook tests |
+| Lose the minimum at source, in copy or on screen | Structured minimum and displayed amount |
+
+**Pre-submission review.**
+
+Compared the full diff with main d631d66, #56, #284 saved send warnings and #285 retry access. Traced both transfer hooks, wallet confirmation, the saved request journal and deposit recovery. Review found that a late read needed a working action, cached reads could leave confirmation enabled, and generic filtering could discard the live minimum. Added failing checks before each fix. Rechecked the final diff for private text, known errors, stale data and exceptions after submission.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Local tests use simulated wallet and service results and do not establish release settlement. Next check transfer form touch targets (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: b4ce255 | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 7ebe36e | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 3756323 | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 3756323 | src/core/hooks/useWithdraw.test.tsx | src/core/hooks/useWithdraw.ts
+- TDD-red: 9f5f001 | src/core/hooks/useWithdraw.test.tsx | src/core/hooks/useWithdraw.ts
+- TDD-red: 9f5f001 | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useDeposit.ts
+- TDD-red: 9f5f001 | src/core/hooks/venueFunds.test.tsx | src/lib/wallet/transferProgress.ts
+- TDD-red: 9f5f001 | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: bde4adf | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+
 ## 2026-12-12 - Iteration 173, Saved send access (#89)
 
 The saved send retry describes the failed read. It keeps keyboard focus during a pending read and ignores repeated activation. On success, focus moves to the recovered records or the coin selector if there are none. Moving focus away cancels that handoff. The retry and saved History link have a minimum height of 44 CSS pixels.
