@@ -108,6 +108,24 @@ describe("CancelOrderButton - the regression that shipped", () => {
     });
   });
 
+  it("distinguishes each Cancel control and keeps it touch sized", async () => {
+    render(<>{["61", "62"].map(orderId =>
+      <CancelOrderButton key={orderId} order={{ orderId, market: "PDEX-2", status: "OPEN" }} />
+    )}</>);
+    const buttons = screen.getAllByRole("button", { name: "Cancel" });
+    expect(buttons).toHaveLength(2);
+    for (const [i, button] of buttons.entries()) {
+      expect.soft(button).toHaveAccessibleDescription(new RegExp("order " + (61 + i), "i"));
+      expect.soft(button).toHaveClass("min-w-[44px]", "min-h-[44px]");
+    }
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(buttons[1]).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+    expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ orderId: "62" }));
+  });
+
   it("is DISABLED when handed the market object, and says why", () => {
     // The exact bug. The component's contract is a market id; a caller that
     // passes the raw object gets a disabled button with a readable reason
@@ -149,6 +167,9 @@ describe("CancelOrderButton - the regression that shipped", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(expected);
     expect(alert).not.toHaveTextContent(error.message);
+    const button = screen.getByRole("button", { name: "Cancel" });
+    expect(button).toHaveAccessibleDescription(expect.stringContaining(alert.textContent!));
+    expect(button).toHaveAccessibleDescription(/order 61/i);
     expect(mutateAsync).toHaveBeenCalledTimes(1);
   });
 
@@ -170,6 +191,8 @@ describe("CancelOrderButton - the regression that shipped", () => {
       <CancelOrderButton order={{ orderId: "0xabc", market: "PDEX-2", status: "OPEN" }} />
     );
     const button = screen.getByRole("button", { name: /Cancelling/ });
+    expect.soft(button).toHaveAccessibleDescription(/order 0xabc/i);
+    expect.soft(button).toHaveAttribute("aria-busy", "true");
     // Disabled while pending, so a second click cannot send a second cancel.
     expect(button).toBeDisabled();
   });

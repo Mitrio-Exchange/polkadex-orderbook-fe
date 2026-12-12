@@ -1,3 +1,4 @@
+import { CancelOrderButton } from "../../src/components/trading/CancelOrderButton";
 import { AllMarketsCancel } from "../../src/components/trading/AllMarketsCancel";
 import { CancelAllOrdersButton } from "../../src/components/trading/CancelAllOrdersButton";
 import { AdvancedOrderReview } from "../../src/components/trading/AdvancedOrderReview";
@@ -56,7 +57,18 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("allMarketsCancel") ? (
+        {params.has("singleCancel") ? (
+          <div className="px-3">
+            {["61", "62"].map(orderId => (
+              <div key={orderId} className="flex justify-between items-center gap-2 py-2">
+                <span>Unit/VQ</span>
+                <span style={params.has("singlePending") ? { width: 64, minWidth: 0 } : undefined}>
+                  <CancelOrderButton order={{ orderId, market: "native-local:7", status: "OPEN" }} />
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : params.has("allMarketsCancel") ? (
           <div className="flex flex-wrap px-3"><AllMarketsCancel count={3} /></div>
         ) : params.has("marketCancel") ? (
           <div className="flex flex-wrap px-3">

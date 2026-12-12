@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 193, Single cancellation access (#89)
+
+The shared Cancel button in Advanced and History has a minimum target of 44 by 44px. Its accessible description identifies the order, explains disabled states and links any inline alert. The pending action exposes its busy state and wraps in narrow columns.
+
+**Red run.**
+
+At 93d4714 with .env.example, 1 component test failed and 19 passed. Chrome failed all four cases. Targets measured 36.5 by 16px at normal size and descriptions did not identify orders. At 199c226, 5 failed and 53 passed across the component and Advanced. The pending Chrome case failed for the description and busy state. The failure persisted at 4057ea4 and 91a61ff while narrowing and verifying the 64px fixture.
+
+**Green run.**
+
+All 1,931 focused tests and five Chrome cases passed. The full suite passed 7,046 tests in 292 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 113 layout, 43 hosted, 22 static-site and one maintenance case. Checked keyboard navigation at 320 by 568, 640 by 360 and 1280 by 720 with reduced motion. Checked double text on the phone and inside the 64px pending cell.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop the minimum width or height separately | Adjacent Cancel buttons |
+| Reuse one order number or send the first order separately | Keyboard selection of the second order |
+| Remove busy state | Pending button |
+| Unlink the inline alert | Failed cancellation description |
+| Hide the disabled reason | Advanced waiting list |
+| Remove word wrapping | Pending label in the 64px cell at double text |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 0ee0979, #89, #304 cancellation outcomes and #303 account-wide controls. Traced both order lists, row keys, signing gate and pending and error rendering. Added failing checks for the actual Advanced rows, busy state and alert association. Rechecked forward and reverse Tab, keyboard selection, unique descriptions and disabled reasons. No change to the request or eligibility rules.
+
+**Remaining work.**
+
+Keep #89 open for full table reflow, screen readers, physical devices, mobile keyboards, switching apps, actual zoom and phone performance budgets. Chrome used isolated controls without signing. Next check unknown order sides in Advanced (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 93d4714 | src/components/trading/CancelOrderButton.test.tsx | src/components/trading/CancelOrderButton.tsx
+- TDD-red: 93d4714 | src/components/trading/CancelOrderButton.test.tsx | src/copy/terminal.ts
+- TDD-red: 93d4714 | e2e/layout/single-cancel.spec.ts | src/components/trading/CancelOrderButton.tsx
+- TDD-red: 199c226 | src/components/trading/CancelOrderButton.test.tsx | src/components/trading/CancelOrderButton.tsx
+- TDD-red: 199c226 | src/pages/Trade.pro.test.tsx | src/components/trading/CancelOrderButton.tsx
+- TDD-red: 199c226 | e2e/layout/single-cancel.spec.ts | src/components/trading/CancelOrderButton.tsx
+- TDD-red: 91a61ff | e2e/layout/single-cancel.spec.ts | src/components/trading/CancelOrderButton.tsx
+
 ## 2026-12-12 - Iteration 192, Single cancellation outcomes (#56)
 
 Single-order cancellations in Advanced and History share the same guidance in notifications and inline alerts. Unknown outcomes prompt a check of waiting orders. Missing orders point to History. Local recovery problems distinguish a busy tab, a full journal and an uncertain reply. Labels and disabled reasons come from the copy deck.

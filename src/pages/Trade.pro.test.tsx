@@ -486,3 +486,14 @@ it("uses each waiting order's market precision on an account-wide list", async (
   expect(screen.getByText("0.000003")).toBeVisible();
   expect(screen.getByText("0.00002")).toBeVisible();
 });
+
+it("distinguishes the cancellation controls in the Advanced waiting list", async () => {
+  data.orders = [ORDER, { ...ORDER, orderId: "62", market: OTHER }, { ...ORDER, orderId: "63", status: "CLOSED" }];
+  await renderPro();
+  const buttons = screen.getAllByRole("button", { name: "Cancel" });
+  expect(buttons).toHaveLength(3);
+  expect.soft(buttons[0]).toHaveAccessibleDescription(/order 61/i);
+  expect.soft(buttons[1]).toHaveAccessibleDescription(/order 62/i);
+  expect.soft(buttons[2]).toHaveAccessibleDescription(/order 63.*closed/i);
+  expect(buttons[2]).toBeDisabled();
+});
