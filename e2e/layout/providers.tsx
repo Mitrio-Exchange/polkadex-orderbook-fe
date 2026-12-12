@@ -20,7 +20,7 @@ export const useProfile = () => ({
 });
 export const useSettingsProvider = () => ({ notifications: [], onToogleConnectExtension() {} });
 export const useConnectWalletProvider = () => ({ localTradingAccounts: [], onLogout() {} });
-export const useBookLevels = () => ({ asks: [], bids: [] });
+export const useBookLevels = () => ({ asks: [], bids: [], readCurrent: () => ({ asks: [], bids: [] }) });
 export const useDepthBook = () => ({ data: { asks: [], bids: [] }, isPending: false, isError: false });
 export const useFunds = () => new URLSearchParams(location.search).has("funds") ? {
   assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
