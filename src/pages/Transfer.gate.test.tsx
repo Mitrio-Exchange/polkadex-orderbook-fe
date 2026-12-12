@@ -242,6 +242,39 @@ describe("transfer", () => {
 });
 
 describe("canonical Send to wallet", () => {
+  it.each(["0", "1..2", "0.0000000000001"])("describes the amount correction for %s", async raw => {
+    render("/wallet/send");
+    await typeAmount(raw);
+    const input = screen.getByPlaceholderText("0.00");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(screen.getByRole("alert").textContent!));
+    await userEvent.click(screen.getByRole("button", { name: M.max }));
+    expect(input).toHaveValue("50");
+    expect(input).not.toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(/50 Unit/);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("describes the amount above capacity after the fee and reserve", async () => {
+    render("/wallet/transfer?direction=to-trading");
+    await typeAmount("100");
+    const input = screen.getByPlaceholderText("0.00");
+    const warning = screen.getByRole("alert");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(warning.textContent!));
+  });
+
+  it("keeps setup requirements separate from amount validation", async () => {
+    keys = [];
+    render("/wallet/send");
+    await typeAmount("2");
+    const input = screen.getByPlaceholderText("0.00");
+    expect(input).not.toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(/50 Unit/);
+    expect(input).not.toHaveAccessibleDescription(expect.stringContaining(ADD_FUNDS.needsDevice));
+    expect(screen.getByRole("link", { name: DEVICE_ACCESS.setup })).toHaveClass("min-h-[44px]");
+  });
+
   it.each([TERMS.history, M.otherNetwork])("gives the %s link a touch target", name => {
     render("/wallet/send");
     expect(screen.getByRole("link", { name })).toHaveClass("min-h-[44px]");
