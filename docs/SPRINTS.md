@@ -7,6 +7,49 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 222, EVM wallet balance checks (#56, #91)
+
+Keep unread EVM balances distinct from zero so the existing balance guidance blocks inbound Send. Read native funds on the configured chain. Ignore obsolete token replies when the wallet, RPC, contract, precision or refresh changes.
+
+**Red run.**
+
+With .env.example at b791af2, 7 failed and 3 passed. Unread funds became zero, a late balance returned 9 instead of 2 and changed precision returned 1 instead of 0.02. At 4bb9a5c, 11 failed and 62 passed including cached native funds, a missing chain ID, the previous address and overlapping reads. Review found that returning to the first wallet revived stale funds at f1f3492 (1 failed, 73 passed, loading was false). A first-render probe at 8b5d426 showed 1 instead of undefined (1 failed, 74 passed).
+
+**Green run.**
+
+Focused tests passed at 73, 74 and finally 75. The full suite passed 7,401 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 165 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 13 changes failed the indicated tests and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Default native funds, selected token or picker token to zero | Unread inbound WETH and USDC |
+| Query chain 1 or ignore native failure | Bridge chain and cached data |
+| Keep disconnected data | Drops cached native funds |
+| Read the previous account | First connected address |
+| Record zero on token failure | Real zero and unread token |
+| Accept obsolete replies | Late wallet reply |
+| Omit revision | Same-wallet refetch |
+| Key by ticker alone | Contract and decimals changes |
+| Keep the last snapshot | Quick switch back |
+| Ignore scope during render | First amount before effects |
+
+**Pre-submission review.**
+
+Reviewed the diff against 20fc7a9, #56, #91, #332 precision and #333 fee guidance. Traced wallet connection, live form, picker data, balance guidance and submission. Fixed the native cache, address and rapid return findings test first. Rechecked new and delayed reads, zero, failed tokens alongside successful ones, refresh and the unchanged outbound and preview paths.
+
+**Remaining work.**
+
+Keep #56 and #91 open for the wider copy audit, transfer review, resumption, credit and operator qualification. Wallet and RPC reads were simulated. Browser checks cover preview, not live transfers. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: b791af2 | src/components/bridge/BridgeProvider.test.tsx | src/components/bridge/BridgeProvider.tsx
+- TDD-red: b791af2 | src/lib/hyperbridge/useAllEvmTokenBalances.test.ts | src/lib/hyperbridge/useAllEvmTokenBalances.ts
+- TDD-red: 4bb9a5c | src/components/bridge/BridgeProvider.test.tsx | src/components/bridge/BridgeProvider.tsx
+- TDD-red: 4bb9a5c | src/lib/hyperbridge/useAllEvmTokenBalances.test.ts | src/lib/hyperbridge/useAllEvmTokenBalances.ts
+- TDD-red: f1f3492 | src/lib/hyperbridge/useAllEvmTokenBalances.test.ts | src/lib/hyperbridge/useAllEvmTokenBalances.ts
+
 ## 2026-12-12 - Iteration 221, Bridge fee access (#89)
 
 Group bridge fees by payer within a named region. Link Send to the current deduction, estimated receipt, source network fee and any missing fee balance. Present the correction when the amount is invalid.
