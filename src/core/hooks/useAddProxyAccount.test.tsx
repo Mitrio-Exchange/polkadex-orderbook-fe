@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({
 vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => h.service }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: h.hash, venueId: 1, pallet: "settlement" } } }));
 vi.mock("@aksumite/react-providers", () => ({
-  useUserAccounts: () => ({ wallet: h.missing === "store" ? undefined : { getPair: () => ({ address: h.proxy }), addFromMnemonic: h.added } }),
+  useUserAccounts: () => ({ wallet: h.missing === "store" ? undefined : { getPair: () => h.missing === "key" ? undefined : ({ address: h.proxy }), addFromMnemonic: h.added } }),
   useTransactionManager: () => ({ addToTxQueue: h.queued }),
 }));
 vi.mock("@orderbook/core/helpers", () => ({ getAddressFromMnemonic: () => h.proxy, enabledFeatures: {} }));
@@ -37,7 +37,7 @@ function Harness({ resume }: { resume?: PendingDevice | null }) {
   return <DeviceSetup markets={markets as never} facts={facts} sponsorEnabled={false} quote="local:7"
     native={{ symbol: "PDEX", decimals: 12 }} onBack={vi.fn()} resume={resume?.approval}
     onEstimate={async () => "1000"} onConfirm={approval => hook.mutateAsync({ mnemonic: "test", name: "device",
-      selectedWallet: (h.missing === "wallet" ? undefined : { address: h.main, signer: {} }) as never, deviceApproval: approval,
+      selectedWallet: (h.missing === "wallet" ? undefined : { address: h.missing === "address" ? " " : h.main, signer: {} }) as never, deviceApproval: approval,
       resumeProxy: approval.checkOnly ? resume?.proxy : undefined })} />;
 }
 const open = (resume?: PendingDevice | null) => render(<QueryClientProvider client={new QueryClient()}><Harness resume={resume} /></QueryClientProvider>);
@@ -91,7 +91,29 @@ function fixture(reason = "TooManyProxies") {
 }
 
 describe("device setup before a signature", () => {
-  it.each(["store", "wallet"])("explains a missing %s without inventing a pending request", async missing => {
+  it.each(["store", "wallet", "key"])("keeps a saved receipt check-only with missing %s", async missing => {
+    const f = fixture();
+    f.loseResponse();
+    const view = open();
+    await reviewAndConfirm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.pending);
+    const saved = store().read();
+    expect(saved?.transaction?.hash).toBe(txHash);
+    view.unmount();
+    h.missing = missing;
+    open(saved);
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    const guidance = missing === "key" ? T.restoreKey : missing === "store" ? T.keyStoreUnavailable : T.walletMissing;
+    expect(screen.getByRole("alert")).toHaveTextContent(guidance);
+    expect(screen.getByRole("button", { name: T.check })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(store().read()).toEqual(saved);
+    expect(f.signed.signAsync).toHaveBeenCalledOnce();
+    expect(f.send).toHaveBeenCalledOnce();
+    expect(h.added).not.toHaveBeenCalled();
+  });
+
+  it.each(["store", "wallet", "address"])("explains a missing %s without inventing a pending request", async missing => {
     const f = fixture();
     h.missing = missing;
     open();
