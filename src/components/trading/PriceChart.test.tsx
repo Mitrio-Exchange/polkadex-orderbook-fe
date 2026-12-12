@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { CHART_COPY, type Bar } from "@/lib/chart/udf";
+import { CHART_COPY, INITIAL_BARS, type Bar } from "@/lib/chart/udf";
 
 /*
  * The wiring. lib/chart/udf.test.ts proves what the chart SHOULD do with a
@@ -142,6 +142,57 @@ describe("intervals", () => {
 });
 
 describe("polling", () => {
+  it("retries the full price window after an initial failure before claiming no trades", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "error", message: "unavailable", status: 500 })
+      .mockResolvedValueOnce({ kind: "empty", status: 200 })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    expect(screen.getByRole("alert")).toHaveTextContent(CHART_COPY.failed);
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    const recovery = fetchHistory.mock.calls[1][0];
+    expect(recovery.toMs - recovery.fromMs).toBe(INITIAL_BARS * 3_600_000);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText(CHART_COPY.empty)).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    const poll = fetchHistory.mock.calls[2][0];
+    expect(poll.toMs - poll.fromMs).toBe(2 * 3_600_000);
+    expect(screen.getByRole("img")).toBeVisible();
+  });
+
+  it("withdraws an empty claim when the next read fails and recovers on a good read", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "empty", status: 200 })
+      .mockResolvedValueOnce({ kind: "error", message: "HTTP 500", status: 500 })
+      .mockResolvedValueOnce({ kind: "empty", status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    expect(screen.getByText(CHART_COPY.empty)).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.queryByText(CHART_COPY.empty)).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(CHART_COPY.failed);
+    expect(screen.getByRole("button", { name: CHART_COPY.retry })).toBeEnabled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText(CHART_COPY.empty)).toBeVisible();
+  });
+
+  it("clears a stale warning after a successful empty update without dropping history", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "error", message: "HTTP 500", status: 500 })
+      .mockResolvedValueOnce({ kind: "empty", status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.getByText(CHART_COPY.stale)).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.queryByText(CHART_COPY.stale)).toBeNull();
+    expect(screen.getByRole("img")).toBeVisible();
+    expect(setData.mock.calls.at(-1)?.[0]).toHaveLength(2);
+  });
+
   it("merges a poll into the chart and does not wipe it when a poll fails", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(3), dropped: 0, status: 200 });
