@@ -91,6 +91,20 @@ describe("the one setup screen", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it("leaves focus with the user if they move away during the fee estimate", async () => {
+    let finish!: (value: string) => void;
+    const estimate = vi.fn().mockResolvedValueOnce("1000").mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+    render(<button>Close</button>);
+    open({ sponsorEnabled: false, onEstimate: estimate });
+    await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+    finish("1000");
+    await screen.findByRole("region", { name: S.title });
+    expect(close).toHaveFocus();
+  });
+
   it("moves keyboard focus to the coin selector when changing device limits", async () => {
     const user = userEvent.setup();
     const { confirm } = open();

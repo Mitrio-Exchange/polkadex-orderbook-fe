@@ -1,3 +1,5 @@
+import { DeviceSetup } from "../../src/features/connect/DeviceSetup";
+import { Modal } from "../../src/ui";
 import { Result, Review } from "../../src/features/simpleTrade/SimpleTrade";
 import { Sheet } from "../../src/ui/Sheet";
 import { TransferRangeDetails } from "../../src/components/wallet/TransferRangeDetails";
@@ -48,7 +50,16 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("review") ? (
+        {params.has("setup") ? (
+          <Modal open title="Connect wallet" onClose={() => {}}>
+            <DeviceSetup markets={[{ id: "native-local:7", name: "Unit/VQ",
+              quoteAsset: { id: "local:7", ticker: "VQ", decimal: 6 } }] as never}
+              facts={{ block: 1000, dailyWindow: 7200, blockTimeMs: 12000, registered: false,
+                sponsorEligible: true, deposit: "1000" }} native={{ symbol: "Unit", decimals: 12 }}
+              sponsorEnabled quote="local:7" onEstimate={async () => "1000"} onBack={() => {}}
+              onConfirm={async () => { throw new Error("Layout fixtures cannot submit transactions"); }} />
+          </Modal>
+        ) : params.has("review") ? (
           <Sheet open label="Review trade">
             <Review fundedBalance={params.has("funded") ? "123456789.123456 VQ" : undefined}
               side={params.get("review") === "sell" ? "sell" : "buy"}
