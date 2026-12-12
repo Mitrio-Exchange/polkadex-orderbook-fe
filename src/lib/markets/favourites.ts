@@ -1,3 +1,5 @@
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
+
 /**
  * Reading the favourite-markets list out of localStorage without trusting it.
  *
@@ -23,8 +25,6 @@
  * The rule this follows is the one this codebase keeps relearning: at a boundary
  * where you did not produce the value, the type annotation is documentation, not
  * enforcement (learnings 8.0). Parse to a known shape or return the empty case.
- *
- * Import-free.
  */
 
 /**
@@ -69,4 +69,4 @@ export const toggleFavourite = (current: readonly string[], market: string): str
 
 /** What the star should announce, which is the action and not the state. */
 export const favouriteLabel = (isFavourite: boolean, market: string): string =>
-  isFavourite ? `Remove ${market} from favourites` : `Add ${market} to favourites`;
+  isFavourite ? MARKET_SWITCH.removeFavourite(market) : MARKET_SWITCH.addFavourite(market);

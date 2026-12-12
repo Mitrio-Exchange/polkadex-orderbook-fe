@@ -1,3 +1,5 @@
+import { LIST_STATE } from "@/copy/listState";
+
 /**
  * Decide what a list should render.
  *
@@ -15,7 +17,7 @@
  *
  * Emptiness is a claim about the world. Only make it when the read succeeded.
  *
- * Import-free so it is trivially testable without React or a query client.
+ * The state rule needs neither React nor a query client.
  */
 
 export type ListState =
@@ -88,9 +90,9 @@ export const listStateMessage = (
   switch (state) {
     case "disconnected":
       // Not an error and not an emptiness claim - a precondition, stated.
-      return "Connect a wallet to see this.";
+      return LIST_STATE.disconnected;
     case "failed":
-      return "Could not load. Check your connection and try again.";
+      return LIST_STATE.failed;
     case "empty":
       return emptyText;
     default:

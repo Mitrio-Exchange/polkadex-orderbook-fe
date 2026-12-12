@@ -1,3 +1,4 @@
+import { marketLabel } from "./marketRef";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 
 /**
@@ -10,20 +11,23 @@ import { MARKET_SWITCH } from "@/copy/marketSwitch";
  * When that list is not there (loading, failed, or empty) the current market
  * stays as the only option and `note` says why. Never an empty select: an
  * empty control reads as "you are on no market", which is false.
- *
- * Import-free apart from the copy deck.
  */
 export type MarketOption = { value: string; label: string; names: string[]; favourite: boolean };
 export type MarketOptions = { value: string; options: MarketOption[]; note: string | null };
 
 type MarketLike = {
   id?: string | null; name?: string | null; isFavourite?: boolean;
-  baseAsset?: { name?: string }; quoteAsset?: { name?: string };
+  baseAsset?: { name?: string; ticker?: string };
+  quoteAsset?: { name?: string; ticker?: string };
 } | null | undefined;
 
+export const marketSearchTerms = (market: MarketLike): string[] =>
+  [market?.baseAsset?.name, market?.quoteAsset?.name, market?.baseAsset?.ticker, market?.quoteAsset?.ticker]
+    .filter((term): term is string => typeof term === "string" && term.length > 0);
+
 const option = (id: string, market: MarketLike): MarketOption => ({
-  value: id, label: market?.name || id, favourite: market?.isFavourite === true,
-  names: [market?.baseAsset?.name, market?.quoteAsset?.name].filter((s): s is string => !!s),
+  value: id, label: marketLabel(market, id), favourite: market?.isFavourite === true,
+  names: marketSearchTerms(market),
 });
 
 export const marketOptions = ({

@@ -428,12 +428,12 @@ it("explains the price and place lost when cancelling all orders", async () => {
 
 describe("Advanced market discovery and book edits", () => {
   it("searches names and symbols, filters shared favourites, stars without navigating, then opens a result", async () => {
-    data.markets = [MARKET, { ...OTHER, isFavourite: true, quoteAsset: { ...OTHER.quoteAsset, name: "Venue dollar" } }];
+    data.markets = [MARKET, { ...OTHER, isFavourite: true, quoteAsset: { ...OTHER.quoteAsset, name: "Venue dollar", ticker: "VDL" } }];
     await renderPro();
     await userEvent.click(screen.getByRole("button", { name: "Find a market" }));
     const results = within(screen.getByRole("group", { name: "Find a market" }));
     const search = results.getByRole("searchbox");
-    for (const query of ["coAStaL", "venue dollar", "other"]) {
+    for (const query of ["coAStaL", "venue dollar", "other", " vdL "]) {
       await userEvent.clear(search); await userEvent.type(search, query);
       expect(results.getByRole("button", { name: OTHER.name, exact: true })).toBeVisible();
       expect(results.queryByRole("button", { name: MARKET.name, exact: true })).toBeNull();

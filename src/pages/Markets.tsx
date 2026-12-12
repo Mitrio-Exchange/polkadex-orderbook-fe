@@ -1,3 +1,9 @@
+import { marketLabel } from "@/lib/trading/marketRef";
+import { HOME } from "@/copy/home";
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
+import { TERMS } from "@/copy/terms";
+import { TERMINAL } from "@/copy/terminal";
+import { marketSearchTerms } from "@/lib/trading/marketOptions";
 import { SHELL } from "@/copy/shell";
 import { useMemo, useState } from "react";
 import { DEMO } from "@/copy/demo";
@@ -47,11 +53,12 @@ export function Markets() {
   );
 
   const all = list || [];
+  const needle = q.trim().toLowerCase();
   const rows = useMemo(() => {
-    if (!q) return all;
-    const t = q.toLowerCase();
-    return all.filter((m: any) => m.name?.toLowerCase().includes(t));
-  }, [all, q]);
+    if (!needle) return all;
+    return all.filter(m => [marketLabel(m), ...marketSearchTerms(m)]
+      .some(term => term.toLowerCase().includes(needle)));
+  }, [all, needle]);
 
   /*
     "Your search matched nothing" and "the exchange has no markets" are
@@ -65,10 +72,7 @@ export function Markets() {
   const dayKnown = day === "shown";
   const columns = dayKnown ? "grid-cols-[2fr_1fr_1fr_1fr]" : "grid-cols-[2fr_1fr]";
 
-  const searching = q.trim().length > 0;
-  const emptyText = searching
-    ? `No pair matches "${q}".`
-    : "No markets are listed yet.";
+  const emptyText = all.length ? MARKET_SWITCH.noMatch : HOME.noMarkets;
 
   return (
     <Page>
@@ -91,7 +95,7 @@ export function Markets() {
       {cta === "prompt" && <ConnectPrompt />}
 
       <PageTitle
-        title="Markets"
+        title={TERMS.markets}
         subtitle={SHELL.marketsIntro(BRAND.name, CHAIN.name)}
         right={
           <div className="relative">
@@ -99,7 +103,8 @@ export function Markets() {
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search pair…"
+              aria-label={MARKET_SWITCH.search}
+              placeholder={MARKET_SWITCH.search}
               className="pl-9 w-56"
             />
           </div>
@@ -108,7 +113,7 @@ export function Markets() {
       <Link to={DEMO_PATH} className="mb-4 inline-block text-sm font-semibold text-accent-2 underline">{DEMO.enter}</Link>
       <Card className="overflow-hidden">
         <div className={`grid ${columns} gap-2 px-4 py-3 text-xs font-semibold text-muted border-b border-border`}>
-          <span>Pair</span>
+          <span>{TERMINAL.pair}</span>
           <span className="text-right">{DAY_FIGURES.last}</span>
           {dayKnown && <span className="text-right">{DAY_FIGURES.change}</span>}
           {dayKnown && <span className="text-right">{DAY_FIGURES.volume}</span>}
@@ -122,18 +127,17 @@ export function Markets() {
           which had no failure case, so a dead backend rendered as a confident
           "No markets found." on the app's front door.
 
-          Counted on `all`, not `rows`: whether the exchange has markets is a
-          fact about the exchange, and filtering it to nothing locally is not
-          the same event.
+          Count visible rows, but use the full list to explain an empty result.
         */}
         <ListState
           isLoading={loading}
           isError={isError}
-          count={searching ? rows.length : all.length}
+          count={rows.length}
           emptyText={emptyText}
           className="text-center py-12 text-sm"
         />
-        {rows.map((m: any) => {
+        {rows.map(m => {
+          const label = marketLabel(m);
           const change = tickerChange(m.price_change_percent_num);
           return (
             /*
@@ -158,8 +162,8 @@ export function Markets() {
                   aria-pressed={!!m.isFavourite}
                   // Names the ACTION, not the state. "Favourite" is a state; a
                   // button has to say what pressing it does.
-                  aria-label={favouriteLabel(!!m.isFavourite, m.name ?? m.id)}
-                  title={favouriteLabel(!!m.isFavourite, m.name ?? m.id)}
+                  aria-label={favouriteLabel(!!m.isFavourite, label)}
+                  title={favouriteLabel(!!m.isFavourite, label)}
                   className="shrink-0 text-muted hover:text-accent-2 transition"
                 >
                   {m.isFavourite ? (
@@ -173,7 +177,7 @@ export function Markets() {
                   onClick={() => navigate(`/trading/${m.id}`)}
                   className="text-left hover:text-accent-2 transition"
                 >
-                  {m.name}
+                  {label}
                 </button>
               </span>
               <span className="text-right font-semibold mono [overflow-wrap:anywhere]">{tickerNumber(m.last)}</span>
