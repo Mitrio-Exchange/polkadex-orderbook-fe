@@ -7,6 +7,52 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 209, Unlock dialog access (#89)
+
+The unlock field describes the pending action and any password error. Failure returns focus to the field and brings the correction into view. The dialog clears old entries on close, key or purpose changes. Passwordless unlock resumes once during StrictMode mounting. Both actions have 44 px minimum targets.
+
+**Red run.**
+
+With .env.example at 83f2890, 3 failed and 10 passed in the component suite. Three Chrome tests failed. At 32be414, 5 failed and 10 passed including changed purpose and StrictMode. At 3302a48 one Chrome case failed and three passed after adding a reduced viewport.
+
+**Green run.**
+
+All 15 component tests and four focused Chrome cases passed. The full suite passed 7,177 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 155 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Twelve mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove initial description | Pending action |
+| Drop error link | Failed password |
+| Remove invalid state | Failed password |
+| Keep error during edit | Correction |
+| Lose input focus | Correction |
+| Ignore key change | Old password |
+| Ignore purpose change | Changed action |
+| Repeat automatic attempt | StrictMode |
+| Skip second opening | Reopen |
+| Shrink dismissal | Phone targets |
+| Shrink unlock | Phone targets |
+| Skip scrolling | Reduced viewport |
+
+Flex stretching kept a button tall when only its minimum was removed. The probes isolated each control from its taller neighbour.
+
+**Pre-submission review.**
+
+Reviewed the full diff against main b98853e, #89, #320 signing changes, existing dialog focus handling and cancellation. Tested keyboard entry, focus wrapping, Escape, reopening and dismissal. Review found that reducing height to 280 px hid the error at double text. Added a failing Chrome test, brought the field and warning into view and reviewed the final diff.
+
+**Remaining work.**
+
+Keep #89 open. The browser fixture cannot sign. A reduced viewport does not qualify physical keyboards, screen readers, phone switching, 400% zoom or performance. Next check wallet discovery guidance (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 83f2890 | src/components/account/UnlockModal.test.tsx | src/components/account/UnlockModal.tsx
+- TDD-red: 83f2890 | e2e/layout/unlock-dialog.spec.ts | src/components/account/UnlockModal.tsx
+- TDD-red: 32be414 | src/components/account/UnlockModal.test.tsx | src/components/account/UnlockModal.tsx
+- TDD-red: 3302a48 | e2e/layout/unlock-dialog.spec.ts | src/components/account/UnlockModal.tsx
+
 ## 2026-12-12 - Iteration 208, Device signing guidance (#56)
 
 The trading flow explains when to choose a key, unlock this device or switch wallets. Blank device keys and matching wallet addresses padded with spaces cannot pass as separate keys. Restoring a key or switching wallets clears an old refusal without replaying the action.
