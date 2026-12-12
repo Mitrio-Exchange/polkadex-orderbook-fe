@@ -13,6 +13,7 @@ const ADVANCED = "Advanced";
 
 export const TERMS = {
   home: "Home",
+  testCoins: "Test coins",
   /** Moving funds from the user's wallet onto the exchange. */
   addFunds: "Add funds",
   /** Moving funds from the exchange back to the user's wallet. */

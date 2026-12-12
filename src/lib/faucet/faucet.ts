@@ -1,3 +1,4 @@
+import { FAUCET } from "@/copy/faucet";
 import { CHAIN } from "@/config/brand";
 import { displaySymbol } from "@/lib/chain/displaySymbol";
 
@@ -42,13 +43,13 @@ export type FaucetNetwork = {
 export const FAUCET_NETWORKS: readonly FaucetNetwork[] = [
   {
     id: "polkadex",
-    name: `${CHAIN.name} Testnet`,
-    purpose: "Lands in your funding account, ready to transfer to your trading balance.",
+    name: FAUCET.localName(CHAIN.name),
+    purpose: FAUCET.localPurpose,
   },
   {
     id: "sepolia",
-    name: "Sepolia (Ethereum testnet)",
-    purpose: "Lands in your Ethereum wallet, so you can practise a bridge transfer.",
+    name: FAUCET.sepoliaName,
+    purpose: FAUCET.sepoliaPurpose,
   },
 ] as const;
 
@@ -146,22 +147,22 @@ export const addressProblem = (
   address: string | null | undefined
 ): string | null => {
   const value = (address ?? "").trim();
-  if (!value) return "Wallet address is required";
+  if (!value) return FAUCET.required;
 
   if (network === "sepolia") {
     if (EVM_ADDRESS.test(value)) return null;
     // Name the specific confusion rather than a generic refusal.
     if (value.length >= MIN_SS58_LENGTH && !value.startsWith("0x")) {
-      return `That looks like a ${CHAIN.name} address. Sepolia addresses start with 0x.`;
+      return FAUCET.wrongLocal(CHAIN.name);
     }
-    return "Enter a valid Ethereum address (0x followed by 40 characters)";
+    return FAUCET.invalidEvm;
   }
 
   if (EVM_ADDRESS.test(value)) {
-    return `That is an Ethereum address. Switch the network to Sepolia, or paste your ${CHAIN.name} address.`;
+    return FAUCET.wrongEvm(CHAIN.name);
   }
   if (value.length < MIN_SS58_LENGTH) {
-    return `Enter a valid ${CHAIN.name} address`;
+    return FAUCET.invalidLocal(CHAIN.name);
   }
   return null;
 };
@@ -198,12 +199,12 @@ export const primaryAction = (state: {
 }): FaucetAction => {
   // Order matters: ask for the thing only the user can supply, in the order the
   // form reads top to bottom, so the button never points backwards up the page.
-  if (!state.token) return { label: "Select a token", kind: "open-token" };
+  if (!state.token) return { label: FAUCET.chooseCoin, kind: "open-token" };
   if (!state.address.trim())
-    return { label: "Enter a wallet address", kind: "focus-address" };
+    return { label: FAUCET.enterAddress, kind: "focus-address" };
   if (state.addressError) return { label: state.addressError, kind: "blocked" };
-  if (state.submitting) return { label: "Requesting...", kind: "blocked" };
-  return { label: "Request tokens", kind: "submit" };
+  if (state.submitting) return { label: FAUCET.requesting, kind: "blocked" };
+  return { label: FAUCET.request, kind: "submit" };
 };
 
 /* ------------------------------------------------------------------ */
@@ -226,7 +227,7 @@ export const primaryAction = (state: {
  */
 export const faucetErrorMessage = (
   error: unknown,
-  fallback = "The faucet did not respond. Please try again."
+  fallback = FAUCET.noReply
 ): string => {
   const usable = (v: unknown): string | null =>
     typeof v === "string" && v.trim() !== "" ? v.trim() : null;
@@ -279,7 +280,7 @@ export const dripSummary = (args: {
   if (!amount) {
     return {
       title: titleFor(args.network),
-      body: `Your ${label} is on its way. The service did not report an amount.`,
+      body: FAUCET.unknownAmount(label),
     };
   }
 
@@ -291,12 +292,12 @@ export const dripSummary = (args: {
 
   return {
     title: titleFor(args.network),
-    body: `${amount}${alreadyHasUnit ? "" : ` ${label}`} is on its way to your wallet.`,
+    body: FAUCET.onTheWay(alreadyHasUnit ? amount : `${amount} ${label}`),
   };
 };
 
 const titleFor = (network: FaucetNetworkId): string =>
-  network === "sepolia" ? "Sent to Sepolia" : "Tokens sent";
+  FAUCET.sent(network === "sepolia" ? "Sepolia" : CHAIN.name);
 
 /**
  * The existential deposit of the chain this faucet serves, for copy only: 1 of
@@ -320,10 +321,7 @@ export const EXISTENTIAL_NOTE_AMOUNT = 1;
  * saying so is the whole point of the note.
  */
 export const nativeTokenNote = (): string =>
-  `${CHAIN.nativeSymbol} pays network fees, and your funding account must keep ` +
-  `${EXISTENTIAL_NOTE_AMOUNT} ${CHAIN.nativeSymbol} to stay open. A balance of exactly ` +
-  `${EXISTENTIAL_NOTE_AMOUNT} cannot pay for anything, so request more than once if a ` +
-  `transfer still says you have too little.`;
+  FAUCET.reserve(CHAIN.nativeSymbol, EXISTENTIAL_NOTE_AMOUNT);
 
 /**
  * How much of today's allowance is left.
@@ -338,20 +336,10 @@ export const remainingCopy = (result: {
   dailyLimit?: number | null;
 }): string | null => {
   const remaining = result.remainingToday;
-  if (typeof remaining !== "number" || !Number.isFinite(remaining)) return null;
-
-  const limit =
-    typeof result.dailyLimit === "number" && Number.isFinite(result.dailyLimit)
-      ? result.dailyLimit
-      : null;
-
-  if (remaining <= 0) {
-    return limit
-      ? `That is your daily limit of ${limit}. More tomorrow.`
-      : "That is your daily limit. More tomorrow.";
-  }
-  const requests = remaining === 1 ? "request" : "requests";
-  return limit
-    ? `${remaining} more ${requests} today, out of ${limit}.`
-    : `${remaining} more ${requests} today.`;
+  if (typeof remaining !== "number" || !Number.isSafeInteger(remaining) || remaining < 0) return null;
+  const limit = typeof result.dailyLimit === "number" && Number.isSafeInteger(result.dailyLimit) && result.dailyLimit > 0
+    ? result.dailyLimit : null;
+  if (limit !== null && remaining > limit) return null;
+  if (remaining === 0) return limit === null ? FAUCET.limitReached : FAUCET.limitReachedAt(limit);
+  return limit === null ? FAUCET.left(remaining) : FAUCET.leftOf(remaining, limit);
 };
