@@ -10,3 +10,18 @@ it.each(["", "node.test", "https://node.test", "ws://node.test", "javascript:ale
   "wss://node.test\\other", "wss://node.test/" + "a".repeat(2048)])("rejects %s without echoing the endpoint", input => {
   expect(() => depositNodeUrl(input)).toThrow(T.nodeUrl);
 });
+
+it("explains how to correct a rejected node link without repeating private details", () => {
+  const invalid = "wss://private-user:secret@archive.test/#private-key";
+  let message = "";
+  try { depositNodeUrl(invalid); } catch (error) {
+    if (error instanceof Error) message = error.message;
+  }
+  expect(message).toContain("wss://");
+  expect(message).toMatch(/spaces/i);
+  expect(message).toMatch(/user ?names?/i);
+  expect(message).toMatch(/passwords?/i);
+  expect(message).toContain("#");
+  expect(message).toMatch(/2,?048 characters/i);
+  expect(message).not.toMatch(/fragment|private-user|secret|archive\.test|private-key/i);
+});

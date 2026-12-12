@@ -13,3 +13,18 @@ describe("user-chosen removal status node", () => {
     expect(() => removalNodeUrl(url)).toThrow();
   });
 });
+
+it("explains how to correct a rejected node link without repeating private details", () => {
+  const invalid = "wss://private-user:secret@archive.test/#private-key";
+  let message = "";
+  try { removalNodeUrl(invalid); } catch (error) {
+    if (error instanceof Error) message = error.message;
+  }
+  expect(message).toContain("wss://");
+  expect(message).toMatch(/spaces/i);
+  expect(message).toMatch(/user ?names?/i);
+  expect(message).toMatch(/passwords?/i);
+  expect(message).toContain("#");
+  expect(message).toMatch(/2,?048 characters/i);
+  expect(message).not.toMatch(/fragment|private-user|secret|archive\.test|private-key/i);
+});
