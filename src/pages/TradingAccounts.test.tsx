@@ -419,13 +419,39 @@ describe("choosing a key backup to restore", () => {
     await userEvent.click(await screen.findByRole("button", { name: R.restore }));
   }
 
+  it("uses checked restore labels and keeps password guidance visible while typing", async () => {
+    await show();
+    expect(screen.getByText("Backup file")).toHaveTextContent(R.restoreFile);
+    expect(screen.getByRole("button", { name: R.fileCancel })).toBeVisible();
+    const password = screen.getByLabelText(R.backupPassword);
+    await userEvent.type(password, "typed");
+    expect(screen.getByText(R.filePasswordHint)).toBeVisible();
+    expect(password).toHaveAccessibleDescription(R.filePasswordHint);
+    expect(screen.getByText(R.restoreHelp)).not.toHaveTextContent(/JSON/i);
+  });
+
+  it("announces checked restore progress until local completion", async () => {
+    let finish!: () => void;
+    state.restoreHere = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+    await show();
+    await choose(file("ready.json", async () => data("new")));
+    await userEvent.click(restore());
+    const progress = screen.getByRole("status");
+    expect(progress).toHaveTextContent(R.restoring);
+    expect(progress).toHaveTextContent(/restoring.*key/i);
+    expect(state.success).not.toHaveBeenCalled();
+    await act(async () => finish());
+    expect(progress).not.toBeInTheDocument();
+    expect(state.success).toHaveBeenCalledWith(R.restoredHere);
+  });
+
   it("starts backup restoration on the file and returns focus after cancellation", async () => {
     await show();
     const input = screen.getByLabelText(/^Backup file/);
     expect(input).toHaveFocus();
     expect(input).toHaveAccessibleDescription(R.restoreHelp);
     await userEvent.tab();
-    expect(screen.getByLabelText("Password")).toHaveFocus();
+    expect(screen.getByLabelText(R.backupPassword)).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByRole("button", { name: "Not now" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");
@@ -437,7 +463,7 @@ describe("choosing a key backup to restore", () => {
     open();
     const start = await screen.findByRole("button", { name: R.restore });
     await userEvent.click(start);
-    for (const control of [start, screen.getByLabelText(/^Backup file/), screen.getByLabelText("Password"),
+    for (const control of [start, screen.getByLabelText(/^Backup file/), screen.getByLabelText(R.backupPassword),
       screen.getByRole("button", { name: "Not now" }), restore()]) {
       expect(control).toHaveClass("min-h-[44px]");
     }
@@ -458,7 +484,7 @@ describe("choosing a key backup to restore", () => {
     state.restoreHere = vi.fn().mockRejectedValue(new Error("Unable to decode using the supplied passphrase"));
     await show();
     await choose(file("valid.json", async () => data("restored")));
-    const password = screen.getByLabelText("Password");
+    const password = screen.getByLabelText(R.backupPassword);
     await userEvent.type(password, "incorrect");
     await userEvent.click(restore());
     expect(await screen.findByRole("alert")).toHaveTextContent(R.wrongFilePassword);
@@ -485,8 +511,8 @@ describe("choosing a key backup to restore", () => {
     await userEvent.click(restore());
     expect(await screen.findByRole("alert")).toHaveFocus();
     expect(screen.getByLabelText(/^Backup file/)).not.toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid", "true");
-    await userEvent.type(screen.getByLabelText("Password"), "edit");
+    expect(screen.getByLabelText(R.backupPassword)).not.toHaveAttribute("aria-invalid", "true");
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "edit");
     expect(screen.getByRole("alert")).toHaveTextContent(R.restoreUnknown);
   });
 
@@ -502,7 +528,7 @@ describe("choosing a key backup to restore", () => {
     other.focus();
     await act(async () => finish());
     expect(other).toHaveFocus();
-    if (outcome === "failure") expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(R.needsFilePassword);
+    if (outcome === "failure") expect(screen.getByLabelText(R.backupPassword)).toHaveAccessibleDescription(R.needsFilePassword);
   });
 
   it("keeps the same local restore form while the chain is loading, then checks access", async () => {
