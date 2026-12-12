@@ -1,3 +1,4 @@
+import { refusal } from "@/venue/errors";
 import {
   cancelEligibility,
   cancellableCount,
@@ -104,14 +105,16 @@ describe("cancellableCount", () => {
 });
 
 describe("describeCancelError", () => {
-  it("prefers the engine's own words", () => {
-    // Rule 5. On a cancel the engine's reason is the only thing that tells a
-    // user whether their order is still live.
-    expect(describeCancelError(new Error("Order not found"))).toBe("Order not found");
-    expect(describeCancelError("Nonce too low")).toBe("Nonce too low");
-    expect(describeCancelError({ message: "Rejected by the engine" })).toBe(
-      "Rejected by the engine"
-    );
+  it("keeps untyped diagnostics uncertain even when they resemble refusals", () => {
+    for (const cause of [new Error("Order not found"), "Nonce too low", { message: "Rejected by the engine" }]) {
+      expect(describeCancelError(cause)).toMatch(/could not be confirmed.*check.*waiting/i);
+    }
+  });
+
+  it("gives a next step for a confirmed refusal without exposing gateway text", () => {
+    const error = refusal(403, { error: "internal details" }, "DELETE /v1/orders/61");
+    expect(describeCancelError(error)).toMatch(/refused.*check/i);
+    expect(describeCancelError(error)).not.toContain(error.message);
   });
 
   it("never returns an empty string, so callers can report unconditionally", () => {
@@ -125,6 +128,6 @@ describe("describeCancelError", () => {
     // "Something went wrong" leaves the user's real question unanswered: is my
     // order still open? Say we cannot confirm, and tell them where to look.
     expect(msg.toLowerCase()).toContain("could not be confirmed");
-    expect(msg.toLowerCase()).toContain("open orders");
+    expect(msg.toLowerCase()).toContain("waiting orders");
   });
 });

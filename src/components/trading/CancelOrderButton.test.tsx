@@ -1,3 +1,4 @@
+import { rejection } from "@/venue/errors";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -138,18 +139,17 @@ describe("CancelOrderButton - the regression that shipped", () => {
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 
-  it("shows the engine's own words when the cancel fails", async () => {
-    // Rule 5. After a failed cancel the user's question is whether the order is
-    // still live, and the engine's reason is the only thing that answers it.
-    mutateAsync.mockRejectedValueOnce(new Error("Order not found on the engine"));
-    render(
-      <CancelOrderButton order={{ orderId: "0xabc", market: "PDEX-2", status: "OPEN" }} />
-    );
+  it.each([
+    [new Error("Order not found on the engine"), /could not be confirmed.*check.*waiting/i],
+    [rejection("OrderNotFound", "DELETE /v1/orders/61"), /could not find.*check.*history/i],
+  ] as const)("shows the next step for a single cancellation failure %s", async (error, expected) => {
+    mutateAsync.mockRejectedValueOnce(error);
+    render(<CancelOrderButton order={{ orderId: "61", market: "PDEX-2", status: "OPEN" }} />);
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Order not found on the engine"
-    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(expected);
+    expect(alert).not.toHaveTextContent(error.message);
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
   });
 
   it("never claims the order is gone when the failure is unrecognisable", async () => {
@@ -161,7 +161,7 @@ describe("CancelOrderButton - the regression that shipped", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/could not be confirmed/i);
-    expect(alert).toHaveTextContent(/open orders/i);
+    expect(alert).toHaveTextContent(/waiting orders/i);
   });
 
   it("says it is working while in flight", () => {

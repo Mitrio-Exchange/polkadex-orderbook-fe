@@ -277,3 +277,21 @@ it("reports invalid counts without an information toast and preserves local mark
   expect(toast.onHandleError).toHaveBeenLastCalledWith(TERMINAL.chooseMarket);
   expect(cancelAll).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  [new Error("Rejected: no_such_order DELETE /v1/orders/61"), /could not be confirmed.*check.*waiting/i],
+  [refusal(502, { reason: "bad_nonce" }, "DELETE /v1/orders/61"), /could not be confirmed.*check.*waiting/i],
+  [refusal(404, { reason: "no_such_order" }, "DELETE /v1/orders/61"), /could not find.*check.*history/i],
+  [rejection("OrderNotFound", "DELETE /v1/orders/61"), /could not find.*check.*history/i],
+  [refusal(403, { reason: "out_of_scope_market" }, "DELETE /v1/orders/61"), /refused.*check.*markets/i],
+] as const)("explains a single cancellation without retrying %s", async (error, expected) => {
+  cancel.mockRejectedValueOnce(error);
+  const { result } = renderHook(() => useCancelOrder(), { wrapper });
+  await act(async () => {
+    await expect(result.current.mutateAsync({ orderId: "61", base: "native", quote: "local:7" })).rejects.toBe(error);
+  });
+  expect(toast.onHandleError).toHaveBeenCalledWith(expect.stringMatching(expected));
+  expect(toast.onHandleError).not.toHaveBeenCalledWith(error.message);
+  expect(toast.onHandleAlert).not.toHaveBeenCalled();
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
