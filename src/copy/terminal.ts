@@ -23,7 +23,7 @@ export const TERMINAL = {
   waitingTrades: "Waiting trades",
   marketCancel: (market: string) => `Cancel all on ${market}`,
   marketCount: (count: number, market: string) =>
-    `You have ${count} ${inSentence(TERMS.waiting)} ${count === 1 ? "order" : "orders"} on ${market}.`,
+    `We found ${count} ${inSentence(TERMS.waiting)} ${count === 1 ? "order" : "orders"} on ${market}.`,
   marketScope: `This stops all orders still ${inSentence(TERMS.waiting)} on this market when your request arrives.`,
   marketPurpose: (market: string) => `cancel all orders on ${market}`,
   bulk: (count: number) => `Cancel all on all markets (${count})`,

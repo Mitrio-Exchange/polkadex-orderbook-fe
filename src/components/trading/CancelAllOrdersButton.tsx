@@ -94,7 +94,7 @@ function MarketCancel({ scope, marketLabel }: {
       <Button
         variant="secondary"
         size="sm"
-        disabled={cancelAll.isPending}
+        disabled={cancelAll.isPending || gate.unlockFor !== null}
         onClick={() => setConfirming(true)}
       >
         {cancelAll.isPending ? TERMINAL.cancelling : label}
