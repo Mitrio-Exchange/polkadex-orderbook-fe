@@ -7,7 +7,7 @@ import { useLocalDepositLimit } from "@orderbook/core/hooks/useLocalDepositLimit
 import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
-import type { TransferOutcome, TransferPhase } from "@/lib/wallet/transferProgress";
+import { DepositMinimumError, type TransferOutcome, type TransferPhase } from "@/lib/wallet/transferProgress";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
@@ -45,6 +45,18 @@ import { LOCAL_DEPOSIT_LIMIT as L } from "@/copy/localDepositLimit";
 import { exactFundingAmount, fundingContext, fundingShortfall, type FundingDraft } from "@/lib/wallet/fundingDraft";
 import { amountText } from "@/lib/trade/display";
 import { sameAccount } from "@/venue/codec";
+
+// Wallet, node and storage errors may include private details. Only show known copy.
+function beforeTransferError(error: unknown, withdrawal: boolean): string {
+  if (!withdrawal && error instanceof DepositMinimumError) return L.keep(error.minimum, error.ticker);
+  const common = [R.noLocks, R.otherTab, P.changed, P.notReady];
+  const remedies: readonly string[] = withdrawal
+    ? [...common, S.pending, S.changed, S.readFailed, S.writeBefore, S.coinDetails, S.amountError]
+    : [...common, R.readFailed, R.storage, R.blocked, R.changed, T.connect, T.coinDetails, T.precise, T.noCoins,
+      L.accountFrozen, L.assetFrozen, L.inactive, L.changed, L.failed];
+  const message = error instanceof Error ? error.message : null;
+  return remedies.find(text => text === message) ?? P.notSent;
+}
 
 export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false, onFundingBusy, onBroadcast, afterApplied }: {
   draft: FundingDraft | null; mainAddress: string; ignored?: boolean; sendToWallet?: boolean; onFundingBusy?: (busy: boolean) => void; afterApplied?: ReactNode; onBroadcast?: (hash: string) => void;
@@ -86,7 +98,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [phase, setPhase] = useState<TransferPhase>("preparing");
   const [result, setResult] = useState<TransferResultValue | null>(null);
-  const [failure, setFailure] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   const withdrawal = direction === "to-funding";
   const byTicker = useMemo(() => {
@@ -187,7 +199,8 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const savedSends = withdrawal ? withdraw.attempts : undefined;
   const savedId = useId();
   const [retryFocused, setRetryFocused] = useState(false);
-  const showRetry = withdrawal && (withdraw.readFailed || (retryFocused && withdraw.reading));
+  const readFailed = withdraw.readFailed || failure === S.readFailed;
+  const showRetry = withdrawal && (readFailed || (retryFocused && withdraw.reading));
   useLayoutEffect(() => {
     if (!retryFocused || showRetry) return;
     setRetryFocused(false);
@@ -198,7 +211,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
 
   const samePending = !!row && hasDecimals && savedSends?.some(a => a.state === "pending" && a.asset === row.id &&
     textUnits(amount, decimals)?.toString() === a.amount);
-  const sendHeld = withdrawal && (withdraw.readFailed || withdraw.reading || samePending);
+  const sendHeld = withdrawal && (readFailed || withdraw.reading || samePending);
   const canSubmit = !sendHeld && !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
     !capacity?.blocked && !overCapacity && (!needsLocalLimit || !!localLimit) && !(direction === "to-trading" && quote.loading);
 
@@ -220,12 +233,16 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     const canSend = () => mounted.current && liveIdentity.current === identity;
     const config = venueConfig.ok ? venueConfig.config : null;
     const context = fundingContext(mainAddress, config);
-    const controls = { canSend, onProgress: (next: TransferPhase) => { if (canSend()) setPhase(next); } };
+    let submitted = false;
+    const controls = { canSend, onProgress: (next: TransferPhase) => {
+      if (next === "network" || next === "request") submitted = true;
+      if (canSend()) setPhase(next);
+    } };
     let reference: string | undefined;
     const remember = (hash: string) => {
       if (hash !== reference && canSend()) { reference = hash; onBroadcast?.(hash); }
     };
-    submitting.current = true; setSending(true); setPhase("preparing"); setFailure(false);
+    submitting.current = true; setSending(true); setPhase("preparing"); setFailure(null);
     try {
       const outcome: TransferOutcome = direction === "to-trading"
         ? await deposit.mutateAsync({ asset: { id: row.id }, amount: readiness.text, account: selectedWallet as never, ...controls, onBroadcast: remember })
@@ -241,8 +258,14 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       }
     } catch (e) {
       if (canSend()) {
-        setFailure(true);
-        toast.error(P.notSent, { description: e instanceof Error ? e.message : undefined });
+        if (submitted || reference) {
+          setResult({ outcome: { state: "unknown", hash: reference }, amount: readiness.text, ticker: row.ticker,
+            context: context && config ? { ...context, gatewayUrl: config.gatewayUrl } : null });
+          return;
+        }
+        const message = beforeTransferError(e, withdrawal);
+        setFailure(message);
+        toast.error(message);
       }
     } finally {
       submitting.current = false;
@@ -258,7 +281,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       (result.outcome.state === "unknown" || (result.outcome.state === "finalized" &&
         result.outcome.ingressNonce === saved.outcome.ingressNonce && result.outcome.blockHash === saved.outcome.blockHash));
     const details = <DepositRecovery recovery={recovery} afterApplied={sameReceipt ? afterApplied : undefined}
-      onDone={() => { setResult(null); setFailure(false); }} />;
+      onDone={() => { setResult(null); setFailure(null); }} />;
     if (inTrade && saved && !sameSend) {
       return <details><summary className="cursor-pointer font-semibold">
         {saved.outcome.state === "unknown" ? R.pending : R.title}
@@ -267,7 +290,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     return details;
   }
   if (result) return <TransferResult scope={withdrawal ? <p className="text-xs text-muted">{S.savedHere}</p> : inTrade && "hash" in result.outcome && result.outcome.hash
-    ? <p className="text-xs text-muted">{P.afterReload}</p> : undefined} afterApplied={afterApplied} result={result} back={() => { setResult(null); setFailure(false); }}
+    ? <p className="text-xs text-muted">{P.afterReload}</p> : undefined} afterApplied={afterApplied} result={result} back={() => { setResult(null); setFailure(null); }}
     tab={direction === "to-funding" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits} />;
 
   return (
@@ -277,7 +300,9 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         <p role="alert" id={savedId}>{S.readFailed}</p>
         <Button variant="secondary" className="min-h-[44px] max-w-full" aria-describedby={savedId}
           onFocus={() => setRetryFocused(true)} onBlur={() => setRetryFocused(false)}
-          aria-disabled={withdraw.reading} onClick={() => { if (!withdraw.reading) withdraw.retrySaved(); }}>
+          aria-disabled={withdraw.reading} onClick={async () => {
+            if (!withdraw.reading && await withdraw.retrySaved() && failure === S.readFailed) setFailure(null);
+          }}>
           {S.retryRead}
         </Button>
       </div>}
@@ -424,7 +449,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         {S.collectFallback}{" "}
         {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-accent-2 font-semibold">{TERMS.history}</Link>}
       </p>}
-      {failure && <p role="alert" className="text-xs text-down">{P.notSent}</p>}
+      {failure && !showRetry && <p role="alert" className="text-xs text-down">{failure}</p>}
       {busy && <p role="status" className="text-sm">{P[phase]}</p>}
       {direction === "to-trading" && fileReview && <p role="status" className="text-sm">{R.filePause}</p>}
 
@@ -447,7 +472,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
           </Link>
         </span>
       </div>
-      {!!savedSends?.length && !withdraw.readFailed && <section id={savedId + "-records"} tabIndex={-1} aria-label={S.saved} className="grid gap-2">
+      {!!savedSends?.length && !readFailed && <section id={savedId + "-records"} tabIndex={-1} aria-label={S.saved} className="grid gap-2">
         <h2 className="font-semibold">{S.saved}</h2>
         <ul className="grid gap-2">{savedSends.slice().reverse().map(a => <li key={a.nonce}>
           <p>{unitsText(a.amount, a.decimals)} {S.namedCoin(a.ticker, a.asset)}</p>

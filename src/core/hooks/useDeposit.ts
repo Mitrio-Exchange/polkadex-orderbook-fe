@@ -4,7 +4,7 @@ import { venueConfig } from "@/config/venue";
 import { TRANSFER_PROGRESS as T } from "@/copy/transferProgress";
 import { LOCAL_DEPOSIT_LIMIT as L } from "@/copy/localDepositLimit";
 import { ADD_FUNDS } from "@/copy/addFunds";
-import type { TransferControl } from "@/lib/wallet/transferProgress";
+import { DepositMinimumError, type TransferControl } from "@/lib/wallet/transferProgress";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { floorUnits, unitsText } from "../utils/orderbookService/venue/units";
 import { readLocalDepositLimit } from "../utils/orderbookService/venue/localDepositLimit";
@@ -47,7 +47,7 @@ export const useDeposit = () => {
           if (id !== "native") {
             const limit = await readLocalDepositLimit(api, account.address, id, signal);
             signal.throwIfAborted(); live();
-            if (limit.blocked === "minimum") throw new Error(L.keep(unitsText(limit.minimum, held.decimal), held.ticker));
+            if (limit.blocked === "minimum") throw new DepositMinimumError(unitsText(limit.minimum, held.decimal), held.ticker);
             if (limit.blocked === "empty") throw new Error(ADD_FUNDS.noCoins);
             if (limit.blocked) throw new Error(L[limit.blocked]);
             if (units > limit.max) throw new Error(L.changed);

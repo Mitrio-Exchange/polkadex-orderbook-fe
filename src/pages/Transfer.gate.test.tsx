@@ -1,3 +1,9 @@
+import { DepositMinimumError } from "@/lib/wallet/transferProgress";
+import { DEPOSIT_RECOVERY } from "@/copy/depositRecovery";
+import { LOCAL_DEPOSIT_LIMIT } from "@/copy/localDepositLimit";
+import { VenueError } from "@/venue/errors";
+const transferError = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { error: transferError } }));
 import { TRANSFER_PROGRESS } from "@/copy/transferProgress";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
@@ -100,8 +106,9 @@ const render = (path: string) =>
   );
 
 beforeEach(() => {
+  transferError.mockClear();
   funds = [nativeFunds];
-  savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockClear();
+  savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockReset();
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
@@ -399,6 +406,137 @@ it("holds a matching pending amount before the wallet opens and allows a differe
   await typeAmount("2");
   expect(confirm).toBeEnabled();
   expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["withdrawal_pending", SEND_TO_WALLET.pending],
+  ["withdrawal_changed", SEND_TO_WALLET.changed],
+  ["withdrawal_storage", SEND_TO_WALLET.readFailed],
+  ["withdrawal_storage", SEND_TO_WALLET.writeBefore],
+] as const)("keeps the saved send advice inline and in the notification for %s (%s)", async (reason, message) => {
+  withdrawMutate.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason, message }));
+  render("/wallet/send");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByRole("alert")).toHaveTextContent(message);
+  expect(screen.queryByText(TRANSFER_PROGRESS.notSent)).not.toBeInTheDocument();
+  expect(transferError).toHaveBeenCalledWith(message);
+  expect(withdrawMutate).toHaveBeenCalledOnce();
+});
+
+it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])("keeps private wallet errors out of transfer notifications at %s", async path => {
+  const mutate = path === "/wallet/send" ? withdrawMutate : depositMutate;
+  mutate.mockRejectedValueOnce(new Error("private-wallet-detail"));
+  render(path);
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(mutate).toHaveBeenCalledOnce();
+  expect(screen.getByRole("alert")).toHaveTextContent(TRANSFER_PROGRESS.notSent);
+  expect(transferError).toHaveBeenCalledWith(TRANSFER_PROGRESS.notSent);
+  expect(JSON.stringify(transferError.mock.calls)).not.toContain("private-wallet-detail");
+});
+
+it("offers the named read action and holds confirmation after a late storage failure", async () => {
+  withdrawMutate.mockRejectedValueOnce(new VenueError({
+    kind: "invalid", reason: "withdrawal_storage", message: SEND_TO_WALLET.readFailed,
+  }));
+  render("/wallet/send");
+  await typeAmount("2");
+  const confirm = screen.getByRole("button", { name: M.confirm });
+  await userEvent.click(confirm);
+  expect(confirm).toBeDisabled();
+  retrySaved.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const retry = screen.getByRole("button", { name: SEND_TO_WALLET.retryRead });
+  await userEvent.click(retry);
+  expect(confirm).toBeDisabled();
+  await userEvent.click(retry);
+  expect(confirm).toBeEnabled();
+  expect(retrySaved).toHaveBeenCalledTimes(2);
+  expect(withdrawMutate).toHaveBeenCalledOnce();
+});
+
+it.each([DEPOSIT_RECOVERY.otherTab, DEPOSIT_RECOVERY.noLocks, DEPOSIT_RECOVERY.storage,
+  LOCAL_DEPOSIT_LIMIT.changed, ADD_FUNDS.coinDetails, TRANSFER_PROGRESS.notReady])(
+  "retains the known add funds remedy %s", async message => {
+    depositMutate.mockRejectedValueOnce(new Error(message));
+    render("/wallet/transfer?direction=to-trading");
+    await typeAmount("2");
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(transferError).toHaveBeenCalledWith(message);
+  },
+);
+
+it.each([SEND_TO_WALLET.amountError, SEND_TO_WALLET.coinDetails])("keeps the known send remedy %s", async message => {
+  withdrawMutate.mockRejectedValueOnce(new VenueError({ kind: "invalid", message }));
+  render("/wallet/send");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByRole("alert")).toHaveTextContent(message);
+  expect(transferError).toHaveBeenCalledWith(message);
+});
+
+it("never displays arbitrary storage details even with a known reason", async () => {
+  withdrawMutate.mockRejectedValueOnce(new VenueError({
+    kind: "invalid", reason: "withdrawal_storage", message: "private-storage-detail",
+  }));
+  render("/wallet/send");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByRole("alert")).toHaveTextContent(TRANSFER_PROGRESS.notSent);
+  expect(transferError).toHaveBeenCalledWith(TRANSFER_PROGRESS.notSent);
+});
+
+it("shows the live deposit minimum from structured data", async () => {
+  const error = new DepositMinimumError("1.25", "Unit");
+  error.message = "private-detail";
+  depositMutate.mockRejectedValueOnce(error);
+  render("/wallet/transfer?direction=to-trading");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByRole("alert")).toHaveTextContent(LOCAL_DEPOSIT_LIMIT.keep("1.25", "Unit"));
+  expect(transferError).toHaveBeenCalledWith(LOCAL_DEPOSIT_LIMIT.keep("1.25", "Unit"));
+});
+
+it("retains a broadcast reference even without a progress callback", async () => {
+  const hash = "0x" + "ab".repeat(32);
+  depositMutate.mockImplementationOnce(({ onBroadcast }) => {
+    onBroadcast(hash);
+    throw new Error("private-network-detail");
+  });
+  render("/wallet/transfer?direction=to-trading");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByText(TRANSFER_PROGRESS.unknown)).toBeVisible();
+  expect(screen.getByText(hash)).toBeVisible();
+  expect(transferError).not.toHaveBeenCalled();
+});
+
+it("reads a wallet error message only once before rendering approved copy", async () => {
+  const error = new Error();
+  Object.defineProperty(error, "message", { get: vi.fn().mockReturnValueOnce(SEND_TO_WALLET.coinDetails).mockReturnValue("private-detail") });
+  withdrawMutate.mockRejectedValueOnce(error);
+  render("/wallet/send");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByRole("alert")).toHaveTextContent(SEND_TO_WALLET.coinDetails);
+  expect(transferError).toHaveBeenCalledWith(SEND_TO_WALLET.coinDetails);
+});
+
+it.each(["request", "network"])("keeps a thrown error after %s progress uncertain", async phase => {
+  const sending = phase === "request";
+  const mutate = sending ? withdrawMutate : depositMutate;
+  mutate.mockImplementationOnce(({ onProgress }) => {
+    onProgress(phase);
+    throw new Error("private-network-detail");
+  });
+  render(sending ? "/wallet/send" : "/wallet/transfer?direction=to-trading");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByText(TRANSFER_PROGRESS.unknown)).toBeVisible();
+  expect(screen.getByText(TRANSFER_PROGRESS.noRepeat)).toBeVisible();
+  expect(screen.queryByRole("button", { name: M.confirm })).toBeNull();
+  expect(transferError).not.toHaveBeenCalled();
 });
 
 it("tells the sender where the request can be read again after confirmation", async () => {

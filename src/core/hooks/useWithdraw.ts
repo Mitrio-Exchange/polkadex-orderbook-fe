@@ -50,6 +50,6 @@ export const useWithdraw = (readSaved = false) => {
     },
     onSettled: () => { void refreshFunds(queryClient).catch(() => undefined); },
   });
-  return { mutateAsync, loading: status === "pending", attempts: saved.data, reading: enabled && saved.isPending, readFailed: enabled && saved.isError,
-    retrySaved: () => { void saved.refetch(); } };
+  return { mutateAsync, loading: status === "pending", attempts: saved.data, reading: enabled && (saved.isPending || saved.isFetching), readFailed: enabled && saved.isError,
+    retrySaved: async () => (await saved.refetch()).isSuccess };
 };

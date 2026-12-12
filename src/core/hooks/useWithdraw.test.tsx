@@ -74,3 +74,26 @@ it("refreshes the tracker on a same-tab write and never waits for network access
     expect(mock.getSigner).not.toHaveBeenCalled();
   } finally { onlineManager.setOnline(true); }
 });
+
+it("reports whether a retry replaced stale saved requests without signing", async () => {
+  mock.withdrawalAttempts.mockReset().mockReturnValueOnce([]).mockImplementationOnce(() => { throw Error("unreadable"); })
+    .mockReturnValue([{ nonce: 9 }]);
+  const { result } = renderHook(() => useWithdraw(true), { wrapper });
+  await waitFor(() => expect(result.current.attempts).toEqual([]));
+  await act(async () => { expect(await result.current.retrySaved()).toBe(false); });
+  await act(async () => { expect(await result.current.retrySaved()).toBe(true); });
+  await waitFor(() => expect(result.current.attempts).toEqual([{ nonce: 9 }]));
+  expect(mock.getSigner).not.toHaveBeenCalled();
+});
+
+it("holds confirmation during a fresh read even when cached requests exist", async () => {
+  let finish!: () => void;
+  mock.withdrawalAttempts.mockReset().mockReturnValueOnce([]).mockImplementationOnce(() =>
+    new Promise(resolve => { finish = () => resolve([]); }));
+  const { result } = renderHook(() => useWithdraw(true), { wrapper });
+  await waitFor(() => expect(result.current.attempts).toEqual([]));
+  act(() => { void result.current.retrySaved(); });
+  await waitFor(() => expect(result.current.reading).toBe(true));
+  act(() => finish());
+  await waitFor(() => expect(result.current.reading).toBe(false));
+});
