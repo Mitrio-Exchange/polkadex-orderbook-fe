@@ -378,3 +378,35 @@ it("describes the current route on the focused swap control after a reversal", a
   expect(change).toHaveAccessibleDescription(`From ${home} To ${away}`);
   expect(wallet.outbound).not.toHaveBeenCalled();
 });
+
+it("names the empty bridge coin and suggests another choice without sending", () => {
+  wallet.assetBalance = 0;
+  render(<Bridge />);
+  const coin = screen.getByRole("combobox", { name: "Coin" });
+  expect(screen.getByRole("alert")).toHaveTextContent(/ETH.*(choose|move|add)/i);
+  fireEvent.change(coin, { target: { value: "usdc" } });
+  expect(screen.getByRole("alert")).toHaveTextContent(/USDC.*(choose|move|add)/i);
+  expect(screen.getByRole("alert")).not.toHaveTextContent("ETH");
+  expect(wallet.inbound).not.toHaveBeenCalled();
+});
+
+it("puts a tiny spendable balance in Max as a decimal the bridge accepts", () => {
+  wallet.assetBalance = 0.00000001;
+  render(<Bridge />);
+  swap();
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByRole("textbox", { name: "Amount" })).toHaveValue("0.00000001");
+  expect(screen.getByText("0.00000001")).toBeVisible();
+  expect(screen.queryByText(/enter the amount in digits/i)).toBeNull();
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it("explains why Max cannot insert a positive value below its precision", () => {
+  wallet.assetBalance = 0.000000001;
+  render(<Bridge />);
+  swap();
+  const max = screen.getByRole("button", { name: "Max" });
+  expect(max).toBeDisabled();
+  expect(max).toHaveAccessibleDescription(/too small|less than/i);
+  expect(screen.queryByText("0.0000")).toBeNull();
+});

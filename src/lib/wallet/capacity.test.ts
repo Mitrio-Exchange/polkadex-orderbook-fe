@@ -1,3 +1,4 @@
+import { copyProblems } from "@/copy/check";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -206,7 +207,11 @@ describe("bridgeCapacity", () => {
       gas: 0.004,
     });
     expect(c.movable).toBe(false);
-    expect(c.movable || c.reason).toContain("gas on the source chain");
+    const reason = blocked(c);
+    expect(reason).toContain("0.004");
+    expect(reason).toMatch(/network fee/i);
+    expect(reason).toMatch(/move|add|send/i);
+    expect(copyProblems(reason)).toEqual([]);
   });
 
   it("says gas comes from the same balance when native and there is nothing spare", () => {
@@ -404,4 +409,10 @@ describe("no fee quote - the state that used to be impossible to express", () =>
     expect(c.movable).toBe(true);
     expect(c.movable && c.max).toBeNull();
   });
+});
+
+it.each([true, false])("offers a choice when the bridge balance is empty, native %s", assetIsGasCurrency => {
+  const reason = blocked(bridgeCapacity({ assetIsGasCurrency, assetBalance: 0, gasBalance: null, gas: null }));
+  expect(reason).toMatch(/choose.*coin|add.*coin/i);
+  expect(copyProblems(reason)).toEqual([]);
 });
