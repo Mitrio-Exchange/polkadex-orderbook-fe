@@ -162,4 +162,35 @@ describe("test coin outcomes", () => {
     await user.selectOptions(screen.getAllByRole("combobox")[0], "polkadex");
     expect(screen.queryByText(/12 USDC/)).toBeNull();
   });
+
+  it("describes the selected network separately from the field name", async () => {
+    render(<MemoryRouter><Faucet /></MemoryRouter>);
+    const [network] = screen.getAllByRole("combobox");
+    expect(network).toHaveAccessibleName("Network");
+    expect(network).toHaveAccessibleDescription(/funds|balance/i);
+    await userEvent.selectOptions(network, "sepolia");
+    expect(network).toHaveAccessibleDescription(/Ethereum wallet/i);
+  });
+
+  it("links the wrong network remedy to the address until corrected", async () => {
+    render(<MemoryRouter><Faucet /></MemoryRouter>);
+    const addressField = screen.getByRole("textbox");
+    expect(addressField).not.toHaveAttribute("aria-invalid", "true");
+    await userEvent.type(addressField, "0x" + "a".repeat(40));
+    expect(addressField).toHaveAttribute("aria-invalid", "true");
+    expect(addressField).toHaveAccessibleDescription(/Sepolia/i);
+    await userEvent.clear(addressField);
+    await userEvent.type(addressField, address);
+    expect(addressField).not.toHaveAttribute("aria-invalid", "true");
+    expect(addressField).not.toHaveAccessibleDescription(/Sepolia/i);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("announces the successful request with its amount", async () => {
+    send.mockResolvedValueOnce(response(registered)).mockResolvedValueOnce(response({
+      success: true, amount: "7", asset: "USDC",
+    }));
+    await request();
+    expect(screen.getByRole("status")).toHaveTextContent(/7 USDC/);
+  });
 });
