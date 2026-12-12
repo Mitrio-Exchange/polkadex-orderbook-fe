@@ -569,3 +569,17 @@ it("exposes the selected Advanced order list as the keyboard moves between lists
   expect(waiting).toHaveFocus();
   expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
 });
+
+it("associates the Advanced waiting row with its six column headings", async () => {
+  await renderPro();
+  const table = within(screen.getByRole("table", { name: "Waiting trades" }));
+  expect(table.getAllByRole("columnheader").map(el => el.textContent)).toEqual([
+    "Pair", HISTORY.side, HISTORY.tradePrice, WAITING_TRADES.remaining, HISTORY.orderStatus, "Action",
+  ]);
+  const rows = table.getAllByRole("row");
+  expect(rows).toHaveLength(2);
+  const cells = within(rows[1]).getAllByRole("cell");
+  expect(cells).toHaveLength(6);
+  expect(cells[3]).toHaveTextContent("0.002");
+  expect(within(cells[5]).getByRole("button", { name: "Cancel" })).toBeEnabled();
+});
