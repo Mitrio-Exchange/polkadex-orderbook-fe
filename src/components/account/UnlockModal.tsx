@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Modal, Button, Input, Field } from "@/ui";
 import { attemptUnlock } from "@/lib/account/lockState";
@@ -41,10 +41,27 @@ export function UnlockModal({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const promptId = useId();
+  const errorId = useId();
+  const [request, setRequest] = useState({ open, account, purpose });
+  // Clear credentials before a changed request can render with the old value.
+  if (request.open !== open || request.account !== account || request.purpose !== purpose) {
+    setRequest({ open, account, purpose });
+    setPassword("");
+    setError(null);
+  }
+
+  const attempted = useRef<typeof account>(null);
   // Try the no-password case before showing anything. Runs on open rather than
   // on mount so a second attempt in the same session re-tries it.
   useEffect(() => {
-    if (!open || !account) return;
+    if (!open || !account) {
+      attempted.current = null;
+      return;
+    }
+    // StrictMode repeats the mount effect. Resume a held action only once.
+    if (attempted.current === account) return;
+    attempted.current = account;
     const result = attemptUnlock(account, "");
     if (result.ok) {
       onUnlocked();
@@ -56,15 +73,7 @@ export function UnlockModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, account]);
 
-  useEffect(() => {
-    if (!open) {
-      // Never leave a typed password in memory behind a closed modal.
-      setPassword("");
-      setError(null);
-    }
-  }, [open]);
-
-  const submit = () => {
+  const submit = (form: HTMLFormElement) => {
     const result = attemptUnlock(account, password);
     if (result.ok) {
       setPassword("");
@@ -73,6 +82,7 @@ export function UnlockModal({
       return;
     }
     setError(result.message);
+    form.querySelector("input")?.focus();
   };
 
   return (
@@ -80,7 +90,7 @@ export function UnlockModal({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          submit();
+          submit(e.currentTarget);
         }}
         className="flex flex-col gap-3"
       >
@@ -97,25 +107,30 @@ export function UnlockModal({
         <p className="text-sm text-muted max-w-prose">
           {T.stored} {T.limits}
         </p>
-        <p className="text-sm max-w-prose">{T.prompt(purpose)}</p>
+        <p id={promptId} className="text-sm max-w-prose">{T.prompt(purpose)}</p>
 
         <Field label={T.password}>
           <Input
             type="password"
             autoFocus
+            aria-describedby={error ? `${promptId} ${errorId}` : promptId}
+            aria-invalid={error ? true : undefined}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError(null);
+            }}
             placeholder={T.placeholder}
           />
         </Field>
 
         {error && (
-          <p role="alert" className="text-xs text-down">
+          <p id={errorId} role="alert" className="text-xs text-down">
             {error}
           </p>
         )}
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           {/*
             "Not now", never "Cancel".
 
@@ -129,10 +144,10 @@ export function UnlockModal({
             Any label for this button has to be wrong-proof against every
             purpose string a caller might pass, so it must not be a verb at all.
           */}
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button className="min-h-[44px] min-w-[44px]" type="button" variant="ghost" onClick={onClose}>
             {T.notNow}
           </Button>
-          <Button type="submit">{T.unlock}</Button>
+          <Button className="min-h-[44px] min-w-[44px]" type="submit">{T.unlock}</Button>
         </div>
       </form>
     </Modal>
