@@ -30,7 +30,7 @@ const { provider, setup, estimate, refresh, wallet, access, limits, store, ACCOU
     proxiesAccounts: [] as string[], proxiesSuccess: true, onSelectTradingAccount: vi.fn(),
     onExportTradeAccount: vi.fn(), onImportFromMnemonic: vi.fn(async () => undefined),
   },
-  setup: { isError: false, refetch: vi.fn(), data: undefined as unknown },
+  setup: { isError: false, error: null as unknown, refetch: vi.fn(), data: undefined as unknown },
   estimate: vi.fn(async () => "1000"),
   refresh: vi.fn(),
   access: { data: undefined as unknown, isError: false, refetch: vi.fn() },
@@ -94,6 +94,7 @@ beforeEach(() => {
   refresh.mockImplementation(async () => (setup.data as { facts: unknown }).facts);
   Object.defineProperty(window, "injectedWeb3", { value: { talisman: { enable: vi.fn() } }, configurable: true });
   setup.isError = false;
+  setup.error = null;
   setup.data = {
     facts: { block: 1000, dailyWindow: 7200, blockTimeMs: 12000, registered: false, sponsorEligible: true, deposit: "15" },
     markets: [
@@ -238,7 +239,44 @@ describe("connecting through a reviewed device setup", () => {
     expect(provider.onRegisterTradeAccount).toHaveBeenCalledWith(expect.objectContaining({ mnemonic: "", resumeProxy: "old-proxy", deviceApproval: approval }));
   });
 
-  it("keeps failed setup reads distinct from no pairs and prevents signing", async () => {
+  it("never falls back to an unrelated market for saved limits", async () => {
+    const approval = { mode: "direct", scope: { markets: ["local:9_local:7", "local:4_local:7"],
+      max_order_notional: "100", daily_notional: "500", expires_at: 9000 }, checkOnly: true };
+    setup.data = { ...(setup.data as object), pending: { proxy: "old-proxy", approval } };
+    await reachSetup();
+    expect(screen.getByRole("alert")).toHaveTextContent(T.pendingPair);
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
+  it("checks the original scope when only a later reviewed market is still listed", async () => {
+    const approval = { mode: "direct", scope: { markets: ["local:9_local:7", "local:2_local:7"],
+      max_order_notional: "100", daily_notional: "500", expires_at: 9000 }, checkOnly: true };
+    setup.data = { ...(setup.data as object), pending: { proxy: "old-proxy", approval } };
+    await reachSetup();
+    expect(screen.getByRole("alert")).toHaveTextContent(T.pending);
+    expect(screen.getByText(S.perTrade("0.0001", "USDT"))).toBeVisible();
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(provider.onRegisterTradeAccount).toHaveBeenCalledWith(expect.objectContaining({
+      mnemonic: "", resumeProxy: "old-proxy", deviceApproval: approval,
+    }));
+  });
+
+  it("distinguishes an unreadable saved setup from network failure before signing", async () => {
+    setup.isError = true;
+    setup.error = { kind: "config", reason: "setup_unreadable", message: "internal detail" };
+    await reachSetup();
+    const alert = screen.getByRole("alert");
+    expect(alert).not.toHaveTextContent(T.loadFailed);
+    expect(alert).toHaveTextContent(T.savedUnreadable);
+    expect(alert).not.toHaveTextContent("internal detail");
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
+  it.each([null, "offline"])("keeps failed setup reads distinct from no pairs and prevents signing (%j)", async error => {
+    setup.error = error;
     setup.isError = true;
     await reachSetup();
     expect(screen.getByRole("alert")).toHaveTextContent(T.loadFailed);

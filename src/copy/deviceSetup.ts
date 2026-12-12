@@ -57,6 +57,7 @@ export const DEVICE_SETUP = {
   walletAsking: "Check your wallet. It may ask you to allow this site.",
   walletRefused: "Your wallet did not answer or said no. Open it, allow this site, then try again.",
   failed: "We could not finish setup. Check its status before you try again.",
+  savedUnreadable: "We could not read this saved setup. Check your linked devices before you start again.",
   pendingPair: "A past setup still needs a check. Its trading pair is not listed here.",
   checking: "Checking chain records. Older requests may need more than one check.",
   retryHelp: "Review setup again when ready. Earlier network fees may still have been charged.",

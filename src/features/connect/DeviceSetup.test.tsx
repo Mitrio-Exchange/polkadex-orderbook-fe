@@ -268,6 +268,28 @@ describe("approved device limits", () => {
     expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ checkOnly: true, mode: "sponsored" }));
   });
 
+  it("blocks a second confirmation if setup storage fails during the first review", async () => {
+    const confirm = vi.fn().mockRejectedValue({ kind: "config", reason: "setup_unreadable" });
+    open({ onConfirm: confirm });
+    await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
+    expect(screen.getByRole("alert")).toHaveTextContent(T.savedUnreadable);
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(screen.queryByRole("button", { name: S.changeLimits })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ checkOnly: true }));
+  });
+
+  it("stays check-only if a saved setup becomes unreadable during a check", async () => {
+    const resume = { mode: "direct" as const, scope: USDT_SCOPE };
+    const confirm = vi.fn().mockRejectedValue({ kind: "config", reason: "setup_unreadable", message: "private" });
+    open({ resume, onConfirm: confirm });
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(screen.getByRole("alert")).toHaveTextContent(T.savedUnreadable);
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(screen.getByRole("button", { name: T.check })).toBeEnabled();
+    expect(confirm).toHaveBeenCalledWith({ ...resume, checkOnly: true });
+  });
+
   it("shows a saved setup's own limits and only checks it", async () => {
     const resume = { mode: "direct" as const, scope: { ...USDT_SCOPE, max_order_notional: "100000000" } };
     const { confirm, estimate } = open({ resume });

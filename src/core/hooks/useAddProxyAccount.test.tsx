@@ -13,7 +13,7 @@ import { encodeRegistration, type ScopeInput } from "@/venue/codec";
 
 const h = vi.hoisted(() => ({
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`, hash: `0x${"55".repeat(32)}`,
-  missing: "", service: {} as any, selected: vi.fn(), notification: vi.fn(), success: vi.fn(), added: vi.fn(), queued: vi.fn(),
+  multi: false, missing: "", service: {} as any, selected: vi.fn(), notification: vi.fn(), success: vi.fn(), added: vi.fn(), queued: vi.fn(),
 }));
 vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => h.service }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: h.hash, venueId: 1, pallet: "settlement" } } }));
@@ -34,7 +34,8 @@ const facts = { block: 1000, dailyWindow: 7200, blockTimeMs: 12000, registered: 
 const store = () => pendingDeviceStore(h.hash, 1, h.main);
 function Harness({ resume }: { resume?: PendingDevice | null }) {
   const hook = useAddProxyAccount({ onSuccess: h.success });
-  return <DeviceSetup markets={markets as never} facts={facts} sponsorEnabled={false} quote="local:7"
+  const listed = h.multi ? [...markets, { ...markets[0], id: "local:2-local:7", name: "DOT/USDT" }] : markets;
+  return <DeviceSetup markets={listed as never} facts={facts} sponsorEnabled={false} quote="local:7"
     native={{ symbol: "PDEX", decimals: 12 }} onBack={vi.fn()} resume={resume?.approval}
     onEstimate={async () => "1000"} onConfirm={approval => hook.mutateAsync({ mnemonic: "test", name: "device",
       selectedWallet: (h.missing === "wallet" ? undefined : { address: h.missing === "address" ? " " : h.main, signer: h.missing === "signer" ? undefined : {} }) as never, deviceApproval: approval,
@@ -46,6 +47,7 @@ const reviewAndConfirm = async () => {
   await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
 };
 beforeEach(() => {
+  h.multi = false;
   h.missing = "";
   localStorage.clear(); vi.clearAllMocks();
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -195,6 +197,25 @@ describe("direct setup failure recovery", () => {
     expect(h.notification).toHaveBeenCalledWith(expect.objectContaining({ message: T.done }));
     // Each signed setup extrinsic went to the chain once, from here; none was queued to be sent again.
     expect(h.queued).not.toHaveBeenCalled();
+  });
+
+  it("reopens a multi-market receipt and checks without signing twice", async () => {
+    h.multi = true;
+    const f = fixture();
+    f.loseResponse();
+    const view = open();
+    await reviewAndConfirm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.pending);
+    const saved = store().read();
+    expect(saved?.approval.scope.markets).toEqual(["native_local:7", "local:2_local:7"]);
+    expect(saved?.transaction?.hash).toBe(txHash);
+    view.unmount();
+    open(saved);
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(await screen.findByRole("button", { name: T.review })).toBeEnabled();
+    expect(f.api.rpc.chain.getBlock).toHaveBeenCalled();
+    expect(f.signed.signAsync).toHaveBeenCalledOnce();
+    expect(f.send).toHaveBeenCalledOnce();
   });
 
   it("recovers a lost send response only when a finalized receipt proves failure", async () => {

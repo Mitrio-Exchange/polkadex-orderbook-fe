@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 144. Local receipt recovery keeps multiple reviewed markets and blocks unreadable records. The wording audit remains open (#56). Next check wallet selection accessibility (#89).
+
 2026-12-11, Iteration 143. Device setup focus and touch controls passed local checks. Physical qualification remains open (#89). Next check saved setup recovery (#56).
 
 2026-12-11, Iteration 142. Local prerequisites no longer turn a fresh device setup into a pending check. The wording audit remains open (#56). Next check setup keyboard access (#89).

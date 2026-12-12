@@ -153,6 +153,8 @@ Iteration 142 checked missing device setup prerequisites and recovery of saved r
 
 Iteration 143 checked device setup focus and touch targets locally. Physical qualification and multi-market recovery remain open.
 
+Iteration 144 checked multi-market device recovery with a simulated lost response. Live recovery evidence remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
