@@ -542,6 +542,56 @@ it("tells the trader which backup file and password restore a key", async () => 
   expect(screen.getByText(R.filePasswordHint)).toBeVisible();
 });
 
+describe("exchange removal access", () => {
+  async function begin() {
+    open();
+    const trigger = await screen.findByRole("button", { name: T.removeExchange });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    const panel = screen.getByRole("group", { name: T.removeExchange });
+    const review = within(panel);
+    await review.findByText("0.000000000001 UNIT");
+    return {
+      trigger, panel,
+      input: review.getByRole("textbox"),
+      refresh: review.getByRole("button", { name: R.feeRefresh }),
+      cancel: review.getByRole("button", { name: "Not now" }),
+      confirm: review.getByRole("button", { name: T.removeExchange }),
+    };
+  }
+
+  it("focuses the fee review before typing and announces its expanded state", async () => {
+    const { trigger, panel, confirm } = await begin();
+    expect(panel).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(confirm).toBeDisabled();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
+  it("connects the confirmation field to consequences and the current estimate", async () => {
+    const { input } = await begin();
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(T.removeChain));
+    expect(input).toHaveAccessibleDescription(expect.stringContaining("0.000000000001 UNIT"));
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.orders));
+  });
+
+  it("returns to the opener after cancelling without submitting a request", async () => {
+    const { trigger, cancel } = await begin();
+    cancel.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("gives every fee review action a touch target", async () => {
+    const { trigger, refresh, input, cancel, confirm } = await begin();
+    for (const control of [trigger, refresh, input, cancel, confirm]) {
+      expect(control).toHaveClass("min-h-[44px]");
+    }
+  });
+});
+
 describe("local removal", () => {
   async function begin() {
     state.local = [{ address: state.proxy }];
