@@ -4,14 +4,21 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { DepositRecoveryFile } from "./DepositRecoveryFile";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
 import * as io from "@/lib/wallet/depositRecoveryIO";
-vi.mock("@/lib/wallet/depositRecoveryIO", async load => ({ ...await load<typeof io>(), downloadDepositFile: vi.fn() }));
-const file = { hash: `0x${"aa".repeat(32)}`, main: "wallet-a", units: "2500001", decimals: 6, ticker: "VQ", assetId: "local:7" };
-const r = { main: "wallet-a", attempt: null as typeof file | null, loading: false, failed: false, busy: false,
+import FileSaver from "file-saver";
+import { venueConfig } from "@/config/venue";
+import { encodeDepositRecovery } from "@/lib/wallet/depositRecoveryFile";
+vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
+const config = venueConfig.ok ? venueConfig.config : (() => { throw Error("test env required"); })();
+const hash = `0x${"aa".repeat(32)}`;
+const file = { hash, main: `0x${"11".repeat(32)}`, units: "2500001", decimals: 6, ticker: "VQ", assetId: "local:7",
+  version: 1, beforeBlock: "1000", beforeHash: hash, createdAt: 1, outcome: { state: "unknown", hash } } as const;
+const encoded = encodeDepositRecovery(file, config);
+const r = { main: String(file.main), attempt: null as typeof file | null, loading: false, failed: false, busy: false,
   previewFile: vi.fn(), restore: vi.fn(), exportFile: vi.fn() };
 beforeEach(() => {
-  r.main = "wallet-a"; r.attempt = null; r.loading = r.failed = r.busy = false;
-  r.previewFile.mockReset().mockReturnValue(file); r.restore.mockReset().mockResolvedValue(undefined); r.exportFile.mockReset().mockReturnValue("public file");
-  vi.mocked(io.downloadDepositFile).mockReset();
+  r.main = file.main; r.attempt = null; r.loading = r.failed = r.busy = false;
+  r.previewFile.mockReset().mockReturnValue(file); r.restore.mockReset().mockResolvedValue(undefined); r.exportFile.mockReset().mockReturnValue(encoded);
+  vi.mocked(FileSaver.saveAs).mockReset();
 });
 const view = (onReviewChange = vi.fn()) => render(<DepositRecoveryFile recovery={r as never} onReviewChange={onReviewChange} />);
 const choose = async () => {
@@ -51,9 +58,9 @@ it("discards a late FileReader result after a wallet change or another tab's sav
 it("downloads a public reference and reports a failed download without clearing the record", async () => {
   r.attempt = file; view();
   await userEvent.click(screen.getByRole("button", { name: T.fileSave }));
-  expect(r.exportFile).toHaveBeenCalledWith(file.hash); expect(io.downloadDepositFile).toHaveBeenCalledWith("public file");
+  expect(r.exportFile).toHaveBeenCalledWith(file.hash); expect(FileSaver.saveAs).toHaveBeenCalledWith(expect.any(Blob), "transfer-aaaaaaaaaaaa.json");
   expect(screen.getByText(T.fileDownload)).toBeInTheDocument();
-  vi.mocked(io.downloadDepositFile).mockImplementationOnce(() => { throw Error("blocked"); });
+  vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("blocked"); });
   await userEvent.click(screen.getByRole("button", { name: T.fileSave }));
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(T.fileDownloadFailed));
   expect(screen.queryByText(T.fileDownload)).not.toBeInTheDocument(); expect(r.attempt).toBe(file);
@@ -77,7 +84,7 @@ it("separates a missing transfer from an uncertain browser download", async () =
   r.exportFile.mockImplementationOnce(() => { throw Error("private journal details"); });
   view();
   await userEvent.click(screen.getByRole("button", { name: T.fileSave }));
-  expect(io.downloadDepositFile).not.toHaveBeenCalled();
+  expect(FileSaver.saveAs).not.toHaveBeenCalled();
   const error = screen.getByRole("alert");
   expect(error).toHaveTextContent(/reload.*check.*saved transfer/i);
   expect(error).not.toHaveTextContent(/private|download/i);
@@ -90,7 +97,7 @@ it("keeps the browser result uncertain and clears earlier download feedback", as
   const action = screen.getByRole("button", { name: T.fileSave });
   await userEvent.click(action);
   expect(screen.getByRole("status")).toHaveTextContent(T.fileDownload);
-  vi.mocked(io.downloadDepositFile).mockImplementationOnce(() => { throw Error("private browser details"); });
+  vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("private browser details"); });
   await userEvent.click(action);
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   const error = screen.getByRole("alert");
@@ -98,3 +105,20 @@ it("keeps the browser result uncertain and clears earlier download feedback", as
   expect(error).not.toHaveTextContent(/private/i);
   expect(r.attempt).toBe(file);
 });
+
+it.each([{ units: "2" }, { ticker: "OTHER" }, { beforeBlock: "999" }, { createdAt: 2 }])(
+  "refuses changed public details even with the same transfer hash %o", async change => {
+    r.attempt = file;
+    r.exportFile.mockReturnValueOnce(encodeDepositRecovery({ ...file, ...change }, config));
+    view();
+    const action = screen.getByRole("button", { name: T.fileSave });
+    await userEvent.click(action);
+    expect(FileSaver.saveAs).not.toHaveBeenCalled();
+    const error = screen.getByRole("alert");
+    expect(error).toHaveTextContent(/reload.*saved transfer/i);
+    expect(action).toHaveAccessibleDescription(expect.stringContaining(error.textContent!));
+    await userEvent.click(action);
+    expect(FileSaver.saveAs).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  },
+);
