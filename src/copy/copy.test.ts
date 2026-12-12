@@ -210,6 +210,11 @@ describe("the Advanced view's word list (docs/UX.md 6.1)", () => {
     }
   });
 
+  it("keeps the order book heading in the Advanced vocabulary", () => {
+    expect(ADVANCED_TERMS.book).toBe("Order book");
+    expect(Object.values(TERMS)).not.toContain(ADVANCED_TERMS.book);
+  });
+
   it("calls the option Post only, as PR #44 shipped it, and keeps it out of TERMS", () => {
     expect(ADVANCED_TERMS.postOnly).toBe("Post only");
     expect(Object.values(TERMS)).not.toContain(ADVANCED_TERMS.postOnly);

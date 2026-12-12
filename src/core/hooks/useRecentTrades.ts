@@ -7,11 +7,12 @@ import { getIsDecreasingArray } from "../helpers";
 import { venueService } from "../utils/orderbookService/venue/service";
 
 export function useRecentTrades(market: string) {
-  const { data: recentTradesList, isLoading } = useQuery<PublicTrade[]>({
+  const { data: recentTradesList, isLoading, isFetching, isPaused, isError, refetch } = useQuery<PublicTrade[]>({
     queryKey: QUERY_KEYS.recentTrades(market),
     enabled: Boolean(market?.length > 0),
     queryFn: () => venueService().recentTrades(market, RECENT_TRADES_LIMIT),
     refetchOnMount: false,
+    meta: { errorShownInline: true },
   });
 
   const isDecreasing = getIsDecreasingArray(recentTradesList ?? []);
@@ -32,6 +33,10 @@ export function useRecentTrades(market: string) {
     // list behind a skeleton - that's the "data disappears" flicker when
     // hopping between markets.
     loading: isLoading,
+    isFetching,
+    isPaused,
+    isError,
+    refetch: () => market && !isPaused ? refetch({ cancelRefetch: false }) : undefined,
     isDecreasing,
     isPriceUp: currentTradePrice >= lastTradePrice,
   };

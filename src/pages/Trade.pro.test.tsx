@@ -53,6 +53,7 @@ const data = vi.hoisted(() => ({
   tickerLoading: false,
   tickersRead: 2,
   trades: [] as unknown[],
+  tradesPaused: false, tradesLoading: false, tradesFailed: false, tradesFetching: false, refreshTrades: vi.fn(),
   orders: [] as unknown[],
 }));
 const reset = () => {
@@ -63,6 +64,8 @@ const reset = () => {
   data.tickerLoading = false;
   data.tickersRead = 2;
   data.trades = [];
+  data.tradesPaused = data.tradesLoading = data.tradesFailed = data.tradesFetching = false;
+  data.refreshTrades.mockReset();
   data.orders = [ORDER];
 };
 reset();
@@ -71,7 +74,10 @@ beforeEach(reset);
 vi.mock("@orderbook/core/hooks", () => ({
   useMarkets: () => ({ list: data.markets, loading: false, isError: data.marketsError, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }),
   useOrderbook: () => ({ asks: ASKS, bids: [[0.4, 0.003]] }),
-  useRecentTrades: () => ({ list: data.trades }),
+  useRecentTrades: () => ({
+    list: data.trades, isPaused: data.tradesPaused, loading: data.tradesLoading, isError: data.tradesFailed,
+    isFetching: data.tradesFetching, refetch: data.refreshTrades,
+  }),
   useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: data.readFailed }),
   useCreateOrder: () => ({ mutateAsync: data.place, isPending: false }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -582,4 +588,69 @@ it("associates the Advanced waiting row with its six column headings", async () 
   expect(cells).toHaveLength(6);
   expect(cells[3]).toHaveTextContent("0.002");
   expect(within(cells[5]).getByRole("button", { name: "Cancel" })).toBeEnabled();
+});
+
+describe("Advanced recent trades", () => {
+  const panel = () => within(screen.getByRole("region", { name: "Recent trades" }));
+
+  it("reports an empty market only after a successful read", async () => {
+    await renderPro();
+    expect(panel().getByRole("status")).toHaveTextContent(/no recent trades/i);
+    expect(panel().queryByRole("alert")).toBeNull();
+  });
+
+  it("announces the first read without claiming there are no trades", async () => {
+    data.tradesLoading = data.tradesFetching = true;
+    await renderPro();
+    expect(panel().getByRole("status")).toHaveTextContent(/reading recent trades/i);
+    expect(panel().queryByText(/no recent trades/i)).toBeNull();
+  });
+
+  it("asks for a connection when the initial read is paused", async () => {
+    data.tradesPaused = true;
+    await renderPro();
+    expect(panel().getByRole("status")).toHaveTextContent(/connection/i);
+    expect(panel().queryByText(/no recent trades/i)).toBeNull();
+  });
+
+  it("keeps a successful background refresh quiet without hiding trades", async () => {
+    data.trades = [{ price: 7.25, qty: 1 }];
+    data.tradesFetching = true;
+    await renderPro();
+    expect(panel().getByText("7.25")).toBeVisible();
+    expect(panel().queryByRole("status")).toBeNull();
+    expect(panel().queryByRole("alert")).toBeNull();
+  });
+
+  it("identifies cached trades while the read waits for a connection", async () => {
+    data.tradesPaused = true;
+    data.trades = [{ price: 7.25, qty: 1 }];
+    await renderPro();
+    expect(panel().getByRole("status")).toHaveTextContent(/last check.*connection/i);
+    expect(panel().getByText("7.25")).toBeVisible();
+    expect(panel().queryByRole("button")).toBeNull();
+  });
+
+  it("offers a keyboard retry after failure without calling it empty", async () => {
+    data.tradesFailed = true;
+    await renderPro();
+    expect(panel().getByRole("alert")).toHaveTextContent(/could not read recent trades/i);
+    expect(panel().queryByText(/no recent trades/i)).toBeNull();
+    const retry = panel().getByRole("button", { name: /check trades/i });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(panel().getByRole("heading", { name: "Recent trades" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(data.refreshTrades).toHaveBeenCalledTimes(1);
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
+  it("keeps old trades labelled during a retry and prevents duplicate reads", async () => {
+    data.trades = [{ price: 7.25, qty: 1 }];
+    data.tradesFailed = data.tradesFetching = true;
+    await renderPro();
+    expect(panel().getByText("7.25")).toBeVisible();
+    expect(panel().getByRole("alert")).toHaveTextContent(/old|last check/i);
+    expect(panel().getByRole("button", { name: /checking trades/i })).toBeDisabled();
+  });
 });

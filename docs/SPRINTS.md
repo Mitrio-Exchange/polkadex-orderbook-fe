@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 196, Advanced recent trade read states (#56)
+
+Advanced now distinguishes an empty recent trade list from a read in progress, a paused connection or a failed read. A failed refresh keeps previous trades visible with a warning. Check trades retries the same pair, with focus on the heading while the control changes. The Advanced deck owns the order book heading.
+
+**Red run.**
+
+With .env.example, cb98638 reported 5 failed and 51 passed. At af171e1, 9 failed and 51 passed including paused reads and overlapping requests. At 03c80b7, 2 failed and 2,043 passed because the order book term belonged in Advanced. At 33684fa the retry focus check failed and 60 passed.
+
+**Green run.**
+
+All 2,046 focused tests passed. The full suite passed 7,084 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 120 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Lose focus on retry or drop the retry call separately | Keyboard retry |
+| Conflate empty and failed reads or drop loading copy separately | Empty and initial read |
+| Hide cached data warnings separately during a pause or a failed read | Paused and stale trades |
+| Enable repeat actions while reading | Disabled retry |
+| Allow a global error notification or hide the failure separately | Failed query and recovery |
+| Cancel an in-flight refresh on repeat | Shared request count |
+| Hide a paused initial read | Offline query state |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 4687ff7, #56, #307 keyboard access and #306 trade details. Traced the shared query, notification handler, ticker consumer, stream cache and Advanced shortcuts. Added checks for a paused connection, duplicate requests and recovery from a stream update. Review found that the retry could unmount under focus and leave Enter available to the order shortcut. Added a failing focus check, moved focus before fetching and retested. No order write or signing changes.
+
+**Remaining work.**
+
+Keep #56 open for wider copy checks and independent review. The read failures and stream updates were simulated. Next check keyboard access and reflow in the recent trade list (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: cb98638 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: cb98638 | src/pages/Trade.pro.test.tsx | src/copy/terminal.ts
+- TDD-red: cb98638 | src/core/hooks/useRecentTrades.test.tsx | src/core/hooks/useRecentTrades.ts
+- TDD-red: af171e1 | src/core/hooks/useRecentTrades.test.tsx | src/core/hooks/useRecentTrades.ts
+- TDD-red: af171e1 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 03c80b7 | src/copy/copy.test.ts | src/copy/advancedTerms.ts
+- TDD-red: 33684fa | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+
 ## 2026-12-12 - Iteration 195, Advanced waiting list access (#89)
 
 Advanced order list buttons wrap, scale with text and have a minimum height of 44px. Shared list buttons expose the selected option. Waiting orders have table headings and cells. Each row stacks with visible labels when its panel narrows, including when the order book moves beside it. A blocked cancellation warning spans the row.

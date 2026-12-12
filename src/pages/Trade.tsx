@@ -1,3 +1,4 @@
+import { ADVANCED_TERMS } from "@/copy/advancedTerms";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
 import { displayHistoryDecimal, historyPrice, remainingAmount, tradeSide } from "@/lib/trading/orderDetails";
 import { TERMINAL } from "@/copy/terminal";
@@ -466,7 +467,9 @@ function OrderbookPanel({
   book: ReturnType<typeof useBookLevels>;
   onPickPrice: (row: BookRow) => void;
 }) {
-  const { list: trades } = useRecentTrades(market?.id || id) as any;
+  const { list: trades, loading, isError, isFetching, isPaused, refetch } = useRecentTrades(market?.id || id);
+  const tradesHeading = useId();
+  const tradesTitle = useRef<HTMLHeadingElement>(null);
   const [multiple, setMultiple] = useState<1 | 10 | 100>(1);
   const asks = bestLevels(book?.asks ?? [], "Ask").slice(0, 12).reverse();
   const bids = bestLevels(book?.bids ?? [], "Bid").slice(0, 12);
@@ -474,30 +477,49 @@ function OrderbookPanel({
   return (
     <Card className="flex flex-col overflow-hidden">
       <div className="px-3 py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
-        <span>Order book</span>
+        <span>{ADVANCED_TERMS.book}</span>
         <select className="min-h-[44px] min-w-[44px]" aria-label={TERMINAL.grouping} value={multiple} onChange={event => setMultiple(Number(event.target.value) as 1 | 10 | 100)}>
           {[1, 10, 100].map(n => <option key={n} value={n}>{n}x</option>)}
         </select>
         <span>{market?.quoteAsset?.ticker}</span>
       </div>
       <div className="grid grid-cols-2 px-3 py-1.5 text-[11px] text-muted">
-        <span>Price</span>
-        <span className="text-right">Size</span>
+        <span>{HISTORY.tradePrice}</span>
+        <span className="text-right">{TERMINAL.size}</span>
       </div>
       {multiple === 1 ? <BookRows market={market} asks={asks} bids={bids} pick={onPickPrice} /> :
         <GroupedBook market={market} multiple={multiple} pick={onPickPrice} />}
-      <div className="px-3 py-2 text-xs font-semibold text-muted border-t border-border">Recent trades</div>
-      <div className="max-h-40 overflow-y-auto no-scrollbar">
-        {(trades || []).slice(0, 20).map((t: any, i: number) => (
-          <div key={i} className="grid grid-cols-2 px-3 py-1 text-xs">
-            {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
-            <span className={cn("mono", tradeToneClass(t.price_change))}>
-              {stepped(t.price ?? t[0], market?.quotePrecision)}
-            </span>
-            <span className="text-right mono text-muted">{stepped(t.qty ?? t.amount ?? t[1], market?.basePrecision)}</span>
+      <section aria-labelledby={tradesHeading} className="border-t border-border">
+        <h2 id={tradesHeading} ref={tradesTitle} tabIndex={-1} className="px-3 py-2 text-xs font-semibold text-muted">{TERMINAL.recentTrades}</h2>
+        {isPaused ? (
+          <p role="status" className="px-3 pb-2 text-sm">{trades.length ? TERMINAL.tradesPausedCached : TERMINAL.tradesPaused}</p>
+        ) : isError ? (
+          <div className="px-3 pb-2 text-sm">
+            <p role="alert">{trades.length ? TERMINAL.tradesStale : TERMINAL.tradesFailed}</p>
+            <Button variant="secondary" className="mt-2 min-h-[44px] max-w-full" disabled={isFetching}
+              onClick={() => {
+                // The retry can disappear immediately. Keep Enter away from the order shortcut.
+                tradesTitle.current?.focus();
+                void refetch();
+              }}>
+              {isFetching ? TERMINAL.checkingTrades : TERMINAL.checkTrades}
+            </Button>
           </div>
-        ))}
-      </div>
+        ) : !trades.length && (
+          <p role="status" className="px-3 pb-2 text-sm">{loading || isFetching ? TERMINAL.tradesLoading : TERMINAL.tradesEmpty}</p>
+        )}
+        <div className="max-h-40 overflow-y-auto no-scrollbar">
+          {trades.slice(0, 20).map((t: any, i: number) => (
+            <div key={i} className="grid grid-cols-2 px-3 py-1 text-xs">
+              {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
+              <span className={cn("mono", tradeToneClass(t.price_change))}>
+                {stepped(t.price ?? t[0], market?.quotePrecision)}
+              </span>
+              <span className="text-right mono text-muted">{stepped(t.qty ?? t.amount ?? t[1], market?.basePrecision)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
     </Card>
   );
 }
