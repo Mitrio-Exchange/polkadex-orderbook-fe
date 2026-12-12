@@ -160,6 +160,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
   const [problem, setProblem] = useState<{ message: string } | null>(null);
   const error = problem?.message;
   const setError = (message: string | null) => setProblem(message ? { message } : null);
+  const activeKeyName = useRef<HTMLDivElement>(null);
   const removalTrigger = useRef<HTMLButtonElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const unlockId = useId();
@@ -229,7 +230,11 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
             <div className="flex items-start gap-3">
               <RiShieldKeyholeLine className="w-5 h-5 text-accent-2 shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-sm flex items-center gap-2">
+                <div
+                  ref={removing?.address === e.address ? activeKeyName : undefined}
+                  tabIndex={-1}
+                  className="font-semibold text-sm flex items-center gap-2"
+                >
                   {e.name || S.deviceKey}
                   {isSelected && (
                     <span className="text-[10px] text-accent-2 border border-accent/40 rounded px-1.5 py-0.5">
@@ -311,7 +316,8 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 endsSession={isSelected}
                 onCancel={() => {
                   setRemoving(null);
-                  removalTrigger.current?.focus();
+                  if (removalTrigger.current?.disabled) activeKeyName.current?.focus();
+                  else removalTrigger.current?.focus();
                 }}
                 onConfirm={async (review) => {
                   setSending(true);
