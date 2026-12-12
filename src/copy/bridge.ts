@@ -2,6 +2,8 @@ import { TERMS } from "./terms";
 
 export const BRIDGE = {
   receive: "You receive",
+  below: (limit: string) => `less than ${limit}`,
+  extraNeeded: (amount: string, coin: string) => `You need ${amount} ${coin} more.`,
   walletPayer: "Paid from your wallet",
   amountPayer: "Taken from the amount",
   networkPayer: (network: string) => `Paid on ${network}`,

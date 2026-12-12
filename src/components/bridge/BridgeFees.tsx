@@ -7,6 +7,9 @@ import {
 } from "@/lib/bridge/feeBreakdown";
 import { num } from "@/lib/format";
 
+const displayAmount = (value: number, places = 6) =>
+  value > 0 && value < 0.000001 ? BRIDGE.below("0.000001") : num(value, places);
+
 /**
  * The fee panel for a bridge.
  *
@@ -45,10 +48,15 @@ export function BridgeFees(props: BridgeCostInput) {
                       // number the user can act on, and it would be wrong.
                       <span className="text-muted">{BRIDGE.walletFee}</span>
                     ) : (
-                      `${num(line.amount, 6)} ${line.token}`
+                      `${displayAmount(line.amount)} ${line.token}`
                     )}
                   </span>
                 </div>
+                {line.payer === "polkadex-account" && costs.gas.state === "needs-gas" && costs.gas.hasSome && (
+                  <p className="text-xs text-muted">
+                    {BRIDGE.extraNeeded(displayAmount(costs.gas.shortfall, 12), line.token)}
+                  </p>
+                )}
                 {line.note && (
                   <p className="text-[11px] text-muted/80 max-w-prose">{line.note}</p>
                 )}
@@ -60,7 +68,7 @@ export function BridgeFees(props: BridgeCostInput) {
         <div className="border-t border-border pt-2 flex justify-between gap-3">
           <span className="font-semibold">{BRIDGE.receive}</span>
           <span className="mono font-semibold">
-            {num(costs.youReceive, 6)} {props.assetTicker}
+            {displayAmount(costs.youReceive)} {props.assetTicker}
           </span>
         </div>
 
