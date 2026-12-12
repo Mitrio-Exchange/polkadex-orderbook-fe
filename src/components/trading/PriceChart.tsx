@@ -64,7 +64,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     let backoffMs = 0;
     let stopped = false;
     // A short update cannot establish whether the full history was empty.
-    let needsHistory = true;
+    let coveredUntil: number | null = null;
 
     setBars([]);
     setError(null);
@@ -90,10 +90,10 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
         return;
       }
       inFlight = true;
-      const readWindow = needsHistory ? initialWindow : pollWindow;
-      const result = await fetchHistory({
-        marketName, resolution, ...readWindow(resolution, Date.now()), signal: controller.signal,
-      });
+      const now = Date.now();
+      const recent = pollWindow(resolution, now);
+      const range = coveredUntil === null || recent.fromMs > coveredUntil ? initialWindow(resolution, now) : recent;
+      const result = await fetchHistory({ marketName, resolution, ...range, signal: controller.signal });
       inFlight = false;
       if (stopped) return;
 
@@ -104,7 +104,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
         console.warn(result.message);
         setError(result.message || CHART_COPY.failed);
       } else {
-        needsHistory = false;
+        coveredUntil = range.toMs;
         setError(null);
         if (result.kind === "bars") setBars(current => mergeBars(current, result.bars));
       }
@@ -272,7 +272,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
             ) : (
               <p className="text-sm text-muted max-w-xs">
                 {view.state === "empty"
-                  ? CHART_COPY.empty
+                  ? (resolution === "1D" ? CHART_COPY.emptyDaily : CHART_COPY.empty)
                   : view.state === "unsupported"
                     ? CHART_COPY.unsupported
                     : CHART_COPY.unconfigured}
