@@ -39,11 +39,17 @@ export type TickerTone = "up" | "down" | "flat" | "unknown";
  * The GraphQL layer returns numeric fields as strings, and an empty string
  * parses to NaN rather than throwing - so `""` has to land here, not on zero.
  */
-export const isAbsent = (v: number | string | null | undefined): boolean => {
-  if (v === undefined || v === null) return true;
-  if (typeof v === "string" && v.trim() === "") return true;
-  const n = typeof v === "string" ? parseFloat(v) : v;
-  return typeof n !== "number" || !Number.isFinite(n);
+type TickerValue = number | string | null | undefined;
+
+function unsignedValue(v: TickerValue) {
+  if (typeof v === "string" && v.length <= 100) return canonicalAmountText(v);
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+}
+
+// A change can have either sign. Prices and volumes cannot.
+export const isAbsent = (v: TickerValue): boolean => {
+  if (typeof v === "number") return !Number.isFinite(v);
+  return typeof v !== "string" || unsignedValue(v.replace(/^[+-]/, "")) === null;
 };
 
 /**
@@ -56,8 +62,7 @@ export const tickerNumber = (
   dp?: number
 ): string => {
   // Preserve the venue decimal string. Only explicit display caps (such as volume) round.
-  const value = typeof v === "string" && v.length <= 100 ? canonicalAmountText(v)
-    : typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+  const value = unsignedValue(v);
   if (value === null) return UNKNOWN_FIGURE;
   const figure = new BigNumber(value);
   return (dp === undefined ? figure : figure.decimalPlaces(dp, BigNumber.ROUND_HALF_UP)).toFormat();
@@ -79,7 +84,7 @@ export const tickerChange = (
   v: number | string | null | undefined
 ): { text: string; tone: TickerTone } => {
   if (isAbsent(v)) return { text: UNKNOWN_FIGURE, tone: "unknown" };
-  const n = typeof v === "string" ? parseFloat(v) : (v as number);
+  const n = Number(v);
   // Exactly flat is its own tone: green on a 0.00% move implies a rise that did
   // not happen, and the neutral colour reads as "unchanged", which is true.
   const tone: TickerTone = n > 0 ? "up" : n < 0 ? "down" : "flat";
@@ -100,8 +105,8 @@ export const hasTickerData = (market: {
 } | null | undefined): boolean => {
   if (!market) return false;
   return (
-    !isAbsent(market.last) ||
-    !isAbsent(market.volume) ||
+    unsignedValue(market.last) !== null ||
+    unsignedValue(market.volume) !== null ||
     !isAbsent(market.price_change_percent_num)
   );
 };
@@ -123,7 +128,7 @@ export const dayFiguresShown = (
     price_change_percent_num?: number | string | null;
   }> | null | undefined
 ): boolean =>
-  !!markets?.some((m) => !isAbsent(m.volume) || !isAbsent(m.price_change_percent_num));
+  !!markets?.some((m) => unsignedValue(m.volume) !== null || !isAbsent(m.price_change_percent_num));
 
 /**
  * What the screens may say about 24-hour figures (issue #52).
