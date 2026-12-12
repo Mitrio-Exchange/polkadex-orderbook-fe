@@ -661,6 +661,35 @@ describe("adding a key from its secret words", () => {
   };
   const scope = { markets: ["native_local:7"], perOrder: "1000000000", rolling: "5000000000", expiresAt: "649000" };
 
+  it("names the recovery destination and returns to the chosen address", async () => {
+    await reachImport();
+    const back = screen.getByRole("button", { name: C.backToAddresses });
+    await userEvent.click(back);
+    expect(screen.getByRole("button", { name: /My wallet/ })).toHaveFocus();
+    expect(screen.queryByLabelText(S.phrase)).toBeNull();
+    expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
+  });
+
+  it("names the exact backup destination during recovery", async () => {
+    await reachImport();
+    const help = screen.getByText(C.backupFile);
+    expect(help).toHaveTextContent(TERMS.funds);
+    expect(help).toHaveTextContent(FUNDS.device);
+  });
+
+  it("offers a recovery retry without claiming the checked words failed", async () => {
+    provider.onImportFromMnemonic.mockRejectedValueOnce(new Error("local store unavailable"));
+    limits.value = { state: "unlimited" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    const message = await screen.findByRole("alert");
+    expect(message).toHaveTextContent(S.addFailed);
+    expect(message).not.toHaveTextContent(/words|local store unavailable/i);
+    expect(message).toHaveTextContent(/try again|retry/i);
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
+  });
+
   it("starts key recovery at the instructions before tabbing to the words", async () => {
     await reachImport();
     expect(screen.getByRole("heading", { name: S.importTitle })).toHaveFocus();
