@@ -392,6 +392,35 @@ describe("linked keys page with its real query hook", () => {
     expect(start).toHaveFocus();
   });
 
+  it("returns backup export focus to the correct key after switching", async () => {
+    state.local = [{ address: state.proxy }, { address: "second" }];
+    open();
+    const [first, second] = await screen.findAllByRole("button", { name: /back up/i });
+    await userEvent.click(first);
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "first key phrase");
+    await userEvent.click(second);
+    expect(screen.getByLabelText(R.backupPassword)).toHaveValue("");
+    expect(second).toHaveAttribute("aria-expanded", "true");
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(second).toHaveFocus();
+    expect(second).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("focuses repeated backup export errors without exposing wallet details", async () => {
+    state.export.mockImplementation(() => { throw new Error("private detail"); });
+    await startBackupExport();
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "my backup file phrase");
+    await userEvent.type(screen.getByLabelText(R.backupConfirm), "my backup file phrase");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
+      expect(screen.getByRole("alert")).toHaveFocus();
+      expect(screen.getByRole("alert")).toHaveTextContent(R.backupFailed);
+      expect(screen.queryByText(/private detail/)).toBeNull();
+    }
+    expect(state.success).not.toHaveBeenCalled();
+  });
+
   it("shows an export failure in the backup form without a success toast", async () => {
     state.local = [{ address: state.proxy }];
     state.export.mockImplementation(() => { throw new Error("file writer failed"); });

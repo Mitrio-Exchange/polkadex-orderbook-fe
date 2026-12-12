@@ -41,6 +41,22 @@ test("restores an encrypted development key locally and recognizes it after relo
   await expect(page.getByText(copy.restoredHere)).toBeVisible();
 
   await expect.soft(open).toBeFocused({ timeout: 600 });
+  await page.setViewportSize({ width: 320, height: 720 });
+  const save = page.getByRole("button", { name: "Back up", exact: true });
+  await save.press("Enter", { timeout: 10000 });
+  const cancel = page.getByRole("button", { name: "Not now", exact: true });
+  const download = page.getByRole("button", { name: "Download backup" });
+  const fresh = page.getByLabel(copy.backupPassword, { exact: true });
+  for (const control of [save, page.getByLabel(copy.unlockPassword), fresh, page.getByLabel(copy.backupConfirm), cancel, download]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await download.press("Enter");
+  await expect.soft(fresh).toBeFocused({ timeout: 600 });
+  await cancel.press("Enter");
+  await expect.soft(save).toBeFocused({ timeout: 600 });
   await page.reload();
   await open.click();
   await picker.setInputFiles(file);
