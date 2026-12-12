@@ -322,6 +322,42 @@ describe("buying with the Simple view", () => {
     expect(state.mutateAsync).toHaveBeenCalledOnce();
   });
 
+  it.each(["buy", "sell"])("returns keyboard focus to the editable %s amount after a refusal", async (side) => {
+    const user = userEvent.setup();
+    state.mutateAsync.mockRejectedValue(new VenueError({
+      kind: "rejected", reason: "InsufficientFunds", status: 202, message: "refused",
+    }));
+    open();
+    if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+    await user.type(screen.getByRole("textbox"), "30");
+    const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+    const opener = screen.getByRole("button", { name: label });
+    opener.focus();
+    await user.keyboard("{Enter}");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
+    const edit = await screen.findByRole("button", { name: T.tryAgain });
+    edit.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const amount = screen.getByRole("textbox");
+    expect(amount).toHaveValue("30");
+    expect(amount).toHaveFocus();
+    await user.keyboard("{Control>}a{/Control}20");
+    expect(amount).toHaveValue("20");
+    expect(state.mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it("returns keyboard focus to the opener on review Back without sending", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.type(screen.getByRole("textbox"), "30");
+    const opener = screen.getByRole("button", { name: T.buyButton("PDEX") });
+    await user.click(opener);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.back }));
+    expect(opener).toHaveFocus();
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+
   it("keeps a lost response unknown even when it carries a balance refusal name", async () => {
     state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", reason: "InsufficientFunds", message: "lost response" }));
     open();
