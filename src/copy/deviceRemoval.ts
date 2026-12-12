@@ -1,5 +1,7 @@
 export const DEVICE_REMOVAL = {
-  removedHere: "Removed from this browser",
+  removingHere: "Removing the key from this browser...",
+  removedHere: "Key removed from this browser",
+  removalUnknown: "We could not confirm removal. Reload this page and check your keys in this browser.",
   removeUnavailable: "The key could not be removed here. Reload the page and try again.",
   restore: "Use a backup file to restore a key",
   restoreFile: "Backup file",

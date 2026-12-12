@@ -315,7 +315,12 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                   try {
                     if (removing.kind === "device") {
                       if (!onRemoveTradingAccountFromDevice) throw new Error(R.removeUnavailable);
-                      await onRemoveTradingAccountFromDevice(e.address);
+                      try {
+                        await onRemoveTradingAccountFromDevice(e.address);
+                      } catch {
+                        // The key may already be gone if session cleanup failed.
+                        throw new Error(R.removalUnknown);
+                      }
                       toast.success(R.removedHere);
                     } else {
                       if (!onRemoveTradingAccountFromChain) throw new Error(R.wrongWallet);
@@ -654,7 +659,7 @@ function RemovalConfirm({
             if (kind === "chain") { setNeedsReview(true); setTyped(""); }
           } finally { setBusy(false); }
         }}>
-          {busy ? R.busy : d.label}
+          {busy ? (local ? R.removingHere : R.busy) : d.label}
         </Button>
       </div>
     </div>

@@ -243,7 +243,6 @@ export const ConnectWalletProvider = ({
     wallet.remove(value);
     // The key's session goes with the key: nothing in this tab reads with it any more.
     venueService().forget(value);
-    onHandleAlert("Trading account removed from device");
   };
 
   const onExportTradeAccount = downloadKeyBackup;
