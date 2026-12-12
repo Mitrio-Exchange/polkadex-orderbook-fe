@@ -612,6 +612,21 @@ describe("Advanced recent trades", () => {
     expect(data.place).not.toHaveBeenCalled();
   });
 
+  it("omits unavailable units and links the cached trade warning to the table", async () => {
+    data.markets = [{ ...MARKET, baseAsset: { ...MARKET.baseAsset, ticker: " " },
+      quoteAsset: { ...MARKET.quoteAsset, ticker: undefined } }];
+    data.trades = [{ price: 7.25, qty: 1 }];
+    data.tradesFailed = true;
+    await renderPro();
+    const table = panel().getByRole("table");
+    expect(within(table).getAllByRole("columnheader").map(el => el.textContent)).toEqual(["Price", "Size"]);
+    expect(table).toHaveAccessibleDescription(panel().getByRole("alert").textContent!);
+    const retry = panel().getByRole("button", { name: /check trades/i });
+    retry.focus();
+    await userEvent.tab();
+    expect(table).toHaveFocus();
+  });
+
   it("reports an empty market only after a successful read", async () => {
     await renderPro();
     expect(panel().getByRole("status")).toHaveTextContent(/no recent trades/i);
