@@ -1,3 +1,4 @@
+import { AllMarketsCancel } from "../../src/components/trading/AllMarketsCancel";
 import { CancelAllOrdersButton } from "../../src/components/trading/CancelAllOrdersButton";
 import { AdvancedOrderReview } from "../../src/components/trading/AdvancedOrderReview";
 import { captureOrder } from "../../src/lib/trade/advancedReview";
@@ -55,7 +56,9 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("marketCancel") ? (
+        {params.has("allMarketsCancel") ? (
+          <div className="flex flex-wrap px-3"><AllMarketsCancel count={3} /></div>
+        ) : params.has("marketCancel") ? (
           <div className="flex flex-wrap px-3">
             <CancelAllOrdersButton orders={[{ orderId: "61", status: "OPEN", market: "native-local:7" }]}
               market="native-local:7" marketLabel={params.has("longMarket") ? "LONGASSETNAME/LONGQUOTENAME" : "Unit/VQ"} />

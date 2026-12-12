@@ -33,14 +33,14 @@ export function AllMarketsCancel({ count }: { count: number | null }) {
     });
   };
   return <>
-    {eligible && <Button size="sm" variant="secondary" disabled={cancel.isPending || gate.unlockFor !== null}
+    {eligible && <Button className="min-h-[44px] max-w-full [overflow-wrap:anywhere]" variant="secondary" disabled={cancel.isPending || gate.unlockFor !== null}
       onClick={() => { setResult(""); setError(""); setReview(true); }}>{T.bulk(count)}</Button>}
-    {eligible && <Sheet open={review} onClose={() => setReview(false)} label={TRADE_VIEW.cancelWaiting}>
+    {eligible && <Sheet scrollable open={review} onClose={() => setReview(false)} label={TRADE_VIEW.cancelWaiting}>
       <h2 className="font-semibold">{TRADE_VIEW.cancelWaiting}</h2>
       <p>{T.waiting(count)}</p><p>{T.scope}</p><p>{TRADE_VIEW.losePlace}</p>
       <div className="mt-4 flex flex-wrap gap-2 justify-end">
-        <Button variant="secondary" onClick={() => setReview(false)}>{T.keep}</Button>
-        <Button onClick={confirm}>{T.bulk(count)}</Button>
+        <Button className="min-h-[44px] max-w-full" variant="secondary" onClick={() => setReview(false)}>{T.keep}</Button>
+        <Button className="min-h-[44px] max-w-full [overflow-wrap:anywhere]" onClick={confirm}>{T.bulk(count)}</Button>
       </div>
     </Sheet>}
     {result && <p role="status">{result}</p>}
