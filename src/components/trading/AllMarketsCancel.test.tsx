@@ -26,11 +26,12 @@ it("sends one approved account-wide request and retains the actual result as the
 it("discloses an unknown response and a failed request without retrying either", async () => {
   bulk.mockReset().mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("connection lost"));
   render(<AllMarketsCancel count={1} />);
-  for (const text of ["Check your waiting orders. The cancelled count is unknown.", "connection lost"]) {
+  for (const role of ["status", "alert"]) {
     const name = "Cancel all on all markets (1)";
     await userEvent.click(screen.getByRole("button", {name}));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name}));
-    expect(await screen.findByText(text)).toBeVisible();
+    expect(await screen.findByRole(role)).toHaveTextContent("Check your waiting orders. The cancelled count is unknown.");
+    expect(screen.queryByText("connection lost")).toBeNull();
   }
   expect(bulk).toHaveBeenCalledTimes(2);
 });

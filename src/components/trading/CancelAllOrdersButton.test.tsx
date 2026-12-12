@@ -88,3 +88,13 @@ it("sends only the market ID after explicit approval", async () => {
   expect(bulk).toHaveBeenCalledTimes(1);
   expect(bulk).toHaveBeenCalledWith({ market: "PDEX-2" });
 });
+
+it("shows a waiting order check instead of raw market cancellation diagnostics", async () => {
+  pair.isLocked = false;
+  bulk.mockRejectedValueOnce(new Error("DELETE /v1/orders: connection lost"));
+  render(control());
+  await review(); await confirm();
+  expect(await screen.findByRole("alert")).toHaveTextContent(TERMINAL.unchecked);
+  expect(screen.queryByText(/DELETE/)).toBeNull();
+  expect(bulk).toHaveBeenCalledTimes(1);
+});

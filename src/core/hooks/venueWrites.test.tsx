@@ -1,3 +1,4 @@
+import { TERMINAL } from "@/copy/terminal";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -230,4 +231,25 @@ it("uses the account-wide operation only on explicit request and reports the act
   cancelAll.mockClear();
   await act(async () => { await expect(all.result.current.mutateAsync({ market: "" })).rejects.toThrow(); });
   expect(cancelAll).not.toHaveBeenCalled();
+});
+
+it.each([{ market: "native-local:7" }, { allMarkets: true as const }])("keeps a lost bulk reply unknown for %j", async scope => {
+  const lost = new TypeError("Rejected: bad_nonce at DELETE /v1/orders");
+  cancelAll.mockRejectedValueOnce(lost);
+  const { result } = renderHook(() => useCancelAllOrders(), { wrapper });
+  await act(async () => { await expect(result.current.mutateAsync(scope)).rejects.toBe(lost); });
+  expect(toast.onHandleError).toHaveBeenCalledWith(TERMINAL.unchecked);
+  expect(toast.onHandleAlert).not.toHaveBeenCalled();
+  expect(cancelAll).toHaveBeenCalledTimes(1);
+});
+
+it("distinguishes a confirmed bulk refusal and gives a next step", async () => {
+  const denied = rejection("OutOfScopeMarket", "DELETE /v1/orders");
+  cancelAll.mockRejectedValueOnce(denied);
+  const { result } = renderHook(() => useCancelAllOrders(), { wrapper });
+  await act(async () => { await expect(result.current.mutateAsync({ market: MARKET.id })).rejects.toBe(denied); });
+  expect(toast.onHandleError).toHaveBeenCalledWith(expect.stringMatching(/refused.*check/i));
+  expect(toast.onHandleError).not.toHaveBeenCalledWith(denied.message);
+  expect(toast.onHandleAlert).not.toHaveBeenCalled();
+  expect(cancelAll).toHaveBeenCalledTimes(1);
 });
