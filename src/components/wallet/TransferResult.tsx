@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Card, Button } from "@/ui";
 import { WALLET } from "@/lib/routes/wallet";
@@ -15,18 +15,34 @@ export type TransferResultValue = { outcome: TransferOutcome; amount: string; ti
 
 function TradingUpdate({ target, afterApplied }: { target: DepositProgressTarget; afterApplied?: ReactNode }) {
   const { state, checking, refresh, contextMismatch } = useDepositProgress(target);
-  if (contextMismatch) return <p role="status">{T.checkContext}</p>;
+  const id = useId();
+  const status = useRef<HTMLParagraphElement>(null);
+  const retryFocused = useRef(false);
+  const applied = state === "applied" && !checking && !contextMismatch;
+  useLayoutEffect(() => {
+    if (!applied && !contextMismatch) return;
+    if (retryFocused.current && document.activeElement === document.body) status.current?.focus();
+    retryFocused.current = false;
+  }, [applied, contextMismatch]);
+
+  if (contextMismatch) return <p ref={status} tabIndex={-1} role="status">{T.checkContext}</p>;
   return <div className="flex flex-col gap-2">
-    <p role="status">{checking ? T.checking : state === "applied" ? T.applied : state === "failed" ? T.checkFailed : T.waiting}</p>
-    {state === "applied" && !checking ? <><p className="text-xs text-muted">{T.reported}</p>{afterApplied}</>
-      : <Button variant="secondary" disabled={checking} onClick={() => { void refresh(); }}>{T.check}</Button>}
+    <p id={id} ref={status} role="status" tabIndex={-1} aria-describedby={applied ? `${id}-balance` : undefined}>
+      {checking ? T.checking : applied ? T.applied : state === "failed" ? T.checkFailed : T.waiting}
+    </p>
+    {applied ? <><p id={`${id}-balance`} className="text-xs text-muted">{T.reported}</p>{afterApplied}</>
+      : <Button variant="secondary" className="min-h-[44px] aria-disabled:opacity-50"
+          aria-describedby={id} aria-disabled={checking}
+          onFocus={() => { retryFocused.current = true; }}
+          onBlur={() => { retryFocused.current = false; }}
+          onClick={() => { if (!checking) void refresh(); }}>{T.check}</Button>}
   </div>;
 }
 
 export function TransferReference({ hash }: { hash: string }) {
   return <div className="text-xs">
     <p>{T.reference}</p><code className="select-all break-all">{hash}</code>
-    <Button variant="secondary" onClick={async () => {
+    <Button variant="secondary" className="min-h-[44px] max-w-full" onClick={async () => {
       try { await navigator.clipboard.writeText(hash); toast.success(T.copied); }
       catch { toast.error(T.copyFailed); }
     }}>{T.copy}</Button>
@@ -54,10 +70,10 @@ export function TransferResult({ result, back, scope, title = T.title, backLabel
     {outcome.state === "unknown" && <p>{T.noRepeat}</p>}
     {hash && <TransferReference hash={hash} />}
     {scope ?? <p className="text-xs text-muted">{T.scope}</p>}
-    <Link className="text-accent-2 font-semibold" to={WALLET.root}>{T.funds}</Link>
+    <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={WALLET.root}>{T.funds}</Link>
     {/* Lands on the list the result is about: a send is collected from the
         withdrawals tab, an add appears on the deposits tab (review of sprint 2). */}
-    <Link className="text-accent-2 font-semibold" to={historyLink(tab ?? (outcome.state === "requested" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits))}>{T.activity}</Link>
-    {outcome.state !== "unknown" && back && <Button variant="secondary" disabled={busy} onClick={back}>{backLabel}</Button>}
+    <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={historyLink(tab ?? (outcome.state === "requested" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits))}>{T.activity}</Link>
+    {outcome.state !== "unknown" && back && <Button variant="secondary" className="min-h-[44px]" disabled={busy} onClick={back}>{backLabel}</Button>}
   </Card>;
 }

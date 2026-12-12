@@ -89,3 +89,98 @@ it("restores a real read-only retry when the original wallet returns", async () 
   expect(mock.read).toHaveBeenCalledTimes(2);
   expect(mock.read).toHaveBeenLastCalledWith("41", expect.any(AbortSignal));
 });
+
+it("gives transfer result actions and destinations touch targets", async () => {
+  render(<MemoryRouter><TransferResult back={vi.fn()} result={{
+    outcome: target.receipt, amount: "1", ticker: "UNIT", context: target,
+  }} /></MemoryRouter>, { wrapper });
+  await screen.findByText(P.waiting);
+  for (const name of [P.check, P.copy, P.again]) {
+    expect(screen.getByRole("button", { name })).toHaveClass("min-h-[44px]");
+  }
+  for (const name of [P.activity, P.funds]) {
+    expect(screen.getByRole("link", { name })).toHaveClass("min-h-[44px]");
+  }
+});
+
+it("describes the transfer retry with the current status", async () => {
+  mock.read.mockRejectedValueOnce(Error("offline"));
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.checkFailed);
+  const action = screen.getByRole("button", { name: P.check });
+  expect(action).toHaveAccessibleDescription(P.checkFailed);
+  await userEvent.click(action);
+  await screen.findByText(P.waiting);
+  expect(action).toHaveAccessibleDescription(P.waiting);
+});
+
+it("moves keyboard focus to exchange progress when the transfer retry disappears", async () => {
+  mock.read.mockRejectedValueOnce(Error("offline")).mockResolvedValue("applied");
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.checkFailed);
+  screen.getByRole("button", { name: P.check }).focus();
+  await userEvent.keyboard("{Enter}");
+  const report = await screen.findByText(P.applied);
+  expect(report).toHaveFocus();
+  expect(report).toHaveAccessibleDescription(P.reported);
+  expect(mock.read).toHaveBeenCalledTimes(2);
+});
+
+it.each([true, false])("retains focus during a transfer read and respects navigation away: %s", async move => {
+  let finish!: (state: string) => void;
+  mock.read.mockRejectedValueOnce(Error("offline")).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.checkFailed);
+  const retry = screen.getByRole("button", { name: P.check });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await screen.findByText(P.checking);
+  expect(retry).toHaveFocus();
+  expect(retry).toHaveAttribute("aria-disabled", "true");
+  expect(retry).toHaveAccessibleDescription(P.checking);
+  await userEvent.keyboard("{Enter}");
+  expect(mock.read).toHaveBeenCalledTimes(2);
+  if (move) await userEvent.tab();
+  await act(async () => { finish(move ? "applied" : "waiting"); });
+  if (move) {
+    await screen.findByText(P.applied);
+    expect(screen.getByRole("button", { name: P.copy })).toHaveFocus();
+  } else {
+    await screen.findByText(P.waiting);
+    expect(retry).toHaveFocus();
+    expect(retry).not.toHaveAttribute("aria-disabled", "true");
+  }
+});
+
+it("moves focus to the context remedy when the wallet changes on the retry", async () => {
+  const view = render(progressResult(target), { wrapper });
+  await screen.findByText(P.waiting);
+  screen.getByRole("button", { name: P.check }).focus();
+  mock.main = "wallet-b";
+  view.rerender(progressResult(target));
+  expect(screen.getByText(P.checkContext)).toHaveFocus();
+  expect(mock.read).toHaveBeenCalledOnce();
+});
+
+it("does not move focus to an initial report or an unrelated result", async () => {
+  mock.read.mockResolvedValue("applied");
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.applied);
+  expect(document.body).toHaveFocus();
+});
+
+it("does not reclaim focus when a user leaves the retry before a result", async () => {
+  let finish!: (state: string) => void;
+  mock.read.mockRejectedValueOnce(Error("offline")).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.checkFailed);
+  const retry = screen.getByRole("button", { name: P.check });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await screen.findByText(P.checking);
+  retry.blur();
+  expect(document.body).toHaveFocus();
+  await act(async () => { finish("applied"); });
+  await screen.findByText(P.applied);
+  expect(document.body).toHaveFocus();
+});

@@ -253,11 +253,35 @@ test("checks saved transfer node access and correction at 320 CSS pixels", async
   await expect(page.getByText(progress.finalized, { exact: true })).toBeVisible();
   await expect(page.getByText(progress.checkFailed, { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: progress.activity, exact: true })).toHaveAttribute("href", /#\/wallet\/activity\?tab=deposits$/);
+  const retry = page.getByRole("button", { name: progress.check, exact: true });
+  const actions = [retry, page.getByRole("button", { name: progress.copy }),
+    page.getByRole("link", { name: progress.funds, exact: true }),
+    page.getByRole("link", { name: progress.activity, exact: true }),
+    page.getByRole("button", { name: transfer.done })];
+  for (const scale of [100, 200]) {
+    await page.addStyleTag({ content: `html { font-size: ${scale}% !important }` });
+    await expect(page.locator("html")).toHaveCSS("font-size", scale === 100 ? "16px" : "32px");
+    for (const control of actions) {
+      const box = (await control.boundingBox())!;
+      expect.soft(box.height).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width).toBeGreaterThanOrEqual(44);
+      expect.soft(box.x).toBeGreaterThanOrEqual(0);
+      expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+      expect.soft(await control.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+  await expect.soft(retry).toHaveAccessibleDescription(progress.checkFailed, { timeout: 600 });
   await page.route("**/healthz", route => route.fulfill({ json: {
     role: "sequencer", last_ingress_nonce: 41, chain_lag: 0, order_entry_open: true, fatal: false,
   } }));
-  await page.getByRole("button", { name: progress.check, exact: true }).press("Enter");
+  await retry.press("Enter");
   await expect(page.getByText(progress.applied, { exact: true })).toContainText(/caught up/i, { timeout: 2000 });
+  const report = page.getByText(progress.applied, { exact: true });
+  await expect(report).toBeFocused({ timeout: 600 });
+  await expect(report).toHaveAccessibleDescription(progress.reported);
+  await expect(report).toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(actions[1]).toBeFocused();
   await expect(page.getByText(progress.reported, { exact: true })).toContainText(/does not confirm.*balance/i);
   await expect(page.getByRole("link", { name: progress.funds, exact: true })).toHaveAttribute("href", /#\/wallet$/);
 

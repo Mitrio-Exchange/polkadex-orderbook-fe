@@ -161,6 +161,20 @@ it("shows the saved transfer on reopening in one expandable status and prevents 
   expect(mock.order).not.toHaveBeenCalled();
 });
 const fundedReceipt = { state: "finalized", hash: "0x" + "ab".repeat(32), blockHash: "0x" + "cd".repeat(32), ingressNonce: "4" };
+it("does not request another check while the exchange update is pending", async () => {
+  mock.progressLoading = true;
+  render(<MemoryRouter><TransferResult result={{
+    outcome: { ...fundedReceipt, state: "finalized" }, amount: "30", ticker: "USDT",
+    context: { ...context, gatewayUrl: "/venue" },
+  }} /></MemoryRouter>);
+  const action = screen.getByRole("button", { name: P.check });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(action);
+  expect(mock.refresh).not.toHaveBeenCalled();
+  expect(action).toHaveFocus();
+});
+
 it("exposes the funded review action in a transfer result only after the progress check settles", () => {
   const ui = () => <MemoryRouter><TransferResult back={vi.fn()} result={{
     outcome: { ...fundedReceipt, state: "finalized" }, amount: "30", ticker: "USDT",
