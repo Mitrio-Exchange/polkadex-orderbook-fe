@@ -24,3 +24,14 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360
     await expect(controls.first()).toBeFocused();
   });
 }
+
+test("pending cancellation wraps inside a narrow cell", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/e2e/layout/index.html?singleCancel&connected&singlePending");
+  const button = page.getByRole("button", { name: TERMINAL.cancellingOne }).first();
+  await expect(button).toBeDisabled();
+  expect.soft(await button.evaluate(el => el.scrollWidth <= el.clientWidth &&
+    el.getBoundingClientRect().width <= el.parentElement!.clientWidth)).toBe(true);
+  await expect.soft(button).toHaveAccessibleDescription(/order 61/i, { timeout: 500 });
+  await expect(button).toHaveAttribute("aria-busy", "true", { timeout: 500 });
+});

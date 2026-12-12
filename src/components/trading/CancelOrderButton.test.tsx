@@ -167,6 +167,9 @@ describe("CancelOrderButton - the regression that shipped", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(expected);
     expect(alert).not.toHaveTextContent(error.message);
+    const button = screen.getByRole("button", { name: "Cancel" });
+    expect(button).toHaveAccessibleDescription(expect.stringContaining(alert.textContent!));
+    expect(button).toHaveAccessibleDescription(/order 61/i);
     expect(mutateAsync).toHaveBeenCalledTimes(1);
   });
 
@@ -188,6 +191,8 @@ describe("CancelOrderButton - the regression that shipped", () => {
       <CancelOrderButton order={{ orderId: "0xabc", market: "PDEX-2", status: "OPEN" }} />
     );
     const button = screen.getByRole("button", { name: /Cancelling/ });
+    expect.soft(button).toHaveAccessibleDescription(/order 0xabc/i);
+    expect.soft(button).toHaveAttribute("aria-busy", "true");
     // Disabled while pending, so a second click cannot send a second cancel.
     expect(button).toBeDisabled();
   });

@@ -32,7 +32,9 @@ export const useOpenOrders = () => ({ openOrders: [] });
 
 const refused = () => { throw new Error("Layout fixtures cannot submit transactions"); };
 export const useCreateOrder = () => ({ mutateAsync: refused });
-export const useCancelOrder = useCreateOrder;
+export const useCancelOrder = () => ({
+  ...useCreateOrder(), isPending: new URLSearchParams(location.search).has("singlePending"),
+});
 export const useCancelAllOrders = useCreateOrder;
 export const useSimpleOrder = () => ({ mutateAsync: refused });
 export const useProxyAccounts = () => [];
