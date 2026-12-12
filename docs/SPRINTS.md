@@ -7,6 +7,49 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 188, Market cancellation guidance (#56)
+
+Market cancellation shows the waiting count found on the selected market and explains that the request applies to orders still waiting there when it arrives. Blank names fall back to the market ID. The unlock prompt names the market. Changing or losing the market discards the old confirmation and password prompt.
+
+**Red run.**
+
+With .env.example at fdc1a70, Trade.pro and cancelAll reported 3 failed and 46 passed. The prompt used open instead of waiting and accepted a blank label. At 70dfdf6 review tests caught stale confirmation. The locked fixture initially accepted an empty password. At 252536e the corrected fixture produced 7 failed and 47 passed including the generic password prompt and stale unlock. At 0ae93b7 one failed and 55 passed because the trigger stayed enabled during unlock.
+
+**Green run.**
+
+All 1,934 focused order, cancellation, copy and venue write tests passed. The full suite passed 7,000 tests in 292 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 97 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Break singular or plural wording or force a count of one | Waiting count cases |
+| Skip trimming in the caption or button | Blank market fallback |
+| Remove the timing explanation | Mixed-market Advanced confirmation |
+| Replace the market name with its ID during unlock | Password purpose |
+| Drop the market key | Review and unlock after switching |
+| Enable the trigger during unlock | Pending password |
+| Hide the pending label | Cancellation in flight |
+| Submit the display label | Exact market ID after approval |
+
+**Pre-submission review.**
+
+Compared the complete diff against main 1563474, #56, the existing all-markets flow and signing gate. Traced market filtering, cancellation timing, Keep them, password prompts and the mutation arguments. Review found stale dialogs after a market switch or lost list and a second confirmation available during unlock. Added failing checks before each fix. Rechecked the final diff for market identity, unchanged all-market behavior and no write before confirmation.
+
+**Remaining work.**
+
+Keep #56 open for the broader vocabulary and refusal audit and independent review. Cancellation tests used simulated keys and writes. No live orders were changed. Next check market cancellation touch and keyboard access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: fdc1a70 | src/pages/Trade.pro.test.tsx | src/components/trading/CancelAllOrdersButton.tsx
+- TDD-red: fdc1a70 | src/lib/orders/cancelAll.test.ts | src/lib/orders/cancelAll.ts
+- TDD-red: fdc1a70 | src/lib/orders/cancelAll.test.ts | src/copy/terminal.ts
+- TDD-red: 70dfdf6 | src/components/trading/CancelAllOrdersButton.test.tsx | src/components/trading/CancelAllOrdersButton.tsx
+- TDD-red: 252536e | src/components/trading/CancelAllOrdersButton.test.tsx | src/components/trading/CancelAllOrdersButton.tsx
+- TDD-red: 252536e | src/components/trading/CancelAllOrdersButton.test.tsx | src/copy/terminal.ts
+- TDD-red: 0ae93b7 | src/components/trading/CancelAllOrdersButton.test.tsx | src/components/trading/CancelAllOrdersButton.tsx
+
 ## 2026-12-12 - Iteration 187, Advanced review access (#89)
 
 Advanced order review stacks each value below its label on narrow screens. Wider sheets keep the pair on one row. Place order, Review again and Back each have a 44px minimum height.

@@ -241,6 +241,8 @@ Iteration 186 checked Advanced value labels. Wider copy review remains open.
 
 Iteration 187 checked Advanced review access. Device qualification remains open.
 
+Iteration 188 checked market cancellation guidance. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

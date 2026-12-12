@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 188. Market cancellation guidance passed local checks. Wider copy review remains open (#56). Next check cancellation access (#89).
+
 2026-12-12, Iteration 187. Advanced review access passed local checks. Device qualification remains open (#89). Next check market cancellation guidance (#56).
 
 2026-12-12, Iteration 186. Advanced value labels passed local checks. Wider copy review remains open (#56). Next check Advanced review access (#89).
