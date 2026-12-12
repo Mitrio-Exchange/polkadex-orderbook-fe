@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useFunds } from "@orderbook/core/hooks";
 import type { Market } from "@orderbook/core/utils/orderbookService";
 import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
@@ -31,8 +31,14 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
   const total = limit ? draftTotal(canonicalAmountText(draft.price), canonicalAmountText(draft.amount)) : sizing.total;
   const [picked, setPicked] = useState<{ percent: number; amount: string; context: string } | null>(null);
   const context = JSON.stringify([draft.side, draft.type, draft.price, available]);
+  const warningId = useId();
+  const canSize = sizing.quantityFor(100) !== null;
   const current = picked?.context === context && picked.amount === draft.amount &&
+    (picked.amount !== "" || canSize) &&
     (sizing.quantityFor(picked.percent) ?? "") === draft.amount ? picked : null;
+  // A cleared draft or a recovered book must not bring back an obsolete choice.
+  if (picked && !current) setPicked(null);
+  const tooSmall = current && current.percent > 0 && !current.amount;
   const pick = (percent: number) => {
     const amount = sizing.quantityFor(percent) ?? "";
     setPicked({ amount, percent, context });
@@ -46,10 +52,11 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
         className="min-h-[44px] rounded border border-border py-1 text-xs hover:border-accent disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-accent-2">{p}%</button>)}
     </div>
     <input type="range" min={0} max={100} step={1} aria-label={O.share} aria-valuetext={(current?.percent ?? sizing.percent) + "%"}
-      value={current?.percent ?? sizing.percent} disabled={sizing.quantityFor(100) === null}
+      value={current?.percent ?? sizing.percent} disabled={!canSize}
+      aria-describedby={tooSmall ? warningId : undefined}
       onChange={e => pick(e.currentTarget.valueAsNumber)}
       className="min-h-[44px] w-full accent-accent focus-visible:ring-2 focus-visible:ring-accent-2" />
-    {current && current.percent > 0 && !current.amount && <p className="text-xs text-muted">{O.smallShare}</p>}
+    {tooSmall && <p id={warningId} role="status" className="text-xs text-muted">{O.smallShare}</p>}
     <Figure label="Total" value={total === null ? "-" : amountText(total, 38) + " " + market.quoteAsset.ticker} />
     {!limit && <p className="text-xs text-muted">{O.bookEstimate}</p>}
     <Figure label={O.maker} value={feeRate(market.makerFeeBps) ?? O.unknown} help={O.makerHelp} />
