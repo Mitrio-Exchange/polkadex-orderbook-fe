@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 216. Connection and outage guidance passed local checks. Wider copy review remains open (#56). Next check startup recovery access (#89).
+
 2026-12-12, Iteration 215. Device key choice access passed local checks. Device qualification remains open (#89). Next check connection warnings (#56).
 
 2026-12-12, Iteration 214. Test coin guidance and limits passed local checks. Wider copy review remains open (#56). Next check device key choice access (#89).

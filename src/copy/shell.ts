@@ -6,20 +6,33 @@
  */
 import { TERMS } from "./terms";
 
+const checkHistory = `Check the ${TERMS.funds} page. Open ${TERMS.history} before you try again. Do not try again if you are unsure what went through.`;
+const reloadNotice = "This reloads the page.";
+
 export const SHELL = {
+  connectionLabels: {
+    connected: "Connected",
+    connecting: "Connecting",
+    unavailable: "No connection",
+  },
+  connectionWarning: (name: string) =>
+    `No connection to the ${name} network. Prices may be out of date. ` +
+    `Wait to place a new trade. ${TERMS.waiting} trades may still go through. Check your connection. ${checkHistory}`,
+  reloadNotice,
+  checkHistory,
   noVerifiedChain: "We could not check either link to the network.",
   helpLink: "Get help",
   runtimeChanged: "The network has changed.",
   runtimeReview: `Reload the page. Check ${TERMS.history} before you try a trade or transfer again.`,
   reloadPage: "Reload the page",
   checkNodes: "Check both links again",
-  reconnectInfo: "This reloads the page. Check past trades before you try again.",
+  reconnectInfo: `${reloadNotice} ${checkHistory}`,
   openingExchange: "Opening the exchange.",
   statusUnknown: "We could not check the service. Try again soon.",
   serviceIncidents: {
     site: "The site may be down.",
-    gateway: "Trading is down. Check past trades before you try again.",
-    rpc: "The link to the network is down. Check past sends before you try again.",
+    gateway: "Trading is down.",
+    rpc: "The link to the network is down.",
     indexer: "Older trades may be late. You may still see new trades.",
     rateLimits: "Some requests are being limited. Wait before trying again.",
     sponsor: "Help with setup fees may be on hold.",

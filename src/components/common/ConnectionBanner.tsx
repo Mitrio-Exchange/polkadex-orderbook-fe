@@ -33,10 +33,10 @@ import {
 export function ConnectionBanner() {
   const api = useNativeApi();
 
-  if (!shouldWarnAboutConnection(api)) return <ServiceStatus />;
+  const warn = shouldWarnAboutConnection(api);
 
   return (<>
-    <div
+    {warn && <div
       // `alert` rather than `status`: this is not progress, it is a condition
       // that stops the user doing what they came to do.
       role="alert"
@@ -44,10 +44,10 @@ export function ConnectionBanner() {
     >
       {connectionWarning()}
       {import.meta.env.VITE_VENUE_FALLBACK_RPC_URL && <div>
-        <p>{SHELL.reconnectInfo}</p>
+        <p>{SHELL.reloadNotice}</p>
         <button type="button" className="min-h-11 px-3 underline" onClick={() => window.location.reload()}>{SHELL.checkNodes}</button>
       </div>}
-    </div>
-    <ServiceStatus />
+    </div>}
+    <ServiceStatus historyShown={warn} />
   </>);
 }

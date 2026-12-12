@@ -382,3 +382,12 @@ it("keeps the test coin journey and its helper messages in checked copy", () => 
   expect(helper).not.toMatch(/(?:return|body:|purpose:|label:)\s+["'`][A-Z][a-z]+ /);
   expect(sources["../pages/Faucet.tsx"]).not.toMatch(/(?:title|label)="(?:Test|Network|Token|Coin)/);
 });
+
+it("keeps connection labels and guidance in checked copy", () => {
+  const sources = import.meta.glob<string>("../lib/chain/connectionStatus.ts", {
+    query: "?raw", import: "default", eager: true,
+  });
+  const helper = sources["../lib/chain/connectionStatus.ts"];
+  expect(helper).toMatch(/from ["']@\/copy\//);
+  expect(helper).not.toMatch(/(?:return|=>)\s*["'`](Connected|Connecting|No connection)["'`]|`No connection to/);
+});
