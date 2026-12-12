@@ -58,7 +58,7 @@ export function BridgeFees(props: BridgeCostInput) {
         ))}
 
         <div className="border-t border-border pt-2 flex justify-between gap-3">
-          <span className="font-semibold">You receive</span>
+          <span className="font-semibold">{BRIDGE.receive}</span>
           <span className="mono font-semibold">
             {num(costs.youReceive, 6)} {props.assetTicker}
           </span>
