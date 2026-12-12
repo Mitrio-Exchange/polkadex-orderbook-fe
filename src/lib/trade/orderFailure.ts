@@ -28,6 +28,7 @@ const CORE_WORDS: Record<string, keyof typeof T.why> = {
 
 /** Why a venue call failed, in the copy deck's words; the venue's own sentence is never shown. */
 export const plainReason = (f: TradeFailure): string => {
+  if (!definiteOrderFailure(f.kind)) return T.unknownResult;
   if (f.kind === "invalid" && f.reason === "order_preflight_unavailable") return ORDER_READINESS.notSent;
   if (f.kind === "invalid" && f.reason === "order_preflight_paused") return ORDER_READINESS.notSentPaused;
   if (f.kind === "invalid" && f.reason === "order_preflight_stopped") return ORDER_READINESS.notSentStopped;
@@ -43,8 +44,6 @@ export const plainReason = (f: TradeFailure): string => {
   switch (f.kind) {
     case "order_entry_closed":
     case "entry_budget_reached":
-    case "log_failed":
-    case "unavailable":
     case "awaiting_recovery":
       return W.paused;
     case "venue_stopped":
@@ -56,10 +55,6 @@ export const plainReason = (f: TradeFailure): string => {
       return W.tooMany;
     case "rate_limited":
       return W.slowDown;
-    case "network":
-    case "server":
-    case "malformed":
-      return W.noAnswer;
     case "rejected":
       // The core's reason arrives as rejectionText's sentence (src/venue/errors.ts REJECTIONS).
       if (/does not cover/.test(f.message)) return W.insufficientFunds;
