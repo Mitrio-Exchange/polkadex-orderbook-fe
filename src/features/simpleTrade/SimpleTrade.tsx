@@ -501,7 +501,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-function Result({
+export function Result({
   result,
   side,
   coins,
