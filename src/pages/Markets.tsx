@@ -72,6 +72,7 @@ export function Markets() {
   const dayKnown = day === "shown";
   const columns = dayKnown ? "grid-cols-[2fr_1fr_1fr_1fr]" : "grid-cols-[2fr_1fr]";
 
+  const headings = [TERMINAL.pair, DAY_FIGURES.last, ...(dayKnown ? [DAY_FIGURES.change, DAY_FIGURES.volume] : [])];
   const emptyText = all.length ? MARKET_SWITCH.noMatch : HOME.noMarkets;
 
   return (
@@ -98,26 +99,20 @@ export function Markets() {
         title={TERMS.markets}
         subtitle={SHELL.marketsIntro(BRAND.name, CHAIN.name)}
         right={
-          <div className="relative">
+          <div className="relative min-w-0 max-w-full">
             <RiSearchLine className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               aria-label={MARKET_SWITCH.search}
               placeholder={MARKET_SWITCH.search}
-              className="pl-9 w-56"
+              className="pl-9 w-56 max-w-full"
             />
           </div>
         }
       />
-      <Link to={DEMO_PATH} className="mb-4 inline-block text-sm font-semibold text-accent-2 underline">{DEMO.enter}</Link>
-      <Card className="overflow-hidden">
-        <div className={`grid ${columns} gap-2 px-4 py-3 text-xs font-semibold text-muted border-b border-border`}>
-          <span>{TERMINAL.pair}</span>
-          <span className="text-right">{DAY_FIGURES.last}</span>
-          {dayKnown && <span className="text-right">{DAY_FIGURES.change}</span>}
-          {dayKnown && <span className="text-right">{DAY_FIGURES.volume}</span>}
-        </div>
+      <Link to={DEMO_PATH} className="mb-4 inline-flex items-center min-h-[44px] text-sm font-semibold text-accent-2 underline">{DEMO.enter}</Link>
+      <Card className="markets-list overflow-hidden [overflow-wrap:anywhere]">
         {day === "none" && all.length > 0 && (
           <p className="px-4 py-2 text-xs text-muted border-b border-border/60">{DAY_FIGURES.notYet}</p>
         )}
@@ -129,78 +124,90 @@ export function Markets() {
 
           Count visible rows, but use the full list to explain an empty result.
         */}
-        <ListState
-          isLoading={loading}
-          isError={isError}
-          count={rows.length}
-          emptyText={emptyText}
-          className="text-center py-12 text-sm"
-        />
-        {rows.map(m => {
-          const label = marketLabel(m);
-          const change = tickerChange(m.price_change_percent_num);
-          return (
-            /*
-              THE ROW WAS A <button>, AND A BUTTON CANNOT CONTAIN A BUTTON.
-              The star had to become interactive - it rendered filled or not and
-              did nothing, which is the "does nothing" defect of learnings 5.8a -
-              so the row is a div now and the two actions are two real buttons.
-
-              The trade, stated rather than hidden: clicking anywhere on the row
-              used to navigate; now the NAME navigates. Keeping whole-row click
-              would have meant a div with role="button" wrapping another button,
-              which is invalid in the same way and worse for a screen reader.
-            */
-            <div
-              key={m.id}
-              className={`grid ${columns} gap-2 px-4 py-3.5 w-full items-center hover:bg-surface-2 transition border-b border-border/60 text-sm`}
-            >
-              <span className="flex items-center gap-2 font-semibold">
-                <button
-                  type="button"
-                  onClick={() => onUserFavoriteMarketPush(m.id)}
-                  aria-pressed={!!m.isFavourite}
-                  // Names the ACTION, not the state. "Favourite" is a state; a
-                  // button has to say what pressing it does.
-                  aria-label={favouriteLabel(!!m.isFavourite, label)}
-                  title={favouriteLabel(!!m.isFavourite, label)}
-                  className="shrink-0 text-muted hover:text-accent-2 transition"
-                >
-                  {m.isFavourite ? (
-                    <RiStarFill className="w-3.5 h-3.5 text-accent-2" />
-                  ) : (
-                    <RiStarLine className="w-3.5 h-3.5" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/trading/${m.id}`)}
-                  className="text-left hover:text-accent-2 transition"
-                >
-                  {label}
-                </button>
-              </span>
-              <span className="text-right font-semibold mono [overflow-wrap:anywhere]">{tickerNumber(m.last)}</span>
-              {/*
-                `m.price_change_percent_num >= 0` was the old test, and
-                `undefined >= 0` is false - so a pair with no ticker yet was
-                painted red, asserting a fall nobody had measured.
-              */}
-              {dayKnown && <span
-                className={`text-right font-semibold ${
-                  change.tone === "up"
-                    ? "text-up"
-                    : change.tone === "down"
-                      ? "text-down"
-                      : "text-muted"
-                }`}
-              >
-                {change.text}
-              </span>}
-              {dayKnown && <span className="text-right text-muted mono [overflow-wrap:anywhere]">{tickerNumber(m.volume, 0)}</span>}
+        <div role={loading || isError ? undefined : "status"}>
+          <ListState
+            isLoading={loading}
+            isError={isError}
+            count={rows.length}
+            emptyText={emptyText}
+            className="text-center py-12 text-sm"
+          />
+        </div>
+        {rows.length > 0 && (
+          <div role="table" aria-label={TERMS.markets}>
+            <div role="row" className={`markets-head grid ${columns} gap-2 px-4 py-3 text-xs font-semibold text-muted border-b border-border`}>
+              {headings.map(label => (
+                <span key={label} role="columnheader" className="first:text-left text-right">{label}</span>
+              ))}
             </div>
-          );
-        })}
+            {rows.map(m => {
+              const label = marketLabel(m);
+              const change = tickerChange(m.price_change_percent_num);
+              return (
+                /*
+                  THE ROW WAS A <button>, AND A BUTTON CANNOT CONTAIN A BUTTON.
+                  The star had to become interactive - it rendered filled or not and
+                  did nothing, which is the "does nothing" defect of learnings 5.8a -
+                  so the row is a div now and the two actions are two real buttons.
+
+                  The trade, stated rather than hidden: clicking anywhere on the row
+                  used to navigate; now the NAME navigates. Keeping whole-row click
+                  would have meant a div with role="button" wrapping another button,
+                  which is invalid in the same way and worse for a screen reader.
+                */
+                <div
+                  key={m.id}
+                  role="row"
+                  className={`markets-row grid ${columns} gap-2 px-4 py-3.5 w-full items-center hover:bg-surface-2 transition border-b border-border/60 text-sm`}
+                >
+                  <span role="cell" className="flex items-center gap-2 font-semibold min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onUserFavoriteMarketPush(m.id)}
+                      aria-pressed={!!m.isFavourite}
+                      // Names the ACTION, not the state. "Favourite" is a state; a
+                      // button has to say what pressing it does.
+                      aria-label={favouriteLabel(!!m.isFavourite, label)}
+                      title={favouriteLabel(!!m.isFavourite, label)}
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] shrink-0 text-muted hover:text-accent-2 transition"
+                    >
+                      {m.isFavourite ? (
+                        <RiStarFill className="w-3.5 h-3.5 text-accent-2" />
+                      ) : (
+                        <RiStarLine className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/trading/${m.id}`)}
+                      className="min-h-[44px] min-w-[44px] text-left hover:text-accent-2 transition"
+                    >
+                      {label}
+                    </button>
+                  </span>
+                  <span role="cell" data-label={DAY_FIGURES.last} className="text-right font-semibold mono [overflow-wrap:anywhere]">{tickerNumber(m.last)}</span>
+                  {/*
+                    `m.price_change_percent_num >= 0` was the old test, and
+                    `undefined >= 0` is false - so a pair with no ticker yet was
+                    painted red, asserting a fall nobody had measured.
+                  */}
+                  {dayKnown && <span role="cell" data-label={DAY_FIGURES.change}
+                    className={`text-right font-semibold ${
+                      change.tone === "up"
+                        ? "text-up"
+                        : change.tone === "down"
+                          ? "text-down"
+                          : "text-muted"
+                    }`}
+                  >
+                    {change.text}
+                  </span>}
+                  {dayKnown && <span role="cell" data-label={DAY_FIGURES.volume} className="text-right text-muted mono [overflow-wrap:anywhere]">{tickerNumber(m.volume, 0)}</span>}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
     </Page>
   );
