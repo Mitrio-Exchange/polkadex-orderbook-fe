@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 186, Advanced value labels (#56)
+
+Advanced drafts use the same value labels as review. Limit orders show the value at the chosen price. Market orders show a current estimate. A missing whole-order estimate reads Unknown for a valid amount while an empty draft keeps its placeholder.
+
+**Red run.**
+
+With .env.example, Trade.drafts.test.tsx at 91f57a3 reported 4 failed and 80 passed. The draft showed Total where the review used specific labels. At d6ff8e1 the same file reported 5 failed and 80 passed including the empty and incomplete quote case. Chrome with .env.ipfs.example could not find the limit value caption at 320px.
+
+**Green run.**
+
+All 1,983 focused draft, Advanced, sizing and copy tests passed. The full suite passed 6,986 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 89 layout, 43 hosted, 22 static-site and one maintenance case. At 320px and 200% text the exact value 18,014,398,509,481,986 VQ fit and switching to Market replaced it with Unknown.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Force either label for all drafts | Opposite order type and review |
+| Keep the placeholder after losing the book | Market estimate withdrawal |
+| Mark an empty market or limit value unknown | Empty draft |
+| Show the base ticker | Limit draft and review value |
+| Keep a missing estimate after correction | Whole-order estimate recovery |
+| Round the long total through Number | Large-text browser value |
+
+**Pre-submission review.**
+
+Checked the full diff against main 5bc1ed2, #56, #297 fee descriptions and #296 draft corrections. Traced limit and market values through sizing, review capture and the confirmation sheet. Review added failing tests for insufficient depth, clearing and retyping an amount and a large value in a narrow browser. Rechecked exact units, Buy and Sell, stale data removal and unchanged order submission.
+
+**Remaining work.**
+
+Keep #56 open for the wider vocabulary and remedy audit and independent review. Tests used a local market and simulated funds. Next check the Advanced review sheet with long values at large text sizes (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 91f57a3 | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderSizingControls.tsx
+- TDD-red: d6ff8e1 | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderSizingControls.tsx
+- TDD-red: d6ff8e1 | e2e/tests/13-wallet-draft.spec.ts | src/components/trading/OrderSizingControls.tsx
+
 ## 2026-12-12 - Iteration 185, Advanced fee access (#89)
 
 Each Advanced maker and taker rate now shows its explanation without a mouse. Each rate has a named group and its own description, including when Buy and Sell appear together.

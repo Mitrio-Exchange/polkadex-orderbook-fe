@@ -6,6 +6,7 @@ import { amountText } from "@/lib/trade/display";
 import type { AdvancedDraft } from "@/lib/trade/draft";
 import { advancedSizing, feeRate } from "@/lib/trade/advancedSizing";
 import { draftTotal } from "@/lib/trade/priceDraft";
+import { canSubmitAmount } from "@/lib/amount/amountInput";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
 
 type Props = {
@@ -37,6 +38,7 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
     ? funds.balances.find(b => b.asset.id === pay.id)?.freeText ?? null : null;
   const sizing = advancedSizing(market, draft, available, book);
   const total = limit ? draftTotal(canonicalAmountText(draft.price), canonicalAmountText(draft.amount)) : sizing.total;
+  const missingValue = !limit && canSubmitAmount(draft.amount) ? O.unknown : "-";
   const [picked, setPicked] = useState<{ percent: number; amount: string; context: string } | null>(null);
   const context = JSON.stringify([draft.side, draft.type, draft.price, available]);
   const warningId = useId();
@@ -65,7 +67,8 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
       onChange={e => pick(e.currentTarget.valueAsNumber)}
       className="min-h-[44px] w-full accent-accent focus-visible:ring-2 focus-visible:ring-accent-2" />
     {tooSmall && <p id={warningId} role="status" className="text-xs text-muted">{O.smallShare}</p>}
-    <Figure label="Total" value={total === null ? "-" : amountText(total, 38) + " " + market.quoteAsset.ticker} />
+    <Figure label={limit ? O.limitValue : O.estimatedValue}
+      value={total === null ? missingValue : amountText(total, 38) + " " + market.quoteAsset.ticker} />
     {!limit && <p className="text-xs text-muted">{O.bookEstimate}</p>}
     <FeeRate label={O.maker} value={feeRate(market.makerFeeBps) ?? O.unknown} help={O.makerHelp} />
     <FeeRate label={O.taker} value={feeRate(market.takerFeeBps) ?? O.unknown} help={O.takerHelp} />

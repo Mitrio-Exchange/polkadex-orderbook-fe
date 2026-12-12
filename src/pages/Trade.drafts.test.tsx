@@ -737,6 +737,40 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [O.limit, O.limitValue, O.estimatedValue],
+    [O.market, O.estimatedValue, O.limitValue],
+  ])("uses the same %s value label in the draft and review", async (kind, label, otherLabel) => {
+    open(); await toPro(); await enterPro();
+    if (kind === O.market) await userEvent.click(screen.getByRole("button", { name: O.market, exact: true }));
+    expect(screen.getByText(label).parentElement).toHaveTextContent("9.84 USDT");
+    expect(screen.queryByText(otherLabel)).not.toBeInTheDocument();
+    expect(screen.queryByText("Total")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
+    const review = within(screen.getByRole("dialog", { name: O.reviewTitle }));
+    expect(review.getByText(label).nextElementSibling).toHaveTextContent("9.84 USDT");
+    expect(review.queryByText(otherLabel)).not.toBeInTheDocument();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes an empty market draft from an unavailable whole-order estimate", async () => {
+    open(); await toPro();
+    expect(screen.getByText(O.limitValue).nextElementSibling).toHaveTextContent(/^-/);
+    await userEvent.click(screen.getByRole("button", { name: O.market, exact: true }));
+    const value = () => screen.getByText(O.estimatedValue).nextElementSibling;
+    expect(value()).toHaveTextContent(/^-/);
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    await userEvent.type(amount, "1001");
+    expect(value()).toHaveTextContent(O.unknown);
+    expect(screen.getByText(O.noQuote)).toBeVisible();
+    await userEvent.clear(amount);
+    expect(value()).toHaveTextContent(/^-/);
+    await userEvent.type(amount, "10");
+    expect(value()).toHaveTextContent("8 USDT");
+    expect(screen.queryByText(O.noQuote)).not.toBeInTheDocument();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("shows both rates and the applicable fee estimates, switching the paying and received coins", async () => {
     open(); await toPro(); await enterPro();
     const line = (name: string) => screen.getByText(name, { exact: true }).parentElement!;
@@ -751,7 +785,7 @@ describe("Advanced order form essentials", () => {
     await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
     expect(screen.queryByText("Est. maker fee")).toBeNull();
     expect(line("Est. taker fee")).toHaveTextContent("0.019434 USDT");
-    expect(line("Total")).toHaveTextContent("9.717 USDT");
+    expect(line(O.estimatedValue)).toHaveTextContent("9.717 USDT");
     expect(state.place).not.toHaveBeenCalled();
   });
   it("withholds stale funds and disables sizing after a failed refresh", async () => {
@@ -858,9 +892,10 @@ describe("Advanced order approval", () => {
 it("withdraws the market total, fee and sizing controls together when the book read fails", async () => {
   const view = open(); await toPro(); await enterPro();
   await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
-  expect(screen.getByText("Total").parentElement).toHaveTextContent("9.84 USDT");
+  expect(screen.getByText(O.estimatedValue).parentElement).toHaveTextContent("9.84 USDT");
   state.bookReady = false; view.redraw();
-  expect(screen.getByText("Total").parentElement).not.toHaveTextContent("9.84");
+  expect(screen.getByText(O.estimatedValue).parentElement).not.toHaveTextContent("9.84");
+  expect(screen.getByText(O.estimatedValue).parentElement).toHaveTextContent(O.unknown);
   expect(screen.getByText("Est. taker fee").parentElement).toHaveTextContent("Unknown");
   expect(screen.getByRole("slider")).toBeDisabled();
 });

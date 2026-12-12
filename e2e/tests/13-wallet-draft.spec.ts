@@ -473,3 +473,22 @@ test("Advanced fee explanations belong to each Buy and Sell rate", async ({ page
   }
   expect(ids.size).toBe(4);
 });
+
+test("Advanced value labels fit with a long total at 320px and large text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  await page.getByRole("textbox", { name: /Price/ }).fill("2");
+  await page.getByRole("textbox", { name: /Amount/ }).fill("9007199254740993");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  for (const label of [ORDER_OPTIONS.limitValue, ORDER_OPTIONS.estimatedValue]) {
+    if (label === ORDER_OPTIONS.estimatedValue) {
+      await page.getByRole("button", { name: ORDER_OPTIONS.market, exact: true }).click();
+    }
+    const caption = page.getByText(label, { exact: true });
+    await expect(caption).toBeVisible({ timeout: 1500 });
+    const row = caption.locator("..");
+    await expect(row).toContainText(label === ORDER_OPTIONS.limitValue ? "18,014,398,509,481,986 VQ" : ORDER_OPTIONS.unknown);
+    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 320)).toBe(true);
+  }
+});
