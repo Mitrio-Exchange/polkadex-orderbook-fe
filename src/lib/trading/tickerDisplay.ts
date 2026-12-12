@@ -20,9 +20,9 @@
  * `num()` in lib/format.ts now uses the same rule (review 2026-11-18, 3.4 U1):
  * it was left alone here at first, and kept rendering missing figures as "0" in
  * History, the Pro book and open orders until that review.
- *
- * Import-free, so the distinction is testable without a chart or a provider.
  */
+import BigNumber from "bignumber.js";
+import { canonicalAmountText } from "@/lib/amount/amountFormat";
 
 /**
  * A plain hyphen, not an em or en dash - both are banned repo-wide, and the
@@ -53,11 +53,14 @@ export const isAbsent = (v: number | string | null | undefined): boolean => {
  */
 export const tickerNumber = (
   v: number | string | null | undefined,
-  dp = 4
+  dp?: number
 ): string => {
-  if (isAbsent(v)) return UNKNOWN_FIGURE;
-  const n = typeof v === "string" ? parseFloat(v) : (v as number);
-  return n.toLocaleString("en-US", { maximumFractionDigits: dp });
+  // Preserve the venue decimal string. Only explicit display caps (such as volume) round.
+  const value = typeof v === "string" && v.length <= 100 ? canonicalAmountText(v)
+    : typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+  if (value === null) return UNKNOWN_FIGURE;
+  const figure = new BigNumber(value);
+  return (dp === undefined ? figure : figure.decimalPlaces(dp, BigNumber.ROUND_HALF_UP)).toFormat();
 };
 
 /**

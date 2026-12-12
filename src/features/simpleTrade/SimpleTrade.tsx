@@ -26,7 +26,7 @@ import { amountForShare, simpleQuote, type Quote } from "@/lib/trade/simpleQuote
 import { amountText } from "@/lib/trade/display";
 import { displayPlaces } from "@/config/display";
 import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
-import { isAbsent, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
+import { UNKNOWN_FIGURE, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
 import { depositLink, TRADE, WALLET } from "@/lib/routes/wallet";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { fundingContext, fundingShortfall, fundingState, type FundingDraft } from "@/lib/wallet/fundingDraft";
@@ -232,17 +232,18 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
 
   const closeFunding = () => { tracker.clear(); setStage({ at: "form" }); };
   const change = tickerChange(market?.price_change_percent_num);
+  const last = tickerNumber(market?.last);
 
   return (
     <div className="flex-1 w-full flex justify-center items-start sm:items-center p-[clamp(4px,32px-1rem,16px)]">
       <Card className="w-full min-w-0 max-w-md p-[clamp(4px,36px-1rem,20px)] flex flex-col gap-4">
         <header className="flex flex-wrap items-end justify-between">
-          <div>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
             <div className="text-sm text-muted">{coins.base}</div>
-            <div className="text-3xl font-bold mono">
-              {isAbsent(market?.last) ? "" : tickerNumber(market?.last)}
-              {!isAbsent(market?.last) && <span className="text-base font-semibold text-muted ml-1.5">{coins.quote}</span>}
-            </div>
+            {last !== UNKNOWN_FIGURE && <div className="text-3xl font-bold mono">
+              {last}
+              <span className="text-base font-semibold text-muted ml-1.5">{coins.quote}</span>
+            </div>}
           </div>
           {/* Nothing, not a hyphen, when the 24-hour change is not known (#52):
               the venue sends none yet, and a lone hyphen by the price reads as a fault. */}
