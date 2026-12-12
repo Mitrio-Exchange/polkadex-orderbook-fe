@@ -243,3 +243,46 @@ test("checks saved transfer node access and correction at 320 CSS pixels", async
   await expect(page.getByText(transfer.pending, { exact: true })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBe(saved);
 });
+
+test("reviews a transfer file import and cancels by keyboard at 320 CSS pixels", async ({ page }) => {
+  await cryptoWaitReady();
+  const keyring = new Keyring({ type: "sr25519", ss58Format: 42 });
+  const main = keyring.addFromUri("//Alice").address;
+  const hash = "0x" + "ab".repeat(32);
+  const pallet = process.env.VENUE_PALLET!;
+  const journal = ["venue-deposit", "v1", process.env.VENUE_GENESIS_HASH!.toLowerCase(), process.env.VENUE_ID,
+    pallet.charAt(0).toLowerCase() + pallet.slice(1), main].join(":");
+  const file = {
+    format: "venue-deposit-recovery", version: 1, main, hash, beforeBlock: "1000", beforeHash: "0x" + "cd".repeat(32),
+    assetId: "local:7", units: "1000000", decimals: 6, ticker: "VQ", createdAt: 1,
+    genesisHash: process.env.VENUE_GENESIS_HASH!.toLowerCase(), venueId: Number(process.env.VENUE_ID),
+    pallet: pallet.charAt(0).toLowerCase() + pallet.slice(1),
+  };
+  await page.addInitScript(({ key, main }) => {
+    localStorage.setItem(key, JSON.stringify({ mainAddress: main, tradeAddress: "" }));
+  }, { key: savedAccountKey, main });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("./#/wallet/transfer?asset=local:7");
+  const summary = page.getByText(transfer.fileTitle, { exact: true });
+  await summary.press("Enter", { timeout: 5000 });
+  const picker = page.getByLabel(transfer.fileChoose);
+  await expect(picker).toBeEnabled();
+  await picker.setInputFiles({ name: "transfer.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  const use = page.getByRole("button", { name: transfer.fileUse });
+  const cancel = page.getByRole("button", { name: transfer.fileCancel });
+  await expect(use).toBeVisible();
+  await expect.soft(use).toHaveAccessibleDescription(transfer.fileReview + " " + transfer.fileBlocks, { timeout: 600 });
+  for (const control of [summary, picker, use, cancel]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await cancel.press("Enter");
+  await expect(picker).toBeFocused({ timeout: 600 });
+  await expect(use).toHaveCount(0);
+  expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBeNull();
+});
