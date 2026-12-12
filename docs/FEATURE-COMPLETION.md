@@ -157,6 +157,8 @@ Iteration 144 checked multi-market device recovery with a simulated lost respons
 
 Iteration 145 checked wallet selection, retry and focus locally. Physical wallet evidence remains open.
 
+Iteration 146 checked the distinction between returning to wallets and choosing a shared address. The wider language review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
