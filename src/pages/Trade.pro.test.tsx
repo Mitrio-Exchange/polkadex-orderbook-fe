@@ -73,7 +73,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: data.readFailed }),
   useCreateOrder: () => ({ mutateAsync: data.place, isPending: false }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useBookLevels: () => ({ asks: [...ASKS.map(r => r.map(String)), ["9007199254740993.01", "1"]], bids: [["9007199254740993.01", "1"], ["9007199254740993.02", "2"]] }),
+  useBookLevels: () => ({ readCurrent: () => undefined, asks: [...ASKS.map(r => r.map(String)), ["9007199254740993.01", "1"]], bids: [["9007199254740993.01", "1"], ["9007199254740993.02", "2"]] }),
   useDepthBook: () => ({ data: { asks: [["1","4"],["3","2"]], bids: [["23","1"]] }, isError: data.deepError, isPending: data.deepLoading }),
   useOrderHistory: () => ({orderHistory: [], isLoading: false, isError: false}),
   useTradeHistory: () => ({trades: [], isLoading: false, isError: false}),
