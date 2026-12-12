@@ -32,6 +32,8 @@
  * Import-free: no keyring, no React.
  */
 
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
+
 export type TradingAccountState = "usable" | "elsewhere" | "unregistered";
 
 export type TradingAccountEntry = {
@@ -78,7 +80,7 @@ export const classifyTradingAccounts = ({
       // wondering whether their account was lost.
       // Same correction as the signing gate: the exportable artifact is the
       // encrypted JSON, not a phrase most users no longer have.
-      note: "Created in another browser. Export a backup file there and import it here.",
+      note: S.keyElsewhere,
     };
   });
 
@@ -92,7 +94,7 @@ export const classifyTradingAccounts = ({
       address,
       name: nameOf(pair),
       state: "unregistered",
-      note: "Not registered on chain yet. It cannot trade until it is.",
+      note: S.keyNotReady,
     });
   }
 

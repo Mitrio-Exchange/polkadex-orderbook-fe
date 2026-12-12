@@ -80,5 +80,8 @@ export const SETUP_REVIEW = {
   addFailed: "We could not add this key. Check the words and try again.",
 
   /* The key chooser, shown only when a key exists (story A3). */
+  deviceKey: "Device key",
+  keyElsewhere: "If you set up this key in another browser, save a backup file there. Open the file here to use the key.",
+  keyNotReady: "This key cannot trade here yet. Choose another key or set up a new one.",
   chooseIntro: "Pick a key for this device, or set up a new one.",
 } as const;

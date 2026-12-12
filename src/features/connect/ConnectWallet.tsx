@@ -15,7 +15,6 @@ import { setupEntry } from "@/lib/connect/setupEntry";
 import { sameAddress } from "@/lib/account/sameAddress";
 import { getCurrentMarket } from "@orderbook/core/helpers/getCurrentMarket";
 import { SETUP_REVIEW as S } from "@/copy/setupReview";
-import { TERMS } from "@/copy/terms";
 import { WalletMarketLink } from "./WalletMarketLink";
 import { DeviceSetup, savedQuote } from "./DeviceSetup";
 import { SaveBackup } from "./SaveBackup";
@@ -387,7 +386,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
     return (
       <div ref={choices} className="flex flex-col gap-3">
-        <BackBtn onClick={() => setStep("accounts")} label={TERMS.thisDevice} />
+        <BackBtn onClick={() => setStep("accounts")} label={C.backToAddresses} />
         <p className="text-sm text-muted -mt-1">{S.chooseIntro}</p>
         {entries.map((e) => {
           const pair = byAddress.get(e.address);
@@ -407,7 +406,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
               <RiShieldKeyholeLine className="w-5 h-5 text-accent-2 shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-sm">
-                  {e.name || "Trading account"}
+                  {e.name || S.deviceKey}
                 </div>
                 <div className="text-xs text-muted mono">{trunc(e.address)}</div>
                 {/* Says what to DO. An account listed as unusable with no
@@ -441,7 +440,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         returnToSetup.current = cameFrom === "trading";
         setStep(cameFrom);
       }} onConfirm={async (approval, resumeProxy) => {
-        await onRegisterTradeAccount({ mnemonic: resumeProxy ? "" : mnemonic, name: "Trading account",
+        await onRegisterTradeAccount({ mnemonic: resumeProxy ? "" : mnemonic, name: S.deviceKey,
           password: "", selectedWallet, deviceApproval: approval, resumeProxy });
         // The phrase is never shown and not kept once the key is stored (review 3.2 S3).
         setNewKey(resumeProxy ?? getAddressFromMnemonic(mnemonic));
