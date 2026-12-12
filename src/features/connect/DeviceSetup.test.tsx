@@ -84,6 +84,13 @@ describe("the one setup screen", () => {
     }
   );
 
+  it("keeps unexpected setup errors out of the wallet review", async () => {
+    const { confirm } = open({ facts: { ...facts, get block() { throw new Error("internal detail"); } } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.invalid);
+    expect(screen.queryByText(/internal detail/)).toBeNull();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it("states D7's limits in the market's coin and confirms every market priced in it", async () => {
     const { confirm } = open();
     const review = await screen.findByRole("region", { name: S.title });
