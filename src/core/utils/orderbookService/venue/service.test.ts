@@ -13,8 +13,9 @@ import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/l
 import { VenueError, rejection, refusal } from "@/venue/errors";
 import { ORDER_READINESS_MAX_AGE_MS } from "@/lib/trade/orderReadiness";
 import { orderFailureText } from "@/lib/trade/orderFailure";
+import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
-import { failureOf } from "./service";
+import { amountStepMessage, failureOf, priceStepMessage } from "./service";
 import { withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
 import { makeCancelJournal } from "@/venue/cancelJournal";
 import {
@@ -1012,9 +1013,9 @@ describe("writes (api.md §5, §6)", () => {
   });
 
   it.each([
-    [{ amount: 0 }, "Enter an amount above zero."],
+    [{ amount: 0 }, SIMPLE_TRADE.why.zeroAmount],
     [{ amount: 0.0015 }, "The amount must be a whole multiple of 0.001 Unit."],
-    [{ price: "0" }, "Enter a price above zero."],
+    [{ price: "0" }, SIMPLE_TRADE.why.zeroPrice],
     [{ price: "1.0005" }, "The price must be a whole multiple of 0.001 VQ."],
     [{ expiresAtMs: 1 }, ORDER_OPTIONS.check.expiryPassed],
     [{ tif: "ioc", postOnly: true }, ORDER_OPTIONS.check.postOnlyRests],
@@ -1026,6 +1027,30 @@ describe("writes (api.md §5, §6)", () => {
     expect(error).toMatchObject({ kind: "invalid", reason: "order_form_input" });
     expect(orderFailureText(error)).toBe(correction);
     expect(called("POST", "/orders")).toHaveLength(0);
+  });
+
+  it.each([
+    ["ZeroQty", { type: "MARKET", amount: "0.000" }, SIMPLE_TRADE.why.zeroAmount],
+    ["ZeroQty", { type: "LIMIT", amount: "0" }, SIMPLE_TRADE.why.zeroAmount],
+    ["ZeroPrice", { type: "LIMIT", amount: "1" }, SIMPLE_TRADE.why.zeroPrice],
+  ] as const)("uses the same checked correction for local and logged %s on Sell", async (reason, fields, correction) => {
+    const m = await market();
+    const failure: unknown = await service().account(trader)
+      .place({ market: m, side: "Ask", price: "0", ...fields })
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ kind: "invalid", reason: "order_form_input" });
+    expect(orderFailureText(failure)).toBe(correction);
+    expect(orderFailureText(rejection(reason, "POST /v1/orders"))).toBe(correction);
+    expect(called("POST", "/orders")).toHaveLength(0);
+  });
+
+  it.each([
+    ["amountStep", amountStepMessage, "Unit", "amount"],
+    ["priceStep", priceStepMessage, "VQ", "price"],
+  ] as const)("sources %s from checked copy without rounding the step", (key, message, ticker, field) => {
+    expect(ORDER_OPTIONS.check).toHaveProperty(key, message);
+    expect(message("0.000000000000000001", ticker))
+      .toBe(`The ${field} must be a whole multiple of 0.000000000000000001 ${ticker}.`);
   });
 
   it("refuses an amount off the lot or a price off the tick before signing anything", async () => {
@@ -1044,8 +1069,8 @@ describe("writes (api.md §5, §6)", () => {
     expect(orderFields({ market: m, side: "Bid", type: "LIMIT", price: "1.005", amount: 1 }, { ...terms, tick: 5n }).order_type).toMatchObject({
       price: 1005n,
     });
-    expect(() => orderFields({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 0 }, terms)).toThrow("Enter an amount above zero.");
-    expect(() => orderFields({ market: m, side: "Bid", type: "LIMIT", price: "0", amount: 1 }, terms)).toThrow("Enter a price above zero.");
+    expect(() => orderFields({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 0 }, terms)).toThrow(SIMPLE_TRADE.why.zeroAmount);
+    expect(() => orderFields({ market: m, side: "Bid", type: "LIMIT", price: "0", amount: 1 }, terms)).toThrow(SIMPLE_TRADE.why.zeroPrice);
     await expect(service().account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 0.0015 })).rejects.toMatchObject({
       kind: "invalid",
     });

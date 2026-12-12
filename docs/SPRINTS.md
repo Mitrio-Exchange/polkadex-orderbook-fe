@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 136, Order input corrections (#56)
+
+Advanced now uses the same checked corrections for zero quantity and zero price as the logged refusal path. Lot and tick messages come from the order options deck with the exact step and asset ticker.
+
+**Red run.**
+
+With .env.example ran `vitest run src/core/utils/orderbookService/venue/service.test.ts src/lib/trade/orderFailure.test.ts`. At c25419d six tests failed. The local corrections still said Enter an amount or price above zero instead of the checked trade wording. Review found two more sentences in the service. At 8d9a385 eight failed, including missing amountStep and priceStep in the checked deck.
+
+**Green run.**
+
+Both focused files plus src/copy/copy.test.ts passed 1,956 tests. The full suite passed 6,541 tests in 289 files. App and browser TypeScript checks, guards and build passed with the existing chunk warning. Local Chrome passed 69 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each change failed a service.test.ts check and was restored before the full run.
+
+| Change | Failing check |
+| --- | --- |
+| Restore venue quantity wording | Local zero amount |
+| Restore venue price wording | Local zero price |
+| Use price wording for the lot | Off-step amount |
+| Use amount wording for the tick | Off-step price |
+| Convert the lot to a number | Exact 18-place step |
+| Replace the quote ticker | Off-step price unit |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 4195c6f, #56, the local validation boundary from #110 and refusal mapping in #238 and #241. Traced orderFields through the placement service and Advanced error callback. Added tests for both step messages before moving them. Rechecked buy and sell, market and limit inputs, valid tick multiples, tiny steps, and refusal before order submission. Signing, wire values, withdrawal validation and the venue protocol are unchanged.
+
+**Remaining work.**
+
+Keep #56 open for the broader journey audit, including send validation. Next check keyboard focus after returning from a refused Simple trade (#89). Local checks do not qualify a live deployment. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: c25419d | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 8d9a385 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 8d9a385 | src/core/utils/orderbookService/venue/service.test.ts | src/copy/orderOptions.ts
+
 ## 2026-12-11 - Iteration 135, Pending sends on Home (#61)
 
 Home reads the connected wallet’s saved sends. A pending request adds one link to Send, including after reload or without a trading key. Home withholds the empty message while a request is unresolved or local storage is loading or unreadable. The exchange list remains separate.
