@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 181. Order option access passed local checks. Device qualification remains open (#89). Next check time in force guidance (#56).
+
 2026-12-12, Iteration 180. Advanced shortcut guidance passed local checks. Wider copy review remains open (#56). Next check order option access (#89).
 
 2026-12-12, Iteration 179. Book row access passed local checks. Device qualification remains open (#89). Next check Advanced shortcut guidance (#56).

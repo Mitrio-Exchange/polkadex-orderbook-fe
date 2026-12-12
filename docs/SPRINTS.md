@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 181, Order option access (#89)
+
+Advanced limit orders link each option to its current explanation. Buy and Sell use separate IDs. Time in force and expiry selectors fit narrow screens and wrap below their labels as needed. Both selectors and the Post only label provide at least 44px touch targets.
+
+**Red run.**
+
+With .env.example, Vitest Trade.drafts.test.tsx at d88c635 reported 2 failed and 64 passed for missing descriptions. Chrome with .env.ipfs.example measured 31px selectors and a 16px checkbox label. At 200% text a selector extended to 411px on a 320px screen. At a892116 both browser tests failed, including empty descriptions for both sides and expiry at 1280px.
+
+**Green run.**
+
+All 107 focused draft, Advanced and option tests passed. The full suite passed 6,967 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 89 layout, 38 hosted, 22 static-site and one maintenance case. Rechecked 320px at normal and double text size and separate forms at 1280 by 720.
+
+**Mutation probes.**
+
+Ten mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Omit the time in force reference | Changing time in force |
+| Remove the Post only or expiry help ID | Active option descriptions |
+| Keep either optional reference after reset | Disabled options |
+| Share time in force ID | Independent Buy and Sell help |
+| Remove selector height or checkbox label height | Phone touch bounds |
+| Remove width cap | Large text overflow |
+| Prevent wrapping | Caption position at double text size |
+
+The initial bounds check missed the last mutation. At 8b84cb4 the new caption check failed with wrapping removed and passed after restoration.
+
+**Pre-submission review.**
+
+Compared the full diff against main 2ed8236, #89, #292 keyboard guidance and #291 book controls. Review added failing checks for duplicate descriptions across forms and removed expiry help. Rechecked selection changes, labels, disabled controls, independent IDs, long choices and restored probes. Order constraints and placement are unchanged.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, physical devices, screen readers, mobile keyboards, switching apps, actual zoom, reduced motion and phone performance budgets. Local Chrome used a fixture. Next check time in force wording with expiry and disabled options (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: d88c635 | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderOptions.tsx
+- TDD-red: d88c635 | e2e/tests/13-wallet-draft.spec.ts | src/components/trading/OrderOptions.tsx
+- TDD-red: a892116 | e2e/tests/13-wallet-draft.spec.ts | src/components/trading/OrderOptions.tsx
+
 ## 2026-12-12 - Iteration 180, Advanced shortcut guidance (#56)
 
 Advanced keyboard help explains that Enter opens review by default and sends after checks when review is disabled. It follows Settings and storage changes, hides that shortcut on disconnect and explains price selection separately.
