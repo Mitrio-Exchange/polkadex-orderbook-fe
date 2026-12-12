@@ -315,6 +315,22 @@ describe("connecting through a reviewed device setup", () => {
     expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
   });
 
+  it("returns device key focus to setup after backing out of review", async () => {
+    provider.proxiesAccounts = ["key-elsewhere"];
+    await reachSetup();
+    await userEvent.click(screen.getByRole("button", { name: T.start }));
+    await userEvent.click(await screen.findByRole("button", { name: T.back }));
+    expect(await screen.findByRole("button", { name: T.start })).toHaveFocus();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
+  it("keeps device key focus on Back when the key list is unknown", async () => {
+    provider.proxiesSuccess = false;
+    await reachSetup();
+    expect(await screen.findByRole("button", { name: "This device", exact: true })).toHaveFocus();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
   it("keeps the key chooser when a key here can trade", async () => {
     provider.proxiesAccounts = ["key-here"];
     provider.localTradingAccounts = [{ address: "key-here", meta: { name: "Laptop" } }];
