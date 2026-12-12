@@ -68,7 +68,8 @@ test("a SubWallet account retry keeps the entered sell draft on the same page", 
 for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
   test(`wallet choice labels and addresses at ${width}px and ${text}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
-    const address = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
+    // The app displays the wallet key in the Polkadex address format.
+    const address = "esqZdrqhgH8zy1wqYh1aLKoRyoRWLFbX9M62eKfaTAoK67pJ5";
     const name = "LongWalletLabelWithoutSpaces";
     await page.addInitScript(({ address, name }) => {
       const shared = [{ address, name, type: "sr25519" }];
