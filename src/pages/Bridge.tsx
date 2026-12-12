@@ -185,6 +185,7 @@ function BridgeForm({
 
   // An EVM wallet is needed on both sides: the funding source (deposit) or the
   // receiving address (withdraw).
+  const summaryId = useId();
   const fromId = useId();
   const toId = useId();
   const problemId = useId();
@@ -314,6 +315,7 @@ function BridgeForm({
         problem and no number of decimal places fixes it.
       */}
       <BridgeFees
+        summaryId={summaryId}
         amount={amt}
         assetTicker={display(token.ticker)}
         sourceNativeTicker={display(sourceChain.nativeCurrency.symbol)}
@@ -331,7 +333,11 @@ function BridgeForm({
       />
 
       {onSubmit && (
-        <Button full size="lg" disabled={!canSubmit} onClick={() => { if (canSubmit && exact) onSubmit(exact, token, isDeposit); }}>
+        <Button
+          full size="lg" disabled={!canSubmit}
+          aria-describedby={canSubmit ? `${summaryId} ${summaryId}-guidance` : amountDetails}
+          onClick={() => { if (canSubmit && exact) onSubmit(exact, token, isDeposit); }}
+        >
           {submitting ? B.pending : amt > 0 ? B.send(display(token.ticker)) : B.amountNeeded}
         </Button>
       )}

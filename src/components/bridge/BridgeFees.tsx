@@ -25,17 +25,18 @@ const displayAmount = (value: number, places = 6) =>
  * to be scanned; it is the sentence that decides whether someone completes
  * their first bridge or closes the tab.
  */
-export function BridgeFees(props: BridgeCostInput) {
+export function BridgeFees({ summaryId, ...props }: BridgeCostInput & { summaryId: string }) {
   const costs = bridgeCosts(props);
   const groups = groupByPayer(costs.lines);
   const explanation = gasExplanation(costs.gas, props.assetTicker);
 
   return (
-    <div className="flex flex-col gap-3">
+    <section aria-label={BRIDGE.fees} className="flex flex-col gap-3">
       <div className="bg-surface-2 border border-border rounded-xl p-[12px] text-xs flex flex-col gap-3">
         {groups.map((group) => (
-          <div key={group.payer} className="flex flex-col gap-1.5">
-            <p className="text-[11px] uppercase tracking-wide text-muted/70">
+          <div key={group.payer} role="group" aria-labelledby={`${summaryId}-${group.payer}`}
+            className="flex flex-col gap-1.5">
+            <p id={`${summaryId}-${group.payer}`} className="text-[11px] uppercase tracking-wide text-muted/70">
               {group.heading}
             </p>
             {group.lines.map((line) => (
@@ -65,23 +66,25 @@ export function BridgeFees(props: BridgeCostInput) {
           </div>
         ))}
 
-        <div className="border-t border-border pt-2 flex flex-wrap justify-between gap-x-3 gap-y-1">
-          <span className="font-semibold">{BRIDGE.receive}</span>
-          <span className="mono font-semibold">
-            {displayAmount(costs.youReceive)} {props.assetTicker}
-          </span>
-        </div>
+        <div id={summaryId} className="flex flex-col gap-3">
+          <div className="border-t border-border pt-2 flex flex-wrap justify-between gap-x-3 gap-y-1">
+            <span className="font-semibold">{BRIDGE.receive}</span>
+            <span className="mono font-semibold">
+              {displayAmount(costs.youReceive)} {props.assetTicker}
+            </span>
+          </div>
 
-        {costs.hasUnquotedCost && (
-          // Says the total is partial rather than letting it look complete.
-          <p className="text-[11px] text-muted/80">
-            {BRIDGE.extraFee(props.sourceNativeTicker)}
-          </p>
-        )}
+          {costs.hasUnquotedCost && (
+            // Says the total is partial rather than letting it look complete.
+            <p className="text-[11px] text-muted/80">
+              {BRIDGE.extraFee(props.sourceNativeTicker)}
+            </p>
+          )}
+        </div>
       </div>
 
-      {explanation && (
-        <p
+      <div id={`${summaryId}-guidance`} hidden={!explanation}>
+        {explanation && <p
           className={`text-xs max-w-prose ${
             costs.gas.state === "needs-gas" ? "text-down" : "text-muted"
           }`}
@@ -89,8 +92,8 @@ export function BridgeFees(props: BridgeCostInput) {
           role={costs.gas.state === "needs-gas" ? "alert" : undefined}
         >
           {explanation}
-        </p>
-      )}
-    </div>
+        </p>}
+      </div>
+    </section>
   );
 }
