@@ -29,7 +29,7 @@
  * key restored from a backup whose registration was later removed - leaves one.
  * It looks identical to a working account in a list of local keys.
  *
- * Import-free: no keyring, no React.
+ * Only the copy deck is needed.
  */
 
 import { SETUP_REVIEW as S } from "@/copy/setupReview";
