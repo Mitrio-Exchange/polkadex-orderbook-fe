@@ -687,6 +687,8 @@ describe("adding a key from its secret words", () => {
     expect(message).toHaveTextContent(S.addFailed);
     expect(message).not.toHaveTextContent(/words|local store unavailable/i);
     expect(message).toHaveTextContent(/try again|retry/i);
+    expect(message).toHaveTextContent(FUNDS.device);
+    expect(message).toHaveTextContent(/could not confirm/i);
     expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
   });
 
@@ -793,7 +795,7 @@ describe("adding a key from its secret words", () => {
     expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: S.useKey }));
     expect(provider.onImportFromMnemonic).toHaveBeenCalledWith(expect.objectContaining({
-      mnemonic: "one two three four five six seven eight nine ten eleven twelve", password: "",
+      mnemonic: "one two three four five six seven eight nine ten eleven twelve", password: "", main: ACCOUNT.address,
     }));
   });
 
