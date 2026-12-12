@@ -469,6 +469,7 @@ function OrderbookPanel({
 }) {
   const { list: trades, loading, isError, isFetching, isPaused, refetch } = useRecentTrades(market?.id || id);
   const tradesHeading = useId();
+  const tradesTitle = useRef<HTMLHeadingElement>(null);
   const [multiple, setMultiple] = useState<1 | 10 | 100>(1);
   const asks = bestLevels(book?.asks ?? [], "Ask").slice(0, 12).reverse();
   const bids = bestLevels(book?.bids ?? [], "Bid").slice(0, 12);
@@ -489,14 +490,18 @@ function OrderbookPanel({
       {multiple === 1 ? <BookRows market={market} asks={asks} bids={bids} pick={onPickPrice} /> :
         <GroupedBook market={market} multiple={multiple} pick={onPickPrice} />}
       <section aria-labelledby={tradesHeading} className="border-t border-border">
-        <h2 id={tradesHeading} className="px-3 py-2 text-xs font-semibold text-muted">{TERMINAL.recentTrades}</h2>
+        <h2 id={tradesHeading} ref={tradesTitle} tabIndex={-1} className="px-3 py-2 text-xs font-semibold text-muted">{TERMINAL.recentTrades}</h2>
         {isPaused ? (
           <p role="status" className="px-3 pb-2 text-sm">{trades.length ? TERMINAL.tradesPausedCached : TERMINAL.tradesPaused}</p>
         ) : isError ? (
           <div className="px-3 pb-2 text-sm">
             <p role="alert">{trades.length ? TERMINAL.tradesStale : TERMINAL.tradesFailed}</p>
             <Button variant="secondary" className="mt-2 min-h-[44px] max-w-full" disabled={isFetching}
-              onClick={() => { void refetch(); }}>
+              onClick={() => {
+                // The retry can disappear immediately. Keep Enter away from the order shortcut.
+                tradesTitle.current?.focus();
+                void refetch();
+              }}>
               {isFetching ? TERMINAL.checkingTrades : TERMINAL.checkTrades}
             </Button>
           </div>
