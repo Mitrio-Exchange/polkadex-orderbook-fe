@@ -48,7 +48,7 @@ const ORDER = {
 
 const OTHER = { ...MARKET, id: "local:1-local:7", name: "Other/VQ", baseAsset: { id: "local:1", ticker: "Other", name: "Coastal coin" } };
 const data = vi.hoisted(() => ({
-  markets: [] as unknown[],
+  placing: false, markets: [] as unknown[],
   deepError: false, deepLoading: false, readFailed: false, bulk: vi.fn(), marketsError: false, toggle: vi.fn(), place: vi.fn(),
   tickerLoading: false,
   tickersRead: 2,
@@ -57,6 +57,7 @@ const data = vi.hoisted(() => ({
   orders: [] as unknown[],
 }));
 const reset = () => {
+  data.placing = false;
   data.markets = [MARKET, OTHER];
   data.deepError = data.deepLoading = data.readFailed = false;
   data.bulk.mockReset().mockResolvedValue(1);
@@ -79,7 +80,7 @@ vi.mock("@orderbook/core/hooks", () => ({
     isFetching: data.tradesFetching, refetch: data.refreshTrades,
   }),
   useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: data.readFailed }),
-  useCreateOrder: () => ({ mutateAsync: data.place, isPending: false }),
+  useCreateOrder: () => ({ mutateAsync: data.place, isPending: data.placing }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useBookLevels: () => ({ readCurrent: () => undefined, asks: [...ASKS.map(r => r.map(String)), ["9007199254740993.01", "1"]], bids: [["9007199254740993.01", "1"], ["9007199254740993.02", "2"]] }),
   useDepthBook: () => ({ data: { asks: [["1","4"],["3","2"]], bids: [["23","1"]] }, isError: data.deepError, isPending: data.deepLoading }),
@@ -120,6 +121,25 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it("omits blank order units and distinguishes each action from the side control", async () => {
+    data.markets = [{ ...MARKET, baseAsset: { ...MARKET.baseAsset, ticker: " " },
+      quoteAsset: { ...MARKET.quoteAsset, ticker: undefined } }];
+    await renderPro();
+    expect(screen.getByRole("textbox", { name: "Price" })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Amount" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Buy order" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Sell" }));
+    expect(screen.getByRole("button", { name: "Sell order" })).toBeDisabled();
+  });
+
+  it("keeps the order action named while placement is pending", async () => {
+    data.placing = true;
+    await renderPro();
+    const action = screen.getByRole("button", { name: "Buy Unit" });
+    expect(action).toBeDisabled();
+    expect(action).toHaveAttribute("aria-busy", "true");
+  });
+
   it("keeps keyboard focus on the chosen side when the Advanced form changes", async () => {
     await renderPro();
     const button = (name: string) => screen.getByRole("button", { name });
