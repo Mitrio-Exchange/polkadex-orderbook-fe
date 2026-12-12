@@ -454,3 +454,22 @@ test("Advanced fee explanations fit without hover at 320px and large text", asyn
     }
   }
 });
+
+test("Advanced fee explanations belong to each Buy and Sell rate", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const ids = new Set<string>();
+  for (const side of ["Buy order", "Sell order"]) {
+    const form = page.getByRole("group", { name: side, exact: true });
+    for (const [label, text] of [[ORDER_OPTIONS.maker, ORDER_OPTIONS.makerHelp], [ORDER_OPTIONS.taker, ORDER_OPTIONS.takerHelp]]) {
+      const rate = form.getByRole("group", { name: label, exact: true });
+      await expect(rate).toHaveAccessibleDescription(text, { timeout: 1500 });
+      const id = await rate.getByText(text, { exact: true }).getAttribute("id");
+      expect(id).toBeTruthy();
+      expect(await rate.getAttribute("aria-describedby")).toBe(id);
+      ids.add(id!);
+    }
+  }
+  expect(ids.size).toBe(4);
+});
