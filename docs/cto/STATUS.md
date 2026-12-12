@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 160. Saved removal checks and file errors passed local tests. Wider copy review remains open (#56). Next check file access (#89).
+
 2026-12-12, Iteration 159. Saved removal status and request replacement passed local checks. Device qualification remains open (#89). Next review lookup errors (#56).
 
 2026-12-12, Iteration 158. Exchange removal errors and checked remedies passed local tests. Wider copy work remains open (#56). Next check saved removal status access (#89).
