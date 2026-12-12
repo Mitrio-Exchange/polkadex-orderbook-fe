@@ -105,7 +105,7 @@ export const SIMPLE_TRADE = {
     needDevice: "Confirm once in your wallet to use this device.",
     unlock: "Unlock this device to trade.",
     slowDown: "Too many tries. Wait a moment and try again.",
-    other: "Check your order details before trying again.",
+    other: "Check your order details before you try again.",
   },
   done: TERMS.done,
   tryAgain: "Try again",
