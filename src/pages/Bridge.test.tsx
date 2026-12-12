@@ -350,10 +350,12 @@ it("links the disabled bridge maximum to its fee reason until the direction chan
   change.focus();
   await user.keyboard("{Enter}");
   expect(change).toHaveFocus();
-  expect(max).toBeEnabled();
-  expect(max).not.toHaveAccessibleDescription(/Max is off/i);
+  // The previous source controls disappear while the next balance loads.
+  const outboundMax = screen.getByRole("button", { name: "Max" });
+  expect(outboundMax).toBeEnabled();
+  expect(outboundMax).not.toHaveAccessibleDescription(/Max is off/i);
   expect(amount).not.toHaveAccessibleDescription(/Max is off/i);
-  max.focus();
+  outboundMax.focus();
   await user.keyboard("{Enter}");
   expect(amount).toHaveValue("5");
   expect(wallet.outbound).not.toHaveBeenCalled();

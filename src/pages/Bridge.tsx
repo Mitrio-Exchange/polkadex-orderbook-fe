@@ -160,7 +160,8 @@ function BridgeForm({
   const unavailable = !!onSubmit && !isDeposit && outboundId === undefined;
   const unread = !!onSubmit && (balance === undefined || !Number.isFinite(balance) || balance < 0);
   const needsWallet = !!onSubmit && !evmReady;
-  const checking = !needsWallet && !!balanceLoading;
+  const setupFirst = isDeposit && needsWallet;
+  const checking = !setupFirst && !!balanceLoading;
   const capacity = checking || unavailable || unread
     ? { movable: false as const, reason: unavailable ? B.missingRoute : B.unread }
     : bridgeCapacity({
@@ -197,7 +198,7 @@ function BridgeForm({
   const unknownMax = typeof balance === "number" && capacity.movable && capacity.max === null;
   const walletId = useId();
   const statusId = useId();
-  const maxReason = checking ? statusId : needsWallet && unread ? walletId
+  const maxReason = checking ? statusId : setupFirst && unread ? walletId
     : !capacity.movable || unknownMax ? reasonId : undefined;
   const amountDetails = [amountProblem && problemId, maxReason].filter(Boolean).join(" ") || undefined;
   const preview = !onSubmit;
@@ -289,7 +290,7 @@ function BridgeForm({
           placeholder="0.00"
         />
       </Field>
-      {!capacity.movable && !checking && !(needsWallet && unread) && (
+      {!capacity.movable && !checking && !(setupFirst && unread) && (
         <p id={reasonId} role="alert" className="text-[11px] text-down mt-1">
           {capacity.reason}
         </p>
@@ -432,6 +433,9 @@ function BridgeLiveInner() {
     if (bridge.isEvmSource !== wantEvmSource) bridge.onSwitchChain();
   }, [state.dir]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The controlled form updates before the provider follows its selection.
+  const balanceLoading = bridge.sourceBalancesLoading ||
+    bridge.isEvmSource !== (state.dir === "in") || bridge.selectedAsset.id !== state.token.id;
   const needsNetworkSwitch = state.dir === "in" && isConnected && !!evmAddress && chainId !== EVM.chainId;
   const evmReady = isConnected && !!evmAddress && (state.dir === "out" || (!!walletClient && !needsNetworkSwitch));
 
@@ -489,8 +493,8 @@ function BridgeLiveInner() {
       evmLabel={evmAddress ? `${evmAddress.slice(0, 6)}…${evmAddress.slice(-4)}` : undefined}
       outboundId={outboundId}
       outboundPlaces={outboundId === undefined ? undefined : outboundPlaces}
-      balanceLoading={bridge.sourceBalancesLoading}
-      balance={bridge.selectedAssetBalance}
+      balanceLoading={balanceLoading}
+      balance={balanceLoading ? undefined : bridge.selectedAssetBalance}
       // The gas question turns entirely on this number: Polkadex charges its
       // fee in PDEX, and a first-time bridger holds none.
       pdexBalance={pdexBalance}
