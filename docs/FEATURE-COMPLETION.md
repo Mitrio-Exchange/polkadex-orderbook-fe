@@ -141,6 +141,8 @@ Iteration 136 checked zero order price and amount corrections and exact step wor
 
 Iteration 137 verified Simple retry editing and per-form guidance locally. Device and screen reader qualification remains open (#89).
 
+Iteration 138 checked Add funds and Send to wallet input corrections locally, including malformed amounts before signing. The journey audit remains open (#56).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
