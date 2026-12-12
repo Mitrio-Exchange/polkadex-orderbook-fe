@@ -7,6 +7,53 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 144, Saved device scope (#56)
+
+A saved device setup can include the full reviewed list of markets priced in one coin. Recovery preserves their order, checks the original receipt and can use another listed market from that scope if the first disappeared. Unreadable records show a linked-device check instead of a connection error.
+
+**Red run.**
+
+Ran vitest with .env.example on pendingDevice.test.ts and ConnectWallet.test.tsx. At ad952a1 eight cases failed including valid multi-market approvals rejected as unreadable. Added hook, device review and copy tests. At 6d21eb2 twenty failed including reopening a lost send. At d34fc5c twenty-three failed including numeric limits. Review at f8dd033 found three failures for denied storage, primitive errors and a check in progress. At 072828b and abeeb8d the pending and numeric type probes exposed missing coverage for a fresh confirmation and small numeric values.
+
+**Green run.**
+
+All 1,951 focused tests passed. The full suite passed 6,637 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Restore single-market restriction or remove check-only | Direct and sponsored recovery |
+| Drop cap, uniqueness or shared quote separately | Oversized, duplicate and mixed lists |
+| Drop type, expiry, ordering or positivity separately | Invalid saved limits |
+| Ignore empty records or eagerly access storage | Empty and blocked storage |
+| Only match the first market | Later listed market |
+| Allow another confirmation | Mid-review read failure |
+| Substitute network guidance or introduce jargon | Wallet alert and copy checks |
+
+The first type probe survived because the oversized per-trade value also exceeded the total. A smaller number isolated the type check and caught the repeat probe.
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 6bc6ca3, #56, the scope builder in #247, recovery in #249 and the original saved setup checks in cbf5de4. Traced a lost reply through storage, reopening, wallet review and receipt lookup. Confirmed a single signature and send with the simulated venue. Rechecked legacy single-market records, receipt identity, malformed limits, blocked storage and no unrelated market substitution. A saved request still requires at least one reviewed market available to the screen.
+
+**Remaining work.**
+
+Keep #56 open for the wider wording audit. Local tests do not qualify live wallet or network recovery. Next check wallet selection keyboard access and touch targets (#89). Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: ad952a1 | src/lib/account/pendingDevice.test.ts | src/lib/account/pendingDevice.ts
+- TDD-red: ad952a1 | src/lib/account/pendingDevice.test.ts | src/copy/deviceSetup.ts
+- TDD-red: ad952a1 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 6d21eb2 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/DeviceSetup.tsx
+- TDD-red: f8dd033 | src/features/connect/DeviceSetup.test.tsx | src/features/connect/DeviceSetup.tsx
+- TDD-red: 072828b | src/features/connect/DeviceSetup.test.tsx | src/features/connect/DeviceSetup.tsx
+- TDD-red: 6d21eb2 | src/lib/account/pendingDevice.test.ts | src/lib/account/pendingDevice.ts
+- TDD-red: d34fc5c | src/lib/account/pendingDevice.test.ts | src/lib/account/pendingDevice.ts
+- TDD-red: f8dd033 | src/lib/account/pendingDevice.test.ts | src/lib/account/pendingDevice.ts
+- TDD-red: abeeb8d | src/lib/account/pendingDevice.test.ts | src/lib/account/pendingDevice.ts
+
 ## 2026-12-11 - Iteration 143, Device setup access (#89)
 
 Changing device limits focuses the coin selector. Returning to review or retrying a fee read focuses the heading when the previous control disappeared. Moving to another control while waiting preserves that choice. Setup controls and payer labels have 44 CSS pixel minimum targets.
