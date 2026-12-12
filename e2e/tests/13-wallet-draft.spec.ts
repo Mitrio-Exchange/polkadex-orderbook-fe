@@ -323,3 +323,21 @@ test("Advanced corrections stay with the right side and field across the 1280px 
   await expect.soft(price).toHaveAccessibleDescription(/price.*digits/i, { timeout: 600 });
   await expect(amount).toHaveValue(".12");
 });
+
+test("Advanced book grouping stays reachable at 320px and large text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const grouping = page.getByRole("combobox", { name: "Group prices by tick" });
+  await expect(grouping).toBeVisible();
+  for (const size of [100, 200]) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, size);
+    const box = (await grouping.boundingBox())!;
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await grouping.selectOption("100");
+  await expect(grouping).toHaveValue("100");
+});

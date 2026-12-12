@@ -1,3 +1,4 @@
+import { OrderbookSide } from "../../src/components/trading/OrderbookSide";
 import { DeviceSetup } from "../../src/features/connect/DeviceSetup";
 import { Modal } from "../../src/ui";
 import { Result, Review } from "../../src/features/simpleTrade/SimpleTrade";
@@ -50,7 +51,17 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("setup") ? (
+        {params.has("bookRows") ? (
+          <div className="w-full max-w-[280px]">
+            {(["down", "up"] as const).map(tone => (
+              <OrderbookSide key={tone} tone={tone} quoteTicker="VQ" pricePlaces={2} sizePlaces={4}
+                rows={Array.from({ length: 12 }, (_, index) => index === 0
+                  ? ["9007199254740993.02", "12345678901234567890.1234"]
+                  : [String(12 - index), "1"])}
+                onPick={() => {}} />
+            ))}
+          </div>
+        ) : params.has("setup") ? (
           <Modal open title="Connect wallet" onClose={() => {}}>
             <DeviceSetup markets={[{ id: "native-local:7", name: "Unit/VQ",
               quoteAsset: { id: "local:7", ticker: "VQ", decimal: 6 } }] as never}
