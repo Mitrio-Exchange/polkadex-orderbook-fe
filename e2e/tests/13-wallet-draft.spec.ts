@@ -380,3 +380,21 @@ test("Advanced option targets fit at 320px and large text", async ({ page }) => 
   await expect(post).not.toBeChecked();
   await expect(expiry).toBeDisabled();
 });
+
+test("Advanced option help follows each side independently at 1280px", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const buy = page.getByRole("group", { name: "Buy order", exact: true });
+  const sell = page.getByRole("group", { name: "Sell order", exact: true });
+  const buyTif = buy.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+  const sellTif = sell.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+  const expiry = sell.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+  await buyTif.selectOption("fok");
+  await expiry.selectOption("1h");
+  await expect.soft(buyTif).toHaveAccessibleDescription(ORDER_OPTIONS.tifHelp.fok, { timeout: 700 });
+  await expect.soft(sellTif).toHaveAccessibleDescription(ORDER_OPTIONS.tifHelp.gtc, { timeout: 700 });
+  await expect.soft(expiry).toHaveAccessibleDescription(ORDER_OPTIONS.expiresHelp, { timeout: 700 });
+  await expiry.selectOption("never");
+  await expect(expiry).not.toHaveAttribute("aria-describedby");
+});
