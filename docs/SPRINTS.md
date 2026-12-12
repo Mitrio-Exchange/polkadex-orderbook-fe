@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 178, Book price guidance (#56)
+
+When selecting a book price changes Market to Limit, the live region names the active Buy or Sell form, exact price and quote coin. It says no order was placed. The notice clears on a draft edit, side change, another pick or review. Bid and ask actions now use shared copy and omit blank units.
+
+**Red run.**
+
+With .env.example, Vitest Trade.pro and copy at 29996e0 reported 3 failed and 1,875 passed. The notice omitted the side and the copy checks lacked book actions. At 60f3bc4 eight tests failed including stale notices, whitespace and missing price in clickToFill. At e874133 the amount edit also retained the old notice. During review the Trade.drafts test at 247b1c9 expected an empty live region but still found the notice without review cleanup.
+
+**Green run.**
+
+All 1,985 focused trade, draft, readiness, book and copy tests passed. The full suite passed 6,953 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 34 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Twelve mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Swap either book action or skip trimming | Quote unit handling |
+| Drop missing price text | Unpriced row |
+| Replace the price, omit the unit or invert the side | Exact Buy and Sell announcements |
+| Remove the no-order notice or repeat it on Limit | Keyboard selection |
+| Ignore draft changes or clear the amount | Edits and draft preservation |
+| Ignore review | Explicit review and Back |
+
+**Pre-submission review.**
+
+Compared the full diff with main 3605ed3, #56, #289 field access and #288 price guidance. Traced keyboard and pointer picks, opposite book sides, precision beyond safe integers and repeated picks. Review identified stale notices on edits and the transition to review. Added failing checks and verified the final diff preserves side, amount and explicit confirmation through Back.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Local tests verify live region text. Screen reader speech and live orders remain unverified. Next check touch targets and long values in Advanced book rows (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 29996e0 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 29996e0 | src/copy/copy.test.ts | src/copy/terminal.ts
+- TDD-red: 60f3bc4 | src/lib/trading/clickToFill.test.ts | src/lib/trading/clickToFill.ts
+- TDD-red: 60f3bc4 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: e874133 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 247b1c9 | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+
 ## 2026-12-12 - Iteration 177, Advanced field access (#89)
 
 Clicking an Advanced price or amount label focuses its input. Each input identifies its own error across Buy and Sell. Correcting one entry removes its invalid state and error reference while leaving other errors available.

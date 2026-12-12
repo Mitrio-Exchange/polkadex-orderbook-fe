@@ -112,6 +112,41 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it.each(["side", "price", "amount", "type"])("clears the book announcement after a change of %s", async change => {
+    await renderPro();
+    const button = (name: string) => screen.getByRole("button", { name });
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "3");
+    await userEvent.click(button("Market"));
+    await userEvent.click(button("Use ask price 1 VQ"));
+    const notice = screen.getByText(/limit/i, { selector: '[aria-live="polite"]' });
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("3");
+    if (change === "price" || change === "amount") await userEvent.clear(screen.getByRole("textbox", { name: change === "price" ? /Price/ : /Amount/ }));
+    else await userEvent.click(button(change === "side" ? "Sell" : "Market"));
+    expect(notice).toBeEmptyDOMElement();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Buy", "ask", "1"],
+    ["Sell", "bid", "9007199254740993.02"],
+  ])("announces the active %s draft and exact quote when a book price switches Market to Limit", async (side, level, price) => {
+    await renderPro();
+    if (side === "Sell") await userEvent.click(screen.getByRole("button", { name: "Sell" }));
+    await userEvent.click(screen.getByRole("button", { name: "Market" }));
+    const row = screen.getByRole("button", { name: `Use ${level} price ${price} VQ` });
+    row.focus();
+    await userEvent.keyboard("{Enter}");
+    const notice = screen.getByText(/limit/i, { selector: '[aria-live="polite"]' });
+    expect(notice).toHaveTextContent(side);
+    expect(notice).toHaveTextContent(`${price} VQ`);
+    expect(notice).toHaveTextContent(/not sent|no order was placed/i);
+    expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue(price);
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
+    await userEvent.keyboard("{Enter}");
+    expect(notice).toBeEmptyDOMElement();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it.each(["Price (VQ)", "Amount (Unit)"])("focuses the right Advanced input from its visible %s label", async label => {
     await renderPro();
     const input = screen.getByRole("textbox", { name: label });

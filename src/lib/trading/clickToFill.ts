@@ -1,3 +1,5 @@
+import { TERMINAL } from "@/copy/terminal";
+
 /**
  * What clicking a row in the order book means.
  *
@@ -14,8 +16,6 @@
  * that round-trips through JavaScript emits SCIENTIFIC NOTATION below 1e-6, and
  * `rust_decimal` on the engine side rejects it. A book on a low-priced pair
  * produces exactly those numbers.
- *
- * Import-free.
  */
 
 /** A row as the orderbook hook supplies it: a tuple, or an object. */
@@ -168,8 +168,6 @@ export const fillLabel = (
   quoteTicker?: string | null
 ): string => {
   const price = fillablePrice(row);
-  if (price === null) return "Price unavailable";
-  const unit = quoteTicker ? ` ${quoteTicker}` : "";
-  const level = tone === "up" ? "bid" : "ask";
-  return `Use ${level} price ${price}${unit}`;
+  if (price === null) return TERMINAL.noPrice;
+  return tone === "up" ? TERMINAL.useBid(price, quoteTicker) : TERMINAL.useAsk(price, quoteTicker);
 };

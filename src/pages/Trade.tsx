@@ -295,7 +295,11 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
     unless a click actually changed something (`switchedType`), because a live
     region that fires on every click becomes noise and gets tuned out.
   */
-  const [announcement, setAnnouncement] = useState("");
+  const [announcedDraft, setAnnouncedDraft] = useState<AdvancedDraft | null>(null);
+  // A side switch, edit or review ends the notice, even if the user later returns.
+  useEffect(() => {
+    if (announcedDraft && (busy || announcedDraft !== draft)) setAnnouncedDraft(null);
+  }, [announcedDraft, busy, draft]);
 
   const pickPrice = (row: BookRow) => {
     if (busy) return;
@@ -304,12 +308,9 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
     // filling "0" would put a real number in a price field, and filling ""
     // would wipe a price the user had already typed. See clickToFill.ts.
     if (!intent) return;
-    editDraft(side, current => ({ ...current, price: intent.price, type: intent.type }));
-    setAnnouncement(
-      intent.switchedType
-        ? `Price set to ${intent.price}. Order type switched to limit.`
-        : ""
-    );
+    const next = { ...draft, price: intent.price, type: intent.type };
+    editDraft(side, next);
+    setAnnouncedDraft(intent.switchedType ? next : null);
   };
 
   return (
@@ -341,7 +342,10 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
         <p className="mt-2 text-xs text-muted">{TERMINAL.shortcuts}</p>
       </div>
       <span aria-live="polite" className="sr-only">
-        {announcement}
+        {announcedDraft && TERMINAL.switchedToLimit(
+          announcedDraft.side === "Bid" ? TERMINAL.buyForm : TERMINAL.sellForm,
+          announcedDraft.price, market.quoteAsset.ticker,
+        )}
       </span>
     </div>
   );

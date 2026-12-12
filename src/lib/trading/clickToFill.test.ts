@@ -154,6 +154,11 @@ describe("fillIntent", () => {
 });
 
 describe("fillLabel", () => {
+  it("omits empty quote units and trims padded ones", () => {
+    expect(fillLabel(["1.25", 2], "down", "  ")).toBe("Use ask price 1.25");
+    expect(fillLabel(["1.25", 2], "up", " VQ ")).toBe("Use bid price 1.25 VQ");
+  });
+
   it("says what pressing the row does, not just the number", () => {
     // A row reading "0.42 1,500" to a screen reader says nothing about what it
     // is for.
@@ -168,7 +173,7 @@ describe("fillLabel", () => {
   });
 
   it("says the price is unavailable rather than inventing one", () => {
-    expect(fillLabel([0, 1], "up", "USDT")).toBe("Price unavailable");
+    expect(fillLabel([0, 1], "up", "USDT")).toBe("No price to use");
   });
 
   it("quotes the raw price, matching what the click will fill", () => {
