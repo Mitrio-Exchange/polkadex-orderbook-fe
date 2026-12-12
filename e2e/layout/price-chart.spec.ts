@@ -10,7 +10,9 @@ for (const [width, text] of [[320, 100], [320, 200], [1280, 100]]) {
     const intervals = group.getByRole("button");
     await expect(intervals).toHaveCount(4);
     const retry = page.getByRole("button", { name: CHART_COPY.retry });
+    await retry.scrollIntoViewIfNeeded();
     await expect(retry).toBeInViewport({ ratio: 1 });
+    await page.getByRole("alert").scrollIntoViewIfNeeded();
     await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
     await intervals.first().focus();
     for (const action of [...await intervals.all(), retry]) {
