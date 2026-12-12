@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 143, Device setup access (#89)
+
+Changing device limits focuses the coin selector. Returning to review or retrying a fee read focuses the heading when the previous control disappeared. Moving to another control while waiting preserves that choice. Setup controls and payer labels have 44 CSS pixel minimum targets.
+
+**Red run.**
+
+With .env.example ran vitest on DeviceSetup.test.tsx. At 4f0a19e three cases lost focus. At c64f695 all three Chrome device-setup cases failed, with controls 16 to 42 pixels high. At f1ff819 corrected test timing to wait for the review region. Chrome still lost heading focus when the modal caught focus during a fee read. At cc5414c one retry case still left the heading unfocused.
+
+**Green run.**
+
+DeviceSetup and useAddProxyAccount passed 49 tests. The full suite passed 6,607 tests in 289 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove selector ref | Edit limits by keyboard |
+| Remove heading tab index | Return to the updated review |
+| Forget the fee retry | Focus after retry |
+| Always redirect focus | Delayed fee read with focus on Close |
+| Ignore fallback focus on the modal | Chrome direct review |
+| Drop minimum size | Chrome at 320px |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 234f3c3, #89, #247, #249 and DialogPanel focus handling. Traced wallet setup through sponsored and direct review, limit changes and fee retries. Found and fixed modal fallback and retry focus after adding tests. Rechecked payer labels, double text, delayed reads and no signature on edit. Chrome uses the real modal and setup screen with fixture data.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, zoom, mobile keyboards, app switching, screen readers and performance. Review also found that saved setup reads require one market even though a review can include several. Next check recovery and guidance under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 4f0a19e | src/features/connect/DeviceSetup.test.tsx | src/features/connect/DeviceSetup.tsx
+- TDD-red: c64f695 | e2e/layout/device-setup.spec.ts | src/features/connect/DeviceSetup.tsx
+- TDD-red: f1ff819 | e2e/layout/device-setup.spec.ts | src/features/connect/DeviceSetup.tsx
+- TDD-red: cc5414c | src/features/connect/DeviceSetup.test.tsx | src/features/connect/DeviceSetup.tsx
+
 ## 2026-12-11 - Iteration 142, Wallet setup guidance (#56)
 
 A missing browser key store, wallet, address or signer stops a new device setup before signing. The review gives a local remedy. A saved request stays in check mode, with guidance to restore a missing key. Checking a saved receipt still works without a signer.
