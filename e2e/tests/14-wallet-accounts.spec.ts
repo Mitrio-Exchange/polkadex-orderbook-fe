@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DEVICE_SETUP, TERMS } from "../lib/words";
+import { CONNECT_WALLET, DEVICE_SETUP, TERMS } from "../lib/words";
 
 declare global {
   interface Window {
@@ -38,7 +38,7 @@ test("a SubWallet account retry keeps the entered sell draft on the same page", 
   const retry = page.getByRole("button", { name: "Check wallet again" });
   await expect(retry).toBeVisible();
   await expect.soft(retry).toBeFocused({ timeout: 600 });
-  const back = page.getByRole("button", { name: "Choose account" });
+  const back = page.getByRole("button", { name: CONNECT_WALLET.backToWallets });
   for (const target of [back, retry]) {
     const box = (await target.boundingBox())!;
     expect.soft(box.width).toBeGreaterThanOrEqual(44);

@@ -123,6 +123,31 @@ const reachSetup = async (from = "/") => {
 };
 
 describe("connecting through a reviewed device setup", () => {
+  it("names the wallet list destination separately from the address choice", async () => {
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    const extension = screen.getByRole("button", { name: /Talisman/ });
+    expect(extension).toHaveTextContent(C.detected);
+    await userEvent.click(extension);
+    const heading = await screen.findByRole("heading", { name: /choose an address/i });
+    expect(heading).toHaveTextContent(C.chooseAddress);
+    const back = screen.getByRole("button", { name: /back to wallets/i });
+    expect(back).toHaveTextContent(C.backToWallets);
+    await userEvent.click(back);
+    expect(screen.getByRole("button", { name: /Talisman/ })).toHaveFocus();
+    expect(provider.onSelectWallet).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "   "])("names an unnamed wallet address without account jargon (%j)", async name => {
+    wallet.accounts = [{ ...ACCOUNT, name }];
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    const address = await screen.findByRole("button", { name: /wallet address/i });
+    expect(address).toHaveTextContent(C.walletAddress);
+    expect(address).not.toHaveTextContent(/account/i);
+    await userEvent.click(address);
+    expect(provider.onSelectWallet).toHaveBeenCalledWith(wallet.accounts[0]);
+  });
+
   it("moves keyboard focus into the wallet list and restores the extension on Back", async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
@@ -132,7 +157,7 @@ describe("connecting through a reviewed device setup", () => {
     const account = await screen.findByRole("button", { name: /My wallet/ });
     expect(account).toHaveFocus();
     await user.tab({ shift: true });
-    const back = screen.getByRole("button", { name: /Choose account/i });
+    const back = screen.getByRole("button", { name: C.backToWallets });
     expect(back).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("button", { name: /Talisman/ })).toHaveFocus();
@@ -188,7 +213,7 @@ describe("connecting through a reviewed device setup", () => {
     expect(first).toBeDisabled();
     const other = screen.getByRole("button", { name: /Second/ });
     expect(other).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Choose account/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: C.backToWallets })).toBeDisabled();
     await userEvent.click(other);
     expect(provider.onSelectWallet).toHaveBeenCalledOnce();
     await act(async () => finish());
@@ -199,7 +224,7 @@ describe("connecting through a reviewed device setup", () => {
   it("gives the wallet chooser Back action a full touch target", async () => {
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
     await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
-    expect(await screen.findByRole("button", { name: /Choose account/i })).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    expect(await screen.findByRole("button", { name: C.backToWallets })).toHaveClass("min-h-[44px]", "min-w-[44px]");
   });
 
   it("opens a first visit on the one review screen and registers the limits it shows", async () => {
@@ -714,7 +739,7 @@ describe("when the chosen wallet shares no accounts", () => {
     let finish!: () => void;
     wallet.connect.mockImplementationOnce(() => new Promise<boolean>(resolve => { finish = () => resolve(false); }));
     await userEvent.click(retry());
-    await userEvent.click(screen.getByRole("button", { name: "Choose account" }));
+    await userEvent.click(screen.getByRole("button", { name: C.backToWallets }));
     await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
     await act(async () => finish());
     expect(retry()).toBeEnabled();
@@ -727,7 +752,7 @@ describe("when the chosen wallet shares no accounts", () => {
     expect(screen.queryByText("Other wallet account")).toBeNull();
     expect(screen.getByText("Choose a wallet to see its addresses.")).toBeVisible();
     expect(screen.queryByText("Check wallet again")).toBeNull();
-    expect(screen.getByRole("button", { name: "Choose account" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: C.backToWallets })).toHaveFocus();
   });
 });
 
