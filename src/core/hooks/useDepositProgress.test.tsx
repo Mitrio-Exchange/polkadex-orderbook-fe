@@ -125,3 +125,29 @@ it("moves keyboard focus to exchange progress when the transfer retry disappears
   expect(report).toHaveAccessibleDescription(P.reported);
   expect(mock.read).toHaveBeenCalledTimes(2);
 });
+
+it.each([true, false])("retains focus during a transfer read and respects navigation away: %s", async move => {
+  let finish!: (state: string) => void;
+  mock.read.mockRejectedValueOnce(Error("offline")).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.checkFailed);
+  const retry = screen.getByRole("button", { name: P.check });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await screen.findByText(P.checking);
+  expect(retry).toHaveFocus();
+  expect(retry).toHaveAttribute("aria-disabled", "true");
+  expect(retry).toHaveAccessibleDescription(P.checking);
+  await userEvent.keyboard("{Enter}");
+  expect(mock.read).toHaveBeenCalledTimes(2);
+  if (move) await userEvent.tab();
+  await act(async () => { finish(move ? "applied" : "waiting"); });
+  if (move) {
+    await screen.findByText(P.applied);
+    expect(screen.getByRole("button", { name: P.copy })).toHaveFocus();
+  } else {
+    await screen.findByText(P.waiting);
+    expect(retry).toHaveFocus();
+    expect(retry).not.toHaveAttribute("aria-disabled", "true");
+  }
+});
