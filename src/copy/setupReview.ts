@@ -78,6 +78,7 @@ export const SETUP_REVIEW = {
   useKey: "Use this key",
   importName: "Added key",
   added: "Key added to this browser.",
+  checkUnavailable: "We could not check this key. Nothing was saved. Try again when your wallet is ready.",
   wrongWallet: "This key is not linked to this wallet. Go back and choose the wallet you used to set it up.",
   addFailed: `We could not confirm whether the key was added. Open ${TERMS.funds} and check ${FUNDS.device} before you try again.`,
 

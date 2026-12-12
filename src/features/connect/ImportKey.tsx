@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { getAddressFromMnemonic } from "@orderbook/core/helpers";
 import { useDeviceAccess } from "@orderbook/core/hooks/useDeviceAccess";
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
-import { importedKeyLimits, KeyWalletMismatch } from "@/lib/account/importedKey";
+import { importedKeyLimits, KeyWalletMismatch, KeyCheckUnavailable } from "@/lib/account/importedKey";
 import { DevicePermissions } from "@/components/account/DevicePermissions";
 import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { CONNECT_WALLET as C } from "@/copy/connectWallet";
@@ -77,7 +77,10 @@ export function ImportKey({ main, onImport }: {
     setBusy(true);
     setProblem(null);
     try { await onImport(checked.mnemonic); }
-    catch (cause) { setProblem(cause instanceof KeyWalletMismatch ? S.wrongWallet : S.addFailed); }
+    catch (cause) {
+      setProblem(cause instanceof KeyWalletMismatch ? S.wrongWallet
+        : cause instanceof KeyCheckUnavailable ? S.checkUnavailable : S.addFailed);
+    }
     finally { setBusy(false); }
   };
 

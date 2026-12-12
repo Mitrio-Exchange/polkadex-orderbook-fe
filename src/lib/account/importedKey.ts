@@ -1,6 +1,9 @@
 import { sameAccount } from "@/venue/codec";
 import type { DeviceAccessSnapshot, DeviceScope } from "@orderbook/core/utils/orderbookService/venue/deviceAccess";
 
+export class KeyWalletMismatch extends Error {}
+export class KeyCheckUnavailable extends Error {}
+
 /**
  * What the chain says an imported key may do, before the key is stored
  * (review 2026-11-18, 3.2 S6; story D1).
@@ -11,8 +14,6 @@ import type { DeviceAccessSnapshot, DeviceScope } from "@orderbook/core/utils/or
  * page). When that read is not possible the answer is "not known", never a
  * guess, and the screen asks the user to accept that in so many words.
  */
-export class KeyWalletMismatch extends Error {}
-
 export type ImportedKeyLimits =
   | { state: "checking" }
   | { state: "known"; scope: DeviceScope }

@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useUserAccounts } from "@aksumite/react-providers";
 
-import { KeyWalletMismatch } from "@/lib/account/importedKey";
+import { KeyWalletMismatch, KeyCheckUnavailable } from "@/lib/account/importedKey";
 import { sameAddress } from "@/lib/account/sameAddress";
 import { getAddressFromMnemonic } from "../helpers/getAddressFromMnemonic";
 import { useProfile } from "../providers/user/profile";
@@ -22,11 +22,13 @@ export const useImportProxyAccountMnemonic = (props: MutateHookProps) => {
 
   const { mutateAsync, status, error } = useMutation({
     mutationFn: async ({ main, mnemonic, name, password }: ImportFromMnemonic) => {
-      if (!isReady) throw new Error("Can't import before initialization.");
+      if (!isReady || !main) throw new KeyCheckUnavailable();
 
       // Check the chosen wallet before touching a key that may already be saved.
       const address = getAddressFromMnemonic(mnemonic);
-      const owner = await venueService().fundingAccount(address);
+      let owner: string | null;
+      try { owner = await venueService().fundingAccount(address); }
+      catch { throw new KeyCheckUnavailable(); }
       if (!sameAddress(owner, main)) throw new KeyWalletMismatch();
 
       const { pair } = wallet.addFromMnemonic(mnemonic, name, password);
