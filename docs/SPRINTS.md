@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 159, Saved removal status access (#89)
+
+Saved key removal checks describe the current outcome, target key and retry warning. Failed checks focus the warning if the user has stayed on the action or lost focus. Network details, status, stop and storage retry controls have a minimum height of 44 CSS pixels. Errors and chosen node labels now follow the saved request hash within the wallet.
+
+**Red run.**
+
+Vitest with .env.example on useDeviceRemovalRecovery.test.tsx at acc2d9a reported three failures for missing descriptions, touch height and warning focus. At b8aeb7c seven tests failed, including stale errors after replacing a request and missing storage retry and stop targets. At 36f18c0 a previous node label remained on the replacement. At 49aff3f a later node failure unexpectedly took focus after a successful check.
+
+**Green run.**
+
+All 139 focused account, recovery and file checks passed. The full suite passed 6,764 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome regression checks passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 13 mutations failed tests and were restored before final checks.
+
+| Change | Failing check |
+| --- | --- |
+| Remove outcome or target link | Status and target key |
+| Remove details or action minimum height | Network details and status action |
+| Drop storage retry height or description | Storage retry |
+| Drop stop height in both states | Delayed lookup and storage refresh |
+| Skip warning focus or retry link | Failed keyboard lookup |
+| Ignore the current focus | Delayed lookup |
+| Retain the trigger after success | Unrelated node failure |
+| Match errors or node labels by wallet alone | Replacement request and previous node |
+
+**Pre-submission review.**
+
+Reviewed the diff against main 5093992, #89, #266 keyboard review and #267 request feedback. Checked stop, storage refresh, replacement requests, retries and node selection. Found a stale error and host could follow a different request under the same wallet. Also found a successful check left a focus target for later node failures. Added failing tests before matching request hashes and clearing that target. Rechecked the final diff, immediate retry and delayed failures while reading details.
+
+**Remaining work.**
+
+Keep #89 open. Tests use real hooks with simulated storage and network data. Chrome regression runs do not measure these specific controls on physical devices. Screen readers, zoom, app switching and performance budgets remain unverified. Next check saved removal lookup errors for private details (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: acc2d9a | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/components/account/DeviceRemovalStatus.tsx
+- TDD-red: b8aeb7c | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/components/account/DeviceRemovalStatus.tsx
+- TDD-red: b8aeb7c | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/core/hooks/useDeviceRemovalRecovery.ts
+- TDD-red: 36f18c0 | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/core/hooks/useDeviceRemovalRecovery.ts
+- TDD-red: 49aff3f | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/components/account/DeviceRemovalStatus.tsx
+
 ## 2026-12-12 - Iteration 158, Exchange removal feedback (#56)
 
 Exchange key removal now gives a fee lookup remedy for unfamiliar estimate errors and asks traders to check status when a request outcome is unknown. Known fee, wallet and controller refusals retain their own guidance. The confirmation field shares the checked wording with the visible warning.
