@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Card, Button } from "@/ui";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
@@ -14,13 +14,23 @@ import { DepositFileDetails, DepositRecoveryFile } from "./DepositRecoveryFile";
 import { DepositNodeChoice } from "./DepositNodeChoice";
 
 export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recovery: ReturnType<typeof useDepositRecovery>; onDone?: () => void; afterApplied?: ReactNode }) {
-  const withdraw = <Link className="text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
+  const id = useId();
+  const stopFocused = useRef(false);
+  useLayoutEffect(() => {
+    if (r.busy) return;
+    if (stopFocused.current && document.activeElement === document.body) {
+      document.getElementById(`${id}-search`)?.focus();
+    }
+    stopFocused.current = false;
+  }, [r.busy, id]);
+
+  const withdraw = <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
   const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p>
     {r.nodeHost && <div><p>{T.nodeSelected}</p><code className="break-all">{r.nodeHost}</code><p>{T.nodeUnverified}</p></div>}
     {r.attempt?.imported && <DepositFileDetails {...r.attempt} />}</div>;
   if (r.loading || r.failed) return <Card className="p-5 flex flex-col gap-4">
-    <p role={r.failed ? "alert" : "status"}>{r.failed ? T.readFailed : T.loading}</p>
-    {r.failed && <Button variant="secondary" onClick={r.refresh}>{T.retry}</Button>}{withdraw}
+    <p id={id} role={r.failed ? "alert" : "status"}>{r.failed ? T.readFailed : T.loading}</p>
+    {r.failed && <Button variant="secondary" className="min-h-[44px]" aria-describedby={id} onClick={r.refresh}>{T.retry}</Button>}{withdraw}
   </Card>;
   const a = r.attempt; if (!a) return null;
   if (a.outcome.state !== "unknown") {
@@ -37,24 +47,33 @@ export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recover
       <DepositRecoveryFile recovery={r} />
     </div>;
   }
+  const description = [id, r.stopped && `${id}-stopped`, r.error && `${id}-error`].filter(Boolean).join(" ");
   const more = moreDepositHistory(a.history);
   return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={T.title}>
     <h2 className="text-lg font-bold">{T.title}</h2>
     <p>{P.summary(unitsText(BigInt(a.units), a.decimals), a.ticker)}</p>
-    <p role="status">{r.busy ? T.checking : T.pending}</p>{scope}
+    <p id={id} role="status">{r.busy ? T.checking : T.pending}</p>{scope}
     {a.history && <div className="text-xs text-muted">
       <p>{T.progress(deviceAmountText(BigInt(a.history.headBlock) - BigInt(a.history.nextBlock), 0), deviceAmountText(BigInt(a.history.headBlock) - BigInt(a.history.floorBlock), 0))}</p>
       {!more && <p>{T.searched}</p>}
     </div>}
-    {r.stopped && <p role="status">{T.stopped}</p>}
-    {r.error && <p role="alert">{r.error}</p>}
+    {r.stopped && <p id={`${id}-stopped`} role="status">{T.stopped}</p>}
+    {r.error && <p id={`${id}-error`} role="alert">{r.error}</p>}
     {r.closeError && <p role="alert">{r.closeError}</p>}
-    <Button disabled={r.busy} onClick={() => { void r.check(a.hash); }}>{r.busy ? T.checking : more ? T.more : T.check}</Button>
-    {r.busy && <Button variant="secondary" disabled={r.stopped} onClick={r.stop}>{T.stop}</Button>}
+    <Button id={`${id}-search`} className="min-h-[44px] aria-disabled:opacity-50"
+      aria-describedby={description} aria-disabled={r.busy} aria-busy={r.busy}
+      onClick={() => { if (!r.busy) void r.check(a.hash); }}>
+      {r.busy ? T.checking : more ? T.more : T.check}
+    </Button>
+    {r.busy && <Button variant="secondary" className="min-h-[44px] aria-disabled:opacity-50"
+      aria-disabled={r.stopped} aria-describedby={description}
+      onFocus={() => { stopFocused.current = true; }}
+      onBlur={() => { stopFocused.current = false; }}
+      onClick={() => { if (!r.stopped) r.stop(); }}>{T.stop}</Button>}
     <DepositNodeChoice key={`${r.main}:${a.hash}`} recovery={r} hash={a.hash} />
     <TransferReference hash={a.hash} />
-    <details className="text-xs"><summary>{T.details}</summary><p>{T.wallet}</p><code>{a.main}</code></details>
-    <Link className="text-accent-2 font-semibold" to={WALLET.root}>{P.funds}</Link>{withdraw}
+    <details className="text-xs"><summary className="min-h-[44px] cursor-pointer">{T.details}</summary><p>{T.wallet}</p><code>{a.main}</code></details>
+    <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={WALLET.root}>{P.funds}</Link>{withdraw}
     <DepositRecoveryFile recovery={r} />
   </Card>;
 }
