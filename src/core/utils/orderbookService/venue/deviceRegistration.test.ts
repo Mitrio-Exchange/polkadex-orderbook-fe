@@ -73,16 +73,24 @@ describe("setup reads", () => {
         assets: { account: vi.fn().mockResolvedValue({ isSome: true, unwrap: () => ({ balance: number(300) }) }) },
       },
     };
+    // The chain's clock, at the finalized head and at the block the measurement starts from.
+    const clock = { now: vi.fn().mockResolvedValue(number(1_700_000_600_000)) };
+    const earlier = { query: { timestamp: { now: vi.fn().mockResolvedValue(number(1_700_000_000_000)) } } };
+    Object.assign(finalized.query, { timestamp: clock });
     const api = {
       isReady: Promise.resolve(), genesisHash: { toHex: () => genesisHash },
-      rpc: { chain: { getFinalizedHead: vi.fn().mockResolvedValue("0xfinal"), getHeader: vi.fn().mockResolvedValue({ number: number(1000) }) } },
-      at: vi.fn().mockResolvedValue(finalized),
+      rpc: { chain: {
+        getFinalizedHead: vi.fn().mockResolvedValue("0xfinal"), getHeader: vi.fn().mockResolvedValue({ number: number(1000) }),
+        getBlockHash: vi.fn().mockResolvedValue("0xearlier"),
+      } },
+      at: vi.fn(async (hash: string) => (hash === "0xearlier" ? earlier : finalized)),
       consts: {
         venueSettlement: { venueId: number(0), registrationDeposit: number(10), proxyDeposit: number(5), dailyWindow: number(7200) },
-        babe: { expectedBlockTime: number(12000) },
+        babe: { expectedBlockTime: number(12000) } as { expectedBlockTime: ReturnType<typeof number> } | undefined,
+        timestamp: { minimumPeriod: number(0) },
       },
     };
-    return { api, finalized };
+    return { api, finalized, earlier, clock };
   };
 
   it("reads finalized storage and qualifies when ANY sponsor minimum is met", async () => {
@@ -91,6 +99,44 @@ describe("setup reads", () => {
     expect(api.at).toHaveBeenCalledWith("0xfinal");
     expect(api.rpc.chain.getHeader).toHaveBeenCalledWith("0xfinal");
     expect(result).toMatchObject({ block: 1000, dailyWindow: 7200, blockTimeMs: 12000, registered: false, sponsorEligible: true, deposit: "15" });
+  });
+
+  it("uses the published block time and does not measure it", async () => {
+    const { api } = fixture();
+    expect((await readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)).blockTimeMs).toBe(12000);
+    expect(api.rpc.chain.getBlockHash).not.toHaveBeenCalled();
+  });
+
+  // A development chain can publish no block time: no BABE, and a timestamp minimum period of 0.
+  // The chain's own clock still says how long its blocks take.
+  it("measures the block time from finalized timestamps when the chain publishes none", async () => {
+    const { api } = fixture();
+    api.consts.babe = undefined;
+    const result = await readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main);
+    expect(api.rpc.chain.getBlockHash).toHaveBeenCalledWith(900);
+    expect(result.blockTimeMs).toBe(6000);
+  });
+
+  it("rounds a measured block time to whole milliseconds", async () => {
+    const { api, earlier } = fixture();
+    api.consts.babe = undefined;
+    earlier.query.timestamp.now.mockResolvedValue(number(1_700_000_000_001));
+    expect((await readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)).blockTimeMs).toBe(6000);
+  });
+
+  it.each([
+    ["the chain is shorter than the measurement", (f: ReturnType<typeof fixture>) => f.api.rpc.chain.getHeader.mockResolvedValue({ number: number(99) })],
+    ["the clock did not move", (f: ReturnType<typeof fixture>) => f.earlier.query.timestamp.now.mockResolvedValue(number(1_700_000_600_000))],
+    ["the clock went backwards", (f: ReturnType<typeof fixture>) => f.earlier.query.timestamp.now.mockResolvedValue(number(1_700_000_700_000))],
+    ["the earlier block cannot be read", (f: ReturnType<typeof fixture>) => f.api.rpc.chain.getBlockHash.mockRejectedValue(new Error("pruned"))],
+    ["the chain has no clock", (f: ReturnType<typeof fixture>) => { delete (f.finalized.query as { timestamp?: unknown }).timestamp; }],
+  ])("keeps the block time unknown when %s", async (_, change) => {
+    const f = fixture();
+    f.api.consts.babe = undefined;
+    change(f);
+    const result = await readDeviceSetup(f.api as never, { genesisHash, pallet: "VenueSettlement" }, main);
+    expect(result.blockTimeMs).toBeNull();
+    expect(result.dailyWindow).toBe(7200);
   });
 
   it("rejects a different chain before reading private account state", async () => {
