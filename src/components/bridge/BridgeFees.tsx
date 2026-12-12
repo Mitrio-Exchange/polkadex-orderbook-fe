@@ -32,7 +32,7 @@ export function BridgeFees(props: BridgeCostInput) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="bg-surface-2 border border-border rounded-xl p-3 text-xs flex flex-col gap-3">
+      <div className="bg-surface-2 border border-border rounded-xl p-[12px] text-xs flex flex-col gap-3">
         {groups.map((group) => (
           <div key={group.payer} className="flex flex-col gap-1.5">
             <p className="text-[11px] uppercase tracking-wide text-muted/70">
@@ -40,7 +40,7 @@ export function BridgeFees(props: BridgeCostInput) {
             </p>
             {group.lines.map((line) => (
               <div key={line.label} className="flex flex-col gap-0.5">
-                <div className="flex justify-between gap-3">
+                <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
                   <span className="text-muted">{line.label}</span>
                   <span className="mono">
                     {line.amount === null ? (
@@ -65,7 +65,7 @@ export function BridgeFees(props: BridgeCostInput) {
           </div>
         ))}
 
-        <div className="border-t border-border pt-2 flex justify-between gap-3">
+        <div className="border-t border-border pt-2 flex flex-wrap justify-between gap-x-3 gap-y-1">
           <span className="font-semibold">{BRIDGE.receive}</span>
           <span className="mono font-semibold">
             {displayAmount(costs.youReceive)} {props.assetTicker}
