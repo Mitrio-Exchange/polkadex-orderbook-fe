@@ -2,6 +2,7 @@
  * Sentences in the connect flow that sprint 1 corrected. The rest of the
  * flow's words move here with story A2.
  */
+import { FUNDS } from "./funds";
 import { TERMS } from "./terms";
 
 export const CONNECT_WALLET = {
@@ -13,7 +14,7 @@ export const CONNECT_WALLET = {
     FUNDS.device ("This device and backups") since sprint 2. Google Drive
     backup is being removed (story D3).
   */
-  backupFile: `Have a backup file? Connect first, then open ${TERMS.funds} and choose backups.`,
+  backupFile: `Have a backup file? Open ${TERMS.funds} and choose ${FUNDS.device}.`,
   title: TERMS.connectWallet,
   detected: "Wallet found",
   backToAddresses: "Back to addresses",

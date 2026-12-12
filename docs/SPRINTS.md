@@ -7,6 +7,49 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 150, Recovery guidance and ownership checks (#56)
+
+Recovery names the Back destination and the exact backup link in Funds. Before saving a key, the import hook checks that its owner matches the chosen wallet. An unavailable check, a mismatched wallet and an uncertain save get different guidance. Only the form reports success.
+
+**Red run.**
+
+With .env.example ran vitest on ConnectWallet.test.tsx. At 31b5a53 three cases failed on Back, the backup destination and blaming the words. Adding useImportProxyMnemonic.test.tsx at c40e83a exposed writes before ownership checks, removal, acceptance of another wallet and a second message. At cabec19 and e88fb32 the form lacked the mismatch and failed check error types.
+
+**Green run.**
+
+Wallet, import hook and copy tests passed 1,918 cases. The full suite passed 6,688 tests in 290 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Revert Back or omit backup link | Recovery navigation and guidance |
+| Blame the words | Uncertain result |
+| Drop chosen wallet | Limits review and import |
+| Accept any owner or write before reading | Wrong wallet and failed read |
+| Compare address text only | Alternate encoding |
+| Emit a second success message | Hook completion |
+| Ignore mismatch or unavailable check separately | Wallet remedy and retry |
+| Skip selection | Selection failure after local save |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main db90774, #56, #255 backup guidance and #256 recovery consent. Traced the form through the provider, owner lookup, local save and selection. Found a write before the owner read and a removal on missing ownership. Added hook tests first and moved verification ahead of storage. Split failed checks from uncertain writes after testing retry. Rechecked address encoding, no removal on refusal, no automatic retry, single completion and the return to addresses.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Recovery tests use a simulated wallet and owner read. Live wallet and chain behavior remain unqualified. Next check backup restoration keyboard and touch access (#89). Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 31b5a53 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 31b5a53 | src/features/connect/ConnectWallet.test.tsx | src/copy/connectWallet.ts
+- TDD-red: 31b5a53 | src/features/connect/ConnectWallet.test.tsx | src/copy/setupReview.ts
+- TDD-red: c40e83a | src/core/hooks/useImportProxyMnemonic.test.tsx | src/core/hooks/useImportProxyMnemonic.ts
+- TDD-red: cabec19 | src/features/connect/ConnectWallet.test.tsx | src/lib/account/importedKey.ts
+- TDD-red: cabec19 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ImportKey.tsx
+- TDD-red: e88fb32 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ImportKey.tsx
+
 ## 2026-12-11 - Iteration 149, Key recovery access (#89)
 
 Recovery starts at the instructions. Invalid words get a linked error and focus. Check, consent and use have a minimum height of 44 CSS pixels. Results guide focus without interrupting edits. A changed warning clears consent and has a live region. A failed import focuses the alert.

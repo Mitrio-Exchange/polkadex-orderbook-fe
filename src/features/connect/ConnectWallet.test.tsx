@@ -1,3 +1,4 @@
+import { KeyWalletMismatch, KeyCheckUnavailable } from "@/lib/account/importedKey";
 import { FUNDS } from "@/copy/funds";
 import { TERMS } from "@/copy/terms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,7 +60,9 @@ vi.mock("@orderbook/core/hooks/useDeviceSetup", () => ({ useDeviceSetup: () => s
 vi.mock("@orderbook/core/hooks/useDeviceAccess", () => ({ useDeviceAccess: () => access }));
 vi.mock("@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", () => ({ useOrderbookService: () => ({ assets: [] }) }));
 // Account bytes are compared in the node environment (importedKey.test.ts); jsdom's typed arrays defeat the decoder.
-vi.mock("@/lib/account/importedKey", () => ({ importedKeyLimits: (input: unknown) => { limits.calls.push(input); return limits.value; } }));
+vi.mock("@/lib/account/importedKey", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/account/importedKey")>(),
+  importedKeyLimits: (input: unknown) => { limits.calls.push(input); return limits.value; } }));
 /*
   Account bytes cannot be decoded under jsdom (see above), so sameAddress is a
   stand-in here that treats letter case as spelling: enough to show that a
@@ -661,6 +664,64 @@ describe("adding a key from its secret words", () => {
   };
   const scope = { markets: ["native_local:7"], perOrder: "1000000000", rolling: "5000000000", expiresAt: "649000" };
 
+  it("names the recovery destination and returns to the chosen address", async () => {
+    await reachImport();
+    const back = screen.getByRole("button", { name: C.backToAddresses });
+    await userEvent.click(back);
+    expect(screen.getByRole("button", { name: /My wallet/ })).toHaveFocus();
+    expect(screen.queryByLabelText(S.phrase)).toBeNull();
+    expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
+  });
+
+  it("names the exact backup destination during recovery", async () => {
+    await reachImport();
+    const help = screen.getByText(C.backupFile);
+    expect(help).toHaveTextContent(TERMS.funds);
+    expect(help).toHaveTextContent(FUNDS.device);
+  });
+
+  it("offers a recovery retry without claiming the checked words failed", async () => {
+    provider.onImportFromMnemonic.mockRejectedValueOnce(new Error("local store unavailable"));
+    limits.value = { state: "unlimited" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    const message = await screen.findByRole("alert");
+    expect(message).toHaveTextContent(S.addFailed);
+    expect(message).not.toHaveTextContent(/words|local store unavailable/i);
+    expect(message).toHaveTextContent(/try again|retry/i);
+    expect(message).toHaveTextContent(FUNDS.device);
+    expect(message).toHaveTextContent(/could not confirm/i);
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
+  });
+
+  it("directs recovery to the matching wallet when the key is not linked", async () => {
+    provider.onImportFromMnemonic.mockRejectedValueOnce(new KeyWalletMismatch());
+    limits.value = { state: "unknown", why: "not_linked" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/choose.*wallet/i);
+    expect(alert).toHaveTextContent(S.wrongWallet);
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
+  });
+
+  it("explains a failed recovery check before storage and allows an explicit retry", async () => {
+    provider.onImportFromMnemonic.mockRejectedValueOnce(new KeyCheckUnavailable());
+    limits.value = { state: "unlimited" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(S.checkUnavailable);
+    expect(alert).toHaveTextContent(/try again/i);
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("starts key recovery at the instructions before tabbing to the words", async () => {
     await reachImport();
     expect(screen.getByRole("heading", { name: S.importTitle })).toHaveFocus();
@@ -764,7 +825,7 @@ describe("adding a key from its secret words", () => {
     expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: S.useKey }));
     expect(provider.onImportFromMnemonic).toHaveBeenCalledWith(expect.objectContaining({
-      mnemonic: "one two three four five six seven eight nine ten eleven twelve", password: "",
+      mnemonic: "one two three four five six seven eight nine ten eleven twelve", password: "", main: ACCOUNT.address,
     }));
   });
 

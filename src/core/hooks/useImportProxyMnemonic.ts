@@ -1,12 +1,16 @@
 import { useMutation } from "@tanstack/react-query";
 import { useUserAccounts } from "@aksumite/react-providers";
 
+import { KeyWalletMismatch, KeyCheckUnavailable } from "@/lib/account/importedKey";
+import { sameAddress } from "@/lib/account/sameAddress";
+import { getAddressFromMnemonic } from "../helpers/getAddressFromMnemonic";
 import { useProfile } from "../providers/user/profile";
 import { venueService } from "../utils/orderbookService/venue/service";
 
 import { MutateHookProps } from "./types";
 
 export type ImportFromMnemonic = {
+  main: string;
   mnemonic: string;
   name: string;
   password: string;
@@ -17,25 +21,23 @@ export const useImportProxyAccountMnemonic = (props: MutateHookProps) => {
   const { onUserSelectTradingAddress } = useProfile();
 
   const { mutateAsync, status, error } = useMutation({
-    mutationFn: async ({ mnemonic, name, password }: ImportFromMnemonic) => {
-      if (!isReady) throw new Error("Can't import before initialization.");
+    mutationFn: async ({ main, mnemonic, name, password }: ImportFromMnemonic) => {
+      if (!isReady || !main) throw new KeyCheckUnavailable();
+
+      // Check the chosen wallet before touching a key that may already be saved.
+      const address = getAddressFromMnemonic(mnemonic);
+      let owner: string | null;
+      try { owner = await venueService().fundingAccount(address); }
+      catch { throw new KeyCheckUnavailable(); }
+      if (!sameAddress(owner, main)) throw new KeyWalletMismatch();
 
       const { pair } = wallet.addFromMnemonic(mnemonic, name, password);
-
-      const isValidPair = await venueService().fundingAccount(pair.address);
-
-      if (!isValidPair) {
-        wallet.remove(pair.address);
-        throw new Error("No funding account linked to this trade account.");
-      }
-
       await onUserSelectTradingAddress({
         tradeAddress: pair.address,
         isNew: true,
       });
     },
-    onSuccess: () =>
-      props?.onSuccess?.("Trading account imported successfully"),
+    onSuccess: () => props.onSuccess?.(),
   });
 
   return {
