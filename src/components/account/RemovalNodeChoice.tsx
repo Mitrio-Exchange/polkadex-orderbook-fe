@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { flushSync } from "react-dom";
 import type { useDeviceRemovalRecovery } from "@orderbook/core/hooks/useDeviceRemovalRecovery";
 import { removalNodeUrl } from "@/lib/account/removalNode";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
@@ -15,7 +16,8 @@ export function RemovalNodeChoice({ recovery: r, hash }: { recovery: ReturnType<
       e.preventDefault(); if (r.busy) return;
       let node: string;
       try { node = removalNodeUrl(url); } catch {
-        setError(T.nodeUrl);
+        // Commit the error description before focus returns to the input.
+        flushSync(() => setError(T.nodeUrl));
         document.getElementById(id)?.focus();
         return;
       }
