@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 163. Removal node access passed local checks. Device qualification remains open (#89). Next clarify node link errors (#56).
+
 2026-12-12, Iteration 162. Recovery file downloads passed local checks. Wider copy review remains open (#56). Next check node selection access (#89).
 
 2026-12-12, Iteration 161. Recovery file keyboard and narrow layout checks passed locally. Device qualification remains open (#89). Next review file download guidance (#56).
