@@ -698,6 +698,44 @@ it("consumes one approval once even if two unlock callbacks resume together", as
   expect(state.place).toHaveBeenCalledTimes(1);
 });
 
+const shortcutHelp = () => screen.getByText(/B selects Buy/);
+
+it("explains that Enter opens review by default", async () => {
+  open(); await toPro(); await enterPro();
+  (document.activeElement as HTMLElement).blur();
+  const help = shortcutHelp();
+  fireEvent.keyDown(document.body, { key: "Enter" });
+  expect(screen.getByRole("dialog", { name: "Check your order" })).toBeVisible();
+  expect(state.place).not.toHaveBeenCalled();
+  expect(help).toHaveTextContent(/Enter opens .*review/i);
+  expect(help).not.toHaveTextContent(/Enter (submits|sends)/i);
+});
+
+it("warns that Enter sends without review only while skipping is enabled", async () => {
+  openQuick(); await toPro(); await enterPro();
+  (document.activeElement as HTMLElement).blur();
+  const help = shortcutHelp();
+  await act(async () => { fireEvent.keyDown(document.body, { key: "Enter" }); });
+  expect(state.place).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog", { name: "Check your order" })).toBeNull();
+  expect(help).toHaveTextContent(/Enter sends .*without review/i);
+  localStorage.removeItem(skipKey);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  expect(shortcutHelp()).toHaveTextContent(/Enter opens .*review/i);
+  expect(shortcutHelp()).not.toHaveTextContent(/without review/i);
+});
+
+it("distinguishes Enter on a book price from the send shortcut", async () => {
+  openQuick(); await toPro(); await enterPro();
+  const row = screen.getByRole("button", { name: "Use ask price 0.8 USDT" });
+  fireEvent.change(screen.getByRole("textbox", { name: /Price/ }), { target: { value: "0.7" } });
+  row.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("0.8");
+  expect(state.place).not.toHaveBeenCalled();
+  expect(shortcutHelp()).toHaveTextContent(/on a book price, Enter .*price/i);
+});
+
 it("routes Advanced shortcuts through the active draft and review, yielding to typing, controls and dialogs", async () => {
   open(); await toPro(); await enterPro();
   const amount = screen.getByRole("textbox", { name: /Amount/ });
