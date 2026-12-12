@@ -140,7 +140,12 @@ test("reviews a saved removal file and cancels by keyboard at 320 CSS pixels", a
   await expect(download).toBeVisible();
   const [saved] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }), download.press("Enter")]);
   expect(saved.suggestedFilename()).toBe("removal-request-abababababab.json");
-  expect(JSON.parse(await readFile(await saved.path(), "utf8"))).toEqual(request);
+  // The exported file uses the gateway SS58 format even for a local format 88 account.
+  expect(JSON.parse(await readFile(await saved.path(), "utf8"))).toEqual({
+    ...request,
+    main: keyring.encodeAddress(keyring.getPair(main).publicKey, 42),
+    proxy: keyring.encodeAddress(keyring.getPair(request.proxy).publicKey, 42),
+  });
   await expect(page.getByText(copy.fileDownload, { exact: true })).toBeVisible();
   await expect(download).toHaveAccessibleDescription(/check.*downloads.*request file/i, { timeout: 600 });
   await expect(page.getByText(copy.pending, { exact: true })).toBeVisible();
