@@ -1,3 +1,4 @@
+import { DepositMinimumError } from "@/lib/wallet/transferProgress";
 import { DEPOSIT_RECOVERY } from "@/copy/depositRecovery";
 import { LOCAL_DEPOSIT_LIMIT } from "@/copy/localDepositLimit";
 import { VenueError } from "@/venue/errors";
@@ -484,6 +485,17 @@ it("never displays arbitrary storage details even with a known reason", async ()
   await userEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(screen.getByRole("alert")).toHaveTextContent(TRANSFER_PROGRESS.notSent);
   expect(transferError).toHaveBeenCalledWith(TRANSFER_PROGRESS.notSent);
+});
+
+it("shows the live deposit minimum from structured data", async () => {
+  const error = new DepositMinimumError("1.25", "Unit");
+  error.message = "private-detail";
+  depositMutate.mockRejectedValueOnce(error);
+  render("/wallet/transfer?direction=to-trading");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByRole("alert")).toHaveTextContent(LOCAL_DEPOSIT_LIMIT.keep("1.25", "Unit"));
+  expect(transferError).toHaveBeenCalledWith(LOCAL_DEPOSIT_LIMIT.keep("1.25", "Unit"));
 });
 
 it("retains a broadcast reference even without a progress callback", async () => {
