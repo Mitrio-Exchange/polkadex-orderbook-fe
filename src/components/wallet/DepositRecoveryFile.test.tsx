@@ -197,3 +197,16 @@ it("keeps a cancelled file read from reopening the review or moving focus", asyn
     expect(screen.queryByRole("button", { name: T.fileUse })).not.toBeInTheDocument();
   } finally { read.mockRestore(); }
 });
+
+it("returns to the file disclosure if a refresh disables the picker during review", async () => {
+  const page = view();
+  await choose();
+  const close = await screen.findByRole("button", { name: T.fileCancel });
+  r.loading = true;
+  page.rerender(<DepositRecoveryFile recovery={r as never} />);
+  expect(screen.getByLabelText(T.fileChoose)).toBeDisabled();
+  close.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByText(T.fileTitle)).toHaveFocus();
+  expect(r.restore).not.toHaveBeenCalled();
+});

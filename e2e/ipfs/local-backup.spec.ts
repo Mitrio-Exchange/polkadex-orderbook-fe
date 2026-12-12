@@ -274,10 +274,20 @@ test("reviews a transfer file import and cancels by keyboard at 320 CSS pixels",
   const cancel = page.getByRole("button", { name: transfer.fileCancel });
   await expect(use).toBeVisible();
   await expect.soft(use).toHaveAccessibleDescription(transfer.fileReview + " " + transfer.fileBlocks, { timeout: 600 });
-  for (const control of [summary, picker, use, cancel]) {
+  const details = page.getByText(transfer.details, { exact: true });
+  for (const control of [summary, picker, details, use, cancel]) {
     const box = (await control.boundingBox())!;
     expect.soft(box.height).toBeGreaterThanOrEqual(44);
     expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+  await details.press("Enter");
+  await expect(page.getByText(transfer.fileUnits, { exact: true })).toBeVisible();
+  for (const control of [summary, picker, details, use, cancel]) {
+    const box = (await control.boundingBox())!;
     expect.soft(box.x).toBeGreaterThanOrEqual(0);
     expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
   }
