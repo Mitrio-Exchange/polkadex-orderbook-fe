@@ -1,3 +1,4 @@
+import { BRIDGE_TOKENS } from "@/config/bridge";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { BridgeProvider, useBridgeProvider } from "./BridgeProvider";
@@ -59,4 +60,12 @@ it("never pairs a duplicate ticker with another asset's scale", async () => {
   await waitFor(() => expect(result.current.substrateAssetIds.has("USDC")).toBe(true));
   expect(result.current.substrateAssetIds.has("WETH")).toBe(false);
   expect(result.current.substrateDecimals.has("WETH")).toBe(false);
+});
+
+it.each(["weth", "usdc"])("leaves unread inbound %s unknown in the form and picker", id => {
+  const { result } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  const asset = BRIDGE_TOKENS[id];
+  act(() => result.current.onSelectAsset(asset));
+  expect(result.current.selectedAssetBalance).toBeUndefined();
+  expect(result.current.sourceBalances).toContainEqual({ ticker: asset.ticker, amount: undefined });
 });
