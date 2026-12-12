@@ -75,7 +75,9 @@ export const lotsText = (lots: bigint | string, s: Scale): string => unitsText(B
 // in floating point may carry more places than the asset has, and one unit over the balance fails.
 export const floorUnits = (amount: number | string, decimals: number): bigint | null => {
   const text = typeof amount === "number" ? numberText(amount) : amount.trim();
-  if (text === null) return null;
+  // Check the entire input before dropping any digits beyond the coin precision.
+  if (text === null || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return null;
   const [whole, fraction = ""] = text.split(".");
-  return textUnits(fraction ? `${whole}.${fraction.slice(0, decimals)}` : whole, decimals);
+  const units = textUnits(fraction ? `${whole}.${fraction.slice(0, decimals)}` : whole, decimals);
+  return units !== null && units < (1n << 128n) ? units : null;
 };

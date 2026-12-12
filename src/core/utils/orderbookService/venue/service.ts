@@ -27,7 +27,7 @@ import { toastTitle } from "@/lib/notify/toastTitle";
 import { FUNDS } from "@/copy/funds";
 import { sameAccount, ss58, toBinding } from "@/venue/codec";
 import type { VenueConfig } from "@/venue/config";
-import { VenueError, definiteOrderFailure, rejection, rejectionText } from "@/venue/errors";
+import { VenueError, definiteOrderFailure, rejection } from "@/venue/errors";
 import { makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
 import { makeCancelJournal, cancelObservation, withBrowserCancelLock, type CancelAttempt, type CancelCheck } from "@/venue/cancelJournal";
 import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
@@ -677,12 +677,12 @@ export const createVenueService = (deps: {
     // api.md §5.3: signed by the main account, here its wallet, with the next nonce of its withdrawal counter.
     withdraw: async (w: { asset: string; amount: string }, main: VenueKey, control?: { beforeSign?: () => void; beforeSend?: () => void }): Promise<WriteReply> => {
       const c = await markets();
-      const asset = c.assets.find((a) => a.id === w.asset) ?? refuse(`${w.asset} is not an asset of this venue`);
+      const asset = c.assets.find((a) => a.id === w.asset) ?? refuse(SEND_TO_WALLET.coinDetails);
       if (!asset.ticker.trim() || !Number.isInteger(asset.decimal) || asset.decimal < 0 || asset.decimal > 38)
         refuse(SEND_TO_WALLET.coinDetails);
       // Cut to the asset's places, never rounded up past the balance it came from.
-      const amount = floorUnits(w.amount, asset.decimal) ?? refuse(`${w.amount} is not an amount of ${asset.ticker}`);
-      if (amount === 0n) refuse(rejectionText("ZeroAmount"));
+      const amount = floorUnits(w.amount, asset.decimal) ?? refuse(SEND_TO_WALLET.amountError);
+      if (amount === 0n) refuse(SEND_TO_WALLET.amountError);
       const journal = withdrawalRequests(config, t.mainAddress, deps.orderStorage);
       const units = amount.toString();
       const keeper = noncesOf(t).withdrawal;

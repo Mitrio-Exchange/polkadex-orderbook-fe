@@ -15,6 +15,7 @@ export const SEND_TO_WALLET = {
   refused: `The exchange said no to this request. Check the amount and your balance in ${TERMS.funds}.`,
   readFailed: "Your saved sends could not be read. Check this browser before trying again.",
   retryRead: "Read saved sends again",
+  amountError: "Use an amount above zero. Check this coin's smallest unit and size limit.",
   coinDetails: "We could not read this coin's details. Check again before sending it.",
   writeBefore: "This browser could not save your request. Your coins were not sent.",
   writeAfter: `This browser could not save the reply. Check ${TERMS.history} before trying again.`,
