@@ -360,7 +360,11 @@ it("recovers keyboard focus dropped while the save button is disabled", async ()
   action.focus();
   await userEvent.keyboard("{Enter}");
   expect(action).toBeDisabled();
-  action.blur();
+  // jsdom ignores blur() on a disabled control. Remove a focused stand-in
+  // to reproduce the browser dropping focus on the document body.
+  const transient = document.body.appendChild(document.createElement("button"));
+  transient.focus();
+  transient.remove();
   expect(document.body).toHaveFocus();
   await act(async () => { reject(Error(T.otherTab)); });
   expect(await screen.findByRole("alert")).toHaveFocus();
