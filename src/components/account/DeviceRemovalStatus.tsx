@@ -52,11 +52,11 @@ export function DeviceRemovalStatus({ recovery: r }: { recovery: ReturnType<type
     <Button className="min-h-[44px]" disabled={r.busy}
       aria-describedby={`${outcomeId} ${keyId}${r.checkFailed ? " " + errorId : ""}`}
       onClick={event => {
-      trigger.current = event.currentTarget;
-      const action = a.state === "pending" ? r.check(a.hash) : r.acknowledge(a.hash);
-      // The hook keeps the failure visible beside this action.
-      void action.catch(() => undefined);
-    }}>{r.busy ? a.state === "pending" ? T.historySearching : T.checking : a.state === "pending" ? more ? T.historyContinue : T.check : T.done}</Button>
+        trigger.current = event.currentTarget;
+        const action = a.state === "pending" ? r.check(a.hash) : r.acknowledge(a.hash);
+        // Only a failure of this action should move focus to the shared warning.
+        void action.then(() => { trigger.current = null; }, () => undefined);
+      }}>{r.busy ? a.state === "pending" ? T.historySearching : T.checking : a.state === "pending" ? more ? T.historyContinue : T.check : T.done}</Button>
     {r.busy && a.state === "pending" && <Button className="min-h-[44px]" variant="secondary" disabled={r.stopped} onClick={r.stop}>{T.historyStop}</Button>}
     {a.state === "pending" && <RemovalNodeChoice key={`${a.main}:${a.hash}`} recovery={r} hash={a.hash} />}
   </Card>;
