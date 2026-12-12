@@ -72,6 +72,43 @@ describe("saved removal access", () => {
     expect(check).toHaveClass("min-h-[44px]");
   });
 
+  it("describes a storage retry and provides a touch target", async () => {
+    state.readError = true;
+    render(<Panel />, { wrapper });
+    const retry = await screen.findByRole("button", { name: T.retry });
+    expect(retry).toHaveAccessibleDescription(T.readFailed);
+    expect(retry).toHaveClass("min-h-[44px]");
+  });
+
+  it("does not attach the previous error to a replacement request for the same wallet", async () => {
+    state.attempts.set(state.main, pending());
+    state.check.mockRejectedValueOnce(new Error("offline"));
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByRole("button", { name: T.check }));
+    await screen.findByText(T.checkFailed);
+    const replacement = { ...pending(), hash: "0x" + "34".repeat(32), proxy: "0x" + "56".repeat(32) };
+    state.attempts.set(state.main, replacement);
+    act(() => { window.dispatchEvent(new Event("storage")); });
+    await screen.findByText(replacement.proxy);
+    expect(screen.queryByText(T.checkFailed)).toBeNull();
+    expect(screen.getByRole("button", { name: T.check })).toHaveAccessibleDescription(expect.stringContaining(replacement.proxy));
+  });
+
+  it("keeps focus on network details when a delayed lookup fails", async () => {
+    let fail!: (reason: Error) => void;
+    state.check.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByRole("button", { name: T.check }));
+    const stop = await screen.findByRole("button", { name: T.historyStop });
+    const details = screen.getByText(T.details);
+    details.focus();
+    await act(async () => fail(new Error("offline")));
+    await screen.findByText(T.checkFailed);
+    expect(details).toHaveFocus();
+    expect(stop).toHaveClass("min-h-[44px]");
+  });
+
   it("focuses a failed keyboard lookup and describes the retry without resubmitting", async () => {
     state.attempts.set(state.main, pending());
     state.check.mockRejectedValueOnce(new Error("offline"));
@@ -221,6 +258,7 @@ describe("removal recovery with real hooks and rendered status", () => {
     await userEvent.click(await screen.findByRole("button", { name: T.historyContinue }));
     state.readError = true; act(() => { window.dispatchEvent(new Event("storage")); });
     expect(await screen.findByText(T.readFailed)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: T.historyStop })).toHaveClass("min-h-[44px]");
     await userEvent.click(screen.getByRole("button", { name: T.historyStop }));
     await waitFor(() => expect(state.check.mock.calls[0][2].aborted).toBe(true));
   });
