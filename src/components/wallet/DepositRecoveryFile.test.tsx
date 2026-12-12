@@ -146,7 +146,7 @@ it("gives transfer file controls a touch target and explains the file before use
   await choose();
   const use = await screen.findByRole("button", { name: T.fileUse });
   const picker = screen.getByLabelText(T.fileChoose);
-  for (const element of [screen.getByText(T.fileTitle), picker, use, screen.getByRole("button", { name: T.fileCancel })]) {
+  for (const element of [screen.getByText(T.fileTitle), picker, screen.getByText(T.details), use, screen.getByRole("button", { name: T.fileCancel })]) {
     expect(element).toHaveClass("min-h-[44px]");
   }
   expect(picker).toHaveAccessibleDescription(`${T.fileOpenHelp} ${T.filePublic}`);
