@@ -365,6 +365,10 @@ test("Advanced option targets fit at 320px and large text", async ({ page }) => 
   await expect(tif).toBeVisible();
   for (const size of [100, 200]) {
     await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, size);
+    if (size === 200) {
+      const caption = (await page.getByText(ORDER_OPTIONS.tif, { exact: true }).boundingBox())!;
+      expect.soft((await tif.boundingBox())!.y).toBeGreaterThanOrEqual(caption.y + caption.height);
+    }
     for (const target of [tif, expiry, label]) {
       const box = (await target.boundingBox())!;
       expect.soft(box.height).toBeGreaterThanOrEqual(44);
