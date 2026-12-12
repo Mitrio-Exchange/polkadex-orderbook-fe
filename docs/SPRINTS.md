@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 163, Recovery node access (#89)
+
+The saved key removal screen gives the alternate node disclosure, field and action at least 44 CSS pixels of height. The check button describes trust, the limits of network verification and the scope of this lookup. Invalid submissions publish the error before returning focus to the link. Editing clears the error and keeps privacy guidance.
+
+**Red run.**
+
+With .env.example, Vitest useDeviceRemovalRecovery.test.tsx at 51f7fbf failed on size, missing description and focus. The first Chrome fixture at ae28ceb tabbed during the automatic restore lookup while the field was disabled. At 837807c, reopening the pending request offline with .env.ipfs.example exposed 20 and 42 pixel targets, an empty description and lost focus. At 9220d5e the first focus event still saw aria-invalid=false.
+
+**Green run.**
+
+All 47 recovery tests passed. The full suite passed 6,804 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 18 static-site and one maintenance case. At 320 CSS pixels the restored request stayed pending after keyboard correction. All three controls fit and measured at least 44 by 44 CSS pixels.
+
+**Mutation probes.**
+
+Nine mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove disclosure, field or button minimum individually | Touch targets |
+| Break trust, verification warning or scope ID individually | Accessible check description |
+| Omit focus return | Invalid link submission |
+| Delay invalid state until after focus | First and repeated errors |
+| Keep error on edit | Privacy description after correction |
+
+**Pre-submission review.**
+
+Compared the full diff with main 27ed6f7, #89, 1280807 alternate node selection, 5d93730 privacy guidance and #274 file export. Traced the offline restore, reload, keyboard navigation and invalid submission. Review caught the first focus event arriving before the error was available. Added a failing focus listener test, then committed the error synchronously. Rechecked the final diff, repeated submission, input editing, busy controls, privacy and no node calls on invalid input.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, physical devices, screen readers, mobile keyboard and app switching, actual zoom, reduced motion and phone performance budgets. Offline Chrome used development data without live venue qualification. Next clarify invalid node link instructions for both recovery forms (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 51f7fbf | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/components/account/RemovalNodeChoice.tsx
+- TDD-red: 837807c | e2e/ipfs/local-backup.spec.ts | src/components/account/RemovalNodeChoice.tsx
+- TDD-red: 9220d5e | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/components/account/RemovalNodeChoice.tsx
+
 ## 2026-12-12 - Iteration 162, Recovery download guidance (#56)
 
 The download action names the request file and directs the trader to check downloads. A missing or changed request stops export and asks the user to reload and check the saved request. Browser errors keep the outcome uncertain and private. The public details must still match the displayed request when download begins.
