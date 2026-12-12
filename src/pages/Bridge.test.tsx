@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render as renderPage, screen, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -305,4 +306,44 @@ it("keeps a true zero separate from a fee below display precision", () => {
   render(<Bridge />);
   expect(screen.queryByText(/less than 0.000001/)).toBeNull();
   expect(screen.getAllByText("0 ETH")).toHaveLength(2);
+});
+
+it("links a bad bridge amount to its remedy and clears it after correction", () => {
+  render(<Bridge />);
+  const amount = screen.getByRole("textbox", { name: "Amount" });
+  fireEvent.change(amount, { target: { value: "1..2" } });
+  expect(amount).toHaveAttribute("aria-invalid", "true");
+  expect(amount).toHaveAccessibleDescription(/digits.*0[.]5/i);
+  enterAmount();
+  expect(amount).not.toHaveAttribute("aria-invalid", "true");
+  expect(amount).not.toHaveAccessibleDescription(/digits/i);
+  expect(wallet.inbound).not.toHaveBeenCalled();
+});
+
+it("links the disabled bridge maximum to its fee reason until the direction changes", async () => {
+  const user = userEvent.setup();
+  render(<Bridge />);
+  const max = screen.getByRole("button", { name: "Max" });
+  const amount = screen.getByRole("textbox", { name: "Amount" });
+  expect(max).toBeDisabled();
+  expect(max).toHaveAccessibleDescription(/Keep some ETH.*Max is off/i);
+  expect(amount).toHaveAccessibleDescription(/Keep some ETH.*Max is off/i);
+  const change = screen.getByRole("button", { name: "Swap direction" });
+  change.focus();
+  await user.keyboard("{Enter}");
+  expect(change).toHaveFocus();
+  expect(max).toBeEnabled();
+  expect(max).not.toHaveAccessibleDescription(/Max is off/i);
+  expect(amount).not.toHaveAccessibleDescription(/Max is off/i);
+  max.focus();
+  await user.keyboard("{Enter}");
+  expect(amount).toHaveValue("5");
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it.each(["Swap direction", "Max"])("gives %s a full bridge touch target", name => {
+  render(<Bridge />);
+  const control = screen.getByRole("button", { name });
+  expect(control.className).toMatch(/(?:min-)?h-(?:11|\[44px\])/);
+  expect(control.className).toMatch(/(?:min-)?w-(?:11|\[44px\])/);
 });
