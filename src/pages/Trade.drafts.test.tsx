@@ -623,6 +623,46 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("does not revive a rejected share after typing and clearing an amount", async () => {
+    open(); await toPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    const slider = screen.getByRole("slider", { name: O.share });
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(screen.getByText(O.smallShare)).toBeVisible();
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    await userEvent.type(amount, "10");
+    await userEvent.clear(amount);
+    expect(screen.queryByText(O.smallShare)).not.toBeInTheDocument();
+    expect(slider).toHaveValue("0");
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("leaves a zero share silent and announces the next invalid share", async () => {
+    open(); await toPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    const slider = screen.getByRole("slider", { name: O.share });
+    fireEvent.change(slider, { target: { value: "25" } });
+    fireEvent.change(slider, { target: { value: "0" } });
+    expect(screen.queryByText(O.smallShare)).not.toBeInTheDocument();
+    expect(slider).not.toHaveAttribute("aria-describedby");
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(screen.getByText(O.smallShare)).toHaveAttribute("role", "status");
+    expect(slider).toHaveAccessibleDescription(O.smallShare);
+  });
+
+  it("does not revive small share advice when prices return", async () => {
+    const view = open(); await toPro();
+    await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+    const slider = screen.getByRole("slider", { name: O.share });
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(screen.getByText(O.smallShare)).toBeVisible();
+    state.bookReady = false; view.redraw();
+    state.bookReady = true; view.redraw();
+    expect(slider).toBeEnabled();
+    expect(screen.queryByText(O.smallShare)).not.toBeInTheDocument();
+    expect(slider).toHaveValue("0");
+  });
+
   it("withdraws small share advice when the current book is lost", async () => {
     const view = openQuick(); await toPro();
     await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
