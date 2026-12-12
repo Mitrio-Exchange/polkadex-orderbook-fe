@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 133, Simple tab accessibility (#89)
+
+The Simple side selector has the accessible name Buy or sell. Both tabs point to the amount panel, which takes its name from the active tab. Each form has distinct IDs.
+
+**Red run.**
+
+The original test commit f20b958 preceded the audit merge. The evidence guard requires a test commit descended from the current base. Replayed the tests on e9e58ee and confirmed identical test and implementation trees. At 7cff6a9 reran `vitest run src/features/simpleTrade/SimpleTrade.test.tsx -t "Simple tab accessibility"` and Chrome `playwright test --config=e2e/wallet-draft.config.ts -g "Simple tab accessibility"`. The two component cases could not find the named tablist or tabpanel. Chrome could not locate the Buy or sell tablist on the Simple trade route.
+
+**Green run.**
+
+Both component cases and the focused Chrome test passed. The full suite passed 6,519 tests in 289 files. App and browser TypeScript checks, guards and build passed with the existing chunk warning. Local Chrome passed 69 layout, 33 hosted, 17 static-site and one maintenance test.
+
+**Mutation probes.**
+
+Each change failed a Simple tab accessibility test and was restored before the full run.
+
+| Change | Failing check |
+| --- | --- |
+| Remove selector name | Named tab list |
+| Point tabs at another ID | Controls relationship |
+| Keep Buy as the label after switching | Sell panel name |
+| Remove panel role | Panel lookup |
+| Reuse a fixed ID | Two mounted forms |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main e9e58ee, #89 and the keyboard changes in #237. Checked the actual Simple route, keyboard and pointer selection, the amount label and Tab after switching. Rechecked unique IDs across forms and confirmed the shared panel has no extra tab stop. The amount field and order logic are unchanged. No blocking findings.
+
+**Remaining work.**
+
+Keep #89 open. Chrome role and focus checks cannot establish real screen reader behaviour. Physical devices, app switching, zoom and phone performance qualification remain open. Next review generic refusal guidance under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 7cff6a9 | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 7cff6a9 | src/features/simpleTrade/SimpleTrade.test.tsx | src/copy/simpleTrade.ts
+- TDD-red: 7cff6a9 | e2e/tests/13-wallet-draft.spec.ts | src/features/simpleTrade/SimpleTrade.tsx
+
 ## 2026-12-11 - Independent review of Project 1 at 5f255d9
 
 Three separate Codex reviewers checked journey features, CI and hosting, and

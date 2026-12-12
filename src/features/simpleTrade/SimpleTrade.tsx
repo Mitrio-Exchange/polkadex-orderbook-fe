@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness, type OrderReadinessView } from "@orderbook/core/hooks/useOrderReadiness";
@@ -115,6 +115,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const readiness = useOrderReadiness(!!market);
 
   const { side, typed } = draft;
+  const sideId = useId();
   const tabs = useRef<Record<Side, HTMLButtonElement | null>>({ buy: null, sell: null });
   const setSide = (side: Side) => setDraft((current) => ({ ...current, side }));
   const setTyped = (typed: string) => setDraft((current) => ({ ...current, typed }));
@@ -250,12 +251,14 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
         </ErrorBoundary>}
 
         <fieldset disabled={stopBusy || stage.at === "funding" || !!tracker.restored} className="contents">
-        <div role="tablist" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] bg-surface-2 border border-border rounded-xl p-1">
+        <div role="tablist" aria-label={T.chooseSide} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] bg-surface-2 border border-border rounded-xl p-1">
           {(["buy", "sell"] as const).map((s) => (
             <button
               key={s}
               ref={(node) => { tabs.current[s] = node; }}
               role="tab"
+              id={`${sideId}-${s}`}
+              aria-controls={`${sideId}-amount`}
               tabIndex={side === s ? 0 : -1}
               onKeyDown={(event) => {
                 if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -283,7 +286,12 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           ))}
         </div>
 
-        <section className="bg-surface-2 border border-border rounded-xl p-[clamp(4px,32px-1rem,16px)] flex flex-col gap-3">
+        <section
+          role="tabpanel"
+          id={`${sideId}-amount`}
+          aria-labelledby={`${sideId}-${side}`}
+          className="bg-surface-2 border border-border rounded-xl p-[clamp(4px,32px-1rem,16px)] flex flex-col gap-3"
+        >
           <label className="flex flex-col gap-1">
             <span className="text-xs text-muted">{side === "buy" ? T.youPay : T.youSell}</span>
             <span className="flex flex-wrap items-center gap-2">

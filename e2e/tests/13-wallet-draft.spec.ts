@@ -155,6 +155,20 @@ test.describe("Simple trade reflow on a phone", () => {
   }
 });
 
+test("Simple tab accessibility follows the selected side in the browser", async ({ page }) => {
+  await page.goto("/trading/UnitVQ?view=simple");
+  const main = page.getByRole("main");
+  const list = main.getByRole("tablist", { name: /buy or sell/i });
+  await expect(list).toBeVisible();
+  const sell = list.getByRole("tab", { name: SIMPLE_TRADE.sell, exact: true });
+  await sell.click();
+  const panel = main.getByRole("tabpanel", { name: SIMPLE_TRADE.sell, exact: true });
+  await expect(panel).toBeVisible();
+  await expect(sell).toHaveAttribute("aria-controls", await panel.getAttribute("id") ?? "");
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("textbox", { name: /you sell/i })).toBeFocused();
+});
+
 test("Simple keyboard users can change side and reach the amount directly", async ({ page }) => {
   await page.goto("/trading/UnitVQ?view=simple");
   const main = page.getByRole("main");
