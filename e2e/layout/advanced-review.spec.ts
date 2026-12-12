@@ -15,6 +15,10 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360
       await total.scrollIntoViewIfNeeded();
       await expect.soft(total).toBeInViewport({ ratio: 0.99, timeout: 600 });
       const label = dialog.getByText(O.limitValue, { exact: true });
+      const caption = (await label.boundingBox())!;
+      const value = (await total.boundingBox())!;
+      if (width === 320) expect.soft(value.y).toBeGreaterThanOrEqual(caption.y + caption.height);
+      else expect.soft(value.y).toBeCloseTo(caption.y, 0);
       // A short word such as "Value" should fit on one line.
       expect.soft(await label.evaluate(el => {
         const word = document.createRange();
