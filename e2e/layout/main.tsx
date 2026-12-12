@@ -62,7 +62,7 @@ createRoot(document.getElementById("root")!).render(
             {["61", "62"].map(orderId => (
               <div key={orderId} className="flex justify-between items-center gap-2 py-2">
                 <span>Unit/VQ</span>
-                <span className={params.has("singlePending") ? "w-16" : undefined}>
+                <span style={params.has("singlePending") ? { width: 64, minWidth: 0 } : undefined}>
                   <CancelOrderButton order={{ orderId, market: "native-local:7", status: "OPEN" }} />
                 </span>
               </div>

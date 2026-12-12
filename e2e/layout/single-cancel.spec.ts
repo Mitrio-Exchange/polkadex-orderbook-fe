@@ -31,7 +31,7 @@ test("pending cancellation wraps inside a narrow cell", async ({ page }) => {
   const button = page.getByRole("button", { name: TERMINAL.cancellingOne }).first();
   await expect(button).toBeDisabled();
   expect.soft(await button.evaluate(el => el.scrollWidth <= el.clientWidth &&
-    el.getBoundingClientRect().width <= el.parentElement!.clientWidth)).toBe(true);
+    el.parentElement!.clientWidth === 64 && el.getBoundingClientRect().width <= 64)).toBe(true);
   await expect.soft(button).toHaveAccessibleDescription(/order 61/i, { timeout: 500 });
   await expect(button).toHaveAttribute("aria-busy", "true", { timeout: 500 });
 });
