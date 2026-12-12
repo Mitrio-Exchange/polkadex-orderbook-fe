@@ -112,7 +112,7 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
-  it.each(["side", "price", "type"])("clears the book announcement after a change of %s", async change => {
+  it.each(["side", "price", "amount", "type"])("clears the book announcement after a change of %s", async change => {
     await renderPro();
     const button = (name: string) => screen.getByRole("button", { name });
     await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "3");
@@ -120,7 +120,7 @@ describe("the Pro terminal", () => {
     await userEvent.click(button("Use ask price 1 VQ"));
     const notice = screen.getByText(/limit/i, { selector: '[aria-live="polite"]' });
     expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("3");
-    if (change === "price") await userEvent.clear(screen.getByRole("textbox", { name: /Price/ }));
+    if (change === "price" || change === "amount") await userEvent.clear(screen.getByRole("textbox", { name: change === "price" ? /Price/ : /Amount/ }));
     else await userEvent.click(button(change === "side" ? "Sell" : "Market"));
     expect(notice).toBeEmptyDOMElement();
     expect(data.place).not.toHaveBeenCalled();
