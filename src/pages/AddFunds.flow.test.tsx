@@ -1,3 +1,4 @@
+import { TERMS } from "@/copy/terms";
 import { WALLET } from "@/lib/routes/wallet";
 import { WALLET_REMAINDER } from "@/copy/walletRemainder";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
@@ -586,6 +587,28 @@ it("shows the exact maximum instead of rounding a transfer limit to the ticker's
   mock.funds = assets.map(asset => ({ asset, freeText: "0", onChainBalance: "10.000000000001" }));
   open({ path: "/wallet/transfer", asset: "native", amount: "10" });
   expect(screen.getByText(T.tooMuch("9.986200000001", "PDEX"))).toBeInTheDocument();
+});
+
+it.each(["waiting", "failed", "applied"])("guides the trader after a confirmed transfer when the exchange status is %s", async state => {
+  mock.progress = state;
+  mock.deposit.mockResolvedValue({ state: "finalized", hash: `0x${"ab".repeat(32)}`, blockHash: `0x${"cd".repeat(32)}`, ingressNonce: "41" });
+  open({ path: "/wallet/transfer" });
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(await screen.findByText(P.finalized)).toBeVisible();
+  expect(screen.queryByText(P.failed)).toBeNull();
+  if (state === "applied") {
+    expect(screen.getByText(P.reported)).toHaveTextContent(TERMS.funds);
+    expect(screen.getByRole("link", { name: P.funds })).toHaveAttribute("href", WALLET.root);
+    expect(screen.queryByRole("button", { name: P.check })).toBeNull();
+  } else {
+    const notice = screen.getByText(state === "waiting" ? P.waiting : P.checkFailed);
+    expect(notice).toHaveTextContent(TERMS.history);
+    expect(notice).toHaveTextContent(/do not send.*again/i);
+    expect(screen.getByRole("link", { name: P.activity })).toHaveAttribute("href", historyLink(HISTORY_TAB.deposits));
+    await userEvent.click(screen.getByRole("button", { name: P.check }));
+    expect(mock.refresh).toHaveBeenCalledOnce();
+  }
+  expect(mock.deposit).toHaveBeenCalledOnce();
 });
 
 it("shows chain confirmation separately from the trading node, with read-only retry", async () => {
