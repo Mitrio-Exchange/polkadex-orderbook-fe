@@ -2,6 +2,7 @@ import { ADVANCED_TERMS } from "@/copy/advancedTerms";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { displayHistoryDecimal, historyPrice, remainingAmount, tradeSide } from "@/lib/trading/orderDetails";
+import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { TERMINAL } from "@/copy/terminal";
 import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
 import { HISTORY } from "@/copy/history";
@@ -629,6 +630,10 @@ function PlaceOrder({
   const report = useRef(onBusyChange); report.current = onBusyChange;
   useEffect(() => { report.current(busy); return () => report.current(false); }, [busy]);
   const connected = useIsConnected();
+  const coin = market?.baseAsset?.ticker?.trim();
+  const action = side === "Bid"
+    ? (coin ? SIMPLE_TRADE.buyButton(coin) : TERMINAL.buyForm)
+    : (coin ? SIMPLE_TRADE.sellButton(coin) : TERMINAL.sellForm);
   const amountProblem = describeAmountProblem(amount, {
     ticker: market?.baseAsset?.ticker,
   });
@@ -689,8 +694,8 @@ function PlaceOrder({
         value={side}
         onChange={v => selectSide(v as Side)}
         items={[
-          { value: "Bid", label: "Buy" },
-          { value: "Ask", label: "Sell" },
+          { value: "Bid", label: SIMPLE_TRADE.buy },
+          { value: "Ask", label: SIMPLE_TRADE.sell },
         ]}
       />}
       <Tabs
@@ -698,15 +703,15 @@ function PlaceOrder({
         value={type}
         onChange={(v) => patch({ type: v as OrderType })}
         items={[
-          { value: "LIMIT", label: "Limit" },
-          { value: "MARKET", label: "Market" },
+          { value: "LIMIT", label: ORDER_OPTIONS.limit },
+          { value: "MARKET", label: ORDER_OPTIONS.market },
         ]}
       />
       {type === "LIMIT" && (
-        <LabeledInput label={`Price (${market?.quoteAsset?.ticker || ""})`} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
+        <LabeledInput label={TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
       )}
       {type === "LIMIT" && <OrderOptions value={draft} onChange={patch} />}
-      <LabeledInput label={`Amount (${market?.baseAsset?.ticker || ""})`} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
+      <LabeledInput label={TERMINAL.tradeColumn(HISTORY.orderAmount, coin)} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
       <OrderSizingControls market={market} draft={draft} book={type === "MARKET" ? book?.readCurrent() ?? null : book} connected={connected} onAmount={amount => patch({ amount })} />
       </fieldset>
       {type === "MARKET" && canSubmitAmount(amount) && !current && <p role="status" className="text-xs text-muted">{ORDER_OPTIONS.noQuote}</p>}
@@ -717,6 +722,7 @@ function PlaceOrder({
             full
             variant={side === "Bid" ? "success" : "danger"}
             data-advanced-submit
+            aria-busy={create.isPending}
             onClick={() => begin()}
             disabled={
               create.isPending ||
@@ -726,7 +732,8 @@ function PlaceOrder({
               (type !== "MARKET" && !canSubmitAmount(price))
             }
           >
-            {create.isPending ? <Spinner className="w-4 h-4" /> : `${side === "Bid" ? "Buy" : "Sell"} ${market?.baseAsset?.ticker || ""}`}
+            {create.isPending && <span aria-hidden="true" className="spinner !h-4 !w-4 shrink-0" />}
+            {action}
           </Button>
           {review && <AdvancedOrderReview review={review} stale={active.current?.invalid === true} busy={writing}
             blocked={gate.blocked} readiness={readiness} canRefresh={!!current && readiness.ready}
@@ -739,7 +746,7 @@ function PlaceOrder({
           <UnlockModal
             open={gate.unlockFor !== null}
             account={gate.pair}
-            purpose="place this order"
+            purpose={SIMPLE_TRADE.unlockPurpose}
             onClose={gate.onDismiss}
             onUnlocked={gate.onUnlocked}
           />
