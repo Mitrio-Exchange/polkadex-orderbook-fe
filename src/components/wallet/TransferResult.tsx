@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { toast } from "sonner";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { copy } from "@/lib/format";
 import { Card, Button } from "@/ui";
 import { WALLET } from "@/lib/routes/wallet";
 import { HISTORY_TAB, historyLink, type HistoryTab } from "@/lib/routes/history";
@@ -40,12 +40,30 @@ function TradingUpdate({ target, afterApplied }: { target: DepositProgressTarget
 }
 
 export function TransferReference({ hash }: { hash: string }) {
-  return <div className="text-xs">
-    <p>{T.reference}</p><code className="select-all break-all">{hash}</code>
-    <Button variant="secondary" className="min-h-[44px] max-w-full" onClick={async () => {
-      try { await navigator.clipboard.writeText(hash); toast.success(T.copied); }
-      catch { toast.error(T.copyFailed); }
-    }}>{T.copy}</Button>
+  return <ReferenceCopy key={hash} hash={hash} />;
+}
+
+function ReferenceCopy({ hash }: { hash: string }) {
+  const id = useId();
+  const [state, setState] = useState<"idle" | "pending" | "copied" | "failed">("idle");
+  const busy = state === "pending";
+
+  async function copyReference() {
+    if (busy) return;
+    setState("pending");
+    setState(await copy(hash) ? "copied" : "failed");
+  }
+
+  return <div className="flex flex-col items-start gap-2 text-xs">
+    <p>{T.reference}</p>
+    <code id={id} className="select-all break-all max-w-full">{hash}</code>
+    <Button type="button" variant="secondary" className="min-h-[44px] max-w-full"
+      aria-busy={busy} aria-disabled={busy} onClick={copyReference}
+      aria-describedby={state === "failed" ? `${id} ${id}-error` : id}>
+      {T.copy}
+    </Button>
+    {state === "copied" && <p role="status">{T.copied}</p>}
+    {state === "failed" && <p id={`${id}-error`} role="alert">{T.copyFailed}</p>}
   </div>;
 }
 
