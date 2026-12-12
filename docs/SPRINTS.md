@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 223, Bridge wallet prompts (#89)
+
+Give Connect and Switch a 44px minimum height and identify both as dialog launchers. Announce pending bridge requests in a persistent status, mark Send busy and restore lost keyboard focus after the wallet responds.
+
+**Red run.**
+
+With .env.example at e70557d, 4 failed and 59 passed. Both prompt buttons lacked the minimum height and both directions lacked a status. In review the disabled button retained simulated focus at 6488253, so the corrected test verifies focus on the document before settlement. At 3f3d8e0, 1 failed and 64 passed. Send did not regain focus after refusal.
+
+**Green run.**
+
+63 focused tests passed before review and 66 passed after the focus fix. The full suite passed 7,408 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 165 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All ten changes failed the indicated tests and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Remove minimum height or dialog hint | Connect and Switch prompts |
+| Mount another status in preview | Read-only route |
+| Omit pending text, show it at rest or force busy false | Pending request by keyboard |
+| Blur on return or clear the focus target too early | Lost focus after refusal |
+| Always refocus a previously focused button | Moved focus after refusal |
+| Capture an unfocused button | Pointer submission |
+
+**Pre-submission review.**
+
+Checked the full diff against 52e91e4, #89, #331 keyboard navigation, #333 fee descriptions and #334 unavailable funds. Followed both directions from prompt through submission and return. Review found that disabling Send could lose keyboard focus. Added a failing refusal case and restored focus only when it started on Send and returned to the document. Rechecked pointer input, deliberate focus changes, single submission, fee descriptions and preview isolation.
+
+**Remaining work.**
+
+Keep #89 open. Wallet calls were simulated. Browser checks cover preview. Actual wallet dialogs, physical screen readers, mobile switching, zoom and device budgets still need qualification. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: e70557d | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 3f3d8e0 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+
 ## 2026-12-12 - Iteration 222, EVM wallet balance checks (#56, #91)
 
 Keep unread EVM balances distinct from zero so the existing balance guidance blocks inbound Send. Read native funds on the configured chain. Ignore obsolete token replies when the wallet, RPC, contract, precision or refresh changes.
