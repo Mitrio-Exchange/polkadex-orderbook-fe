@@ -23,6 +23,7 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
   recovery: ReturnType<typeof useDepositRecovery>; onReviewChange?: (pending: boolean) => void; disabled?: boolean;
 }) {
   const id = useId();
+  const picker = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const saving = useRef<number | null>(null);
   const [reading, setReading] = useState(false);
@@ -92,12 +93,17 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
     {downloaded && <p id={`${id}-feedback`} role="status">{T.fileDownload}</p>}
     {error && <p id={`${id}-feedback`} role="alert">{error}</p>}
   </div>;
-  return <details className="border-b border-border pb-3 text-sm">
-    <summary className="cursor-pointer">{T.fileTitle}</summary>
+  const invalid = !!error && !preview;
+  const errorLink = error ? ` ${id}-error` : "";
+  return <details className="border-b border-border pb-3 text-sm [overflow-wrap:anywhere]">
+    <summary className="cursor-pointer min-h-[44px] py-3">{T.fileTitle}</summary>
     <div className="flex flex-col gap-3 mt-3">
-      <p>{T.fileOpenHelp}</p><p className="text-xs text-muted">{T.filePublic}</p>
+      <p id={`${id}-open`}>{T.fileOpenHelp}</p>
+      <p id={`${id}-public`} className="text-xs text-muted">{T.filePublic}</p>
       <label htmlFor={id}>{T.fileChoose}</label>
-      <input id={id} className="max-w-full" type="file" accept=".json,application/json" disabled={blocked || importing}
+      <input ref={picker} id={id} className="min-h-[44px] max-w-full file:min-h-[44px]"
+        aria-invalid={invalid} aria-describedby={`${id}-open ${id}-public${invalid ? errorLink : ""}`}
+        type="file" accept=".json,application/json" disabled={blocked || importing}
         onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; void choose(file); }} />
       {reading && <p role="status">{T.fileReading}</p>}
       {preview && <>
@@ -105,13 +111,16 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
         <DepositFileDetails {...preview.file} />
         <dl className="text-xs break-all"><dt>{T.wallet}</dt><dd>{preview.file.main}</dd>
           <dt>{P.reference}</dt><dd>{preview.file.hash}</dd></dl>
-        <p>{T.fileReview}</p><p>{T.fileBlocks}</p>
-        <Button disabled={blocked || reading || importing} onClick={() => { void useFile(); }}>{importing ? T.fileSaving : T.fileUse}</Button>
+        <p id={`${id}-review`}>{T.fileReview}</p>
+        <p id={`${id}-blocks`}>{T.fileBlocks}</p>
+        <Button className="min-h-[44px]" aria-describedby={`${id}-review ${id}-blocks${errorLink}`}
+          disabled={blocked || reading || importing} onClick={() => { void useFile(); }}>{importing ? T.fileSaving : T.fileUse}</Button>
       </>}
-      {(preview || reading) && <Button variant="secondary" disabled={r.busy || importing} onClick={() => {
+      {(preview || reading) && <Button variant="secondary" className="min-h-[44px]" disabled={r.busy || importing} onClick={() => {
         generation.current++; setPreview(null); setError(""); setReading(false);
+        picker.current?.focus();
       }}>{T.fileCancel}</Button>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p id={`${id}-error`} role="alert">{error}</p>}
     </div>
   </details>;
 }
