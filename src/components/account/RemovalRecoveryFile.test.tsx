@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
+import { VenueError } from "@/venue/errors";
 import { venueConfig } from "@/config/venue";
 import { createDeviceRemoval, type RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { encodeRemovalRecovery, RECOVERY_FILE_MAX_BYTES } from "@/lib/account/removalRecoveryFile";
@@ -91,6 +92,45 @@ describe("portable request files with the real recovery hook and journal", () =>
     expect(await screen.findByRole("alert")).toHaveTextContent(T.fileTooLarge);
     expect(read).not.toHaveBeenCalled(); expect(state.records.size).toBe(0);
   });
+  it("does not display unexpected reader diagnostics in a file warning", async () => {
+    const read = vi.spyOn(FileReader.prototype, "readAsText").mockImplementationOnce(() => {
+      throw new VenueError({ kind: "invalid", message: "private reader details" });
+    });
+    try {
+      open(); await choose();
+      expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
+      expect(state.records.size).toBe(0);
+    } finally { read.mockRestore(); }
+  });
+
+  it("keeps an unexpected storage reply private and preserves the preview", async () => {
+    vi.spyOn(state.controller, "restore").mockRejectedValueOnce(new VenueError({ kind: "invalid", message: T.confirmed }));
+    open(); await choose();
+    await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.fileStoreFailed);
+    expect(screen.getByRole("button", { name: T.fileUse })).toBeEnabled();
+    expect(state.read).not.toHaveBeenCalled();
+  });
+
+  it("keeps an imported request pending without displaying node diagnostics", async () => {
+    state.read.mockRejectedValue(new VenueError({ kind: "network", message: "private node details" }));
+    open(); await choose();
+    await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.checkFailed);
+    expect(screen.queryByText("private node details")).toBeNull();
+    expect(state.controller.read()?.state).toBe("pending");
+    expect(state.prepare).not.toHaveBeenCalled();
+  });
+
+  it("keeps a stale observation remedy for a restored request", async () => {
+    state.read.mockResolvedValue({ block: "999", linked: true });
+    open(); await choose();
+    await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.stale);
+    expect(state.controller.read()?.state).toBe("pending");
+    expect(state.prepare).not.toHaveBeenCalled();
+  });
+
   it("retains an imported request after the node fails and offers a later check", async () => {
     state.read.mockRejectedValue(new Error("offline")); open(); await choose();
     await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));

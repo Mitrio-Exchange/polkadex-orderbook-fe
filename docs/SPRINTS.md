@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 160, Saved removal lookup guidance (#56)
+
+Saved removal checks use checked guidance for history, receipt, network and timeout errors. Unknown errors keep the result pending and direct users to check their connection or chosen node. File preview and save failures give separate instructions. A node cleanup failure no longer hides a receipt mismatch.
+
+**Red run.**
+
+Vitest with .env.example on useDeviceRemovalRecovery.test.tsx at 70b64a3 showed private endpoint details, history text, a false confirmation and a private node path. At 7afb27c nine cases failed across the recovery hook and imported file flow. At 5059c68 eleven failed, including unexpected reader and storage replies. Review cases at eb29b56 received only the cleanup warning and showed a file size instruction during storage.
+
+**Green run.**
+
+All 93 focused controller, recovery and file checks passed. The full suite passed 6,783 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome regression checks passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 15 mutations failed tests and were restored before final checks.
+
+| Change | Failing check |
+| --- | --- |
+| Return raw errors or omit history wording check | Unknown lookup errors |
+| Ignore chosen node | Private node path |
+| Drop history kind or reason, receipt kind or identity remedy | Lookup kind, reason and wording |
+| Accept timeout from other sources | Chosen node timeout signal |
+| Discard controller guidance | Stale restored observation |
+| Hide mismatch during cleanup | Combined receipt and cleanup failure |
+| Forward raw preview or storage replies | Reader diagnostics and unexpected storage |
+| Drop file stage, conflict or reason checks | File errors in their original stage |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 65906c3, #56, #267 request errors and #268 status descriptions. Traced file import, saved status retry, default and chosen node checks and cleanup. Found the cleanup warning could hide a receipt mismatch and file guidance could cross stages. Added failing tests before fixing both. Rechecked request identity, the pending record, retry descriptions and no automatic fallback to another node.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Tests simulated chain reads and storage. No live wallet or venue was used. Next check recovery file keyboard and touch access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 70b64a3 | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/core/hooks/useDeviceRemovalRecovery.ts
+- TDD-red: 7afb27c | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/lib/account/deviceRemoval.ts
+- TDD-red: 5059c68 | src/components/account/RemovalRecoveryFile.test.tsx | src/components/account/RemovalRecoveryFile.tsx
+- TDD-red: eb29b56 | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/core/hooks/useDeviceRemovalRecovery.ts
+- TDD-red: eb29b56 | src/lib/account/deviceRemoval.test.ts | src/lib/account/deviceRemoval.ts
+
 ## 2026-12-12 - Iteration 159, Saved removal status access (#89)
 
 Saved key removal checks describe the current outcome, target key and retry warning. Failed checks focus the warning if the user has stayed on the action or lost focus. Network details, status, stop and storage retry controls have a minimum height of 44 CSS pixels. Errors and chosen node labels now follow the saved request hash within the wallet.

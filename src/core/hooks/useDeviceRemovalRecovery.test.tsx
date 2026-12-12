@@ -54,6 +54,84 @@ beforeEach(() => {
   state.nodeClose.mockReset().mockResolvedValue(undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
+describe("saved removal feedback", () => {
+  it.each([
+    new VenueError({ kind: "network", message: "private endpoint details" }),
+    new VenueError({ kind: "network", reason: "removal_history", message: "private history details" }),
+    new VenueError({ kind: "network", message: T.confirmed }),
+  ])("keeps unknown lookup errors out of the status and retry description (%#)", async cause => {
+    state.attempts.set(state.main, pending());
+    state.check.mockRejectedValueOnce(cause);
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    await userEvent.click(check);
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.checkFailed);
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(T.checkFailed));
+    expect(screen.getByText(T.pending)).toBeVisible();
+    expect(screen.queryByText(cause.message)).toBeNull();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["config", "removal_node_identity", T.nodeNetwork, T.nodeNetwork],
+    ["invalid", "removal_receipt_mismatch", T.receiptMismatch, T.receiptMismatch],
+    ["network", "removal_history", T.historyFailed, T.historyFailed],
+    ["network", "removal_receipt_mismatch", T.receiptMismatch, T.checkFailed],
+    ["invalid", "removal_history", T.historyFailed, T.checkFailed],
+    ["network", "unrelated", T.historyFailed, T.checkFailed],
+    ["network", "unrelated", T.nodeTimeout, T.checkFailed],
+  ] as const)("checks the kind, reason and wording of a lookup remedy (%#)", async (kind, reason, message, expected) => {
+    state.attempts.set(state.main, pending());
+    state.check.mockRejectedValueOnce(new VenueError({ kind, reason, message }));
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByRole("button", { name: T.check }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+    expect(screen.getByText(T.pending)).toBeVisible();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it("keeps a chosen node timeout distinct from a general connection failure", async () => {
+    state.attempts.set(state.main, pending());
+    state.nodeCheck.mockRejectedValueOnce(new VenueError({ kind: "network", message: T.nodeTimeout }));
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.nodeTimeout);
+    expect(state.check).not.toHaveBeenCalled();
+  });
+
+  it("keeps both the receipt mismatch and the cleanup warning when a chosen node fails twice", async () => {
+    state.attempts.set(state.main, pending());
+    state.nodeCheck.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason: "removal_receipt_mismatch", message: T.receiptMismatch }));
+    state.nodeClose.mockRejectedValueOnce(new Error("private cleanup detail"));
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    const warning = await screen.findByRole("alert");
+    await waitFor(() => expect(warning).toHaveTextContent(T.receiptMismatch));
+    expect(warning).toHaveTextContent(T.nodeClose);
+    expect(warning).not.toHaveTextContent("private cleanup detail");
+    expect(screen.getByText(T.pending)).toBeVisible();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it("gives a chosen node remedy without repeating a private path or switching nodes", async () => {
+    state.attempts.set(state.main, pending());
+    state.nodeCheck.mockRejectedValueOnce(new VenueError({ kind: "network", message: "archive.test/path?token=private" }));
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test/path?token=private");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.nodeFailed);
+    expect(screen.queryByText(/token=private/)).toBeNull();
+    expect(screen.getByText(T.pending)).toBeVisible();
+    expect(state.check).not.toHaveBeenCalled();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+});
+
 describe("saved removal access", () => {
   it("describes the status check with its current outcome and target key", async () => {
     state.attempts.set(state.main, pending());
