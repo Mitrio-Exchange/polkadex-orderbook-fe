@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 190, Bulk cancellation outcomes (#56)
+
+Market and account-wide cancellation now share plain guidance in alerts and notifications. Confirmed refusals give a next step. Lost replies and invalid counts direct people to check their waiting orders. An unavailable information notification falls back to the error channel.
+
+**Red run.**
+
+With .env.example at fb922e4, 5 failed and 27 passed. At f42cefb, 8 failed and 27 passed including invalid counts and gateway refusals. Copy checks caught jargon and readability in the first wording. Review found that a named reason could hide a server error. At 657c8b6 the 502 regression failed and 36 passed.
+
+**Green run.**
+
+All 1,946 focused tests passed. The full suite passed 7,012 tests in 292 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 102 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Show raw hook errors | Lost reply in both scopes |
+| Allow negative counts, drop the fallback or hide local validation separately | Invalid count and missing market |
+| Allow named 502 refusals or drop market guidance separately | Typed gateway outcomes |
+| Show raw dialog errors separately | Market and account-wide alerts |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 3df4ff6, #56, #301 market cancellation access and #300 market scope. Traced confirmation through signing, mutation, counts and alerts in both scopes. Added failing tests for malformed counts and named server errors. Rechecked the corrected classification, missing market guard, original rejected promise and single request behavior.
+
+**Remaining work.**
+
+Keep #56 open for the broader vocabulary and remedy audit and independent review. Simulated writes only. Next check account-wide cancellation access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: fb922e4 | src/core/hooks/venueWrites.test.tsx | src/core/hooks/useCancelAllOrders.ts
+- TDD-red: fb922e4 | src/core/hooks/venueWrites.test.tsx | src/lib/orders/bulkCancelError.ts
+- TDD-red: fb922e4 | src/core/hooks/venueWrites.test.tsx | src/copy/terminal.ts
+- TDD-red: f42cefb | src/core/hooks/venueWrites.test.tsx | src/core/hooks/useCancelAllOrders.ts
+- TDD-red: 657c8b6 | src/core/hooks/venueWrites.test.tsx | src/lib/orders/bulkCancelError.ts
+- TDD-red: fb922e4 | src/components/trading/AllMarketsCancel.test.tsx | src/components/trading/AllMarketsCancel.tsx
+- TDD-red: fb922e4 | src/components/trading/CancelAllOrdersButton.test.tsx | src/components/trading/CancelAllOrdersButton.tsx
+
 ## 2026-12-12 - Iteration 189, Market cancellation access (#89)
 
 The market cancellation trigger, Keep them and confirmation buttons have a minimum height of 44px. Labels scale with text size. Long market names wrap, and actions stack when they need more room.

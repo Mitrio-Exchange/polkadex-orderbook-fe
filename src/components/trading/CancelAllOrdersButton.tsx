@@ -6,7 +6,8 @@ import { useCancelAllOrders } from "@orderbook/core/hooks";
 import { Button, Modal } from "@/ui";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useSigningGate } from "@/lib/account/useSigningGate";
-import { describeCancelError, type CancellableOrder } from "@/lib/orders/cancellable";
+import { bulkCancelError } from "@/lib/orders/bulkCancelError";
+import type { CancellableOrder } from "@/lib/orders/cancellable";
 import { type CancelAllScope, cancelAllScope, cancelAllConfirm, cancelAllLabel } from "@/lib/orders/cancelAll";
 
 /**
@@ -84,7 +85,7 @@ function MarketCancel({ scope, marketLabel }: {
       } catch (e) {
         // The engine's own wording. It is the only thing that tells the user
         // whether the orders are still live.
-        setError(describeCancelError(e));
+        setError(bulkCancelError(e));
       }
     });
   };

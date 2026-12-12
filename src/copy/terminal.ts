@@ -30,6 +30,8 @@ export const TERMINAL = {
   waiting: (count: number) => count === 1 ? "Across all markets, 1 order still waits." : `Across all markets, ${count} orders still wait.`,
   scope: "This stops all orders still waiting when your request gets there.",
   cancelled: (count: number) => `Orders cancelled: ${count}.`,
+  bulkScopeRefused: "Your request was refused. Check which markets this device can trade on.",
+  bulkRefused: "Your request was refused. Check your waiting orders.",
   unchecked: "Check your waiting orders. The cancelled count is unknown.",
   cancelling: "Cancelling orders...",
   chooseMarket: "Choose a market to cancel its orders.",

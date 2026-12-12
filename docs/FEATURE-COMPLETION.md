@@ -245,6 +245,8 @@ Iteration 188 checked market cancellation guidance. Wider copy review remains op
 
 Iteration 189 checked market cancellation access. Device qualification remains open.
 
+Iteration 190 checked bulk cancellation outcomes. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
