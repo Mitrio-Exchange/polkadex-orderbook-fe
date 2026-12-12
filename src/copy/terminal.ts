@@ -1,6 +1,16 @@
 import { HISTORY } from "./history";
 
+function quoted(price: string, ticker?: string | null) {
+  const unit = ticker?.trim();
+  return unit ? `${price} ${unit}` : price;
+}
+
 export const TERMINAL = {
+  noPrice: "No price to use",
+  useBid: (price: string, ticker?: string | null) => `Use bid price ${quoted(price, ticker)}`,
+  useAsk: (price: string, ticker?: string | null) => `Use ask price ${quoted(price, ticker)}`,
+  switchedToLimit: (form: string, price: string, ticker?: string | null) =>
+    `${form} switched to Limit at ${quoted(price, ticker)}. No order was placed.`,
   buyForm: "Buy order",
   sellForm: "Sell order",
   grouping: "Group prices by tick",
