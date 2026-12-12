@@ -151,6 +151,8 @@ Iteration 141 checked Simple review keyboard access and reflow at 320, 390 and 6
 
 Iteration 142 checked missing device setup prerequisites and recovery of saved requests locally. Live wallet evidence remains open.
 
+Iteration 143 checked device setup focus and touch targets locally. Physical qualification and multi-market recovery remain open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

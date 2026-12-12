@@ -91,6 +91,48 @@ describe("the one setup screen", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it("leaves focus with the user if they move away during the fee estimate", async () => {
+    let finish!: (value: string) => void;
+    const estimate = vi.fn().mockResolvedValueOnce("1000").mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+    render(<button>Close</button>);
+    open({ sponsorEnabled: false, onEstimate: estimate });
+    await screen.findByRole("region", { name: S.title });
+    await userEvent.click(screen.getByRole("button", { name: S.changeLimits }));
+    await userEvent.click(screen.getByRole("button", { name: T.review }));
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+    finish("1000");
+    await screen.findByRole("region", { name: S.title });
+    expect(close).toHaveFocus();
+  });
+
+  it("moves keyboard focus to the coin selector when changing device limits", async () => {
+    const user = userEvent.setup();
+    const { confirm } = open();
+    const change = await screen.findByRole("button", { name: S.changeLimits });
+    change.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("combobox")).toHaveFocus();
+    await user.tab();
+    expect(screen.getByLabelText(/Most per trade/)).toHaveFocus();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("returns focus to the updated review heading without signing (sponsor %s)", async sponsorEnabled => {
+    const user = userEvent.setup();
+    const { confirm } = open({ sponsorEnabled });
+    await screen.findByRole("region", { name: S.title });
+    await user.click(screen.getByRole("button", { name: S.changeLimits }));
+    const review = screen.getByRole("button", { name: T.review });
+    review.focus();
+    await user.keyboard("{Enter}");
+    const region = await screen.findByRole("region", { name: S.title });
+    expect(within(region).getByRole("heading", { name: S.title })).toHaveFocus();
+    await user.tab();
+    expect(within(region).getByText(T.details)).toHaveFocus();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it("states D7's limits in the market's coin and confirms every market priced in it", async () => {
     const { confirm } = open();
     const review = await screen.findByRole("region", { name: S.title });
@@ -140,8 +182,12 @@ describe("the one setup screen", () => {
     const { confirm } = open({ sponsorEnabled: false, onEstimate: estimate });
     expect(await screen.findByRole("alert")).toHaveTextContent(S.feeFailed);
     expect(screen.queryByRole("button", { name: S.confirm })).not.toBeInTheDocument();
+    for (const name of [S.tryAgain, T.back]) {
+      expect(screen.getByRole("button", { name })).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    }
     await userEvent.click(screen.getByRole("button", { name: S.tryAgain }));
     expect(await screen.findByRole("button", { name: S.confirm })).toBeEnabled();
+    expect(screen.getByRole("heading", { name: S.title })).toHaveFocus();
     expect(confirm).not.toHaveBeenCalled();
   });
 
