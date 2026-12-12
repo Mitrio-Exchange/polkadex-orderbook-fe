@@ -600,6 +600,24 @@ describe("local removal", () => {
     }
   });
 
+  it.each([new Error("private storage detail"), "unrecognized rejection"])(
+    "keeps local removal failures private and explains how to check an uncertain result (%#)",
+    async cause => {
+      state.removeHere = vi.fn().mockRejectedValue(cause);
+      const { input, confirm } = await begin();
+      await userEvent.type(input, "REMOVE");
+      await userEvent.click(confirm);
+      expect(state.removeHere).toHaveBeenCalledWith(state.proxy);
+      const alert = await screen.findByRole("alert");
+      expect(alert).not.toHaveTextContent(/private storage detail|unrecognized rejection/);
+      expect(alert).toHaveTextContent(/could not confirm|cannot confirm|couldn't confirm/i);
+      expect(alert).toHaveTextContent(/reload.*check.*key/i);
+      expect(alert).toHaveFocus();
+      expect(state.success).not.toHaveBeenCalled();
+      expect(state.remove).not.toHaveBeenCalled();
+    }
+  );
+
   it("focuses an unavailable tool warning after a failed confirmation", async () => {
     const { input, confirm } = await begin();
     await userEvent.type(input, "REMOVE");
