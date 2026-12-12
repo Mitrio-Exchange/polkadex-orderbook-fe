@@ -119,7 +119,7 @@ describe("CancelOrderButton - the regression that shipped", () => {
     );
     const button = screen.getByRole("button", { name: "Cancel" });
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute("title", expect.stringContaining("market"));
+    expect(button).toHaveAttribute("title", expect.stringMatching(/market.*check/i));
   });
 
   it("is disabled for a filled order, and names the status", () => {
