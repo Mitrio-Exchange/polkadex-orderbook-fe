@@ -362,8 +362,8 @@ describe("linked keys page with its real query hook", () => {
 it("tells the trader which backup file and password restore a key", async () => {
   open();
   await userEvent.click(await screen.findByRole("button", { name: "Use a backup file to restore a key" }));
-  expect(screen.getByText("Choose the JSON backup from the browser that made this key. Use the password for that file.")).toBeVisible();
-  expect(screen.getByPlaceholderText("Leave blank if the file has no password")).toBeVisible();
+  expect(screen.getByText(R.restoreHelp)).toBeVisible();
+  expect(screen.getByText(R.filePasswordHint)).toBeVisible();
 });
 
 it("keeps the local key when the browser removal tool is unavailable", async () => {
@@ -419,13 +419,51 @@ describe("choosing a key backup to restore", () => {
     await userEvent.click(await screen.findByRole("button", { name: R.restore }));
   }
 
+  it("distinguishes an existing file password from a new backup password", async () => {
+    state.local = [{ address: state.proxy }];
+    await show();
+    await userEvent.click(await screen.findByRole("button", { name: /back up/i }));
+    const existing = screen.getByLabelText(/password for the file you saved/i);
+    const fresh = screen.getByLabelText(R.backupPassword);
+    expect(existing).not.toBe(fresh);
+    await userEvent.type(existing, "existing");
+    expect(fresh).toHaveValue("");
+    expect(state.export).not.toHaveBeenCalled();
+  });
+
+  it("uses checked restore labels and keeps password guidance visible while typing", async () => {
+    await show();
+    expect(screen.getByText("Backup file")).toHaveTextContent(R.restoreFile);
+    expect(screen.getByRole("button", { name: R.fileCancel })).toBeVisible();
+    const password = screen.getByLabelText(R.restorePassword);
+    await userEvent.type(password, "typed");
+    expect(screen.getByText(R.filePasswordHint)).toBeVisible();
+    expect(password).toHaveAccessibleDescription(R.filePasswordHint);
+    expect(screen.getByText(R.restoreHelp)).not.toHaveTextContent(/JSON/i);
+  });
+
+  it("announces checked restore progress until local completion", async () => {
+    let finish!: () => void;
+    state.restoreHere = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+    await show();
+    await choose(file("ready.json", async () => data("new")));
+    await userEvent.click(restore());
+    const progress = screen.getByRole("status");
+    expect(progress).toHaveTextContent(R.restoring);
+    expect(progress).toHaveTextContent(/restoring.*key/i);
+    expect(state.success).not.toHaveBeenCalled();
+    await act(async () => finish());
+    expect(progress).not.toBeInTheDocument();
+    expect(state.success).toHaveBeenCalledWith(R.restoredHere);
+  });
+
   it("starts backup restoration on the file and returns focus after cancellation", async () => {
     await show();
     const input = screen.getByLabelText(/^Backup file/);
     expect(input).toHaveFocus();
     expect(input).toHaveAccessibleDescription(R.restoreHelp);
     await userEvent.tab();
-    expect(screen.getByLabelText("Password")).toHaveFocus();
+    expect(screen.getByLabelText(R.restorePassword)).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByRole("button", { name: "Not now" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");
@@ -437,7 +475,7 @@ describe("choosing a key backup to restore", () => {
     open();
     const start = await screen.findByRole("button", { name: R.restore });
     await userEvent.click(start);
-    for (const control of [start, screen.getByLabelText(/^Backup file/), screen.getByLabelText("Password"),
+    for (const control of [start, screen.getByLabelText(/^Backup file/), screen.getByLabelText(R.restorePassword),
       screen.getByRole("button", { name: "Not now" }), restore()]) {
       expect(control).toHaveClass("min-h-[44px]");
     }
@@ -458,7 +496,7 @@ describe("choosing a key backup to restore", () => {
     state.restoreHere = vi.fn().mockRejectedValue(new Error("Unable to decode using the supplied passphrase"));
     await show();
     await choose(file("valid.json", async () => data("restored")));
-    const password = screen.getByLabelText("Password");
+    const password = screen.getByLabelText(R.restorePassword);
     await userEvent.type(password, "incorrect");
     await userEvent.click(restore());
     expect(await screen.findByRole("alert")).toHaveTextContent(R.wrongFilePassword);
@@ -485,8 +523,8 @@ describe("choosing a key backup to restore", () => {
     await userEvent.click(restore());
     expect(await screen.findByRole("alert")).toHaveFocus();
     expect(screen.getByLabelText(/^Backup file/)).not.toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid", "true");
-    await userEvent.type(screen.getByLabelText("Password"), "edit");
+    expect(screen.getByLabelText(R.restorePassword)).not.toHaveAttribute("aria-invalid", "true");
+    await userEvent.type(screen.getByLabelText(R.restorePassword), "edit");
     expect(screen.getByRole("alert")).toHaveTextContent(R.restoreUnknown);
   });
 
@@ -502,7 +540,7 @@ describe("choosing a key backup to restore", () => {
     other.focus();
     await act(async () => finish());
     expect(other).toHaveFocus();
-    if (outcome === "failure") expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(R.needsFilePassword);
+    if (outcome === "failure") expect(screen.getByLabelText(R.restorePassword)).toHaveAccessibleDescription(R.needsFilePassword);
   });
 
   it("keeps the same local restore form while the chain is loading, then checks access", async () => {
@@ -512,11 +550,11 @@ describe("choosing a key backup to restore", () => {
     expect(screen.getByText(T.loading)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: R.restore }));
     await choose(file("local.json", async () => data("local")));
-    await userEvent.type(screen.getByPlaceholderText(R.filePasswordHint), "file password");
+    await userEvent.type(screen.getByLabelText(R.restorePassword), "file password");
     expect(screen.queryByRole("button", { name: T.removeExchange })).not.toBeInTheDocument();
     await act(async () => finish(snapshot()));
     expect(await screen.findByText(T.noCaps)).toBeVisible();
-    expect(screen.getByPlaceholderText(R.filePasswordHint)).toHaveValue("file password");
+    expect(screen.getByLabelText(R.restorePassword)).toHaveValue("file password");
     expect(restore()).toBeEnabled();
   });
 
@@ -524,10 +562,10 @@ describe("choosing a key backup to restore", () => {
     state.restoreHere = vi.fn();
     await show();
     await choose(file("first.json", async () => data("first")));
-    await userEvent.type(screen.getByPlaceholderText(R.filePasswordHint), "first file password");
+    await userEvent.type(screen.getByLabelText(R.restorePassword), "first file password");
     await choose(file("second.json", () => new Promise(() => {})));
     expect(restore()).toBeDisabled();
-    expect(screen.getByPlaceholderText(R.filePasswordHint)).toHaveValue("");
+    expect(screen.getByLabelText(R.restorePassword)).toHaveValue("");
     await userEvent.click(restore());
     expect(state.restoreHere).not.toHaveBeenCalled();
   });
@@ -592,7 +630,7 @@ describe("choosing a key backup to restore", () => {
     await show();
     await restoreBackup();
     expect(screen.getByLabelText(/^Backup file/)).toBeDisabled();
-    expect(screen.getByPlaceholderText(R.filePasswordHint)).toBeDisabled();
+    expect(screen.getByLabelText(R.restorePassword)).toBeDisabled();
     expect(screen.getByRole("button", { name: "Not now" })).toBeDisabled();
   });
 

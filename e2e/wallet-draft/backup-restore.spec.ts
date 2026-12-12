@@ -1,3 +1,4 @@
+import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
 import { expect, test } from "@playwright/test";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
 
@@ -16,11 +17,11 @@ test("checks a local backup file while the network is still connecting", async (
   await start.waitFor({ timeout: 8000 });
   await expect.soft(start).not.toBeFocused();
   await start.press("Enter");
-  const picker = main.getByLabel("Backup file", { exact: true });
+  const picker = main.getByLabel(copy.restoreFile, { exact: true });
   const restore = main.getByRole("button", { name: "Restore key", exact: true });
-  const cancel = main.getByRole("button", { name: "Not now", exact: true });
+  const cancel = main.getByRole("button", { name: copy.fileCancel, exact: true });
   await expect.soft(picker).toBeFocused({ timeout: 600 });
-  for (const control of [picker, main.getByLabel("Password", { exact: true }), cancel, restore]) {
+  for (const control of [picker, main.getByLabel(copy.restorePassword, { exact: true }), cancel, restore]) {
     const box = (await control.boundingBox())!;
     expect.soft(box.height).toBeGreaterThanOrEqual(44);
     expect.soft(box.width).toBeGreaterThanOrEqual(44);

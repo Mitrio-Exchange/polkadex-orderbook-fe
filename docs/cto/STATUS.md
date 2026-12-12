@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 152. Backup restore labels and progress passed local checks. Wider copy review remains open (#56). Next check backup export access (#89).
+
 2026-12-11, Iteration 151. Backup keyboard access and touch sizes passed local checks. Physical qualification remains open (#89). Next check restore wording (#56).
 
 2026-12-11, Iteration 150. Recovery checks the selected wallet before storage. The copy audit remains open (#56). Next check backup file access (#89).
