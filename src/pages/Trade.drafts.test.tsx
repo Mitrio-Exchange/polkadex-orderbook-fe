@@ -594,6 +594,21 @@ describe("Advanced order approval", () => {
   const buy = () => screen.getByRole("button", { name: "Buy PDEX", exact: true });
   const sheet = () => within(screen.getByRole("dialog", { name: "Check your order" }));
   const confirm = () => sheet().getByRole("button", { name: "Place order" });
+  it("retires the book notice on review and keeps the chosen terms on Back", async () => {
+    open(); await toPro();
+    await userEvent.click(screen.getByRole("button", { name: "Market" }));
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "12.3");
+    await userEvent.click(screen.getByRole("button", { name: "Use ask price 0.8 USDT" }));
+    const notice = screen.getByText(/limit/i, { selector: '[aria-live="polite"]' });
+    await userEvent.click(buy());
+    expect(sheet().getByText("0.8 USDT")).toBeVisible();
+    expect(notice).toBeEmptyDOMElement();
+    await userEvent.click(sheet().getByRole("button", { name: "Back" }));
+    expect(notice).toBeEmptyDOMElement();
+    expect(screen.getByDisplayValue("12.3")).toBeVisible();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("reviews exact terms, options, fee and expiry before one explicit placement", async () => {
     open(); await toPro(); await enterPro();
     await userEvent.click(screen.getByRole("checkbox", { name: O.postOnly }));
