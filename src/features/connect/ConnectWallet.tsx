@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FocusEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
@@ -310,6 +310,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         {extensions.map((ext, index) => (
           <button
             key={ext.id}
+            onFocus={showChoiceStart}
             aria-labelledby={`${choiceId}-wallet-${index}`}
             aria-describedby={`${choiceId}-wallet-detail-${index}`}
             data-extension={ext.id}
@@ -359,6 +360,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         {fundingAccounts.map((a, index) => (
           <button
             key={a.address}
+            onFocus={showChoiceStart}
             aria-labelledby={`${choiceId}-address-${index}`}
             aria-describedby={`${choiceId}-address-detail-${index}`}
             data-wallet-choice
@@ -512,6 +514,16 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
       <ImportKey main={selectedWallet?.address ?? ""} onImport={importKey} />
     </div>
   );
+}
+
+// With large text the browser may center a tall button on its address,
+// leaving the wallet name above the viewport. Do not move a pointer target.
+function showChoiceStart({ currentTarget }: FocusEvent<HTMLButtonElement>) {
+  if (!currentTarget.matches(":focus-visible")) return;
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  if (currentTarget.offsetHeight > height) {
+    currentTarget.scrollIntoView({ block: "start", inline: "nearest" });
+  }
 }
 
 // The modal catches focus when a control disappears or becomes disabled.
