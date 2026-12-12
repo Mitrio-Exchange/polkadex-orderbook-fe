@@ -739,7 +739,12 @@ function LabeledInput({
 }
 
 const waitingColumns = [
-  TERMINAL.pair, HISTORY.side, HISTORY.tradePrice, WAITING_TRADES.remaining, HISTORY.orderStatus, TERMINAL.action,
+  TERMINAL.pair,
+  HISTORY.side,
+  HISTORY.tradePrice,
+  WAITING_TRADES.remaining,
+  HISTORY.orderStatus,
+  TERMINAL.action,
 ];
 
 function OrdersPanel({ market }: { market: any }) {
