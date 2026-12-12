@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { CancelAllOrdersButton } from "./CancelAllOrdersButton";
 
 const bulk = vi.hoisted(() => vi.fn());
-const pair = { isLocked: true, unlock: vi.fn() };
+const pair = { isLocked: true, unlock: vi.fn(() => { throw new Error("Password required"); }) };
 vi.mock("@orderbook/core/hooks", () => ({ useCancelAllOrders: () => ({ mutateAsync: bulk, isPending: false }) }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { getPair: () => pair } }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
