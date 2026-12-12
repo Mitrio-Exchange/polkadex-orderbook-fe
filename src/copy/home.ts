@@ -25,6 +25,7 @@ export const HOME = {
   sendsFailed: "We could not read your sends.",
   noSends: "No sends in progress.",
   savedTrade: "Check your last trade",
+  savedSend: "Check your saved sends",
   savedAdd: "Check your last add",
   savedFailed: "We could not check saved requests on this device.",
   checkingSaved: "Checking saved requests...",
