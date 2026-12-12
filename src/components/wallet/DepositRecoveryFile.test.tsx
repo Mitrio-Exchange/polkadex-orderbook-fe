@@ -279,3 +279,29 @@ it("does not show a preview remedy with a private suffix", async () => {
   await choose();
   expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
 });
+
+it("preserves the size remedy before preview without revealing the filename", async () => {
+  view();
+  await userEvent.click(screen.getByText(T.fileTitle));
+  await userEvent.upload(screen.getByLabelText(T.fileChoose), new File(["x".repeat(16385)], "private-file.json"));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(T.fileTooLarge);
+  expect(alert).not.toHaveTextContent("private-file");
+  expect(r.previewFile).not.toHaveBeenCalled();
+});
+
+it("does not mislabel an initial file read as a wallet mismatch", async () => {
+  const read = vi.spyOn(io, "readDepositFile").mockRejectedValueOnce(Error(T.fileWallet));
+  try {
+    view();
+    await choose();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
+  } finally { read.mockRestore(); }
+});
+
+it("keeps non-error rejections out of file guidance", async () => {
+  r.previewFile.mockImplementationOnce(() => { throw "private-file.json"; });
+  view();
+  await choose();
+  expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
+});

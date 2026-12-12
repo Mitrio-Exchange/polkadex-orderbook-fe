@@ -299,6 +299,7 @@ test("reviews a transfer file import and cancels by keyboard at 320 CSS pixels",
   // Simulate a browser lock error that would expose the wallet and storage key.
   await page.evaluate(() => {
     Object.defineProperty(navigator.locks, "request", {
+      configurable: true,
       value: async (key: string) => { throw new Error("private-lock-error " + key); },
     });
   });
@@ -308,4 +309,11 @@ test("reviews a transfer file import and cancels by keyboard at 320 CSS pixels",
   await expect(page.getByText("private-lock-error", { exact: false })).toHaveCount(0);
   await expect(use).toBeEnabled();
   expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBeNull();
+
+  await page.evaluate(() => Reflect.deleteProperty(navigator.locks, "request"));
+  await use.press("Enter");
+  await expect(page.getByText(transfer.pending, { exact: true })).toBeVisible();
+  await expect(page.getByText(transfer.fileStoreFailed, { exact: true })).toHaveCount(0);
+  const restored = await page.evaluate(key => localStorage.getItem(key), journal);
+  expect(JSON.parse(restored!)).toMatchObject({ imported: true, hash, outcome: { state: "unknown", hash } });
 });
