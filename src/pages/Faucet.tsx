@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Page, PageTitle } from "./_shared";
 import { Card, Button, Input, Field, Select, Spinner, EmptyState } from "@/ui";
+import { sameAddress } from "@/lib/account/sameAddress";
 import { WALLET } from "@/lib/routes/wallet";
 import { CHAIN } from "@/config/brand";
 import {
@@ -18,7 +19,6 @@ import {
   isNativeToken,
   addressProblem,
   primaryAction,
-  faucetErrorMessage,
   dripSummary,
   nativeTokenNote,
   remainingCopy,
@@ -26,6 +26,7 @@ import {
   type FaucetToken,
 } from "@/lib/faucet/faucet";
 import {
+  FaucetError,
   faucetEnabled,
   faucetRegister,
   faucetDrip,
@@ -101,10 +102,17 @@ type LastResult = {
 function FaucetForm() {
   const { selectedAddresses } = useProfile();
 
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   const [network, setNetwork] = useState<FaucetNetwork>(DEFAULT_FAUCET_NETWORK);
   const [token, setToken] = useState<FaucetToken | undefined>();
   const [address, setAddress] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [result, setResult] = useState<LastResult | null>(null);
 
   /*
@@ -128,9 +136,9 @@ function FaucetForm() {
     network.id === "polkadex" ? selectedAddresses?.mainAddress : undefined;
 
   useEffect(() => {
-    if (addressEdited || !connectedAddress) return;
+    if (submitting || addressEdited || !connectedAddress) return;
     if (address !== connectedAddress) setAddress(connectedAddress);
-  }, [addressEdited, connectedAddress, address]);
+  }, [submitting, addressEdited, connectedAddress, address]);
 
   // Restore the last network once, after mount. Storage is user-controlled, so
   // the value goes through findFaucetNetwork rather than being trusted.
@@ -166,25 +174,40 @@ function FaucetForm() {
     setResult(null);
   };
 
+  useEffect(() => {
+    setProblem(null);
+    setResult(null);
+  }, [network.id, token, address]);
+
   const addressError = addressProblem(network.id, address);
   const action = primaryAction({ token, address, addressError, submitting });
 
   const request = async () => {
-    if (!token) return;
+    if (!token || submitting) return;
     const trimmed = address.trim();
+    let registering = network.id === "polkadex";
     setSubmitting(true);
+    setProblem(null);
     setResult(null);
     try {
       if (network.id === "polkadex") {
         // Register first. It is idempotent, and the drip refuses an address the
         // service has never seen.
-        await faucetRegister(trimmed);
+        const registration = await faucetRegister(trimmed);
+        if (!mounted.current) return;
+        if (registration.address !== undefined && !sameAddress(trimmed, registration.address)) {
+          setProblem(FAUCET.registration);
+          return;
+        }
+        registering = false;
         const drip = await faucetDrip(trimmed, token.wire);
+        if (!mounted.current) return;
         const summary = dripSummary({ amount: drip.amount, token, network: network.id });
         setResult({ ...summary, remaining: remainingCopy(drip) });
         toast.success(summary.title, { description: summary.body });
       } else {
         const drip = await faucetDripSepolia(trimmed, token.wire);
+        if (!mounted.current) return;
         const summary = dripSummary({ amount: drip.amount, token, network: network.id });
         setResult({
           ...summary,
@@ -194,14 +217,20 @@ function FaucetForm() {
         toast.success(summary.title, { description: summary.body });
       }
     } catch (error) {
-      // Never `error.message`: this catches whatever the service, the proxy or
-      // fetch itself threw, and the annotation would be a claim rather than a
-      // check. See faucetErrorMessage.
-      const message = faucetErrorMessage(error);
-      toast.error("Request failed", { description: message });
-      setResult(null);
+      if (!mounted.current) return;
+      // A lost reply after a drip may mean the coins were already sent.
+      const status = error instanceof FaucetError ? error.status : undefined;
+      // FaucetError on a 2xx response means the service explicitly returned success: false.
+      const refused = status === 400 || status === 422 ||
+        (status !== undefined && status >= 200 && status < 300);
+      const message = status === 429 ? FAUCET.limit
+        : registering ? FAUCET.registration
+        : refused ? FAUCET.refused
+        : FAUCET.unknown;
+      setProblem(message);
+      toast.error(message);
     } finally {
-      setSubmitting(false);
+      if (mounted.current) setSubmitting(false);
     }
   };
 
@@ -226,6 +255,7 @@ function FaucetForm() {
       <Card className="p-5">
         <Field label="Network" hint={network.purpose}>
           <Select
+            disabled={submitting}
             value={network.id}
             onChange={(e) => {
               const next = findFaucetNetwork(e.target.value);
@@ -242,6 +272,7 @@ function FaucetForm() {
 
         <Field label="Token">
           <Select
+            disabled={submitting}
             id={TOKEN_FIELD_ID}
             value={token?.wire ?? ""}
             onChange={(e) =>
@@ -278,6 +309,7 @@ function FaucetForm() {
           }
         >
           <Input
+            disabled={submitting}
             id={ADDRESS_FIELD_ID}
             value={address}
             autoComplete="off"
@@ -313,6 +345,7 @@ function FaucetForm() {
         {action.label}
       </Button>
 
+      {problem && <p role="alert" className="text-sm text-down">{problem}</p>}
       {result && (
         <Card className="p-5 flex flex-col gap-2">
           <div className="font-semibold text-sm">{result.title}</div>
