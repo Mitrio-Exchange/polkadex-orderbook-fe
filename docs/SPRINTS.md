@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 165, Saved transfer node access (#89)
+
+Saved transfers now use the same accessible node controls as key removals. Both retain their own trust guidance, validation and lookup. The check action describes the limits of the lookup. Invalid links receive focus after the error appears. Each control has a 44 CSS pixel minimum height.
+
+**Red run.**
+
+With .env.example, Vitest Transfer.recovery.test.tsx at b711740 failed on size, missing description and focus. Chrome with .env.ipfs.example at a5a7097 measured 20 and 42 pixel targets, an empty description and lost focus. At 8f5e3bf the two-panel removal test passed before extraction while the three transfer tests remained red. The transfer failures drove extraction from RemovalNodeChoice. Its own behavior was already green and stayed unchanged.
+
+**Green run.**
+
+All 111 focused helper, hook and form tests passed. The final full suite passed 6,815 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 19 static-site and one maintenance case. At 320 CSS pixels, all three transfer controls measured at least 44 by 44. The controls and error fit at 200% text. The offline journal remained unchanged.
+
+**Mutation probes.**
+
+Thirteen mutations failed tests and were restored before the final suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove disclosure, field or button minimum individually | Transfer touch targets |
+| Break trust, verification warning or scope ID individually | Description before connecting |
+| Omit focus, delay invalid state or keep error on edit | Repeated keyboard correction |
+| Duplicate panel IDs | Two removal panels |
+| Disconnect transfer or removal lookup | Explicit check after default failure or chosen node failure |
+| Substitute a different hash | Corrected link for the same saved transfer |
+
+**Pre-submission review.**
+
+Compared the full diff with main 45b042a, #89, #275 removal access and #276 link guidance. Traced both forms, repeated invalid submission, privacy, busy state, normalized links and separate error handling. Added the enlarged text check during review. The first guard run could not reach the new form from page tests within two imports. Added a direct hook and form test for keyboard correction and the exact saved hash, then reran the checks. The sprint evidence check also required a row for the source of the extraction. Added it against the driving transfer failure. No guard exclusions.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, screen readers, full keyboard journeys, app switching, actual zoom, reduced motion and phone performance budgets. Local fixtures do not qualify a live venue. Next check transfer file download outcomes (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: b711740 | src/pages/Transfer.recovery.test.tsx | src/components/wallet/DepositNodeChoice.tsx
+- TDD-red: b711740 | src/pages/Transfer.recovery.test.tsx | src/components/account/RemovalNodeChoice.tsx
+- TDD-red: b711740 | src/pages/Transfer.recovery.test.tsx | src/components/common/RecoveryNodeChoice.tsx
+- TDD-red: a5a7097 | e2e/ipfs/local-backup.spec.ts | src/components/common/RecoveryNodeChoice.tsx
+
 ## 2026-12-12 - Iteration 164, Recovery link guidance (#56)
 
 Saved transfers and key removals now give the same instructions for correcting a node link. The message shows the required prefix, site name or address, length limit and characters or credentials to leave out. It never repeats the entered link. Both copy decks use one fewer string with allowed jargon.

@@ -1,4 +1,6 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { DepositNodeChoice } from "@/components/wallet/DepositNodeChoice";
+import userEvent from "@testing-library/user-event";
+import { act, render, screen, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -159,4 +161,25 @@ it("keeps a known result when closing fails and clears old source labels for a n
   mock.read.mockReturnValue({ ...saved, hash: "next-hash" }); act(() => window.dispatchEvent(new Event("storage")));
   await waitFor(() => expect(result.current.attempt?.hash).toBe("next-hash"));
   expect(result.current.nodeHost).toBeNull(); expect(result.current.closeError).toBe("");
+});
+
+it("submits a corrected link by keyboard for the same saved transfer only", async () => {
+  function Panel() {
+    const recovery = useDepositRecovery(saved.main);
+    return recovery.attempt && <DepositNodeChoice recovery={recovery} hash={recovery.attempt.hash} />;
+  }
+  mock.nodeCheck.mockResolvedValue({ ...saved, history: undefined });
+  render(<Panel />, { wrapper });
+  await userEvent.click(await screen.findByText(T.nodeTitle));
+  const input = screen.getByLabelText(T.nodeLabel);
+  await userEvent.type(input, "ws://archive.test{Enter}");
+  expect(input).toHaveAccessibleDescription(expect.stringContaining(T.nodeUrl));
+  expect(mock.node).not.toHaveBeenCalled();
+  await userEvent.clear(input);
+  await userEvent.type(input, "wss://ARCHIVE.test:443/path{Enter}");
+  await waitFor(() => expect(mock.close).toHaveBeenCalledOnce());
+  expect(mock.node).toHaveBeenCalledWith(saved.main, "wss://archive.test/path", expect.any(AbortSignal));
+  expect(mock.nodeCheck).toHaveBeenCalledWith(saved.hash);
+  expect(mock.nodeCheck).toHaveBeenCalledOnce();
+  expect(mock.check).not.toHaveBeenCalled();
 });

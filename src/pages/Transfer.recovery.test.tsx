@@ -164,6 +164,50 @@ it("contains a rendering fault in the transfer panel and leaves the page usable"
     await screen.findByPlaceholderText("0.00"); expect(mock.restore).not.toHaveBeenCalled(); expect(mock.deposit).not.toHaveBeenCalled();
   } finally { log.mockRestore(); }
 });
+async function openTransferNode() {
+  mock.saved = saved;
+  open();
+  const summary = await screen.findByText(T.nodeTitle);
+  await userEvent.click(summary);
+  const input = screen.getByLabelText(T.nodeLabel);
+  const check = screen.getByRole("button", { name: T.nodeCheck });
+  return { summary, input, check };
+}
+
+it("sizes the saved transfer node controls for touch", async () => {
+  const { summary, input, check } = await openTransferNode();
+  for (const control of [summary, input, check]) expect(control).toHaveClass("min-h-[44px]");
+});
+
+it("describes the saved transfer node check before connecting", async () => {
+  const { input, check } = await openTransferNode();
+  await userEvent.type(input, "wss://archive.test");
+  await userEvent.tab();
+  expect(check).toHaveFocus();
+  expect(check).toHaveAccessibleDescription([T.nodeTrust, T.nodeUnverified, T.nodeScope].join(" "));
+  expect(mock.node).not.toHaveBeenCalled();
+});
+
+it("returns to a rejected saved transfer node link with the error already available", async () => {
+  const { input, check } = await openTransferNode();
+  await userEvent.type(input, "ws://archive.test");
+  const states: (string | null)[] = [];
+  input.addEventListener("focus", () => states.push(input.getAttribute("aria-invalid")));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await userEvent.tab();
+    expect(check).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(input).toHaveFocus();
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(T.nodeUrl));
+  }
+  expect(states).toEqual(["true", "true"]);
+  await userEvent.clear(input);
+  expect(input).toHaveAccessibleDescription(`${RECOVERY_PRIVACY.reports} ${RECOVERY_PRIVACY.node}`);
+  expect(mock.node).not.toHaveBeenCalled();
+  expect(mock.check).not.toHaveBeenCalled();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
 it("connects only on an explicit custom-node check after the default node fails", async () => {
   mock.saved = saved; mock.check.mockRejectedValueOnce(Error("offline")); open();
   await userEvent.click(await screen.findByRole("button", { name: T.more })); await screen.findByText(T.checkFailed);

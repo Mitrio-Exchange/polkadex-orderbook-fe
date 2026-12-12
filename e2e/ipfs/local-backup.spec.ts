@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
+import { DEPOSIT_RECOVERY as transfer } from "../../src/copy/depositRecovery";
 import { DEVICE_ACCESS as access } from "../../src/copy/deviceAccess";
 import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
 
@@ -173,4 +174,61 @@ test("reviews a saved removal file and cancels by keyboard at 320 CSS pixels", a
   await expect(link).toHaveAttribute("aria-invalid", "true");
   await expect(link).toBeFocused({ timeout: 600 });
   await expect(page.getByText(copy.pending, { exact: true })).toBeVisible();
+});
+
+test("checks saved transfer node access and correction at 320 CSS pixels", async ({ page }) => {
+  await cryptoWaitReady();
+  const keyring = new Keyring({ type: "sr25519", ss58Format: 42 });
+  const main = keyring.addFromUri("//Alice").address;
+  const hash = "0x" + "ab".repeat(32);
+  const pallet = process.env.VENUE_PALLET!;
+  const journal = ["venue-deposit", "v1", process.env.VENUE_GENESIS_HASH!.toLowerCase(), process.env.VENUE_ID,
+    pallet.charAt(0).toLowerCase() + pallet.slice(1), main].join(":");
+  const saved = JSON.stringify({
+    version: 1, main, hash, beforeBlock: "1000", beforeHash: "0x" + "cd".repeat(32),
+    assetId: "local:7", units: "1000000", decimals: 6, ticker: "VQ", createdAt: 1,
+    outcome: { state: "unknown", hash },
+  });
+  await page.addInitScript(({ key, main, journal, saved }) => {
+    localStorage.setItem(key, JSON.stringify({ mainAddress: main, tradeAddress: "" }));
+    localStorage.setItem(journal, saved);
+  }, { key: savedAccountKey, main, journal, saved });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("./#/wallet/transfer?asset=local:7");
+  await expect(page.getByRole("heading", { name: transfer.title })).toBeVisible();
+  const disclosure = page.getByText(transfer.nodeTitle, { exact: true });
+  await disclosure.press("Enter");
+  const link = page.getByLabel(transfer.nodeLabel);
+  const check = page.getByRole("button", { name: transfer.nodeCheck });
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await link.fill("ws://archive.test");
+  await page.keyboard.press("Tab");
+  await expect(check).toBeFocused();
+  for (const control of [disclosure, link, check]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await expect.soft(check).toHaveAccessibleDescription([transfer.nodeTrust, transfer.nodeUnverified, transfer.nodeScope].join(" "), { timeout: 600 });
+  await page.keyboard.press("Enter");
+  await expect(link).toHaveAttribute("aria-invalid", "true");
+  await expect(link).toBeFocused({ timeout: 600 });
+  const error = page.getByText(transfer.nodeUrl, { exact: true });
+  await expect(error).toBeVisible();
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+  for (const control of [disclosure, link, check, error]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+    if (control !== link) {
+      expect.soft(await control.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+  expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBe(saved);
 });
