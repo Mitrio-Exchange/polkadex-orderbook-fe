@@ -583,6 +583,12 @@ describe("buying with the Simple view", () => {
 });
 
 describe("the Simple view's 24-hour change (issue #52)", () => {
+  it("keeps a small last price visible in Simple", () => {
+    const tiny = { ...(MARKET as object), last: "0.000000000001" } as never;
+    render(<MemoryRouter><Subject market={tiny} /></MemoryRouter>);
+    expect(screen.getByText("0.000000000001")).toBeVisible();
+  });
+
   it("shows the change next to the price when it is known", () => {
     open();
     expect(screen.getByText("+2.40%")).toBeInTheDocument();

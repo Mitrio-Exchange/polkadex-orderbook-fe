@@ -118,3 +118,9 @@ it("offers a practice market even when the live list is empty", () => {
   open();
   expect(screen.getByRole("link", { name: "Try demo" })).toHaveAttribute("href", "/demo");
 });
+
+it("preserves a small last price on the way to the trading screen", () => {
+  data.list = [market("a", "Unit/VQ", { last: "0.000000000001" })];
+  open();
+  expect(screen.getByText("0.000000000001")).toBeVisible();
+});

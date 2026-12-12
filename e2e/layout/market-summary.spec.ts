@@ -95,3 +95,17 @@ test("the market loading indicator fades once when reduced motion is already on"
   await expect(loading).toHaveCSS("opacity", "1");
   await expect(loading).toBeVisible();
 });
+
+test("a precise last price fits beside the daily figures notice and in Advanced", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/e2e/layout/index.html?preciseLast&text=200");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const prices = main.getByText("9,007,199,254,740,993.000001", { exact: true });
+  await expect(prices).toHaveCount(2, { timeout: 1500 });
+  for (const item of [...await prices.all(), main.getByText(DAY_FIGURES.notYet)]) {
+    await item.scrollIntoViewIfNeeded();
+    await expect(item).toBeInViewport({ ratio: 0.99 });
+    expect(await item.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+});

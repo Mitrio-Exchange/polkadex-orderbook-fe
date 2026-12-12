@@ -165,3 +165,13 @@ describe("dayFiguresState (issue #52): a read that found nothing is not 'none'",
     expect(dayFiguresState({ markets: [], tickersRead: 0 })).toBe("unknown");
   });
 });
+
+it("keeps venue precision unless the caller requests rounding", () => {
+  expect(tickerNumber("9007199254740993.000001")).toBe("9,007,199,254,740,993.000001");
+  expect(tickerNumber(1e-8)).toBe("0.00000001");
+  expect(tickerNumber("12.3456", 2)).toBe("12.35");
+  expect(tickerNumber("0.0000")).toBe("0");
+});
+it.each(["1.2oops", "-1", "0x20"])("does not present a bad last price as a trade: %s", value => {
+  expect(tickerNumber(value)).toBe(UNKNOWN_FIGURE);
+});
