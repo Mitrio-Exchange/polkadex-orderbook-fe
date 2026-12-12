@@ -440,6 +440,9 @@ describe("buying with the Simple view", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
     const issue = reason === "OutOfScopeMarket" ? "pair" : reason === "OrderNotionalExceeded" ? "perTrade" : "window";
     expect(await screen.findByText(D.reason[issue])).toBeInTheDocument();
+    for (const link of within(screen.getByRole("dialog")).getAllByRole("link")) {
+      expect(link).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    }
     expect(screen.getByRole("link", { name: D.manage })).toBeInTheDocument();
     if (issue === "pair") expect(screen.getByRole("link", { name: D.markets })).toHaveAttribute("href", "/markets");
     else expect(screen.getByRole("button", { name: T.tryAgain })).toBeInTheDocument();

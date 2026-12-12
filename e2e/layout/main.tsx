@@ -1,3 +1,5 @@
+import { Result } from "../../src/features/simpleTrade/SimpleTrade";
+import { Sheet } from "../../src/ui/Sheet";
 import { TransferRangeDetails } from "../../src/components/wallet/TransferRangeDetails";
 import { RecentTransferDetails } from "../../src/components/wallet/RecentTransferDetails";
 import React from "react";
@@ -46,7 +48,14 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("follow") ? (
+        {params.has("result") ? (
+          <Sheet open label="Trade result">
+            <Result side="buy" coins={{ base: "Unit", quote: "VQ", basePlaces: 6, quotePlaces: 6 }}
+              result={{ error: { kind: params.get("result") === "lost" ? "network" : "rejected",
+                reason: params.get("result"), message: "" } }}
+              onDone={() => {}} onAgain={() => {}} />
+          </Sheet>
+        ) : params.has("follow") ? (
           <QueryClientProvider client={new QueryClient()}>
             <WaitingTrades marketId="native-local:1" base="Unit" quote="Q" />
           </QueryClientProvider>
