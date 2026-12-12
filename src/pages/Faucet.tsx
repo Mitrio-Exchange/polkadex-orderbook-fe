@@ -56,7 +56,7 @@ const TOKEN_FIELD_ID = "faucet-token";
 export function Faucet() {
   if (!faucetEnabled()) return <FaucetUnavailable />;
   return (
-    <Page className="max-w-lg">
+    <Page className="max-w-lg !px-[16px] min-w-0 [overflow-wrap:anywhere]">
       <PageTitle
         title="Test tokens"
         subtitle={FAUCET.intro}
@@ -259,9 +259,10 @@ function FaucetForm() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="p-5">
+      <Card className="p-[16px]">
         <Field label="Network">
           <Select
+            className="!px-[12px] min-w-0"
             disabled={submitting}
             aria-describedby={networkHintId}
             value={network.id}
@@ -282,6 +283,7 @@ function FaucetForm() {
 
         <Field label="Token">
           <Select
+            className="!px-[12px] min-w-0"
             disabled={submitting}
             id={TOKEN_FIELD_ID}
             value={token?.wire ?? ""}
@@ -312,6 +314,7 @@ function FaucetForm() {
 
         <Field label={`${network.name} wallet address`}>
           <Input
+            className="!px-[12px] min-w-0"
             disabled={submitting}
             id={ADDRESS_FIELD_ID}
             aria-invalid={showError || undefined}
@@ -343,6 +346,7 @@ function FaucetForm() {
       <Button
         full
         size="lg"
+        className="!px-[12px] flex-wrap min-h-[44px]"
         type="button"
         disabled={!submitting && action.kind === "blocked"}
         aria-busy={submitting || undefined}
@@ -358,7 +362,7 @@ function FaucetForm() {
       <div role="status" className={result ? undefined : "sr-only"}>
         {submitting && action.label}
         {result && (
-          <Card className="p-5 flex flex-col gap-2">
+          <Card className="p-[16px] flex flex-col gap-2">
             <div className="font-semibold text-sm">{result.title}</div>
             <p className="text-sm text-muted">{result.body}</p>
             {result.remaining && (
