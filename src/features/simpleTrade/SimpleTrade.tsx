@@ -225,6 +225,11 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
     if (!again) setTyped("");
   };
 
+  const editAmount = () => {
+    finish(true);
+    field.current?.focus();
+  };
+
   const closeFunding = () => { tracker.clear(); setStage({ at: "form" }); };
   const change = tickerChange(market?.price_change_percent_num);
 
@@ -306,8 +311,8 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
                 }}
                 placeholder="0"
                 aria-invalid={Boolean(line?.blocks)}
-                aria-describedby="simple-amount-line"
-                className="flex-[1_1_5ch] min-w-0 max-w-full bg-transparent text-3xl font-bold mono outline-none placeholder:text-muted"
+                aria-describedby={`${sideId}-amount-line`}
+                className="flex-[1_1_5ch] min-w-0 max-w-full bg-transparent text-3xl font-bold mono outline-none focus-visible:outline-accent-2 placeholder:text-muted"
               />
               <span className="text-lg font-semibold">{payCoin}</span>
             </span>
@@ -338,7 +343,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           </div>
         </section>
 
-        <div id="simple-amount-line" className="text-sm min-h-[1.25rem] flex flex-col gap-1">
+        <div id={`${sideId}-amount-line`} className="text-sm min-h-[1.25rem] flex flex-col gap-1">
           {readBack && <span className="text-muted">{readBack}</span>}
           {line && (
             <span role={line.blocks ? "alert" : undefined} className={line.blocks ? "text-down" : "text-muted"}>
@@ -436,7 +441,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
             <span className="font-semibold">{side === "buy" ? T.buying(coins.base) : T.selling(coins.base)}</span>
           </div>
         )}
-        {stage.at === "result" && <Result result={stage.result} side={side} coins={coins} onDone={() => finish(false)} onAgain={() => finish(true)} />}
+        {stage.at === "result" && <Result result={stage.result} side={side} coins={coins} onDone={() => finish(false)} onAgain={editAmount} />}
       </Sheet>
 
       <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose={unlockPurpose} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />

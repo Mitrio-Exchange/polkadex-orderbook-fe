@@ -183,6 +183,9 @@ test("Simple keyboard users can change side and reach the amount directly", asyn
   await expect(buy).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(amount).toBeFocused();
+  await expect(amount).toHaveCSS("outline-style", "solid");
+  await expect(amount).toHaveCSS("outline-width", "2px");
+  await expect(amount).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
   await page.keyboard.press("Shift+Tab");
   await expect(buy).toBeFocused();
 });
