@@ -15,6 +15,10 @@ export const CONNECT_WALLET = {
   */
   backupFile: `Have a backup file? Connect first, then open ${TERMS.funds} and choose backups.`,
   title: TERMS.connectWallet,
+  detected: "Wallet found",
+  backToWallets: "Back to wallets",
+  chooseAddress: "Choose an address",
+  walletAddress: "Wallet address",
   getWallet: "Get a wallet",
   installStep: "Choose a wallet below and install it.",
   accountStep: "Follow the steps in your wallet to set it up.",

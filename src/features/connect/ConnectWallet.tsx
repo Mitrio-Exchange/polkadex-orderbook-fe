@@ -288,7 +288,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
                   "metamask-polkadot-snap". */}
               <div className="font-semibold text-sm">{ext.title}</div>
               <div className="text-xs text-muted">
-                {ext.usable ? "Detected" : ext.reason}
+                {ext.usable ? C.detected : ext.reason}
               </div>
             </div>
             {ext.usable && <span className="text-muted">›</span>}
@@ -306,7 +306,8 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   if (step === "accounts")
     return (
       <div ref={choices} className="flex flex-col gap-3">
-        <BackBtn disabled={busy} onClick={() => { setWalletProblem(null); setStep("extensions"); }} label="Choose account" />
+        <BackBtn disabled={busy} onClick={() => { setWalletProblem(null); setStep("extensions"); }} label={C.backToWallets} />
+        {fundingAccounts.length > 0 && <h2 className="font-semibold">{C.chooseAddress}</h2>}
         {walletProblem && <p role="alert" className="text-sm text-down">{walletProblem}</p>}
         {!selectedExtension?.id && <p>{C.chooseWallet}</p>}
         {selectedExtension?.id && fundingAccounts.length === 0 && (
@@ -343,7 +344,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
           >
             <div className="grid place-items-center w-9 h-9 rounded-full bg-accent" />
             <div className="flex-1">
-              <div className="font-semibold text-sm">{a.name || "Account"}</div>
+              <div className="font-semibold text-sm">{typeof a.name === "string" && a.name.trim() ? a.name : C.walletAddress}</div>
               <div className="text-xs text-muted mono">{trunc(a.address)}</div>
             </div>
             <span className="text-muted">›</span>

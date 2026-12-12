@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 146, Wallet address guidance (#56)
+
+Wallet discovery and address selection use checked copy. Back to wallets names the destination. Choose an address appears only after sharing. Empty and whitespace names fall back to Wallet address while the address and wallet label stay intact.
+
+**Red run.**
+
+With .env.example, vitest on ConnectWallet.test.tsx at 8904a94 failed three cases for discovery and unnamed addresses. At ffdc548 the Chrome 14-wallet-accounts case with .env.ipfs.example failed at Back because the missing label matched multiple buttons.
+
+**Green run.**
+
+Wallet and copy tests passed 1,884 cases. The full suite passed 6,652 tests in 289 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Revert detection, Back or heading separately | Wallet destination and choice |
+| Accept whitespace or restore Account | Unnamed address |
+| Add account jargon | Checked copy |
+| Show the heading before sharing | Chrome SubWallet retry |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 6af01d0, #56, #252 wallet focus and #251 setup. Checked discovery, missing extension, refusal, retry, shared names, blank names and Back. Added browser coverage for the empty state before implementation. Verified that only the chosen extension supplies addresses, Back preserves the sell draft and focus, and selection passes the original address object. No further findings in this change.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit including device key labels. Next check keyboard and touch access for device key selection (#89). Local checks use simulated wallets. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 8904a94 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 8904a94 | src/features/connect/ConnectWallet.test.tsx | src/copy/connectWallet.ts
+- TDD-red: ffdc548 | e2e/tests/14-wallet-accounts.spec.ts | src/features/connect/ConnectWallet.tsx
+
 ## 2026-12-11 - Iteration 145, Wallet selection access (#89, #56)
 
 Wallet selection moves focus to the first shared address or the retry action. Back restores the chosen wallet. If it disappeared, focus goes to discovery. Back and retry have 44 CSS pixel minimum targets. A switch disables conflicting choices until it finishes. Failed switches give a checked message and return focus to the attempted address.
