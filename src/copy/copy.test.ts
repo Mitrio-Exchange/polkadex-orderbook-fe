@@ -27,8 +27,8 @@ const deckName = (path: string) => path.replace(/^\.\//, "").replace(/\.ts$/, ""
 const MAX = {
   deviceSetup: 17,
   deviceAccess: 9,
-  deviceRemoval: 27,
-  depositRecovery: 13,
+  deviceRemoval: 26,
+  depositRecovery: 12,
   orderRecovery: 4,
   cancelRecovery: 5,
   recoveryPrivacy: 2,
