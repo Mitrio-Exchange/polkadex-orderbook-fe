@@ -250,7 +250,7 @@ function BridgeForm({
           {evmLabel ? <span className="mono"> · {evmLabel}</span> : null}
         </div>
       ) : (
-        <Button variant="secondary" size="sm" onClick={onConnectEvm}>
+        <Button variant="secondary" size="sm" className="min-h-[44px]" aria-haspopup="dialog" onClick={onConnectEvm}>
           {evmActionLabel}
         </Button>
       )}
@@ -335,8 +335,11 @@ function BridgeForm({
       />
 
       {onSubmit && (
+        <span role="status" className="sr-only">{submitting ? B.pending : null}</span>
+      )}
+      {onSubmit && (
         <Button
-          full size="lg" disabled={!canSubmit}
+          full size="lg" disabled={!canSubmit} aria-busy={submitting}
           aria-describedby={canSubmit ? feeDescription(summaryId, costs)
             : !submitting && (amountProblem || !capacity.movable) ? amountDetails : undefined}
           onClick={() => { if (canSubmit && exact) onSubmit(exact, token, isDeposit); }}
