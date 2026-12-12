@@ -189,6 +189,8 @@ Iteration 160 checked saved removal lookup and file errors with simulated provid
 
 Iteration 161 checked recovery file access in local Chrome at 320 CSS pixels. Physical device qualification remains open.
 
+Iteration 162 checked recovery file downloads, changed public details and uncertain browser results. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
