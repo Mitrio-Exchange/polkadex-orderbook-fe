@@ -26,7 +26,7 @@ function readStatus(raw: unknown) {
   return { checkedAt, notices: [...notices] };
 }
 
-export function ServiceStatus() {
+export function ServiceStatus({ historyShown = false }: { historyShown?: boolean }) {
   const url = import.meta.env.VITE_STATUS_FEED_URL;
   const [notices, setNotices] = useState<string[]>([]);
   useEffect(() => {
@@ -59,7 +59,9 @@ export function ServiceStatus() {
     return () => { closed = true; request.abort(); clearTimeout(timer); clearTimeout(expiry); };
   }, [url]);
   if (!url || !notices.length) return null;
+  const checkHistory = notices.includes(messages.gateway) || notices.includes(messages.rpc);
   return <div role="status" className="w-full border-b border-border bg-surface px-4 py-2 text-center text-sm">
     {notices.map(notice => <p key={notice}>{notice}</p>)}
+    {checkHistory && !historyShown && <p>{SHELL.checkHistory}</p>}
   </div>;
 }

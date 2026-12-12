@@ -6,7 +6,7 @@
  */
 import { TERMS } from "./terms";
 
-const checkHistory = `When back online, check ${TERMS.funds} for ${TERMS.history} before you try again.`;
+const checkHistory = `Check the ${TERMS.funds} page. Open ${TERMS.history} before you try again. Do not try again if you are unsure what went through.`;
 const reloadNotice = "This reloads the page.";
 
 export const SHELL = {
@@ -19,6 +19,7 @@ export const SHELL = {
     `No connection to the ${name} network. Prices may be out of date. ` +
     `Wait to place a new trade. ${TERMS.waiting} trades may still go through. Check your connection. ${checkHistory}`,
   reloadNotice,
+  checkHistory,
   noVerifiedChain: "We could not check either link to the network.",
   helpLink: "Get help",
   runtimeChanged: "The network has changed.",
@@ -30,8 +31,8 @@ export const SHELL = {
   statusUnknown: "We could not check the service. Try again soon.",
   serviceIncidents: {
     site: "The site may be down.",
-    gateway: `Trading is down. ${checkHistory}`,
-    rpc: `The link to the network is down. ${checkHistory}`,
+    gateway: "Trading is down.",
+    rpc: "The link to the network is down.",
     indexer: "Older trades may be late. You may still see new trades.",
     rateLimits: "Some requests are being limited. Wait before trying again.",
     sponsor: "Help with setup fees may be on hold.",
