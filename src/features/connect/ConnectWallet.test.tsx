@@ -123,6 +123,30 @@ const reachSetup = async (from = "/") => {
 };
 
 describe("connecting through a reviewed device setup", () => {
+  it("moves keyboard focus into the wallet list and restores the extension on Back", async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    const extension = screen.getByRole("button", { name: /Talisman/ });
+    extension.focus();
+    await user.keyboard("{Enter}");
+    const account = await screen.findByRole("button", { name: /My wallet/ });
+    expect(account).toHaveFocus();
+    await user.tab({ shift: true });
+    const back = screen.getByRole("button", { name: /Choose account/i });
+    expect(back).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("button", { name: /Talisman/ })).toHaveFocus();
+    expect(provider.onSelectWallet).not.toHaveBeenCalled();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+    expect(wallet.connect).toHaveBeenCalledOnce();
+  });
+
+  it("gives the wallet chooser Back action a full touch target", async () => {
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    expect(await screen.findByRole("button", { name: /Choose account/i })).toHaveClass("min-h-[44px]", "min-w-[44px]");
+  });
+
   it("opens a first visit on the one review screen and registers the limits it shows", async () => {
     await reachSetup();
     expect(await screen.findByText(S.markets("USDT"))).toBeInTheDocument();
