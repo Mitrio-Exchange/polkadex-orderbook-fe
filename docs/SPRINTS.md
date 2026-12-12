@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 179, Book row access (#89)
+
+Advanced book prices and the tick selector have at least 44px touch targets. Keyboard focus stays visible. Long numbers wrap in separate columns. Each side scrolls from the best price while preserving the row order and exact selection.
+
+**Red run.**
+
+With .env.example, Vitest at 48d78b0 reported 4 failed and 45 passed. At 59199e3 Chrome with .env.example layout and .env.ipfs.example hosted measured 20px rows and a 17px selector at normal text size. Large numbers overflowed and keyboard focus lacked a ring. At 775296f the far ask was in view and the columns had no gap.
+
+**Green run.**
+
+All 136 focused tests passed. The full suite passed 6,957 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 89 layout, 35 hosted, 22 static-site and one maintenance case. At 320px with normal and 200% text the selector and both rows fit. Keyboard focus reached the far ask and returned to the best prices.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove either minimum dimension from grouping | Tick selector |
+| Remove row height or keyboard ring | Bid or ask access |
+| Drop number wrapping | Long value selection |
+| Remove depth limit or reverse scroll origin | Best and far ask visibility |
+| Remove column gap | Browser cell separation |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 36463bb, #89, #290 announcements and #289 price and amount access. Enlarging 24 rows risked moving the best prices out of reach. Added failing checks for the visible range and column separation before implementation. Rechecked ask and bid order, Tab navigation, exact numeric values and regrouping. The order submission path is unchanged.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, physical devices, screen readers, actual zoom, reduced motion, app switching and phone performance budgets. Chrome used a local market and a separate row fixture. Next check Advanced shortcut guidance (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 48d78b0 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 48d78b0 | src/components/trading/OrderbookSide.test.tsx | src/components/trading/OrderbookSide.tsx
+- TDD-red: 59199e3 | e2e/tests/13-wallet-draft.spec.ts | src/pages/Trade.tsx
+- TDD-red: 59199e3 | e2e/layout/book-access.spec.ts | src/components/trading/OrderbookSide.tsx
+- TDD-red: 775296f | e2e/layout/book-access.spec.ts | src/components/trading/OrderbookSide.tsx
+
 ## 2026-12-12 - Iteration 178, Book price guidance (#56)
 
 When selecting a book price changes Market to Limit, the live region names the active Buy or Sell form, exact price and quote coin. It says no order was placed. The notice clears on a draft edit, side change, another pick or review. Bid and ask actions now use shared copy and omit blank units.
