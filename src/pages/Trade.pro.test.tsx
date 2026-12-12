@@ -120,6 +120,22 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it("keeps keyboard focus on the chosen side when the Advanced form changes", async () => {
+    await renderPro();
+    const button = (name: string) => screen.getByRole("button", { name });
+    button("Buy").focus();
+    await userEvent.tab();
+    expect(button("Sell")).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(button("Sell")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Sell")).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(button("Buy")).toHaveFocus();
+    await userEvent.keyboard(" ");
+    expect(button("Buy")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Buy")).toHaveFocus();
+  });
+
   it("gives tick grouping and grouped prices touch targets", async () => {
     await renderPro();
     const grouping = screen.getByRole("combobox", { name: "Group prices by tick" });
