@@ -12,7 +12,7 @@ import { Button } from "@/ui";
 export function DepositFileDetails({ assetId, units }: { assetId: string; units: string }) {
   return <div className="text-xs text-muted">
     <p>{T.fileDisplay}</p>
-    <details className="mt-2"><summary>{T.details}</summary>
+    <details className="mt-2"><summary className="cursor-pointer min-h-[44px] py-3">{T.details}</summary>
       <dl className="break-all"><dt>{T.fileAsset}</dt><dd>{assetId}</dd>
         <dt>{T.fileUnits}</dt><dd>{deviceAmountText(BigInt(units), 0)}</dd></dl>
     </details>
@@ -23,6 +23,7 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
   recovery: ReturnType<typeof useDepositRecovery>; onReviewChange?: (pending: boolean) => void; disabled?: boolean;
 }) {
   const id = useId();
+  const disclosure = useRef<HTMLElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const saving = useRef<number | null>(null);
@@ -96,7 +97,7 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
   const invalid = !!error && !preview;
   const errorLink = error ? ` ${id}-error` : "";
   return <details className="border-b border-border pb-3 text-sm [overflow-wrap:anywhere]">
-    <summary className="cursor-pointer min-h-[44px] py-3">{T.fileTitle}</summary>
+    <summary ref={disclosure} className="cursor-pointer min-h-[44px] py-3">{T.fileTitle}</summary>
     <div className="flex flex-col gap-3 mt-3">
       <p id={`${id}-open`}>{T.fileOpenHelp}</p>
       <p id={`${id}-public`} className="text-xs text-muted">{T.filePublic}</p>
@@ -118,7 +119,8 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
       </>}
       {(preview || reading) && <Button variant="secondary" className="min-h-[44px]" disabled={r.busy || importing} onClick={() => {
         generation.current++; setPreview(null); setError(""); setReading(false);
-        picker.current?.focus();
+        if (picker.current?.disabled) disclosure.current?.focus();
+        else picker.current?.focus();
       }}>{T.fileCancel}</Button>}
       {error && <p id={`${id}-error`} role="alert">{error}</p>}
     </div>
