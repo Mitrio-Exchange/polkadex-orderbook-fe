@@ -275,7 +275,8 @@ describe("connecting through a reviewed device setup", () => {
     expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
   });
 
-  it("keeps failed setup reads distinct from no pairs and prevents signing", async () => {
+  it.each([null, "offline"])("keeps failed setup reads distinct from no pairs and prevents signing (%j)", async error => {
+    setup.error = error;
     setup.isError = true;
     await reachSetup();
     expect(screen.getByRole("alert")).toHaveTextContent(T.loadFailed);

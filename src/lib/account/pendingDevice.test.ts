@@ -61,6 +61,18 @@ describe("resuming an uncertain device setup", () => {
     expect(() => store.read()).toThrow(expect.objectContaining({ reason: "setup_unreadable" }));
   });
 
+  it("handles a browser that denies access to storage itself", () => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    try {
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("blocked"); } });
+      expect(() => pendingDeviceStore("chain-a", 1, main).read())
+        .toThrow(expect.objectContaining({ reason: "setup_unreadable" }));
+    } finally {
+      if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  });
+
   it("distinguishes denied storage from an absent record", () => {
     const blocked = { ...localStorage, getItem: () => { throw new Error("private detail"); } } as Storage;
     expect(() => pendingDeviceStore("chain-a", 1, main, blocked).read())
