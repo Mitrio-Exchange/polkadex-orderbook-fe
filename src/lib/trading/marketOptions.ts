@@ -18,12 +18,17 @@ export type MarketOptions = { value: string; options: MarketOption[]; note: stri
 
 type MarketLike = {
   id?: string | null; name?: string | null; isFavourite?: boolean;
-  baseAsset?: { name?: string }; quoteAsset?: { name?: string };
+  baseAsset?: { name?: string; ticker?: string };
+  quoteAsset?: { name?: string; ticker?: string };
 } | null | undefined;
+
+export const marketSearchTerms = (market: MarketLike): string[] =>
+  [market?.baseAsset?.name, market?.quoteAsset?.name, market?.baseAsset?.ticker, market?.quoteAsset?.ticker]
+    .filter((term): term is string => typeof term === "string" && term.length > 0);
 
 const option = (id: string, market: MarketLike): MarketOption => ({
   value: id, label: market?.name || id, favourite: market?.isFavourite === true,
-  names: [market?.baseAsset?.name, market?.quoteAsset?.name].filter((s): s is string => !!s),
+  names: marketSearchTerms(market),
 });
 
 export const marketOptions = ({

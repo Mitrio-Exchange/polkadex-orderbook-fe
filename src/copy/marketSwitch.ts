@@ -12,6 +12,8 @@ export const MARKET_SWITCH = {
   find: "Find a market",
   search: "Search by name or symbol",
   favourites: "Favourites only",
+  addFavourite: (pair: string) => `Add ${pair} to favourites`,
+  removeFavourite: (pair: string) => `Remove ${pair} from favourites`,
   noMatch: "No markets match.",
   loading: "Finding more markets...",
   failed: `We could not load the list of ${inSentence(TERMS.markets)}.`,

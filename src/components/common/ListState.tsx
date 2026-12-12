@@ -4,7 +4,7 @@ import { listStateMessage, resolveListState } from "@/lib/lists/listState";
 /**
  * Renders the non-ready states of a list, so no screen has to decide again.
  *
- * The decision itself lives in `@/lib/lists/listState`, which is import-free
+ * The decision itself lives in `@/lib/lists/listState`, which is independent of React
  * and tested. This component is deliberately thin: the moment the rule is
  * re-expressed inline in a screen, one of those copies will get the order of
  * the checks wrong and a failed read will render as "you have none".
