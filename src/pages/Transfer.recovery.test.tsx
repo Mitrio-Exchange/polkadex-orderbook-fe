@@ -334,3 +334,48 @@ it("describes the saved transfer read failure at Retry", async () => {
   expect(retry).toHaveClass("min-h-[44px]");
   expect(mock.deposit).not.toHaveBeenCalled();
 });
+
+it.each(["search", "stop", "other"])("preserves keyboard context when a saved result replaces %s", async source => {
+  mock.saved = saved;
+  const result = { ...saved, outcome: { state: "failed", hash } };
+  let finish!: (value: typeof result) => void;
+  mock.check.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const user = userEvent.setup();
+  open();
+  const search = await screen.findByRole("button", { name: T.more });
+  search.focus();
+  await user.keyboard("{Enter}");
+  const stop = await screen.findByRole("button", { name: T.stop });
+  if (source === "stop") stop.focus();
+  if (source === "other") {
+    const external = document.createElement("button");
+    document.body.appendChild(external);
+    try {
+      external.focus();
+      mock.saved = result;
+      await act(async () => finish(result));
+      await screen.findByText(P.failed);
+      expect(external).toHaveFocus();
+    } finally { external.remove(); }
+  } else {
+    mock.saved = result;
+    await act(async () => finish(result));
+    expect(await screen.findByText(P.failed)).toHaveFocus();
+  }
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it("keeps the warning with Stop and explains when the search has been stopped", async () => {
+  mock.saved = saved;
+  let finish!: (value: typeof saved) => void;
+  mock.check.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const user = userEvent.setup();
+  open();
+  await user.click(await screen.findByRole("button", { name: T.more }));
+  const stop = screen.getByRole("button", { name: T.stop });
+  expect(stop).toHaveAccessibleDescription(expect.stringContaining(T.checking));
+  await user.click(stop);
+  expect(stop).toHaveAttribute("aria-disabled", "true");
+  expect(stop).toHaveAccessibleDescription(expect.stringContaining(T.stopped));
+  await act(async () => finish(saved));
+});
