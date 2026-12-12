@@ -356,3 +356,12 @@ it("checks device signing guidance in the shared copy suite", () => {
   expect(source).toMatch(/from ["']@\/copy\//);
   expect(source).not.toMatch(/["'](?:Choose|Unlock|Connect|Could not|This trading) /);
 });
+
+it("includes the MetaMask Polkadot Snap remedy in the checked wallet copy", () => {
+  const wallet = DECKS["./connectWallet.ts"].CONNECT_WALLET;
+  expect(JSON.stringify(wallet)).toContain("MetaMask Polkadot Snap");
+  const source = import.meta.glob<string>("../lib/connect/extensionList.ts", {
+    query: "?raw", import: "default", eager: true,
+  })["../lib/connect/extensionList.ts"];
+  expect(source).not.toMatch(/reason:\s*["'`]/);
+});

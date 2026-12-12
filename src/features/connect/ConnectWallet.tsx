@@ -111,9 +111,14 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const market = originMarket(location.pathname, "");
+  const readyBeforeCheck = useRef<Set<string> | null>(null);
   function recheckWallets() {
+    readyBeforeCheck.current = new Set(extensions.filter(ext => ext.usable).map(ext => ext.id));
+    setWalletProblem(null);
     const injected = injectedWallets();
-    const next: Record<string, string> = {};
+    // Retain names while the provider catches up. Usability is always
+    // determined from the current injected wallet, including on selection.
+    const next: Record<string, string> = { ...found };
     for (const id of ["talisman", "subwallet-js", "polkadot-js"]) {
       if (canEnableWallet(injected?.[id])) {
         next[id] = extensionsStatus[id] ?? "installed";
@@ -143,6 +148,9 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
   const extensions = listExtensions({ ...found, ...extensionsStatus }, injectedWallets(), window.walletExtension?.isNovaWallet === true)
     .filter((ext) => !mobile || ext.usable);
+
+  const hasWallet = extensions.some(ext => ext.usable);
+  const mixed = hasWallet && extensions.some(ext => !ext.usable);
 
   const fundingAccounts = useMemo(
     () =>
@@ -177,6 +185,19 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
       focusChoice(previous ?? choices.current.querySelector<HTMLButtonElement>("button:enabled"));
     }
   }, [step, busy, hasAccounts, selectedExtension?.id, walletProblem]);
+
+  // An explicit check can remove its own button. Focus a newly usable
+  // wallet without asking it to share addresses until the user selects it.
+  useEffect(() => {
+    const previous = readyBeforeCheck.current;
+    const list = choices.current;
+    if (!previous || !list || step !== "extensions") return;
+    readyBeforeCheck.current = null;
+    const buttons = list.querySelectorAll<HTMLButtonElement>("[data-extension]:enabled");
+    const added = Array.from(buttons).find(button => !previous.has(button.dataset.extension ?? ""));
+    const retry = list.querySelector<HTMLButtonElement>("[data-wallet-check]");
+    (added ?? retry ?? buttons[0])?.focus();
+  }, [found, step]);
 
   // A wallet shares its accounts only once it has allowed this site, so choosing it asks it to,
   // on the user's tap; one it has allowed already is not asked again.
@@ -257,7 +278,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         <p className="text-sm text-muted -mt-1 mb-1">
           {T.connectIntro}
         </p>
-        {!extensions.some((ext) => ext.usable) && (
+        {!hasWallet && (
           <section className="text-sm bg-surface-2 border border-border rounded-xl p-[16px] flex flex-col gap-3">
             <h3 className="font-semibold">{C.getWallet}</h3>
             <ol className="list-decimal pl-5 space-y-2">
@@ -271,9 +292,17 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             </div>
             {mobile && <p>{C.mobileNote}</p>}
             {mobile && market && <WalletMarketLink key={market} market={market} />}
-            <Button className="min-h-[44px] px-[16px]" onClick={recheckWallets}>{C.recheck}</Button>
+            <Button data-wallet-check className="min-h-[44px] px-[16px]" disabled={busy} onClick={recheckWallets}>{C.recheck}</Button>
             {checked && <p role="status">{C.notFound}</p>}
           </section>
+        )}
+        {mixed && (
+          <>
+            <Button data-wallet-check className="min-h-[44px] px-[16px]" variant="secondary" disabled={busy} onClick={recheckWallets}>
+              {C.checkWallets}
+            </Button>
+            {checked && !busy && <p role="status" className="text-sm text-muted">{C.someMissing}</p>}
+          </>
         )}
         {busy && <p role="status" className="text-sm text-muted">{T.walletAsking}</p>}
         {walletProblem && <p role="alert" className="text-sm text-down">{walletProblem}</p>}
