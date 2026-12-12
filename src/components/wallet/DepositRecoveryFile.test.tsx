@@ -58,3 +58,43 @@ it("downloads a public reference and reports a failed download without clearing 
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(T.fileDownloadFailed));
   expect(screen.queryByText(T.fileDownload)).not.toBeInTheDocument(); expect(r.attempt).toBe(file);
 });
+
+it("names the transfer download and points to the browser downloads after keyboard activation", async () => {
+  r.attempt = file;
+  view();
+  const action = screen.getByRole("button", { name: T.fileSave });
+  expect(action).toHaveAccessibleName("Download transfer file");
+  expect(action).toHaveAccessibleDescription(expect.stringContaining(T.filePublic));
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("status")).toHaveTextContent(/check your downloads for the transfer file/i);
+  expect(action).toHaveAccessibleDescription(expect.stringContaining(T.fileDownload));
+  expect(r.attempt).toBe(file);
+});
+
+it("separates a missing transfer from an uncertain browser download", async () => {
+  r.attempt = file;
+  r.exportFile.mockImplementationOnce(() => { throw Error("private journal details"); });
+  view();
+  await userEvent.click(screen.getByRole("button", { name: T.fileSave }));
+  expect(io.downloadDepositFile).not.toHaveBeenCalled();
+  const error = screen.getByRole("alert");
+  expect(error).toHaveTextContent(/reload.*check.*saved transfer/i);
+  expect(error).not.toHaveTextContent(/private|download/i);
+  expect(r.attempt).toBe(file);
+});
+
+it("keeps the browser result uncertain and clears earlier download feedback", async () => {
+  r.attempt = file;
+  view();
+  const action = screen.getByRole("button", { name: T.fileSave });
+  await userEvent.click(action);
+  expect(screen.getByRole("status")).toHaveTextContent(T.fileDownload);
+  vi.mocked(io.downloadDepositFile).mockImplementationOnce(() => { throw Error("private browser details"); });
+  await userEvent.click(action);
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  const error = screen.getByRole("alert");
+  expect(error).toHaveTextContent(/could not confirm.*check your downloads before/i);
+  expect(error).not.toHaveTextContent(/private/i);
+  expect(r.attempt).toBe(file);
+});
