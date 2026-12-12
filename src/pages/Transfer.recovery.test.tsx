@@ -1,3 +1,5 @@
+import { DepositRecovery } from "@/components/wallet/DepositRecovery";
+import { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -378,4 +380,24 @@ it("keeps the warning with Stop and explains when the search has been stopped", 
   expect(stop).toHaveAttribute("aria-disabled", "true");
   expect(stop).toHaveAccessibleDescription(expect.stringContaining(T.stopped));
   await act(async () => finish(saved));
+});
+
+it("prevents keyboard repeats at the saved search and Stop controls", async () => {
+  mock.saved = saved;
+  const check = vi.fn();
+  const stop = vi.fn();
+  function PendingSearch() {
+    const recovery = useDepositRecovery(mock.main);
+    return <DepositRecovery recovery={{ ...recovery, busy: true, stopped: true, check, stop }} />;
+  }
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PendingSearch /></MemoryRouter></QueryClientProvider>);
+  const search = await screen.findByRole("button", { name: T.checking });
+  search.focus();
+  await user.keyboard("{Enter}");
+  await user.tab();
+  expect(screen.getByRole("button", { name: T.stop })).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(check).not.toHaveBeenCalled();
+  expect(stop).not.toHaveBeenCalled();
 });
