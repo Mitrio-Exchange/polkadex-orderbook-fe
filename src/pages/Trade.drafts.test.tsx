@@ -607,6 +607,36 @@ describe("taking a Simple draft into a wallet browser", () => {
 });
 
 describe("Advanced order form essentials", () => {
+  it("offers an amount correction for a share below the minimum and clears it on correction", async () => {
+    openQuick(); await toPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    const slider = screen.getByRole("slider", { name: O.share });
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(amount).toHaveValue("");
+    expect(screen.getByText(O.smallShare)).toHaveTextContent(/enter an amount/i);
+    expect(slider).toHaveAccessibleDescription(O.smallShare);
+    await userEvent.click(screen.getByRole("button", { name: "25%" }));
+    expect(amount).toHaveValue("15");
+    expect(screen.queryByText(O.smallShare)).not.toBeInTheDocument();
+    expect(slider).not.toHaveAttribute("aria-describedby");
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("withdraws small share advice when the current book is lost", async () => {
+    const view = openQuick(); await toPro();
+    await userEvent.click(screen.getByRole("button", { name: "Market", exact: true }));
+    const slider = screen.getByRole("slider", { name: O.share });
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(screen.getByText(O.smallShare)).toBeVisible();
+    state.bookReady = false; view.redraw();
+    expect(slider).toBeDisabled();
+    expect(screen.queryByText(O.smallShare)).not.toBeInTheDocument();
+    expect(slider).not.toHaveAttribute("aria-describedby");
+    expect(slider).toHaveValue("0");
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("keeps the share slider visible to keyboard users after the last preset", async () => {
     openQuick(); await toPro();
     await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
