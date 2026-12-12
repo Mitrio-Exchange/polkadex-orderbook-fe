@@ -428,10 +428,8 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
                 : T.selling(coins.base)
         }
       >
-        {stage.at === "review" && stage.fundedScope && !deviceProblem && readiness.ready && <p role="status" className="mb-3 text-sm text-muted">
-          <strong>{TERMS.readyToTrade}</strong>{" · "}<span>{balanceLabel}</span>
-        </p>}
         {stage.at === "review" && <Review quote={stage.quote} side={side} coins={coins} readiness={readiness}
+          fundedBalance={stage.fundedScope && !deviceProblem && readiness.ready ? balanceLabel : undefined}
           deviceProblem={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds}
           unlocking={gate.unlockFor !== null}
           onConfirm={() => confirm(stage.quote)} onBack={() => finish(true)} />}
@@ -449,14 +447,14 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   );
 }
 
-function Review({
+export function Review({
   quote,
   side,
   coins,
   readiness,
   onConfirm,
   onBack,
-  deviceProblem, fromNode, onCheckFunds, unlocking,
+  deviceProblem, fromNode, onCheckFunds, unlocking, fundedBalance,
 }: {
   quote: Extract<Quote, { kind: "ok" }>;
   side: Side;
@@ -466,10 +464,14 @@ function Review({
   onBack: () => void;
   deviceProblem: DeviceProblem | null; fromNode: boolean; onCheckFunds: () => void;
   unlocking: boolean;
+  fundedBalance?: string;
 }) {
   const r = reviewLines(quote, side, coins);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
+      {fundedBalance !== undefined && <p role="status" className="text-sm text-muted">
+        <strong>{TERMS.readyToTrade}</strong>{" · "}<span>{fundedBalance}</span>
+      </p>}
       <h2 className="text-xl font-bold">{r.title}</h2>
       <dl className="flex flex-col gap-2 text-base">
         <Row label={r.payLabel} value={r.pay} />
@@ -485,7 +487,7 @@ function Review({
         {r.cap ? `${r.cap} ` : ""}
         {T.guardLine(String(GUARD_BPS / 100))}
       </p>
-      <button type="button" className="text-sm text-muted hover:text-text disabled:opacity-50" onClick={onBack} disabled={unlocking}>
+      <button type="button" className="min-h-[44px] min-w-[44px] text-sm text-muted hover:text-text disabled:opacity-50" onClick={onBack} disabled={unlocking}>
         {T.back}
       </button>
     </div>

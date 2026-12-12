@@ -1,4 +1,4 @@
-import { Result } from "../../src/features/simpleTrade/SimpleTrade";
+import { Result, Review } from "../../src/features/simpleTrade/SimpleTrade";
 import { Sheet } from "../../src/ui/Sheet";
 import { TransferRangeDetails } from "../../src/components/wallet/TransferRangeDetails";
 import { RecentTransferDetails } from "../../src/components/wallet/RecentTransferDetails";
@@ -48,7 +48,19 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("result") ? (
+        {params.has("review") ? (
+          <Sheet open label="Review trade">
+            <Review fundedBalance={params.has("funded") ? "123456789.123456 VQ" : undefined}
+              side={params.get("review") === "sell" ? "sell" : "buy"}
+              coins={{ base: "Unit", quote: "VQ", basePlaces: 6, quotePlaces: 6 }}
+              quote={{ kind: "ok", qty: "123456789.123456", limitPrice: "1", avgPrice: "1",
+                pay: "123456789.123456", payMax: "123456789.123456", get: "123456789.123455",
+                fee: "0.000001", fillable: null, dust: null }}
+              readiness={{ state: "open", ready: true, checking: false, canSubmit: () => true, refresh: () => {} }}
+              deviceProblem={null} fromNode={false} unlocking={false}
+              onCheckFunds={() => {}} onConfirm={() => {}} onBack={() => {}} />
+          </Sheet>
+        ) : params.has("result") ? (
           <Sheet open label="Trade result">
             <Result side="buy" coins={{ base: "Unit", quote: "VQ", basePlaces: 6, quotePlaces: 6 }}
               result={{ error: { kind: params.get("result") === "lost" ? "network" : "rejected",
