@@ -89,3 +89,39 @@ it("restores a real read-only retry when the original wallet returns", async () 
   expect(mock.read).toHaveBeenCalledTimes(2);
   expect(mock.read).toHaveBeenLastCalledWith("41", expect.any(AbortSignal));
 });
+
+it("gives transfer result actions and destinations touch targets", async () => {
+  render(<MemoryRouter><TransferResult back={vi.fn()} result={{
+    outcome: target.receipt, amount: "1", ticker: "UNIT", context: target,
+  }} /></MemoryRouter>, { wrapper });
+  await screen.findByText(P.waiting);
+  for (const name of [P.check, P.copy, P.again]) {
+    expect(screen.getByRole("button", { name })).toHaveClass("min-h-[44px]");
+  }
+  for (const name of [P.activity, P.funds]) {
+    expect(screen.getByRole("link", { name })).toHaveClass("min-h-[44px]");
+  }
+});
+
+it("describes the transfer retry with the current status", async () => {
+  mock.read.mockRejectedValueOnce(Error("offline"));
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.checkFailed);
+  const action = screen.getByRole("button", { name: P.check });
+  expect(action).toHaveAccessibleDescription(P.checkFailed);
+  await userEvent.click(action);
+  await screen.findByText(P.waiting);
+  expect(action).toHaveAccessibleDescription(P.waiting);
+});
+
+it("moves keyboard focus to exchange progress when the transfer retry disappears", async () => {
+  mock.read.mockRejectedValueOnce(Error("offline")).mockResolvedValue("applied");
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.checkFailed);
+  screen.getByRole("button", { name: P.check }).focus();
+  await userEvent.keyboard("{Enter}");
+  const report = await screen.findByText(P.applied);
+  expect(report).toHaveFocus();
+  expect(report).toHaveAccessibleDescription(P.reported);
+  expect(mock.read).toHaveBeenCalledTimes(2);
+});
