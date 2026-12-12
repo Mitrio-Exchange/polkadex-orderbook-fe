@@ -150,14 +150,15 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
   }, [isConnected, address, connector?.name]);
 
   // ── Balances (EVM side) ───────────────────────────────────────────────────
-  const evmAddress = evmAccount?.address;
+  const evmAddress = isConnected ? address : undefined;
 
-  const { data: ethBalanceData, refetch: refetchEthBalance } = useBalance({
-    address: evmAddress as `0x${string}` | undefined,
+  const { data: ethBalanceData, isError: ethFailed, refetch: refetchEthBalance } = useBalance({
+    address: evmAddress,
+    chainId: evmChain.chainId,
   });
-  const ethBalance = ethBalanceData
+  const ethBalance = evmAddress && !ethFailed && ethBalanceData
     ? Number(ethBalanceData.value) / 10 ** ethBalanceData.decimals
-    : 0;
+    : undefined;
 
   // ERC-20 specs for all non-WETH EVM tokens (WETH uses native ETH balance)
   const evmTokenSpecs = useMemo(
@@ -207,7 +208,7 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
       // WETH uses native ETH balance; all other tokens use ERC-20 balance
       return selectedAsset.ticker === "WETH"
         ? ethBalance
-        : (evmAllTokenBalances.get(selectedAsset.ticker) ?? 0);
+        : evmAllTokenBalances.get(selectedAsset.ticker);
     }
     return substrateAllBalances.get(selectedAsset.ticker);
   }, [
@@ -231,7 +232,7 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
         amount: isEvmSource
           ? t.ticker === "WETH"
             ? ethBalance
-            : (evmAllTokenBalances.get(t.ticker) ?? 0)
+            : evmAllTokenBalances.get(t.ticker)
           : (substrateAllBalances.get(t.ticker) ?? 0),
       })),
     [isEvmSource, supportedAssets, ethBalance, evmAllTokenBalances, substrateAllBalances],
