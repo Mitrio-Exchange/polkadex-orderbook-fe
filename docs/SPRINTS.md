@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 157, Exchange removal fee review access (#89)
+
+Opening exchange key removal focuses the review before typing. The confirmation field describes the consequences, waiting orders and current fee or warning. A rejected submission focuses its warning. Cancellation returns to the opener or to the key name if the opener became disabled. The review controls have a minimum height of 44 CSS pixels.
+
+**Red run.**
+
+Vitest with .env.example on TradingAccounts.test.tsx at f4bdba3 reported four failures for opening and return focus, a missing accessible description and missing minimum height. At 3d682fe two more failures showed an unfocused refusal and no loading description. The c669fd7 review case failed to focus the key name after a pending request disabled the opener.
+
+**Green run.**
+
+All 79 account page tests passed. The full suite passed 6,740 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome regression checks passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each of the 15 mutations failed tests and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Skip review focus or omit expanded state | Focus before typing |
+| Skip return focus | Cancellation without submitting |
+| Skip fallback focus or drop blocked description | Pending request disables opener |
+| Omit consequence, orders warning or current estimate | Confirmation and estimate |
+| Drop loading or lookup failure description | Loading and failed estimates |
+| Omit expiry link | Clock change expires review |
+| Skip warning focus or omit refusal link | Stale fee and retry |
+| Remove refresh or opener minimum height | Touch targets |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main a125725, #89, local focus in #264 and fresh confirmation in #265. Traced opening, background fee changes, rejection, refresh, cancellation and local removal. A pending request can disable the opener during review. Added the failing case before returning focus to that key name. Rechecked the final diff, fee freshness, wallet changes and disabled actions.
+
+**Remaining work.**
+
+Keep #89 open. Component tests use simulated fee and wallet providers and check classes. Chrome regression coverage does not measure the linked exchange controls. Physical devices, screen readers, zoom, app switching and performance budgets remain unverified. Next check exchange removal refusal wording (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: f4bdba3 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 3d682fe | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: c669fd7 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+
 ## 2026-12-12 - Iteration 156, Local key removal feedback (#56)
 
 The browser now names the key during removal and reports success once. If the provider throws, the page keeps technical details private, explains that the outcome is unknown and asks the user to reload and check the keys. A failed attempt clears the typed confirmation. A missing tool still has its own guidance.
