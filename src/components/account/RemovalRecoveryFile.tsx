@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { useDeviceRemovalRecovery } from "@orderbook/core/hooks/useDeviceRemovalRecovery";
 import { venueConfig } from "@/config/venue";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
-import { assertRecoveryContext, parseRemovalRecovery, type RemovalRecoveryFile as RequestFile } from "@/lib/account/removalRecoveryFile";
+import { assertRecoveryContext, encodeRemovalRecovery, parseRemovalRecovery, type RemovalRecoveryFile as RequestFile } from "@/lib/account/removalRecoveryFile";
 import { downloadRemovalFile, readRemovalFile } from "@/lib/account/removalRecoveryIO";
 import { describeRemovalFileError } from "@/lib/account/deviceRemoval";
 import { VenueError } from "@/venue/errors";
@@ -67,7 +67,12 @@ export function RemovalRecoveryFile({ main, recovery: r }: { main: string; recov
         aria-describedby={help + (downloaded ? ` ${id}-download` : errorLink)} onClick={() => {
         setDownloaded(false); setError(null);
         try {
-          const outcome = downloadRemovalFile(r.exportFile(r.attempt!.hash));
+          const attempt = r.attempt;
+          if (!attempt || !venueConfig.ok) return setError(T.filePrepareFailed, true);
+          const current = r.exportFile(attempt.hash);
+          // Both snapshots use the canonical public encoding, excluding mutable search progress.
+          if (current !== encodeRemovalRecovery(attempt, venueConfig.config)) return setError(T.filePrepareFailed, true);
+          const outcome = downloadRemovalFile(current);
           if (outcome === "requested") setDownloaded(true);
           else setError(T.fileDownloadFailed, true);
         } catch {
