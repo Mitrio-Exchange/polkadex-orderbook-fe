@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 206. Advanced chart recovery passed local checks. Wider copy review remains open (#56). Next check Advanced chart access (#89).
+
 2026-12-12, Iteration 205. Markets list access passed local checks. Device qualification remains open (#89). Next check Advanced chart wording and failed reads (#56).
 
 2026-12-12, Iteration 204. Markets search and wording passed local checks. Wider copy review remains open (#56). Next check Markets keyboard access and phone reflow (#89).

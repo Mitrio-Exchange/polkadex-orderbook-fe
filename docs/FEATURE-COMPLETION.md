@@ -277,6 +277,8 @@ Iteration 204 checked Markets search and wording. Wider copy review remains open
 
 Iteration 205 checked Markets list access. Device qualification remains open.
 
+Iteration 206 checked Advanced chart recovery. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

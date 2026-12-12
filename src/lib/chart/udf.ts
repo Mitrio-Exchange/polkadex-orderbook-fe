@@ -36,7 +36,7 @@
  * - Only four resolutions exist gateway-side. The others are not offered,
  *   rather than silently served as their nearest neighbour.
  *
- * Import-free.
+ * The chart wording is re-exported for existing callers.
  */
 
 /* ------------------------------------------------------------------ */
@@ -373,20 +373,4 @@ export const chartView = (s: {
   return { state: "empty" };
 };
 
-/**
- * Copy for every non-ready state. One home, per engineering rule 14; tests
- * import these rather than restating them.
- *
- * None of them names a library, an env key or a protocol. The old placeholder
- * told users to "Connect the TradingView datafeed (or lightweight-charts)" -
- * an instruction to a developer, printed on a trader's screen (learnings 1.1).
- */
-export const CHART_COPY = {
-  unconfigured: "Price history is not available on this deployment.",
-  unsupported: "Price history is not available for this market.",
-  loading: "Loading price history...",
-  empty: "No trades in this period yet. Try a longer interval.",
-  failed: "Price history could not be loaded right now.",
-  retry: "Try again",
-  stale: "Live updates paused. Retrying.",
-} as const;
+export { CHART_COPY } from "@/copy/chart";

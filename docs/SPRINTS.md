@@ -7,6 +7,51 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 206, Advanced chart recovery (#56)
+
+Advanced charts retry the full history window after an initial failure or long gap. A failed read no longer looks like an empty market. Existing prices remain visible during retries. Chart messages and interval labels use shared copy.
+
+**Red run.**
+
+With .env.example at fa35ed9, 9 failed and 1,949 passed. Resetting queued responses at f14911a left 5 failures and 1,953 passes. At e2e28c6, 7 failed and 1,953 passed including backoff and framing. At 01c44eb, 2 failed and 1,969 passed for long gaps and the daily remedy.
+
+**Green run.**
+
+All 1,980 focused tests passed. The full suite passed 7,151 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 147 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Request short history on retry | Full range |
+| Ignore missed periods | Long gap |
+| Never resume short polls | Full range recovery |
+| Hide failed poll | Empty state withdrawal |
+| Keep stale warning | Successful empty update |
+| Skip framing | First recovered bars |
+| Bypass rate limit on visibility | Tab return |
+| Drop backoff | Repeated refusals |
+| Suggest longer daily interval | Daily remedy |
+| Remove recovery advice | Failed read copy |
+| Hardcode interval label | Copy coverage |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 994b30f, #56, #66, #317 narrow layouts, #314 pricing and existing polling. Checked first load, background recovery, empty responses, retry timing and zoom. Review found missed history after a long outage and an impossible suggestion on daily charts. Added failing tests before fixing both and reviewed the revised diff.
+
+**Remaining work.**
+
+Keep #56 open for the broader wording audit and independent review. Mocked chart reads cannot verify live indexer history for #66. Next check Advanced chart access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: fa35ed9 | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+- TDD-red: fa35ed9 | src/lib/chart/udf.test.ts | src/lib/chart/udf.ts
+- TDD-red: fa35ed9 | src/copy/copy.test.ts | src/copy/chart.ts
+- TDD-red: e2e28c6 | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+- TDD-red: 01c44eb | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+- TDD-red: 01c44eb | src/components/trading/PriceChart.test.tsx | src/copy/chart.ts
+
 ## 2026-12-12 - Iteration 205, Markets list access (#89)
 
 Markets announces empty search results and keeps failed reads as alerts. Available figures have named columns. Narrow layouts stack each pair with labelled figures. Favourite, pair and demo actions have 44 pixel minimum heights and the search field fits the available width.

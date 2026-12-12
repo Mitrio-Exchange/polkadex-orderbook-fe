@@ -339,3 +339,12 @@ it("takes the Markets title, search, pair heading and empty messages from shared
   expect(page).toContain("TERMS.markets");
   expect(page).not.toMatch(/title="Markets"|placeholder="Search pair|>Pair<|No pair matches|No markets are listed/);
 });
+
+it("checks chart messages and the interval group with the other copy decks", () => {
+  const sources = import.meta.glob<string>(["../lib/chart/udf.ts", "../components/trading/PriceChart.tsx"], {
+    query: "?raw", import: "default", eager: true,
+  });
+  expect(Object.values(DECKS).some(deck => "CHART_COPY" in deck)).toBe(true);
+  expect(sources["../lib/chart/udf.ts"]).not.toContain("const CHART_COPY =");
+  expect(sources["../components/trading/PriceChart.tsx"]).not.toContain('aria-label="Candle interval"');
+});

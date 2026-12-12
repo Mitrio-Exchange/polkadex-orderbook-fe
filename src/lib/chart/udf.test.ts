@@ -360,3 +360,8 @@ it("drops unrepresentable timestamps before drawing or formatting the first pric
   const result = parseUdf({ s: "ok", t: [Number.MAX_SAFE_INTEGER, T], o: [1,1], h: [2,2], l: [1,1], c: [2,2] });
   expect(result).toMatchObject({ kind: "bars", dropped: 1, bars: [{ time: T }] });
 });
+
+it("keeps chart messages free of deployment jargon and offers a remedy for a failed read", () => {
+  expect(CHART_COPY.unconfigured).not.toMatch(/deployment/i);
+  expect(CHART_COPY.failed).toMatch(/check your connection|try again/i);
+});
