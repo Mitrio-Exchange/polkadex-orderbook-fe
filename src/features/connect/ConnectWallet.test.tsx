@@ -1,3 +1,5 @@
+import { FUNDS } from "@/copy/funds";
+import { TERMS } from "@/copy/terms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -281,6 +283,38 @@ describe("connecting through a reviewed device setup", () => {
       }));
     });
 
+  it("names the device key destination and preserves stored key names", async () => {
+    provider.proxiesAccounts = ["key-here", "other"];
+    provider.localTradingAccounts = [
+      { address: "key-here", meta: { name: "  " } },
+      { address: "other", meta: { name: "Family laptop" } },
+    ];
+    await reachSetup();
+    expect(await screen.findByRole("button", { name: /device key/i })).toHaveTextContent(S.deviceKey);
+    expect(screen.getByRole("button", { name: /Family laptop/ })).toBeEnabled();
+    const back = screen.getByRole("button", { name: /back to addresses/i });
+    expect(back).toHaveTextContent(C.backToAddresses);
+    await userEvent.click(back);
+    expect(screen.getByRole("heading", { name: C.chooseAddress })).toBeVisible();
+  });
+
+  it("uses a checked device key name on first setup", async () => {
+    await reachSetup();
+    await userEvent.click(screen.getByRole("button", { name: S.confirm }));
+    expect(provider.onRegisterTradeAccount).toHaveBeenCalledWith(expect.objectContaining({ name: S.deviceKey }));
+    expect(S.deviceKey).toMatch(/device key/i);
+  });
+
+  it("points to the backup file destination from the unavailable key", async () => {
+    provider.proxiesAccounts = ["key-elsewhere"];
+    await reachSetup();
+    const key = screen.getByRole("button", { name: /backup file/i });
+    expect(key).toBeDisabled();
+    expect(key).toHaveTextContent(TERMS.funds);
+    expect(key).toHaveTextContent(FUNDS.device);
+    expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
+  });
+
   it("moves device key focus past unavailable keys and selects with Enter", async () => {
     provider.proxiesAccounts = ["key-elsewhere", "key-here"];
     provider.localTradingAccounts = [{ address: "key-here", meta: { name: "Laptop" } }];
@@ -310,7 +344,7 @@ describe("connecting through a reviewed device setup", () => {
     wallet.accounts = [{ ...ACCOUNT, address: "first", name: "First" }, ACCOUNT];
     provider.proxiesAccounts = ["key-elsewhere"];
     await reachSetup();
-    await userEvent.click(await screen.findByRole("button", { name: "This device", exact: true }));
+    await userEvent.click(await screen.findByRole("button", { name: /back to addresses/i }));
     expect(await screen.findByRole("button", { name: /My wallet/ })).toHaveFocus();
     expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
   });
@@ -328,7 +362,7 @@ describe("connecting through a reviewed device setup", () => {
   it("keeps device key focus on Back when the key list is unknown", async () => {
     provider.proxiesSuccess = false;
     await reachSetup();
-    expect(await screen.findByRole("button", { name: "This device", exact: true })).toHaveFocus();
+    expect(await screen.findByRole("button", { name: /back to addresses/i })).toHaveFocus();
     expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
   });
 

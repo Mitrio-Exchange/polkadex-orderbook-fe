@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 148. Key names, Back and backup guidance passed local checks. Wider copy review remains open (#56). Next check recovery access (#89).
+
 2026-12-11, Iteration 147. Device key selection and return focus passed locally. Physical qualification remains open (#89). Next check key labels (#56).
 
 2026-12-11, Iteration 146. Wallet address guidance passed local checks. The copy audit remains open (#56). Next check device key access (#89).

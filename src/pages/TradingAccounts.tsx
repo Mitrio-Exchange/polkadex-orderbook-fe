@@ -5,6 +5,8 @@ import { useConnectWalletProvider } from "@orderbook/core/providers/user/connect
 import { RiShieldKeyholeLine, RiDownload2Line, RiUpload2Line, RiDeleteBinLine } from "@remixicon/react";
 import { toast } from "sonner";
 
+import { TERMS } from "@/copy/terms";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Button, Input, Field } from "@/ui";
 import { trunc } from "@/lib/format";
@@ -63,7 +65,7 @@ export function TradingAccounts() {
   return (
     <Page className="max-w-2xl">
       <PageTitle
-        title="Trading accounts"
+        title={TERMS.thisDevice}
         subtitle={T.intro}
       />
       <ConnectGate label={T.connectKeys}>
@@ -200,7 +202,7 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
               <RiShieldKeyholeLine className="w-5 h-5 text-accent-2 shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-sm flex items-center gap-2">
-                  {e.name || "Trading account"}
+                  {e.name || S.deviceKey}
                   {isSelected && (
                     <span className="text-[10px] text-accent-2 border border-accent/40 rounded px-1.5 py-0.5">
                       {T.selected}

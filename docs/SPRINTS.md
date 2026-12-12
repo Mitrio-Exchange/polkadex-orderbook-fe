@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 148, Device key guidance (#56)
+
+Back to addresses names the destination. New and unnamed keys use Device key. Saved names stay intact. The linked keys page matches This device in navigation. Unavailable keys give checked guidance, including the backup destination in Funds.
+
+**Red run.**
+
+With .env.example ran vitest on ConnectWallet.test.tsx and tradingAccounts.test.ts. After fixing a test import at ed858d1, six cases failed for key labels, Back and missing shared guidance. At f491da6 two TradingAccounts.test.tsx cases failed on the page title and unnamed key. Review found the backup instruction lacked a destination. At f653295 the disabled key failed the Funds assertion.
+
+**Green run.**
+
+Wallet, key helper, linked device and copy tests passed 1,947 cases. The full suite passed 6,667 tests in 289 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Revert Back | Unknown key list |
+| Revert chooser fallback or hide names | Named and unnamed keys |
+| Revert registration name | First setup |
+| Omit backup destination | Unavailable key in chooser |
+| Replace either shared note | Other browser and local key tests |
+| Revert page title or fallback | Linked keys page |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 2340727, #56, #253 address selection and #254 focus return. Checked first setup, disabled choices, old saved names and keyboard navigation. Replaced vague file instructions after a failing test. Verified the Funds link leads to the device page. Updated the onboarding expectation for a remote key and retained the named legacy fixture for scripted orders. Rechecked selection and registration arguments.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Live chain onboarding was not run. Local tests use fixtures. Next check recovery keyboard and touch access under #89. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: a82f4b4 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: a82f4b4 | src/features/connect/ConnectWallet.test.tsx | src/copy/setupReview.ts
+- TDD-red: a82f4b4 | src/features/connect/ConnectWallet.test.tsx | src/copy/connectWallet.ts
+- TDD-red: ed858d1 | src/lib/account/tradingAccounts.test.ts | src/lib/account/tradingAccounts.ts
+- TDD-red: f491da6 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: f653295 | src/features/connect/ConnectWallet.test.tsx | src/copy/setupReview.ts
+
 ## 2026-12-11 - Iteration 147, Device key focus and touch access (#89)
 
 The device key chooser focuses the first usable key or the recovery action. With no available key action it focuses Back. Returning from setup restores the setup button. Returning to addresses restores the chosen address. Recovery and setup have a 44 CSS pixel minimum height.

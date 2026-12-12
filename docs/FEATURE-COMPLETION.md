@@ -161,6 +161,8 @@ Iteration 146 checked the distinction between returning to wallets and choosing 
 
 Iteration 147 checked keyboard selection and return from device key setup locally. Physical device evidence remains open.
 
+Iteration 148 checked key names and backup guidance locally. Live onboarding remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

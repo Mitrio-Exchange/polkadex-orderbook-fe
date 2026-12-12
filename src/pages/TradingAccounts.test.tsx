@@ -1,3 +1,5 @@
+import { TERMS } from "@/copy/terms";
+import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import type { ReactNode } from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -41,7 +43,7 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvide
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ deviceAccess: (main: string) => state.read(main),
   deviceRemoval: () => ({ read: () => state.removal, exportFile: state.requestExport }), removalFee: (main: string, proxy: string) => state.estimate(main, proxy),
 }) }));
-vi.mock("./_shared", () => ({ Page: ({ children }: { children: ReactNode }) => <main>{children}</main>, PageTitle: () => null, ConnectGate: ({ children }: { children: ReactNode }) => <>{children}</> }));
+vi.mock("./_shared", () => ({ Page: ({ children }: { children: ReactNode }) => <main>{children}</main>, PageTitle: ({ title }: { title: string }) => <h1>{title}</h1>, ConnectGate: ({ children }: { children: ReactNode }) => <>{children}</> }));
 const snapshot = () => ({ main: state.main, block: "1000", maxProxies: 7, dailyWindow: "7200", devices: [{ address: state.proxy, scope: null }] });
 const open = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -68,6 +70,17 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("linked keys page with its real query hook", () => {
+  it("matches the device navigation title", () => {
+    open();
+    expect(screen.getByRole("heading", { name: TERMS.thisDevice })).toBeVisible();
+  });
+
+  it("uses the same device key label for an unnamed linked key", async () => {
+    open();
+    expect(await screen.findByText(/^Device key$/i)).toHaveTextContent(S.deviceKey);
+    expect(screen.queryByText("Trading account")).toBeNull();
+  });
+
   it("keeps public request downloads available when the node is offline and no key is local", async () => {
     state.removal = { version: 1, main: state.main, proxy: state.proxy, hash: `0x${"ab".repeat(32)}`,
       beforeBlock: "1000", createdAt: 1, observedBlock: null, state: "pending" };
