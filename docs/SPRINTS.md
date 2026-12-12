@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 134, Generic order refusal guidance (#56)
+
+When the venue confirms a refusal without a recognised reason, both trade views ask the user to check the order details. Simple returns to the draft without resending. The shared helper now points uncertain writes to History before considering any hint about the cause.
+
+**Red run.**
+
+With .env.example ran `vitest run src/features/simpleTrade/SimpleTrade.test.tsx src/features/simpleTrade/messages.test.ts src/lib/trade/orderFailure.test.ts`. At 6558118 four failed. The helper said Please try again for an unknown result and neither form suggested reviewing the order. At 1ce1811 ten failed, including unavailable and failed log replies that suggested a pause. The first full run caught a readability problem. At aee46ef the fallback and copy checks both failed at 1.57 syllables per word.
+
+**Green run.**
+
+All 109 focused trade checks passed. After the readability fix, the Advanced and copy suites passed 1,811 tests. Final suite passed 6,527 tests in 289 files. App and browser TypeScript checks, guards and build passed with the existing chunk warning. Local Chrome passed 69 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each change failed the named check and was restored before the full run.
+
+| Change | Failing check |
+| --- | --- |
+| Remove the order check | Simple refused buy draft |
+| Restore the harder wording | Advanced fallback readability |
+| Remove the unknown result check | Uncertain network write |
+| Trust storage hints after a lost reply | Uncertain network write with storage hint |
+| Treat a future error type as definite | Uncertain future kind |
+| Show the raw server message | Simple refused buy draft |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 609ca09, #56, the named Advanced refusals in #238 and the Simple result flow. The screens already guard uncertain results. Direct helper calls could still advise another attempt or follow an unrelated storage hint. Expanded the tests before changing the shared mapping. Fixed the reading limit with a focused failing regression and repeated the review. Checked retained drafts, one submission, hidden technical details, named refusals and unknown responses. No trading or signing control changed.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit, including local zero price and quantity wording. Next is the Home pending withdrawal gap in #61. Local checks do not qualify a live deployment. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 6558118 | src/features/simpleTrade/SimpleTrade.test.tsx | src/copy/simpleTrade.ts
+- TDD-red: 6558118 | src/lib/trade/orderFailure.test.ts | src/lib/trade/orderFailure.ts
+- TDD-red: 1ce1811 | src/features/simpleTrade/messages.test.ts | src/lib/trade/orderFailure.ts
+- TDD-red: aee46ef | src/lib/trade/orderFailure.test.ts | src/copy/simpleTrade.ts
+
 ## 2026-12-11 - Iteration 133, Simple tab accessibility (#89)
 
 The Simple side selector has the accessible name Buy or sell. Both tabs point to the amount panel, which takes its name from the active tab. Each form has distinct IDs.

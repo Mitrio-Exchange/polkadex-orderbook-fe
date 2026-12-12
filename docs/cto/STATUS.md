@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 134. Both trade views suggest checking order details after an unfamiliar refusal. Uncertain writes point to History. The copy audit remains open (#56). Next is Home withdrawal recovery (#61).
+
 2026-12-11, Iteration 133. Simple Buy and Sell now identify their amount panel and label it with the selected side. Screen reader and device qualification remain open (#89). Next is generic refusal guidance (#56).
 
 2026-12-11, Project 1 review at 5f255d9. Independent Codex reviews cleared

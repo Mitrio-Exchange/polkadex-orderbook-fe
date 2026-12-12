@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { copyProblems } from "@/copy/check";
 import { ADVANCED_ORDER as A } from "@/copy/advancedOrder";
 import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
@@ -40,6 +41,9 @@ describe("what the Advanced form says when an order is not placed", () => {
     // Positive twin: the venue's own sentence does carry the name.
     expect(unlisted.message).toContain("FutureReason");
     expect(orderFailureText(unlisted)).toBe(T.why.other);
+    expect(orderFailureText(unlisted)).toMatch(/check (your|the) order details/i);
+    expect(copyProblems(orderFailureText(unlisted))).toEqual([]);
+    expect(orderFailureText(unlisted)).not.toContain("FutureReason");
   });
 
   it.each([
