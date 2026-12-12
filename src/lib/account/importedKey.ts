@@ -11,6 +11,8 @@ import type { DeviceAccessSnapshot, DeviceScope } from "@orderbook/core/utils/or
  * page). When that read is not possible the answer is "not known", never a
  * guess, and the screen asks the user to accept that in so many words.
  */
+export class KeyWalletMismatch extends Error {}
+
 export type ImportedKeyLimits =
   | { state: "checking" }
   | { state: "known"; scope: DeviceScope }

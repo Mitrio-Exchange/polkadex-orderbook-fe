@@ -78,7 +78,8 @@ export const SETUP_REVIEW = {
   useKey: "Use this key",
   importName: "Added key",
   added: "Key added to this browser.",
-  addFailed: "We could not add this key. Check the words and try again.",
+  wrongWallet: "This key is not linked to this wallet. Go back and choose the wallet you used to set it up.",
+  addFailed: `We could not confirm whether the key was added. Open ${TERMS.funds} and check ${FUNDS.device} before you try again.`,
 
   /* The key chooser, shown only when a key exists (story A3). */
   deviceKey: "Device key",

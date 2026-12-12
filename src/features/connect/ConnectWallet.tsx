@@ -223,7 +223,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
   // Stored only after its limits were shown, or their absence accepted (ImportKey, review 3.2 S6).
   async function importKey(phrase: string) {
-    await onImportFromMnemonic?.({ mnemonic: phrase, name: S.importName, password: "" });
+    await onImportFromMnemonic({ main: selectedWallet?.address ?? "", mnemonic: phrase, name: S.importName, password: "" });
     toast.success(S.added);
     finish();
   }
@@ -474,7 +474,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   /* advanced */
   return (
     <div className="flex flex-col gap-3">
-      <BackBtn onClick={() => { setImportNext(false); setStep("accounts"); }} label={S.advanced} />
+      <BackBtn onClick={() => { setImportNext(false); setStep("accounts"); }} label={C.backToAddresses} />
       <ImportKey main={selectedWallet?.address ?? ""} onImport={importKey} />
     </div>
   );
