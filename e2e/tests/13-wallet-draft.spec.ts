@@ -422,3 +422,17 @@ test("Advanced sizing targets fit a narrow screen at both text sizes", async ({ 
     }
   }
 });
+
+test("Advanced sizing presets belong to the right side across the desktop breakpoint", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  for (const name of ["Buy order", "Sell order"]) {
+    const side = page.getByRole("group", { name, exact: true });
+    const presets = side.getByRole("group", { name: ORDER_OPTIONS.share });
+    await expect(presets.getByRole("button")).toHaveCount(4, { timeout: 1500 });
+    await expect(side.getByRole("slider", { name: ORDER_OPTIONS.share })).toBeDisabled();
+  }
+  await page.setViewportSize({ width: 1279, height: 720 });
+  await expect(page.getByRole("group", { name: ORDER_OPTIONS.share })).toHaveCount(1);
+});

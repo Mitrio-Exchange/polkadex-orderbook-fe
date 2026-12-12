@@ -607,6 +607,17 @@ describe("taking a Simple draft into a wallet browser", () => {
 });
 
 describe("Advanced order form essentials", () => {
+  it("keeps the share slider visible to keyboard users after the last preset", async () => {
+    openQuick(); await toPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    screen.getByRole("button", { name: "100%" }).focus();
+    await userEvent.tab();
+    const slider = screen.getByRole("slider", { name: O.share });
+    expect(slider).toHaveFocus();
+    expect(slider.className).toMatch(/focus-visible:(ring|outline)/);
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("groups share choices and supports keyboard sizing without sending", async () => {
     openQuick(); await toPro();
     await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
