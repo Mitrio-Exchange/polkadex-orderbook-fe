@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 194, Advanced waiting order details (#56)
+
+The Advanced waiting list now labels and shows the amount still waiting. It uses the reported remainder or, for older orders without that field, subtracts known fills exactly. Missing or invalid details show a neutral placeholder. Advanced and History share the same price, side, remainder and decimal display rules.
+
+**Red run.**
+
+At 656c3cd with .env.example, 8 failed and 40 passed. Advanced showed Sell for missing or unknown sides and the original size after partial fills. At b2aca16, 9 failed and 419 passed including a new failure for price and amount precision. The History comparison passed before extraction.
+
+**Green run.**
+
+All 2,303 focused Advanced, History and copy tests passed. The full suite passed 7,060 tests in 292 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 113 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Nine mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Default unknown sides to Sell or use the sell colour separately | Side and tone |
+| Show the original quantity or restore the Amount heading separately | Still waiting |
+| Remove subtraction for older rows or replace invalid amounts with estimates separately | Older fills and unreadable remainder |
+| Round to market places or bypass exact price text separately | High precision rows |
+| Substitute original size in History | Explicit zero |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main dcbaa6b, #56, #305 cancellation controls and existing History screen and CSV behavior. Traced the venue mapping through partial fills and rows with and without exact text. Review added failing checks for values beyond safe integer precision, invalid price text and short market display precision. Rechecked explicit zero, neutral unknown sides, History exports and cancellation scope. CSV helpers retain their exports. No changes to order submissions or venue reads.
+
+**Remaining work.**
+
+Keep #56 open for wider copy checks and independent review. Rows were simulated. Next check Advanced waiting list reflow and keyboard access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 656c3cd | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 656c3cd | src/pages/Trade.pro.test.tsx | src/lib/trading/orderDetails.ts
+- TDD-red: 656c3cd | src/pages/Trade.pro.test.tsx | src/copy/terminal.ts
+- TDD-red: b2aca16 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: b2aca16 | src/pages/Trade.pro.test.tsx | src/lib/trading/orderDetails.ts
+- TDD-red: b2aca16 | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: b2aca16 | src/pages/History.test.tsx | src/components/wallet/TradeCsv.tsx
+
 ## 2026-12-12 - Iteration 193, Single cancellation access (#89)
 
 The shared Cancel button in Advanced and History has a minimum target of 44 by 44px. Its accessible description identifies the order, explains disabled states and links any inline alert. The pending action exposes its busy state and wraps in narrow columns.
