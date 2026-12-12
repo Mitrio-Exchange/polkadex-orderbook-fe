@@ -531,3 +531,22 @@ describe("Advanced waiting order details", () => {
     expect(screen.queryByText(WAITING_TRADES.remaining)).toBeInTheDocument();
   });
 });
+
+it("keeps exact waiting prices and partial fills beyond the market's display precision", async () => {
+  const market = { ...MARKET, quotePrecision: 3, basePrecision: 2 };
+  data.orders = [
+    { ...ORDER, market, priceText: "9007199254740993.000001", price: 9007199254740992, remainingQuantity: "0.000000000001" },
+    { ...ORDER, market, orderId: "62", price: 1.25, quantity: "9007199254740995.000000000001", filledQuantity: "9007199254740995" },
+    { ...ORDER, market, orderId: "63", priceText: "broken", remainingQuantity: null },
+    { ...ORDER, market, orderId: "64", priceText: null, remainingQuantity: "0" },
+  ];
+  await renderPro();
+  const cells = screen.getAllByRole("button", { name: "Cancel" }).map(button =>
+    Array.from(button.closest("div.grid")!.querySelectorAll(".mono"), cell => cell.textContent));
+  expect(cells).toEqual([
+    ["9,007,199,254,740,993.000001", "0.000000000001"],
+    ["1.250", "0.000000000001"],
+    [UNKNOWN_FIGURE, UNKNOWN_FIGURE],
+    [UNKNOWN_FIGURE, "0.00"],
+  ]);
+});
