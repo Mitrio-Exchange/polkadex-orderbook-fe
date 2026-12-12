@@ -167,6 +167,8 @@ function BridgeForm({
 
   // An EVM wallet is needed on both sides: the funding source (deposit) or the
   // receiving address (withdraw).
+  const fromId = useId();
+  const toId = useId();
   const problemId = useId();
   const reasonId = useId();
   const unknownMax = typeof balance === "number" && capacity.movable && capacity.max === null && assetIsGasCurrency;
@@ -196,15 +198,16 @@ function BridgeForm({
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-[8px]">
-        <ChainBox role="From" name={sourceChain.name} />
+        <ChainBox id={fromId} role="From" name={sourceChain.name} />
         <button
           onClick={() => setDir(isDeposit ? "out" : "in")}
           className="grid place-items-center justify-self-center w-[44px] h-[44px] rounded-lg bg-surface-2 border border-border text-muted hover:text-text transition"
           aria-label="Swap direction"
+          aria-describedby={`${fromId} ${toId}`}
         >
           <RiArrowLeftRightLine className="w-[16px] h-[16px]" />
         </button>
-        <ChainBox role="To" name={destChain.name} />
+        <ChainBox id={toId} role="To" name={destChain.name} />
       </div>
 
       {preview ? (
@@ -450,9 +453,9 @@ export function Bridge() {
   );
 }
 
-function ChainBox({ role, name }: { role: string; name: string }) {
+function ChainBox({ id, role, name }: { id: string; role: string; name: string }) {
   return (
-    <div className="bg-surface-2 border border-border rounded-xl px-[12px] py-2 min-w-0">
+    <div id={id} className="bg-surface-2 border border-border rounded-xl px-[12px] py-2 min-w-0">
       <div className="text-[11px] text-muted">{role}</div>
       <div className="text-sm font-semibold">{name}</div>
     </div>
