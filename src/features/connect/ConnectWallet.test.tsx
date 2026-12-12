@@ -30,7 +30,7 @@ const { provider, setup, estimate, refresh, wallet, access, limits, store, ACCOU
     proxiesAccounts: [] as string[], proxiesSuccess: true, onSelectTradingAccount: vi.fn(),
     onExportTradeAccount: vi.fn(), onImportFromMnemonic: vi.fn(async () => undefined),
   },
-  setup: { isError: false, refetch: vi.fn(), data: undefined as unknown },
+  setup: { isError: false, error: null as unknown, refetch: vi.fn(), data: undefined as unknown },
   estimate: vi.fn(async () => "1000"),
   refresh: vi.fn(),
   access: { data: undefined as unknown, isError: false, refetch: vi.fn() },
@@ -94,6 +94,7 @@ beforeEach(() => {
   refresh.mockImplementation(async () => (setup.data as { facts: unknown }).facts);
   Object.defineProperty(window, "injectedWeb3", { value: { talisman: { enable: vi.fn() } }, configurable: true });
   setup.isError = false;
+  setup.error = null;
   setup.data = {
     facts: { block: 1000, dailyWindow: 7200, blockTimeMs: 12000, registered: false, sponsorEligible: true, deposit: "15" },
     markets: [
@@ -236,6 +237,18 @@ describe("connecting through a reviewed device setup", () => {
     expect(screen.queryByRole("button", { name: S.confirm })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: T.check }));
     expect(provider.onRegisterTradeAccount).toHaveBeenCalledWith(expect.objectContaining({ mnemonic: "", resumeProxy: "old-proxy", deviceApproval: approval }));
+  });
+
+  it("distinguishes an unreadable saved setup from network failure before signing", async () => {
+    setup.isError = true;
+    setup.error = { kind: "config", reason: "setup_unreadable", message: "internal detail" };
+    await reachSetup();
+    const alert = screen.getByRole("alert");
+    expect(alert).not.toHaveTextContent(T.loadFailed);
+    expect(alert).toHaveTextContent(T.savedUnreadable);
+    expect(alert).not.toHaveTextContent("internal detail");
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
   });
 
   it("keeps failed setup reads distinct from no pairs and prevents signing", async () => {
