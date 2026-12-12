@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 166, Transfer download guidance (#56)
+
+The transfer download action names the file, explains what it contains and points to browser downloads. A missing or changed record stops export and asks the trader to reload and check the saved transfer. An error during browser handoff leaves the download outcome uncertain. Download notices clear when the displayed public details change.
+
+**Red run.**
+
+With .env.example, Vitest DepositRecoveryFile.test.tsx at 04dc57b received Save transfer file and the same failure notice for missing records and browser errors. At 28413ee four same-hash changes reached FileSaver, the helper returned undefined or leaked an exception, and Chrome with .env.ipfs.example found no download guidance in the accessible description. At e61bac2 the previous download status stayed visible for a changed amount.
+
+**Green run.**
+
+All 1,890 focused file, recovery, transfer and copy tests passed. The full suite passed 6,825 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 19 static-site and one maintenance case. At 320 CSS pixels and 200% text Chrome downloaded by keyboard, verified the filename and full JSON and confirmed the pending journal was unchanged.
+
+**Mutation probes.**
+
+Thirteen mutations failed tests and were restored before the final suite.
+
+| Change | Failing check |
+| --- | --- |
+| Revert action, claim success, break privacy link or return unknown on success | Named transfer download |
+| Remove retry guidance, report a request on exception, swap error stages or retain old notice | Uncertain browser result |
+| Omit reload remedy | Missing transfer |
+| Change filename | Public reference |
+| Skip public comparison | Changed transfer details |
+| Omit amount dependency or reset on outcome | Feedback across updates |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 88a3587, #56, #274 removal downloads and #277 offline transfers. Traced both saved transfer states, public encoding, browser exceptions and retry. Review found a stale notice after a same-hash refresh. Added a failing rerender test and reset feedback on public detail changes. Rechecked the final diff, including progress exclusion, no private error text, keyboard feedback and journal preservation.
+
+**Remaining work.**
+
+Keep #56 open for the wider language audit. A download event cannot prove the file was kept. Chrome used a local fixture without a live venue. Next check transfer file import by keyboard and touch (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 04dc57b | src/components/wallet/DepositRecoveryFile.test.tsx | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: 04dc57b | src/components/wallet/DepositRecoveryFile.test.tsx | src/copy/depositRecovery.ts
+- TDD-red: 28413ee | src/lib/wallet/depositRecoveryIO.test.ts | src/lib/wallet/depositRecoveryIO.ts
+- TDD-red: 28413ee | src/components/wallet/DepositRecoveryFile.test.tsx | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: 28413ee | e2e/ipfs/local-backup.spec.ts | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: e61bac2 | src/components/wallet/DepositRecoveryFile.test.tsx | src/components/wallet/DepositRecoveryFile.tsx
+
 ## 2026-12-12 - Iteration 165, Saved transfer node access (#89)
 
 Saved transfers now use the same accessible node controls as key removals. Both retain their own trust guidance, validation and lookup. The check action describes the limits of the lookup. Invalid links receive focus after the error appears. Each control has a 44 CSS pixel minimum height.
