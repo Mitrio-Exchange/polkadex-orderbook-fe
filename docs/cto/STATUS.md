@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 167. Transfer file import access passed local checks. Device qualification remains open (#89). Next check transfer file errors (#56).
+
 2026-12-12, Iteration 166. Transfer file downloads passed local checks. Wider copy review remains open (#56). Next check transfer file import access (#89).
 
 2026-12-12, Iteration 165. Saved transfer node access passed local checks. Device qualification remains open (#89). Next check transfer downloads (#56).
