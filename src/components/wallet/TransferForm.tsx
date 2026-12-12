@@ -190,6 +190,14 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const imprecise = readiness.ok && hasDecimals && !exactFundingAmount(readiness.text, decimals);
   const overCapacity = readiness.ok && capacity && capacity.max !== null &&
     fundingShortfall(readiness.text, capacity.max) !== null;
+  const amountId = useId();
+  const amountErrors = [
+    amountProblem && amountId + "-format",
+    imprecise && amountId + "-precision",
+    overCapacity && row && amountId + "-capacity",
+    !readiness.ok && readiness.reason && row && hasTradingAccount && amountId + "-limit",
+  ].filter(Boolean);
+  const amountDescription = [row && amountId + "-balance", ...amountErrors].filter(Boolean).join(" ");
   const remainder = !busy && direction === "to-trading" && quoteAmount && readiness.ok && venueNative &&
     !wrongWallet && !missingFundingWallet && !overCapacity && !capacity?.blocked && (!needsLocalLimit || !!localLimit)
     ? walletRemainder({ isNative: row?.id === venueNative.id, amount: quoteAmount, decimals,
@@ -361,16 +369,13 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         {L.keep(amountText(localMinimum, 38, "up"), row.ticker)}
       </p>}
 
-      <Field
-        label={M.amount}
-        hint={
-          row
-            ? `${balanceLabel}: ${available === null ? UNKNOWN_FIGURE : amountText(available, 38, "down")} ${row.ticker}`
-            : undefined
-        }
-      >
+      <div className="mb-3.5">
+        <label htmlFor={amountId} className="block text-xs font-semibold text-muted mb-1.5">{M.amount}</label>
         <div className="flex gap-2">
           <Input
+            id={amountId}
+            aria-invalid={amountErrors.length > 0 || undefined}
+            aria-describedby={amountDescription || undefined}
             disabled={busy}
             inputMode="decimal"
             value={amount}
@@ -398,15 +403,18 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
             </Button>
           )}
         </div>
-      </Field>
+        {row && <span id={amountId + "-balance"} className="block text-xs text-muted mt-1.5">
+          {`${balanceLabel}: ${available === null ? UNKNOWN_FIGURE : amountText(available, 38, "down")} ${row.ticker}`}
+        </span>}
+      </div>
       {amountProblem && (
-        <p role="alert" className="text-[11px] text-down -mt-2">
+        <p id={amountId + "-format"} role="alert" className="text-[11px] text-down -mt-2">
           {amountProblem}
         </p>
       )}
-      {imprecise && <p role="alert" className="text-xs text-down">{T.precise}</p>}
+      {imprecise && <p id={amountId + "-precision"} role="alert" className="text-xs text-down">{T.precise}</p>}
       {unknownDetails && !needsLocalLimit && <p role="alert" className="text-xs text-down">{T.coinDetails}</p>}
-      {overCapacity && capacity && capacity.max !== null && row && <p role="alert" className="text-xs text-down">
+      {overCapacity && capacity && capacity.max !== null && row && <p id={amountId + "-capacity"} role="alert" className="text-xs text-down">
         {(needsLocalLimit ? L.tooMuch : T.tooMuch)(amountText(capacity.max, 38, "down"), row.ticker)}
       </p>}
       {wrongWallet && <p role="alert" className="text-xs text-down">{T.walletChanged}</p>}
@@ -429,12 +437,12 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       {/* A precondition the amount field cannot express, named before the
           button rather than after the signature. */}
       {!readiness.ok && readiness.reason && (
-        <p role="alert" className="text-xs text-muted">{readiness.reason}</p>
+        <p id={amountId + "-limit"} role="alert" className="text-xs text-muted">{readiness.reason}</p>
       )}
       {/* Where the setup actually is (review 2026-11-18, 3.1 C6), shown with
           the sentence that asks for it and never on its own. */}
       {!readiness.ok && readiness.reason === T.needsDevice && (
-        <Link to={WALLET.accounts} className="text-xs text-accent-2 font-semibold">{DEVICE_ACCESS.setup}</Link>
+        <Link to={WALLET.accounts} className="flex items-center min-h-[44px] text-xs text-accent-2 font-semibold">{DEVICE_ACCESS.setup}</Link>
       )}
 
       {missingFundingWallet && (
@@ -447,7 +455,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       {direction === "to-funding" && <p role="note" className="text-xs text-muted">{S.collect}</p>}
       {direction === "to-funding" && <p role="note" className="text-xs text-muted">
         {S.collectFallback}{" "}
-        {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-accent-2 font-semibold">{TERMS.history}</Link>}
+        {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="flex items-center min-h-[44px] text-accent-2 font-semibold">{TERMS.history}</Link>}
       </p>}
       {failure && !showRetry && <p role="alert" className="text-xs text-down">{failure}</p>}
       {busy && <p role="status" className="text-sm">{P[phase]}</p>}
@@ -467,7 +475,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         <span>
           {/* The sentence that stops someone thinking this is an exit. */}
           {sendToWallet ? S.order : M.sameNetwork(CHAIN.name)}{" "}
-          <Link to={WALLET.bridge} state={suggested && draft && draft.assetId === row?.id ? { addFunds: draft } : undefined} className="text-accent-2 font-semibold">
+          <Link to={WALLET.bridge} state={suggested && draft && draft.assetId === row?.id ? { addFunds: draft } : undefined} className="flex items-center min-h-[44px] text-accent-2 font-semibold">
             {M.otherNetwork}
           </Link>
         </span>
