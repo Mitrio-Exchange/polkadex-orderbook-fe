@@ -38,12 +38,11 @@ import { deviceAmountText } from "@/lib/account/deviceScope";
 import { useDeviceRemovalRecovery } from "@orderbook/core/hooks/useDeviceRemovalRecovery";
 import { DeviceRemovalStatus } from "@/components/account/DeviceRemovalStatus";
 import { RemovalRecoveryFile } from "@/components/account/RemovalRecoveryFile";
-import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
+import { describeRemovalFeeError, describeRemovalRequestError, type RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
 import { backupPasswordIssue } from "@/lib/account/downloadBackup";
 import { useRemovalFee } from "@orderbook/core/hooks/useRemovalFee";
 import { removalFeeFresh, type RemovalFeeQuote } from "@/lib/account/removalFee";
-import { describeRemovalFeeError, describeRemovalRequestError } from "@/lib/account/deviceRemoval";
 
 /**
  * Trading accounts: what exists, what can sign here, and how to get a key out.
@@ -334,11 +333,15 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     } else {
                       if (!onRemoveTradingAccountFromChain) throw new Error(R.wrongWallet);
                       if (!review) throw new Error(R.feeExpired);
-                      await onRemoveTradingAccountFromChain({
-                        proxy: e.address,
-                        selectedWallet,
-                        review,
-                      });
+                      try {
+                        await onRemoveTradingAccountFromChain({
+                          proxy: e.address,
+                          selectedWallet,
+                          review,
+                        });
+                      } catch (cause) {
+                        throw new Error(describeRemovalRequestError(cause));
+                      }
                     }
                     setRemoving(null);
                   } finally { setSending(false); }
@@ -670,7 +673,7 @@ function RemovalConfirm({
           setError(null);
           try { await onConfirm(kind === "chain" ? fee.data : undefined); }
           catch (err) {
-            setError(local && err instanceof Error ? err.message : describeRemovalRequestError(err));
+            setError(err instanceof Error ? err.message : R.removeFailed);
             setTyped("");
             if (kind === "chain") setNeedsReview(true);
           } finally { setBusy(false); }

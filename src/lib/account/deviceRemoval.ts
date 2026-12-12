@@ -17,8 +17,12 @@ export type RemovalAttempt = {
 };
 type Lock = <R>(key: string, action: () => Promise<R>) => Promise<R>;
 // Only the controller knows when preparation stopped before delivery.
-class RemovalRefusal extends VenueError {}
-const fail = (message: string): never => { throw new RemovalRefusal({ kind: "invalid", message }); };
+class RemovalRefusal extends VenueError {
+  constructor(readonly remedy: string) {
+    super({ kind: "invalid", message: remedy });
+  }
+}
+const fail = (message: string): never => { throw new RemovalRefusal(message); };
 
 const checkedFeeMessage = (error: unknown) => {
   if (!(error instanceof VenueError) || error.kind !== "invalid" || error.reason !== "removal_fee_review") return;
@@ -28,9 +32,9 @@ const checkedFeeMessage = (error: unknown) => {
 export const describeRemovalFeeError = (error: unknown) => checkedFeeMessage(error) ?? T.feeFailed;
 
 export const describeRemovalRequestError = (error: unknown) => {
-  if (error instanceof RemovalRefusal) return error.message;
+  if (error instanceof RemovalRefusal) return error.remedy;
   // The wallet hook rejects a missing selection before calling the controller.
-  if (error instanceof Error && error.message === T.wrongWallet) return T.wrongWallet;
+  if (error instanceof Error && error.constructor === Error && error.message === T.wrongWallet) return T.wrongWallet;
   return checkedFeeMessage(error) ?? T.pending;
 };
 
