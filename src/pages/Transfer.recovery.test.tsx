@@ -272,3 +272,65 @@ it("announces a restored reference copy separately from the pending transfer", a
   expect(mock.deposit).not.toHaveBeenCalled();
   expect(mock.acknowledge).not.toHaveBeenCalled();
 });
+
+it("links the saved search to its warning and failed check without another send", async () => {
+  mock.saved = saved;
+  mock.check.mockRejectedValueOnce(new Error("offline"));
+  const user = userEvent.setup();
+  open();
+  const search = await screen.findByRole("button", { name: T.more });
+  expect(search).toHaveAccessibleDescription(expect.stringContaining(T.pending));
+  search.focus();
+  await user.keyboard("{Enter}");
+  await screen.findByText(T.checkFailed);
+  expect(search).toHaveFocus();
+  expect(search).toHaveAccessibleDescription(expect.stringContaining(T.checkFailed));
+  expect(mock.check).toHaveBeenCalledOnce();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it("keeps Stop reachable by keyboard and returns to search when the read stops", async () => {
+  mock.saved = saved;
+  let finish!: (value: typeof saved) => void;
+  mock.check.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const user = userEvent.setup();
+  open();
+  const search = await screen.findByRole("button", { name: T.more });
+  search.focus();
+  await user.keyboard("{Enter}");
+  const stop = await screen.findByRole("button", { name: T.stop });
+  expect(search).toHaveFocus();
+  expect(search).toHaveAttribute("aria-busy", "true");
+  expect(search).toHaveAttribute("aria-disabled", "true");
+  await user.keyboard("{Enter}");
+  expect(mock.check).toHaveBeenCalledOnce();
+  await user.tab();
+  expect(stop).toHaveFocus();
+  expect(stop).toHaveClass("min-h-[44px]");
+  await user.keyboard("{Enter}");
+  await screen.findByText(T.stopped);
+  await act(async () => finish(saved));
+  await waitFor(() => expect(screen.queryByRole("button", { name: T.stop })).toBeNull());
+  expect(search).toHaveFocus();
+  expect(search).toHaveAccessibleDescription(expect.stringContaining(T.stopped));
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it("provides full touch targets for saved transfer search, details and navigation", async () => {
+  mock.saved = saved;
+  open();
+  const search = await screen.findByRole("button", { name: T.more });
+  for (const target of [search, screen.getByText(T.details), screen.getByRole("link", { name: P.funds }),
+    screen.getByRole("link", { name: T.withdraw })]) {
+    expect(target).toHaveClass("min-h-[44px]");
+  }
+});
+
+it("describes the saved transfer read failure at Retry", async () => {
+  mock.read.mockImplementation(() => { throw new Error("offline"); });
+  open();
+  const retry = await screen.findByRole("button", { name: T.retry });
+  expect(retry).toHaveAccessibleDescription(T.readFailed);
+  expect(retry).toHaveClass("min-h-[44px]");
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
