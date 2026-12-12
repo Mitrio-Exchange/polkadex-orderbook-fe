@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 217, Startup recovery access (#89)
+
+The startup network warning keeps its alert and a level-one heading. The heading names the main region. The retry button describes the reload and History check. Recovery and Help links have larger targets and long words can wrap.
+
+**Red run.**
+
+With .env.example at ef65dbd, 3 failed and 25 passed. The main region had no accessible name and the two links only had underline styling. At 81f8742 all four new Chrome cases failed. Links measured 24px high at normal text. At 320px and 400% text the page was 428px wide.
+
+**Green run.**
+
+All 28 focused tests and five startup browser cases passed. The full suite passed 7,288 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 165 layout, 47 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Ten mutations failed the named checks and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Remove the landmark label, heading semantics, alert or description separately | Recovery landmark and reload |
+| Redirect Exit to Help or Help to Exit | Hosted and static keyboard destinations |
+| Remove wrapping | Chrome 320px with 400% text |
+| Remove each link height separately | Chrome 320px at normal text |
+| Disable the reload | Keyboard retry navigation |
+
+**Pre-submission review.**
+
+Reviewed the full diff against a19cbe5, #89, #328 retry guidance and the outer router in 2bdcee5. Checked keyboard order and both destination routes through AppRouter, retained legal routes and mainnet access handling, and measured the standalone screen without a trading header. Verified that retry reloads the same URL. Checked the final diff and restored files. No further findings.
+
+**Remaining work.**
+
+Keep #89 open. Chrome text scaling does not qualify actual browser zoom, screen readers, phone keyboards, app switching or performance. The failed startup state was simulated. No live network or wallet was used. The maintained Mitrio UX file was absent. Used tracked learnings. Please supply the latest version before release.
+
+- TDD-red: ef65dbd | src/components/common/RpcUnavailable.test.tsx | src/components/common/RpcUnavailable.tsx
+- TDD-red: 81f8742 | e2e/layout/startup-recovery.spec.ts | src/components/common/RpcUnavailable.tsx
+
 ## 2026-12-12 - Iteration 216, Connection and outage guidance (#56)
 
 Explain that prices may be old and waiting trades may still go through. Ask people to check Funds and History and avoid another attempt if unsure. Use checked copy for all three connection labels, startup failure, the banner and service outages. Show the same next step once when several services fail together.

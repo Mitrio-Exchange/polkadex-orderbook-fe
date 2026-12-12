@@ -21,3 +21,19 @@ it("explains the reload and where to check after network access returns", () => 
   expect(main).toHaveTextContent(/check.*Funds.*History.*before.*try/i);
   expect(screen.getByRole("button", { name: "Check both links again" })).toBeEnabled();
 });
+
+it("names the recovery landmark and describes the reload before activation", () => {
+  render(<MemoryRouter><RpcUnavailable /></MemoryRouter>);
+  const main = screen.getByRole("main");
+  expect(main).toHaveAccessibleName("We could not check either link to the network.");
+  expect(screen.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(screen.getByRole("alert")).toHaveTextContent(/could not check/i);
+  const retry = screen.getByRole("button", { name: "Check both links again" });
+  expect(retry).toHaveAccessibleDescription(/reloads the page.*History/i);
+});
+
+it.each(["Take coins out directly", "Get help"])("gives %s a full touch target on startup failure", name => {
+  render(<MemoryRouter><RpcUnavailable /></MemoryRouter>);
+  const link = screen.getByRole("link", { name });
+  expect(link.className).toMatch(/min-h-(11|\[44px\])/);
+});

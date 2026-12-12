@@ -1,3 +1,5 @@
+import userEvent from "@testing-library/user-event";
+import { RpcUnavailable } from "@/components/common/RpcUnavailable";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -147,4 +149,20 @@ it("opens the static testnet risk reference without starting exchange providers"
   render(<AppRouter mode="ipfs"><Exchange /></AppRouter>);
   expect(await screen.findByRole("heading", { name: "Trading risks" })).toBeVisible();
   expect(mount).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["production", "/trading/fixture", "Take coins out directly", "Take coins out directly"],
+  ["ipfs", "/release/#/trading/fixture", "Get help", "Help"],
+])("opens the %s recovery destination by keyboard after network verification fails", async (mode, path, link, title) => {
+  history.replaceState(null, "", path);
+  render(<AppRouter mode={mode}><RpcUnavailable /></AppRouter>);
+  await userEvent.tab();
+  expect(screen.getByRole("button", { name: "Check both links again" })).toHaveFocus();
+  await userEvent.tab();
+  if (link === "Get help") await userEvent.tab();
+  expect(screen.getByRole("link", { name: link })).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect(await screen.findByRole("heading", { name: title, level: 1 }, { timeout: 5000 })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Check both links again" })).toBeNull();
 });
