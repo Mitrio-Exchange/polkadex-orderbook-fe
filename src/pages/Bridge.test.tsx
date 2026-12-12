@@ -605,3 +605,34 @@ it("blocks inbound Send with balance guidance when the wallet read fails", () =>
   expect(screen.getByRole("alert")).toHaveTextContent(/check.*balance/i);
   expect(wallet.inbound).not.toHaveBeenCalled();
 });
+
+it.each(["connect", "switch"])("provides a full touch target for the %s wallet prompt", kind => {
+  if (kind === "connect") wallet.evm = "";
+  else wallet.chainId = mainnet.id;
+  render(<Bridge />);
+  const name = kind === "connect" ? `Connect wallet on ${away}` : `Switch to ${away}`;
+  const prompt = screen.getByRole("button", { name });
+  expect(prompt).toHaveClass("min-h-[44px]");
+  expect(prompt).toHaveAttribute("aria-haspopup", "dialog");
+});
+
+it.each(["in", "out"])("announces a pending %s request in a persistent status and clears it on return", async dir => {
+  let finish!: (id: string) => void;
+  const write = dir === "in" ? wallet.inbound : wallet.outbound;
+  write.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+  render(<Bridge />);
+  if (dir === "out") swap();
+  enterAmount();
+  const status = screen.getByRole("status");
+  expect(status).toBeEmptyDOMElement();
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(status).toHaveTextContent("Waiting for your wallet and the network...");
+  expect(action).toHaveAttribute("aria-busy", "true");
+  expect(write).toHaveBeenCalledOnce();
+  await act(async () => finish("fixture"));
+  expect(status).toBeInTheDocument();
+  expect(status).toBeEmptyDOMElement();
+  expect(action).not.toHaveAttribute("aria-busy", "true");
+});
