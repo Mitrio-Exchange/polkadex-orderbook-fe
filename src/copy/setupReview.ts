@@ -1,3 +1,4 @@
+import { DEVICE_REMOVAL } from "./deviceRemoval";
 import { FUNDS } from "./funds";
 /**
  * The one setup screen (story A3), the done screen after it, and adding a key
@@ -50,7 +51,7 @@ export const SETUP_REVIEW = {
 
   /* The done screen. No recovery phrase is shown (review 2026-11-18, 3.2 S3). */
   backupTitle: "Save a backup file",
-  download: "Download backup file",
+  download: DEVICE_REMOVAL.downloadBackup,
   backupWhy: "A backup file lets you use this device's key in another browser.",
   lost: "If this browser's data is cleared, you set up this device again.",
   fundsStay: "Losing this key does not lose your funds. Your wallet still controls them.",

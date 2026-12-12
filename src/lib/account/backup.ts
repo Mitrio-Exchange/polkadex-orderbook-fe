@@ -23,8 +23,10 @@
  * `pair.toJson(password)`. That is what export must offer and what the message
  * must name.
  *
- * Import-free: no keyring, no React, no file system.
+ * No keyring, React or file system dependencies.
  */
+
+import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
 
 export type BackupArtifact = "mnemonic" | "json";
 
@@ -67,8 +69,7 @@ export const availableArtifacts = ({
  * "import a backup" with no statement of where backups come from is a dead end
  * of the same kind.
  */
-export const keyElsewhereMessage = (): string =>
-  "This trading account's key is only in the browser that created it. Export a backup file there, then import it here. If you saved the recovery phrase when you created the account, you can import that instead.";
+export const keyElsewhereMessage = (): string => R.backupElsewhere;
 
 export type ExportOutcome = { ok: true } | { ok: false; message: string };
 
@@ -87,15 +88,11 @@ export const describeExportError = (error: unknown): string => {
   const raw =
     error instanceof Error ? error.message : typeof error === "string" ? error : "";
 
-  // The keyring's wrong-password error is a decoding message the user has no
-  // reason to understand, and there is exactly one thing it can mean here.
-  if (/decode|passphrase|password|decrypt/i.test(raw)) {
-    return "That password did not work. It is the password you set for this trading account.";
+  // Only known unlock failures can be attributed to the key password.
+  if (raw === "Unable to decode using the supplied passphrase" || raw === "Password required to decode encrypted data") {
+    return R.unlockFailed;
   }
-
-  // Anything else is genuinely unexpected, so it keeps its own words rather
-  // than being flattened into a shrug.
-  return raw ? `Could not export: ${raw}` : "Could not export this account.";
+  return R.backupFailed;
 };
 
 /**

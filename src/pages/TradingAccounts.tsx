@@ -11,7 +11,7 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card, Button, Input, Field } from "@/ui";
 import { trunc } from "@/lib/format";
 import { classifyTradingAccounts } from "@/lib/account/tradingAccounts";
-import { canExport } from "@/lib/account/backup";
+import { canExport, describeExportError } from "@/lib/account/backup";
 import {
   type DecodedBackup,
   type ParseResult,
@@ -161,6 +161,8 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
   const error = problem?.message;
   const setError = (message: string | null) => setProblem(message ? { message } : null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const unlockId = useId();
+  const unlockFailed = error === R.unlockFailed;
   const unlockHelpId = useId();
   const passwordId = useId();
   const confirmId = useId();
@@ -171,8 +173,8 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
 
   useEffect(() => {
     if (!problem) return;
-    document.getElementById(weak ? passwordId : mismatch ? confirmId : alertId)?.focus();
-  }, [problem, weak, mismatch, passwordId, confirmId, alertId]);
+    document.getElementById(weak ? passwordId : mismatch ? confirmId : unlockFailed ? unlockId : alertId)?.focus();
+  }, [problem, weak, mismatch, unlockFailed, unlockId, passwordId, confirmId, alertId]);
 
   const closeExport = () => {
     setExporting(null);
@@ -189,7 +191,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
     if (issue) { setError(issue); return; }
     const pair = pairOrUndefined(wallet, address);
     if (!pair) {
-      setError("The key for this account is not in this browser.");
+      setError(R.backupKeyMissing);
       return;
     }
     if (!onExportTradeAccount) { setError(R.backupUnavailable); return; }
@@ -197,8 +199,8 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
       onExportTradeAccount({ account: pair, password, backupPassword });
       closeExport();
       toast.success(R.backupStarted);
-    } catch {
-      setError(R.backupFailed);
+    } catch (cause) {
+      setError(describeExportError(cause));
     }
   };
 
@@ -252,7 +254,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     setError(null);
                   }}
                 >
-                  <RiDownload2Line className="w-3.5 h-3.5" /> Back up
+                  <RiDownload2Line className="w-3.5 h-3.5" /> {R.backUp}
                 </Button>
               )}
             </div>
@@ -336,9 +338,11 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     value={password}
                     onChange={(ev) => {
                       setPassword(ev.target.value);
-                      if (error === R.backupFailed) setError(null);
+                      if (unlockFailed || error === R.backupFailed) setError(null);
                     }}
-                    aria-describedby={unlockHelpId}
+                    id={unlockId}
+                    aria-invalid={unlockFailed}
+                    aria-describedby={unlockFailed ? alertId : unlockHelpId}
                   />
                 </Field>
                 <p id={unlockHelpId} className="text-xs text-muted">{R.unlockHelp}</p>
@@ -360,10 +364,10 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 )}
                 <div className="flex flex-wrap justify-end gap-2">
                   <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={closeExport}>
-                    Not now
+                    {R.fileCancel}
                   </Button>
                   <Button className="min-h-[44px]" size="sm" onClick={() => doExport(e.address)}>
-                    Download backup
+                    {R.downloadBackup}
                   </Button>
                 </div>
               </div>
