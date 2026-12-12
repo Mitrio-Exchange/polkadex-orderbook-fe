@@ -37,7 +37,7 @@ function Harness({ resume }: { resume?: PendingDevice | null }) {
   return <DeviceSetup markets={markets as never} facts={facts} sponsorEnabled={false} quote="local:7"
     native={{ symbol: "PDEX", decimals: 12 }} onBack={vi.fn()} resume={resume?.approval}
     onEstimate={async () => "1000"} onConfirm={approval => hook.mutateAsync({ mnemonic: "test", name: "device",
-      selectedWallet: (h.missing === "wallet" ? undefined : { address: h.missing === "address" ? " " : h.main, signer: {} }) as never, deviceApproval: approval,
+      selectedWallet: (h.missing === "wallet" ? undefined : { address: h.missing === "address" ? " " : h.main, signer: h.missing === "signer" ? undefined : {} }) as never, deviceApproval: approval,
       resumeProxy: approval.checkOnly ? resume?.proxy : undefined })} />;
 }
 const open = (resume?: PendingDevice | null) => render(<QueryClientProvider client={new QueryClient()}><Harness resume={resume} /></QueryClientProvider>);
@@ -130,7 +130,7 @@ describe("device setup before a signature", () => {
     expect(h.added).not.toHaveBeenCalled();
   });
 
-  it.each(["store", "wallet", "address"])("explains a missing %s without inventing a pending request", async missing => {
+  it.each(["store", "wallet", "address", "signer"])("explains a missing %s without inventing a pending request", async missing => {
     const f = fixture();
     h.missing = missing;
     open();
