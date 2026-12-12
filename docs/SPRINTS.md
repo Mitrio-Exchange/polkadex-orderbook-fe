@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 177, Advanced field access (#89)
+
+Clicking an Advanced price or amount label focuses its input. Each input identifies its own error across Buy and Sell. Correcting one entry removes its invalid state and error reference while leaving other errors available.
+
+**Red run.**
+
+With .env.example, Vitest Trade.pro.test.tsx at 338c58d reported 3 failed and 25 passed. Neither label focused its field and invalid entries lacked aria-invalid. At 197d4ef Chrome found inactive focus, missing error descriptions and no invalid state across the 1280px breakpoint. At 16c39a1 Vitest reported 5 failed and 24 passed including keyboard price selection and order type changes.
+
+**Green run.**
+
+All 115 focused Advanced, draft, readiness and amount tests passed. The full suite passed 6,940 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 34 hosted, 22 static-site and one maintenance case. At 1280 by 720 the Buy price and Sell amount had independent corrections. At 320 CSS pixels and 200% text the active amount and warning fit, and the other draft retained its error on return.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove the label association or input ID | Visible label focus |
+| Omit the invalid state or the error reference | Simultaneous price and amount errors |
+| Keep the invalid state or error reference after correction | Keyboard selection of a book price |
+| Break the warning ID | Switch order type |
+| Share one warning ID | Independent descriptions |
+
+**Pre-submission review.**
+
+Compared the full diff with main 2107eb1, #89, #288 price guidance and #287 transfer labels. Traced the shared input through both sides of the order form, narrow and wide layouts, draft retention and order type switches. Review added failing checks for keyboard book selection and restored price errors before implementation. Rechecked final focus, unique references and removal of stale errors. Submission logic is unchanged.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, physical devices, screen readers, actual zoom, reduced motion, app switching and phone performance budgets. Chrome used a local market fixture. Next check Advanced order book announcements and shared wording (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 338c58d | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 197d4ef | e2e/tests/13-wallet-draft.spec.ts | src/pages/Trade.tsx
+- TDD-red: 16c39a1 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+
 ## 2026-12-12 - Iteration 176, Amount and price guidance (#56)
 
 Advanced limit orders name the price when the price needs correction. Amount and price messages show a decimal example. Minimum and balance errors include a next step, with separate advice for zero balances. Transfer, bridge and trading use shared wording covered by the automatic copy checks.

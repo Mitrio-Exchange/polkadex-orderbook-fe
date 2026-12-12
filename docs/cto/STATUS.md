@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 177. Advanced field access passed local checks. Device qualification remains open (#89). Next check book announcements (#56).
+
 2026-12-12, Iteration 176. Amount and price guidance passed local checks. Wider copy review remains open (#56). Next check Advanced field access (#89).
 
 2026-12-12, Iteration 175. Transfer form access passed local checks. Device qualification remains open (#89). Next check amount helper wording (#56).
