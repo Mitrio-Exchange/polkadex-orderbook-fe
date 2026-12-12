@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 199, Advanced order choice access (#89)
+
+Advanced keeps keyboard focus on the chosen Buy or Sell button when switching forms. Side and order type buttons now share the waiting list controls’ 44 CSS pixel minimum height, wrapping and scalable text.
+
+**Red run.**
+
+With .env.example at 1f64fb5, one test failed and 61 passed. Switching to Sell left focus on the page body. All six browser cases failed. The initial browser run also revealed a missing current book reader in the fixture. At c7bfef7 the corrected fixture left six failures showing lost focus, 39.5 and 37.5 pixel targets and fixed 13 pixel text.
+
+**Green run.**
+
+All 62 Advanced tests and 13 focused Chrome cases passed. The full suite passed 7,091 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 131 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Skip focus restoration, focus the inactive side or restore Sell only | Bidirectional keyboard switch |
+| Remove side control sizing | Phone side targets |
+| Remove order type sizing | Phone Limit and Market targets |
+| Force fixed 13 pixel text | Phone at 200% text |
+| Drop sticky headers or hide overflow in recent trades separately | Previous recent trade keyboard scrolling checks |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main e10d26e, #89, #307 waiting controls, #309 keyboard scrolling and #310 recent trade figures. Traced the keyed form change, busy state, shortcuts and both wide forms. Focus restoration is scoped to explicit side changes so keyboard shortcuts and the Simple handoff keep their behavior. Confirmed selection and tab order in Chrome at 320, 1024, 1279 and 1280 pixels including large text at 320 and 1280. No changes to order creation or signing. No further findings.
+
+**Remaining work.**
+
+Keep #89 open for the remaining journeys, screen reader, full zoom, device and performance qualification. The Chrome checks use simulated data and reduced motion. Next check Advanced order labels (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 1f64fb5 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 1f64fb5 | e2e/layout/advanced-form.spec.ts | src/pages/Trade.tsx
+- TDD-red: 1f64fb5 | e2e/layout/advanced-form.spec.ts | src/index.css
+
 ## 2026-12-12 - Iteration 198, Exact recent trade figures (#56)
 
 Advanced recent trades now show venue decimal prices and sizes from both initial and streamed fills. Figures keep significant places beyond the market minimum. Invalid text shows the shared unknown figure. Older records without decimal fields still use the previous numeric display.
