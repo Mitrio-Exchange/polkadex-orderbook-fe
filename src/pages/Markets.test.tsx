@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
@@ -173,6 +173,7 @@ describe("searching the public market list", () => {
     open();
     await userEvent.type(screen.getByRole("textbox"), "Unit");
     expect(screen.getByRole("alert")).toHaveTextContent(/check your connection and try again/i);
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByText(MARKET_SWITCH.noMatch)).toBeNull();
     expect(screen.queryByText(HOME.noMarkets)).toBeNull();
   });
@@ -192,4 +193,16 @@ it("keeps separate touch targets for favouriting and opening a pair", () => {
   for (const name of ["Add Unit/VQ to favourites", "Unit/VQ"]) {
     expect(screen.getByRole("button", { name })).toHaveClass("min-h-[44px]", "min-w-[44px]");
   }
+});
+
+it.each([false, true])("links the available columns with their pair when daily data is %s", daily => {
+  data.list = [market("a", "Unit/VQ", daily ? { volume: 123, price_change_percent_num: 2 } : {})];
+  open();
+  const table = within(screen.getByRole("table", { name: "Markets" }));
+  const headers = daily ? ["Pair", "Last", "24h", "Volume"] : ["Pair", "Last"];
+  expect(table.getAllByRole("columnheader").map(el => el.textContent)).toEqual(headers);
+  const rows = table.getAllByRole("row");
+  expect(rows).toHaveLength(2);
+  const cells = within(rows[1]).getAllByRole("cell");
+  expect(cells.map(el => el.textContent)).toEqual(daily ? ["Unit/VQ", "0.5", "+2.00%", "123"] : ["Unit/VQ", "0.5"]);
 });

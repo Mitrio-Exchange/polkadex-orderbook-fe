@@ -28,6 +28,16 @@ for (const [width, text] of [[320, 100], [320, 200], [640, 100], [1280, 100]]) {
       await expect.soft(part).toBeInViewport({ ratio: 0.99, timeout: 600 });
       expect.soft(await part.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     }
+    const cells = main.getByRole("cell");
+    await expect(cells).toHaveCount(4, { timeout: 600 });
+    const boxes = await cells.evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().toJSON()));
+    if (width === 320) {
+      const headings = await main.getByRole("columnheader").allTextContents();
+      const labels = await cells.evaluateAll(nodes => nodes.slice(1).map(el => getComputedStyle(el, "::before").content));
+      expect(labels).toEqual(headings.slice(1).map(label => JSON.stringify(label)));
+      expect(boxes.every((box, i) => !i || box.top >= boxes[i - 1].bottom)).toBe(true);
+    }
+    if (width === 1280) expect(boxes.every((box, i) => !i || box.left >= boxes[i - 1].right)).toBe(true);
     expect.soft(await main.evaluate(el => el.scrollWidth <= innerWidth)).toBe(true);
   });
 }
