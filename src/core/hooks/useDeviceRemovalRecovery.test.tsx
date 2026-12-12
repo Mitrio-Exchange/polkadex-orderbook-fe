@@ -101,6 +101,22 @@ describe("saved removal feedback", () => {
     expect(state.check).not.toHaveBeenCalled();
   });
 
+  it("keeps both the receipt mismatch and the cleanup warning when a chosen node fails twice", async () => {
+    state.attempts.set(state.main, pending());
+    state.nodeCheck.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason: "removal_receipt_mismatch", message: T.receiptMismatch }));
+    state.nodeClose.mockRejectedValueOnce(new Error("private cleanup detail"));
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    const warning = await screen.findByRole("alert");
+    await waitFor(() => expect(warning).toHaveTextContent(T.receiptMismatch));
+    expect(warning).toHaveTextContent(T.nodeClose);
+    expect(warning).not.toHaveTextContent("private cleanup detail");
+    expect(screen.getByText(T.pending)).toBeVisible();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+
   it("gives a chosen node remedy without repeating a private path or switching nodes", async () => {
     state.attempts.set(state.main, pending());
     state.nodeCheck.mockRejectedValueOnce(new VenueError({ kind: "network", message: "archive.test/path?token=private" }));

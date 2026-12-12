@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
-import { createDeviceRemoval, withRemovalLock, describeRemovalRequestError } from "./deviceRemoval";
+import { VenueError } from "@/venue/errors";
+import { describeRemovalFileError, describeRemovalCheckError, createDeviceRemoval, withRemovalLock, describeRemovalRequestError } from "./deviceRemoval";
 import type { RemovalFeeQuote } from "./removalFee";
 import type { RemovalHistory } from "./removalHistory";
 import { encodeRemovalRecovery } from "./removalRecoveryFile";
@@ -26,6 +27,23 @@ const fixture = () => {
   return { entries, storage, read, send, prepare, options, removal: createDeviceRemoval(options) };
 };
 describe("durable device removal", () => {
+  it("keeps file errors in their original stage", async () => {
+    const f = fixture();
+    await f.removal.start(proxy, wallet as never, review);
+    const conflict = await f.removal.restore(f.removal.exportFile(hash)).catch(error => error);
+    expect(describeRemovalFileError(conflict, "store")).toBe(T.fileConflict);
+    expect(describeRemovalFileError(conflict, "read")).toBe(T.fileReadFailed);
+    expect(describeRemovalFileError(new VenueError({ kind: "invalid", message: T.fileTooLarge }), "store")).toBe(T.fileStoreFailed);
+    expect(describeRemovalFileError(new VenueError({ kind: "invalid", reason: "other", message: T.fileWallet }), "read")).toBe(T.fileReadFailed);
+  });
+
+  it("limits timeouts to a chosen node and its own timeout signal", () => {
+    const timeout = new VenueError({ kind: "network", message: T.nodeTimeout });
+    expect(describeRemovalCheckError(timeout, false)).toBe(T.checkFailed);
+    expect(describeRemovalCheckError(timeout, true)).toBe(T.nodeTimeout);
+    expect(describeRemovalCheckError(new VenueError({ kind: "network", reason: "other", message: T.nodeTimeout }), true)).toBe(T.nodeFailed);
+  });
+
   it("recognizes a local preparation refusal without trusting lookalike errors", async () => {
     const f = fixture();
     f.prepare.mockRejectedValueOnce(new Error("private wallet failure"));
