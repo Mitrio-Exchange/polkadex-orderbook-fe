@@ -42,7 +42,10 @@ it("shows validation and storage failures, and keeps a usable retry", async () =
   r.restore.mockRejectedValueOnce(Error(T.fileStoreFailed));
   await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
   expect(await screen.findByRole("alert")).toHaveTextContent(T.fileStoreFailed);
-  expect(screen.getByRole("button", { name: T.fileUse })).toBeEnabled();
+  const retry = screen.getByRole("button", { name: T.fileUse });
+  expect(retry).toBeEnabled();
+  expect(retry).toHaveAccessibleDescription([T.fileReview, T.fileBlocks, T.fileStoreFailed].join(" "));
+  expect(screen.getByLabelText(T.fileChoose)).not.toHaveAttribute("aria-invalid", "true");
 });
 it("discards a late FileReader result after a wallet change or another tab's save", async () => {
   let finish!: (text: string) => void;
@@ -136,4 +139,74 @@ it("keeps feedback across status updates but clears it when the displayed amount
   page.rerender(<DepositRecoveryFile recovery={r as never} />);
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(action).not.toHaveAccessibleDescription(expect.stringContaining(T.fileDownload));
+});
+
+it("gives transfer file controls a touch target and explains the file before use", async () => {
+  view();
+  await choose();
+  const use = await screen.findByRole("button", { name: T.fileUse });
+  const picker = screen.getByLabelText(T.fileChoose);
+  for (const element of [screen.getByText(T.fileTitle), picker, screen.getByText(T.details), use, screen.getByRole("button", { name: T.fileCancel })]) {
+    expect(element).toHaveClass("min-h-[44px]");
+  }
+  expect(picker).toHaveAccessibleDescription(`${T.fileOpenHelp} ${T.filePublic}`);
+  expect(use).toHaveAccessibleDescription(`${T.fileReview} ${T.fileBlocks}`);
+});
+
+it("returns to the transfer file picker after keyboard cancellation without saving", async () => {
+  view();
+  await choose();
+  const close = await screen.findByRole("button", { name: T.fileCancel });
+  close.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByLabelText(T.fileChoose)).toHaveFocus();
+  expect(screen.queryByRole("button", { name: T.fileUse })).not.toBeInTheDocument();
+  expect(r.restore).not.toHaveBeenCalled();
+});
+
+it("links a rejected transfer file to the picker and clears the error on correction", async () => {
+  r.previewFile.mockImplementationOnce(() => { throw Error(T.fileWallet); });
+  view();
+  await choose();
+  await screen.findByRole("alert");
+  const picker = screen.getByLabelText(T.fileChoose);
+  expect(picker).toHaveAttribute("aria-invalid", "true");
+  expect(picker).toHaveAccessibleDescription(expect.stringContaining(T.fileWallet));
+  await userEvent.upload(picker, new File(["public file"], "transfer.json"));
+  await screen.findByRole("button", { name: T.fileUse });
+  expect(picker).not.toHaveAttribute("aria-invalid", "true");
+  expect(picker).not.toHaveAccessibleDescription(expect.stringContaining(T.fileWallet));
+  expect(r.restore).not.toHaveBeenCalled();
+});
+
+it("keeps a cancelled file read from reopening the review or moving focus", async () => {
+  let finish!: (value: string) => void;
+  const read = vi.spyOn(io, "readDepositFile").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  try {
+    view();
+    await choose();
+    const close = screen.getByRole("button", { name: T.fileCancel });
+    close.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByLabelText(T.fileChoose)).toHaveFocus();
+    const summary = screen.getByText(T.fileTitle);
+    summary.focus();
+    await act(async () => { finish("public file"); });
+    expect(summary).toHaveFocus();
+    expect(r.previewFile).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: T.fileUse })).not.toBeInTheDocument();
+  } finally { read.mockRestore(); }
+});
+
+it("returns to the file disclosure if a refresh disables the picker during review", async () => {
+  const page = view();
+  await choose();
+  const close = await screen.findByRole("button", { name: T.fileCancel });
+  r.loading = true;
+  page.rerender(<DepositRecoveryFile recovery={r as never} />);
+  expect(screen.getByLabelText(T.fileChoose)).toBeDisabled();
+  close.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByText(T.fileTitle)).toHaveFocus();
+  expect(r.restore).not.toHaveBeenCalled();
 });

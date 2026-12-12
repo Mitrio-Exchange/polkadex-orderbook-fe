@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 167, Transfer file import access (#89)
+
+Transfer file import now associates help and validation with the file picker. Review warnings and save errors describe the Use action. Cancel returns focus to the picker or the file disclosure if the picker is disabled. Both disclosures, the picker and both review actions have a 44 CSS pixel minimum height.
+
+**Red run.**
+
+With .env.example, Vitest DepositRecoveryFile.test.tsx at 65f2cc1 failed on sizing, focus and invalid state. Chrome with .env.ipfs.example at ffaf785 measured 20, 26, 40 and 42 pixel heights, an empty description and lost focus. At 7caba0f storage retry lacked error guidance and cancelling a read lost focus. At ca2d888 the disabled picker left focus behind and Chrome measured a 16 pixel details disclosure. The component size check also failed at b058a0b.
+
+**Green run.**
+
+All 1,895 focused helper, file, form and copy tests passed. The full suite passed 6,830 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 20 static-site and one maintenance case. At 320 CSS pixels all five controls measured at least 44 by 44. They fit at 200% text. Keyboard cancellation returned focus without saving the fixture.
+
+**Mutation probes.**
+
+Fifteen mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove any of five size minima, break help, privacy, review or pause link | Transfer controls and instructions |
+| Mark a save failure invalid or detach the retry message | Storage retry |
+| Break error ID | Rejected file correction |
+| Skip picker focus | Keyboard cancellation |
+| Omit disabled fallback | Refresh during review |
+| Allow late read after cancel | Cancelled file read |
+
+**Pre-submission review.**
+
+Compared the full diff with main 84cb628, #89, #272 removal file focus and #278 transfer downloads. Traced selection, correction, cancellation during a read and storage retry. Review found a small nested disclosure and a disabled focus destination. Added failing tests before fixing both. Rechecked the final diff, enlarged text, stale read suppression, separate error descriptions and absence of a journal write on cancel.
+
+**Remaining work.**
+
+Keep #89 open for full keyboard journeys, physical devices, screen readers, app switching, actual zoom, reduced motion and phone performance budgets. Offline Chrome used a local file fixture. Next review transfer file errors for private details and actionable guidance (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 65f2cc1 | src/components/wallet/DepositRecoveryFile.test.tsx | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: ffaf785 | e2e/ipfs/local-backup.spec.ts | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: 7caba0f | src/components/wallet/DepositRecoveryFile.test.tsx | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: ca2d888 | src/components/wallet/DepositRecoveryFile.test.tsx | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: ca2d888 | e2e/ipfs/local-backup.spec.ts | src/components/wallet/DepositRecoveryFile.tsx
+- TDD-red: b058a0b | src/components/wallet/DepositRecoveryFile.test.tsx | src/components/wallet/DepositRecoveryFile.tsx
+
 ## 2026-12-12 - Iteration 166, Transfer download guidance (#56)
 
 The transfer download action names the file, explains what it contains and points to browser downloads. A missing or changed record stops export and asks the trader to reload and check the saved transfer. An error during browser handoff leaves the download outcome uncertain. Download notices clear when the displayed public details change.
