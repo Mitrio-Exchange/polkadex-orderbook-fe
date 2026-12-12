@@ -169,7 +169,7 @@ describe("primaryAction", () => {
       it. Learnings 5.8 row two: show it enabled, and make it PERFORM the step.
     */
     const action = primaryAction(base);
-    expect(action.label).toBe("Select a token");
+    expect(action.label).toBe("Choose a coin");
     expect(action.kind).toBe("open-token");
   });
 
@@ -205,7 +205,7 @@ describe("primaryAction", () => {
   it("submits when everything is answered", () => {
     const action = primaryAction({ ...base, token: token("USDT"), address: SS58 });
     expect(action.kind).toBe("submit");
-    expect(action.label).toBe("Request tokens");
+    expect(action.label).toBe("Request test coins");
   });
 
   it("is never disabled while a step remains that the button could perform", () => {
@@ -376,5 +376,32 @@ describe("remainingCopy", () => {
     const out = remainingCopy({ remainingToday: 2 });
     expect(out).toContain("2 more requests today");
     expect(out).not.toContain("out of");
+  });
+});
+
+describe("test coin guidance", () => {
+  it("uses the same words for the destination and the fee reserve as the form", () => {
+    expect(DEFAULT_FAUCET_NETWORK.purpose).toMatch(/wallet/i);
+    expect(DEFAULT_FAUCET_NETWORK.purpose).toMatch(/funds|balance/i);
+    expect(nativeTokenNote()).toMatch(/wallet/i);
+    for (const text of [...FAUCET_NETWORKS.map(network => network.purpose), nativeTokenNote()]) {
+      expect(text).not.toMatch(/funding account|trading account/i);
+    }
+  });
+
+  it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1, 6])("does not show a misleading remaining count of %s against a limit of five", remainingToday => {
+    expect(remainingCopy({ remainingToday, dailyLimit: 5 })).toBeNull();
+  });
+
+  it.each([-1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1])("omits a malformed daily limit of %s", dailyLimit => {
+    expect(remainingCopy({ remainingToday: 2, dailyLimit })).toBe("2 more requests today.");
+  });
+
+  it("identifies the destination network on both confirmations", () => {
+    const coin = token("USDC");
+    const local = dripSummary({ amount: "7", token: coin, network: "polkadex" });
+    expect(local.title).toContain(CHAIN.name);
+    expect(local.title).not.toMatch(/tokens/i);
+    expect(dripSummary({ amount: "7", token: coin, network: "sepolia" }).title).toMatch(/Sepolia/);
   });
 });

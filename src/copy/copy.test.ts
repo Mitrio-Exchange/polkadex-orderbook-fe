@@ -371,3 +371,14 @@ it("checks test coin guidance for a lost reply and a rate limit", () => {
   expect(messages.some(text => /check.*(wallet|balance)/i.test(text))).toBe(true);
   expect(messages.some(text => /wait|later/i.test(text))).toBe(true);
 });
+
+it("keeps the test coin journey and its helper messages in checked copy", () => {
+  const sources = import.meta.glob<string>(["../lib/faucet/faucet.ts", "../pages/Faucet.tsx"], {
+    query: "?raw", import: "default", eager: true,
+  });
+  expect(Object.values(TERMS)).toContain("Test coins");
+  const helper = sources["../lib/faucet/faucet.ts"];
+  expect(helper).toMatch(/from ["']@\/copy\/faucet/);
+  expect(helper).not.toMatch(/(?:return|body:|purpose:|label:)\s+["'`][A-Z][a-z]+ /);
+  expect(sources["../pages/Faucet.tsx"]).not.toMatch(/(?:title|label)="(?:Test|Network|Token|Coin)/);
+});
