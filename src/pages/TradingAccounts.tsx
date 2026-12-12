@@ -38,12 +38,11 @@ import { deviceAmountText } from "@/lib/account/deviceScope";
 import { useDeviceRemovalRecovery } from "@orderbook/core/hooks/useDeviceRemovalRecovery";
 import { DeviceRemovalStatus } from "@/components/account/DeviceRemovalStatus";
 import { RemovalRecoveryFile } from "@/components/account/RemovalRecoveryFile";
-import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
+import { describeRemovalFeeError, describeRemovalRequestError, type RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
 import { backupPasswordIssue } from "@/lib/account/downloadBackup";
 import { useRemovalFee } from "@orderbook/core/hooks/useRemovalFee";
 import { removalFeeFresh, type RemovalFeeQuote } from "@/lib/account/removalFee";
-import { VenueError } from "@/venue/errors";
 
 /**
  * Trading accounts: what exists, what can sign here, and how to get a key out.
@@ -334,11 +333,15 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     } else {
                       if (!onRemoveTradingAccountFromChain) throw new Error(R.wrongWallet);
                       if (!review) throw new Error(R.feeExpired);
-                      await onRemoveTradingAccountFromChain({
-                        proxy: e.address,
-                        selectedWallet,
-                        review,
-                      });
+                      try {
+                        await onRemoveTradingAccountFromChain({
+                          proxy: e.address,
+                          selectedWallet,
+                          review,
+                        });
+                      } catch (cause) {
+                        throw new Error(describeRemovalRequestError(cause));
+                      }
                     }
                     setRemoving(null);
                   } finally { setSending(false); }
@@ -633,7 +636,7 @@ function RemovalConfirm({
         {blocked ? <p id={feeId} className="text-xs">{R.blocked}</p>
           : needsReview ? null
           : fee.isFetching || !fee.data && !fee.isError ? <p id={feeId} role="status" className="text-xs">{R.feeLoading}</p>
-          : fee.isError ? <p id={feeId} role="alert" className="text-xs text-down">{fee.error instanceof VenueError ? fee.error.message : R.feeFailed}</p>
+          : fee.isError ? <p id={feeId} role="alert" className="text-xs text-down">{describeRemovalFeeError(fee.error)}</p>
           : !fee.fresh ? <p id={feeId} role="alert" className="text-xs text-down">{R.feeExpired}</p>
           : fee.data && <>
             <dl id={feeId} className="text-sm"><dt>{R.fee}</dt><dd className="font-semibold break-all">{deviceAmountText(fee.data.fee, fee.data.decimals)} {fee.data.symbol}</dd></dl>

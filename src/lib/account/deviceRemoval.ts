@@ -16,7 +16,28 @@ export type RemovalAttempt = {
   history?: RemovalHistory;
 };
 type Lock = <R>(key: string, action: () => Promise<R>) => Promise<R>;
-const fail = (message: string): never => { throw new VenueError({ kind: "invalid", message }); };
+// Only the controller knows when preparation stopped before delivery.
+class RemovalRefusal extends VenueError {
+  constructor(readonly remedy: string) {
+    super({ kind: "invalid", message: remedy });
+  }
+}
+const fail = (message: string): never => { throw new RemovalRefusal(message); };
+
+const checkedFeeMessage = (error: unknown) => {
+  if (!(error instanceof VenueError) || error.kind !== "invalid" || error.reason !== "removal_fee_review") return;
+  return [T.feeFailed, T.feeMismatch, T.feeChanged, T.feeExpired].find(text => text === error.message);
+};
+
+export const describeRemovalFeeError = (error: unknown) => checkedFeeMessage(error) ?? T.feeFailed;
+
+export const describeRemovalRequestError = (error: unknown) => {
+  if (error instanceof RemovalRefusal) return error.remedy;
+  // The wallet hook rejects a missing selection before calling the controller.
+  if (error instanceof Error && error.constructor === Error && error.message === T.wrongWallet) return T.wrongWallet;
+  return checkedFeeMessage(error) ?? T.pending;
+};
+
 const height = (s: unknown): s is string => typeof s === "string" && /^(0|[1-9][0-9]*)$/.test(s) && BigInt(s) < 2n ** 64n;
 const validHash = (s: unknown): s is string => typeof s === "string" && /^0x[0-9a-f]{64}$/i.test(s);
 

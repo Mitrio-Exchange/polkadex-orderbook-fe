@@ -181,6 +181,8 @@ Iteration 156 checked local key removal errors, progress and one success notice.
 
 Iteration 157 checked exchange removal focus, fee descriptions and control classes with simulated data. Device qualification remains open.
 
+Iteration 158 checked private fee errors and uncertain removal results with simulated providers. Wider copy work remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

@@ -543,6 +543,74 @@ it("tells the trader which backup file and password restore a key", async () => 
   expect(screen.getByText(R.filePasswordHint)).toBeVisible();
 });
 
+describe("exchange removal feedback", () => {
+  async function begin() {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: T.removeExchange }));
+    return within(screen.getByRole("group", { name: T.removeExchange }));
+  }
+
+  it("keeps unfamiliar fee details out of the warning and accessible description", async () => {
+    state.estimate.mockRejectedValueOnce(new VenueError({ kind: "invalid", message: "internal fee detail" }));
+    const review = await begin();
+    const warning = await review.findByRole("alert");
+    expect(warning).toHaveTextContent(R.feeFailed);
+    expect(review.getByRole("textbox")).not.toHaveAccessibleDescription(expect.stringContaining("internal fee detail"));
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new Error(R.wrongWallet), R.wrongWallet],
+    [new VenueError({ kind: "invalid", reason: "removal_fee_review", message: R.feeMismatch }), R.feeMismatch],
+    [new VenueError({ kind: "invalid", reason: "removal_fee_review", message: "private fee detail" }), R.pending],
+    [new VenueError({ kind: "network", message: R.notSent }), R.pending],
+    [new VenueError({ kind: "network", message: R.wrongWallet }), R.pending],
+    [new VenueError({ kind: "network", reason: "removal_fee_review", message: R.feeChanged }), R.pending],
+    [new VenueError({ kind: "invalid", message: R.feeChanged }), R.pending],
+    [new Error(R.notSent), R.pending],
+  ] as const)("distinguishes checked remedies from untrusted claims (%#)", async (cause, expected) => {
+    state.remove.mockRejectedValueOnce(cause);
+    const review = await begin();
+    await review.findByText("0.000000000001 UNIT");
+    await userEvent.type(review.getByRole("textbox"), "REMOVE");
+    await userEvent.click(review.getByRole("button", { name: T.removeExchange }));
+    expect(await review.findByRole("alert")).toHaveTextContent(expected);
+    expect(review.getByRole("textbox")).toHaveAccessibleDescription(expect.stringContaining(expected));
+    expect(state.success).not.toHaveBeenCalled();
+  });
+
+  it("shows a checked fee mismatch before asking the wallet", async () => {
+    state.estimate.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason: "removal_fee_review", message: R.feeMismatch }));
+    const review = await begin();
+    expect(await review.findByRole("alert")).toHaveTextContent(R.feeMismatch);
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
+  it("keeps the fee lookup remedy specific to the fee stage", async () => {
+    state.estimate.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason: "removal_fee_review", message: R.notSent }));
+    const review = await begin();
+    expect(await review.findByRole("alert")).toHaveTextContent(R.feeFailed);
+  });
+
+  it.each([new Error("private wallet detail"), new VenueError({ kind: "invalid", message: "private wallet detail" }), null])(
+    "keeps an unfamiliar request outcome uncertain and directs the trader to check status (%#)",
+    async error => {
+      state.remove.mockRejectedValueOnce(error);
+      const review = await begin();
+      await review.findByText("0.000000000001 UNIT");
+      await userEvent.type(review.getByRole("textbox"), "REMOVE");
+      const submit = review.getByRole("button", { name: T.removeExchange });
+      await userEvent.click(submit);
+      const warning = await review.findByRole("alert");
+      expect(warning).not.toHaveTextContent("private wallet detail");
+      expect(warning).toHaveTextContent(R.pending);
+      expect(warning).toHaveFocus();
+      expect(submit).toBeDisabled();
+      expect(state.success).not.toHaveBeenCalled();
+    }
+  );
+});
+
 describe("exchange removal access", () => {
   async function begin() {
     open();
