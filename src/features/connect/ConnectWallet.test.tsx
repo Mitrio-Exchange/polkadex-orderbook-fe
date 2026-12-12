@@ -162,6 +162,21 @@ describe("connecting through a reviewed device setup", () => {
     expect(wallet.connect).toHaveBeenCalledOnce();
   });
 
+  it("returns focus to the chosen address after a failed switch without starting setup", async () => {
+    provider.onSelectWallet.mockRejectedValueOnce(new Error("private wallet detail"));
+    wallet.accounts = [ACCOUNT, { ...ACCOUNT, name: "Second", address: "other" }];
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    const other = await screen.findByRole("button", { name: /Second/ });
+    await userEvent.click(other);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(C.selectionFailed);
+    expect(alert).not.toHaveTextContent("private wallet detail");
+    expect(other).toHaveFocus();
+    expect(other).toBeEnabled();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
   it("prevents a second wallet selection while the provider is switching addresses", async () => {
     let finish!: () => void;
     provider.onSelectWallet.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
