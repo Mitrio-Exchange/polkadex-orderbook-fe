@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 189, Market cancellation access (#89)
+
+The market cancellation trigger, Keep them and confirmation buttons have a minimum height of 44px. Labels scale with text size. Long market names wrap, and actions stack when they need more room.
+
+**Red run.**
+
+At fd52cfd with .env.example, CancelAllOrdersButton reported 1 failed and 7 passed for three missing minimum heights. Chrome reported 3 failed and 1 passed with 37.5px targets. At 7a0a2e3 Chrome reported 4 failed and 1 passed. All three actions stayed at 13px text after doubling the root font.
+
+**Green run.**
+
+All 60 focused cancellation and Advanced tests and five focused Chrome cases passed. The full suite passed 7,001 tests in 292 files. App and browser TypeScript, guards and build passed with the existing chunk warning. The first concurrent layout run lost a local script asset to a 404. Stopped that run and rebuilt the layout fixture separately. Chrome passed 102 layout, 43 hosted, 22 static-site and one maintenance case. Tested 320 by 568 at normal and double text, 640 by 360 and 1280 by 720 with reduced motion.
+
+**Mutation probes.**
+
+Six mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove minimum height from the trigger, Keep them or confirm separately | Touch sizes and focus return |
+| Restore fixed small text on Keep them | Double text scaling |
+| Prevent wrapping within long market names | Phone trigger bounds |
+| Keep both actions on one line | Vertical separation at double text |
+
+The initial bounds test missed the last mutation. At 981382e the new separation check failed on the unwrapped row. A restoration check also caught a leftover word wrap probe. Restored the source from the implementation commit, reran the row probe alone and verified a clean diff and five passing cases.
+
+**Pre-submission review.**
+
+Checked the full diff against main 8560915, #89, #300 market scope and #299 review layout. Traced opening the confirmation, tab order, Escape and Keep them through focus return. Review added failing long-name and font scaling checks. Rechecked final screen bounds, keyboard navigation and the simulated signing gate. Production changes are limited to button size and layout.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, screen readers, physical devices, mobile keyboards, switching apps, actual zoom and phone performance budgets. Chrome used a fixture that cannot sign. Next check bulk cancellation outcomes and remedies (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: fd52cfd | src/components/trading/CancelAllOrdersButton.test.tsx | src/components/trading/CancelAllOrdersButton.tsx
+- TDD-red: fd52cfd | e2e/layout/market-cancel.spec.ts | src/components/trading/CancelAllOrdersButton.tsx
+- TDD-red: 7a0a2e3 | e2e/layout/market-cancel.spec.ts | src/components/trading/CancelAllOrdersButton.tsx
+
 ## 2026-12-12 - Iteration 188, Market cancellation guidance (#56)
 
 Market cancellation shows the waiting count found on the selected market and explains that the request applies to orders still waiting there when it arrives. Blank names fall back to the market ID. The unlock prompt names the market. Changing or losing the market discards the old confirmation and password prompt.
