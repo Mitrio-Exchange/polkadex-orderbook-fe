@@ -1,4 +1,4 @@
-import { KeyWalletMismatch } from "@/lib/account/importedKey";
+import { KeyWalletMismatch, KeyCheckUnavailable } from "@/lib/account/importedKey";
 import { FUNDS } from "@/copy/funds";
 import { TERMS } from "@/copy/terms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -705,6 +705,21 @@ describe("adding a key from its secret words", () => {
     expect(alert).toHaveTextContent(/choose.*wallet/i);
     expect(alert).toHaveTextContent(S.wrongWallet);
     expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
+  });
+
+  it("explains a failed recovery check before storage and allows an explicit retry", async () => {
+    provider.onImportFromMnemonic.mockRejectedValueOnce(new KeyCheckUnavailable());
+    limits.value = { state: "unlimited" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(S.checkUnavailable);
+    expect(alert).toHaveTextContent(/try again/i);
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("starts key recovery at the instructions before tabbing to the words", async () => {
