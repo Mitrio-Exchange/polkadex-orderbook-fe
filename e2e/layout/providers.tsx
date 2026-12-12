@@ -28,7 +28,15 @@ export const useFunds = () => new URLSearchParams(location.search).has("funds") 
     freeText: "9007199254740993.000000000000000001", reservedText: "0.000000000000000009", onChainBalance: "3", walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
 } : { balances: [], tradingBalanceState: "loading" };
 export const useRecentTrades = () => ({ list: [] });
-export const useOpenOrders = () => ({ openOrders: [] });
+export const useOrderReadiness = () => ({
+  state: "open", checking: false, canSubmit: () => false, refresh: async () => {},
+});
+export const useOpenOrders = () => ({
+  openOrders: new URLSearchParams(location.search).has("advancedWaiting") ? [{
+    orderId: "61", market: { ...market, name: "LONGASSETNAME/LONGQUOTENAME" },
+    side: "Bid", status: "OPEN", priceText: "9007199254740993.000001", remainingQuantity: "0.000000000001",
+  }] : [],
+});
 
 const refused = () => { throw new Error("Layout fixtures cannot submit transactions"); };
 export const useCreateOrder = () => ({ mutateAsync: refused });

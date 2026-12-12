@@ -8,6 +8,8 @@ export default defineConfig((env) => {
   const config = appConfig(env);
   const mocks = new Map([
     ["@orderbook/core/hooks", "providers"],
+    ["@orderbook/core/hooks/useOrderReadiness", "providers"],
+    ["@/components/trading/PriceChart", "body"],
     ["@orderbook/core/providers/user/profile", "providers"],
     ["@orderbook/core/providers/public/settings", "providers"],
     ["@orderbook/core/providers/user/connectWalletProvider", "providers"],
