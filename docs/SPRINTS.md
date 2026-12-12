@@ -7,6 +7,53 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 213, Test coin form access (#89)
+
+The test coin form associates each field with its hint or correction. The request button retains keyboard focus while waiting and ignores repeat activation. The form announces progress and the result. Follow-up links have 44 px minimum targets and the form wraps at large text sizes.
+
+**Red run.**
+
+With .env.example at 1f8b76f, 3 failed and 15 passed in the page suite. Three Chrome tests failed. At 98f505f, 5 failed and 15 passed, plus three Chrome failures. At 47da409 one Chrome test failed and four passed after adding fourfold text scaling and Sepolia.
+
+**Green run.**
+
+All 20 page tests and five focused Chrome cases passed. The full suite passed 7,221 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 160 layout, 47 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Twelve mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop network hint | Selected network |
+| Drop invalid flag | Wrong network |
+| Drop address link | Correction |
+| Remove busy state | Pending request |
+| Omit pending text | Pending announcement |
+| Remove status role | Confirmed amount |
+| Drop refusal description | Retry action |
+| Smooth scroll | Reduced motion |
+| Disable focused button | Keyboard continuity |
+| Shrink funds link | Phone targets |
+| Shrink details link | Sepolia targets |
+| Restore previous layout | Fourfold text |
+
+Removing the outer width rule alone still passed. Restoring the earlier layout at 2eb2b49 reproduced overflow.
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 77b8f5a, #89, #324 request outcomes, shared fields and the previous keyboard work. Removed duplicate confirmation text identified by existing tests. Review showed overflow at 320 px with fourfold text. Added a failing browser check, adjusted padding and wrapping and reviewed the final diff. Checked both networks, repeated activation, correction, focus and follow-up links.
+
+**Remaining work.**
+
+Keep #89 open. Requests were intercepted in Chrome. Text scaling does not qualify physical devices, assistive technology, 400% browser zoom or performance. Next check test coin vocabulary and limits (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 1f8b76f | src/pages/Faucet.test.tsx | src/pages/Faucet.tsx
+- TDD-red: 1f8b76f | e2e/layout/test-coins.spec.ts | src/pages/Faucet.tsx
+- TDD-red: 98f505f | src/pages/Faucet.test.tsx | src/pages/Faucet.tsx
+- TDD-red: 98f505f | e2e/layout/test-coins.spec.ts | src/pages/Faucet.tsx
+- TDD-red: 47da409 | e2e/layout/test-coins.spec.ts | src/pages/Faucet.tsx
+
 ## 2026-12-12 - Iteration 212, Test coin request outcomes (#56)
 
 Test coin requests require an explicit success reply. The form distinguishes a refused request, a rate limit, an address setup problem and an unknown outcome. It keeps the destination fixed while waiting, clears stale results after edits and stops before requesting coins if the user leaves during setup.
