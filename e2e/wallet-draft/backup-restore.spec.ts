@@ -21,7 +21,7 @@ test("checks a local backup file while the network is still connecting", async (
   const restore = main.getByRole("button", { name: "Restore key", exact: true });
   const cancel = main.getByRole("button", { name: copy.fileCancel, exact: true });
   await expect.soft(picker).toBeFocused({ timeout: 600 });
-  for (const control of [picker, main.getByLabel(copy.backupPassword, { exact: true }), cancel, restore]) {
+  for (const control of [picker, main.getByLabel(copy.restorePassword, { exact: true }), cancel, restore]) {
     const box = (await control.boundingBox())!;
     expect.soft(box.height).toBeGreaterThanOrEqual(44);
     expect.soft(box.width).toBeGreaterThanOrEqual(44);

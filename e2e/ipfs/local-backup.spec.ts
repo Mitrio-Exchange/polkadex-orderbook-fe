@@ -29,10 +29,11 @@ test("restores an encrypted development key locally and recognizes it after relo
   const submit = page.getByRole("button", { name: copy.restoreKey, exact: true });
   await open.click();
   await picker.setInputFiles(file);
-  await page.getByPlaceholder(copy.filePasswordHint).fill("incorrect");
+  await page.getByLabel(copy.restorePassword, { exact: true }).fill("incorrect");
+  await expect(page.getByText(copy.filePasswordHint)).toBeVisible();
   await submit.click();
   await expect(page.getByText(copy.wrongFilePassword)).toBeVisible();
-  const password = page.getByPlaceholder(copy.filePasswordHint);
+  const password = page.getByLabel(copy.restorePassword, { exact: true });
   await expect.soft(password).toBeFocused({ timeout: 600 });
   await expect.soft(password).toHaveAccessibleDescription(copy.wrongFilePassword, { timeout: 600 });
   await password.fill("fixture passphrase");
