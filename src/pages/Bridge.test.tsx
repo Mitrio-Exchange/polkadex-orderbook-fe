@@ -280,3 +280,22 @@ it("explains how to fund a wallet with no fee coin without another bridge attemp
   expect(warning).not.toHaveTextContent(/bridge .*first|faucet|nothing to do/i);
   expect(wallet.inbound).not.toHaveBeenCalled();
 });
+
+it.each([[0.5, "1"], [1.49999999, "less than 0.000001"]] as const)(
+  "distinguishes the extra fee coin needed from the total when the balance is %s", (held, extra) => {
+    wallet.nativeBalance = held;
+    render(<Bridge />);
+    enterAmount();
+    expect(screen.getByText("1.5 " + CHAIN.nativeSymbol)).toBeVisible();
+    expect(screen.getByText("You need " + extra + " " + CHAIN.nativeSymbol + " more.")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("Move more");
+  },
+);
+
+it("never rounds a small positive bridge fee or receipt down to zero", () => {
+  wallet.live = false;
+  render(<Bridge />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "0.0000001" } });
+  expect(screen.getAllByText("less than 0.000001 ETH")).toHaveLength(2);
+  expect(screen.queryByText("0 ETH")).toBeNull();
+});
