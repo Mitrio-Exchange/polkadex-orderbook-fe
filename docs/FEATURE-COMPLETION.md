@@ -173,6 +173,8 @@ Iteration 152 checked restore password guidance and progress locally. The wider 
 
 Iteration 153 checked local backup export access and keyboard validation. Physical testing remains open.
 
+Iteration 154 checked backup export feedback and a development key download in local Chrome. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 154, Backup export guidance (#56)
+
+Setup and the device page use the same download action. The new file password is distinct from the key unlock password. Known unlock errors focus the correct field. Unknown errors stay private and direct the user to check downloads. Missing keys have recovery guidance.
+
+**Red run.**
+
+With .env.example ran vitest on TradingAccounts.test.tsx at b0f7493. Three cases failed on actions, missing keys and uncertain downloads. At 8cc9581 nine cases failed across the page, connection flow and backup helper. Chrome with .env.ipfs.example and local-backup received a download but lacked a reminder to check it. At e8890e1 Chrome failed to focus the rejected unlock password. At 58462ce editing a different field lost the unlock warning and the missing key message lacked context.
+
+**Green run.**
+
+Focused page, wallet, backup and copy checks passed 2,014 cases. The focused Chrome download and retry passed. The full suite passed 6,722 tests in 290 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Replace the action or omit the new password distinction | Checked actions |
+| Revert the missing key message | Missing key remedy |
+| Return raw errors | Unknown export details |
+| Ignore an unlock refusal, clear it early or skip focus | Rejected key password |
+| Omit download guidance | Uncertain failure |
+| Omit the key context | Recovery helper |
+| Diverge from the shared action or claim a saved file | Setup download |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main aa8283c, #56, #259 restore labels and #261 export focus. Traced setup, key lookup, unlock, file creation and download. Checked helper use in signing and cancellation. Added tests for raw errors and confirmed a real wrong password with a development key in Chrome. Review found an unrelated edit cleared the warning and recovery text lacked a subject. Fixed both after failing tests and rechecked retry and download feedback.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. The Chrome test observes a download and filename for a development key. It cannot confirm a user retained the file. Next check local removal keyboard and touch access (#89). Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: b0f7493 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: b0f7493 | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+- TDD-red: 8cc9581 | src/lib/account/backup.test.ts | src/lib/account/backup.ts
+- TDD-red: 8cc9581 | src/features/connect/ConnectWallet.test.tsx | src/copy/setupReview.ts
+- TDD-red: e8890e1 | e2e/ipfs/local-backup.spec.ts | src/pages/TradingAccounts.tsx
+- TDD-red: 58462ce | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 58462ce | src/lib/account/backup.test.ts | src/copy/deviceRemoval.ts
+
 ## 2026-12-11 - Iteration 153, Backup export access (#89)
 
 A local key can be backed up while the chain is loading. Removal stays unavailable during that read. Backup controls have a minimum height of 44 CSS pixels. Password guidance and errors are linked to the fields. Cancel and download return focus to the button for the chosen key.
