@@ -168,3 +168,19 @@ it("does not move focus to an initial report or an unrelated result", async () =
   await screen.findByText(P.applied);
   expect(document.body).toHaveFocus();
 });
+
+it("does not reclaim focus when a user leaves the retry before a result", async () => {
+  let finish!: (state: string) => void;
+  mock.read.mockRejectedValueOnce(Error("offline")).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.checkFailed);
+  const retry = screen.getByRole("button", { name: P.check });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await screen.findByText(P.checking);
+  retry.blur();
+  expect(document.body).toHaveFocus();
+  await act(async () => { finish("applied"); });
+  await screen.findByText(P.applied);
+  expect(document.body).toHaveFocus();
+});
