@@ -62,6 +62,28 @@ describe("the one setup screen", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it.each(["0.0000001", "340282366920938463463374607431769"])(
+    "explains precision or size for %s and lets the user correct it before signing", async value => {
+      const { confirm } = open();
+      await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+      const input = screen.getByLabelText(/Most per trade/);
+      await userEvent.clear(input);
+      await userEvent.type(input, value);
+      await userEvent.click(screen.getByRole("button", { name: T.review }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(/smallest unit/i);
+      expect(screen.getByRole("alert")).toHaveTextContent(T.limitSize);
+      expect(input).toHaveValue(value);
+      expect(confirm).not.toHaveBeenCalled();
+      await userEvent.clear(input);
+      await userEvent.type(input, "12.000001");
+      await userEvent.click(screen.getByRole("button", { name: T.review }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(confirm.mock.calls[0][0].scope.max_order_notional).toBe("12000001");
+    }
+  );
+
   it("states D7's limits in the market's coin and confirms every market priced in it", async () => {
     const { confirm } = open();
     const review = await screen.findByRole("region", { name: S.title });

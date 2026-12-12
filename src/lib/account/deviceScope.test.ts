@@ -18,6 +18,9 @@ describe("the permissions a beginner reviews", () => {
     [{ quoteDecimals: 39 }, T.marketDetails],
     [{ perOrder: "0" }, T.invalid],
     [{ dailyWindow: 0 }, T.networkTiming],
+    [{ rolling: "1.1234567" }, T.limitSize],
+    [{ rolling: "340282366920938463463374607431769" }, T.limitSize],
+    [{ rolling: "999" }, T.invalid],
   ] as [Partial<typeof input>, string][])("uses checked setup guidance for %j", (change, guidance) => {
     expect(guidance).toBeTruthy();
     expect(() => buildDeviceScope({ ...input, ...change })).toThrow(guidance);
