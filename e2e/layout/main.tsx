@@ -50,7 +50,8 @@ createRoot(document.getElementById("root")!).render(
       <main className="flex-1 flex flex-col">
         {params.has("review") ? (
           <Sheet open label="Review trade">
-            <Review side={params.get("review") === "sell" ? "sell" : "buy"}
+            <Review fundedBalance={params.has("funded") ? "123456789.123456 VQ" : undefined}
+              side={params.get("review") === "sell" ? "sell" : "buy"}
               coins={{ base: "Unit", quote: "VQ", basePlaces: 6, quotePlaces: 6 }}
               quote={{ kind: "ok", qty: "123456789.123456", limitPrice: "1", avgPrice: "1",
                 pay: "123456789.123456", payMax: "123456789.123456", get: "123456789.123455",
