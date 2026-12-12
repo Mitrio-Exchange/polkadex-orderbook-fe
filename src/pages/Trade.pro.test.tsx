@@ -112,6 +112,16 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it("gives tick grouping and grouped prices touch targets", async () => {
+    await renderPro();
+    const grouping = screen.getByRole("combobox", { name: "Group prices by tick" });
+    await userEvent.selectOptions(grouping, "10");
+    const ask = screen.getByRole("button", { name: "Use ask price 10 VQ" });
+    expect(grouping).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    expect(ask).toHaveClass("min-h-[44px]");
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it.each(["side", "price", "amount", "type"])("clears the book announcement after a change of %s", async change => {
     await renderPro();
     const button = (name: string) => screen.getByRole("button", { name });

@@ -467,9 +467,9 @@ function OrderbookPanel({
 
   return (
     <Card className="flex flex-col overflow-hidden">
-      <div className="px-3 py-2 text-xs font-semibold text-muted border-b border-border flex justify-between">
+      <div className="px-3 py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
         <span>Order book</span>
-        <select aria-label={TERMINAL.grouping} value={multiple} onChange={event => setMultiple(Number(event.target.value) as 1 | 10 | 100)}>
+        <select className="min-h-[44px] min-w-[44px]" aria-label={TERMINAL.grouping} value={multiple} onChange={event => setMultiple(Number(event.target.value) as 1 | 10 | 100)}>
           {[1, 10, 100].map(n => <option key={n} value={n}>{n}x</option>)}
         </select>
         <span>{market?.quoteAsset?.ticker}</span>
