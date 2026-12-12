@@ -658,3 +658,14 @@ it.each(["lost", "moved"])("handles %s keyboard focus after a wallet refusal", a
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
   expect(wallet.inbound).toHaveBeenCalledOnce();
 });
+
+it("does not move focus to Send when it did not start there", async () => {
+  let finish!: (id: string) => void;
+  wallet.inbound.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+  render(<Bridge />);
+  enterAmount();
+  expect(document.body).toHaveFocus();
+  send();
+  await act(async () => finish("fixture"));
+  expect(document.body).toHaveFocus();
+});
