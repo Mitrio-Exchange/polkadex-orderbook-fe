@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 183, Advanced sizing access (#89)
+
+Advanced sizing presets form a named Share of funds group on each side. The four buttons and slider have keyboard focus rings and at least 44px touch targets.
+
+**Red run.**
+
+With .env.example, Trade.drafts.test.tsx at 96179b6 reported 1 failed and 73 passed. The share group was missing. Chrome with .env.ipfs.example measured 26px buttons and a 16px slider. At 2c77657 Vitest reported 2 failed and 73 passed including the missing slider focus style. Chrome failed both cases including zero grouped buttons on desktop.
+
+**Green run.**
+
+All 119 focused draft, Advanced and sizing tests passed. The full suite passed 6,976 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 89 layout, 40 hosted, 22 static-site and one maintenance case. The controls fit at 320px with normal and double text size. Buy and Sell each had four grouped presets at 1280 by 720 and one group remained at 1279px.
+
+**Mutation probes.**
+
+Seven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove the group role or its name | Keyboard preset selection |
+| Drop button focus styling | Focus indicator on each choice |
+| Drop slider focus styling | Tab from the last preset |
+| Force all choices to 25% | Enter on 50% |
+| Remove button or range minimum height | Phone touch bounds |
+
+**Pre-submission review.**
+
+Compared the full diff with main 6438244, #89, #294 duration guidance and #293 option access. Traced preset selection, Enter handling, Tab order, range changes and missing funds. Review added failing slider focus and desktop group tests before implementation. Rechecked exact quantities and confirmed that Enter on a preset only edits the amount even with review skipped. No calculation or placement code changed.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, screen readers, physical devices, mobile keyboards, switching apps, actual zoom, reduced motion and phone performance budgets. Chrome used signed-out controls. Keyboard selection used simulated funds. Next check the small share remedy and stale warnings (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 96179b6 | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderSizingControls.tsx
+- TDD-red: 96179b6 | e2e/tests/13-wallet-draft.spec.ts | src/components/trading/OrderSizingControls.tsx
+- TDD-red: 2c77657 | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderSizingControls.tsx
+- TDD-red: 2c77657 | e2e/tests/13-wallet-draft.spec.ts | src/components/trading/OrderSizingControls.tsx
+
 ## 2026-12-12 - Iteration 182, Order duration guidance (#56)
 
 Advanced order review no longer shows "Expires Never" for orders that must trade immediately or cancel. Waiting orders still show the chosen deadline or Never. Time in force help explains expiry and how to enable Post only and expiry for a waiting order.
