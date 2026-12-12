@@ -133,6 +133,8 @@ Iteration 132 verified the Advanced error callback for four confirmed refusals a
 
 Iteration 133 checked the Simple side selector and its amount panel in Chrome. Actual screen reader and device qualification remains open (#89).
 
+Iteration 134 checked Simple and Advanced refusal guidance and ambiguous write handling. Broader copy review remains open (#56).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
