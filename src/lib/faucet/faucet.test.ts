@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 
+import { copyProblems } from "@/copy/check";
 import { CHAIN } from "@/config/brand";
 import {
   FAUCET_NETWORKS,
@@ -403,5 +404,24 @@ describe("test coin guidance", () => {
     expect(local.title).toContain(CHAIN.name);
     expect(local.title).not.toMatch(/tokens/i);
     expect(dripSummary({ amount: "7", token: coin, network: "sepolia" }).title).toMatch(/Sepolia/);
+  });
+});
+
+describe("network-specific test coin guidance", () => {
+  it("does not accept an incomplete Ethereum paste as a local address", () => {
+    for (const text of ["0x" + "1".repeat(39), "0x" + "g".repeat(40)]) {
+      const error = addressProblem("polkadex", text);
+      expect(error).toContain(CHAIN.name);
+      expect(error).not.toMatch(/switch.*Sepolia/i);
+    }
+  });
+  it("explains which letters are valid in a Sepolia address", () => {
+    expect(addressProblem("sepolia", "0x" + "z".repeat(40))).toMatch(/a to f|a-f/i);
+  });
+  it.each(FAUCET_NETWORKS)("checks readable network guidance for $id using the displayed name", network => {
+    const summary = dripSummary({ amount: "1", token: token("USDC"), network: network.id });
+    const messages = [summary.title, summary.body, network.purpose, nativeTokenNote(),
+      addressProblem(network.id, network.id === "sepolia" ? SS58 : EVM)!];
+    for (const text of messages) expect(copyProblems(text), text).toEqual([]);
   });
 });
