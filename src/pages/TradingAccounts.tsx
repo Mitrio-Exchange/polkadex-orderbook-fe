@@ -160,7 +160,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
   const [problem, setProblem] = useState<{ message: string } | null>(null);
   const error = problem?.message;
   const setError = (message: string | null) => setProblem(message ? { message } : null);
-  const removalTrigger = useRef<HTMLButtonElement>(null);
+  const removalTrigger = useRef<HTMLButtonElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const unlockId = useId();
   const unlockFailed = error === R.unlockFailed;
@@ -268,6 +268,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                   size="sm"
                   variant="ghost"
                   className="min-h-[44px]"
+                  aria-expanded={removing?.address === e.address && removing.kind === "device"}
                   onClick={event => {
                     removalTrigger.current = event.currentTarget;
                     setRemoving(
