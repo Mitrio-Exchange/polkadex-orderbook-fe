@@ -916,6 +916,18 @@ describe("writes (api.md §5, §6)", () => {
     expect(called("POST", "/orders")).toHaveLength(1);
   });
 
+  it("explains which device to unlock before placing an order and sends nothing", async () => {
+    const venue = service();
+    const market = (await venue.markets()).markets[0];
+    const sealed = keyring.addFromJson(proxy.toJson("secret"));
+    const order = venue.account({ ...trader, pair: () => sealed }).place({
+      market, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002,
+    });
+    await expect(order).rejects.toMatchObject({ kind: "locked", message: expect.stringMatching(/^Unlock this device/i) });
+    expect(called("POST", "/orders")).toHaveLength(0);
+    expect(called("POST", "/auth/session")).toHaveLength(0);
+  });
+
   it("places a limit order of whole lots at a whole tick, signed by the trading key with the next nonce", async () => {
     const venue = service();
     const m = (await venue.markets()).markets[0];

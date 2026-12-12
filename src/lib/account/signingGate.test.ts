@@ -131,3 +131,10 @@ it.each([true, false, undefined])("refuses a blank local key before unlock or wr
     });
   }
 });
+
+it("does not treat the same wallet padded with spaces as a separate device key", () => {
+  expect(signingRoute({ mainAddress: " 5Main ", tradeAddress: "5Main" })).toBe("extension");
+});
+it("blocks whitespace even when the caller reports an unlocked key", () => {
+  expect(gateDecision({ route: "local", address: "  ", isLocked: false }).action).toBe("blocked");
+});
