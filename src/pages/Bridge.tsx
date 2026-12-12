@@ -160,27 +160,27 @@ function BridgeForm({
   const capacity = unavailable || unread
     ? { movable: false as const, reason: unavailable ? B.missingRoute : B.unread }
     : bridgeCapacity({
-    coin: display(token.ticker),
-    places,
-    assetIsGasCurrency,
-    assetBalance: typeof balance === "number" ? balance : null,
-    gasBalance: typeof balance === "number" && assetIsGasCurrency ? balance : null,
-    /*
-      NULL, and this was wrong in my first version.
+        coin: display(token.ticker),
+        places,
+        assetIsGasCurrency,
+        assetBalance: typeof balance === "number" ? balance : null,
+        gasBalance: typeof balance === "number" && assetIsGasCurrency ? balance : null,
+        /*
+          NULL, and this was wrong in my first version.
 
-      I passed `amt * relayerRate` here, which is the RELAYER FEE - a different
-      cost with a different payer. feeBreakdown.ts already records it as
-      `payer: "from-the-amount"`: it is deducted from what the user receives,
-      not from the balance that pays gas. Reserving it here double-counted it,
-      and it says nothing about the constraint that actually binds.
+          I passed `amt * relayerRate` here, which is the RELAYER FEE - a different
+          cost with a different payer. feeBreakdown.ts already records it as
+          `payer: "from-the-amount"`: it is deducted from what the user receives,
+          not from the balance that pays gas. Reserving it here double-counted it,
+          and it says nothing about the constraint that actually binds.
 
-      Source-chain gas is genuinely unquotable from this screen - the same
-      position gasReadiness() takes, reporting it as unknown rather than zero.
-      So it is null, and for a native asset that means Max is disabled with an
-      explanation rather than filled with a figure known to fail.
-    */
-    gas: null,
-  });
+          Source-chain gas is genuinely unquotable from this screen - the same
+          position gasReadiness() takes, reporting it as unknown rather than zero.
+          So it is null, and for a native asset that means Max is disabled with an
+          explanation rather than filled with a figure known to fail.
+        */
+        gas: null,
+      });
 
 
   // An EVM wallet is needed on both sides: the funding source (deposit) or the
@@ -431,6 +431,7 @@ function BridgeLiveInner() {
           recipient: evmAddress,
           senderAddress: polkadexAddress,
           assetId: outboundId,
+          expectedDecimals: outboundPlaces,
         });
         toast.info(B.sent(SUBSTRATE.name), { description: B.outbound(EVM.name) });
       }

@@ -92,6 +92,7 @@ export function useAllSubstrateBalances(
         const tickerToDecimals = new Map<string, number>();
         try {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const seen = new Set<string>();
           const entries = await (api.query.assets.metadata as any).entries();
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           for (const [storageKey, meta] of entries as [any, any][]) {
@@ -99,7 +100,14 @@ export function useAllSubstrateBalances(
             const m = meta.toJSON() as Record<string, unknown>;
             const sym = decodeBytes(m?.symbol);
             if (!sym) continue;
-            tickerToAssetId.set(sym.toUpperCase(), assetId);
+            const key = sym.toUpperCase();
+            if (seen.has(key)) {
+              tickerToAssetId.delete(key);
+              tickerToDecimals.delete(key);
+              continue;
+            }
+            seen.add(key);
+            tickerToAssetId.set(key, assetId);
 
             // decimals is a plain number in the metadata JSON. Guard against
             // 0/undefined rather than trusting it: a missing value would become

@@ -48,6 +48,8 @@ export type SubstrateToEvmParams = {
   recipient: string; // EVM 0x address on Sepolia
   senderAddress: string; // Substrate ss58 address on Polkadex
   assetId: number;
+  /** Compare only. The fresh read is the sole source of the scale. */
+  expectedDecimals?: number;
   /** Relayer fee in the same asset+units as `amount`. Default 0 (testnet). */
   relayerFee?: number;
 };
@@ -87,6 +89,9 @@ export async function transferSubstrateToEvm(
   }
 
   const decimals = await getAssetDecimals(api, assetId);
+  if (params.expectedDecimals !== undefined && params.expectedDecimals !== decimals) {
+    throw new Error("Bridge asset scale changed");
+  }
   const amountBigInt = bridgeUnits(amount, decimals);
   const relayerFeeBigInt = relayerFee === 0 ? 0n : bridgeUnits(String(relayerFee), decimals);
 
