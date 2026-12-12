@@ -7,6 +7,56 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 212, Test coin request outcomes (#56)
+
+Test coin requests require an explicit success reply. The form distinguishes a refused request, a rate limit, an address setup problem and an unknown outcome. It keeps the destination fixed while waiting, clears stale results after edits and stops before requesting coins if the user leaves during setup.
+
+**Red run.**
+
+With .env.example at e1e38aa, 12 failed and 1,964 passed. At 6f498cf, 16 failed and 1,965 passed including mismatched replies and pending edits. At 59a97e7, 3 failed and 1,986 passed for departure, registration identity and an explicit refusal on HTTP 201.
+
+**Green run.**
+
+All 1,989 focused tests passed. The full suite passed 7,216 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 155 layout, 47 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Fourteen mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Accept malformed reply | Unconfirmed request |
+| Ignore explicit refusal | HTTP 201 |
+| Ignore asset mismatch | Different coin |
+| Ignore token mismatch | Sepolia coin |
+| Ignore address mismatch | Sepolia address |
+| Drop rate limit branch | Wait remedy |
+| Drop setup branch | Registration refusal |
+| Treat lost reply as refused | Unknown outcome |
+| Treat gateway failure as refused | Gateway error |
+| Retain old result | Coin change |
+| Allow address edits | Pending destination |
+| Continue after leaving | Registration exit |
+| Skip address comparison | Registration mismatch |
+| Remove wait guidance | Shared copy |
+
+The setup mutation initially passed because both messages mentioned the address. Tightened the assertion at 30c2366 and repeated all probes.
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 4fa13b5, #56, #323 wallet changes, the client contract and both network flows. Review found that leaving during registration could still start a request. Registration for another address also advanced and a negative HTTP 201 reply lacked the correction step. Added failing tests, fixed all three and reviewed the final diff. No automatic retries.
+
+**Remaining work.**
+
+Keep #56 open for the wider wording audit and independent review. Responses were simulated. No live faucet or chain qualification. Next check test coin form access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: e1e38aa | src/pages/Faucet.test.tsx | src/pages/Faucet.tsx
+- TDD-red: e1e38aa | src/lib/faucet/api.test.ts | src/lib/faucet/api.ts
+- TDD-red: e1e38aa | src/copy/copy.test.ts | src/copy/faucet.ts
+- TDD-red: 6f498cf | src/pages/Faucet.test.tsx | src/pages/Faucet.tsx
+- TDD-red: 6f498cf | src/lib/faucet/api.test.ts | src/lib/faucet/api.ts
+- TDD-red: 59a97e7 | src/pages/Faucet.test.tsx | src/pages/Faucet.tsx
+
 ## 2026-12-12 - Iteration 211, Wallet choice access (#89)
 
 Wallet buttons expose a name and a separate readiness description. Address choices show the full wallet address so people can distinguish matching names and address ends. Long labels wrap. Keyboard focus shows the start of a choice taller than the viewport.

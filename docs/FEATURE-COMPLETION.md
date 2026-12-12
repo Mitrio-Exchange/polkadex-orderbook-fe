@@ -289,6 +289,8 @@ Iteration 210 checked Wallet discovery guidance. Wider copy review remains open.
 
 Iteration 211 checked Wallet choice access. Physical device qualification remains open.
 
+Iteration 212 checked Test coin request outcomes. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
