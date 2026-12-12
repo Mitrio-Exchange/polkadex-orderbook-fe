@@ -69,3 +69,13 @@ it("invalidates an earlier read on refetch even for the same wallet", async () =
   await act(async () => { resolve(3000000n); await pending; });
   expect(result.current.balances.get("USDC")).toBe(0);
 });
+
+it("does not revive old funds on a quick switch back to the first wallet", async () => {
+  read.mockResolvedValueOnce(5000000n).mockReturnValue(new Promise(() => {}));
+  const { result, rerender } = renderHook(wallet, { initialProps: address("1") });
+  await waitFor(() => expect(result.current.balances.get("USDC")).toBe(5));
+  rerender(address("2"));
+  rerender(address("1"));
+  expect(result.current.isLoading).toBe(true);
+  expect(result.current.balances.size).toBe(0);
+});
