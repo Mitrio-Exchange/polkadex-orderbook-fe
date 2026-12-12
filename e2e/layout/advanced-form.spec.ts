@@ -46,3 +46,16 @@ for (const [width, text] of [[320, 100], [320, 200], [1024, 100], [1279, 100], [
     }
   });
 }
+
+test("a pending Advanced order keeps its full name inside the phone at large text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/e2e/layout/index.html?advancedWaiting&connected&text=200&longTradeUnits&orderPending");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const action = main.getByRole("button", { name: "Buy WWWWWWWWWWWW", exact: true });
+  await expect(action).toHaveAttribute("aria-busy", "true");
+  await expect(action).toBeDisabled();
+  await action.scrollIntoViewIfNeeded();
+  await expect.soft(action).toBeInViewport({ ratio: 0.99, timeout: 600 });
+  expect(await action.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
