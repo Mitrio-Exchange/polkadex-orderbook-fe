@@ -305,3 +305,48 @@ it("keeps non-error rejections out of file guidance", async () => {
   await choose();
   expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
 });
+
+it("focuses the transfer save warning on each failed keyboard attempt", async () => {
+  r.restore.mockRejectedValue(Error(T.fileStoreFailed));
+  view();
+  await choose();
+  const action = await screen.findByRole("button", { name: T.fileUse });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    action.focus();
+    await userEvent.keyboard("{Enter}");
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveFocus();
+    expect(warning).toHaveAttribute("tabindex", "-1");
+    expect(r.restore).toHaveBeenCalledTimes(attempt);
+    expect(action).toBeEnabled();
+  }
+});
+
+it("leaves focus on the file disclosure if a transfer save fails late", async () => {
+  let reject!: (error: Error) => void;
+  r.restore.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+  view();
+  await choose();
+  const action = await screen.findByRole("button", { name: T.fileUse });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  const disclosure = screen.getByText(T.fileTitle);
+  disclosure.focus();
+  await act(async () => { reject(Error(T.otherTab)); });
+  expect(await screen.findByRole("alert")).toHaveTextContent(T.otherTab);
+  expect(disclosure).toHaveFocus();
+});
+
+it.each(["prepare", "browser"])("focuses the transfer download warning after a %s error", async stage => {
+  r.attempt = file;
+  if (stage === "prepare") r.exportFile.mockImplementationOnce(() => { throw Error("missing"); });
+  else vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("blocked"); });
+  view();
+  const action = screen.getByRole("button", { name: T.fileSave });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  const warning = await screen.findByRole("alert");
+  expect(warning).toHaveFocus();
+  expect(action).toHaveAccessibleDescription(expect.stringContaining(warning.textContent!));
+  expect(r.attempt).toBe(file);
+});
