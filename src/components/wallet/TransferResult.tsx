@@ -62,7 +62,7 @@ function ReferenceCopy({ hash }: { hash: string }) {
       aria-describedby={state === "failed" ? `${id} ${id}-error` : id}>
       {T.copy}
     </Button>
-    {state === "copied" && <p role="status">{T.copied}</p>}
+    <p role="status" aria-label={T.copy} className="empty:sr-only">{state === "copied" ? T.copied : null}</p>
     {state === "failed" && <p id={`${id}-error`} role="alert">{T.copyFailed}</p>}
   </div>;
 }
