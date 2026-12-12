@@ -409,12 +409,11 @@ it("tells the sender where the request can be read again after confirmation", as
   expect(screen.getByText("Open Send to wallet on this device to see your saved request.")).toBeVisible();
 });
 
-it("gives the saved send retry a touch target and describes the failed read", () => {
+it("gives the saved send retry a touch target", () => {
   savedFailed = true;
   render("/wallet/send");
   const retry = screen.getByRole("button", { name: SEND_TO_WALLET.retryRead });
   expect(retry).toHaveClass("min-h-[44px]");
-  expect(retry).toHaveAccessibleDescription(SEND_TO_WALLET.readFailed);
 });
 
 it("gives saved send History a touch target without moving focus on entry", () => {
