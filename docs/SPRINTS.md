@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 158, Exchange removal feedback (#56)
+
+Exchange key removal now gives a fee lookup remedy for unfamiliar estimate errors and asks traders to check status when a request outcome is unknown. Known fee, wallet and controller refusals retain their own guidance. The confirmation field shares the checked wording with the visible warning.
+
+**Red run.**
+
+Vitest with .env.example on TradingAccounts.test.tsx at c41ad62 showed internal fee detail, private wallet detail and a generic saved status message in four failing cases. At 46ef779 nine cases failed across the page and deviceRemoval.test.ts, including lookalike delivery claims and the missing controller helper. At 7a56ead a network error reproduced a wallet instruction and a changed error message exposed a private diagnostic.
+
+**Green run.**
+
+All 1,988 focused page, controller, fee, recovery and copy checks passed. The full suite passed 6,755 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome regression checks passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 11 mutations failed tests and were restored before final checks.
+
+| Change | Failing check |
+| --- | --- |
+| Forward raw request errors or replace unknown status with generic failure | Unfamiliar request outcome |
+| Hide a checked fee mismatch | Checked fee mismatch |
+| Return raw estimate errors | Unfamiliar fee details |
+| Read mutable diagnostics or drop the controller error class | Local preparation refusal |
+| Accept network wallet lookalikes or lose the missing selection remedy | Checked remedies and untrusted claims |
+| Drop fee kind, reason or copy checks | Checked remedies and untrusted claims |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main b47de4a, #56, #265 local feedback and #266 accessible fee descriptions. Traced fee lookup, wallet selection, preparation, saved attempts and send uncertainty. Review found network text could resemble the wallet instruction and mutable controller messages could contain diagnostics. Added failing tests, preserved the original controller remedy separately and narrowed the plain Error case to the wallet hook message. Rechecked the final diff, retry focus and local removal.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. The missing selection hook still uses a plain Error with the exact checked wallet wording. Fee and signing checks used simulated providers. No live transaction was submitted. Next check saved removal status access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: c41ad62 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 46ef779 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 46ef779 | src/lib/account/deviceRemoval.test.ts | src/lib/account/deviceRemoval.ts
+- TDD-red: 7a56ead | src/lib/account/deviceRemoval.test.ts | src/lib/account/deviceRemoval.ts
+- TDD-red: 7a56ead | src/pages/TradingAccounts.test.tsx | src/lib/account/deviceRemoval.ts
+
 ## 2026-12-12 - Iteration 157, Exchange removal fee review access (#89)
 
 Opening exchange key removal focuses the review before typing. The confirmation field describes the consequences, waiting orders and current fee or warning. A rejected submission focuses its warning. Cancellation returns to the opener or to the key name if the opener became disabled. The review controls have a minimum height of 44 CSS pixels.
