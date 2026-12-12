@@ -622,6 +622,15 @@ describe("Advanced recent trades", () => {
     expect(panel().queryByRole("alert")).toBeNull();
   });
 
+  it("identifies cached trades while the read waits for a connection", async () => {
+    data.tradesPaused = true;
+    data.trades = [{ price: 7.25, qty: 1 }];
+    await renderPro();
+    expect(panel().getByRole("status")).toHaveTextContent(/last check.*connection/i);
+    expect(panel().getByText("7.25")).toBeVisible();
+    expect(panel().queryByRole("button")).toBeNull();
+  });
+
   it("offers a keyboard retry after failure without calling it empty", async () => {
     data.tradesFailed = true;
     await renderPro();
