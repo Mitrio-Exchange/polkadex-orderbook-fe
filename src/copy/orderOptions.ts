@@ -9,6 +9,8 @@ import { TERMS, inSentence } from "./terms";
 
 const GTC = "Good until cancelled";
 
+const restingHelp = `Choose ${GTC} to use ${ADVANCED_TERMS.postOnly} or set an expiry.`;
+
 export const ORDER_OPTIONS = {
   skipReview: `Place orders without review when I trade in ${TERMS.advanced}`,
   skipHelp: `${TERMS.advancedView} only. ${TERMS.simple} trades still need a review.`,
@@ -43,9 +45,9 @@ export const ORDER_OPTIONS = {
     fok: "Trade all now or cancel",
   },
   tifHelp: {
-    gtc: "Waits in the book until it trades or you cancel it.",
-    ioc: "Trades what it can at once. The rest is cancelled.",
-    fok: "Trades in full at once, or not at all.",
+    gtc: "The order waits until it trades or you cancel it. If you set an expiry, it stops waiting then.",
+    ioc: `Trades what it can at once. The rest is cancelled. ${restingHelp}`,
+    fok: `Trades in full at once, or not at all. ${restingHelp}`,
   },
   postOnly: ADVANCED_TERMS.postOnly,
   postOnlyHelp: "Placed only if it waits in the book. Refused if it would trade at once.",
