@@ -1,0 +1,50 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { BridgeProvider, useBridgeProvider } from "./BridgeProvider";
+
+const fixture = vi.hoisted(() => ({
+  address: "first", account: vi.fn(), metadata: vi.fn(),
+}));
+vi.mock("@orderbook/core/providers/user/profile", () => ({
+  useProfile: () => ({ selectedAddresses: { mainAddress: fixture.address } }),
+}));
+vi.mock("wagmi", () => ({ useAccount: () => ({}), useBalance: () => ({}) }));
+vi.mock("@/lib/hyperbridge/useHyperbridgeFees", () => ({ useHyperbridgeFees: () => ({ fees: {} }) }));
+vi.mock("@/lib/hyperbridge/useSubstrateNativeBalance", () => ({ useSubstrateNativeBalance: () => ({ balance: null }) }));
+vi.mock("@/lib/hyperbridge/useAllEvmTokenBalances", () => ({
+  useAllEvmTokenBalances: () => ({ balances: new Map() }),
+}));
+vi.mock("@/lib/hyperbridge/substrateApiSingleton", () => ({
+  getSubstrateApi: async () => ({ query: { assets: {
+    metadata: { entries: fixture.metadata }, account: fixture.account,
+  } } }),
+}));
+
+beforeEach(() => {
+  fixture.address = "first";
+  fixture.metadata.mockResolvedValue([[{ args: [3] }, { toJSON: () => ({ symbol: "WETH", decimals: 12 }) }]]);
+  fixture.account.mockResolvedValue({ toJSON: () => ({ balance: "1500000000000" }) });
+});
+
+it("reads the selected wallet at the chain scale and drops the old balance on wallet change", async () => {
+  const { result, rerender } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  act(() => result.current.onSwitchChain());
+  await waitFor(() => expect(result.current.selectedAssetBalance).toBe(1.5));
+  expect(fixture.account).toHaveBeenCalledWith("3", "first");
+  expect(result.current.substrateAssetIds.get("WETH")).toBe("3");
+  expect(result.current.substrateDecimals.get("WETH")).toBe(12);
+  fixture.account.mockImplementationOnce(() => new Promise(() => {}));
+  fixture.address = "second";
+  rerender();
+  expect(result.current.selectedAssetBalance).toBeUndefined();
+  expect(result.current.substrateAssetIds.size).toBe(0);
+  await waitFor(() => expect(fixture.account).toHaveBeenCalledWith("3", "second"));
+});
+
+it("keeps a failed balance read distinct from an empty wallet", async () => {
+  fixture.account.mockRejectedValueOnce(new Error("offline"));
+  const { result } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  act(() => result.current.onSwitchChain());
+  await waitFor(() => expect(result.current.substrateAssetIds.get("WETH")).toBe("3"));
+  expect(result.current.selectedAssetBalance).toBeUndefined();
+});

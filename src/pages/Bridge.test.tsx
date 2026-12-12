@@ -12,6 +12,7 @@ import { Bridge } from "./Bridge";
 const wallet = vi.hoisted(() => ({
   live: true,
   assetBalance: 5,
+  decimals: 12,
   ids: new Map<string, string>(),
   nativeBalance: 2 as number | null,
   chainId: 0,
@@ -33,6 +34,7 @@ vi.mock("@/components/bridge/BridgeProvider", () => ({
   useBridgeProvider: () => ({
     isEvmSource: true, onSwitchChain: vi.fn(), onSelectAsset: vi.fn(),
     setTransferAmount: vi.fn(), selectedAssetBalance: wallet.assetBalance, substrateAssetIds: wallet.ids,
+    substrateDecimals: new Map([["WETH", wallet.decimals]]),
   }),
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
@@ -65,6 +67,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   wallet.live = true;
   wallet.assetBalance = 5;
+  wallet.decimals = 12;
   wallet.ids = new Map([["WETH", "3"]]);
   wallet.nativeBalance = 2;
   activeNetwork.network = "testnet";
@@ -468,4 +471,34 @@ it("does not lose a digit when checking available funds", () => {
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "5.000000000000000001" } });
   expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
   expect(screen.getByRole("alert")).toHaveTextContent(/5 ETH/);
+});
+
+it("applies source metadata to outbound Max and precision checks", () => {
+  wallet.decimals = 6;
+  wallet.assetBalance = 1.12345678;
+  render(<Bridge />);
+  swap();
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  const amount = screen.getByRole("textbox");
+  expect(amount).toHaveValue("1.123456");
+  fireEvent.change(amount, { target: { value: "1.0000001" } });
+  expect(amount).toHaveAccessibleDescription(/6.*places/i);
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+});
+
+it("keeps missing source precision out of the submit path", () => {
+  wallet.decimals = 0;
+  render(<Bridge />);
+  swap();
+  enterAmount();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+});
+
+it("does not offer to send from an unread balance", () => {
+  wallet.assetBalance = undefined as unknown as number;
+  render(<Bridge />);
+  swap();
+  enterAmount();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent(/check.*balance/i);
 });
