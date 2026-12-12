@@ -176,3 +176,11 @@ describe("searching the public market list", () => {
     expect(screen.queryByText(HOME.noMarkets)).toBeNull();
   });
 });
+
+it("keeps a pair with a blank display name searchable and its actions named", async () => {
+  data.list = [market("local:1-local:7", " ", {})];
+  open();
+  await userEvent.type(screen.getByRole("textbox"), "LOCAL:1");
+  expect(screen.getByRole("button", { name: "local:1-local:7" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add local:1-local:7 to favourites" })).toBeVisible();
+});

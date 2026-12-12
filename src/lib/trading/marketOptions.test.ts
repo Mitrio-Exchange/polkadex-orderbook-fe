@@ -63,3 +63,9 @@ it("keeps both ticker symbols searchable when the displayed pair uses different 
   const result = marketOptions({ list: [pair], current: pair, id: A.id, loading: false, failed: false });
   expect(result.options[0].names).toEqual(expect.arrayContaining(["Coastal Coin", "SEA", "VDL"]));
 });
+
+it("offers the same fallback label in the finder for a blank pair name", () => {
+  const blank = { ...A, name: "   " };
+  const result = marketOptions({ list: [blank], current: blank, id: A.id, loading: false, failed: false });
+  expect(result.options[0].label).toBe(A.id);
+});
