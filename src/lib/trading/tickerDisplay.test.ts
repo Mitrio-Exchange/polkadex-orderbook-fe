@@ -182,3 +182,12 @@ it("rounds capped volume without losing integer precision", () => {
   expect(tickerNumber("1e9999999")).toBe(UNKNOWN_FIGURE);
   expect(tickerNumber(-1)).toBe(UNKNOWN_FIGURE);
 });
+
+it("counts only displayable prices and volumes and valid signed changes as data", () => {
+  expect(hasTickerData({ last: "1bad" })).toBe(false);
+  expect(hasTickerData({ volume: -1 })).toBe(false);
+  expect(dayFiguresShown([{ volume: "-1" }, { price_change_percent_num: "3bad" }])).toBe(false);
+  expect(tickerChange("-1.5bad")).toEqual({ text: UNKNOWN_FIGURE, tone: "unknown" });
+  expect(tickerChange("+1.25")).toEqual({ text: "+1.25%", tone: "up" });
+  expect(dayFiguresShown([{ price_change_percent_num: "-1" }])).toBe(true);
+});
