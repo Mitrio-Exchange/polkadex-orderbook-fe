@@ -318,6 +318,37 @@ describe("connecting through a reviewed device setup", () => {
     expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
   });
 
+  it("distinguishes same-name device keys with matching address ends before keyboard selection", async () => {
+    provider.proxiesAccounts = ["A", "B"].map(letter => "5GrwvaEF" + letter.repeat(32) + "LkJkutQY");
+    provider.localTradingAccounts = provider.proxiesAccounts.map(address => ({
+      address, meta: { name: "Laptop" },
+    }));
+    await reachSetup();
+    const rows = await screen.findAllByRole("button", { name: /Laptop/ });
+    expect(rows).toHaveLength(2);
+    for (const [index, row] of rows.entries()) {
+      const address = provider.proxiesAccounts[index];
+      expect(row).toHaveTextContent(address);
+      expect(row).toHaveAccessibleName("Laptop");
+      expect(row).toHaveAccessibleDescription(address);
+    }
+    expect(rows[0]).toHaveFocus();
+    await userEvent.keyboard("{Tab}{Enter}");
+    expect(provider.onSelectTradingAccount).toHaveBeenCalledOnce();
+    expect(provider.onSelectTradingAccount).toHaveBeenCalledWith(provider.localTradingAccounts[1]);
+  });
+
+  it("describes an unavailable device key with its full address and recovery guidance", async () => {
+    const address = "5GrwvaEF" + "C".repeat(32) + "LkJkutQY";
+    provider.proxiesAccounts = [address];
+    await reachSetup();
+    const key = screen.getByText(S.keyElsewhere).closest("button")!;
+    expect(key).toBeDisabled();
+    expect(key).toHaveAccessibleDescription(address + " " + S.keyElsewhere);
+    expect(key).toHaveTextContent(address);
+    expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
+  });
+
   it("moves device key focus past unavailable keys and selects with Enter", async () => {
     provider.proxiesAccounts = ["key-elsewhere", "key-here"];
     provider.localTradingAccounts = [{ address: "key-here", meta: { name: "Laptop" } }];
