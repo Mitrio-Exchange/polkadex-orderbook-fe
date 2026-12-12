@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { TERMINAL } from "@/copy/terminal";
 import { useCancelOrder } from "@orderbook/core/hooks";
@@ -37,16 +37,22 @@ export function CancelOrderButton({ order }: { order: CancellableOrder }) {
   const [error, setError] = useState<string | null>(null);
 
   const eligible = cancelEligibility(order);
+  const descriptionId = useId();
+  const alertId = useId();
+  const problem = error ?? gate.blocked;
+  const description = [
+    order.orderId && TERMINAL.orderNumber(order.orderId),
+    !eligible.canCancel && eligible.reason,
+  ].filter(Boolean).join(". ");
 
   return (
     <>
       <button
         type="button"
         disabled={!eligible.canCancel || cancel.isPending}
-        // The tooltip carries the REASON. "Already filled" and "we cannot
-        // identify this market" call for different responses from the user, so
-        // a single disabled state that explains nothing is not enough.
-        title={eligible.canCancel ? TERMINAL.cancelOne : eligible.reason}
+        aria-busy={cancel.isPending || undefined}
+        aria-describedby={problem ? `${descriptionId} ${alertId}` : descriptionId}
+        title={description}
         onClick={async () => {
           if (!eligible.canCancel) return;
           setError(null);
@@ -65,13 +71,14 @@ export function CancelOrderButton({ order }: { order: CancellableOrder }) {
             }
           });
         }}
-        className="text-muted hover:text-down disabled:opacity-40 disabled:hover:text-muted underline underline-offset-2 text-xs"
+        className="min-w-[44px] min-h-[44px] max-w-full [overflow-wrap:anywhere] text-muted hover:text-down disabled:opacity-40 disabled:hover:text-muted underline underline-offset-2 text-xs"
       >
         {cancel.isPending ? TERMINAL.cancellingOne : TERMINAL.cancel}
       </button>
-      {(error || gate.blocked) && (
-        <span role="alert" className="block text-[11px] text-down mt-1">
-          {error ?? gate.blocked}
+      <span id={descriptionId} hidden>{description}</span>
+      {problem && (
+        <span id={alertId} role="alert" className="block text-xs [overflow-wrap:anywhere] text-down mt-1">
+          {problem}
         </span>
       )}
       <UnlockModal

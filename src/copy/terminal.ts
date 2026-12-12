@@ -25,7 +25,7 @@ export const TERMINAL = {
   coverage: "Only the most recent orders and trades are shown.",
   waitingTrades: "Waiting trades",
   cancel: "Cancel",
-  cancelOne: "Cancel this order",
+  orderNumber: (id: string) => `Order ${id}`,
   cancelOnePurpose: "cancel this order",
   cancellingOne: "Cancelling order...",
   cancelledOne: (id: string) => `Order cancelled: ${id}`,
