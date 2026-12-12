@@ -218,5 +218,17 @@ test("checks saved transfer node access and correction at 320 CSS pixels", async
   await page.keyboard.press("Enter");
   await expect(link).toHaveAttribute("aria-invalid", "true");
   await expect(link).toBeFocused({ timeout: 600 });
+  const error = page.getByText(transfer.nodeUrl, { exact: true });
+  await expect(error).toBeVisible();
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+  for (const control of [disclosure, link, check, error]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+    if (control !== link) {
+      expect.soft(await control.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  }
   expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBe(saved);
 });
