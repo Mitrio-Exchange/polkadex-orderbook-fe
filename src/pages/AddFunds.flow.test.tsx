@@ -597,7 +597,10 @@ it.each(["waiting", "failed", "applied"])("guides the trader after a confirmed t
   expect(await screen.findByText(P.finalized)).toBeVisible();
   expect(screen.queryByText(P.failed)).toBeNull();
   if (state === "applied") {
+    expect(screen.getByText(P.applied)).toHaveTextContent(/exchange.*caught up/i);
+    expect(screen.getByText(P.applied)).not.toHaveTextContent(/transfer was added|credited/i);
     expect(screen.getByText(P.reported)).toHaveTextContent(TERMS.funds);
+    expect(screen.getByText(P.reported)).toHaveTextContent(/does not confirm.*balance/i);
     expect(screen.getByRole("link", { name: P.funds })).toHaveAttribute("href", WALLET.root);
     expect(screen.queryByRole("button", { name: P.check })).toBeNull();
   } else {
