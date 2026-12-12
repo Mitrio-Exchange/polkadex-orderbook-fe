@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 139. Simple result controls meet the touch target in local Chrome. Physical qualification remains open (#89). Next check device setup guidance (#56).
+
 2026-12-11, Iteration 138. Transfer checks reject malformed and oversized amounts before signing. The copy audit remains open (#56). Next check Simple result touch targets (#89).
 
 2026-12-11, Iteration 137. Simple retry returns focus to the amount. Device and assistive technology checks remain open (#89). Next is send validation (#56).
