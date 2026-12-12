@@ -97,7 +97,7 @@ export function Trade() {
   const chosen = useRef<string | null>(null);
   const navigate = useNavigate();
   const chooseMarket = (next: string) => {
-    if (next === id) {
+    if (next === (market?.id ?? id)) {
       selector.current?.focus();
       return;
     }
