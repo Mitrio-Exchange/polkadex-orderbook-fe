@@ -7,6 +7,49 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 214, Test coin guidance and limits (#56)
+
+Use Test coins in both menus and on the form. Explain where funds go, how much to keep for fees and how to correct a pasted address. Name the destination network on success. Hide invalid or contradictory request counts.
+
+**Red run.**
+
+With .env.example at 2f840c2, 14 tests failed and 1,998 passed on labels, confirmation, shared copy and limits. Review tests at 781f68b caught four failures with partial hex addresses, letter guidance and readability using actual network names. 2,038 passed.
+
+**Green run.**
+
+All 2,042 focused tests passed. The full suite passed 7,264 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 160 layout, 47 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Allow fractional, negative or excess remaining counts separately | Remaining count cases |
+| Allow fractional limits | Malformed daily limit |
+| Revert menu label | Enabled navigation |
+| Swap choice action or field label separately | Request journey |
+| Replace local network name | Confirmation |
+| Admit partial hex | Local paste |
+| Drop valid letters | Sepolia remedy |
+| Inline the network label | Checked copy |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 88398a5, #56, #325 form access and #324 request outcomes. Traced both menus, disabled routes, coin choice, address errors, request payload, ambiguous replies and confirmations. Fixed the partial hex and readability findings test first. Retained complete 32-byte keys, configured native symbol and network identifiers. Rechecked the final diff and restored sources.
+
+**Remaining work.**
+
+Keep #56 open for the broader vocabulary and remedy audit and independent review. Local fixtures do not qualify a live faucet or validate SS58 checksums. Next check device key choice access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 2f840c2 | src/pages/Faucet.test.tsx | src/pages/Faucet.tsx
+- TDD-red: 2f840c2 | src/lib/faucet/faucet.test.ts | src/lib/faucet/faucet.ts
+- TDD-red: 2f840c2 | src/copy/copy.test.ts | src/copy/faucet.ts
+- TDD-red: 2f840c2 | src/copy/copy.test.ts | src/copy/terms.ts
+- TDD-red: 2f840c2 | src/config/networkIsolation.test.ts | src/copy/shell.ts
+- TDD-red: 781f68b | src/lib/faucet/faucet.test.ts | src/lib/faucet/faucet.ts
+- TDD-red: 781f68b | src/lib/faucet/faucet.test.ts | src/copy/faucet.ts
+
 ## 2026-12-12 - Iteration 213, Test coin form access (#89)
 
 The test coin form associates each field with its hint or correction. The request button retains keyboard focus while waiting and ignores repeat activation. The form announces progress and the result. Follow-up links have 44 px minimum targets and the form wraps at large text sizes.

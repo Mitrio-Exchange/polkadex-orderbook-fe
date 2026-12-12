@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 214. Test coin guidance and limits passed local checks. Wider copy review remains open (#56). Next check device key choice access (#89).
+
 2026-12-12, Iteration 213. Test coin form access passed local checks. Physical device qualification remains open (#89). Next check test coin vocabulary and limits (#56).
 
 2026-12-12, Iteration 212. Test coin request outcomes passed local checks. Wider copy review remains open (#56). Next check test coin form access (#89).
