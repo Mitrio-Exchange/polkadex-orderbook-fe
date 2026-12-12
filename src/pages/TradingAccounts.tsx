@@ -349,13 +349,13 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 <Field label={R.backupPassword}>
                   <Input id={passwordId} className="min-h-[44px]" type="password" autoComplete="new-password"
                     aria-invalid={weak} aria-describedby={helpId} value={backupPassword}
-                    onChange={(ev) => { setBackupPassword(ev.target.value); setError(null); }} />
+                    onChange={(ev) => { setBackupPassword(ev.target.value); if (!unlockFailed) setError(null); }} />
                 </Field>
                 <p id={helpId} role={weak ? "alert" : undefined} className={weak ? "text-xs text-down" : "text-xs text-muted"}>{R.backupPasswordHelp}</p>
                 <Field label={R.backupConfirm}>
                   <Input id={confirmId} className="min-h-[44px]" type="password" autoComplete="new-password"
                     aria-invalid={mismatch} aria-describedby={mismatch ? alertId : undefined} value={backupConfirm}
-                    onChange={(ev) => { setBackupConfirm(ev.target.value); if (!weak) setError(null); }} />
+                    onChange={(ev) => { setBackupConfirm(ev.target.value); if (!weak && !unlockFailed) setError(null); }} />
                 </Field>
                 {error && !weak && (
                   <p id={alertId} tabIndex={-1} role="alert" className="text-xs text-down">

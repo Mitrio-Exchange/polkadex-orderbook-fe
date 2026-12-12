@@ -115,7 +115,7 @@ export const DEVICE_REMOVAL = {
   backUp: "Back up",
   downloadBackup: "Download backup",
   backupKeyMissing: "We could not find this key here. Try the browser where you set it up.",
-  backupElsewhere: "Try the browser that created it. Export a backup file there, then import it here. If you saved the secret words, you can use them instead.",
+  backupElsewhere: "This key is not here. Try the browser that created it. Export a backup file there, then import it here. If you saved the secret words, you can use them instead.",
   backupStarted: "Check your downloads for the backup file.",
   unlockFailed: "That key password did not work. Check the password you used to lock this key.",
   backupFailed: "We could not confirm the backup. Check your downloads before you try again.",
