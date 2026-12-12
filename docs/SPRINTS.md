@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 182, Order duration guidance (#56)
+
+Advanced order review no longer shows "Expires Never" for orders that must trade immediately or cancel. Waiting orders still show the chosen deadline or Never. Time in force help explains expiry and how to enable Post only and expiry for a waiting order.
+
+**Red run.**
+
+With .env.example, Trade.drafts.test.tsx at 9cde5ee reported 5 failed and 66 passed. Time in force lacked expiry or remedy text and both immediate choices showed Never on review. At 9de512c the same 5 failed and 68 passed with checks for retained waiting deadlines and both immediate execution rules.
+
+**Green run.**
+
+All 1,972 focused draft, Advanced, option, review and copy tests passed after shortening a 17-word sentence. The full suite passed 6,974 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 89 layout, 38 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Ten mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove expiry or cancellation from waiting guidance | Chosen expiry description |
+| Drop Good until cancelled, Post only or expiry from the remedy | Disabled option guidance |
+| Remove remainder cancellation or all-or-none wording | Respective immediate execution rule |
+| Show expiry for every limit order | Both immediate reviews |
+| Hide Never or replace the chosen timestamp | Waiting reviews with and without a deadline |
+
+**Pre-submission review.**
+
+Checked the full diff against main 3ee33d7, #56, #293 option descriptions and #292 keyboard guidance. Traced selection through option resets, review capture and the review sheet. Added tests before implementation to protect waiting orders with and without an expiry and preserve the difference between immediate choices. Rechecked the final wording, shared terms and review conditions. Order submission, timestamps and outcome handling are unchanged.
+
+**Remaining work.**
+
+Keep #56 open for the broader journey vocabulary and remedy audit and independent review. Local tests used simulated account data. Next check Advanced sizing controls at narrow widths and large text (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 9cde5ee | src/pages/Trade.drafts.test.tsx | src/components/trading/AdvancedOrderReview.tsx
+- TDD-red: 9cde5ee | src/pages/Trade.drafts.test.tsx | src/copy/orderOptions.ts
+- TDD-red: 9de512c | src/pages/Trade.drafts.test.tsx | src/components/trading/AdvancedOrderReview.tsx
+- TDD-red: 9de512c | src/pages/Trade.drafts.test.tsx | src/copy/orderOptions.ts
+
 ## 2026-12-12 - Iteration 181, Order option access (#89)
 
 Advanced limit orders link each option to its current explanation. Buy and Sell use separate IDs. Time in force and expiry selectors fit narrow screens and wrap below their labels as needed. Both selectors and the Post only label provide at least 44px touch targets.

@@ -229,6 +229,8 @@ Iteration 180 checked Advanced shortcut guidance. Wider copy review remains open
 
 Iteration 181 checked order option access. Device qualification remains open.
 
+Iteration 182 checked order duration guidance. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
