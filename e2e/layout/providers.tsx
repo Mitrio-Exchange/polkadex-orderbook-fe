@@ -5,7 +5,7 @@ const market = {
   last: "0.5",
   volume: null,
   price_change_percent_num: Number.NaN,
-  baseAsset: { id: "native", ticker: "Unit" },
+  baseAsset: { id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },
   quoteAsset: { id: "local:7", ticker: "VQ" },
 };
 

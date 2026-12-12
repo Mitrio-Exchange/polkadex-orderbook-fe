@@ -34,3 +34,20 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360
     await expect(table).not.toBeFocused();
   });
 }
+
+test("long units do not cover the last trade when text doubles on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/e2e/layout/index.html?advancedRecent&connected&text=200&longTradeUnits");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const table = main.getByRole("table", { name: TERMINAL.recentTrades });
+  await table.scrollIntoViewIfNeeded();
+  await table.focus();
+  await page.keyboard.press("End");
+  const last = table.getByRole("cell").last();
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  const heading = table.getByRole("columnheader").last();
+  await expect(heading).toContainText("WWWWWWWWWWWW");
+  const box = (await heading.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual((await last.boundingBox())!.y);
+});
