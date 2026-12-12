@@ -167,7 +167,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     } else if (step === "extensions" && lastExtension.current) {
       const buttons = choices.current.querySelectorAll<HTMLButtonElement>("[data-extension]");
       const previous = Array.from(buttons).find(button => button.dataset.extension === lastExtension.current && !button.disabled);
-      focusChoice(previous ?? choices.current.querySelector("button:enabled"));
+      focusChoice(previous ?? choices.current.querySelector<HTMLButtonElement>("button:enabled"));
     }
   }, [step, busy, hasAccounts, selectedExtension?.id, walletProblem]);
 
