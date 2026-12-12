@@ -68,7 +68,7 @@ export function useAllSubstrateBalances(
   );
   const scope = JSON.stringify([address, wsUrl, tokensKey, refreshCount]);
   const [loadedScope, setLoadedScope] = useState<string>();
-  const [isLoading, setIsLoading] = useState(false);
+  const isLoading = !!address && !!tokens?.length && loadedScope !== scope;
 
   const refetch = useCallback(() => setRefreshCount((c) => c + 1), []);
 
@@ -80,7 +80,6 @@ export function useAllSubstrateBalances(
     }
 
     let cancelled = false;
-    setIsLoading(true);
 
     getSubstrateApi(wsUrl)
       .then(async (api) => {
@@ -166,15 +165,15 @@ export function useAllSubstrateBalances(
           setBalances(result);
           setAssetIds(tickerToAssetId);
           setAssetDecimals(tickerToDecimals);
-          setIsLoading(false);
         }
       })
       .catch((err) => {
         console.error("[useAllSubstrateBalances] error:", err);
         if (!cancelled) {
+          setLoadedScope(scope);
           setBalances(new Map());
+          setAssetIds(new Map());
           setAssetDecimals(new Map());
-          setIsLoading(false);
         }
       });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render as renderPage, screen, waitFor, within } from "@testing-library/react";
-import type { PropsWithChildren } from "react";
+import { useState, type PropsWithChildren } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { mainnet, sepolia } from "viem/chains";
 import { CHAIN } from "@/config/brand";
@@ -11,6 +11,8 @@ import { Bridge } from "./Bridge";
 
 const wallet = vi.hoisted(() => ({
   live: true,
+  loading: false,
+  pauseSelection: false,
   assetBalance: 5 as number | undefined,
   decimals: 12,
   ids: new Map<string, string>(),
@@ -31,11 +33,18 @@ vi.mock("@/config/wagmi", () => ({ get bridgeExecutionEnabled() { return wallet.
 vi.mock("@/components/bridge/Web3ModalProvider", () => ({ BridgeWalletProvider: ({ children }: PropsWithChildren) => children }));
 vi.mock("@/components/bridge/BridgeProvider", () => ({
   BridgeProvider: ({ children }: PropsWithChildren) => children,
-  useBridgeProvider: () => ({
-    isEvmSource: true, onSwitchChain: vi.fn(), onSelectAsset: vi.fn(),
-    setTransferAmount: vi.fn(), selectedAssetBalance: wallet.assetBalance, substrateAssetIds: wallet.ids,
-    substrateDecimals: new Map([["WETH", wallet.decimals]]),
-  }),
+  useBridgeProvider: () => {
+    const [isEvmSource, setSource] = useState(true);
+    const [selectedAsset, select] = useState({ id: "weth" });
+    return {
+      sourceBalancesLoading: wallet.loading,
+      isEvmSource, selectedAsset,
+      onSwitchChain: () => { if (!wallet.pauseSelection) setSource(prev => !prev); },
+      onSelectAsset: (asset: { id: string }) => { if (!wallet.pauseSelection) select(asset); },
+      setTransferAmount: vi.fn(), selectedAssetBalance: wallet.assetBalance, substrateAssetIds: wallet.ids,
+      substrateDecimals: new Map([["WETH", wallet.decimals]]),
+    };
+  },
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress: wallet.main } }),
@@ -66,6 +75,8 @@ const send = () => fireEvent.click(screen.getByRole("button", { name: /^(Bridge|
 beforeEach(() => {
   vi.resetAllMocks();
   wallet.live = true;
+  wallet.loading = false;
+  wallet.pauseSelection = false;
   wallet.assetBalance = 5;
   wallet.decimals = 12;
   wallet.ids = new Map([["WETH", "3"]]);
@@ -339,10 +350,12 @@ it("links the disabled bridge maximum to its fee reason until the direction chan
   change.focus();
   await user.keyboard("{Enter}");
   expect(change).toHaveFocus();
-  expect(max).toBeEnabled();
-  expect(max).not.toHaveAccessibleDescription(/Max is off/i);
+  // The previous source controls disappear while the next balance loads.
+  const outboundMax = screen.getByRole("button", { name: "Max" });
+  expect(outboundMax).toBeEnabled();
+  expect(outboundMax).not.toHaveAccessibleDescription(/Max is off/i);
   expect(amount).not.toHaveAccessibleDescription(/Max is off/i);
-  max.focus();
+  outboundMax.focus();
   await user.keyboard("{Enter}");
   expect(amount).toHaveValue("5");
   expect(wallet.outbound).not.toHaveBeenCalled();
@@ -668,4 +681,63 @@ it("does not move focus to Send when it did not start there", async () => {
   send();
   await act(async () => finish("fixture"));
   expect(document.body).toHaveFocus();
+});
+
+it.each(["in", "out"])("waits for the %s source balance before reporting a read error", dir => {
+  wallet.loading = true;
+  wallet.assetBalance = undefined;
+  wallet.ids.clear();
+  const page = render(<Bridge />);
+  if (dir === "out") swap();
+  enterAmount();
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  expect(action).toBeDisabled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("status")).toHaveTextContent(/checking.*balance/i);
+  expect(action).toHaveAccessibleDescription(/checking.*balance/i);
+  wallet.loading = false;
+  page.rerender(<Bridge />);
+  expect(screen.getByRole("alert")).toHaveTextContent(dir === "out" ? /source network/i : /check.*balance/i);
+  expect(action).toBeDisabled();
+  wallet.ids.set("WETH", "3");
+  wallet.assetBalance = 5;
+  page.rerender(<Bridge />);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(action).toBeEnabled();
+});
+
+it.each(["connect", "switch"])("explains the %s step instead of a failed balance read", step => {
+  if (step === "connect") wallet.evm = "";
+  else wallet.chainId = mainnet.id;
+  wallet.assetBalance = undefined;
+  render(<Bridge />);
+  enterAmount();
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  expect(action).toBeDisabled();
+  expect(screen.queryByText(/could not check your balance/i)).toBeNull();
+  expect(action).toHaveAccessibleDescription(step === "connect" ? /connect wallet/i : /switch to/i);
+});
+
+it.each(["coin", "direction", "refresh"])("hides the old source balance during a %s change", change => {
+  wallet.pauseSelection = true;
+  wallet.loading = change === "refresh";
+  wallet.assetBalance = 0.25;
+  render(<Bridge />);
+  if (change === "coin") fireEvent.change(screen.getByRole("combobox"), { target: { value: "usdc" } });
+  if (change === "direction") swap();
+  enterAmount();
+  expect(screen.queryByRole("button", { name: "Max" })).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("button", { name: /^Send / })).toBeDisabled();
+  expect(screen.getByRole("textbox")).toHaveAccessibleDescription(/checking.*balance/i);
+});
+
+it("keeps an outbound source error separate from a missing receiving wallet", () => {
+  wallet.evm = "";
+  wallet.assetBalance = undefined;
+  render(<Bridge />);
+  swap();
+  enterAmount();
+  expect(screen.getByRole("alert")).toHaveTextContent(/could not check your balance/i);
+  expect(screen.getByRole("button", { name: "Send ETH" })).toHaveAccessibleDescription(/connect wallet/i);
 });

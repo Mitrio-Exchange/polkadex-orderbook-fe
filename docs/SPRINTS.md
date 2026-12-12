@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 224, Bridge balance guidance (#56)
+
+Show a balance check while the selected source loads. Explain Connect or Switch before reporting an inbound read error. Hide stale balances and Max during coin, direction and wallet changes. Keep an outbound source failure distinct from the missing receiving wallet.
+
+**Red run.**
+
+With .env.example at 47dcfaa, 6 failed and 74 passed. Four premature alerts appeared and native loading followed the token query. Review at 58cffdc found 5 failures and 80 passes. Max still showed the previous balance, a receiving wallet hid a source error, and loading started late. At 078778b, 6 failed and 81 passed including loading stuck true on disconnect.
+
+**Green run.**
+
+80 focused tests passed before review and 87 after fixes. The keyboard test now queries the new Max after the prior control unmounts and still fills 5 by keyboard. The full suite passed 7,422 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 165 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 14 changes failed the indicated tests and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Change balance wording, show an early alert or unlink status | Waiting for source funds |
+| Ignore setup or unlink its action | Connect and Switch steps |
+| Hide the outbound error | Missing receiving wallet |
+| Ignore coin or direction, or keep the prior amount | Old source balance across coin, direction and refresh |
+| Use token loading for native funds | Selected asset loading |
+| Skip the scope check | First render on wallet change |
+| Ignore disconnect | Unresolved read on disconnect |
+| Leave failed reads pending or keep old IDs | Offline wallet metadata |
+
+**Pre-submission review.**
+
+Reviewed the diff against c4faa87, #56, #332 asset mapping, #334 wallet reads and #335 pending announcements. Traced both directions through setup, selection, loading, failure and recovery. Fixed the stale Max, hidden outbound error, first-render and disconnect findings test first. Rechecked preview isolation, the shared pending status, invalid amounts, keyboard Max and read failure cleanup.
+
+**Remaining work.**
+
+Keep #56 open for the wider journey copy audit. Wallet reads were simulated. Browser checks cover preview and cannot qualify real transfers. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: 47dcfaa | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 47dcfaa | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+- TDD-red: 47dcfaa | src/components/bridge/BridgeProvider.test.tsx | src/components/bridge/BridgeProvider.tsx
+- TDD-red: 58cffdc | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 58cffdc | src/components/bridge/BridgeProvider.test.tsx | src/lib/hyperbridge/useAllSubstrateBalances.ts
+- TDD-red: 078778b | src/components/bridge/BridgeProvider.test.tsx | src/lib/hyperbridge/useAllSubstrateBalances.ts
+
 ## 2026-12-12 - Iteration 223, Bridge wallet prompts (#89)
 
 Give Connect and Switch a 44px minimum height and identify both as dialog launchers. Announce pending bridge requests in a persistent status, mark Send busy and restore lost keyboard focus after the wallet responds.
