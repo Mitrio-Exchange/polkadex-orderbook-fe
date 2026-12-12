@@ -147,7 +147,10 @@ describe("saved removal access", () => {
     const node = screen.getByRole("button", { name: T.nodeCheck });
     await userEvent.click(node);
     await waitFor(() => expect(node).toBeDisabled());
-    node.blur();
+    const details = screen.getByText(T.details);
+    details.focus();
+    details.blur();
+    expect(document.body).toHaveFocus();
     await act(async () => fail(new Error("offline")));
     expect(await screen.findByRole("alert")).not.toHaveFocus();
   });
