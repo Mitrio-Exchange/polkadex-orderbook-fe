@@ -618,6 +618,20 @@ describe("local removal", () => {
     }
   );
 
+  it("describes local removal while waiting and names the key in one success notice", async () => {
+    let finish!: () => void;
+    state.removeHere = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+    const { input, confirm } = await begin();
+    await userEvent.type(input, "REMOVE");
+    await userEvent.click(confirm);
+    expect(confirm).toBeDisabled();
+    expect(state.success).not.toHaveBeenCalled();
+    expect.soft(confirm).toHaveTextContent(/removing.*key.*browser/i);
+    await act(async () => finish());
+    expect(state.success).toHaveBeenCalledExactlyOnceWith("Key removed from this browser");
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
   it("focuses an unavailable tool warning after a failed confirmation", async () => {
     const { input, confirm } = await begin();
     await userEvent.type(input, "REMOVE");
