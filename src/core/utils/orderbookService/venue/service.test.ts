@@ -13,6 +13,7 @@ import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/l
 import { VenueError, rejection, refusal } from "@/venue/errors";
 import { ORDER_READINESS_MAX_AGE_MS } from "@/lib/trade/orderReadiness";
 import { orderFailureText } from "@/lib/trade/orderFailure";
+import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { amountStepMessage, failureOf, priceStepMessage } from "./service";
@@ -1448,12 +1449,19 @@ describe("funds (api.md §5.3, §7, §11)", () => {
     expect(called("POST", "/orders")[0].body).toMatchObject({ nonce: 41 });
   });
 
-  it("refuses a withdrawal of nothing before the wallet is asked", async () => {
+  it.each([
+    ["missing coin", "local:99999", "1", SEND_TO_WALLET.coinDetails],
+    ["malformed amount", "native", "12..3", SEND_TO_WALLET.amountError],
+    ["zero amount", "native", "0", SEND_TO_WALLET.amountError],
+    ["less than one unit", "native", "0.0000000000001", SEND_TO_WALLET.amountError],
+  ])("shows checked send guidance for %s before asking the wallet", async (_, asset, amount, message) => {
     const signer = { signRaw: vi.fn() };
     await expect(
-      service().account(trader).withdraw({ asset: "native", amount: "0.0000000000001" }, walletKey(main.address, signer as never))
-    ).rejects.toMatchObject({ message: "Enter an amount above zero." });
+      service().account(trader).withdraw({ asset, amount }, walletKey(main.address, signer as never))
+    ).rejects.toMatchObject({ kind: "invalid", message });
+    expect(message).toMatch(asset === "native" ? /amount.*zero.*smallest unit/i : /coin.*check/i);
     expect(signer.signRaw).not.toHaveBeenCalled();
+    expect(called("POST", "/withdrawals")).toHaveLength(0);
   });
 
   it("builds a leaf's claim from the proof the gateway serves this account", async () => {
