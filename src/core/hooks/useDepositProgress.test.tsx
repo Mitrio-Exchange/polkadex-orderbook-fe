@@ -1,4 +1,8 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { TransferResult } from "@/components/wallet/TransferResult";
+import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
+import { MemoryRouter } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -56,4 +60,32 @@ it("stops automatic polling after one minute without calling it a failed transfe
   expect(reads).toBeGreaterThan(1); expect(result.current.state).toBe("waiting");
   await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
   expect(mock.read).toHaveBeenCalledTimes(reads);
+});
+
+function progressResult(context: typeof target | null) {
+  return <MemoryRouter><TransferResult result={{ outcome: target.receipt, amount: "1", ticker: "UNIT", context }} /></MemoryRouter>;
+}
+
+it.each(["wallet", "gateway", "missing"])("offers no inactive check after a %s context mismatch", async change => {
+  if (change === "wallet") mock.main = "wallet-b";
+  if (change === "gateway") mock.gatewayUrl = "https://other.invalid";
+  render(progressResult(change === "missing" ? null : target), { wrapper });
+  expect(screen.getByText(P.finalized)).toBeVisible();
+  expect(screen.queryByRole("button", { name: P.check })).toBeNull();
+  expect(screen.getByText(/original wallet.*network/i)).toHaveTextContent(/do not send.*again/i);
+  expect(mock.read).not.toHaveBeenCalled();
+});
+
+it("restores a real read-only retry when the original wallet returns", async () => {
+  mock.main = "wallet-b";
+  mock.read.mockRejectedValueOnce(Error("offline")).mockResolvedValue("applied");
+  const view = render(progressResult(target), { wrapper });
+  expect(screen.queryByRole("button", { name: P.check })).toBeNull();
+  mock.main = target.mainAddress;
+  view.rerender(progressResult(target));
+  await screen.findByText(P.checkFailed);
+  await userEvent.click(screen.getByRole("button", { name: P.check }));
+  expect(await screen.findByText(P.applied)).toBeVisible();
+  expect(mock.read).toHaveBeenCalledTimes(2);
+  expect(mock.read).toHaveBeenLastCalledWith("41", expect.any(AbortSignal));
 });
