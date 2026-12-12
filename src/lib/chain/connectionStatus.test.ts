@@ -106,3 +106,8 @@ it("checks the displayed network warning for readability and explains new trades
   expect(text).toMatch(/(cannot|can.t|wait).*trade/i);
   expect(text).toMatch(/Funds.*History/);
 });
+
+it("asks people to wait before placing a new trade and to avoid a duplicate", () => {
+  expect(connectionWarning()).toMatch(/wait.*new trade/i);
+  expect(connectionWarning()).toMatch(/do not try again.*(unsure|not sure)/i);
+});

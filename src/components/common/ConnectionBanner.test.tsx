@@ -115,3 +115,21 @@ it.each(["gateway", "rpc"])("points the %s outage to History before a repeat att
   const status = await screen.findByRole("status");
   expect(status).toHaveTextContent(/check.*History.*before.*try/i);
 });
+
+it.each([true, false])("gives one safe next step for simultaneous outages with local connection %s", async connected => {
+  apiState = { connected, connecting: false };
+  vi.stubEnv("VITE_STATUS_FEED_URL", "https://status.example.invalid/state.json");
+  const state = snapshot();
+  state.services.rpc = "down";
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(state)));
+  const { container, rerender } = render(<ConnectionBanner />);
+  const status = await screen.findByRole("status");
+  expect(status).toHaveTextContent(/Trading is down/);
+  expect(status).toHaveTextContent(/link to the network is down/i);
+  expect(container.textContent?.match(/History/g)).toHaveLength(1);
+  expect(container).toHaveTextContent(/do not try again.*(unsure|not sure)/i);
+  apiState = { connected: true };
+  rerender(<ConnectionBanner />);
+  expect(screen.getByRole("status")).toHaveTextContent(/History/);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
