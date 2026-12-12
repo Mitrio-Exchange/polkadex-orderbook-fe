@@ -647,8 +647,11 @@ it.each(["lost", "moved"])("handles %s keyboard focus after a wallet refusal", a
   action.focus();
   await userEvent.keyboard("{Enter}");
   expect(action).toBeDisabled();
-  if (focus === "lost") action.blur();
-  else amount.focus();
+  amount.focus();
+  if (focus === "lost") {
+    amount.blur();
+    expect(document.body).toHaveFocus();
+  }
   await act(async () => decline({ code: 4001 }));
   expect(action).toBeEnabled();
   expect(focus === "lost" ? action : amount).toHaveFocus();
