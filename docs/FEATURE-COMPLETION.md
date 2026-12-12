@@ -122,6 +122,8 @@ Iteration 130 checked missing and failed market lookups in the trading screen. A
 
 Iteration 131 verified keyboard side selection and focus to and from the Simple amount in Chrome. Broader accessibility and performance qualification remains open (#89).
 
+Iteration 132 verified the Advanced error callback for four confirmed refusals and an ambiguous reply. Broader copy review remains open (#56).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
