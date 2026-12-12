@@ -12,6 +12,7 @@ export const ADD_FUNDS = {
   anotherNetwork: "On another network",
   anotherNetworkDetail: "Choose a supported network and coin on the next screen.",
   copyAddress: "Copy wallet address",
+  copyFailed: "We could not copy the address. Select the address above and copy it by hand.",
   copied: "Wallet address copied",
   afterArrival: "When the coins arrive in your wallet, add them here.",
   toTrading: TERMS.addFunds,

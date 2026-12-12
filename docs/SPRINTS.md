@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 225, Add funds receiving address (#89, #56)
+
+Give Copy wallet address a 44px target and link it to the full receiving address. Keep focus and show the result beside the address. When the clipboard refuses, explain manual copying and make the whole address selectable with one click. Reset feedback when wallets change.
+
+**Red run.**
+
+With .env.example at fa8fea3, 4 failed and 64 passed. Copy lacked the touch target, pending state, success status and failure alert. Chrome at 310ffc5 measured 32 and 16 pixels instead of 44 (2 failed, 2 passed). Review at b4b1494 found that refocusing Copy after denial read only the address (1 failed, 67 passed).
+
+**Green run.**
+
+All 68 focused tests and four Funds browser cases passed. The full suite passed 7,427 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 167 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All twelve changes failed the indicated tests and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Remove minimum width, height or address ID | Copy touch target and description |
+| Write another address or omit success | Exact keyboard copy |
+| Remove manual advice or its accessible link | Denial and retry |
+| Remove busy or disabled state, allow repeats or reuse the previous wallet component | Delayed copy during a wallet change |
+| Remove select-all | Chrome selected an empty string at both sizes |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 68c9e8f, #89, #56, the unknown address regression and the #335 keyboard work. Checked normal Add funds routing, wallet versus trading address, clipboard denial, retry, repeated activation and late completion. Linked the remedy on refocus test first. Rechecked keyboard focus, the complete selected address and reflow with 320px at 200% text and 1280px at 100%.
+
+**Remaining work.**
+
+Keep #89 and #56 open. Tests use fixture addresses and simulated clipboard permissions. Physical screen readers, device budgets and the wider copy audit remain outstanding. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: fa8fea3 | src/pages/AddFunds.flow.test.tsx | src/pages/Deposit.tsx
+- TDD-red: fa8fea3 | src/pages/AddFunds.flow.test.tsx | src/copy/addFunds.ts
+- TDD-red: 310ffc5 | e2e/layout/funds.spec.ts | src/pages/Deposit.tsx
+- TDD-red: b4b1494 | src/pages/AddFunds.flow.test.tsx | src/pages/Deposit.tsx
+
 ## 2026-12-12 - Iteration 224, Bridge balance guidance (#56)
 
 Show a balance check while the selected source loads. Explain Connect or Switch before reporting an inbound read error. Hide stale balances and Max during coin, direction and wallet changes. Keep an outbound source failure distinct from the missing receiving wallet.

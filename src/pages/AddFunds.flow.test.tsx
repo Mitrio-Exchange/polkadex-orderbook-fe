@@ -735,3 +735,60 @@ it("discards the bridge suggestion after editing the transfer", async () => {
   await userEvent.click(screen.getByRole("link", { name: M.otherNetwork }));
   expect(screen.getByRole("status")).toHaveTextContent("null");
 });
+
+describe("Add funds receiving address", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("gives Copy a full touch target and describes the receiving address", () => {
+    open();
+    const copy = screen.getByRole("button", { name: T.copyAddress });
+    expect(copy).toHaveClass("min-w-[44px]", "min-h-[44px]");
+    expect(copy).toHaveAccessibleDescription("wallet-a");
+  });
+
+  it("announces keyboard copy of the exact wallet address and keeps focus", async () => {
+    const user = userEvent.setup();
+    open();
+    const copy = screen.getByRole("button", { name: T.copyAddress });
+    copy.focus();
+    await user.keyboard("{Enter}");
+    expect(await navigator.clipboard.readText()).toBe("wallet-a");
+    expect(copy).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent(T.copied);
+  });
+
+  it("gives a manual remedy on clipboard denial and clears it after retry", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("permission denied"));
+    open();
+    const copy = screen.getByRole("button", { name: T.copyAddress });
+    await user.click(copy);
+    expect(screen.getByRole("alert")).toHaveTextContent(/select.*address.*copy/i);
+    expect(screen.queryByText(T.copied)).toBeNull();
+    expect(copy).toHaveAccessibleDescription(/wallet-a.*select.*address.*copy/i);
+    await user.click(copy);
+    expect(copy).toHaveAccessibleDescription("wallet-a");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(T.copied);
+    expect(await navigator.clipboard.readText()).toBe("wallet-a");
+  });
+
+  it("never reports an earlier wallet copy as the new address", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    vi.spyOn(navigator.clipboard, "writeText").mockImplementationOnce(() =>
+      new Promise<void>(resolve => { finish = resolve; }));
+    const view = open({ state: {} });
+    const copy = screen.getByRole("button", { name: T.copyAddress });
+    await user.click(copy);
+    expect(copy).toHaveAttribute("aria-busy", "true");
+    expect(copy).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}");
+    expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1);
+    mock.owner = mock.signer = "wallet-b";
+    view.redraw();
+    await act(async () => finish());
+    expect(screen.queryByText(T.copied)).toBeNull();
+    expect(screen.getByRole("button", { name: T.copyAddress })).toHaveAccessibleDescription("wallet-b");
+  });
+});

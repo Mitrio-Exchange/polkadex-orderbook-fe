@@ -1,11 +1,11 @@
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useLocation, Link } from "react-router-dom";
 import { RiGlobalLine, RiWallet3Line, RiFileCopyLine } from "@remixicon/react";
-import { toast } from "sonner";
+import { useId, useState } from "react";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { Card } from "@/ui";
-import { copy as copyText, trunc } from "@/lib/format";
+import { copy as copyText } from "@/lib/format";
 import { WALLET, transferLink } from "@/lib/routes/wallet";
 import { CHAIN } from "@/config/brand";
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
@@ -87,18 +87,7 @@ function DepositChoices() {
           2026-11-18, 3.4 U6), which a user then pastes as a destination.
         */}
         {address.trim() ? (
-          <div className="flex items-center gap-2 bg-surface-2 border border-border rounded-xl p-3">
-            <span className="mono text-xs flex-1 break-all">{address}</span>
-            <button
-              onClick={async () =>
-                (await copyText(address)) && toast.success(T.copied)
-              }
-              className="text-muted hover:text-text shrink-0"
-              aria-label={T.copyAddress}
-            >
-              <RiFileCopyLine className="w-4 h-4" />
-            </button>
-          </div>
+          <ReceivingAddress key={address} address={address} />
         ) : (
           <p role="status" className="text-xs text-muted bg-surface-2 border border-border rounded-xl p-3">
             {T.addressUnknown}
@@ -113,6 +102,40 @@ function DepositChoices() {
         </p>
       </Card>
       <p className="text-xs text-muted">{T.notTrade}</p>
+    </div>
+  );
+}
+
+function ReceivingAddress({ address }: { address: string }) {
+  const addressId = useId();
+  const errorId = useId();
+  const [result, setResult] = useState<"idle" | "pending" | "copied" | "failed">("idle");
+  const busy = result === "pending";
+
+  async function copyAddress() {
+    if (busy) return;
+    setResult("pending");
+    setResult(await copyText(address) ? "copied" : "failed");
+  }
+
+  return (
+    <div className="bg-surface-2 border border-border rounded-xl p-3">
+      <div className="flex items-center gap-2">
+        <span id={addressId} className="mono text-xs flex-1 min-w-0 break-all select-all">{address}</span>
+        <button
+          type="button"
+          onClick={copyAddress}
+          className="grid place-items-center min-w-[44px] min-h-[44px] text-muted hover:text-text shrink-0"
+          aria-label={T.copyAddress}
+          aria-describedby={result === "failed" ? `${addressId} ${errorId}` : addressId}
+          aria-busy={busy}
+          aria-disabled={busy}
+        >
+          <RiFileCopyLine className="w-4 h-4" />
+        </button>
+      </div>
+      <p role="status" className="text-xs text-muted">{result === "copied" ? T.copied : null}</p>
+      {result === "failed" && <p id={errorId} role="alert" className="text-xs text-down">{T.copyFailed}</p>}
     </div>
   );
 }

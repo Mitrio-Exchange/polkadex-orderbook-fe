@@ -18,3 +18,25 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     }
   });
 }
+
+for (const [width, text] of [[320, 200], [1280, 100]]) {
+  test(`Add funds address fits and explains clipboard denial at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async () => { throw new Error("denied"); } },
+    }));
+    await page.goto(`/e2e/layout/index.html?connected&addFunds&text=${text}`);
+    const copy = page.getByRole("button", { name: "Copy wallet address" });
+    await expect(copy).toBeVisible({ timeout: 2000 });
+    const bounds = (await copy.boundingBox())!;
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    await expect(copy).toHaveAccessibleDescription("5" + "A".repeat(47));
+    await copy.press("Enter");
+    await expect(page.getByRole("alert")).toContainText(/select.*address.*copy/i);
+    await expect(copy).toBeFocused();
+    await page.getByText("5" + "A".repeat(47), { exact: true }).click();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("5" + "A".repeat(47));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
