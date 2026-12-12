@@ -7,6 +7,39 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Device setup measures block time on a chain that publishes none
+
+On a chain with no BABE constant and a timestamp minimum period of 0 (the venue dev chain), the setup review said "It works for 90 time windows. We could not check how long that is." The review now measures the block time from the chain's own clock and says how long the device key lasts. A published constant still wins. Found while capturing the polkadex.ee tour screenshots. Project item: to be added.
+
+**Red run.**
+
+At 4055b69, `npx vitest run src/core/utils/orderbookService/venue/deviceRegistration.test.ts` with `.env.example` sourced had 2 failures and 24 passes. The measurement case expected `getBlockHash(900)` and was never called. The rounding case expected 6000 and received null. The five cases that keep the block time unknown passed already, because unknown was the old behavior for every chain without a constant.
+
+**Green run.**
+
+All 26 focused cases passed. The full suite passed 6,509 tests in 289 files. TypeScript and guards passed. On the venue dev chain, 100 finalized blocks took 599,999 ms, so the review uses 6,000 ms per block.
+
+**Mutation probes.**
+
+| Change | Failing case |
+| --- | --- |
+| Drop the positive guard | Unknown when the clock did not move, and when it went backwards |
+| Measure from the previous block instead of 100 back | Measures the block time from finalized timestamps |
+| Let a failed read throw | Unknown when the earlier block cannot be read |
+| Always measure, ignoring the published constant | Reads finalized storage; uses the published block time |
+| Drop the short-chain guard | Unknown when the chain is shorter than the measurement |
+| No rounding | Rounds a measured block time to whole milliseconds |
+
+**Pre-submission review.**
+
+The fastest assumption was that the first timestamp a chain records is a real time; a chain shorter than 100 blocks is not measured at all. The measurement is an average and the copy already says "about". It runs only when no constant is published, adds two reads, and stays inside the existing 15-second bound. A failed measurement falls back to the existing "could not check" wording, never a guessed number. The "no clock" case also passes without its guard, because the catch returns unknown; the guard is kept to skip the reads.
+
+**Remaining work.**
+
+The maintained UX learnings file is 100 lines ahead of the repository copy (sections 3.9, 3.10, 5.14 and 10.16, from the block explorer). None concerns this change. The copy is not resynced in this branch.
+
+- TDD-red: 4055b69 | src/core/utils/orderbookService/venue/deviceRegistration.test.ts | src/core/utils/orderbookService/venue/deviceRegistration.ts
+
 ## 2026-12-12 - Iteration 160, Saved removal lookup guidance (#56)
 
 Saved removal checks use checked guidance for history, receipt, network and timeout errors. Unknown errors keep the result pending and direct users to check their connection or chosen node. File preview and save failures give separate instructions. A node cleanup failure no longer hides a receipt mismatch.
