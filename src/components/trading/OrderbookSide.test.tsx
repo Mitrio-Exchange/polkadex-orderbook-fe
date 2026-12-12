@@ -21,6 +21,24 @@ const BIDS = [
 ];
 
 describe("clicking a row", () => {
+  it.each(["up", "down"] as const)("gives %s prices a touch target and a keyboard focus indicator", tone => {
+    render(<OrderbookSide rows={BIDS} tone={tone} onPick={vi.fn()} />);
+    for (const row of screen.getAllByRole("button")) {
+      expect(row).toHaveClass("min-h-[44px]");
+      expect(row.className).toMatch(/focus-visible:(ring|outline)/);
+    }
+  });
+
+  it("wraps long price and size values while preserving the exact selection", async () => {
+    const raw = ["9007199254740993.02", "12345678901234567890.1234"];
+    const onPick = vi.fn();
+    render(<OrderbookSide rows={[raw]} tone="up" onPick={onPick} quoteTicker="VQ" />);
+    const row = screen.getByRole("button", { name: "Use bid price 9007199254740993.02 VQ" });
+    expect(row).toHaveClass("[overflow-wrap:anywhere]");
+    await userEvent.click(row);
+    expect(onPick).toHaveBeenCalledWith(raw);
+  });
+
   it("hands the RAW row to the caller, not the rendered text", async () => {
     /*
       THE POINT OF THE WHOLE MODULE. The row shows "1,234.50" because `num()`
