@@ -357,6 +357,7 @@ function ImportBackup() {
   const helpId = useId();
   const errorId = useId();
   const passwordId = useId();
+  const hintId = useId();
   const submitId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const wasOpen = useRef(false);
@@ -454,7 +455,7 @@ function ImportBackup() {
       </p>
 
       <label className="text-xs flex flex-col gap-1.5">
-        <span className="text-muted font-semibold">Backup file</span>
+        <span className="text-muted font-semibold">{R.restoreFile}</span>
         <input
           ref={fileInput}
           type="file"
@@ -468,23 +469,24 @@ function ImportBackup() {
       </label>
       {reading && <p role="status" className="text-xs text-muted">{R.readingBackup}</p>}
 
-      {backup && !isReady && <p role="status" className="text-xs text-muted">{R.checkingLocalKeys}</p>}
-      <Field label="Password">
+      {backup && !busy && !isReady && <p role="status" className="text-xs text-muted">{R.checkingLocalKeys}</p>}
+      <Field label={R.restorePassword}>
         <Input
           id={passwordId}
           type="password"
           className="min-h-[44px]"
           aria-invalid={passwordError}
-          aria-describedby={passwordError ? errorId : undefined}
+          aria-describedby={passwordError ? errorId : hintId}
           value={password}
           onChange={(e) => {
             setPassword(e.target.value);
             if (passwordError) setError(null);
           }}
           disabled={busy}
-          placeholder={R.filePasswordHint}
         />
       </Field>
+      <p id={hintId} className="text-xs text-muted">{R.filePasswordHint}</p>
+      {busy && <p role="status" className="text-sm">{R.restoring}</p>}
 
       {error && (
         <p id={errorId} tabIndex={-1} role="alert" className="text-xs text-down">
@@ -494,10 +496,10 @@ function ImportBackup() {
 
       <div className="flex flex-wrap justify-end gap-2">
         <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={reset} disabled={busy}>
-          Not now
+          {R.fileCancel}
         </Button>
         <Button id={submitId} className="min-h-[44px]" size="sm" onClick={submit} disabled={busy || !backup || !isReady}>
-          {busy ? "Restoring..." : R.restoreKey}
+          {R.restoreKey}
         </Button>
       </div>
     </Card>
