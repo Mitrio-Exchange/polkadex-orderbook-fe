@@ -54,21 +54,23 @@ export function ImportKey({ main, onImport }: {
   const limits = checked && importedKeyLimits({
     address: checked.address, main, snapshot: access.data, failed: access.isError,
   });
+  const consentFor = limits?.state === "unknown" ? limits.why
+    : limits?.state === "unlimited" ? "unlimited" : null;
   const warning = limits?.state === "unlimited" ? S.unlimited
     : limits?.state !== "unknown" ? null
     : limits.why === "no_wallet" ? S.noWallet : limits.why === "read_failed" ? S.readFailed : S.notLinked;
-  const canUse = limits?.state === "known" || (warning !== null && accepted === warning);
+  const canUse = limits?.state === "known" || (consentFor !== null && accepted === consentFor);
   const invalid = !!problem && !checked;
 
   // A new result needs its own consent. Do not interrupt someone editing the words.
-  useEffect(() => { setAccepted(null); }, [warning, main]);
+  useEffect(() => { setAccepted(null); }, [consentFor, main]);
   useEffect(() => {
     if (!limits?.state || busy) return;
     const active = document.activeElement;
     if (active !== document.body && active !== title.current?.closest('[role="dialog"]')) return;
     const target = problem ? error.current : consent.current ?? result.current;
     target?.focus();
-  }, [limits?.state, warning, problem, busy]);
+  }, [limits?.state, consentFor, problem, busy]);
 
   const use = async () => {
     if (!checked || !canUse || busy) return;
@@ -96,10 +98,10 @@ export function ImportKey({ main, onImport }: {
       <DevicePermissions scope={limits.scope} block={access.data.block} dailyWindow={access.data.dailyWindow} assets={assets ?? []} />
     </>}
     {warning && <>
-      <p id={warningId} className="text-sm">{warning}</p>
+      <p id={warningId} aria-live="polite" className="text-sm">{warning}</p>
       <label className="min-h-[44px] text-sm flex gap-2 items-start">
         <input ref={consent} type="checkbox" aria-describedby={warningId} disabled={busy}
-          checked={accepted === warning} onChange={(e) => setAccepted(e.target.checked ? warning : null)} />
+          checked={accepted === consentFor} onChange={(e) => setAccepted(e.target.checked ? consentFor : null)} />
         <span>{limits?.state === "unlimited" ? S.acceptUnlimited : S.acceptUnknown}</span>
       </label>
     </>}
