@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 153, Backup export access (#89)
+
+A local key can be backed up while the chain is loading. Removal stays unavailable during that read. Backup controls have a minimum height of 44 CSS pixels. Password guidance and errors are linked to the fields. Cancel and download return focus to the button for the chosen key.
+
+**Red run.**
+
+With .env.example ran vitest on TradingAccounts.test.tsx filtered by backup export. At 803e272 four cases failed on help, touch sizing, validation and return focus. At fa2c26d two further failures covered switching keys and repeated errors. Chrome with .env.ipfs.example timed out finding Back up while disconnected. At d85d6db a pending read reproduced the missing button. Review at 8730426 showed a failed attempt remained visible after editing the unlock password.
+
+**Green run.**
+
+Page and backup hook checks passed 73 cases. The focused Chrome case passed. The full suite passed 6,710 tests in 290 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Hide local keys or expose removal during loading | Pending chain read |
+| Remember the first key only | Key switch |
+| Omit return focus | Download request |
+| Shrink download | Touch targets |
+| Remove password guidance | Keyboard cancellation |
+| Misdirect weak password focus or unlink mismatch | Invalid fields |
+| Ignore repeated errors | Failed export retry |
+| Keep stale feedback or drop unlock help | Unlock edit |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main bbc53e0, #89, #258 restore focus and #259 password labels. Traced pending and completed reads, key switching, keyboard cancellation, validation, failed export and download request. Added tests for the blocked offline path and stale unlock error before fixing each. Checked that a completed read preserves the active input and removal stays hidden while loading. Rechecked 320 CSS pixel targets using a restored development key.
+
+**Remaining work.**
+
+Keep #89 open. Chrome measured controls and checked validation and cancellation. The unit tests mock the download provider and cannot confirm a file was saved. Physical devices, zoom, screen readers, mobile keyboards, app switching and performance remain open. Next check export wording under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 803e272 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: fa2c26d | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: d85d6db | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: 8730426 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: fa2c26d | e2e/ipfs/local-backup.spec.ts | src/pages/TradingAccounts.tsx
+
 ## 2026-12-11 - Iteration 152, Backup restore guidance (#56)
 
 The restore form names the password for the saved file and keeps the optional password hint visible while typing. File and cancel labels use checked copy. The Restore key button keeps its name while a separate status reports progress until the local operation finishes.
