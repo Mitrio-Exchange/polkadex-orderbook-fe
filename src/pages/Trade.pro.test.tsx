@@ -1,3 +1,5 @@
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
+import { WAITING_TRADES } from "@/copy/waitingTrades";
 import { HISTORY } from "@/copy/history";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -496,4 +498,36 @@ it("distinguishes the cancellation controls in the Advanced waiting list", async
   expect.soft(buttons[1]).toHaveAccessibleDescription(/order 62/i);
   expect.soft(buttons[2]).toHaveAccessibleDescription(/order 63.*closed/i);
   expect(buttons[2]).toBeDisabled();
+});
+
+describe("Advanced waiting order details", () => {
+  it.each([
+    ["Bid", HISTORY.buy, "text-up"],
+    ["Ask", HISTORY.sell, "text-down"],
+    [undefined, UNKNOWN_FIGURE, "text-muted"],
+    ["unrecognised", UNKNOWN_FIGURE, "text-muted"],
+  ] as const)("shows only a known side for %s", async (side, label, tone) => {
+    data.orders = [{ ...ORDER, side }];
+    await renderPro();
+    const row = screen.getByRole("button", { name: "Cancel" }).closest("div.grid")!;
+    const cell = row.children[1];
+    expect.soft(cell.textContent).toBe(label);
+    expect(cell).toHaveClass(tone);
+  });
+
+  it.each([
+    ["reported remainder", { remainingQuantity: "3.25" }, "3.25"],
+    ["earlier order with a known fill", {}, "4.25"],
+    ["no fill data", { filledQuantity: undefined }, UNKNOWN_FIGURE],
+    ["inconsistent fill", { filledQuantity: "6" }, UNKNOWN_FIGURE],
+    ["unreadable remainder", { remainingQuantity: "bad" }, UNKNOWN_FIGURE],
+    ["explicit zero", { remainingQuantity: "0" }, "0"],
+  ] as const)("shows what is still waiting for %s", async (_, details, expected) => {
+    data.orders = [{ ...ORDER, quantity: "5", filledQuantity: "0.75", ...details }];
+    await renderPro();
+    const row = screen.getByRole("button", { name: "Cancel" }).closest("div.grid")!;
+    expect.soft(row.children[3].textContent).toBe(expected);
+    expect.soft(row.children[3].textContent).not.toBe("5");
+    expect(screen.queryByText(WAITING_TRADES.remaining)).toBeInTheDocument();
+  });
 });
