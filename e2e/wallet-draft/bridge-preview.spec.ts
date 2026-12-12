@@ -46,6 +46,9 @@ for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
     await amount.fill("0.0000001");
     await expect(amount).not.toHaveAttribute("aria-invalid", "true");
     const card = main.getByRole("status").filter({ hasText: "Sending is turned off." }).locator("..");
+    const bounds = (await card.boundingBox())!;
+    expect.soft(bounds.x).toBeGreaterThanOrEqual(0);
+    expect.soft(bounds.x + bounds.width).toBeLessThanOrEqual(width);
     const overflow = await card.evaluate(el => [el, ...el.querySelectorAll("div, p, button")].filter(node =>
       node.scrollWidth > node.clientWidth + 1
     ).map(node => node.textContent?.slice(0, 45)));
