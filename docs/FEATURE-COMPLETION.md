@@ -207,6 +207,8 @@ Iteration 169 checked keyboard focus after transfer file failures and retry. Dev
 
 Iteration 170 checked confirmed transfer guidance, status retry and context changes. Wider copy review remains open.
 
+Iteration 171 checked transfer result touch targets and keyboard focus during retry. Device and screen reader qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

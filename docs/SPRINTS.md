@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 171, Transfer result access (#89)
+
+Transfer result buttons and destination links have a minimum height of 44 CSS pixels. The check action describes its current status, keeps focus while busy and ignores further activation during a read. When the focused action disappears, focus moves to the report or changed wallet guidance. The report includes the balance caveat in its accessible description.
+
+**Red run.**
+
+With .env.example, Vitest useDepositProgress.test.tsx at bb50dc7 failed on size, description and lost focus. With .env.ipfs.example, Chrome at 6cf76ec measured 42 pixel buttons and 24 pixel links, an empty retry description and inactive report focus. At 6aad384 both delayed reads lacked a focusable aria-disabled action.
+
+**Green run.**
+
+All 1,934 focused flow, hook, recovery and copy tests passed. The full suite passed 6,875 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 20 static-site and one maintenance case. At 320 CSS pixels five controls met the 44 by 44 minimum at 100% and 200% text. Keyboard retry focused the report and Tab reached Copy.
+
+**Mutation probes.**
+
+Thirteen mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop any of five minimum heights | Transfer result touch targets |
+| Omit status description | Current retry guidance |
+| Remove busy state or click guard | In-flight read and pending input |
+| Break balance description or omit focus tracking | Keyboard report |
+| Drop blur handling or focus an initial report | Intentional blur and initial render |
+| Skip wallet change handling | Context remedy |
+
+**Pre-submission review.**
+
+Compared the full diff with main fdc9889, #89, #282 progress guidance and #281 warning focus. Traced retries through the real hook and the saved receipt, including an in-flight read, an automatic update and wallet changes. Added review cases for deliberate blur, initial reports, wallet changes and clicks during a pending update. Rechecked final focus behavior, destination routes, shared reference button and read-only retry.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, physical devices, screen readers, actual zoom, reduced motion, app switching and phone performance budgets. Local Chrome used a simulated health reply. Next check saved send guidance for uncertain replies and pending collection (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: bb50dc7 | src/core/hooks/useDepositProgress.test.tsx | src/components/wallet/TransferResult.tsx
+- TDD-red: 6cf76ec | e2e/ipfs/local-backup.spec.ts | src/components/wallet/TransferResult.tsx
+- TDD-red: 6aad384 | src/core/hooks/useDepositProgress.test.tsx | src/components/wallet/TransferResult.tsx
+
 ## 2026-12-12 - Iteration 170, Confirmed transfer guidance (#56)
 
 After network confirmation, a waiting or unavailable exchange update points to History and warns against sending twice. An exchange that has caught up still cannot confirm the wallet balance from this report. The screen points to Funds for that check. When the wallet or network no longer matches, instructions replace the inactive retry button.

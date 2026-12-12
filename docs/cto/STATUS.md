@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 171. Transfer result access passed local checks. Device qualification remains open (#89). Next check saved send guidance (#56).
+
 2026-12-12, Iteration 170. Confirmed transfer guidance passed local checks. Wider copy review remains open (#56). Next check transfer result access (#89).
 
 2026-12-12, Iteration 169. Transfer file warning focus passed local checks. Device qualification remains open (#89). Next check transfer progress guidance (#56).
