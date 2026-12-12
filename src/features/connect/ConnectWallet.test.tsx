@@ -319,6 +319,7 @@ describe("connecting through a reviewed device setup", () => {
     provider.proxiesAccounts = ["key-elsewhere"];
     await reachSetup();
     await userEvent.click(screen.getByRole("button", { name: T.start }));
+    await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
     await userEvent.click(await screen.findByRole("button", { name: T.back }));
     expect(await screen.findByRole("button", { name: T.start })).toHaveFocus();
     expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
