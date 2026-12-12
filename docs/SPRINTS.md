@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 170, Confirmed transfer guidance (#56)
+
+After network confirmation, a waiting or unavailable exchange update points to History and warns against sending twice. An exchange that has caught up still cannot confirm the wallet balance from this report. The screen points to Funds for that check. When the wallet or network no longer matches, instructions replace the inactive retry button.
+
+**Red run.**
+
+With .env.example, Vitest AddFunds.flow.test.tsx at 4d476a4 lacked History or Funds in all three states. At 5b7a3e0 the hook and result tests exposed an inactive check and missing context guidance. The copy guard rejected the word original. At 2e000e3 the matching wallet tests failed before simpler wording. At f1ea74d Vitest and Chrome with .env.ipfs.example still saw the claim that this transfer was added.
+
+**Green run.**
+
+All 1,925 focused flow, hook, recovery and copy tests passed. The full suite passed 6,866 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 20 static-site and one maintenance case. The local saved receipt went from an offline lookup to a simulated exchange report by keyboard. The History and Funds links retained their hash routes.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop History for either pending state, omit repeat warning or remove Funds | Confirmed transfer guidance |
+| Restore the credit claim or remove balance caveat | Applied transfer guidance |
+| Ignore context in hook or view, revert missing context message or drop network guidance | Context mismatch |
+| Treat a failed read as a context change | Retry after wallet return |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 621745d, #56, a504fe5 destination naming and 96d8507 refusal guidance. Traced network confirmation, wallet and gateway changes, read-only retry, restored receipts and both destination links. Review found that the health report checks a sequence number without binding a credit to the wallet. Added failing flow and browser tests and corrected the claim. Rechecked the final diff, retry after returning to the same wallet, no duplicate submission and separate network and exchange outcomes.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Browser and hook fixtures do not establish a live wallet credit. Next check transfer result controls and focus during a keyboard retry (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 4d476a4 | src/pages/AddFunds.flow.test.tsx | src/copy/transferProgress.ts
+- TDD-red: 5b7a3e0 | src/core/hooks/useDepositProgress.test.tsx | src/components/wallet/TransferResult.tsx
+- TDD-red: 5b7a3e0 | src/core/hooks/useDepositProgress.test.tsx | src/core/hooks/useDepositProgress.ts
+- TDD-red: 2e000e3 | src/core/hooks/useDepositProgress.test.tsx | src/copy/transferProgress.ts
+- TDD-red: f1ea74d | src/pages/AddFunds.flow.test.tsx | src/copy/transferProgress.ts
+- TDD-red: f1ea74d | e2e/ipfs/local-backup.spec.ts | src/copy/transferProgress.ts
+
 ## 2026-12-12 - Iteration 169, Transfer file warning focus (#89)
 
 Transfer file save and download errors receive keyboard focus when the user stays on the action or the browser drops focus while saving. A late failure respects focus moved to another control. Repeated failures remain reachable and the warning adds no Tab stop.
