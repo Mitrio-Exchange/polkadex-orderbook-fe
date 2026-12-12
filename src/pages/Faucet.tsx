@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Page, PageTitle } from "./_shared";
 import { Card, Button, Input, Field, Select, Spinner, EmptyState } from "@/ui";
+import { sameAddress } from "@/lib/account/sameAddress";
 import { WALLET } from "@/lib/routes/wallet";
 import { CHAIN } from "@/config/brand";
 import {
@@ -101,6 +102,12 @@ type LastResult = {
 function FaucetForm() {
   const { selectedAddresses } = useProfile();
 
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   const [network, setNetwork] = useState<FaucetNetwork>(DEFAULT_FAUCET_NETWORK);
   const [token, setToken] = useState<FaucetToken | undefined>();
   const [address, setAddress] = useState("");
@@ -186,14 +193,21 @@ function FaucetForm() {
       if (network.id === "polkadex") {
         // Register first. It is idempotent, and the drip refuses an address the
         // service has never seen.
-        await faucetRegister(trimmed);
+        const registration = await faucetRegister(trimmed);
+        if (!mounted.current) return;
+        if (registration.address !== undefined && !sameAddress(trimmed, registration.address)) {
+          setProblem(FAUCET.registration);
+          return;
+        }
         registering = false;
         const drip = await faucetDrip(trimmed, token.wire);
+        if (!mounted.current) return;
         const summary = dripSummary({ amount: drip.amount, token, network: network.id });
         setResult({ ...summary, remaining: remainingCopy(drip) });
         toast.success(summary.title, { description: summary.body });
       } else {
         const drip = await faucetDripSepolia(trimmed, token.wire);
+        if (!mounted.current) return;
         const summary = dripSummary({ amount: drip.amount, token, network: network.id });
         setResult({
           ...summary,
@@ -203,16 +217,20 @@ function FaucetForm() {
         toast.success(summary.title, { description: summary.body });
       }
     } catch (error) {
+      if (!mounted.current) return;
       // A lost reply after a drip may mean the coins were already sent.
       const status = error instanceof FaucetError ? error.status : undefined;
+      // FaucetError on a 2xx response means the service explicitly returned success: false.
+      const refused = status === 400 || status === 422 ||
+        (status !== undefined && status >= 200 && status < 300);
       const message = status === 429 ? FAUCET.limit
         : registering ? FAUCET.registration
-        : status === 200 || status === 400 || status === 422 ? FAUCET.refused
+        : refused ? FAUCET.refused
         : FAUCET.unknown;
       setProblem(message);
       toast.error(message);
     } finally {
-      setSubmitting(false);
+      if (mounted.current) setSubmitting(false);
     }
   };
 
