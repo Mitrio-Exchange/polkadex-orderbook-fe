@@ -7,7 +7,7 @@ import { useLocalDepositLimit } from "@orderbook/core/hooks/useLocalDepositLimit
 import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
-import type { TransferOutcome, TransferPhase } from "@/lib/wallet/transferProgress";
+import { DepositMinimumError, type TransferOutcome, type TransferPhase } from "@/lib/wallet/transferProgress";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
@@ -48,6 +48,7 @@ import { sameAccount } from "@/venue/codec";
 
 // Wallet, node and storage errors may include private details. Only show known copy.
 function beforeTransferError(error: unknown, withdrawal: boolean): string {
+  if (!withdrawal && error instanceof DepositMinimumError) return L.keep(error.minimum, error.ticker);
   const common = [R.noLocks, R.otherTab, P.changed, P.notReady];
   const remedies: readonly string[] = withdrawal
     ? [...common, S.pending, S.changed, S.readFailed, S.writeBefore, S.coinDetails, S.amountError]
