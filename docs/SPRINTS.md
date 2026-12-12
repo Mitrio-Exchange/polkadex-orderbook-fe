@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 137, Simple refusal keyboard focus (#89)
+
+After a refused Simple buy or sale, Try again focuses the preserved amount. Each form links its own guidance to the field. Keyboard focus has a visible outline.
+
+**Red run.**
+
+With .env.example ran vitest on SimpleTrade.test.tsx. At bbea243 both buy and sale lost editing focus. Back passed. At 4aaf88f the second form also lacked the correct description. Chrome with .env.ipfs.example and wallet-draft.config.ts reported a transparent outline in the Simple keyboard case.
+
+**Green run.**
+
+All four focused tests and the Chrome keyboard case passed. Under concurrent builds the Advanced history test timed out waiting for the empty list and two browser servers missed startup limits. Reruns passed all 6,545 tests in 289 files and 120 local Chrome cases (69 layout, 33 hosted, 17 static-site and one maintenance). App and browser TypeScript checks, guards and build passed with the existing chunk warning.
+
+**Mutation probes.**
+
+Each change failed the named check and was restored before the full run.
+
+| Change | Failing check |
+| --- | --- |
+| Restore old retry callback | Buy and sale focus |
+| Clear on retry | Preserved amount |
+| Focus amount on Back | Opener focus |
+| Share one description ID | Second form guidance |
+| Drop the outline color | Chrome keyboard case |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main ccacace, #89, #237, #240 and #241. Traced the review and result dialogs through focus restoration. Added keyboard traversal, guidance and outline checks after finding a shared ID and transparent focus. Rechecked editing after refusal, single submission and Back without sending. Chrome checks visible keyboard focus. The refusal itself uses a simulated venue in component tests.
+
+**Remaining work.**
+
+Keep #89 open for device testing, mobile keyboards, app switching, screen readers, zoom and phone performance. Next check send validation wording under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: bbea243 | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 4aaf88f | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 4aaf88f | e2e/tests/13-wallet-draft.spec.ts | src/features/simpleTrade/SimpleTrade.tsx
+
 ## 2026-12-11 - Iteration 136, Order input corrections (#56)
 
 Advanced now uses the same checked corrections for zero quantity and zero price as the logged refusal path. Lot and tick messages come from the order options deck with the exact step and asset ticker.

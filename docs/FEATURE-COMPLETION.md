@@ -139,6 +139,8 @@ Iteration 134 checked Simple and Advanced refusal guidance and ambiguous write h
 
 Iteration 136 checked zero order price and amount corrections and exact step wording in the placement service. The wider copy audit remains open (#56).
 
+Iteration 137 verified Simple retry editing and per-form guidance locally. Device and screen reader qualification remains open (#89).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 137. Simple retry returns focus to the amount. Device and assistive technology checks remain open (#89). Next is send validation (#56).
+
 2026-12-11, Iteration 136. Local zero and step corrections use checked trading copy. The wider copy audit remains open (#56). Next is keyboard focus after a refusal (#89).
 
 2026-12-11, Iteration 135. The Home finding from #239 passed independent code review. Home links to pending saved sends without counting another transfer (#61). Live qualification remains open. Next is local order validation copy (#56).
