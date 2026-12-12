@@ -3,6 +3,19 @@ import { describe, expect, it } from "vitest";
 import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "./amountInput";
 
 describe("describeAmountProblem", () => {
+  it("does not suggest a smaller positive amount when the balance is zero", () => {
+    const message = describeAmountProblem("1", { balance: 0, ticker: "Unit" });
+    expect(message).toContain("0 Unit");
+    expect(message).toMatch(/check.*balance/i);
+    expect(message).not.toMatch(/smaller|reduce|lower/i);
+  });
+
+  it("names the minimum and the coin and explains how to correct it", () => {
+    const message = describeAmountProblem(".1", { min: 0.25, ticker: "Unit" });
+    expect(message).toContain("0.25 Unit");
+    expect(message).toMatch(/at least|larger|raise/i);
+  });
+
   it("explains the decimal format with a valid example", () => {
     const message = describeAmountProblem("1..2");
     expect(message).toContain("digits");

@@ -112,6 +112,17 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it("keeps amount advice when switching away from a bad limit price", async () => {
+    await renderPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "1..2");
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "0");
+    expect(screen.getByText(/price.*digits/i)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Market" }));
+    expect(screen.queryByText(/price.*digits/i)).toBeNull();
+    expect(screen.getByText(/amount.*greater than zero/i)).toBeVisible();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it.each(["0", "1..2"])("names the price in the limit price correction for %s", async raw => {
     await renderPro();
     const price = screen.getByRole("textbox", { name: /Price/ });
