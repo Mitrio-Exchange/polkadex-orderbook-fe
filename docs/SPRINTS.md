@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 152, Backup restore guidance (#56)
+
+The restore form names the password for the saved file and keeps the optional password hint visible while typing. File and cancel labels use checked copy. The Restore key button keeps its name while a separate status reports progress until the local operation finishes.
+
+**Red run.**
+
+With .env.example ran vitest on TradingAccounts.test.tsx. At b8686ab seven cases failed on the missing checked label, password wording and progress. At a542353 opening restore and export together showed the saved file needed a distinct label. The first wording failed copy readability at 1.60 syllables per word. At a701390 the simpler label was missing.
+
+**Green run.**
+
+Page, file parser, import hook and copy tests passed 1,906 cases. Both focused Chrome cases passed. The full suite passed 6,702 tests in 290 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Replace file label, restore jargon or change cancel | Checked restore labels |
+| Use the export password label | Both forms open |
+| Remove hint or description separately | Guidance while typing |
+| Drop status role, suppress progress or use vague text | Pending restore |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 53ca2d2, #56, #257 recovery messages and #258 restore access. Checked simultaneous export and restore, empty and replaced files, password retry, progress, cancellation and successful reload. Added the two form regression before separating the password labels and checked the revised wording against the existing copy rules. Rechecked that errors take precedence in the accessible description and success still waits for the provider.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. The encrypted restore used a development key in local Chrome. Physical devices and screen reader evidence remain open. Next check keyboard and touch access for saving backups (#89). Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: b8686ab | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: a542353 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: a701390 | src/pages/TradingAccounts.test.tsx | src/copy/deviceRemoval.ts
+
 ## 2026-12-11 - Iteration 151, Backup restoration access (#89)
 
 The backup form focuses the file picker on entry. Cancel and successful restore return focus to the trigger. Late replies respect focus elsewhere. File and password problems have linked descriptions. A general error focuses the alert. Controls have a minimum height of 44 CSS pixels and actions can wrap.

@@ -169,6 +169,8 @@ Iteration 150 checked recovery ownership and failure guidance locally. Live wall
 
 Iteration 151 checked backup restoration focus, errors and control sizes in local Chrome. Physical testing remains open.
 
+Iteration 152 checked restore password guidance and progress locally. The wider copy audit remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
