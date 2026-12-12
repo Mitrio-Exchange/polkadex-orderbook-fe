@@ -65,6 +65,13 @@ describe("cancelAllScope", () => {
 describe("the copy names both facts", () => {
   const ready = cancelAllScope([o("PDEX-2"), o("PDEX-2")], "PDEX-2");
 
+  it("calls the current count waiting orders and falls back to the market ID for blank labels", () => {
+    expect(cancelAllConfirm(ready, "  ")).toContain("2 waiting orders");
+    expect(cancelAllConfirm(ready, "  ")).toContain("PDEX-2");
+    expect(cancelAllLabel(ready, "  ")).toContain("PDEX-2");
+    expect(cancelAllConfirm(ready, "  PDEX/USDT  ")).not.toContain("  ");
+  });
+
   it("states the count and the market", () => {
     const msg = cancelAllConfirm(ready)!;
     expect(msg).toContain("2");
@@ -80,7 +87,7 @@ describe("the copy names both facts", () => {
     // Small thing, but "cancel all 1 of your orders" reads as a machine talking.
     const one = cancelAllScope([o("PDEX-2")], "PDEX-2");
     const msg = cancelAllConfirm(one)!;
-    expect(msg).toContain("1 open order");
+    expect(msg).toContain("1 waiting order");
     expect(msg).not.toContain("all 1");
   });
 
