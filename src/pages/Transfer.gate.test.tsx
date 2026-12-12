@@ -380,7 +380,10 @@ it("explains a failed recovery read and holds confirmation while the saved send 
   savedFailed = true;
   render("/wallet/send");
   await typeAmount("1");
-  expect(screen.getByText("Your saved sends could not be read. Check this browser before trying again.")).toBeVisible();
+  const warning = screen.getByText(SEND_TO_WALLET.readFailed);
+  expect(warning).toBeVisible();
+  expect(warning).toHaveTextContent(SEND_TO_WALLET.retryRead);
+  expect(warning).toHaveTextContent(/do not send.*again/i);
   expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
   expect(withdrawMutate).not.toHaveBeenCalled();
 });
