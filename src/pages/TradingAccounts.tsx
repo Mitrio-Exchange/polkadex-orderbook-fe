@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useUserAccounts } from "@aksumite/react-providers";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
@@ -353,6 +353,33 @@ function ImportBackup() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const triggerId = useId();
+  const helpId = useId();
+  const errorId = useId();
+  const passwordId = useId();
+  const submitId = useId();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const wasOpen = useRef(false);
+  const passwordError = error === R.wrongFilePassword || error === R.needsFilePassword;
+  const fileError = !!error && (!backup || error === R.unsupportedBackup);
+
+  useEffect(() => {
+    if (open) fileInput.current?.focus();
+    else if (wasOpen.current && document.activeElement === document.body) {
+      document.getElementById(triggerId)?.focus();
+    }
+    wasOpen.current = open;
+  }, [open, triggerId]);
+
+  useEffect(() => {
+    if (!error || busy) return;
+    // The user may have moved elsewhere while the wallet was working.
+    const active = document.activeElement;
+    if (active !== document.body && active?.id !== submitId) return;
+    if (fileError) fileInput.current?.focus();
+    else document.getElementById(passwordError ? passwordId : errorId)?.focus();
+  }, [busy, error, errorId, fileError, passwordError, passwordId, submitId]);
+
   const reset = () => {
     readVersion.current++;
     setOpen(false);
@@ -413,7 +440,7 @@ function ImportBackup() {
 
   if (!open) {
     return (
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)} className="self-start">
+      <Button id={triggerId} variant="ghost" size="sm" onClick={() => setOpen(true)} className="self-start min-h-[44px]">
         <RiUpload2Line className="w-3.5 h-3.5" /> {R.restore}
       </Button>
     );
@@ -422,18 +449,21 @@ function ImportBackup() {
   return (
     <Card className="p-4 flex flex-col gap-3">
       <div className="text-sm font-semibold">{R.restore}</div>
-      <p className="text-xs text-muted">
+      <p id={helpId} className="text-xs text-muted">
         {R.restoreHelp}
       </p>
 
       <label className="text-xs flex flex-col gap-1.5">
         <span className="text-muted font-semibold">Backup file</span>
         <input
+          ref={fileInput}
           type="file"
+          aria-invalid={fileError}
+          aria-describedby={fileError ? `${helpId} ${errorId}` : helpId}
           accept="application/json,.json"
           disabled={busy}
           onChange={(e) => void chooseFile(e.currentTarget)}
-          className="text-xs"
+          className="min-h-[44px] max-w-full text-xs"
         />
       </label>
       {reading && <p role="status" className="text-xs text-muted">{R.readingBackup}</p>}
@@ -441,25 +471,32 @@ function ImportBackup() {
       {backup && !isReady && <p role="status" className="text-xs text-muted">{R.checkingLocalKeys}</p>}
       <Field label="Password">
         <Input
+          id={passwordId}
           type="password"
+          className="min-h-[44px]"
+          aria-invalid={passwordError}
+          aria-describedby={passwordError ? errorId : undefined}
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (passwordError) setError(null);
+          }}
           disabled={busy}
           placeholder={R.filePasswordHint}
         />
       </Field>
 
       {error && (
-        <p role="alert" className="text-xs text-down">
+        <p id={errorId} tabIndex={-1} role="alert" className="text-xs text-down">
           {error}
         </p>
       )}
 
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={reset} disabled={busy}>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={reset} disabled={busy}>
           Not now
         </Button>
-        <Button size="sm" onClick={submit} disabled={busy || !backup || !isReady}>
+        <Button id={submitId} className="min-h-[44px]" size="sm" onClick={submit} disabled={busy || !backup || !isReady}>
           {busy ? "Restoring..." : R.restoreKey}
         </Button>
       </div>
