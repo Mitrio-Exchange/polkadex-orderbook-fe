@@ -174,6 +174,7 @@ it("connects only on an explicit custom-node check after the default node fails"
   await userEvent.type(input, "http://bad.test");
   await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
   expect(screen.getByText(T.nodeUrl)).toBeInTheDocument(); expect(mock.node).not.toHaveBeenCalled();
+  expect(input).toHaveAccessibleDescription(/wss:\/\/.*backslash.*#/i);
   await userEvent.clear(input); await userEvent.type(input, "wss://archive.test/private?key=secret");
   expect(mock.node).not.toHaveBeenCalled(); expect(screen.getByText(T.nodeUnverified)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));

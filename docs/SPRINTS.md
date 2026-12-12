@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 164, Recovery link guidance (#56)
+
+Saved transfers and key removals now give the same instructions for correcting a node link. The message shows the required prefix, site name or address, length limit and characters or credentials to leave out. It never repeats the entered link. Both copy decks use one fewer string with allowed jargon.
+
+**Red run.**
+
+With .env.example, Vitest at eda97b6 failed both node helper tests on missing username guidance. At c4cf682 both forms lacked the backslash and # remedy and neither wrapper explained the 2,048 character boundary. The first draft tripped copy checks on sign and node. Reworded it and lowered both jargon limits. At e6f6227 both helper tests failed because the draft implied that only a site name was valid.
+
+**Green run.**
+
+All 1,927 focused helper, form and copy tests passed. The full suite passed 6,810 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 18 static-site and one maintenance case. The form tests checked accessible descriptions and no connection for invalid input.
+
+**Mutation probes.**
+
+Ten mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Change prefix, omit address, reverse space rule, omit username or password | Rejected link guidance |
+| Change maximum to 2,049 | Full link limit |
+| Remove backslashes | Transfer after default node fails |
+| Replace # with fragments | Removal keyboard correction |
+| Disconnect either copy deck | Its rejected link guidance |
+
+**Pre-submission review.**
+
+Compared the full diff with main 494c4bc, #56, the shared validator from 51034ab and #275 keyboard error handling. Traced both forms through their wrappers and privacy notices. Review found that a numeric host works despite the draft asking for a name. Added a failing correction test plus a numeric host case and fixed the wording. Rechecked the final diff, length boundary, credential redaction and copy limits. Link parsing, network requests and saved outcomes are unchanged.
+
+**Remaining work.**
+
+Keep #56 open for the broader copy audit. These checks used local fixtures without live venue qualification. Next check alternate node selection by touch and keyboard on saved transfers (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: eda97b6 | src/lib/account/removalNode.test.ts | src/copy/deviceRemoval.ts
+- TDD-red: eda97b6 | src/lib/wallet/depositNode.test.ts | src/copy/depositRecovery.ts
+- TDD-red: eda97b6 | src/lib/account/removalNode.test.ts | src/copy/recoveryNode.ts
+- TDD-red: c4cf682 | src/pages/Transfer.recovery.test.tsx | src/copy/recoveryNode.ts
+- TDD-red: c4cf682 | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/copy/recoveryNode.ts
+- TDD-red: e6f6227 | src/lib/wallet/depositNode.test.ts | src/copy/recoveryNode.ts
+
 ## 2026-12-12 - Iteration 163, Recovery node access (#89)
 
 The saved key removal screen gives the alternate node disclosure, field and action at least 44 CSS pixels of height. The check button describes trust, the limits of network verification and the scope of this lookup. Invalid submissions publish the error before returning focus to the link. Editing clears the error and keeps privacy guidance.

@@ -1,3 +1,5 @@
+import { RECOVERY_NODE_LINK_ERROR } from "./recoveryNode";
+
 export const DEPOSIT_RECOVERY = {
   title: "Saved transfer to trading",
   loading: "Checking for a saved transfer...",
@@ -31,7 +33,7 @@ export const DEPOSIT_RECOVERY = {
   nodeTrust: "Use a node you trust. Your device will connect to it.",
   nodeUnverified: "We check its network details first. A matching node can still give wrong answers.",
   nodeLabel: "Node link",
-  nodeUrl: "Paste a secure node link that starts with wss:// and has no spaces. Leave out passwords and fragments.",
+  nodeUrl: RECOVERY_NODE_LINK_ERROR,
   nodeCheck: "Check with this node",
   nodeDefault: "The main check button uses this app's node.",
   nodeScope: "This link is used for this check only. It cannot send a new transfer.",

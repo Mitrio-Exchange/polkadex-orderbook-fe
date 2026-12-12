@@ -1,3 +1,5 @@
+import { RECOVERY_NODE_LINK_ERROR } from "./recoveryNode";
+
 export const DEVICE_REMOVAL = {
   removingHere: "Removing the key from this browser...",
   removedHere: "Key removed from this browser",
@@ -62,7 +64,7 @@ export const DEVICE_REMOVAL = {
   nodeTrust: "Use a node you trust. It can see your public wallet details.",
   nodeScope: "This link is used for this status check only. It does not send a new request.",
   nodeLabel: "Node link",
-  nodeUrl: "Paste a secure node link that starts with wss:// and has no spaces. Leave out passwords and fragments.",
+  nodeUrl: RECOVERY_NODE_LINK_ERROR,
   nodeCheck: "Check with this node",
   nodeDefault: "The main status button uses this app's node.",
   nodeSelected: "Node used for this check:",
