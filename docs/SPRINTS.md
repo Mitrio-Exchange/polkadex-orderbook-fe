@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 201, Advanced field access (#89)
+
+Advanced price and amount labels and validation messages now grow with text settings and wrap long units. Buy, Sell and Connect wallet actions have a minimum height of 44 CSS pixels.
+
+**Red run.**
+
+With .env.example, all five browser cases at 0a79fa5 failed on 40 pixel actions or labels and errors fixed at 11 pixels. Review found the same target size on the disconnected path. At 58e6a0c the wallet case failed at 40 pixels and the Advanced suite reported one failure and 64 passes.
+
+**Green run.**
+
+All 65 Advanced tests and 13 focused Chrome cases passed. The full suite passed 7,095 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 138 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Four mutations failed browser checks and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Fix label text at 11 pixels | 320 pixel phone with double text |
+| Fix validation text at 11 pixels | 320 pixel phone with double text |
+| Remove the minimum height for order submission | Phone at normal text size |
+| Remove the minimum height for wallet connection | Disconnected phone |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 675dbb1, #89, #311 order controls and #312 pending actions. Traced both connected and disconnected paths. Tested focus through label activation, invalid price and zero amount messages, error removal after correction, long units and both wide forms. Checked 320, 1024 and 1280 pixel widths with double text at 320 and 1280. No validation, signing or order logic changed. No further findings.
+
+**Remaining work.**
+
+Keep #89 open for the remaining journeys, screen reader, full zoom, device and performance qualification. Local Chrome used simulated data and reduced motion. Next check shared market summary labels and last price precision (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 0a79fa5 | e2e/layout/advanced-fields.spec.ts | src/pages/Trade.tsx
+- TDD-red: 58e6a0c | e2e/layout/advanced-fields.spec.ts | src/pages/Trade.tsx
+- TDD-red: 58e6a0c | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+
 ## 2026-12-12 - Iteration 200, Advanced order wording (#56)
 
 Advanced reuses the shared side, order type, field, action and unlock wording. Unavailable tickers leave no empty parentheses. Buy order and Sell order distinguish the actions from side choices when the coin name is missing. A pending action keeps its visible name and exposes its busy state.
