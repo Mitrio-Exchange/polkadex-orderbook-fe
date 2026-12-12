@@ -54,6 +54,39 @@ beforeEach(() => {
   state.nodeClose.mockReset().mockResolvedValue(undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
+describe("saved removal access", () => {
+  it("describes the status check with its current outcome and target key", async () => {
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(T.pending));
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(state.proxy));
+    expect(state.check).not.toHaveBeenCalled();
+  });
+
+  it("makes network details and the status action large enough for touch", async () => {
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    expect(screen.getByText(T.details)).toHaveClass("min-h-[44px]");
+    expect(check).toHaveClass("min-h-[44px]");
+  });
+
+  it("focuses a failed keyboard lookup and describes the retry without resubmitting", async () => {
+    state.attempts.set(state.main, pending());
+    state.check.mockRejectedValueOnce(new Error("offline"));
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    check.focus();
+    await userEvent.keyboard("{Enter}");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveFocus();
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(T.checkFailed));
+    expect(state.check).toHaveBeenCalledOnce();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+});
+
 describe("removal recovery with real hooks and rendered status", () => {
   it("uses a chosen node only after explicit action and closes it after all search pages", async () => {
     state.attempts.set(state.main, searching());
