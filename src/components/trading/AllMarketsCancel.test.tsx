@@ -1,3 +1,4 @@
+import { TERMINAL } from "@/copy/terminal";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -42,4 +43,20 @@ it("requires a fresh confirmation if the open-order read becomes unavailable", a
   view.rerender(<AllMarketsCancel count={null} />);
   view.rerender(<AllMarketsCancel count={2} />);
   expect(screen.queryByText("Across all markets, 2 orders still wait.")).toBeNull();
+});
+
+it("keeps all-market actions touch sized and restores focus on dismissal", async () => {
+  bulk.mockReset();
+  render(<AllMarketsCancel count={3} />);
+  const action = { name: TERMINAL.bulk(3) };
+  const trigger = screen.getByRole("button", action);
+  expect.soft(trigger).toHaveClass("min-h-[44px]");
+  await userEvent.click(trigger);
+  const dialog = within(screen.getByRole("dialog"));
+  const keep = dialog.getByRole("button", { name: TERMINAL.keep });
+  expect.soft(keep).toHaveClass("min-h-[44px]");
+  expect.soft(dialog.getByRole("button", action)).toHaveClass("min-h-[44px]");
+  await userEvent.click(keep);
+  expect(trigger).toHaveFocus();
+  expect(bulk).not.toHaveBeenCalled();
 });
