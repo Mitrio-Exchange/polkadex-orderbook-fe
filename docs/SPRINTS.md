@@ -7,6 +7,49 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 216, Connection and outage guidance (#56)
+
+Explain that prices may be old and waiting trades may still go through. Ask people to check Funds and History and avoid another attempt if unsure. Use checked copy for all three connection labels, startup failure, the banner and service outages. Show the same next step once when several services fail together.
+
+**Red run.**
+
+2077920 covered copy, local warning and outages. Two feed fixtures lacked a render. After mounting the banner at 5a3451c, 5 failed and 1,973 passed with .env.example. The old notices said past trades or past sends, omitted the connection check and promised retries. At a9f3e84, 8 failed and 1,974 passed including real-name readability, startup and fallback. Review at 0093941 found History twice or three times instead of once and no warning against uncertain repeats. 3 failed and 1,987 passed.
+
+**Green run.**
+
+All 1,992 focused tests passed after restoration. The full suite passed 7,283 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 160 layout, 47 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+The first inline label probe escaped the source check because it only covered return statements. Added arrow function and state coverage. All 13 checks below caught their changes and sources were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Inline Connected | Checked copy and ready versus connecting |
+| Substitute the network | Configured network name |
+| Claim waiting trades are unaffected | No fallback alert |
+| Remove the new trade pause or uncertain repeat warning | Avoid duplicate |
+| Remove the connection check | Connection warning |
+| Repeat History in fallback or omit it at startup | Fresh session and startup recovery |
+| Ignore the gateway or network outage separately | Single service guidance |
+| Repeat History during local failure or suppress it after reconnect | Simultaneous outages |
+
+**Pre-submission review.**
+
+Reviewed the full diff against d949c3a, #56, the provider identity checks, service feed changes in 3eebd25 and startup recovery in 53627b7. An identity error cannot guarantee a retry. Traced healthy, connecting, unavailable and restored states, fallback reload and service expiry. Fixed repeated advice test first. Kept service notices mounted through reconnect and rechecked the combined and single failures. No changes to submission or retry logic.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit and independent review. These fixtures do not verify a live outage. Check startup recovery access next (#89). Used the tracked UX learnings because the maintained Mitrio copy was unavailable. Please supply the latest version before release.
+
+- TDD-red: 2077920 | src/lib/chain/connectionStatus.test.ts | src/lib/chain/connectionStatus.ts
+- TDD-red: 5a3451c | src/components/common/ConnectionBanner.test.tsx | src/copy/shell.ts
+- TDD-red: a9f3e84 | src/components/common/ConnectionBanner.test.tsx | src/components/common/ConnectionBanner.tsx
+- TDD-red: a9f3e84 | src/components/common/RpcUnavailable.test.tsx | src/copy/shell.ts
+- TDD-red: 0093941 | src/components/common/ConnectionBanner.test.tsx | src/components/common/ConnectionBanner.tsx
+- TDD-red: 0093941 | src/components/common/ConnectionBanner.test.tsx | src/components/common/ServiceStatus.tsx
+- TDD-red: 0093941 | src/lib/chain/connectionStatus.test.ts | src/copy/shell.ts
+
 ## 2026-12-12 - Iteration 215, Device key choice access (#89)
 
 Show full device key addresses when choosing a key after wallet selection. Use the stored name or device key fallback as the button name. Associate the address and any recovery guidance with that button. Wrap long text, keep a 44px minimum height and show the beginning of tall choices on keyboard focus.
