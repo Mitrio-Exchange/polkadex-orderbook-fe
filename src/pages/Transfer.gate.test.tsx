@@ -1,3 +1,6 @@
+import { VenueError } from "@/venue/errors";
+const transferError = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { error: transferError } }));
 import { TRANSFER_PROGRESS } from "@/copy/transferProgress";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
@@ -100,6 +103,7 @@ const render = (path: string) =>
   );
 
 beforeEach(() => {
+  transferError.mockClear();
   funds = [nativeFunds];
   savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockClear();
   depositMutate.mockReset().mockResolvedValue(undefined);
@@ -399,6 +403,34 @@ it("holds a matching pending amount before the wallet opens and allows a differe
   await typeAmount("2");
   expect(confirm).toBeEnabled();
   expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["withdrawal_pending", SEND_TO_WALLET.pending],
+  ["withdrawal_changed", SEND_TO_WALLET.changed],
+  ["withdrawal_storage", SEND_TO_WALLET.readFailed],
+  ["withdrawal_storage", SEND_TO_WALLET.writeBefore],
+] as const)("keeps the saved send advice inline and in the notification for %s (%s)", async (reason, message) => {
+  withdrawMutate.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason, message }));
+  render("/wallet/send");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByRole("alert")).toHaveTextContent(message);
+  expect(screen.queryByText(TRANSFER_PROGRESS.notSent)).not.toBeInTheDocument();
+  expect(transferError).toHaveBeenCalledWith(message);
+  expect(withdrawMutate).toHaveBeenCalledOnce();
+});
+
+it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])("keeps private wallet errors out of transfer notifications at %s", async path => {
+  const mutate = path === "/wallet/send" ? withdrawMutate : depositMutate;
+  mutate.mockRejectedValueOnce(new Error("private-wallet-detail"));
+  render(path);
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(mutate).toHaveBeenCalledOnce();
+  expect(screen.getByRole("alert")).toHaveTextContent(TRANSFER_PROGRESS.notSent);
+  expect(transferError).toHaveBeenCalledWith(TRANSFER_PROGRESS.notSent);
+  expect(JSON.stringify(transferError.mock.calls)).not.toContain("private-wallet-detail");
 });
 
 it("tells the sender where the request can be read again after confirmation", async () => {
