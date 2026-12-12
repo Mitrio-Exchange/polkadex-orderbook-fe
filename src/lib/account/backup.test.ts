@@ -47,13 +47,15 @@ describe("keyElsewhereMessage", () => {
       thing is the encrypted JSON.
     */
     const msg = keyElsewhereMessage();
+    expect(msg).toMatch(/key.*browser/i);
     expect(msg).toContain("Export a backup file there");
     expect(msg).toContain("import it here");
   });
 
   it("still mentions the phrase, but as the conditional path it is", () => {
     const msg = keyElsewhereMessage();
-    expect(msg).toContain("If you saved the recovery phrase");
+    expect(msg).toContain("If you saved the secret words");
+    expect(msg).not.toMatch(/trading account|recovery phrase/i);
   });
 
   it("says where the backup comes from rather than just naming one", () => {
@@ -71,8 +73,10 @@ describe("describeExportError", () => {
     expect(msg).not.toContain("decode");
   });
 
-  it("keeps an unexpected error's own words instead of flattening it", () => {
-    expect(describeExportError(new Error("disk full"))).toContain("disk full");
+  it.each(["disk full", "private password detail", "decode failed"])("keeps unknown export details private (%s)", detail => {
+    const message = describeExportError(new Error(detail));
+    expect(message).not.toContain(detail);
+    expect(message).toMatch(/check.*download/i);
   });
 
   it("still says something when there is nothing to go on", () => {

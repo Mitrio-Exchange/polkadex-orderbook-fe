@@ -25,7 +25,7 @@ const { state } = vi.hoisted(() => ({ state: {
   restoreHere: undefined as undefined | ((input: { file: unknown; password: string }) => Promise<void>),
   walletReady: true, storedAddresses: undefined as string[] | undefined,
   local: [] as { address: string }[], read: vi.fn(), sign: vi.fn(), remove: vi.fn(), setup: vi.fn(),
-  removal: null as RemovalAttempt | null, export: vi.fn(), requestExport: vi.fn(), success: vi.fn(), pair: { isLocked: false }, estimate: vi.fn(),
+  removal: null as RemovalAttempt | null, export: vi.fn(), requestExport: vi.fn(), success: vi.fn(), pair: { isLocked: false } as { isLocked: boolean } | undefined, estimate: vi.fn(),
 } }));
 vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({
@@ -59,6 +59,7 @@ beforeEach(() => {
   state.walletReady = true;
   state.storedAddresses = undefined;
   state.local = [];
+  state.pair = { isLocked: false };
   state.removal = null;
   state.export.mockReset();
   state.remove.mockReset();
@@ -357,6 +358,58 @@ describe("linked keys page with its real query hook", () => {
     await userEvent.click(start);
     return start;
   }
+
+  it("identifies the key unlock password when a backup export is refused", async () => {
+    state.export.mockImplementation(() => { throw new Error("Unable to decode using the supplied passphrase"); });
+    await startBackupExport();
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "my backup file phrase");
+    await userEvent.type(screen.getByLabelText(R.backupConfirm), "my backup file phrase");
+    await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
+    const unlock = screen.getByLabelText(R.unlockPassword);
+    expect(unlock).toHaveFocus();
+    expect(unlock).toHaveAccessibleDescription(R.unlockFailed);
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "x");
+    expect(unlock).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent(/key password/i);
+    await userEvent.type(unlock, "retry");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(state.export).toHaveBeenCalledOnce();
+  });
+
+  it("uses checked backup export actions and distinguishes the two password tasks", async () => {
+    const start = await startBackupExport();
+    expect(start).toHaveTextContent(R.backUp);
+    expect(screen.getByRole("button", { name: "Download backup" })).toHaveTextContent(R.downloadBackup);
+    expect(screen.getByRole("button", { name: R.fileCancel })).toBeVisible();
+    expect(screen.getByLabelText(R.backupPassword)).toHaveAccessibleName(/new.*password/i);
+    expect(screen.getByLabelText(R.unlockPassword)).toHaveAccessibleName(/key/i);
+  });
+
+  it("gives a missing backup export key a remedy without starting a download", async () => {
+    await startBackupExport();
+    state.pair = undefined;
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "my backup file phrase");
+    await userEvent.type(screen.getByLabelText(R.backupConfirm), "my backup file phrase");
+    await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(R.backupKeyMissing);
+    expect(alert).toHaveTextContent(/browser/i);
+    expect(alert).not.toHaveTextContent(/account/i);
+    expect(state.export).not.toHaveBeenCalled();
+    expect(state.success).not.toHaveBeenCalled();
+  });
+
+  it("directs a backup export failure to check the download before retrying", async () => {
+    state.export.mockImplementation(() => { throw new Error("file writer failed"); });
+    await startBackupExport();
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "my backup file phrase");
+    await userEvent.type(screen.getByLabelText(R.backupConfirm), "my backup file phrase");
+    await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/check.*download/i);
+    expect(alert).not.toHaveTextContent(/file writer failed/i);
+    expect(state.success).not.toHaveBeenCalled();
+  });
 
   it("returns backup export focus to the trigger on keyboard cancellation", async () => {
     const start = await startBackupExport();
