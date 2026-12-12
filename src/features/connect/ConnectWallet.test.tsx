@@ -1198,3 +1198,45 @@ it("offers secret words for a trading key held in another browser", async () => 
   await userEvent.click(await screen.findByRole("button", { name: "Use secret words for a key from another browser" }));
   expect(screen.getByLabelText(S.phrase)).toBeVisible();
 });
+
+describe("wallet discovery with mixed availability", () => {
+  it("rechecks a late wallet alongside a working one without requesting access", async () => {
+    wallet.status = { talisman: "installed", "subwallet-js": "installed" };
+    const enable = vi.fn();
+    const injected = { talisman: { enable }, "subwallet-js": {} as { enable?: () => void } };
+    Object.defineProperty(window, "injectedWeb3", { configurable: true, value: injected });
+    render(<MemoryRouter initialEntries={["/trading/DOTUSDT?view=simple"]}><ConnectWallet /><Where /></MemoryRouter>);
+    const late = screen.getByRole("button", { name: /SubWallet/ });
+    expect(late).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Talisman/ })).toBeEnabled();
+    const retry = screen.getByRole("button", { name: /^check.*wallet/i });
+    await userEvent.click(retry);
+    expect(screen.getByRole("status")).toHaveTextContent(/wallet/i);
+    expect(screen.queryByText(C.notFound)).toBeNull();
+    injected["subwallet-js"].enable = enable;
+    await userEvent.click(retry);
+    const ready = screen.getByRole("button", { name: /SubWallet/ });
+    expect(ready).toBeEnabled();
+    expect(ready).toHaveFocus();
+    expect(enable).not.toHaveBeenCalled();
+    expect(wallet.connect).not.toHaveBeenCalled();
+    expect(provider.onSelectExtension).not.toHaveBeenCalled();
+    expect(screen.getByTestId("where")).toHaveTextContent("/trading/DOTUSDT?view=simple");
+    await userEvent.keyboard("{Enter}");
+    expect(wallet.connect).toHaveBeenCalledWith("subwallet-js");
+  });
+
+  it("offers a focused retry if the chosen wallet disappears while another is ready", async () => {
+    wallet.status = { talisman: "installed", "subwallet-js": "installed" };
+    const injected = { talisman: { enable: vi.fn() }, "subwallet-js": { enable: vi.fn() } };
+    Object.defineProperty(window, "injectedWeb3", { configurable: true, value: injected });
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    const chosen = screen.getByRole("button", { name: /SubWallet/ });
+    Object.defineProperty(window, "injectedWeb3", { configurable: true, value: { talisman: injected.talisman } });
+    await userEvent.click(chosen);
+    expect(wallet.connect).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Talisman/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^check.*wallet/i })).toHaveFocus();
+    expect(screen.queryByText(C.notFound)).toBeNull();
+  });
+});

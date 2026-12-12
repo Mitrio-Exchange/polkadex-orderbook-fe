@@ -96,3 +96,19 @@ describe("listExtensions", () => {
     }
   });
 });
+
+it("offers a next step for a wallet whose connection method is not ready", () => {
+  const [wallet] = listExtensions({ talisman: "installed" }, { talisman: {} });
+  expect(wallet.usable).toBe(false);
+  expect(wallet.reason).toMatch(/open.*wallet/i);
+  expect(wallet.reason).toMatch(/check again|try again/i);
+});
+
+it("names the Polkadot Snap without assuming why MetaMask is not ready", () => {
+  const id = "metamask-polkadot-snap";
+  const [wallet] = listExtensions({ [id]: "installed" }, { [id]: {} });
+  expect(wallet.usable).toBe(false);
+  expect(wallet.reason).toContain("MetaMask Polkadot Snap");
+  expect(wallet.reason).toMatch(/check/i);
+  expect(wallet.reason).not.toMatch(/needs.*installed|reinstall/i);
+});
