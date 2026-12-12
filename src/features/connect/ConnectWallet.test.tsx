@@ -281,6 +281,57 @@ describe("connecting through a reviewed device setup", () => {
       }));
     });
 
+  it("moves device key focus past unavailable keys and selects with Enter", async () => {
+    provider.proxiesAccounts = ["key-elsewhere", "key-here"];
+    provider.localTradingAccounts = [{ address: "key-here", meta: { name: "Laptop" } }];
+    await reachSetup();
+    expect(await screen.findByRole("button", { name: /Laptop/ })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(provider.onSelectTradingAccount).toHaveBeenCalledWith(provider.localTradingAccounts[0]);
+    expect(provider.onSelectTradingAccount).toHaveBeenCalledOnce();
+  });
+
+  it("offers device key recovery focus when no local key can trade", async () => {
+    provider.proxiesAccounts = ["key-elsewhere"];
+    await reachSetup();
+    expect(await screen.findByRole("button", { name: C.restoreOtherKey })).toHaveFocus();
+    expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
+  });
+
+  it("gives device key recovery and setup full touch targets", async () => {
+    provider.proxiesAccounts = ["key-elsewhere"];
+    await reachSetup();
+    for (const name of [C.restoreOtherKey, T.start]) {
+      expect(await screen.findByRole("button", { name })).toHaveClass("min-h-[44px]");
+    }
+  });
+
+  it("returns device key focus to the chosen address even when it is second", async () => {
+    wallet.accounts = [{ ...ACCOUNT, address: "first", name: "First" }, ACCOUNT];
+    provider.proxiesAccounts = ["key-elsewhere"];
+    await reachSetup();
+    await userEvent.click(await screen.findByRole("button", { name: "This device", exact: true }));
+    expect(await screen.findByRole("button", { name: /My wallet/ })).toHaveFocus();
+    expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
+  });
+
+  it("returns device key focus to setup after backing out of review", async () => {
+    provider.proxiesAccounts = ["key-elsewhere"];
+    await reachSetup();
+    await userEvent.click(screen.getByRole("button", { name: T.start }));
+    await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+    await userEvent.click(await screen.findByRole("button", { name: T.back }));
+    expect(await screen.findByRole("button", { name: T.start })).toHaveFocus();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
+  it("keeps device key focus on Back when the key list is unknown", async () => {
+    provider.proxiesSuccess = false;
+    await reachSetup();
+    expect(await screen.findByRole("button", { name: "This device", exact: true })).toHaveFocus();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
   it("keeps the key chooser when a key here can trade", async () => {
     provider.proxiesAccounts = ["key-here"];
     provider.localTradingAccounts = [{ address: "key-here", meta: { name: "Laptop" } }];

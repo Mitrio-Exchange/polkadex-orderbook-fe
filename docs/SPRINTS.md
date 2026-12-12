@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 147, Device key focus and touch access (#89)
+
+The device key chooser focuses the first usable key or the recovery action. With no available key action it focuses Back. Returning from setup restores the setup button. Returning to addresses restores the chosen address. Recovery and setup have a 44 CSS pixel minimum height.
+
+**Red run.**
+
+With .env.example ran vitest on ConnectWallet.test.tsx filtered by device key. At d789860 the Back locator also matched setup. At 2e78aa4 four cases failed on focus and target size. At 0a09b4f the unknown list lacked focus and the review required opening Change limits to reach Back. At fca40e2 all six failed for the expected focus or size assertion.
+
+**Green run.**
+
+Wallet and copy tests passed 1,890 cases. The full suite passed 6,658 tests in 289 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Include disabled keys | Enter on usable key |
+| Remove recovery selector | Recovery focus |
+| Shrink recovery or setup separately | Touch targets |
+| Ignore chosen address or reuse Back | Second address focus |
+| Forget setup return | Back from limits editor |
+| Drop fallback button | Unknown key list |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 1e231f3, #89, #252 wallet focus and #253 address selection. Traced account choice, unavailable keys, Enter, recovery, setup cancellation and Back. Added coverage for unread keys and cancellation before implementation. The first fix left focus on a reused Back button. Giving the address list its own React key fixed that failure. Rechecked the focus guard, original selection and no registration during cancellation.
+
+**Remaining work.**
+
+Keep #89 open. The chooser assertions use simulated keys and check touch classes. Physical devices, zoom, screen readers, mobile keyboards, app switching and performance qualification remain open. Next check key labels and navigation under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: d789860 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 2e78aa4 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 0a09b4f | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: fca40e2 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+
 ## 2026-12-11 - Iteration 146, Wallet address guidance (#56)
 
 Wallet discovery and address selection use checked copy. Back to wallets names the destination. Choose an address appears only after sharing. Empty and whitespace names fall back to Wallet address while the address and wallet label stay intact.

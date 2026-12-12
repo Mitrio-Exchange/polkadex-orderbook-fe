@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 147. Device key selection and return focus passed locally. Physical qualification remains open (#89). Next check key labels (#56).
+
 2026-12-11, Iteration 146. Wallet address guidance passed local checks. The copy audit remains open (#56). Next check device key access (#89).
 
 2026-12-11, Iteration 145. Wallet selection keyboard access and touch sizes passed locally. Physical qualification remains open (#89). Next check address chooser wording (#56).

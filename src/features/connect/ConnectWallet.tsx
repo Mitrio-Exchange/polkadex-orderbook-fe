@@ -155,6 +155,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
   const lastExtension = useRef("");
   const attempted = useRef<HTMLButtonElement | null>(null);
+  const returnToSetup = useRef(false);
   const choices = useRef<HTMLDivElement>(null);
   const hasAccounts = fundingAccounts.length > 0;
   useEffect(() => {
@@ -162,7 +163,14 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     if (step === "accounts") {
       const previous = attempted.current;
       attempted.current = null;
-      focusChoice(previous?.isConnected ? previous : choices.current.querySelector<HTMLButtonElement>("[data-wallet-choice]")
+      focusChoice(previous?.isConnected ? previous :
+        choices.current.querySelector<HTMLButtonElement>("[data-chosen-address]")
+        ?? choices.current.querySelector<HTMLButtonElement>("[data-wallet-choice]")
+        ?? choices.current.querySelector("button"));
+    } else if (step === "trading") {
+      const selector = returnToSetup.current ? "[data-setup-key]" : "[data-key-choice]:enabled";
+      returnToSetup.current = false;
+      focusChoice(choices.current.querySelector<HTMLButtonElement>(selector)
         ?? choices.current.querySelector("button"));
     } else if (step === "extensions" && lastExtension.current) {
       const buttons = choices.current.querySelectorAll<HTMLButtonElement>("[data-extension]");
@@ -305,7 +313,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
   if (step === "accounts")
     return (
-      <div ref={choices} className="flex flex-col gap-3">
+      <div key="accounts" ref={choices} className="flex flex-col gap-3">
         <BackBtn disabled={busy} onClick={() => { setWalletProblem(null); setStep("extensions"); }} label={C.backToWallets} />
         {fundingAccounts.length > 0 && <h2 className="font-semibold">{C.chooseAddress}</h2>}
         {walletProblem && <p role="alert" className="text-sm text-down">{walletProblem}</p>}
@@ -321,6 +329,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
           <button
             key={a.address}
             data-wallet-choice
+            data-chosen-address={a.address === chosen || undefined}
             disabled={busy}
             onClick={async event => {
               const button = event.currentTarget;
@@ -377,7 +386,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     );
 
     return (
-      <div className="flex flex-col gap-3">
+      <div ref={choices} className="flex flex-col gap-3">
         <BackBtn onClick={() => setStep("accounts")} label={TERMS.thisDevice} />
         <p className="text-sm text-muted -mt-1">{S.chooseIntro}</p>
         {entries.map((e) => {
@@ -386,6 +395,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
           return (
             <button
               key={e.address}
+              data-key-choice
               disabled={!usable}
               onClick={() => {
                 if (!usable || !pair) return;
@@ -409,13 +419,14 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         })}
         {entries.some((e) => e.state === "elsewhere") && (
           <button
-            className="text-xs text-accent-2 font-semibold"
+            data-key-choice
+            className="min-h-[44px] text-xs text-accent-2 font-semibold"
             onClick={() => setStep("advanced")}
           >
             {C.restoreOtherKey}
           </button>
         )}
-        <Button full onClick={() => createTradingAccount("trading")} disabled={busy}>
+        <Button full data-setup-key className="min-h-[44px]" onClick={() => createTradingAccount("trading")} disabled={busy}>
           {T.start}
         </Button>
       </div>
@@ -426,7 +437,10 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   if (step === "setup" && selectedWallet)
     return <SetupStep main={selectedWallet.address} proxy={getAddressFromMnemonic(mnemonic)}
       from={originMarket(location.pathname, defaultConfig.landingPageMarket)}
-      onBack={() => setStep(cameFrom)} onConfirm={async (approval, resumeProxy) => {
+      onBack={() => {
+        returnToSetup.current = cameFrom === "trading";
+        setStep(cameFrom);
+      }} onConfirm={async (approval, resumeProxy) => {
         await onRegisterTradeAccount({ mnemonic: resumeProxy ? "" : mnemonic, name: "Trading account",
           password: "", selectedWallet, deviceApproval: approval, resumeProxy });
         // The phrase is never shown and not kept once the key is stored (review 3.2 S3).
