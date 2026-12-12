@@ -86,6 +86,14 @@ describe("the result", () => {
   });
   const summary = { orderId: 1, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base" as const };
 
+  it.each(["network", "server", "malformed", "unknown", "unavailable", "log_failed", "future_kind"])(
+    "checks History before interpreting any reason on an uncertain %s write", (kind) => {
+      for (const reason of [undefined, "order_storage", "order_coordination", "InsufficientFunds"]) {
+        expect(plainReason({ kind, reason, message: "lost reply" })).toBe(T.unknownResult);
+      }
+    }
+  );
+
   it.each(["network", "server", "malformed", "unknown", "unavailable", "log_failed"])(
     "%s cannot establish that nothing traded", (kind) => {
       for (const side of ["buy", "sell"] as const) {
@@ -186,9 +194,6 @@ describe("the result", () => {
     });
     expect(plainReason({ kind: "bad_nonce", message: "the nonce must be greater than 12" })).toBe("Another tab sent an order at the same time. Try again.");
     expect(plainReason({ kind: "rejected", message: "Your trading balance does not cover this order." })).toMatch(/check.*balance/i);
-    for (const kind of ["unknown", "network", "server", "malformed"]) {
-      expect(plainReason({ kind, message: "lost reply" })).toBe(T.unknownResult);
-    }
     // The reviewed adapter preserves names. Missing names cannot justify device changes.
     expect(plainReason({ kind: "rejected", message: "Your trading key's permission has expired." })).toBe(T.why.other);
     expect(plainReason({ kind: "rejected", message: "This trading key is not registered for your account." })).toBe(T.why.other);
