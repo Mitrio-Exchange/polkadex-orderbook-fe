@@ -64,3 +64,44 @@ test("a SubWallet account retry keeps the entered sell draft on the same page", 
   await expect(sell).toHaveAttribute("aria-selected", "true");
   await expect(amount).toHaveValue("9007199254740993.000001");
 });
+
+for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
+  test(`wallet choice labels and addresses at ${width}px and ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    const address = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
+    const name = "LongWalletLabelWithoutSpaces";
+    await page.addInitScript(({ address, name }) => {
+      const shared = [{ address, name, type: "sr25519" }];
+      const bridge = { enable: async () => ({ accounts: {
+        get: async () => shared,
+        subscribe: (cb: (accounts: typeof shared) => void) => { cb(shared); return () => {}; },
+      } }) };
+      Object.assign(window, { injectedWeb3: { "subwallet-js": bridge } });
+    }, { address, name });
+    await page.goto("/trading/UnitVQ?view=simple");
+    const opener = page.getByRole("button", { name: TERMS.connectWallet, exact: true }).first();
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+    const wallet = dialog.getByRole("button", { name: /SubWallet/ });
+    await wallet.waitFor();
+    await page.evaluate(scale => { document.documentElement.style.fontSize = scale + "%"; }, text);
+    await dialog.evaluate(async el => {
+      await document.fonts.ready;
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
+    });
+    for (const [index, choice] of [wallet, dialog.getByRole("button", { name: new RegExp(name) })].entries()) {
+      if (!index) await choice.focus();
+      await expect(choice).toBeFocused();
+      await expect.soft(choice).toHaveAccessibleName(index ? name : "SubWallet", { timeout: 500 });
+      await expect.soft(choice).toHaveAccessibleDescription(index ? address : CONNECT_WALLET.detected, { timeout: 500 });
+      const box = (await choice.boundingBox())!;
+      expect.soft(box.width).toBeGreaterThanOrEqual(44);
+      expect.soft(box.height).toBeGreaterThanOrEqual(44);
+      expect.soft(await choice.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      expect.soft(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      if (!index) await page.keyboard.press("Enter");
+    }
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+  });
+}

@@ -1299,3 +1299,35 @@ it("does not offer discovery while a wallet access request is pending", async ()
   expect(screen.getByRole("button", { name: C.checkWallets })).toBeEnabled();
   expect(wallet.connect).toHaveBeenCalledTimes(1);
 });
+
+describe("accessible wallet choices", () => {
+  it("keeps the wallet name separate from readiness and the next step", () => {
+    wallet.status = { talisman: "installed", "subwallet-js": "installed" };
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    const ready = screen.getByRole("button", { name: /Talisman/ });
+    const waiting = screen.getByRole("button", { name: /SubWallet/ });
+    expect(ready).toHaveAccessibleName("Talisman");
+    expect(ready).toHaveAccessibleDescription(C.detected);
+    expect(waiting).toHaveAccessibleName("SubWallet");
+    expect(waiting).toHaveAccessibleDescription(C.unavailable);
+    expect(waiting).toBeDisabled();
+  });
+
+  it("distinguishes matching names and address ends before choosing the second address", async () => {
+    wallet.accounts = ["A", "B"].map(letter => ({
+      ...ACCOUNT, name: "Savings", address: "5Grwva" + letter.repeat(38) + "utQY",
+    }));
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    const rows = await screen.findAllByRole("button", { name: /Savings/ });
+    expect(rows).toHaveLength(2);
+    for (const [i, row] of rows.entries()) {
+      expect(row).toHaveAccessibleName("Savings");
+      expect(row).toHaveAccessibleDescription(wallet.accounts[i].address);
+      expect(row).toHaveTextContent(wallet.accounts[i].address);
+    }
+    expect(rows[0]).toHaveFocus();
+    await userEvent.keyboard("{Tab}{Enter}");
+    expect(provider.onSelectWallet).toHaveBeenCalledWith(wallet.accounts[1]);
+  });
+});
