@@ -7,6 +7,50 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 210, Wallet discovery guidance (#56)
+
+When a wallet is ready but another needs time, users can check again without reloading or granting access. Focus moves to the newly ready wallet. Shared guidance names the MetaMask Polkadot Snap without assuming why it is missing.
+
+**Red run.**
+
+With .env.example at d1fae6e, 5 failed and 2,021 passed. At b0fb4af, 7 failed and 2,021 passed including focus and a previous refusal. The first implementation failed readability and a test that also matched the route fixture output. At 8ebad87, 1 failed and 2,032 passed for a wallet lost during registration.
+
+**Green run.**
+
+All 2,033 focused tests passed. The full suite passed 7,189 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 155 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Hide partial retry | Late wallet |
+| Focus another wallet on loss | Focused retry |
+| Say no wallets exist | Mixed status |
+| Prefer retry over new wallet | Partial recovery |
+| Keep old refusal | Partial recovery |
+| Click on discovery | Explicit choice |
+| Drop unregistered wallet | Registration delay |
+| Check while busy | Pending request |
+| Remove Snap guidance | MetaMask |
+| Remove next step | Incomplete wallet |
+| Hardcode remedy | Copy suite |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main f132942, #56, #321, earlier wallet selection and focus changes, and the empty, partial, busy and recovered flows. Scoped the status assertion to the wallet message. Review found a lost retry when discovery preceded provider registration. Added a failing test, retained the known names while checking live capability and reviewed the final diff. No access request runs on discovery.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit and independent review. Wallet tests use fixtures. No real wallet or device qualification. Next check wallet choice access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: d1fae6e | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: d1fae6e | src/lib/connect/extensionList.test.ts | src/lib/connect/extensionList.ts
+- TDD-red: d1fae6e | src/copy/copy.test.ts | src/copy/connectWallet.ts
+- TDD-red: b0fb4af | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 8ebad87 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+
 ## 2026-12-12 - Iteration 209, Unlock dialog access (#89)
 
 The unlock field describes the pending action and any password error. Failure returns focus to the field and brings the correction into view. The dialog clears old entries on close, key or purpose changes. Passwordless unlock resumes once during StrictMode mounting. Both actions have 44 px minimum targets.

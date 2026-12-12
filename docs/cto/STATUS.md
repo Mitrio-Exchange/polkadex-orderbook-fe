@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 210. Wallet discovery guidance passed local checks. Wider copy review remains open (#56). Next check wallet choice access (#89).
+
 2026-12-12, Iteration 209. Unlock dialog access passed local checks. Physical device qualification remains open (#89). Next check wallet discovery guidance (#56).
 
 2026-12-12, Iteration 208. Device signing guidance passed local checks. Wider copy review remains open (#56). Next check unlock dialog access (#89).
