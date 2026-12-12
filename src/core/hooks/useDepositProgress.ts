@@ -30,5 +30,5 @@ export function useDepositProgress(target: DepositProgressTarget) {
     live.current.checking = true;
     try { await query.refetch(); } finally { live.current.checking = false; }
   };
-  return { state: !same || query.isError ? "failed" : query.data ?? "waiting", checking: same && query.isFetching, refresh };
+  return { contextMismatch: !same, state: !same || query.isError ? "failed" : query.data ?? "waiting", checking: same && query.isFetching, refresh };
 }
