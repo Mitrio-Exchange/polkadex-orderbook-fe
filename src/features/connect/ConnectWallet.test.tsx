@@ -239,6 +239,16 @@ describe("connecting through a reviewed device setup", () => {
     expect(provider.onRegisterTradeAccount).toHaveBeenCalledWith(expect.objectContaining({ mnemonic: "", resumeProxy: "old-proxy", deviceApproval: approval }));
   });
 
+  it("never falls back to an unrelated market for saved limits", async () => {
+    const approval = { mode: "direct", scope: { markets: ["local:9_local:7", "local:4_local:7"],
+      max_order_notional: "100", daily_notional: "500", expires_at: 9000 }, checkOnly: true };
+    setup.data = { ...(setup.data as object), pending: { proxy: "old-proxy", approval } };
+    await reachSetup();
+    expect(screen.getByRole("alert")).toHaveTextContent(T.pendingPair);
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
   it("checks the original scope when only a later reviewed market is still listed", async () => {
     const approval = { mode: "direct", scope: { markets: ["local:9_local:7", "local:2_local:7"],
       max_order_notional: "100", daily_notional: "500", expires_at: 9000 }, checkOnly: true };
