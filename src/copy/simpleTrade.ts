@@ -12,6 +12,7 @@
 import { TERMS } from "./terms";
 
 export const SIMPLE_TRADE = {
+  chooseSide: "Buy or sell",
   buy: "Buy",
   sell: "Sell",
   youPay: "You pay",
