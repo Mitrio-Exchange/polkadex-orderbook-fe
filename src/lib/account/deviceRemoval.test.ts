@@ -32,6 +32,8 @@ describe("durable device removal", () => {
     const error = await f.removal.start(proxy, wallet as never, review).catch(cause => cause);
     expect(f.send).not.toHaveBeenCalled();
     expect(describeRemovalRequestError(error)).toBe(T.notSent);
+    error.message = "private diagnostic appended later";
+    expect(describeRemovalRequestError(error)).toBe(T.notSent);
     expect(describeRemovalRequestError(new Error(T.notSent))).toBe(T.pending);
   });
 
