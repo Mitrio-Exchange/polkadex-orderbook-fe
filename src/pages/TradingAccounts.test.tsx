@@ -140,6 +140,7 @@ describe("linked keys page with its real query hook", () => {
     vi.mocked(Date.now).mockReturnValue(now + change);
     act(() => { window.dispatchEvent(new Event("focus")); });
     expect(await review.findByText(R.feeExpired)).toBeInTheDocument();
+    expect(review.getByRole("textbox")).toHaveAccessibleDescription(expect.stringContaining(R.feeExpired));
     expect(review.queryByText("0.000000000001 UNIT")).not.toBeInTheDocument();
     expect(review.getByRole("button", { name: "Remove from the exchange" })).toBeDisabled();
     expect(state.remove).not.toHaveBeenCalled();
@@ -615,6 +616,18 @@ describe("exchange removal access", () => {
     await review.findByText(R.feeFailed);
     expect(input).toHaveAccessibleDescription(expect.stringContaining(R.feeFailed));
     expect(input).toHaveFocus();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
+  it("returns to the key name when a pending request disables the opener", async () => {
+    const { trigger, input, cancel } = await begin();
+    state.removal = { version: 1, main: state.main, proxy: state.proxy, hash: `0x${"ab".repeat(32)}`,
+      beforeBlock: "1000", createdAt: 1, observedBlock: null, state: "pending" };
+    act(() => { window.dispatchEvent(new Event(DEVICE_REMOVAL_EVENT)); });
+    await waitFor(() => expect(trigger).toBeDisabled());
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.blocked));
+    await userEvent.click(cancel);
+    expect(screen.getByText(S.deviceKey)).toHaveFocus();
     expect(state.remove).not.toHaveBeenCalled();
   });
 
