@@ -14,9 +14,17 @@ type Props = {
   onAmount: (amount: string) => void;
 };
 
-function Figure({ label, value, help }: { label: string; value: string; help?: string }) {
+function Figure({ label, value }: { label: string; value: string }) {
   return <div className="flex justify-between gap-2 text-xs text-muted">
-    <span title={help}>{label}</span><span className="mono break-all text-right">{value}</span>
+    <span>{label}</span><span className="mono break-all text-right">{value}</span>
+  </div>;
+}
+
+function FeeRate({ label, value, help }: { label: string; value: string; help: string }) {
+  const helpId = useId();
+  return <div role="group" aria-label={label} aria-describedby={helpId}>
+    <Figure label={label} value={value} />
+    <p id={helpId} className="mt-1 text-xs text-muted">{help}</p>
   </div>;
 }
 
@@ -59,8 +67,8 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
     {tooSmall && <p id={warningId} role="status" className="text-xs text-muted">{O.smallShare}</p>}
     <Figure label="Total" value={total === null ? "-" : amountText(total, 38) + " " + market.quoteAsset.ticker} />
     {!limit && <p className="text-xs text-muted">{O.bookEstimate}</p>}
-    <Figure label={O.maker} value={feeRate(market.makerFeeBps) ?? O.unknown} help={O.makerHelp} />
-    <Figure label={O.taker} value={feeRate(market.takerFeeBps) ?? O.unknown} help={O.takerHelp} />
+    <FeeRate label={O.maker} value={feeRate(market.makerFeeBps) ?? O.unknown} help={O.makerHelp} />
+    <FeeRate label={O.taker} value={feeRate(market.takerFeeBps) ?? O.unknown} help={O.takerHelp} />
     {limit && (!draft.tif || draft.tif === "gtc") && <Figure label={O.makerEstimate} value={fee(sizing.makerFee)} />}
     {(!limit || !draft.postOnly) && <Figure label={O.takerEstimate} value={fee(sizing.takerFee)} />}
   </>;
