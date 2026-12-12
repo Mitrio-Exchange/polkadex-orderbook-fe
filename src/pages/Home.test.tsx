@@ -18,8 +18,14 @@ const txs = { deposits: [move("PENDING", "ADD"), move("CONFIRMED", "DONEADD")],
   allWithdrawals: [move("READY: slow lane", "SEND"), move("DISPUTED: dispute", "HELD"), move("REVOKED: revoked", "STOP"), move("NEW_STATE", "MYSTERY"), move("CLAIMED", "PAID"), move("RETURNED: back", "BACK"), move("FAILED", "FAILED")],
   isDepositError: false, isWithdrawError: false, isDepositLoading: false, isWithdrawLoading: false };
 const privateReads = vi.fn();
+const send = vi.fn();
+const savedSends = { attempts: [] as { state: string; nonce: number }[], reading: false, readFailed: false };
 const saved = { deposit: false, order: false };
 vi.mock("@orderbook/core/hooks", () => ({
+  useWithdraw: (enabled = false) => {
+    privateReads();
+    return { ...(enabled ? savedSends : {}), mutateAsync: send };
+  },
   useMarkets: () => markets, useFunds: () => { privateReads(); return balances; },
   useTransactions: () => { privateReads(); return txs; }, useOpenOrders: () => { privateReads(); return orders; },
 }));
@@ -28,6 +34,8 @@ vi.mock("@orderbook/core/hooks/useOrderRecovery", () => ({ useOrderRecovery: () 
 vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: saved.deposit ? { outcome: { state: "unknown" } } : null }) }));
 const orig = structuredClone({ markets, balances, orders, txs });
 beforeEach(() => {
+  Object.assign(savedSends, { attempts: [], reading: false, readFailed: false });
+  send.mockClear();
   Object.assign(wallet, { mainAddress: "", tradeAddress: "" }); Object.assign(saved, { deposit: false, order: false });
   Object.assign(markets, structuredClone(orig.markets)); Object.assign(balances, structuredClone(orig.balances));
   Object.assign(orders, structuredClone(orig.orders)); Object.assign(txs, structuredClone(orig.txs)); privateReads.mockClear();
@@ -110,6 +118,50 @@ it("offers device setup for unavailable private reads and shows only confirmed e
   Object.assign(saved, { deposit: true, order: true }); view.rerender(ui());
   expect(section("In progress").getByRole("link", { name: "Check your last trade" })).toHaveAttribute("href", "/wallet/activity?tab=orders&check=trade");
   expect(section("In progress").getByRole("link", { name: "Check your last add" })).toHaveAttribute("href", "/wallet/transfer?direction=to-trading");
+});
+
+it.each([true, false])("recovers unresolved local sends after reload with a trading key %s", (hasKey) => {
+  connect();
+  if (!hasKey) wallet.tradeAddress = "";
+  txs.allWithdrawals = [];
+  savedSends.attempts = [{ state: "pending", nonce: 10 }, { state: "pending", nonce: 11 }];
+  const first = render(ui());
+  first.unmount();
+  render(ui());
+  const activity = section("In progress");
+  expect(activity.queryByText("No sends in progress.")).toBeNull();
+  expect(activity.getByRole("link", { name: /check.*saved send/i })).toHaveAttribute("href", "/wallet/send");
+  expect(send).not.toHaveBeenCalled();
+});
+
+it.each(["reading", "readFailed"] as const)("withholds empty sends during a saved request %s", (state) => {
+  connect();
+  txs.allWithdrawals = [];
+  savedSends[state] = true;
+  const view = render(ui());
+  const activity = section("In progress");
+  expect(activity.queryByText("No sends in progress.")).toBeNull();
+  expect(activity.getByText(state === "reading" ? "Checking saved requests..." :
+    "We could not check saved requests on this device.")).toBeVisible();
+  savedSends[state] = false;
+  savedSends.attempts = [{ state: "refused", nonce: 12 }];
+  view.rerender(ui());
+  expect(activity.getByText("No sends in progress.")).toBeVisible();
+});
+
+it("keeps one saved check alongside live sends and clears it only on journal resolution", () => {
+  connect();
+  txs.allWithdrawals = [move("PENDING", "SEND")];
+  savedSends.attempts = [{ state: "pending", nonce: 12 }];
+  const view = render(ui());
+  const activity = section("In progress");
+  expect(activity.getByRole("link", { name: /check.*saved send/i })).toBeVisible();
+  expect(activity.getAllByRole("link", { name: /91.*SEND/ })).toHaveLength(1);
+  savedSends.attempts = [{ state: "requested", nonce: 12 }];
+  view.rerender(ui());
+  expect(activity.queryByRole("link", { name: /check.*saved send/i })).toBeNull();
+  expect(activity.getAllByRole("link", { name: /91.*SEND/ })).toHaveLength(1);
+  expect(send).not.toHaveBeenCalled();
 });
 
 it("shows known holdings even when no trading pairs are listed", () => {
