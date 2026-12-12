@@ -543,3 +543,29 @@ it("keeps the missing fee balance with its network and announces it at Send", ()
   expect(screen.getByRole("button", { name: "Send ETH" })).toHaveAccessibleDescription(/Move more/i);
   expect(wallet.inbound).not.toHaveBeenCalled();
 });
+
+it("replaces the receipt with a remedy at Send when the amount becomes invalid", () => {
+  render(<Bridge />);
+  enterAmount();
+  const amount = screen.getByRole("textbox", { name: "Amount" });
+  fireEvent.change(amount, { target: { value: "1..2" } });
+  const action = screen.getByRole("button", { name: "Enter an amount" });
+  expect(action).toBeDisabled();
+  expect(action).toHaveAccessibleDescription(/digits/i);
+  expect(action).not.toHaveAccessibleDescription(/You receive/i);
+  enterAmount();
+  expect(action).toHaveAccessibleDescription(/You receive/i);
+  expect(action).not.toHaveAccessibleDescription(/digits/i);
+});
+
+it("keeps the fee descriptions separate when more than one bridge form is mounted", () => {
+  render(<Bridge />);
+  render(<Bridge />);
+  const amounts = screen.getAllByRole("textbox", { name: "Amount" });
+  fireEvent.change(amounts[0], { target: { value: "1" } });
+  fireEvent.change(amounts[1], { target: { value: "2" } });
+  const actions = screen.getAllByRole("button", { name: "Send ETH" });
+  expect(actions[0]).toHaveAccessibleDescription(/0[.]9988 ETH/);
+  expect(actions[1]).toHaveAccessibleDescription(/1[.]9976 ETH/);
+  expect(actions[1]).not.toHaveAccessibleDescription(/0[.]9988 ETH/);
+});
