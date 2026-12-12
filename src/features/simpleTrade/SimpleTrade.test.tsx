@@ -277,6 +277,7 @@ describe("buying with the Simple view", () => {
     expect(screen.queryByRole("button", { name: T.tryAgain })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: D.manage })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: T.viewHistory })).toHaveAttribute("href", `${WALLET.activity}?tab=orders&check=trade`);
+    expect(screen.getByRole("link", { name: T.viewHistory })).toHaveClass("min-h-[44px]", "min-w-[44px]");
     expect(state.mutateAsync).toHaveBeenCalledTimes(1);
   });
 
@@ -295,6 +296,7 @@ describe("buying with the Simple view", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
     const result = within((await screen.findByText(side === "buy" ? T.failedBuy : T.failedSell)).closest('[role="status"]') as HTMLElement);
     expect(result.getByRole("link", { name: new RegExp(destination) })).toHaveAttribute("href", href);
+    expect(result.getByRole("link", { name: new RegExp(destination) })).toHaveClass("min-h-[44px]", "min-w-[44px]");
     expect(result.queryByText(/still updating|internal detail/i)).toBeNull();
     if (reason === "InsufficientFunds") {
       await userEvent.click(result.getByRole("button", { name: T.tryAgain }));
@@ -339,6 +341,7 @@ describe("buying with the Simple view", () => {
     expect(screen.getByRole("button", { name: T.done })).toHaveFocus();
     await user.tab({ shift: true });
     expect(edit).toHaveFocus();
+    expect(edit).toHaveClass("min-h-[44px]", "min-w-[44px]");
     await user.keyboard("{Enter}");
     expect(screen.queryByRole("dialog")).toBeNull();
     const amount = screen.getByRole("textbox");
@@ -437,6 +440,9 @@ describe("buying with the Simple view", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
     const issue = reason === "OutOfScopeMarket" ? "pair" : reason === "OrderNotionalExceeded" ? "perTrade" : "window";
     expect(await screen.findByText(D.reason[issue])).toBeInTheDocument();
+    for (const link of within(screen.getByRole("dialog")).getAllByRole("link")) {
+      expect(link).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    }
     expect(screen.getByRole("link", { name: D.manage })).toBeInTheDocument();
     if (issue === "pair") expect(screen.getByRole("link", { name: D.markets })).toHaveAttribute("href", "/markets");
     else expect(screen.getByRole("button", { name: T.tryAgain })).toBeInTheDocument();

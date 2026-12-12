@@ -16,6 +16,8 @@ export default defineConfig((env) => {
     ["@orderbook/core/hooks/useStopWaitingTrade", "waiting-provider"],
     ["@orderbook/core/hooks/useCancelRecovery", "waiting-provider"],
     ["@/lib/account/useSigningGate", "waiting-provider"],
+    ["@/components/wallet/TransferForm", "body"],
+    ["@/components/wallet/RestoredFundingTracker", "body"],
     ["@/features/simpleTrade/SimpleTrade", "body"],
     ["@/features/simpleTrade/SetPriceTrade", "body"],
     ["@/components/trading/OrderRecovery", "body"],

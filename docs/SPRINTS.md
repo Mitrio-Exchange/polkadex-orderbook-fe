@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 139, Simple result touch targets (#89)
+
+Simple trade results give retry, Funds, History, Markets and device help actions a minimum width and height of 44 CSS pixels. Long results scroll inside the sheet so the headline stays reachable at double text size.
+
+**Red run.**
+
+Ran vitest on SimpleTrade.test.tsx with .env.example. At ebfc3e5 eight cases lacked minimum target sizes. At 97c922f three more device cases failed. After wiring the result fixture (250f0ba and export f6079e0), all eight Chrome simple-result cases failed. Controls measured 20 or 40 pixels high, Funds was 38.33 pixels wide, and at double text size a headline had zero visible area after scrolling.
+
+**Green run.**
+
+All 47 focused tests and eight focused Chrome cases passed. The full suite passed 6,563 tests in 289 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 77 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop minimum height on result links | Refusal destinations |
+| Drop minimum width on retry | Keyboard editing |
+| Drop minimum height on device help | Device next steps |
+| Remove result scrolling | Chrome device headline at 390px and double text |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 1aa8948, #89, the refusal handling in #241 and retry focus in #244. Traced buy and sell through review, refusal and uncertain outcomes. Review found device links and clipped headings, so added checks before changing either. Rechecked unchanged navigation, single submission and keyboard focus. The layout harness renders the real result in a Sheet with simulated errors and no signing. Component tests exercise the trade flow.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, mobile keyboards, app switching, screen readers, zoom and phone performance. Next check device setup errors under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: ebfc3e5 | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 97c922f | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/DeviceTradeHelp.tsx
+- TDD-red: 250f0ba | e2e/layout/simple-result.spec.ts | src/features/simpleTrade/SimpleTrade.tsx
+
 ## 2026-12-11 - Iteration 138, Transfer validation (#56)
 
 Send to wallet and Add funds check the entire amount before cutting excess decimal places. Both reject units outside the unsigned 128-bit range. Add funds checks refreshed coin details. Pre-sign errors now use checked copy for missing wallet, coin and amount problems.
