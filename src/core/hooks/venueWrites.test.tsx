@@ -256,6 +256,8 @@ it("distinguishes a confirmed bulk refusal and gives a next step", async () => {
 
 it.each([
   [refusal(403, { reason: "out_of_scope_market" }, "DELETE /v1/orders"), /refused.*check.*markets/i],
+  [refusal(403, { error: "blocked" }, "DELETE /v1/orders"), /refused.*check your waiting orders/i],
+  [refusal(502, { reason: "bad_nonce" }, "DELETE /v1/orders"), /count is unknown/i],
   [refusal(502, { error: "lost" }, "DELETE /v1/orders"), /count is unknown/i],
 ] as const)("uses the typed bulk outcome for %s", async (error, expected) => {
   cancelAll.mockRejectedValueOnce(error);
