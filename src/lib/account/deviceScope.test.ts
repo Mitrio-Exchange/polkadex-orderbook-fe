@@ -29,6 +29,13 @@ describe("the permissions a beginner reviews", () => {
     expect(() => buildDeviceScope({ ...input, ...change })).toThrow(guidance);
   });
 
+  it("keeps equal maximum limits exact and rejects the next unit", () => {
+    const max = ((1n << 128n) - 1n).toString();
+    const exact = { ...input, quoteDecimals: 0, rolling: max, perOrder: max };
+    expect(buildDeviceScope(exact)).toMatchObject({ max_order_notional: max, daily_notional: max });
+    expect(() => buildDeviceScope({ ...exact, rolling: (1n << 128n).toString() })).toThrow(T.limitSize);
+  });
+
   it("uses exact quote units, the listed markets and an explicit expiry", () => {
     expect(buildDeviceScope(input)).toEqual({
       markets: ["native_local:7"], max_order_notional: "1000000000",
