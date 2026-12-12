@@ -59,7 +59,7 @@ describe("test coin outcomes", () => {
     send.mockResolvedValueOnce(response({ success: false, error: "internal detail" }));
     await request();
     expect(send).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("alert")).toHaveTextContent(/address/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/set up this address/i);
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -145,7 +145,7 @@ describe("test coin outcomes", () => {
     send.mockResolvedValueOnce(response({ ...registered, address: "another address" }));
     await request();
     expect(send).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("alert")).toHaveTextContent(/address/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/set up this address/i);
   });
 
   it("treats an explicit refusal on a created reply as a refusal", async () => {
