@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 215, Device key choice access (#89)
+
+Show full device key addresses when choosing a key after wallet selection. Use the stored name or device key fallback as the button name. Associate the address and any recovery guidance with that button. Wrap long text, keep a 44px minimum height and show the beginning of tall choices on keyboard focus.
+
+**Red run.**
+
+With .env.example at 5d8aa7d, 2 failed and 100 passed. Expected the full address for matching names and ends, and an accessible description for a missing key. At c6bc167, 5 failed and 99 passed. The backup description was missing, the unregistered name included its note and the tall choice never scrolled.
+
+**Green run.**
+
+All 104 connection tests passed. The full suite passed 7,268 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 160 layout, 47 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Ten changes each failed the named test and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove the name link, shorten the address, reuse the first description or select the first pair | Same-name keyboard selection |
+| Enable unavailable keys or omit the note | Unavailable key recovery |
+| Omit the local-only note | Unregistered key description |
+| Drop the focus handler, wrapping or minimum height | Tall key keyboard focus |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main f00192c, #89 and the wallet choices in #323. Matching names and abbreviated addresses hid which key Enter would select. Checked the registered and local list, missing keys, unregistered keys, recovery, setup, Back and second-key selection. The earlier backup test now finds the guidance by description and still checks the disabled state and destination. Verified unique links per row, retained selection guards and checked that the monospace style allows wrapping. No other findings.
+
+**Remaining work.**
+
+Keep #89 open. The tall key test simulates height and checks CSS classes. Actual device reflow, zoom, screen readers, app switching, mobile keyboards and performance qualification remain outstanding. The maintained Mitrio UX file was unavailable. Used tracked learnings. Please supply the latest copy before release.
+
+- TDD-red: 5d8aa7d | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: c6bc167 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+
 ## 2026-12-12 - Iteration 214, Test coin guidance and limits (#56)
 
 Use Test coins in both menus and on the form. Explain where funds go, how much to keep for fees and how to correct a pasted address. Name the destination network on success. Hide invalid or contradictory request counts.
