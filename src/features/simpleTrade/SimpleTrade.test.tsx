@@ -303,6 +303,25 @@ describe("buying with the Simple view", () => {
     expect(state.mutateAsync).toHaveBeenCalledOnce();
   });
 
+  it.each(["buy", "sell"])("lets the user check the %s draft after an unfamiliar refusal", async (side) => {
+    state.mutateAsync.mockRejectedValue(new VenueError({
+      kind: "rejected", reason: "FutureReason", status: 202, message: "internal detail",
+    }));
+    open();
+    if (side === "sell") await userEvent.click(screen.getByRole("tab", { name: T.sell }));
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+    await userEvent.click(screen.getByRole("button", { name: label }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
+    const headline = await screen.findByText(side === "buy" ? T.failedBuy : T.failedSell);
+    const result = within(headline.closest('[role="status"]') as HTMLElement);
+    expect(result.getByText(/check (your|the) order details/i)).toBeVisible();
+    expect(result.queryByText(/internal detail|FutureReason/i)).toBeNull();
+    await userEvent.click(result.getByRole("button", { name: T.tryAgain }));
+    expect(screen.getByRole("textbox")).toHaveValue("30");
+    expect(state.mutateAsync).toHaveBeenCalledOnce();
+  });
+
   it("keeps a lost response unknown even when it carries a balance refusal name", async () => {
     state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", reason: "InsufficientFunds", message: "lost response" }));
     open();

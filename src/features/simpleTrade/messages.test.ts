@@ -186,7 +186,9 @@ describe("the result", () => {
     });
     expect(plainReason({ kind: "bad_nonce", message: "the nonce must be greater than 12" })).toBe("Another tab sent an order at the same time. Try again.");
     expect(plainReason({ kind: "rejected", message: "Your trading balance does not cover this order." })).toMatch(/check.*balance/i);
-    expect(plainReason({ kind: "unknown", message: "" })).toBe("Please try again.");
+    for (const kind of ["unknown", "network", "server", "malformed"]) {
+      expect(plainReason({ kind, message: "lost reply" })).toBe(T.unknownResult);
+    }
     // The reviewed adapter preserves names. Missing names cannot justify device changes.
     expect(plainReason({ kind: "rejected", message: "Your trading key's permission has expired." })).toBe(T.why.other);
     expect(plainReason({ kind: "rejected", message: "This trading key is not registered for your account." })).toBe(T.why.other);

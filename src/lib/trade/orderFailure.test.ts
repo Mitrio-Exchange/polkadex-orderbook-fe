@@ -40,6 +40,8 @@ describe("what the Advanced form says when an order is not placed", () => {
     // Positive twin: the venue's own sentence does carry the name.
     expect(unlisted.message).toContain("FutureReason");
     expect(orderFailureText(unlisted)).toBe(T.why.other);
+    expect(orderFailureText(unlisted)).toMatch(/check (your|the) order details/i);
+    expect(orderFailureText(unlisted)).not.toContain("FutureReason");
   });
 
   it.each([
