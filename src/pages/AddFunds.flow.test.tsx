@@ -765,7 +765,9 @@ describe("Add funds receiving address", () => {
     await user.click(copy);
     expect(screen.getByRole("alert")).toHaveTextContent(/select.*address.*copy/i);
     expect(screen.queryByText(T.copied)).toBeNull();
+    expect(copy).toHaveAccessibleDescription(/wallet-a.*select.*address.*copy/i);
     await user.click(copy);
+    expect(copy).toHaveAccessibleDescription("wallet-a");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(T.copied);
     expect(await navigator.clipboard.readText()).toBe("wallet-a");
@@ -780,6 +782,9 @@ describe("Add funds receiving address", () => {
     const copy = screen.getByRole("button", { name: T.copyAddress });
     await user.click(copy);
     expect(copy).toHaveAttribute("aria-busy", "true");
+    expect(copy).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}");
+    expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1);
     mock.owner = mock.signer = "wallet-b";
     view.redraw();
     await act(async () => finish());

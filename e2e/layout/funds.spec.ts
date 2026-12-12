@@ -35,6 +35,8 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
     await copy.press("Enter");
     await expect(page.getByRole("alert")).toContainText(/select.*address.*copy/i);
     await expect(copy).toBeFocused();
+    await page.getByText("5" + "A".repeat(47), { exact: true }).click();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("5" + "A".repeat(47));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
