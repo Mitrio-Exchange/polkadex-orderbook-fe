@@ -49,6 +49,9 @@ test("long market cancellation labels scale and wrap inside a phone", async ({ p
     expect.soft(await button.evaluate(fits)).toBe(true);
     expect.soft(await button.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(initial * 2);
   }
+  const keep = (await dialog.getByRole("button", { name: TERMINAL.keep }).boundingBox())!;
+  const confirm = (await dialog.getByRole("button", action).boundingBox())!;
+  expect.soft(confirm.y).toBeGreaterThanOrEqual(keep.y + keep.height);
   expect.soft(await dialog.evaluate(fits)).toBe(true);
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
