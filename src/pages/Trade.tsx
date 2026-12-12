@@ -721,6 +721,7 @@ function PlaceOrder({
           <Button
             full
             variant={side === "Bid" ? "success" : "danger"}
+            className="min-h-[44px]"
             data-advanced-submit
             aria-busy={create.isPending}
             onClick={() => begin()}
@@ -752,7 +753,7 @@ function PlaceOrder({
           />
         </>
       ) : (
-        <Button full onClick={() => onToogleConnectExtension(true)}>{TERMS.connectWallet}</Button>
+        <Button full className="min-h-[44px]" onClick={() => onToogleConnectExtension(true)}>{TERMS.connectWallet}</Button>
       )}
     </Card>
   );
@@ -784,11 +785,11 @@ function LabeledInput({
   const errorId = id + "-error";
   return (
     <div>
-      <label htmlFor={id} className="block text-[11px] text-muted mb-1">{label}</label>
+      <label htmlFor={id} className="block text-xs [overflow-wrap:anywhere] text-muted mb-1">{label}</label>
       <Input id={id} aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined}
         inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
       {problem && (
-        <p id={errorId} role="alert" className="text-[11px] text-down mt-1">
+        <p id={errorId} role="alert" className="text-xs [overflow-wrap:anywhere] text-down mt-1">
           {problem}
         </p>
       )}
