@@ -22,10 +22,15 @@ it("reports a failed or aborted file read", async () => {
   await expect(readDepositFile(new File([text], "transfer.json"))).rejects.toThrow(T.fileReadFailed); read.mockRestore();
 });
 it("downloads only a validated public file as a JSON Blob", async () => {
-  downloadDepositFile(text);
+  expect(downloadDepositFile(text)).toBe("requested");
   expect(FileSaver.saveAs).toHaveBeenCalledWith(expect.any(Blob), "transfer-aaaaaaaaaaaa.json");
   const blob = vi.mocked(FileSaver.saveAs).mock.calls[0][0] as Blob;
   expect(blob.type).toBe("application/json");
   expect(JSON.parse(await readDepositFile(new File([blob], "saved.json")))).toMatchObject({ hash, units: "1234" });
   expect(() => downloadDepositFile("bad")).toThrow(); expect(FileSaver.saveAs).toHaveBeenCalledOnce();
+});
+
+it("reports an uncertain browser handoff without disclosing the error", () => {
+  vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("private browser details"); });
+  expect(downloadDepositFile(text)).toBe("unknown");
 });

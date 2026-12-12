@@ -230,5 +230,16 @@ test("checks saved transfer node access and correction at 320 CSS pixels", async
       expect.soft(await control.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     }
   }
+  const download = page.getByRole("button", { name: transfer.fileSave });
+  const [result] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }), download.press("Enter")]);
+  expect(result.suggestedFilename()).toBe("transfer-abababababab.json");
+  expect(JSON.parse(await readFile(await result.path(), "utf8"))).toEqual({
+    format: "venue-deposit-recovery", version: 1, main, hash, beforeBlock: "1000", beforeHash: "0x" + "cd".repeat(32),
+    assetId: "local:7", units: "1000000", decimals: 6, ticker: "VQ", createdAt: 1,
+    genesisHash: process.env.VENUE_GENESIS_HASH!.toLowerCase(), venueId: Number(process.env.VENUE_ID),
+    pallet: pallet.charAt(0).toLowerCase() + pallet.slice(1),
+  });
+  await expect(download).toHaveAccessibleDescription(/check your downloads for the transfer file/i, { timeout: 600 });
+  await expect(page.getByText(transfer.pending, { exact: true })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBe(saved);
 });
