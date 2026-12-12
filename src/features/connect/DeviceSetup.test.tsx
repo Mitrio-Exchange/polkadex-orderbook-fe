@@ -96,7 +96,8 @@ describe("the one setup screen", () => {
     const estimate = vi.fn().mockResolvedValueOnce("1000").mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
     render(<button>Close</button>);
     open({ sponsorEnabled: false, onEstimate: estimate });
-    await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+    await screen.findByRole("region", { name: S.title });
+    await userEvent.click(screen.getByRole("button", { name: S.changeLimits }));
     await userEvent.click(screen.getByRole("button", { name: T.review }));
     const close = screen.getByRole("button", { name: "Close" });
     close.focus();
@@ -120,7 +121,8 @@ describe("the one setup screen", () => {
   it.each([true, false])("returns focus to the updated review heading without signing (sponsor %s)", async sponsorEnabled => {
     const user = userEvent.setup();
     const { confirm } = open({ sponsorEnabled });
-    await user.click(await screen.findByRole("button", { name: S.changeLimits }));
+    await screen.findByRole("region", { name: S.title });
+    await user.click(screen.getByRole("button", { name: S.changeLimits }));
     const review = screen.getByRole("button", { name: T.review });
     review.focus();
     await user.keyboard("{Enter}");

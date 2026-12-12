@@ -37,7 +37,7 @@ for (const [width, text] of [[320, 100], [320, 200], [640, 100]]) {
     await measure(action(T.back));
     await measure(action(T.review));
     await action(T.review).tap();
-    const heading = dialog.getByRole("heading", { name: S.title });
+    const heading = dialog.getByRole("region", { name: S.title }).getByRole("heading", { name: S.title });
     await expect(heading).toBeVisible();
     await expect.soft(heading).toBeFocused({ timeout: 500 });
     await expect.soft(heading).toBeInViewport({ timeout: 500 });
