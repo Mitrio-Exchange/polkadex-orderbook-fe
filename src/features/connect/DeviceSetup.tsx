@@ -115,7 +115,10 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
       }
       const failure = e as { kind?: string; reason?: string } | null;
       const name = failure?.reason ?? failure?.kind ?? "unknown";
-      const localHelp = { setup_storage: T.storage, setup_other_tab: T.otherTab, setup_no_locks: T.noLocks };
+      const localHelp = {
+        setup_storage: T.storage, setup_other_tab: T.otherTab, setup_no_locks: T.noLocks,
+        setup_store_unavailable: T.keyStoreUnavailable, setup_wallet_missing: T.walletMissing, setup_restore_key: T.restoreKey,
+      };
       if (Object.prototype.hasOwnProperty.call(localHelp, name)) {
         setError(localHelp[name as keyof typeof localHelp]);
         return;
