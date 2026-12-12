@@ -558,6 +558,20 @@ describe("local removal", () => {
     };
   }
 
+  it("marks only the open key and returns to its own button", async () => {
+    state.local = [{ address: state.proxy }, { address: "0x" + "33".repeat(32) }];
+    open();
+    const [first, second] = await screen.findAllByRole("button", { name: T.removeHere });
+    await userEvent.click(second);
+    expect(second).toHaveAttribute("aria-expanded", "true");
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    const group = within(screen.getByRole("group", { name: T.removeHere }));
+    expect(group.getByRole("textbox")).toHaveAccessibleDescription(T.removeLocal);
+    await userEvent.click(group.getByRole("button", { name: "Not now" }));
+    expect(second).toHaveAttribute("aria-expanded", "false");
+    expect(second).toHaveFocus();
+  });
+
   it("focuses the confirmation field and describes backup and disconnect consequences", async () => {
     const { input, confirm } = await begin();
     expect(input).toHaveFocus();
