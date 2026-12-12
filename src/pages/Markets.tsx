@@ -109,9 +109,9 @@ export function Markets() {
       <Card className="overflow-hidden">
         <div className={`grid ${columns} gap-2 px-4 py-3 text-xs font-semibold text-muted border-b border-border`}>
           <span>Pair</span>
-          <span className="text-right">Last</span>
-          {dayKnown && <span className="text-right">24h</span>}
-          {dayKnown && <span className="text-right">Volume</span>}
+          <span className="text-right">{DAY_FIGURES.last}</span>
+          {dayKnown && <span className="text-right">{DAY_FIGURES.change}</span>}
+          {dayKnown && <span className="text-right">{DAY_FIGURES.volume}</span>}
         </div>
         {day === "none" && all.length > 0 && (
           <p className="px-4 py-2 text-xs text-muted border-b border-border/60">{DAY_FIGURES.notYet}</p>
@@ -176,7 +176,7 @@ export function Markets() {
                   {m.name}
                 </button>
               </span>
-              <span className="text-right font-semibold mono">{tickerNumber(m.last)}</span>
+              <span className="text-right font-semibold mono [overflow-wrap:anywhere]">{tickerNumber(m.last)}</span>
               {/*
                 `m.price_change_percent_num >= 0` was the old test, and
                 `undefined >= 0` is false - so a pair with no ticker yet was
@@ -193,7 +193,7 @@ export function Markets() {
               >
                 {change.text}
               </span>}
-              {dayKnown && <span className="text-right text-muted mono">{tickerNumber(m.volume, 0)}</span>}
+              {dayKnown && <span className="text-right text-muted mono [overflow-wrap:anywhere]">{tickerNumber(m.volume, 0)}</span>}
             </div>
           );
         })}

@@ -9,5 +9,9 @@
  * When the gateway serves them, the figures come back on their own.
  */
 export const DAY_FIGURES = {
+  last: "Last",
+  change: "24h",
+  volume: "Volume",
+  volume24h: "24h Volume",
   notYet: "We cannot show the last day's price change or volume yet.",
 } as const;

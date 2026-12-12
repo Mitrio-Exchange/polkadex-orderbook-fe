@@ -319,3 +319,16 @@ it("keeps Advanced order choices, units and unlock wording in the copy decks", (
   expect('label: "Limit"').toMatch(typed);
   expect(page.slice(page.indexOf("function PlaceOrder"), page.indexOf("function LabeledInput"))).not.toMatch(typed);
 });
+
+it("shares the market summary labels across the market list and trade screen", () => {
+  const pages = import.meta.glob<string>(["../pages/Trade.tsx", "../pages/Markets.tsx"], {
+    query: "?raw", import: "default", eager: true,
+  });
+  expect(Object.keys(pages)).toHaveLength(2);
+  for (const page of Object.values(pages)) {
+    expect(page).toContain("DAY_FIGURES.last");
+    expect(page).toContain("DAY_FIGURES.change");
+    expect(page).toContain("DAY_FIGURES.volume");
+    expect(page).not.toMatch(/(?:label="|>)(?:Last|24h|Volume|24h Volume)(?:"|<)/);
+  }
+});

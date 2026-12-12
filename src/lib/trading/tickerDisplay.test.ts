@@ -165,3 +165,29 @@ describe("dayFiguresState (issue #52): a read that found nothing is not 'none'",
     expect(dayFiguresState({ markets: [], tickersRead: 0 })).toBe("unknown");
   });
 });
+
+it("keeps venue precision unless the caller requests rounding", () => {
+  expect(tickerNumber("9007199254740993.000001")).toBe("9,007,199,254,740,993.000001");
+  expect(tickerNumber(1e-8)).toBe("0.00000001");
+  expect(tickerNumber("12.3456", 2)).toBe("12.35");
+  expect(tickerNumber("0.0000")).toBe("0");
+});
+it.each(["1.2oops", "-1", "0x20"])("does not present a bad last price as a trade: %s", value => {
+  expect(tickerNumber(value)).toBe(UNKNOWN_FIGURE);
+});
+
+it("rounds capped volume without losing integer precision", () => {
+  expect(tickerNumber("9007199254740993.49", 0)).toBe("9,007,199,254,740,993");
+  expect(tickerNumber("1.005", 2)).toBe("1.01");
+  expect(tickerNumber("1e9999999")).toBe(UNKNOWN_FIGURE);
+  expect(tickerNumber(-1)).toBe(UNKNOWN_FIGURE);
+});
+
+it("counts only displayable prices and volumes and valid signed changes as data", () => {
+  expect(hasTickerData({ last: "1bad" })).toBe(false);
+  expect(hasTickerData({ volume: -1 })).toBe(false);
+  expect(dayFiguresShown([{ volume: "-1" }, { price_change_percent_num: "3bad" }])).toBe(false);
+  expect(tickerChange("-1.5bad")).toEqual({ text: UNKNOWN_FIGURE, tone: "unknown" });
+  expect(tickerChange("+1.25")).toEqual({ text: "+1.25%", tone: "up" });
+  expect(dayFiguresShown([{ price_change_percent_num: "-1" }])).toBe(true);
+});

@@ -2,7 +2,7 @@
 const market = {
   id: "native-local:7",
   name: "Unit/VQ",
-  last: "0.5",
+  last: new URLSearchParams(location.search).has("preciseLast") ? "9007199254740993.000001" : "0.5",
   volume: null,
   price_change_percent_num: Number.NaN,
   baseAsset: { id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },

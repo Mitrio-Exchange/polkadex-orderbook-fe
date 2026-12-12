@@ -7,6 +7,50 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 202, Market summary wording and precision (#56)
+
+Markets, Simple, the trading summary and the Advanced book preserve the decimal last price reported by the venue. Small prices stay visible and long figures wrap. The summary and list use shared labels. Prices and volume reject negative values and malformed text. Signed changes remain valid.
+
+**Red run.**
+
+With .env.example at e570311, 8 failed and 2,036 passed. The 320 pixel Chrome check found neither exact price. At c3729dd, 10 failed and 2,036 passed including malformed prices in Simple and large rounded volumes. At 806cdae, one failed and 30 passed when availability and direction still accepted malformed readings.
+
+**Green run.**
+
+All 2,051 focused tests and 10 Chrome market summary cases passed. The full suite passed 7,110 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 139 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Convert through Number or cap default precision | Large and tiny prices |
+| Round down instead of half up | Explicit volume rounding |
+| Accept negative numbers or count negative volume separately | Availability |
+| Reject signed changes | Signed direction |
+| Round the trading header or book independently | Matching Advanced prices |
+| Round Markets or Simple independently | Small last price on each screen |
+| Retype the header label | Shared market wording |
+
+**Pre-submission review.**
+
+Reviewed the diff against main 3279275, #56, #52, #310 recent trades and #313 text scaling. Traced closeText through useMarkets to every tickerNumber consumer. Review found partial decimal parsing could still present a direction or imply daily data was available. Added a failing test and aligned the checks. Confirmed zero, missing values, explicit rounding and narrow screen wrapping. No order or signing changes.
+
+**Remaining work.**
+
+Keep #56 open for wider copy and remedy review. This preserves supplied prices and does not add daily data or establish live coverage for #52 or #66. Browser data was simulated. Next check market bar keyboard access and text scaling (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: e570311 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: e570311 | e2e/layout/market-summary.spec.ts | src/pages/Trade.tsx
+- TDD-red: e570311 | src/copy/copy.test.ts | src/copy/dayFigures.ts
+- TDD-red: e570311 | src/pages/Markets.test.tsx | src/pages/Markets.tsx
+- TDD-red: e570311 | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: e570311 | src/lib/trading/tickerDisplay.test.ts | src/lib/trading/tickerDisplay.ts
+- TDD-red: c3729dd | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: c3729dd | src/lib/trading/tickerDisplay.test.ts | src/lib/trading/tickerDisplay.ts
+- TDD-red: 806cdae | src/lib/trading/tickerDisplay.test.ts | src/lib/trading/tickerDisplay.ts
+
 ## 2026-12-12 - Iteration 201, Advanced field access (#89)
 
 Advanced price and amount labels and validation messages now grow with text settings and wrap long units. Buy, Sell and Connect wallet actions have a minimum height of 44 CSS pixels.

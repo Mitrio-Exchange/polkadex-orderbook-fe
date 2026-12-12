@@ -121,6 +121,13 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it("keeps the same precise last price in the summary and Advanced book", async () => {
+    data.markets = [{ ...MARKET, last: "9007199254740993.000001" }];
+    await renderPro();
+    expect(screen.getByText("Last").nextSibling?.textContent).toBe("9,007,199,254,740,993.000001");
+    expect(screen.getAllByText("9,007,199,254,740,993.000001")).toHaveLength(2);
+  });
+
   it("keeps a touch target for the Advanced action on both sides", async () => {
     await renderPro();
     expect(screen.getByRole("button", { name: "Buy Unit" })).toHaveClass("min-h-[44px]");

@@ -417,17 +417,17 @@ function MarketBar({
         {switcher.note && <span role="status" className="text-[11px] text-muted">{switcher.note}</span>}
       </div>
       <div className={day === "none" ? "flex min-w-0 items-center gap-x-3 sm:gap-x-6" : "contents"}>
-        <Stat label="Last" value={tickerNumber(market?.last)} />
+        <Stat label={DAY_FIGURES.last} value={tickerNumber(market?.last)} />
         {day === "shown" && <>
           <Stat
-            label="24h"
+            label={DAY_FIGURES.change}
             value={change.text}
             // "unknown" and "flat" both fall through to the neutral tone. The old
             // expression was `>= 0 ? "up" : "down"`, and `undefined >= 0` is false,
             // so a market with no ticker data was painted as a loss.
             tone={change.tone === "up" ? "up" : change.tone === "down" ? "down" : undefined}
           />
-          <Stat label="24h Volume" value={tickerNumber(market?.volume, 0)} />
+          <Stat label={DAY_FIGURES.volume24h} value={tickerNumber(market?.volume, 0)} />
         </>}
         {day === "none" && (
           <span className="flex-[1_1_12ch] max-w-48 text-[11px] text-muted">{DAY_FIGURES.notYet}</span>
@@ -451,7 +451,7 @@ function MarketBar({
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col min-w-0 max-w-full [overflow-wrap:anywhere]">
       <span className="text-[11px] text-muted">{label}</span>
       <span className={cn("text-sm font-semibold mono", tone === "up" && "text-up", tone === "down" && "text-down")}>
         {value}
@@ -566,7 +566,7 @@ function BookRows({ market, asks, bids, pick }: { market: Market & { last?: stri
   const props = { onPick: pick, quoteTicker: market.quoteAsset.ticker, pricePlaces: market.quotePrecision, sizePlaces: market.basePrecision };
   return <>
     <OrderbookSide rows={asks} tone="down" {...props} />
-    <div className="px-3 py-2 text-center font-bold mono border-y border-border">{tickerNumber(market.last)}</div>
+    <div className="px-3 py-2 text-center font-bold mono border-y border-border [overflow-wrap:anywhere]">{tickerNumber(market.last)}</div>
     <OrderbookSide rows={bids} tone="up" {...props} />
   </>;
 }
