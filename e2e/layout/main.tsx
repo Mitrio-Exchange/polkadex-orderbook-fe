@@ -17,6 +17,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Header } from "../../src/components/layout/Header";
 import { WaitingTrades } from "../../src/features/simpleTrade/WaitingTrades";
 import { PastOrderLookup } from "../../src/features/simpleTrade/PastOrderLookup";
+import { Markets } from "../../src/pages/Markets";
 import { Trade } from "../../src/pages/Trade";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IndexedOrderExport, IndexedTradeExport } from "../../src/components/wallet/IndexedHistoryExport";
@@ -57,7 +58,7 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("singleCancel") ? (
+        {params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (
           <div className="px-3">
             {["61", "62"].map(orderId => (
               <div key={orderId} className="flex justify-between items-center gap-2 py-2">

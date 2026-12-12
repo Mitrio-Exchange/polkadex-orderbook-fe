@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 205, Markets list access (#89)
+
+Markets announces empty search results and keeps failed reads as alerts. Available figures have named columns. Narrow layouts stack each pair with labelled figures. Favourite, pair and demo actions have 44 pixel minimum heights and the search field fits the available width.
+
+**Red run.**
+
+With .env.example at b7a5dae, 2 failed and 13 passed with four failing browser checks. The star measured 14 pixels and long names and prices were clipped. At 044445d, 4 failed and 13 passed plus four failed browser checks including missing column semantics.
+
+**Green run.**
+
+All 18 focused Markets tests and four Chrome list cases passed. The full suite passed 7,132 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 147 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop the status region or include failures in it | Empty and failed searches |
+| Remove column roles or swap change and volume labels | Available market columns |
+| Shrink the star or pair target separately | Action dimensions |
+| Use a display label for favourites or navigation | Keyboard activation |
+| Remove the demo minimum height | Phone action size |
+| Hide stacked labels or force four columns on phones | Phone figures and reflow |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main a828b6a, #89, #316 market search, #315 market navigation and #314 exact prices. Verified both two and four column states, keyboard order, long names and prices, search feedback and error priority. Added an activation check at 3ba2f74 to confirm Space toggles the favourite and Enter on the pair opens its market. It passed on the first run. Chrome covered 320, 640 and 1280 pixels including double text at 320. No order or wallet logic changed.
+
+**Remaining work.**
+
+Keep #89 open for screen reader, device, full zoom, performance and remaining journey checks. Local Chrome used simulated market data. Next check Advanced chart wording and failed reads (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: b7a5dae | src/pages/Markets.test.tsx | src/pages/Markets.tsx
+- TDD-red: b7a5dae | e2e/layout/markets-list.spec.ts | src/pages/Markets.tsx
+- TDD-red: 044445d | src/pages/Markets.test.tsx | src/pages/Markets.tsx
+- TDD-red: 044445d | e2e/layout/markets-list.spec.ts | src/index.css
+
 ## 2026-12-12 - Iteration 204, Markets search and wording (#56)
 
 Markets and the trading bar now search both coin names, symbols and pair labels. Surrounding spaces and case do not affect matches. Empty markets, no matches and connection failures have distinct messages. A blank pair name falls back to its id for search, selection and favourites. The page, favourite actions and list messages use shared copy.
