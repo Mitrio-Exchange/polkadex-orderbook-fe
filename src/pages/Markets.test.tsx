@@ -18,7 +18,7 @@ import { Markets } from "./Markets";
  */
 const data = vi.hoisted(() => ({ list: [] as unknown[], failed: false, tickerLoading: false, tickersRead: 2 }));
 const market = (id: string, name: string, extra: object) => ({
-  id, name, baseAsset: { id, ticker: name.split("/")[0] }, quoteAsset: { id: "q", ticker: "VQ" }, last: 0.5, ...extra,
+  id, name, baseAsset: { id, ticker: name.split("/")[0] }, quoteAsset: { id: "q", ticker: name.split("/")[1] }, last: 0.5, ...extra,
 });
 
 vi.mock("@orderbook/core/hooks", () => ({ useMarkets: () => ({ list: data.list, loading: false, isError: data.failed, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }) }));
