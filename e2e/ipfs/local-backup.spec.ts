@@ -57,6 +57,14 @@ test("restores an encrypted development key locally and recognizes it after relo
   await expect.soft(fresh).toBeFocused({ timeout: 600 });
   await cancel.press("Enter");
   await expect.soft(save).toBeFocused({ timeout: 600 });
+  await save.click();
+  await page.getByLabel(copy.unlockPassword).fill("fixture passphrase");
+  await fresh.fill("new fixture file phrase");
+  await page.getByLabel(copy.backupConfirm).fill("new fixture file phrase");
+  const [saved] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }), download.click()]);
+  expect(saved.suggestedFilename()).toMatch(/\.json$/);
+  await expect(page.getByText(copy.backupStarted)).toBeVisible();
+  expect(copy.backupStarted).toMatch(/check.*download/i);
   await page.reload();
   await open.click();
   await picker.setInputFiles(file);

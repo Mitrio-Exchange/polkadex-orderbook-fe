@@ -359,6 +359,21 @@ describe("linked keys page with its real query hook", () => {
     return start;
   }
 
+  it("identifies the key unlock password when a backup export is refused", async () => {
+    state.export.mockImplementation(() => { throw new Error("Unable to decode using the supplied passphrase"); });
+    await startBackupExport();
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "my backup file phrase");
+    await userEvent.type(screen.getByLabelText(R.backupConfirm), "my backup file phrase");
+    await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
+    const unlock = screen.getByLabelText(R.unlockPassword);
+    expect(unlock).toHaveFocus();
+    expect(unlock).toHaveAccessibleDescription(R.unlockFailed);
+    expect(screen.getByRole("alert")).toHaveTextContent(/key password/i);
+    await userEvent.type(unlock, "retry");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(state.export).toHaveBeenCalledOnce();
+  });
+
   it("uses checked backup export actions and distinguishes the two password tasks", async () => {
     const start = await startBackupExport();
     expect(start).toHaveTextContent(R.backUp);

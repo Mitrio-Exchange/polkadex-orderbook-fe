@@ -604,6 +604,13 @@ describe("the done screen", () => {
     expect(heldState(container)).not.toContain("test phrase only");
   });
 
+  it("uses the same backup download action and asks the user to check downloads", async () => {
+    await done();
+    await userEvent.click(screen.getByRole("button", { name: S.backupTitle }));
+    expect(screen.getByRole("button", { name: "Download backup" })).toHaveTextContent(R.downloadBackup);
+    expect(R.backupStarted).toMatch(/check.*download/i);
+  });
+
   it("saves an encrypted backup file of the new key with the file password typed twice", async () => {
     await done();
     await userEvent.click(screen.getByRole("button", { name: S.backupTitle }));
