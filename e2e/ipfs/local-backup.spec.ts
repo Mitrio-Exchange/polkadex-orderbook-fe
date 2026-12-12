@@ -149,4 +149,26 @@ test("reviews a saved removal file and cancels by keyboard at 320 CSS pixels", a
   await expect(page.getByText(copy.fileDownload, { exact: true })).toBeVisible();
   await expect(download).toHaveAccessibleDescription(/check.*downloads.*request file/i, { timeout: 600 });
   await expect(page.getByText(copy.pending, { exact: true })).toBeVisible();
+
+  const disclosure = page.getByText(copy.nodeTitle, { exact: true });
+  await disclosure.press("Enter");
+  const link = page.getByLabel(copy.nodeLabel);
+  const check = page.getByRole("button", { name: copy.nodeCheck });
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await link.fill("ws://archive.test");
+  await page.keyboard.press("Tab");
+  await expect(check).toBeFocused();
+  for (const control of [disclosure, link, check]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await expect.soft(check).toHaveAccessibleDescription([copy.nodeTrust, copy.nodeUnverified, copy.nodeScope].join(" "), { timeout: 600 });
+  await page.keyboard.press("Enter");
+  await expect(link).toHaveAttribute("aria-invalid", "true");
+  await expect(link).toBeFocused({ timeout: 600 });
+  await expect(page.getByText(copy.pending, { exact: true })).toBeVisible();
 });
