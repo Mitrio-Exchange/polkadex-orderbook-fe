@@ -109,3 +109,43 @@ test("a precise last price fits beside the daily figures notice and in Advanced"
     expect(await item.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 });
+
+for (const [width, text] of [[320, 100], [320, 200], [768, 100], [1280, 100]]) {
+  test(`market bar targets and keyboard exit at ${width}px and ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto(`/e2e/layout/index.html?text=${text}`);
+    const main = page.getByRole("main");
+    const selector = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+    const finder = main.getByRole("button", { name: MARKET_SWITCH.find, exact: true });
+    const simple = main.getByRole("button", { name: TERMS.simple, exact: true });
+    const advanced = main.getByRole("button", { name: TERMS.advanced, exact: true });
+    const note = main.getByText(MARKET_SWITCH.none, { exact: true });
+    for (const info of [note, main.getByText(DAY_FIGURES.notYet), main.getByText(DAY_FIGURES.last, { exact: true })]) {
+      expect.soft(await info.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(11 * text / 100);
+    }
+    await selector.focus();
+    await page.keyboard.press("Tab");
+    await expect(finder).toBeFocused();
+    await page.keyboard.press("Enter");
+    const results = main.getByRole("group", { name: MARKET_SWITCH.find });
+    const search = results.getByRole("searchbox");
+    await expect(search).toBeFocused();
+    const buttons = results.getByRole("button");
+    await expect(buttons).toHaveCount(2);
+    for (const target of [selector, finder, search, ...await buttons.all()]) {
+      const box = (await target.boundingBox())!;
+      expect.soft(box.height).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width).toBeGreaterThanOrEqual(44);
+      expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    await page.keyboard.press("Tab");
+    await expect(results.getByRole("checkbox")).toBeFocused();
+    for (const target of [...await buttons.all(), simple, advanced]) {
+      await page.keyboard.press("Tab");
+      await expect(target).toBeFocused();
+      await expect.soft(target).toBeInViewport({ ratio: 0.99, timeout: 500 });
+    }
+    await expect.soft(finder).toHaveAttribute("aria-expanded", "false", { timeout: 500 });
+    for (const target of [simple, advanced]) expect.soft((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+}

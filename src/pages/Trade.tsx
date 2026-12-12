@@ -92,15 +92,37 @@ export function Trade() {
     current = { id, mainAddress, tradeAddress, version: context.version + Number(reset) };
     setContext(current);
   }
+  // The keyed workspace remounts on navigation. Restore focus only for a market choice.
+  const selector = useRef<HTMLSelectElement>(null);
+  const chosen = useRef<string | null>(null);
+  const navigate = useNavigate();
+  const chooseMarket = (next: string) => {
+    if (next === (market?.id ?? id)) {
+      selector.current?.focus();
+      return;
+    }
+    chosen.current = next;
+    navigate(TRADE.trading(next));
+  };
+  useLayoutEffect(() => {
+    if (chosen.current === id) selector.current?.focus();
+    chosen.current = null;
+  }, [id]);
+
   // Reset drafts, reviews and held actions as one unit when their context changes.
   // Only the preferred view survives, so a storage failure cannot reset it mid-visit.
-  return <TradeWorkspace key={current.version}
+  return <TradeWorkspace key={current.version} selector={selector} chooseMarket={chooseMarket}
     market={market} id={id} marketsLoading={marketsLoading} marketsFailed={!!marketsFailed} mode={preference.view}
     switcher={marketOptions({ list, current: market, id, loading: marketsLoading, failed: !!marketsFailed })}
     setMode={setMode} preferenceFailed={preference.failed} day={dayFiguresState({ markets: list, tickersRead: tickersRead ?? 0 })} />;
 }
 
-function TradeWorkspace({ market, id, marketsLoading, marketsFailed, mode, setMode, preferenceFailed, switcher, day }: {
+type MarketChoice = {
+  selector: React.RefObject<HTMLSelectElement>;
+  chooseMarket: (next: string) => void;
+};
+
+function TradeWorkspace({ selector, chooseMarket, market, id, marketsLoading, marketsFailed, mode, setMode, preferenceFailed, switcher, day }: MarketChoice & {
   market: ReturnType<typeof getCurrentMarket>; id: string; marketsLoading: boolean; marketsFailed: boolean; switcher: MarketOptions; day: DayFiguresState;
   mode: TradeView; setMode: (view: TradeView) => void; preferenceFailed: boolean;
 }) {
@@ -132,7 +154,7 @@ function TradeWorkspace({ market, id, marketsLoading, marketsFailed, mode, setMo
 
   return (
     <div className="flex-1 flex flex-col min-w-0 [overflow-wrap:anywhere]">
-      <MarketBar market={market} day={day} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
+      <MarketBar selector={selector} chooseMarket={chooseMarket} market={market} day={day} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
       <div className="trade-actions px-[16px] py-2 text-xs text-muted">
         <p>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
         {preferenceFailed && <p role="status">{TRADE_VIEW.failed}</p>}
@@ -372,13 +394,15 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
 }
 
 function MarketBar({
+  selector,
+  chooseMarket,
   market,
   day,
   switcher,
   mode,
   setMode,
   busy,
-}: {
+}: MarketChoice & {
   market: any;
   /** The 24-hour cells when shown, one sentence when the venue has none, nothing while unknown (#52). */
   day: DayFiguresState;
@@ -387,7 +411,6 @@ function MarketBar({
   setMode: (m: "simple" | "pro") => void;
   busy: boolean;
 }) {
-  const navigate = useNavigate();
   const { onUserFavoriteMarketPush } = useProfile();
   const change = tickerChange(market?.price_change_percent_num);
   return (
@@ -404,17 +427,18 @@ function MarketBar({
       <div className="relative flex flex-col min-w-0">
         <div className="flex flex-wrap items-center gap-1">
         <select
+          ref={selector}
           aria-label={MARKET_SWITCH.label}
           value={switcher.value}
           disabled={busy}
-          onChange={(e) => navigate(TRADE.trading(e.target.value))}
-          className="min-w-0 max-w-full bg-transparent text-lg font-bold outline-none cursor-pointer disabled:opacity-50"
+          onChange={(e) => chooseMarket(e.target.value)}
+          className="min-h-[44px] min-w-[44px] max-w-full bg-transparent text-lg font-bold focus-visible:outline-accent-2 cursor-pointer disabled:opacity-50"
         >
           {switcher.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        {!busy && market && <MarketFinder switcher={switcher} choose={id => navigate(TRADE.trading(id))} toggle={onUserFavoriteMarketPush} />}
+        {!busy && market && <MarketFinder switcher={switcher} choose={chooseMarket} toggle={onUserFavoriteMarketPush} />}
         </div>
-        {switcher.note && <span role="status" className="text-[11px] text-muted">{switcher.note}</span>}
+        {switcher.note && <span role="status" className="text-[0.6875rem] text-muted">{switcher.note}</span>}
       </div>
       <div className={day === "none" ? "flex min-w-0 items-center gap-x-3 sm:gap-x-6" : "contents"}>
         <Stat label={DAY_FIGURES.last} value={tickerNumber(market?.last)} />
@@ -430,12 +454,12 @@ function MarketBar({
           <Stat label={DAY_FIGURES.volume24h} value={tickerNumber(market?.volume, 0)} />
         </>}
         {day === "none" && (
-          <span className="flex-[1_1_12ch] max-w-48 text-[11px] text-muted">{DAY_FIGURES.notYet}</span>
+          <span className="flex-[1_1_12ch] max-w-48 text-[0.6875rem] text-muted">{DAY_FIGURES.notYet}</span>
         )}
       </div>
       <fieldset disabled={busy} aria-label={TRADE_VIEW.title} className="ml-auto min-w-0 max-w-full disabled:opacity-50">
         <Segmented
-          className="flex-wrap [&>button]:basis-auto [&>button]:px-[12px] [&>button]:text-[0.8125rem]"
+          className="flex-wrap [&>button]:min-h-[44px] [&>button]:basis-auto [&>button]:px-[12px] [&>button]:text-[0.8125rem]"
           value={mode}
           onChange={(v) => setMode(v as "simple" | "pro")}
           items={[
@@ -452,7 +476,7 @@ function MarketBar({
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
   return (
     <div className="flex flex-col min-w-0 max-w-full [overflow-wrap:anywhere]">
-      <span className="text-[11px] text-muted">{label}</span>
+      <span className="text-[0.6875rem] text-muted">{label}</span>
       <span className={cn("text-sm font-semibold mono", tone === "up" && "text-up", tone === "down" && "text-down")}>
         {value}
       </span>
