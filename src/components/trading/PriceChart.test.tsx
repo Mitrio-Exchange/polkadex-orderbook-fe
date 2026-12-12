@@ -52,6 +52,7 @@ const flush = () => act(async () => { await Promise.resolve(); await Promise.res
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fetchHistory.mockReset();
   configured = true;
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
