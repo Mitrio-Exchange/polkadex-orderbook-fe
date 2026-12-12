@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 175, Transfer form access (#89)
+
+The transfer amount has a label separate from Max. The field describes the available balance and current amount errors. Correcting the amount clears the invalid state. History, network transfer and device setup links have a minimum height of 44 CSS pixels.
+
+**Red run.**
+
+With .env.example, Vitest Transfer.gate.test.tsx at ab6eb8e reported 5 failed and 61 passed. The name included Max and the balance, invalid amounts lacked aria-invalid and two links lacked minimum heights. At ea97fab Chrome with .env.ipfs.example measured 15 pixel links and a History width near 40 pixels, and found no invalid state or correction description. At 58d1f23 Vitest reported 10 failed and 61 passed including precision, fee capacity and setup checks.
+
+**Green run.**
+
+All 169 focused transfer, recovery and funding tests passed. The full suite passed 6,919 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 22 static-site and one maintenance case. At 320 CSS pixels the amount, History and network link met 44 by 44 at 100% and 200% text. Correcting zero cleared the description and retained focus.
+
+**Mutation probes.**
+
+Twelve mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Break the label or balance reference | Independent amount name and balance |
+| Drop invalid state or keep it after correction | Amount correction on both routes |
+| Break the format or precision reference | Invalid entry and Max |
+| Break capacity or balance limit references | Fee reserve and insufficient balance |
+| Treat setup as an amount error | Missing device |
+| Drop any of three minimum heights | Setup, History and network touch targets |
+
+**Pre-submission review.**
+
+Compared the full diff with main 6cefd23, #89, #285 saved send access and #286 transfer errors. Traced both routes, the shared transfer form, its account and asset checks and Max. Review identified separate format, precision, balance and fee limits and a device setup warning that must not mark the amount invalid. Added failing cases before implementation. Rechecked the final diff for correction, unchanged destinations and submission guards. Chrome used a local development account with external services blocked.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, physical devices, screen readers, actual zoom, reduced motion, app switching and phone performance budgets. Next check amount helper wording outside the shared copy checks (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: ab6eb8e | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: ea97fab | e2e/ipfs/local-backup.spec.ts | src/components/wallet/TransferForm.tsx
+- TDD-red: 58d1f23 | src/pages/Transfer.gate.test.tsx | src/components/wallet/TransferForm.tsx
+
 ## 2026-12-12 - Iteration 174, Transfer error guidance (#56)
 
 Transfer notices and inline errors use the same known remedies. Raw wallet errors stay out of notifications. A failed read during confirmation offers the saved send retry and holds confirmation through the reread. The form keeps a live deposit minimum and treats exceptions after submission or broadcast as uncertain.
