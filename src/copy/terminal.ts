@@ -1,4 +1,5 @@
 import { TERMS, inSentence } from "./terms";
+import { CANCEL_RECOVERY } from "./cancelRecovery";
 import { HISTORY } from "./history";
 
 function quoted(price: string, ticker?: string | null) {
@@ -6,6 +7,8 @@ function quoted(price: string, ticker?: string | null) {
   return unit ? `${price} ${unit}` : price;
 }
 
+const cancelUnknown = `The cancel could not be confirmed. Check your ${inSentence(TERMS.waiting)} orders before trying again.`;
+const checkSaved = `Check ${CANCEL_RECOVERY.title} in the ${TERMS.simpleView}.`;
 export const TERMINAL = {
   noPrice: "No price to use",
   useBid: (price: string, ticker?: string | null) => `Use bid price ${quoted(price, ticker)}`,
@@ -21,6 +24,19 @@ export const TERMINAL = {
   tradeHistory: HISTORY.tradeList,
   coverage: "Only the most recent orders and trades are shown.",
   waitingTrades: "Waiting trades",
+  cancel: "Cancel",
+  cancelOne: "Cancel this order",
+  cancelOnePurpose: "cancel this order",
+  cancellingOne: "Cancelling order...",
+  cancelledOne: (id: string) => `Order cancelled: ${id}`,
+  noNumber: "This order has no number yet. Check the list again.",
+  noMarket: "We could not find this order's market. Check the list again.",
+  alreadyDone: (status: string) => `Already ${status}.`,
+  cancelUnknown,
+  cancelMissing: `We could not find this order. Check ${TERMS.history} to see if it traded.`,
+  checkSaved,
+  cancelUnresolved: `${cancelUnknown} ${checkSaved}`,
+  savedFull: `${CANCEL_RECOVERY.full} Open the ${TERMS.simpleView}.`,
   marketCancel: (market: string) => `Cancel all on ${market}`,
   marketCount: (count: number, market: string) =>
     `We found ${count} ${inSentence(TERMS.waiting)} ${count === 1 ? "order" : "orders"} on ${market}.`,

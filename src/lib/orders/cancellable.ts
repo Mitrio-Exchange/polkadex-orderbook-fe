@@ -1,3 +1,7 @@
+import { CANCEL_RECOVERY as R } from "@/copy/cancelRecovery";
+import { TERMINAL as T } from "@/copy/terminal";
+import { definiteOrderFailure, VenueError } from "@/venue/errors";
+
 /**
  * Which orders can be cancelled, and what to say when one cannot.
  *
@@ -8,7 +12,7 @@
  * is cancellable lives in one tested place rather than being re-derived in each
  * table that grows a cancel button.
  *
- * Import-free, so it can be tested without a query client or a chain.
+ * Tested without a query client or a chain.
  */
 
 /**
@@ -63,7 +67,7 @@ export const splitMarket = (
 
 export const cancelEligibility = (order: CancellableOrder): CancelEligibility => {
   if (!order.orderId) {
-    return { canCancel: false, reason: "This order has no id yet." };
+    return { canCancel: false, reason: T.noNumber };
   }
 
   if (isTerminal(order.status)) {
@@ -72,7 +76,7 @@ export const cancelEligibility = (order: CancellableOrder): CancelEligibility =>
       // Names the status rather than saying "cannot cancel", because the two
       // reasons a button is disabled - already done, or we cannot tell - need
       // different responses from the user.
-      reason: `Already ${String(order.status).toLowerCase()}.`,
+      reason: T.alreadyDone(String(order.status).trim().toLowerCase()),
     };
   }
 
@@ -80,7 +84,7 @@ export const cancelEligibility = (order: CancellableOrder): CancelEligibility =>
   if (!pair) {
     return {
       canCancel: false,
-      reason: "Could not identify this order's market.",
+      reason: T.noMarket,
     };
   }
 
@@ -101,34 +105,27 @@ export const cancelEligibility = (order: CancellableOrder): CancelEligibility =>
 export const cancellableCount = (orders: CancellableOrder[]): number =>
   orders.filter((o) => cancelEligibility(o).canCancel).length;
 
-/**
- * The message for a failed cancel.
- *
- * ALWAYS returns something non-empty, so a caller can report unconditionally
- * rather than writing `error?.message || "something went wrong"` at each site
- * and getting it subtly different each time.
- *
- * The engine's own words come first. Rule 5: a write path reports what actually
- * happened, and on a cancel the engine's reason is the only thing that tells a
- * user whether their order is still live.
- */
+/** Only typed outcomes can establish a refusal. Never display transport diagnostics. */
 export const describeCancelError = (error: unknown): string => {
-  if (typeof error === "string" && error.trim()) return error.trim();
-
-  if (error instanceof Error && error.message.trim()) return error.message.trim();
-
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "message" in error &&
-    typeof (error as { message: unknown }).message === "string" &&
-    (error as { message: string }).message.trim()
-  ) {
-    return (error as { message: string }).message.trim();
+  if (!(error instanceof VenueError)) return T.cancelUnknown;
+  const { status, kind, reason } = error;
+  if (status === null) {
+    // The journal shares reason codes for tab contention and a saved request,
+    // and for a full journal and a failed write. Only match local deck values.
+    if (kind === "invalid") {
+      if (reason === "cancel_coordination") return R.noLocks;
+      if (reason === "cancel_pending") return error.message === R.otherTab ? R.otherTab : T.checkSaved;
+      if (reason === "cancel_storage") return error.message === R.full ? T.savedFull : R.storage;
+      if (reason === "cancel_stopped") return R.already;
+      if (reason === "cancel_changed") return R.changed;
+    }
+    if ((kind === "network" && reason === "cancel_storage") ||
+        (kind === "malformed" && reason === "cancel_unknown")) return T.cancelUnresolved;
+    if (kind === "config" && reason === "cancel_storage") return R.readFailed;
+    return T.cancelUnknown;
   }
-
-  // Deliberately not "Something went wrong". On a cancel the user's next
-  // question is "is my order still open", and the answer is that we do not
-  // know - so say that rather than implying the order is gone.
-  return "The cancel could not be confirmed. Check your open orders before retrying.";
+  if (status >= 500) return T.cancelUnknown;
+  if (kind === "no_such_order" || (kind === "rejected" && reason === "OrderNotFound")) return T.cancelMissing;
+  if (!definiteOrderFailure(kind)) return T.cancelUnknown;
+  return kind === "out_of_scope_market" || reason === "OutOfScopeMarket" ? T.bulkScopeRefused : T.bulkRefused;
 };

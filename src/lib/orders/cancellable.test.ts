@@ -1,3 +1,5 @@
+import { CANCEL_RECOVERY as R } from "@/copy/cancelRecovery";
+import { VenueError, refusal } from "@/venue/errors";
 import {
   cancelEligibility,
   cancellableCount,
@@ -104,14 +106,16 @@ describe("cancellableCount", () => {
 });
 
 describe("describeCancelError", () => {
-  it("prefers the engine's own words", () => {
-    // Rule 5. On a cancel the engine's reason is the only thing that tells a
-    // user whether their order is still live.
-    expect(describeCancelError(new Error("Order not found"))).toBe("Order not found");
-    expect(describeCancelError("Nonce too low")).toBe("Nonce too low");
-    expect(describeCancelError({ message: "Rejected by the engine" })).toBe(
-      "Rejected by the engine"
-    );
+  it("keeps untyped diagnostics uncertain even when they resemble refusals", () => {
+    for (const cause of [new Error("Order not found"), "Nonce too low", { message: "Rejected by the engine" }]) {
+      expect(describeCancelError(cause)).toMatch(/could not be confirmed.*check.*waiting/i);
+    }
+  });
+
+  it("gives a next step for a confirmed refusal without exposing gateway text", () => {
+    const error = refusal(403, { error: "internal details" }, "DELETE /v1/orders/61");
+    expect(describeCancelError(error)).toMatch(/refused.*check/i);
+    expect(describeCancelError(error)).not.toContain(error.message);
   });
 
   it("never returns an empty string, so callers can report unconditionally", () => {
@@ -125,6 +129,37 @@ describe("describeCancelError", () => {
     // "Something went wrong" leaves the user's real question unanswered: is my
     // order still open? Say we cannot confirm, and tell them where to look.
     expect(msg.toLowerCase()).toContain("could not be confirmed");
-    expect(msg.toLowerCase()).toContain("open orders");
+    expect(msg.toLowerCase()).toContain("waiting orders");
   });
+});
+
+describe("single cancellation recovery", () => {
+  it.each([
+    ["invalid", "cancel_pending", R.blocked, /saved stop requests.*simple/i],
+    ["invalid", "cancel_pending", R.otherTab, /another tab/i],
+    ["invalid", "cancel_storage", R.full, /full.*simple/i],
+    ["invalid", "cancel_storage", R.storage, /did not send/i],
+    ["network", "cancel_storage", R.storageAfterSend, /could not be confirmed.*waiting/i],
+    ["invalid", "cancel_coordination", "internal lock details", /browser.*tabs/i],
+    ["config", "cancel_storage", "failed to parse", /could not read/i],
+  ] as const)("explains %s %s %s", (kind, reason, message, expected) => {
+    expect(describeCancelError(new VenueError({ kind, reason, message }))).toMatch(expected);
+  });
+
+  it("does not trust recovery labels received from a server", () => {
+    expect(describeCancelError(refusal(502, { reason: "cancel_storage", error: R.storage }, "DELETE /v1/orders/61")))
+      .toMatch(/could not be confirmed/i);
+  });
+
+  it("gives a next step for a missing order number", () => {
+    const result = cancelEligibility({ market: "PDEX-2" });
+    expect(result).toMatchObject({ canCancel: false, reason: expect.stringMatching(/number.*check/i) });
+  });
+});
+
+it.each([
+  new VenueError({ kind: "malformed", reason: "cancel_unknown", message: "DELETE /v1/orders" }),
+  new VenueError({ kind: "network", reason: "cancel_storage", message: R.storageAfterSend }),
+])("points to the saved stop check after an uncertain dispatch %s", error => {
+  expect(describeCancelError(error)).toMatch(/could not be confirmed.*waiting.*saved stop requests.*simple/i);
 });
