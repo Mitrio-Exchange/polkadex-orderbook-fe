@@ -310,7 +310,7 @@ describe("connecting through a reviewed device setup", () => {
     wallet.accounts = [{ ...ACCOUNT, address: "first", name: "First" }, ACCOUNT];
     provider.proxiesAccounts = ["key-elsewhere"];
     await reachSetup();
-    await userEvent.click(await screen.findByRole("button", { name: /This device/i }));
+    await userEvent.click(await screen.findByRole("button", { name: "This device", exact: true }));
     expect(await screen.findByRole("button", { name: /My wallet/ })).toHaveFocus();
     expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
   });
