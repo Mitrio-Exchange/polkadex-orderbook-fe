@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -281,4 +282,29 @@ describe("password correction", () => {
     expect(screen.getByLabelText(T.password)).toHaveValue("");
     expect(screen.queryByRole("alert")).toBeNull();
   });
+});
+
+it("resumes a passwordless action once per opening even under StrictMode", () => {
+  const account = lockedAccount(vi.fn());
+  const onUnlocked = vi.fn();
+  const dialog = (open: boolean) => <StrictMode>
+    <UnlockModal open={open} account={account} purpose="cancel this order" onClose={vi.fn()} onUnlocked={onUnlocked} />
+  </StrictMode>;
+  const view = render(dialog(true));
+  expect(onUnlocked).toHaveBeenCalledTimes(1);
+  view.rerender(dialog(false));
+  view.rerender(dialog(true));
+  expect(onUnlocked).toHaveBeenCalledTimes(2);
+});
+
+it("discards a typed password when the request changes but the key stays the same", async () => {
+  const account = lockedAccount(() => { throw Error("locked"); });
+  const dialog = (purpose: string) => <UnlockModal open account={account} purpose={purpose}
+    onClose={vi.fn()} onUnlocked={vi.fn()} />;
+  const view = render(dialog("cancel this order"));
+  await userEvent.type(screen.getByLabelText(T.password), "typed");
+  view.rerender(dialog("cancel this order"));
+  expect(screen.getByLabelText(T.password)).toHaveValue("typed");
+  view.rerender(dialog("check your funds"));
+  expect(screen.getByLabelText(T.password)).toHaveValue("");
 });
