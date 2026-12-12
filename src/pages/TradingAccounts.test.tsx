@@ -584,6 +584,40 @@ describe("exchange removal access", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("replaces a stale fee with the refusal and focuses the warning before retry", async () => {
+    state.remove.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason: "removal_fee_review", message: R.feeChanged }));
+    const { panel, input, confirm, refresh } = await begin();
+    await userEvent.type(input, "REMOVE");
+    await userEvent.click(confirm);
+    const warning = await within(panel).findByRole("alert");
+    expect(warning).toHaveFocus();
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.feeChanged));
+    expect(input).not.toHaveAccessibleDescription(expect.stringContaining("0.000000000001 UNIT"));
+    expect(confirm).toBeDisabled();
+    state.estimate.mockResolvedValueOnce({ fee: "2", symbol: "UNIT", decimals: 12, tokenSource: "node", quotedAt: Date.now() });
+    await userEvent.click(refresh);
+    await within(panel).findByText("0.000000000002 UNIT");
+    expect(input).toHaveAccessibleDescription(expect.stringContaining("0.000000000002 UNIT"));
+    expect(input).not.toHaveAccessibleDescription(expect.stringContaining(R.feeChanged));
+    expect(state.remove).toHaveBeenCalledOnce();
+  });
+
+  it("describes loading and failed estimates without moving focus away from typing", async () => {
+    let reject!: (error: Error) => void;
+    state.estimate.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: T.removeExchange }));
+    const review = within(screen.getByRole("group", { name: T.removeExchange }));
+    const input = review.getByRole("textbox");
+    await userEvent.type(input, "REM");
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.feeLoading));
+    await act(async () => reject(new Error("offline")));
+    await review.findByText(R.feeFailed);
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.feeFailed));
+    expect(input).toHaveFocus();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
   it("gives every fee review action a touch target", async () => {
     const { trigger, refresh, input, cancel, confirm } = await begin();
     for (const control of [trigger, refresh, input, cancel, confirm]) {
