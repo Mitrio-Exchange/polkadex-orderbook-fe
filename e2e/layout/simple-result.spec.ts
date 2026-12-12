@@ -28,6 +28,10 @@ for (const [width, text] of [[320, 100], [390, 200]]) {
         expect.soft(box.x + box.width, label).toBeLessThanOrEqual(width);
         await expect.soft(control).toBeInViewport({ ratio: 0.99, timeout: 500 });
       }
+      const headline = dialog.getByText(reason === "lost" ? SIMPLE_TRADE.unknownResult : SIMPLE_TRADE.failedBuy, { exact: true });
+      await headline.scrollIntoViewIfNeeded();
+      await expect.soft(headline).toBeInViewport({ ratio: 0.99, timeout: 500 });
+      expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       expect(await dialog.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(-1);
     });
   }

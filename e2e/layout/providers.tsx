@@ -34,3 +34,5 @@ const refused = () => { throw new Error("Layout fixtures cannot submit transacti
 export const useCreateOrder = () => ({ mutateAsync: refused });
 export const useCancelOrder = useCreateOrder;
 export const useCancelAllOrders = useCreateOrder;
+export const useSimpleOrder = () => ({ mutateAsync: refused });
+export const useProxyAccounts = () => [];
