@@ -419,6 +419,92 @@ describe("choosing a key backup to restore", () => {
     await userEvent.click(await screen.findByRole("button", { name: R.restore }));
   }
 
+  it("starts backup restoration on the file and returns focus after cancellation", async () => {
+    await show();
+    const input = screen.getByLabelText(/^Backup file/);
+    expect(input).toHaveFocus();
+    expect(input).toHaveAccessibleDescription(R.restoreHelp);
+    await userEvent.tab();
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Not now" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: R.restore })).toHaveFocus();
+    expect(state.success).not.toHaveBeenCalled();
+  });
+
+  it("gives backup restoration controls full touch targets", async () => {
+    open();
+    const start = await screen.findByRole("button", { name: R.restore });
+    await userEvent.click(start);
+    for (const control of [start, screen.getByLabelText(/^Backup file/), screen.getByLabelText("Password"),
+      screen.getByRole("button", { name: "Not now" }), restore()]) {
+      expect(control).toHaveClass("min-h-[44px]");
+    }
+  });
+
+  it("links a backup restoration read error to the file control", async () => {
+    await show();
+    await choose(file("broken.json", async () => { throw new Error("read failed"); }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(R.cannotReadBackup);
+    const input = screen.getByLabelText(/^Backup file/);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(R.cannotReadBackup));
+    await choose(file("valid.json", async () => data("restored")));
+    expect(input).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("returns backup restoration focus to a rejected password and clears its error on edit", async () => {
+    state.restoreHere = vi.fn().mockRejectedValue(new Error("Unable to decode using the supplied passphrase"));
+    await show();
+    await choose(file("valid.json", async () => data("restored")));
+    const password = screen.getByLabelText("Password");
+    await userEvent.type(password, "incorrect");
+    await userEvent.click(restore());
+    expect(await screen.findByRole("alert")).toHaveTextContent(R.wrongFilePassword);
+    expect(password).toHaveFocus();
+    expect(password).toHaveAccessibleDescription(R.wrongFilePassword);
+    await userEvent.clear(password);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(state.restoreHere).toHaveBeenCalledOnce();
+  });
+
+  it("returns backup restoration focus to the trigger after success", async () => {
+    state.restoreHere = vi.fn();
+    await show();
+    await choose(file("valid.json", async () => data("new")));
+    await userEvent.click(restore());
+    expect(await screen.findByRole("button", { name: R.restore })).toHaveFocus();
+    expect(state.success).toHaveBeenCalledWith(R.restoredHere);
+  });
+
+  it("focuses an uncertain backup restoration result without blaming a field", async () => {
+    state.restoreHere = vi.fn().mockRejectedValue(new Error("unknown"));
+    await show();
+    await choose(file("valid.json", async () => data("new")));
+    await userEvent.click(restore());
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    expect(screen.getByLabelText(/^Backup file/)).not.toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid", "true");
+    await userEvent.type(screen.getByLabelText("Password"), "edit");
+    expect(screen.getByRole("alert")).toHaveTextContent(R.restoreUnknown);
+  });
+
+  it.each(["success", "failure"])("does not move focus away from another task on delayed backup restoration %s", async outcome => {
+    let finish!: () => void;
+    state.restoreHere = vi.fn(() => new Promise<void>((resolve, reject) => {
+      finish = () => outcome === "success" ? resolve() : reject(new Error("Password required to decode encrypted data"));
+    }));
+    await show();
+    await choose(file("valid.json", async () => data("new")));
+    await userEvent.click(restore());
+    const other = await screen.findByRole("button", { name: T.removeExchange });
+    other.focus();
+    await act(async () => finish());
+    expect(other).toHaveFocus();
+    if (outcome === "failure") expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(R.needsFilePassword);
+  });
+
   it("keeps the same local restore form while the chain is loading, then checks access", async () => {
     let finish!: (value: unknown) => void;
     state.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));

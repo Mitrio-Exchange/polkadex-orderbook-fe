@@ -9,17 +9,33 @@ test("checks a local backup file while the network is still connecting", async (
     mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", tradeAddress: "",
   })), savedAccountKey);
   await page.routeWebSocket(/^wss?:/, () => {});
+  await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/wallet/accounts");
   const main = page.getByRole("main");
-  await main.getByRole("button", { name: "Use a backup file to restore a key" }).click({ timeout: 8000 });
+  const start = main.getByRole("button", { name: "Use a backup file to restore a key" });
+  await start.waitFor({ timeout: 8000 });
+  await expect.soft(start).not.toBeFocused();
+  await start.press("Enter");
   const picker = main.getByLabel("Backup file", { exact: true });
   const restore = main.getByRole("button", { name: "Restore key", exact: true });
+  const cancel = main.getByRole("button", { name: "Not now", exact: true });
+  await expect.soft(picker).toBeFocused({ timeout: 600 });
+  for (const control of [picker, main.getByLabel("Password", { exact: true }), cancel, restore]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
   await picker.setInputFiles({ name: "empty.json", mimeType: "application/json", buffer: Buffer.alloc(0) });
   await expect(main.getByRole("alert").filter({ hasText: "That file is empty." })).toBeVisible();
+  await expect.soft(picker).toHaveAccessibleDescription(/That file is empty/, { timeout: 600 });
   await expect(restore).toBeDisabled();
   await picker.setInputFiles({ name: "next.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ address: "fixture", encoded: "fixture" })) });
   await expect(restore).toBeEnabled();
   await expect(picker).toHaveValue(/next\.json$/);
   await expect(main.getByText("That file is empty.", { exact: false })).toHaveCount(0);
+  await cancel.press("Enter");
+  await expect.soft(start).toBeFocused({ timeout: 600 });
+  expect.soft((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

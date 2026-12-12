@@ -32,10 +32,14 @@ test("restores an encrypted development key locally and recognizes it after relo
   await page.getByPlaceholder(copy.filePasswordHint).fill("incorrect");
   await submit.click();
   await expect(page.getByText(copy.wrongFilePassword)).toBeVisible();
-  await page.getByPlaceholder(copy.filePasswordHint).fill("fixture passphrase");
+  const password = page.getByPlaceholder(copy.filePasswordHint);
+  await expect.soft(password).toBeFocused({ timeout: 600 });
+  await expect.soft(password).toHaveAccessibleDescription(copy.wrongFilePassword, { timeout: 600 });
+  await password.fill("fixture passphrase");
   await submit.click();
   await expect(page.getByText(copy.restoredHere)).toBeVisible();
 
+  await expect.soft(open).toBeFocused({ timeout: 600 });
   await page.reload();
   await open.click();
   await picker.setInputFiles(file);

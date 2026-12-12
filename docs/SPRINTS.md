@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 151, Backup restoration access (#89)
+
+The backup form focuses the file picker on entry. Cancel and successful restore return focus to the trigger. Late replies respect focus elsewhere. File and password problems have linked descriptions. A general error focuses the alert. Controls have a minimum height of 44 CSS pixels and actions can wrap.
+
+**Red run.**
+
+With .env.example ran vitest on TradingAccounts.test.tsx filtered by backup restoration. At 13c0561 four cases failed on focus, size and invalid file handling. At d861138 three additional failures covered success, uncertain results and missing password guidance. At aa91d4b local Chrome using .env.ipfs.example failed backup-restore and local-backup against the original page. Controls measured 22 and 37.5 CSS pixels. Focus and error descriptions were missing.
+
+**Green run.**
+
+Page, file parser and import hook tests passed 78 cases. Both focused Chrome cases passed. The full suite passed 6,696 tests in 290 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop entry focus or help | File and keyboard order |
+| Forget the trigger | Successful restore |
+| Shrink the trigger | Touch size |
+| Drop invalid state | Unreadable file |
+| Skip password focus or error clearing | Rejected password and edit |
+| Remove alert focusability | Uncertain result |
+| Force focus on delayed failure or success | Focus elsewhere |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main fc3a969, #89, #256 recovery access and #257 ownership checks. Traced file replacement, cancellation, password retry, duplicate keys, ambiguous errors and late results. Added delayed reply tests and checked the original page in Chrome before committing the fix. Rechecked keyboard return, 320 CSS pixel layout, encrypted development key restoration and reload. Import and selection logic are unchanged.
+
+**Remaining work.**
+
+Keep #89 open. Local Chrome used a development key with external connections blocked for the encrypted file case. Physical devices, zoom, screen readers, mobile keyboards, app switching and performance remain open. Next check restore wording under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 13c0561 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: d861138 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: aa91d4b | e2e/wallet-draft/backup-restore.spec.ts | src/pages/TradingAccounts.tsx
+- TDD-red: aa91d4b | e2e/ipfs/local-backup.spec.ts | src/pages/TradingAccounts.tsx
+
 ## 2026-12-11 - Iteration 150, Recovery guidance and ownership checks (#56)
 
 Recovery names the Back destination and the exact backup link in Funds. Before saving a key, the import hook checks that its owner matches the chosen wallet. An unavailable check, a mismatched wallet and an uncertain save get different guidance. Only the form reports success.
