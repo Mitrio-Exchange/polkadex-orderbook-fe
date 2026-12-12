@@ -58,7 +58,7 @@ describe("recovery download guidance", () => {
     await state.controller.restore(text());
     open();
     const save = await screen.findByRole("button", { name: T.fileSave });
-    expect(save).toHaveTextContent(/download request file/i);
+    expect.soft(save).toHaveTextContent(/download request file/i);
     await userEvent.click(save);
     const notice = await screen.findByText(T.fileDownload);
     expect(notice).toHaveTextContent(/check.*downloads.*request file/i);
@@ -76,6 +76,23 @@ describe("recovery download guidance", () => {
     expect(warning).toHaveTextContent(/check.*downloads.*before/i);
     expect(screen.queryByText(T.fileDownload)).toBeNull();
     expect(state.controller.read()?.state).toBe("pending");
+  });
+
+  it("keeps invalid export data out of the browser and clears earlier feedback", async () => {
+    await state.controller.restore(text());
+    open();
+    const save = await screen.findByRole("button", { name: T.fileSave });
+    await userEvent.click(save);
+    await screen.findByText(T.fileDownload);
+    vi.spyOn(state.controller, "exportFile").mockReturnValueOnce("private invalid data");
+    await userEvent.click(save);
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent(/reload.*check.*request/i);
+    expect(warning).not.toHaveTextContent(/private invalid data/i);
+    expect(warning).toHaveFocus();
+    expect(save).toHaveAccessibleDescription(expect.stringContaining(warning.textContent!));
+    expect(screen.queryByText(T.fileDownload)).toBeNull();
+    expect(saveAs).toHaveBeenCalledOnce();
   });
 
   it("distinguishes a missing saved request before browser handoff", async () => {
