@@ -541,7 +541,7 @@ describe("market reads (api.md §8)", () => {
     expect(called("GET", "/markets/native_local:7/book")[0].query.get("depth")).toBe("20");
     const trades = await venue.recentTrades("native-local:7", 30);
     expect(trades.map((t) => t.timestamp.getTime())).toEqual([1_759_159_000_021, 1_759_159_000_019]);
-    expect(trades[0]).toMatchObject({ price: 1.5, qty: 0.002 });
+    expect(trades[0]).toMatchObject({ price: 1.5, qty: 0.002, priceText: "1.5", qtyText: "0.002" });
     expect(await venue.ticker("native-local:7")).toMatchObject({ market: "native-local:7", close: 1.5, open: null });
   });
 
@@ -1227,6 +1227,7 @@ describe("streams (api.md §12)", () => {
     trades.send({ stream: "trades", seq: 21, market: M, trades: [fill(19), fill(21)] });
     ticker.send({ stream: "ticker", seq: 22, tickers: [{ market: M, bid: "900", ask: null, last_price: "1500", last_lots: "2" }] });
     expect(onBook).toHaveBeenLastCalledWith({ bids: [["0.9", "0.005"]], asks: [] });
+    expect(onTrades.mock.calls[0][0][0]).toMatchObject({ priceText: "1.5", qtyText: "0.002" });
     expect(onTrades.mock.calls[0][0].map((t: { timestamp: Date }) => t.timestamp.getTime())).toEqual([1_759_159_000_021, 1_759_159_000_019]);
     expect(onTickers.mock.calls[0][0]).toEqual([expect.objectContaining({ market: "native-local:7", close: 1.5 })]);
     streams.forEach((s) => s.close());

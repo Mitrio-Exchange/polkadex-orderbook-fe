@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, it } from "vitest";
 import { NOTIFICATIONS } from "../../constants/notifications";
 import { toBalance } from "./venue/mapping";
-import type { Balance, Order, Trade, Transaction } from "./types";
+import type { Balance, Order, PublicTrade, Trade, Transaction } from "./types";
 
 it("uses the venue's exact transfer amount before its legacy numeric display field", () => {
   const amountText = "9007199254740993.000001";
@@ -64,4 +64,11 @@ it("accepts current and historical expiry words on a withdrawal without announci
     expect(NOTIFICATIONS.transferToFundingAccount(tx).description).toBe(
       "Time to collect has run out. We do not know if the coins are back in your funds.");
   }
+});
+
+it("keeps exact public trade price and size optional on older records", () => {
+  expectTypeOf<Pick<PublicTrade, "priceText" | "qtyText">>().toEqualTypeOf<{
+    priceText?: string;
+    qtyText?: string;
+  }>();
 });
