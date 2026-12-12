@@ -462,3 +462,10 @@ it("never rounds Max above the spendable balance or source precision", () => {
   fireEvent.click(screen.getByRole("button", { name: "Max" }));
   expect(screen.getByRole("textbox")).toHaveValue("1");
 });
+
+it("does not lose a digit when checking available funds", () => {
+  render(<Bridge />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "5.000000000000000001" } });
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent(/5 ETH/);
+});

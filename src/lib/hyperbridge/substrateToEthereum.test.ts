@@ -47,10 +47,16 @@ it.each([undefined, -1, 1.5, NaN])("refuses asset id %s before wallet access", a
 it.each([0, 1.5, 256, null, true])("rejects malformed chain precision %s", async decimals => {
   mocks.metadata.mockResolvedValue({ toJSON: () => ({ decimals }) });
   await expect(transferSubstrateToEvm(request)).rejects.toThrow();
+  expect(mocks.enable).not.toHaveBeenCalled();
   expect(mocks.send).not.toHaveBeenCalled();
 });
 
 it("rejects a fractional base unit before constructing a transfer", async () => {
   await expect(transferSubstrateToEvm({ ...request, amount: "1.0000000000009" })).rejects.toThrow();
   expect(mocks.send).not.toHaveBeenCalled();
+});
+
+it("scales long decimals without a floating point round trip", async () => {
+  await transferSubstrateToEvm({ ...request, amount: "123456.123456789123" });
+  expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({ amount: 123456123456789123n }));
 });
