@@ -53,6 +53,77 @@ beforeEach(() => {
     lock: async (_key, run) => run(), read: state.read, prepare: state.prepare,
   });
 });
+describe("recovery download guidance", () => {
+  it("names the public request file and asks the user to check downloads", async () => {
+    await state.controller.restore(text());
+    open();
+    const save = await screen.findByRole("button", { name: T.fileSave });
+    expect.soft(save).toHaveTextContent(/download request file/i);
+    await userEvent.click(save);
+    const notice = await screen.findByText(T.fileDownload);
+    expect(notice).toHaveTextContent(/check.*downloads.*request file/i);
+    expect(notice).not.toHaveTextContent(/file saved/i);
+    expect(saveAs).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a browser handoff error uncertain and private before retry", async () => {
+    await state.controller.restore(text());
+    vi.mocked(saveAs).mockImplementationOnce(() => { throw new Error("private browser detail"); });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: T.fileSave }));
+    const warning = await screen.findByRole("alert");
+    expect(warning).not.toHaveTextContent(/did not start|private browser detail/i);
+    expect(warning).toHaveTextContent(/check.*downloads.*before/i);
+    expect(screen.queryByText(T.fileDownload)).toBeNull();
+    expect(state.controller.read()?.state).toBe("pending");
+  });
+
+  it("keeps invalid export data out of the browser and clears earlier feedback", async () => {
+    await state.controller.restore(text());
+    open();
+    const save = await screen.findByRole("button", { name: T.fileSave });
+    await userEvent.click(save);
+    await screen.findByText(T.fileDownload);
+    vi.spyOn(state.controller, "exportFile").mockReturnValueOnce("private invalid data");
+    await userEvent.click(save);
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent(/reload.*check.*request/i);
+    expect(warning).not.toHaveTextContent(/private invalid data/i);
+    expect(warning).toHaveFocus();
+    expect(save).toHaveAccessibleDescription(expect.stringContaining(warning.textContent!));
+    expect(screen.queryByText(T.fileDownload)).toBeNull();
+    expect(saveAs).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { proxy: "0x" + "44".repeat(32) },
+    { beforeBlock: "900" },
+    { createdAt: 42 },
+  ])("refuses a changed saved request even when the hash is unchanged (%#)", async change => {
+    await state.controller.restore(text());
+    open();
+    const save = await screen.findByRole("button", { name: T.fileSave });
+    const [key, record] = [...state.records.entries()][0];
+    state.records.set(key, JSON.stringify({ ...JSON.parse(record), ...change }));
+    await userEvent.click(save);
+    expect(saveAs).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.filePrepareFailed);
+    expect(state.prepare).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes a missing saved request before browser handoff", async () => {
+    await state.controller.restore(text());
+    open();
+    const save = await screen.findByRole("button", { name: T.fileSave });
+    state.records.clear();
+    await userEvent.click(save);
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent(/reload.*check.*request/i);
+    expect(saveAs).not.toHaveBeenCalled();
+    expect(state.prepare).not.toHaveBeenCalled();
+  });
+});
+
 describe("recovery file access", () => {
   it("describes the picker and review action before importing", async () => {
     open(); await choose();

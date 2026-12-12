@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
 import { DEVICE_ACCESS as access } from "../../src/copy/deviceAccess";
@@ -131,4 +132,21 @@ test("reviews a saved removal file and cancels by keyboard at 320 CSS pixels", a
   await cancel.press("Enter");
   await expect(picker).toBeFocused({ timeout: 600 });
   await expect(use).toHaveCount(0);
+
+  // Restore only this public request while the venue is offline, then export it again.
+  await picker.setInputFiles({ name: "request.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(request)) });
+  await use.click();
+  const download = page.getByRole("button", { name: copy.fileSave, exact: true });
+  await expect(download).toBeVisible();
+  const [saved] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }), download.press("Enter")]);
+  expect(saved.suggestedFilename()).toBe("removal-request-abababababab.json");
+  // The exported file uses the gateway SS58 format even for a local format 88 account.
+  expect(JSON.parse(await readFile(await saved.path(), "utf8"))).toEqual({
+    ...request,
+    main: keyring.encodeAddress(keyring.getPair(main).publicKey, 42),
+    proxy: keyring.encodeAddress(keyring.getPair(request.proxy).publicKey, 42),
+  });
+  await expect(page.getByText(copy.fileDownload, { exact: true })).toBeVisible();
+  await expect(download).toHaveAccessibleDescription(/check.*downloads.*request file/i, { timeout: 600 });
+  await expect(page.getByText(copy.pending, { exact: true })).toBeVisible();
 });

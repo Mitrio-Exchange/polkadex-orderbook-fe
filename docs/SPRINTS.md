@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 162, Recovery download guidance (#56)
+
+The download action names the request file and directs the trader to check downloads. A missing or changed request stops export and asks the user to reload and check the saved request. Browser errors keep the outcome uncertain and private. The public details must still match the displayed request when download begins.
+
+**Red run.**
+
+Vitest with .env.example on RemovalRecoveryFile.test.tsx at c32c1b0 received Save request file and the same claim that the download did not start for two different errors. At e64daa0 the malformed export also got that message and the success notice claimed File download started. Chrome with .env.ipfs.example initially compared two SS58 formats. After correcting the expected format at 7687faa, the downloaded contents matched but the accessible description lacked check downloads guidance. At d383b8d three changed records reached saveAs despite differing public details.
+
+**Green run.**
+
+All 2,005 focused file, recovery, page and copy checks passed. The full suite passed 6,800 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 18 static-site and one maintenance case. At 320 CSS pixels Chrome restored a public fixture offline, downloaded it by keyboard, checked the filename and full JSON and left the removal pending.
+
+**Mutation probes.**
+
+All 11 mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Revert action, claim file saved or return unknown on success | Named file and check downloads |
+| Remove retry guidance, report a request on exception or swap error stages | Browser handoff error |
+| Remove reload remedy or omit warning | Missing saved request |
+| Alter the filename | Public fields download |
+| Skip snapshot comparison | Changed request with unchanged hash |
+| Leave the earlier notice visible | Invalid export clears feedback |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main b40330c, #56, #269 private lookup errors and #272 recovery focus. Traced the saved request, public encoding, browser handoff and retry. A hash alone did not detect changed key, starting block or creation time. Added failing cases and compared the canonical public record before handoff. Rechecked the final diff, progress exclusion, warning focus, stale feedback and SS58 normalization.
+
+**Remaining work.**
+
+Keep #56 open for the wider language audit. A browser download event cannot prove the user kept a file. Chrome used a local development fixture without a live venue or signing. Next check keyboard and touch access for choosing another recovery node (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: c32c1b0 | src/components/account/RemovalRecoveryFile.test.tsx | src/components/account/RemovalRecoveryFile.tsx
+- TDD-red: c32c1b0 | src/components/account/RemovalRecoveryFile.test.tsx | src/copy/deviceRemoval.ts
+- TDD-red: c32c1b0 | src/components/account/RemovalRecoveryFile.test.tsx | src/lib/account/removalRecoveryIO.ts
+- TDD-red: e64daa0 | src/components/account/RemovalRecoveryFile.test.tsx | src/components/account/RemovalRecoveryFile.tsx
+- TDD-red: 7687faa | e2e/ipfs/local-backup.spec.ts | src/copy/deviceRemoval.ts
+- TDD-red: d383b8d | src/components/account/RemovalRecoveryFile.test.tsx | src/components/account/RemovalRecoveryFile.tsx
+
 ## 2026-12-12 - Iteration 161, Recovery file access (#89)
 
 The recovery file picker describes public file contents, and the review action explains what importing will do. Cancelling returns focus to the picker. File, storage and download feedback is linked to the relevant control. A warning clears when its request disappears. Controls have a minimum height of 44 CSS pixels.
