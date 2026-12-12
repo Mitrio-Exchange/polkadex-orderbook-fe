@@ -4,6 +4,8 @@ import type { DeviceProblem } from "@/lib/trade/deviceProblem";
 import { WALLET } from "@/lib/routes/wallet";
 import { Button } from "@/ui";
 
+const helpLink = "flex min-h-[44px] min-w-[44px] items-center justify-center text-accent-2 underline";
+
 /** Navigation and explicit reads only. Never sets up, expands or replaces a key. */
 export function DeviceTradeHelp({ issue, fromNode = false, showMessage = true, onCheckFunds }: {
   issue: DeviceProblem | null | undefined; fromNode?: boolean; showMessage?: boolean; onCheckFunds?: () => void;
@@ -16,8 +18,8 @@ export function DeviceTradeHelp({ issue, fromNode = false, showMessage = true, o
     {fromNode && issue !== "locked" && <p className="text-xs text-muted">{T.node}</p>}
     {onCheckFunds && ["locked", "access"].includes(issue) && <Button full variant="secondary" onClick={onCheckFunds}>{T.checkFunds}</Button>}
     {issue !== "connect" && <>
-      <Link className="text-accent-2 underline" to={WALLET.accounts}>{T.manage}</Link>
-      {issue === "pair" && <Link className="text-accent-2 underline" to="/markets">{T.markets}</Link>}
+      <Link className={helpLink} to={WALLET.accounts}>{T.manage}</Link>
+      {issue === "pair" && <Link className={helpLink} to="/markets">{T.markets}</Link>}
       <p className="text-xs text-muted">{T.draft}</p>
     </>}
   </div>;

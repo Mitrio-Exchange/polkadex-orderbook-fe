@@ -501,6 +501,8 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
+const resultLink = "inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-sm text-accent-2 underline";
+
 export function Result({
   result,
   side,
@@ -518,7 +520,7 @@ export function Result({
   const refusal = "error" in result && result.error.kind === "rejected" ? result.error.reason : null;
   const deviceProblem = "error" in result ? deviceFailureProblem(result.error) : null;
   return (
-    <div className="flex flex-col gap-4 items-center text-center py-2" role="status" aria-live="polite">
+    <div className="flex flex-col gap-4 items-center text-center py-2 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]" role="status" aria-live="polite">
       <div
         className={cn(
           "w-14 h-14 rounded-full grid place-items-center text-2xl font-bold",
@@ -536,16 +538,16 @@ export function Result({
         {T.done}
       </Button>
       {refusal === "InsufficientFunds" && (
-        <Link to={WALLET.root} className="text-sm text-accent-2 underline">{TERMS.funds}</Link>
+        <Link to={WALLET.root} className={resultLink}>{TERMS.funds}</Link>
       )}
       {uncertainResult(result) ? (
-        <Link to={historyLink(HISTORY_TAB.orders, { check: true })} className="text-sm text-accent-2 underline">
+        <Link to={historyLink(HISTORY_TAB.orders, { check: true })} className={resultLink}>
           {T.viewHistory}
         </Link>
       ) : refusal === "MarketDisabled" || refusal === "UnknownMarket" ? (
-        <Link to={TRADE.markets} className="text-sm text-accent-2 underline">{TERMS.markets}</Link>
+        <Link to={TRADE.markets} className={resultLink}>{TERMS.markets}</Link>
       ) : v.tone !== "good" && (!deviceProblem || canEditDeviceFailure(deviceProblem)) && (
-        <button type="button" className="text-sm text-muted hover:text-text" onClick={onAgain}>
+        <button type="button" className="min-h-[44px] min-w-[44px] text-sm text-muted hover:text-text" onClick={onAgain}>
           {T.tryAgain}
         </button>
       )}
