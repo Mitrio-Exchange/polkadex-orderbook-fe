@@ -13,12 +13,12 @@ import { encodeRegistration, type ScopeInput } from "@/venue/codec";
 
 const h = vi.hoisted(() => ({
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`, hash: `0x${"55".repeat(32)}`,
-  service: {} as any, selected: vi.fn(), notification: vi.fn(), success: vi.fn(), added: vi.fn(), queued: vi.fn(),
+  missing: "", service: {} as any, selected: vi.fn(), notification: vi.fn(), success: vi.fn(), added: vi.fn(), queued: vi.fn(),
 }));
 vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => h.service }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: h.hash, venueId: 1, pallet: "settlement" } } }));
 vi.mock("@aksumite/react-providers", () => ({
-  useUserAccounts: () => ({ wallet: { getPair: () => ({ address: h.proxy }), addFromMnemonic: h.added } }),
+  useUserAccounts: () => ({ wallet: h.missing === "store" ? undefined : { getPair: () => ({ address: h.proxy }), addFromMnemonic: h.added } }),
   useTransactionManager: () => ({ addToTxQueue: h.queued }),
 }));
 vi.mock("@orderbook/core/helpers", () => ({ getAddressFromMnemonic: () => h.proxy, enabledFeatures: {} }));
@@ -37,7 +37,7 @@ function Harness({ resume }: { resume?: PendingDevice | null }) {
   return <DeviceSetup markets={markets as never} facts={facts} sponsorEnabled={false} quote="local:7"
     native={{ symbol: "PDEX", decimals: 12 }} onBack={vi.fn()} resume={resume?.approval}
     onEstimate={async () => "1000"} onConfirm={approval => hook.mutateAsync({ mnemonic: "test", name: "device",
-      selectedWallet: { address: h.main, signer: {} } as never, deviceApproval: approval,
+      selectedWallet: (h.missing === "wallet" ? undefined : { address: h.main, signer: {} }) as never, deviceApproval: approval,
       resumeProxy: approval.checkOnly ? resume?.proxy : undefined })} />;
 }
 const open = (resume?: PendingDevice | null) => render(<QueryClientProvider client={new QueryClient()}><Harness resume={resume} /></QueryClientProvider>);
@@ -46,6 +46,7 @@ const reviewAndConfirm = async () => {
   await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
 };
 beforeEach(() => {
+  h.missing = "";
   localStorage.clear(); vi.clearAllMocks();
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.stubGlobal("navigator", { ...navigator, locks: { request: async (_key: string, _options: unknown, action: (lock: unknown) => unknown) => action({}) } });
@@ -88,6 +89,24 @@ function fixture(reason = "TooManyProxies") {
   return { send, signed, api, owner, events, at, transaction, setHead: (n: number) => { head = n; },
     setSuccess: () => { succeed = true; }, loseResponse: () => { loseResponse = true; } };
 }
+
+describe("device setup before a signature", () => {
+  it.each(["store", "wallet"])("explains a missing %s without inventing a pending request", async missing => {
+    const f = fixture();
+    h.missing = missing;
+    open();
+    await reviewAndConfirm();
+    const alert = await screen.findByRole("alert");
+    expect(alert).not.toHaveTextContent(T.pending);
+    expect(alert).toHaveTextContent(missing === "store" ? T.keyStoreUnavailable : T.walletMissing);
+    expect(screen.queryByRole("button", { name: T.check })).toBeNull();
+    expect(screen.getByRole("button", { name: S.confirm })).toBeEnabled();
+    expect(store().read()).toBeNull();
+    expect(f.signed.signAsync).not.toHaveBeenCalled();
+    expect(f.send).not.toHaveBeenCalled();
+    expect(h.added).not.toHaveBeenCalled();
+  });
+});
 
 describe("direct setup failure recovery", () => {
   it.each([["TooManyProxies", T.errors.too_many_keys], ["DepositNotAvailable", T.errors.setup_deposit], ["FutureRefusal", T.errors.setup_rejected]])(
