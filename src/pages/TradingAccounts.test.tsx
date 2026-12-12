@@ -331,6 +331,67 @@ describe("linked keys page with its real query hook", () => {
     expect(screen.queryByText(R.failed)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: R.check })).toBeEnabled();
   });
+  async function startBackupExport() {
+    state.local = [{ address: state.proxy }];
+    open();
+    const start = await screen.findByRole("button", { name: /back up/i });
+    await userEvent.click(start);
+    return start;
+  }
+
+  it("returns backup export focus to the trigger on keyboard cancellation", async () => {
+    const start = await startBackupExport();
+    expect(screen.getByLabelText(R.unlockPassword)).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByLabelText(R.backupPassword)).toHaveAccessibleDescription(R.backupPasswordHelp);
+    await userEvent.tab();
+    expect(screen.getByLabelText(R.backupConfirm)).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Not now" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(start).toHaveFocus();
+    expect(state.export).not.toHaveBeenCalled();
+  });
+
+  it("provides full backup export touch targets", async () => {
+    const start = await startBackupExport();
+    for (const control of [start, screen.getByLabelText(R.unlockPassword), screen.getByLabelText(R.backupPassword),
+      screen.getByLabelText(R.backupConfirm), screen.getByRole("button", { name: "Not now" }),
+      screen.getByRole("button", { name: "Download backup" })]) {
+      expect(control).toHaveClass("min-h-[44px]");
+    }
+  });
+
+  it("directs backup export focus to the first invalid field and clears stale errors", async () => {
+    const start = await startBackupExport();
+    const download = screen.getByRole("button", { name: "Download backup" });
+    const password = screen.getByLabelText(R.backupPassword);
+    const confirm = screen.getByLabelText(R.backupConfirm);
+    await userEvent.click(download);
+    expect(password).toHaveFocus();
+    expect(password).toHaveAttribute("aria-invalid", "true");
+    await userEvent.type(password, "my backup file phrase");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.click(download);
+    expect(confirm).toHaveFocus();
+    expect(confirm).toHaveAccessibleDescription(R.backupMismatch);
+    expect(state.export).not.toHaveBeenCalled();
+    await userEvent.type(confirm, "my backup file phrase");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.click(download);
+    expect(state.export).toHaveBeenCalledOnce();
+    expect(start).toHaveFocus();
+  });
+
+  it("restores backup export focus after a successful download request", async () => {
+    const start = await startBackupExport();
+    await userEvent.type(screen.getByLabelText(R.backupPassword), "my backup file phrase");
+    await userEvent.type(screen.getByLabelText(R.backupConfirm), "my backup file phrase");
+    await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
+    expect(state.success).toHaveBeenCalledWith(R.backupStarted);
+    expect(start).toHaveFocus();
+  });
+
   it("shows an export failure in the backup form without a success toast", async () => {
     state.local = [{ address: state.proxy }];
     state.export.mockImplementation(() => { throw new Error("file writer failed"); });
