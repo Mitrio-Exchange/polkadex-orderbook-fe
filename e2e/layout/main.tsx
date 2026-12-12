@@ -1,3 +1,6 @@
+import { AdvancedOrderReview } from "../../src/components/trading/AdvancedOrderReview";
+import { captureOrder } from "../../src/lib/trade/advancedReview";
+import type { Market } from "../../src/core/utils/orderbookService";
 import { OrderbookSide } from "../../src/components/trading/OrderbookSide";
 import { DeviceSetup } from "../../src/features/connect/DeviceSetup";
 import { Modal } from "../../src/ui";
@@ -51,7 +54,16 @@ createRoot(document.getElementById("root")!).render(
     <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("bookRows") ? (
+        {params.has("advancedReview") ? (
+          <AdvancedOrderReview review={captureOrder({
+            id: "a-b", baseAsset: { id: "a", ticker: "Unit", decimal: 2 }, quoteAsset: { id: "b", ticker: "VQ", decimal: 2 },
+            orderTerms: { lot: "25", tick: "1", minNotional: "100" }, makerFeeBps: 10, takerFeeBps: 20,
+          } as Market, { amount: "9007199254740993.25", price: "2", type: "LIMIT",
+            side: params.has("sell") ? "Ask" : "Bid", expiry: "1h" }, null, Date.now())!}
+            stale={params.has("stale")} busy={false} blocked={null} canRefresh
+            readiness={{ state: "open", ready: true, checking: false, canSubmit: () => true, refresh: () => {} }}
+            onConfirm={() => {}} onRefresh={() => {}} onBack={() => {}} />
+        ) : params.has("bookRows") ? (
           <div className="w-full max-w-[280px]">
             {(["down", "up"] as const).map(tone => (
               <OrderbookSide key={tone} tone={tone} quoteTicker="VQ" pricePlaces={2} sizePlaces={4}
