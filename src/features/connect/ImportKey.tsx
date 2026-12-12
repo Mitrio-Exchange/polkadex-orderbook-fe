@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { getAddressFromMnemonic } from "@orderbook/core/helpers";
 import { useDeviceAccess } from "@orderbook/core/hooks/useDeviceAccess";
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
@@ -27,7 +27,15 @@ export function ImportKey({ main, onImport }: {
 }) {
   const [words, setWords] = useState("");
   const [checked, setChecked] = useState<{ mnemonic: string; address: string } | null>(null);
-  const [accepted, setAccepted] = useState(false);
+  const [accepted, setAccepted] = useState<string | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const result = useRef<HTMLParagraphElement>(null);
+  const consent = useRef<HTMLInputElement>(null);
+  const error = useRef<HTMLParagraphElement>(null);
+  const errorId = useId();
+  const warningId = useId();
+  useEffect(() => { title.current?.focus(); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const access = useDeviceAccess(checked ? main : "");
@@ -36,18 +44,31 @@ export function ImportKey({ main, onImport }: {
   const check = () => {
     setProblem(null);
     setChecked(null);
-    setAccepted(false);
+    setAccepted(null);
     const mnemonic = words.trim().split(/\s+/).join(" ");
-    if (![12, 24].includes(mnemonic.split(" ").length)) { setProblem(S.shortPhrase); return; }
+    if (![12, 24].includes(mnemonic.split(" ").length)) { setProblem(S.shortPhrase); field.current?.focus(); return; }
     try { setChecked({ mnemonic, address: getAddressFromMnemonic(mnemonic) }); }
-    catch { setProblem(S.badPhrase); }
+    catch { setProblem(S.badPhrase); field.current?.focus(); }
   };
 
   const limits = checked && importedKeyLimits({
     address: checked.address, main, snapshot: access.data, failed: access.isError,
   });
-  // Only limits read from the chain go through without a tick; unknown or no limits need one.
-  const canUse = limits && (limits.state === "known" || ((limits.state === "unknown" || limits.state === "unlimited") && accepted));
+  const warning = limits?.state === "unlimited" ? S.unlimited
+    : limits?.state !== "unknown" ? null
+    : limits.why === "no_wallet" ? S.noWallet : limits.why === "read_failed" ? S.readFailed : S.notLinked;
+  const canUse = limits?.state === "known" || (warning !== null && accepted === warning);
+  const invalid = !!problem && !checked;
+
+  // A new result needs its own consent. Do not interrupt someone editing the words.
+  useEffect(() => { setAccepted(null); }, [warning, main]);
+  useEffect(() => {
+    if (!limits?.state || busy) return;
+    const active = document.activeElement;
+    if (active !== document.body && active !== title.current?.closest('[role="dialog"]')) return;
+    const target = problem ? error.current : consent.current ?? result.current;
+    target?.focus();
+  }, [limits?.state, warning, problem, busy]);
 
   const use = async () => {
     if (!checked || !canUse || busy) return;
@@ -59,35 +80,30 @@ export function ImportKey({ main, onImport }: {
   };
 
   return <div className="flex flex-col gap-3">
-    <h2 className="font-semibold">{S.importTitle}</h2>
+    <h2 ref={title} tabIndex={-1} className="font-semibold">{S.importTitle}</h2>
     <p className="text-sm text-muted">{S.importIntro}</p>
     <label className="text-sm flex flex-col gap-1">{S.phrase}
-      <textarea value={words} rows={3} disabled={busy}
-        onChange={(e) => { setWords(e.target.value); setChecked(null); setAccepted(false); }}
+      <textarea ref={field} aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}
+        value={words} rows={3} disabled={busy}
+        onChange={(e) => { setWords(e.target.value); setProblem(null); setChecked(null); setAccepted(null); }}
         className="w-full bg-surface-2 border border-border rounded-xl p-3 text-sm outline-none focus:border-accent mono" />
     </label>
-    {problem && <p role="alert" className="text-sm text-down">{problem}</p>}
-    {!checked && <Button full onClick={check}>{S.checkKey}</Button>}
-    {limits?.state === "checking" && <p role="status" className="text-sm">{S.checkingKey}</p>}
+    {problem && <p ref={error} id={errorId} tabIndex={-1} role="alert" className="text-sm text-down">{problem}</p>}
+    {!checked && <Button full className="min-h-[44px]" onClick={check}>{S.checkKey}</Button>}
+    {limits?.state === "checking" && <p ref={result} tabIndex={-1} role="status" className="text-sm">{S.checkingKey}</p>}
     {limits?.state === "known" && access.data && <>
-      <p className="text-sm">{S.knownLimits}</p>
+      <p ref={result} tabIndex={-1} className="text-sm">{S.knownLimits}</p>
       <DevicePermissions scope={limits.scope} block={access.data.block} dailyWindow={access.data.dailyWindow} assets={assets ?? []} />
     </>}
-    {limits?.state === "unlimited" && <>
-      <p className="text-sm">{S.unlimited}</p>
-      <label className="text-sm flex gap-2 items-start">
-        <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-        <span>{S.acceptUnlimited}</span>
+    {warning && <>
+      <p id={warningId} className="text-sm">{warning}</p>
+      <label className="min-h-[44px] text-sm flex gap-2 items-start">
+        <input ref={consent} type="checkbox" aria-describedby={warningId} disabled={busy}
+          checked={accepted === warning} onChange={(e) => setAccepted(e.target.checked ? warning : null)} />
+        <span>{limits?.state === "unlimited" ? S.acceptUnlimited : S.acceptUnknown}</span>
       </label>
     </>}
-    {limits?.state === "unknown" && <>
-      <p className="text-sm">{limits.why === "no_wallet" ? S.noWallet : limits.why === "read_failed" ? S.readFailed : S.notLinked}</p>
-      <label className="text-sm flex gap-2 items-start">
-        <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-        <span>{S.acceptUnknown}</span>
-      </label>
-    </>}
-    {limits && limits.state !== "checking" && <Button full onClick={use} disabled={!canUse || busy}>{S.useKey}</Button>}
+    {limits && limits.state !== "checking" && <Button full className="min-h-[44px]" onClick={use} disabled={!canUse || busy}>{S.useKey}</Button>}
     <p className="text-xs text-muted text-center">{C.backupFile}</p>
   </div>;
 }
