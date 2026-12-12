@@ -310,3 +310,12 @@ it("checks the wording of the Advanced book price actions and order type change"
   expect(messages).toContain("No price to use");
   expect(messages.some(text => /limit/i.test(text) && /not sent|no order was placed/i.test(text))).toBe(true);
 });
+
+it("keeps Advanced order choices, units and unlock wording in the copy decks", () => {
+  const pages = import.meta.glob<string>("../pages/Trade.tsx", { query: "?raw", import: "default", eager: true });
+  const page = pages["../pages/Trade.tsx"];
+  expect(page).toContain("function PlaceOrder");
+  const typed = /["'` ](?:Buy|Sell|Limit|Market|place this order)["'`]|(?:Price|Amount) \(\$\{/;
+  expect('label: "Limit"').toMatch(typed);
+  expect(page.slice(page.indexOf("function PlaceOrder"), page.indexOf("function LabeledInput"))).not.toMatch(typed);
+});
