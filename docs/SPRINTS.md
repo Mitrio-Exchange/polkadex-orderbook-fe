@@ -7,6 +7,56 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 220, Bridge balance guidance and transfer scale (#56)
+
+Name the selected coin in balance guidance, floor Max to the available precision and preserve decimal text through both transfer paths. Require a configured outbound asset matching the selected wallet network data. Verify its scale again before wallet access.
+
+**Red run.**
+
+With .env.example at 757e5cc, 7 failed and 2,044 passed. Max inserted 1e-8 or zero and empty balances had no remedy. At 7d2eb08, 26 failed and 2,044 passed on asset identity, scale and precision. At 52b9301, 33 failed and 2,043 passed including invalid units before wallet access. Review at 4565f62 found the provider never read the selected address, missing precision and stale balances. 5 failed and 2,090 passed. At da08087, 3 failed and 2,095 passed on ambiguous symbols and changed metadata.
+
+**Green run.**
+
+All 2,098 focused tests passed. The full suite passed 7,379 tests in 296 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 165 layout, 51 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 21 mutations failed their named checks and were restored. Removing only one scale ceiling still left the second guard active. Disabling both caught an invalid scale of 256.
+
+| Change | Failing check |
+| --- | --- |
+| Revert field label, empty remedy or fee explanation | Empty bridge selection, capacity and gas shortfall |
+| Insert exponent text, allow zero Max or round up | Tiny, below-precision and six-place Max |
+| Skip mapping match or id validation | Wrong outbound mapping and invalid id |
+| Force Ethereum scale or remove both scale ceilings | Metadata scaling and malformed precision |
+| Round via Number, accept fractional units or bypass inbound validation | Long decimal, sub-unit and invalid USDC |
+| Skip exact available balance comparison | Last digit over balance |
+| Drop selected address, keep stale data or treat unread as zero | Wallet switch and failed read |
+| Use Ethereum places in outbound form | Source precision |
+| Allow duplicate ticker, ignore changed scale or drop expected scale | Duplicate metadata, before-wallet check and outbound request |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 556167f, #331 form access, #330 fee display and both bridge adapters. The form passed Ethereum decimals into a Polkadex write and could fall back to WETH for another asset. At 18 versus 12 decimals the requested base units could be one million times too high. Removed the override and fallback. Review found the provider had no selected source address. Wired the profile, scoped reads to the wallet and rejected ambiguous or changed metadata test first. Rechecked the final diff, submission guards, disabled execution in preview and mainnet, and unknown reply handling.
+
+**Remaining work.**
+
+Keep #56 and #91 open. Balances and fee estimates still use numeric inputs. No real transfers, network metadata, wallet prompts or release deployment were qualified. Only configured outbound routes matching the discovered id and precision can proceed. Confirm deployed asset mappings before live testing. Used tracked UX learnings because the maintained Mitrio file was unavailable. Please supply the latest copy before release.
+
+- TDD-red: 757e5cc | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 757e5cc | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+- TDD-red: 757e5cc | src/lib/wallet/capacity.test.ts | src/lib/wallet/capacity.ts
+- TDD-red: 7d2eb08 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 7d2eb08 | src/lib/hyperbridge/substrateToEthereum.test.ts | src/lib/hyperbridge/substrateToEthereum.ts
+- TDD-red: 7d2eb08 | src/lib/hyperbridge/substrateToEthereum.test.ts | src/lib/bridge/units.ts
+- TDD-red: 52b9301 | src/lib/hyperbridge/ethereumToSubstrate.test.ts | src/lib/hyperbridge/ethereumToSubstrate.ts
+- TDD-red: 4565f62 | src/components/bridge/BridgeProvider.test.tsx | src/components/bridge/BridgeProvider.tsx
+- TDD-red: 4565f62 | src/components/bridge/BridgeProvider.test.tsx | src/lib/hyperbridge/useAllSubstrateBalances.ts
+- TDD-red: 4565f62 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: da08087 | src/components/bridge/BridgeProvider.test.tsx | src/lib/hyperbridge/useAllSubstrateBalances.ts
+- TDD-red: da08087 | src/lib/hyperbridge/substrateToEthereum.test.ts | src/lib/hyperbridge/substrateToEthereum.ts
+- TDD-red: da08087 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+
 ## 2026-12-12 - Iteration 219, Bridge form access (#89)
 
 Connect bridge amount errors and disabled Max guidance to their controls. Describe both networks on the swap button, enlarge touch targets, wrap fee rows and keep route names visible. Hide the Max hint when preview has no Max button.

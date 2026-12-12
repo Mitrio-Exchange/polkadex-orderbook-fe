@@ -1,16 +1,14 @@
 import { ApiPromise, WsProvider } from "@polkadot/api";
 import { web3Enable, web3FromAddress } from "@polkadot/extension-dapp";
-import { parseUnits } from "viem";
+import { bridgeUnits } from "@/lib/bridge/units";
 
-import { BRIDGE_CHAINS, BRIDGE_TOKENS } from "@/config/bridge";
+import { BRIDGE_CHAINS } from "@/config/bridge";
 import type { EvmChainConfig, SubstrateChainConfig } from "@/config/bridge";
 
 const _substrateChain = BRIDGE_CHAINS.polkadex as SubstrateChainConfig;
 const _evmChain = BRIDGE_CHAINS.sepolia as EvmChainConfig;
-const _wethToken = BRIDGE_TOKENS.weth;
 
 const POLKADEX_WS_URL = _substrateChain.wsUrl;
-const WETH_ASSET_ID = Number(_wethToken.chains.polkadex?.assetId ?? "3");
 
 let apiInstance: ApiPromise | null = null;
 
@@ -35,9 +33,9 @@ async function getAssetDecimals(
   assetId: number
 ): Promise<number> {
   const meta = await api.query.assets.metadata(assetId);
-  const decimals = Number(meta?.toJSON?.()?.decimals);
+  const decimals = meta?.toJSON?.()?.decimals;
 
-  if (!Number.isFinite(decimals) || decimals <= 0) {
+  if (!Number.isInteger(decimals) || decimals <= 0 || decimals > 255) {
     throw new Error(
       `Could not read decimals for Polkadex asset ${assetId} from assets.metadata. Refusing to build a transfer without a known scale.`
     );
@@ -46,21 +44,12 @@ async function getAssetDecimals(
 }
 
 export type SubstrateToEvmParams = {
-  amount: number;
+  amount: string;
   recipient: string; // EVM 0x address on Sepolia
   senderAddress: string; // Substrate ss58 address on Polkadex
-  /**
-   * Override the POLKADEX-side decimals. Normally leave unset - the value is
-   * read from `assets.metadata` on chain.
-   *
-   * This defaulted to 18, the ERC-20 value for WETH, while pallet_assets stores
-   * bridged assets at 12dp. `parseUnits(amount, 18)` against a 12dp asset
-   * overstates the amount by 10^6, so bridging 1 WETH out requested 1,000,000.
-   * Passing the EVM decimals here is always wrong: this amount is consumed by a
-   * Polkadex extrinsic, not an Ethereum one.
-   */
-  decimals?: number;
-  assetId?: number; // Polkadex asset ID; defaults to WETH (3)
+  assetId: number;
+  /** Compare only. The fresh read is the sole source of the scale. */
+  expectedDecimals?: number;
   /** Relayer fee in the same asset+units as `amount`. Default 0 (testnet). */
   relayerFee?: number;
 };
@@ -75,10 +64,7 @@ export async function transferSubstrateToEvm(
     amount,
     recipient,
     senderAddress,
-    // No numeric default: an unset value is resolved from chain metadata below.
-    // A default here is what made a silent 10^6 error possible.
-    decimals: decimalsOverride,
-    assetId = WETH_ASSET_ID,
+    assetId,
     // Human units of the SAME asset as `amount`; scaled with the same decimals
     // below. Testnet callers omit it (relayers are subsidised); on mainnet the
     // relayer fee is pulled from the sender's asset balance, so it must be both
@@ -90,7 +76,26 @@ export async function transferSubstrateToEvm(
     throw new Error("Recipient must be an EVM address starting with 0x");
   }
 
-  // ── Step 1: Enable extensions ─────────────────────────────────────────────
+  if (!Number.isSafeInteger(assetId) || assetId < 0) throw new Error("Invalid bridge asset id");
+  // Check the selected asset and its scale before asking for wallet access.
+  const api = await getApi();
+
+  // Guard: confirm the HFT pallet is deployed on this chain
+  if (!api.tx.hyperFungibleToken?.send) {
+    throw new Error(
+      "hyperFungibleToken.send extrinsic not found on this Polkadex node. " +
+        "The chain may not have deployed the HFT pallet yet."
+    );
+  }
+
+  const decimals = await getAssetDecimals(api, assetId);
+  if (params.expectedDecimals !== undefined && params.expectedDecimals !== decimals) {
+    throw new Error("Bridge asset scale changed");
+  }
+  const amountBigInt = bridgeUnits(amount, decimals);
+  const relayerFeeBigInt = relayerFee === 0 ? 0n : bridgeUnits(String(relayerFee), decimals);
+
+  // ── Enable extensions ─────────────────────────────────────────────
   const extensions = await web3Enable("Polkadex Bridge");
   if (extensions.length === 0) {
     throw new Error(
@@ -98,7 +103,7 @@ export async function transferSubstrateToEvm(
     );
   }
 
-  // ── Step 2: Get signer from extension ─────────────────────────────────────
+  // ── Get signer from extension ─────────────────────────────────────
   let injector: Awaited<ReturnType<typeof web3FromAddress>>;
   try {
     injector = await web3FromAddress(senderAddress);
@@ -116,33 +121,12 @@ export async function transferSubstrateToEvm(
     );
   }
 
-  // ── Step 3: Connect to Polkadex node ──────────────────────────────────────
-  const api = await getApi();
-
-  // Guard: confirm the HFT pallet is deployed on this chain
-  if (!api.tx.hyperFungibleToken?.send) {
-    throw new Error(
-      "hyperFungibleToken.send extrinsic not found on this Polkadex node. " +
-        "The chain may not have deployed the HFT pallet yet."
-    );
-  }
-
-  // ── Step 4: Build params ──────────────────────────────────────────────────
-  // Decimals come from the chain, for the specific asset being sent. Config
-  // cannot be trusted here: the nine testnet assets were normalised to 12dp by
-  // forceSetMetadata while config still described their ERC-20 values, and this
-  // amount is what the extrinsic actually moves.
-  const decimals = decimalsOverride ?? (await getAssetDecimals(api, assetId));
-
-  const amountBigInt = parseUnits(String(amount), decimals);
-  const relayerFeeBigInt = parseUnits(String(relayerFee), decimals);
-
   // The IsmpHostStateMachine enum on Polkadex is SCALE-encoded as a tagged
   // variant, not a string. Polkadot.js rejects "EVM-11155111" - it needs the
   // object form { Evm: chainId }.
   const destinationEnum = { Evm: _evmChain.chainId };
 
-  // ── Step 5: Build and sign tx ─────────────────────────────────────────────
+  // ── Build and sign tx ─────────────────────────────────────────────
   // pallet-hyper-fungible-token send extrinsic:
   //   asset_id      → the Polkadex asset ID for WETH (3)
   //   destination   → target state machine as IsmpHostStateMachine enum

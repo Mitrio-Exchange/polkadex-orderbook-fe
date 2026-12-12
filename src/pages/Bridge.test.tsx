@@ -11,7 +11,9 @@ import { Bridge } from "./Bridge";
 
 const wallet = vi.hoisted(() => ({
   live: true,
-  assetBalance: 5,
+  assetBalance: 5 as number | undefined,
+  decimals: 12,
+  ids: new Map<string, string>(),
   nativeBalance: 2 as number | null,
   chainId: 0,
   main: "trader",
@@ -31,7 +33,8 @@ vi.mock("@/components/bridge/BridgeProvider", () => ({
   BridgeProvider: ({ children }: PropsWithChildren) => children,
   useBridgeProvider: () => ({
     isEvmSource: true, onSwitchChain: vi.fn(), onSelectAsset: vi.fn(),
-    setTransferAmount: vi.fn(), selectedAssetBalance: wallet.assetBalance,
+    setTransferAmount: vi.fn(), selectedAssetBalance: wallet.assetBalance, substrateAssetIds: wallet.ids,
+    substrateDecimals: new Map([["WETH", wallet.decimals]]),
   }),
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
@@ -64,6 +67,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   wallet.live = true;
   wallet.assetBalance = 5;
+  wallet.decimals = 12;
+  wallet.ids = new Map([["WETH", "3"]]);
   wallet.nativeBalance = 2;
   activeNetwork.network = "testnet";
   wallet.chainId = sepolia.id;
@@ -118,7 +123,7 @@ it.each([
   send();
   expect(write).toHaveBeenCalledTimes(1);
   expect(write).toHaveBeenCalledWith(expect.objectContaining({
-    amount: 1, recipient: dir === "in" ? wallet.main : wallet.evm,
+    amount: "1", recipient: dir === "in" ? wallet.main : wallet.evm,
   }));
   expect(screen.getByRole("button", { name: "Waiting for your wallet and the network..." })).toBeDisabled();
   expect(wallet.info).not.toHaveBeenCalled();
@@ -377,4 +382,124 @@ it("describes the current route on the focused swap control after a reversal", a
   expect(change).toHaveFocus();
   expect(change).toHaveAccessibleDescription(`From ${home} To ${away}`);
   expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it("names the empty bridge coin and suggests another choice without sending", () => {
+  wallet.assetBalance = 0;
+  render(<Bridge />);
+  const coin = screen.getByRole("combobox", { name: "Coin" });
+  expect(screen.getByRole("alert")).toHaveTextContent(/ETH.*(choose|move|add)/i);
+  fireEvent.change(coin, { target: { value: "usdc" } });
+  expect(screen.getByRole("alert")).toHaveTextContent(/USDC.*(choose|move|add)/i);
+  expect(screen.getByRole("alert")).not.toHaveTextContent("ETH");
+  expect(wallet.inbound).not.toHaveBeenCalled();
+});
+
+it("puts a tiny spendable balance in Max as a decimal the bridge accepts", () => {
+  wallet.assetBalance = 0.00000001;
+  render(<Bridge />);
+  swap();
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByRole("textbox", { name: "Amount" })).toHaveValue("0.00000001");
+  expect(screen.getByText("0.00000001")).toBeVisible();
+  expect(screen.queryByText(/enter the amount in digits/i)).toBeNull();
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it("explains why Max cannot insert a positive value below its precision", () => {
+  wallet.assetBalance = 0.000000001;
+  render(<Bridge />);
+  swap();
+  const max = screen.getByRole("button", { name: "Max" });
+  expect(max).toBeDisabled();
+  expect(max).toHaveAccessibleDescription(/too small|less than/i);
+  expect(screen.queryByText("0.0000")).toBeNull();
+});
+
+it("never overrides the outbound chain scale with the Ethereum scale", async () => {
+  render(<Bridge />);
+  swap();
+  enterAmount();
+  await act(async () => send());
+  const request = wallet.outbound.mock.calls[0][0];
+  expect(request.assetId).toBe(3);
+  expect(request.expectedDecimals).toBe(12);
+  expect(request).not.toHaveProperty("decimals");
+});
+
+it.each(["in", "out"])("carries exact decimal text through a %s request", async direction => {
+  render(<Bridge />);
+  if (direction === "out") swap();
+  const amount = direction === "out" ? "0.00000001" : "1.000000000000000001";
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: amount } });
+  await act(async () => send());
+  const write = direction === "out" ? wallet.outbound : wallet.inbound;
+  expect(write).toHaveBeenCalledWith(expect.objectContaining({ amount }));
+});
+
+it.each(["missing", "different", "unconfigured"])("blocks a %s outbound asset mapping instead of sending WETH", reason => {
+  if (reason === "missing") wallet.ids.clear();
+  if (reason === "different") wallet.ids.set("WETH", "9");
+  render(<Bridge />);
+  swap();
+  if (reason === "unconfigured") fireEvent.change(screen.getByRole("combobox"), { target: { value: "usdc" } });
+  enterAmount();
+  const action = screen.getByRole("button", { name: /^Send (ETH|USDC)$/ });
+  expect(action).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent(/check.*coin|choose.*coin/i);
+  fireEvent.click(action);
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it("refuses extra fractional digits that would round the source transfer", () => {
+  render(<Bridge />);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "usdc" } });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "1.0000009" } });
+  expect(screen.getByRole("button", { name: "Send USDC" })).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent(/6.*(places|digits)/i);
+});
+
+it("never rounds Max above the spendable balance or source precision", () => {
+  wallet.assetBalance = 1.000000999999999;
+  render(<Bridge />);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "usdc" } });
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByRole("textbox")).toHaveValue("1");
+});
+
+it("does not lose a digit when checking available funds", () => {
+  render(<Bridge />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "5.000000000000000001" } });
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent(/5 ETH/);
+});
+
+it("applies source metadata to outbound Max and precision checks", () => {
+  wallet.decimals = 6;
+  wallet.assetBalance = 1.12345678;
+  render(<Bridge />);
+  swap();
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  const amount = screen.getByRole("textbox");
+  expect(amount).toHaveValue("1.123456");
+  fireEvent.change(amount, { target: { value: "1.0000001" } });
+  expect(amount).toHaveAccessibleDescription(/6.*places/i);
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+});
+
+it("keeps missing source precision out of the submit path", () => {
+  wallet.decimals = 0;
+  render(<Bridge />);
+  swap();
+  enterAmount();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+});
+
+it("does not offer to send from an unread balance", () => {
+  wallet.assetBalance = undefined;
+  render(<Bridge />);
+  swap();
+  enterAmount();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent(/check.*balance/i);
 });

@@ -400,3 +400,12 @@ it("keeps the bridge fee labels and advice in the checked deck", () => {
   expect(helper).not.toMatch(/(?:label:|note:|return|"(?:source-wallet|from-the-amount|polkadex-account)":)\s+["`][A-Z$]/);
   expect(sources["../components/bridge/BridgeFees.tsx"]).not.toContain(">You receive<");
 });
+
+it("uses checked copy for bridge fields and capacity remedies", () => {
+  const sources = import.meta.glob<string>(["../lib/wallet/capacity.ts", "../pages/Bridge.tsx"], {
+    query: "?raw", import: "default", eager: true,
+  });
+  const helper = sources["../lib/wallet/capacity.ts"].split("export const bridgeCapacity")[1].split("export const remainingAfter")[0];
+  expect(helper).not.toMatch(/reason:\s*["`]/);
+  expect(sources["../pages/Bridge.tsx"]).not.toMatch(/(?:title|label|role)="(?:Token|Coin|Amount|Swap direction|Bridge|From|To)"/);
+});
