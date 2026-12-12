@@ -182,8 +182,12 @@ describe("the one setup screen", () => {
     const { confirm } = open({ sponsorEnabled: false, onEstimate: estimate });
     expect(await screen.findByRole("alert")).toHaveTextContent(S.feeFailed);
     expect(screen.queryByRole("button", { name: S.confirm })).not.toBeInTheDocument();
+    for (const name of [S.tryAgain, T.back]) {
+      expect(screen.getByRole("button", { name })).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    }
     await userEvent.click(screen.getByRole("button", { name: S.tryAgain }));
     expect(await screen.findByRole("button", { name: S.confirm })).toBeEnabled();
+    expect(screen.getByRole("heading", { name: S.title })).toHaveFocus();
     expect(confirm).not.toHaveBeenCalled();
   });
 
