@@ -124,7 +124,7 @@ describe("bridgeCosts", () => {
     const autoLine = auto.lines.find((l) => l.token === CHAIN.nativeSymbol);
     const manualLine = manual.lines.find((l) => l.token === CHAIN.nativeSymbol);
 
-    expect(autoLine?.note).toContain("automatically");
+    expect(autoLine?.note).toMatch(/from .*send|taken from|comes from/i);
     expect(manualLine?.note).toContain("do not hold any");
     expect(autoLine?.note).not.toBe(manualLine?.note);
   });
@@ -252,4 +252,11 @@ describe("bridge fee guidance", () => {
     expect(message).not.toMatch(/do not hold any|hold none/i);
     expect(message).toContain(CHAIN.nativeSymbol);
   });
+});
+
+it("keeps the source coin, rate and network distinct in the fee labels", () => {
+  const { lines } = bridgeCosts(input({ sourceNativeTicker: "eth" }));
+  expect(lines.map(line => line.label)).toEqual([
+    "Network fee in ETH", "Bridge fee (0.12%)", CHAIN.name + " network fee",
+  ]);
 });

@@ -10,6 +10,7 @@ import { Bridge } from "./Bridge";
 
 const wallet = vi.hoisted(() => ({
   live: true,
+  nativeBalance: 2 as number | null,
   chainId: 0,
   main: "trader",
   evm: "0x1234567890123456789012345678901234567890",
@@ -43,7 +44,7 @@ vi.mock("wagmi", () => ({
 }));
 vi.mock("@web3modal/wagmi/react", () => ({ useWeb3Modal: () => ({ open: wallet.open }) }));
 vi.mock("@/lib/hyperbridge/useSubstrateNativeBalance", () => ({
-  useSubstrateNativeBalance: () => ({ balance: 2 }),
+  useSubstrateNativeBalance: () => ({ balance: wallet.nativeBalance }),
 }));
 vi.mock("@/lib/hyperbridge/ethereumToSubstrate", () => ({ transferTokens: wallet.inbound }));
 vi.mock("@/lib/hyperbridge/substrateToEthereum", () => ({ transferSubstrateToEvm: wallet.outbound }));
@@ -60,6 +61,7 @@ const send = () => fireEvent.click(screen.getByRole("button", { name: /^(Bridge|
 beforeEach(() => {
   vi.resetAllMocks();
   wallet.live = true;
+  wallet.nativeBalance = 2;
   activeNetwork.network = "testnet";
   wallet.chainId = sepolia.id;
   wallet.main = "trader";
@@ -265,4 +267,16 @@ it("describes the source fee before confirmation in both preview directions", ()
   }
   expect(wallet.inbound).not.toHaveBeenCalled();
   expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it("explains how to fund a wallet with no fee coin without another bridge attempt", () => {
+  wallet.nativeBalance = 0;
+  render(<Bridge />);
+  enterAmount();
+  const warning = screen.getByRole("alert");
+  expect(warning).toHaveTextContent("1.5 " + CHAIN.nativeSymbol);
+  expect(warning).toHaveTextContent("ETH");
+  expect(warning).toHaveTextContent(/from another wallet/i);
+  expect(warning).not.toHaveTextContent(/bridge .*first|faucet|nothing to do/i);
+  expect(wallet.inbound).not.toHaveBeenCalled();
 });
