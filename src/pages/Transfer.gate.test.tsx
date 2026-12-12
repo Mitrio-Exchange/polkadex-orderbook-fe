@@ -408,6 +408,40 @@ it("tells the sender where the request can be read again after confirmation", as
   expect(screen.getByText("Open Send to wallet on this device to see your saved request.")).toBeVisible();
 });
 
+it("gives the saved send retry a touch target and describes the failed read", () => {
+  savedFailed = true;
+  render("/wallet/send");
+  const retry = screen.getByRole("button", { name: SEND_TO_WALLET.retryRead });
+  expect(retry).toHaveClass("min-h-[44px]");
+  expect(retry).toHaveAccessibleDescription(SEND_TO_WALLET.readFailed);
+});
+
+it("gives saved send History a touch target without moving focus on entry", () => {
+  savedRequests = [{ nonce: 1, asset: "native", amount: "5", decimals: 0, ticker: "Unit", state: "pending", seq: null }];
+  render("/wallet/transfer?direction=to-funding");
+  const region = screen.getByRole("region", { name: SEND_TO_WALLET.saved });
+  expect(region).not.toHaveFocus();
+  expect(within(region).getByRole("link")).toHaveClass("min-h-[44px]");
+});
+
+it("moves keyboard focus from a successful retry to the recovered sends", async () => {
+  savedFailed = true;
+  const route = <MemoryRouter initialEntries={["/wallet/send"]}><Transfer /></MemoryRouter>;
+  const view = rtlRender(route);
+  const retry = screen.getByRole("button", { name: SEND_TO_WALLET.retryRead });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(retrySaved).toHaveBeenCalledOnce();
+  savedFailed = false;
+  savedRequests = [{ nonce: 1, asset: "native", amount: "5", decimals: 0, ticker: "Unit", state: "pending", seq: null }];
+  view.rerender(<MemoryRouter initialEntries={["/wallet/send"]}><Transfer /></MemoryRouter>);
+  const region = screen.getByRole("region", { name: SEND_TO_WALLET.saved });
+  expect(region).toHaveFocus();
+  await userEvent.tab();
+  expect(within(region).getByRole("link")).toHaveFocus();
+  expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
 it("lets the sender reread a failed local record without sending coins", async () => {
   savedFailed = true;
   render("/wallet/send");
