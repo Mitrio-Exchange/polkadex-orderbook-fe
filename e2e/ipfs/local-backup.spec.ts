@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
+import { DEVICE_ACCESS as access } from "../../src/copy/deviceAccess";
 import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
 
 // The standalone browser harness has a newer keyring with different backup
@@ -70,6 +71,24 @@ test("restores an encrypted development key locally and recognizes it after relo
   expect(saved.suggestedFilename()).toMatch(/\.json$/);
   await expect(page.getByText(copy.backupStarted)).toBeVisible();
   expect(copy.backupStarted).toMatch(/check.*download/i);
+  const remove = page.getByRole("button", { name: access.removeHere, exact: true }).first();
+  await remove.press("Enter");
+  const panel = page.getByRole("group", { name: access.removeHere });
+  const input = panel.getByRole("textbox");
+  const back = panel.getByRole("button", { name: "Not now" });
+  const confirm = panel.getByRole("button", { name: access.removeHere });
+  await expect.soft(input).toBeFocused({ timeout: 600 });
+  await expect.soft(input).toHaveAccessibleDescription(access.removeLocal, { timeout: 600 });
+  await expect(confirm).toBeDisabled();
+  for (const control of [remove, input, back, confirm]) {
+    const box = (await control.boundingBox())!;
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x).toBeGreaterThanOrEqual(0);
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await back.press("Enter");
+  await expect.soft(remove).toBeFocused({ timeout: 600 });
   await page.reload();
   await open.click();
   await picker.setInputFiles(file);

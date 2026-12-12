@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 155, Local key removal access (#89)
+
+Opening local key removal focuses the confirmation field and describes the backup requirement. Only the active trading key warns of disconnection. Each key exposes its expanded state. Cancellation returns focus to its opener and failure focuses the warning. Controls have a minimum height of 44 CSS pixels.
+
+**Red run.**
+
+Vitest with .env.example on TradingAccounts.test.tsx at 2b900ed produced four failures. Opening, cancelling and failure missed focus and the controls lacked the minimum height. Chrome with .env.ipfs.example on local-backup at c250870 reported inactive focus, an empty description and a 37.5 px control. Review test b02f222 expected aria-expanded=true and received null.
+
+**Green run.**
+
+All 69 account page tests passed. Full suite passed 6,727 tests in 290 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case. At 320 CSS pixels the four controls fit and measured at least 44 by 44.
+
+**Mutation probes.**
+
+Each mutation failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Skip input focus, drop the backup description or omit the session warning | Confirmation field and consequences |
+| Skip focus return | Keyboard cancellation |
+| Remove minimum height from the opener or the panel controls | Touch targets |
+| Skip error focus | Unavailable tool warning |
+| Mark every key expanded | Only the open key |
+
+**Pre-submission review.**
+
+Reviewed the diff against main 50c2e7f, #89, the #261 backup opener and #262 retry flow. Checked selected and unselected keys, keyboard cancellation after typing REMOVE, and separation from exchange removal and its fee checks. Review found missing expanded state for multiple keys. Added the failing two-key case before fixing it. TypeScript caught a read-only opener ref. Corrected its nullable type and rechecked the final diff.
+
+**Remaining work.**
+
+Keep #89 open. Chrome cancelled removal of a restored development key and checked it remained after reload. Physical screen readers, phones, zoom, app switching and performance budgets remain unverified. Local removal still exposes provider error text. Next address this in #56. Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 2b900ed | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: c250870 | e2e/ipfs/local-backup.spec.ts | src/pages/TradingAccounts.tsx
+- TDD-red: b02f222 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+
 ## 2026-12-11 - Iteration 154, Backup export guidance (#56)
 
 Setup and the device page use the same download action. The new file password is distinct from the key unlock password. Known unlock errors focus the correct field. Unknown errors stay private and direct the user to check downloads. Missing keys have recovery guidance.

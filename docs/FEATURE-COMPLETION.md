@@ -175,6 +175,8 @@ Iteration 153 checked local backup export access and keyboard validation. Physic
 
 Iteration 154 checked backup export feedback and a development key download in local Chrome. Wider copy review remains open.
 
+Iteration 155 checked local key removal focus, cancellation and control sizes in local Chrome. Device qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
