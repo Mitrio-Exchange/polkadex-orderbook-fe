@@ -131,6 +131,8 @@ Iteration 131 verified keyboard side selection and focus to and from the Simple 
 
 Iteration 132 verified the Advanced error callback for four confirmed refusals and an ambiguous reply. Broader copy review remains open (#56).
 
+Iteration 133 checked the Simple side selector and its amount panel in Chrome. Actual screen reader and device qualification remains open (#89).
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
