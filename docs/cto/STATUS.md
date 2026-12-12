@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 185. Advanced fee access passed local checks. Device qualification remains open (#89). Next check draft and review value labels (#56).
+
 2026-12-12, Iteration 184. Small share guidance passed local checks. Wider copy review remains open (#56). Next check fee explanations (#89).
 
 2026-12-12, Iteration 183. Advanced sizing access passed local checks. Device qualification remains open (#89). Next check small share guidance (#56).
