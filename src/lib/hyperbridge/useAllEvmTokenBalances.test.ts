@@ -79,3 +79,16 @@ it("does not revive old funds on a quick switch back to the first wallet", async
   expect(result.current.isLoading).toBe(true);
   expect(result.current.balances.size).toBe(0);
 });
+
+it("withholds the prior amount before the new wallet effect runs", async () => {
+  read.mockResolvedValueOnce(1000000n).mockReturnValue(new Promise(() => {}));
+  const firstAmounts: (number | undefined)[] = [];
+  const { result, rerender } = renderHook((owner: string) => {
+    const state = wallet(owner);
+    if (owner === address("2")) firstAmounts.push(state.balances.get("USDC"));
+    return state;
+  }, { initialProps: address("1") });
+  await waitFor(() => expect(result.current.balances.get("USDC")).toBe(1));
+  rerender(address("2"));
+  expect(firstAmounts[0]).toBeUndefined();
+});
