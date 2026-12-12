@@ -152,7 +152,7 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
   // ── Balances (EVM side) ───────────────────────────────────────────────────
   const evmAddress = isConnected ? address : undefined;
 
-  const { data: ethBalanceData, isError: ethFailed, refetch: refetchEthBalance } = useBalance({
+  const { data: ethBalanceData, isLoading: ethLoading, isError: ethFailed, refetch: refetchEthBalance } = useBalance({
     address: evmAddress,
     chainId: evmChain.chainId,
   });
@@ -219,10 +219,9 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
     substrateAllBalances,
   ]);
 
-  const sourceBalancesLoading = useMemo(
-    () => (isEvmSource ? evmAllTokensLoading : substrateBalancesLoading),
-    [isEvmSource, evmAllTokensLoading, substrateBalancesLoading],
-  );
+  const sourceBalancesLoading = isEvmSource
+    ? selectedAsset.ticker === "WETH" ? ethLoading : evmAllTokensLoading
+    : substrateBalancesLoading;
 
   // All token balances for the token selector dropdown
   const sourceBalances = useMemo(
