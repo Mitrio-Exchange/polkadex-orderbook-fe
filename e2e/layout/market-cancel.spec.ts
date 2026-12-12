@@ -32,3 +32,24 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360
     await expect(trigger).toBeFocused();
   });
 }
+
+test("long market cancellation labels scale and wrap inside a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/e2e/layout/index.html?marketCancel&connected&longMarket");
+  const action = { name: TERMINAL.marketCancel("LONGASSETNAME/LONGQUOTENAME"), exact: true };
+  const trigger = page.getByRole("button", action);
+  const initial = await trigger.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const fits = (el: Element) => el.getBoundingClientRect().right <= 320 && el.scrollWidth <= el.clientWidth;
+  expect.soft(await trigger.evaluate(fits)).toBe(true);
+  expect.soft(await trigger.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(initial * 2);
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  for (const button of [dialog.getByRole("button", action), dialog.getByRole("button", { name: TERMINAL.keep })]) {
+    expect.soft(await button.evaluate(fits)).toBe(true);
+    expect.soft(await button.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(initial * 2);
+  }
+  expect.soft(await dialog.evaluate(fits)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});

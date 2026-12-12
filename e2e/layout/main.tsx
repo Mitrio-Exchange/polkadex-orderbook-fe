@@ -58,7 +58,7 @@ createRoot(document.getElementById("root")!).render(
         {params.has("marketCancel") ? (
           <div className="flex flex-wrap px-3">
             <CancelAllOrdersButton orders={[{ orderId: "61", status: "OPEN", market: "native-local:7" }]}
-              market="native-local:7" marketLabel="Unit/VQ" />
+              market="native-local:7" marketLabel={params.has("longMarket") ? "LONGASSETNAME/LONGQUOTENAME" : "Unit/VQ"} />
           </div>
         ) : params.has("advancedReview") ? (
           <AdvancedOrderReview review={captureOrder({
