@@ -245,3 +245,40 @@ describe("the dismiss button's label", () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe("password correction", () => {
+  const locked = () => lockedAccount(() => { throw new Error("locked"); });
+  const props = { open: true, purpose: "cancel this order", onClose: vi.fn(), onUnlocked: vi.fn() };
+
+  it("describes the pending action when the password receives focus", () => {
+    render(<UnlockModal {...props} account={locked()} />);
+    const field = screen.getByLabelText(T.password);
+    expect(field).toHaveFocus();
+    expect(field).toHaveAccessibleDescription(expect.stringContaining(T.prompt(props.purpose)));
+  });
+
+  it("links a failed attempt to the field and removes the warning while editing", async () => {
+    render(<UnlockModal {...props} account={locked()} />);
+    const field = screen.getByLabelText(T.password);
+    await userEvent.type(field, "wrong");
+    await userEvent.click(screen.getByRole("button", { name: T.unlock }));
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(expect.stringContaining(T.wrongPassword));
+    expect(field).toHaveAccessibleDescription(expect.stringContaining(T.prompt(props.purpose)));
+    await userEvent.type(field, "x");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(field).not.toHaveAttribute("aria-invalid", "true");
+    expect(field).not.toHaveAccessibleDescription(expect.stringContaining(T.wrongPassword));
+    expect(props.onUnlocked).not.toHaveBeenCalled();
+  });
+
+  it("drops the password and error when the selected key changes in an open dialog", async () => {
+    const view = render(<UnlockModal {...props} account={locked()} />);
+    await userEvent.type(screen.getByLabelText(T.password), "wrong{Enter}");
+    expect(screen.getByRole("alert")).toBeVisible();
+    view.rerender(<UnlockModal {...props} account={locked()} />);
+    expect(screen.getByLabelText(T.password)).toHaveValue("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
