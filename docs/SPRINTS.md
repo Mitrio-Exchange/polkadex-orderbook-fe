@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 192, Single cancellation outcomes (#56)
+
+Single-order cancellations in Advanced and History share the same guidance in notifications and inline alerts. Unknown outcomes prompt a check of waiting orders. Missing orders point to History. Local recovery problems distinguish a busy tab, a full journal and an uncertain reply. Labels and disabled reasons come from the copy deck.
+
+**Red run.**
+
+With .env.example at b06d665, 11 failed and 53 passed. At 73f1896, 19 failed and 54 passed including storage, recovery and missing details. At e660458, 2 failed and 73 passed because uncertain replies lacked the route to saved stop requests.
+
+**Green run.**
+
+All 2,386 focused tests passed. The full suite passed 7,044 tests in 292 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 108 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Nine mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Show raw errors separately in the hook and button | Notification and inline guidance |
+| Treat a named server failure as certain | Single cancellation with a 502 |
+| Drop gateway or core missing order handling separately | History guidance |
+| Lose market scope help | Device permission refusal |
+| Conflate tab contention or a full journal with other local errors | Local recovery guidance |
+| Remove the route to saved stop checks | Uncertain dispatch |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 66cbc6d, #56, #302 bulk outcomes and #303 cancellation access. Traced History and Advanced rows through the signing gate, service, journal and Simple recovery list. Review added failing checks for uncertain dispatch and disabled controls. Rechecked original promise rejection, no resubmission and the distinction between untrusted server messages and locally generated journal reasons. No change to signing, transport or persisted records.
+
+**Remaining work.**
+
+Keep #56 open for wider copy checks and independent review. Simulated writes only. Two local reason codes cover multiple cases, so their subcases use exact local deck values. Next check single cancellation accessibility (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: b06d665 | src/core/hooks/venueWrites.test.tsx | src/core/hooks/useCancelOrder.ts
+- TDD-red: b06d665 | src/lib/orders/cancellable.test.ts | src/lib/orders/cancellable.ts
+- TDD-red: b06d665 | src/components/trading/CancelOrderButton.test.tsx | src/components/trading/CancelOrderButton.tsx
+- TDD-red: b06d665 | src/core/hooks/venueWrites.test.tsx | src/copy/terminal.ts
+- TDD-red: 73f1896 | src/lib/orders/cancellable.test.ts | src/lib/orders/cancellable.ts
+- TDD-red: 73f1896 | src/components/trading/CancelOrderButton.test.tsx | src/components/trading/CancelOrderButton.tsx
+- TDD-red: e660458 | src/lib/orders/cancellable.test.ts | src/lib/orders/cancellable.ts
+- TDD-red: e660458 | src/lib/orders/cancellable.test.ts | src/copy/terminal.ts
+
 ## 2026-12-12 - Iteration 191, Account-wide cancellation access (#89)
 
 The account-wide cancellation trigger and both review actions have a minimum height of 44px. The trigger uses scalable text. This review opts into a scrollable sheet so the heading and consequences remain reachable when text grows or the window is short.
