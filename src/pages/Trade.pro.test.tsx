@@ -348,6 +348,18 @@ it("names the empty waiting list on the Advanced screen", async () => {
   expect(screen.getByText("No orders are waiting.")).toBeVisible();
 });
 
+it("distinguishes the displayed waiting count from market scope at cancellation time", async () => {
+  data.orders = [ORDER, { ...ORDER, orderId: "62", market: OTHER }, { ...ORDER, orderId: "63", status: "CLOSED" }];
+  await renderPro();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel all on Unit/VQ" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText(/1 waiting order on Unit\/VQ/)).toBeVisible();
+  expect(dialog.getByText(/still waiting.*when .*request/i)).toBeVisible();
+  expect(dialog.queryByText(/Other\/VQ|all markets/)).toBeNull();
+  await userEvent.click(dialog.getByRole("button", { name: "Keep them" }));
+  expect(data.bulk).not.toHaveBeenCalled();
+});
+
 it("explains the price and place lost when cancelling all orders", async () => {
   await renderPro();
   await userEvent.click(screen.getByRole("button", { name: /Cancel all on Unit/ }));
