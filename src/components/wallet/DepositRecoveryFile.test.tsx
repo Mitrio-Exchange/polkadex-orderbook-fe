@@ -42,7 +42,10 @@ it("shows validation and storage failures, and keeps a usable retry", async () =
   r.restore.mockRejectedValueOnce(Error(T.fileStoreFailed));
   await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
   expect(await screen.findByRole("alert")).toHaveTextContent(T.fileStoreFailed);
-  expect(screen.getByRole("button", { name: T.fileUse })).toBeEnabled();
+  const retry = screen.getByRole("button", { name: T.fileUse });
+  expect(retry).toBeEnabled();
+  expect(retry).toHaveAccessibleDescription([T.fileReview, T.fileBlocks, T.fileStoreFailed].join(" "));
+  expect(screen.getByLabelText(T.fileChoose)).not.toHaveAttribute("aria-invalid", "true");
 });
 it("discards a late FileReader result after a wallet change or another tab's save", async () => {
   let finish!: (text: string) => void;
@@ -174,4 +177,23 @@ it("links a rejected transfer file to the picker and clears the error on correct
   expect(picker).not.toHaveAttribute("aria-invalid", "true");
   expect(picker).not.toHaveAccessibleDescription(expect.stringContaining(T.fileWallet));
   expect(r.restore).not.toHaveBeenCalled();
+});
+
+it("keeps a cancelled file read from reopening the review or moving focus", async () => {
+  let finish!: (value: string) => void;
+  const read = vi.spyOn(io, "readDepositFile").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  try {
+    view();
+    await choose();
+    const close = screen.getByRole("button", { name: T.fileCancel });
+    close.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByLabelText(T.fileChoose)).toHaveFocus();
+    const summary = screen.getByText(T.fileTitle);
+    summary.focus();
+    await act(async () => { finish("public file"); });
+    expect(summary).toHaveFocus();
+    expect(r.previewFile).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: T.fileUse })).not.toBeInTheDocument();
+  } finally { read.mockRestore(); }
 });
