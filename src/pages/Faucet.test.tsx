@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { MemoryRouter } from "react-router-dom";
@@ -129,5 +129,37 @@ describe("test coin outcomes", () => {
     await request(true);
     expect(screen.getByRole("alert")).toHaveTextContent(/check.*address/i);
     expect(screen.getByRole("alert")).not.toHaveTextContent(/wire detail/i);
+  });
+
+  it("never starts the drip after leaving during registration", async () => {
+    let finish!: (r: Response) => void;
+    send.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+    await request();
+    cleanup();
+    await act(async () => { finish(response(registered)); });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("stops a mismatch between the registered and requested wallet", async () => {
+    send.mockResolvedValueOnce(response({ ...registered, address: "another address" }));
+    await request();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(/address/i);
+  });
+
+  it("treats an explicit refusal on a created reply as a refusal", async () => {
+    send.mockResolvedValueOnce(response({ success: false }, 201));
+    await request(true);
+    expect(screen.getByRole("alert")).toHaveTextContent(/check.*address/i);
+  });
+
+  it("reports a confirmed Sepolia send and clears it on network change", async () => {
+    send.mockResolvedValueOnce(response({ success: true, token: "USDC", amount: "12", address: "0x" + "A".repeat(40) }));
+    const user = await request(true);
+    expect(screen.getByText(/12 USDC/)).toBeVisible();
+    expect(send).toHaveBeenCalledTimes(1);
+    await user.selectOptions(screen.getAllByRole("combobox")[0], "polkadex");
+    expect(screen.queryByText(/12 USDC/)).toBeNull();
   });
 });
