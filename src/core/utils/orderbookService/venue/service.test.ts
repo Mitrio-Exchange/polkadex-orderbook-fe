@@ -15,7 +15,7 @@ import { ORDER_READINESS_MAX_AGE_MS } from "@/lib/trade/orderReadiness";
 import { orderFailureText } from "@/lib/trade/orderFailure";
 import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
-import { failureOf } from "./service";
+import { amountStepMessage, failureOf, priceStepMessage } from "./service";
 import { withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
 import { makeCancelJournal } from "@/venue/cancelJournal";
 import {
@@ -1042,6 +1042,15 @@ describe("writes (api.md §5, §6)", () => {
     expect(orderFailureText(failure)).toBe(correction);
     expect(orderFailureText(rejection(reason, "POST /v1/orders"))).toBe(correction);
     expect(called("POST", "/orders")).toHaveLength(0);
+  });
+
+  it.each([
+    ["amountStep", amountStepMessage, "Unit", "amount"],
+    ["priceStep", priceStepMessage, "VQ", "price"],
+  ] as const)("sources %s from checked copy without rounding the step", (key, message, ticker, field) => {
+    expect(ORDER_OPTIONS.check).toHaveProperty(key, message);
+    expect(message("0.000000000000000001", ticker))
+      .toBe(`The ${field} must be a whole multiple of 0.000000000000000001 ${ticker}.`);
   });
 
   it("refuses an amount off the lot or a price off the tick before signing anything", async () => {
