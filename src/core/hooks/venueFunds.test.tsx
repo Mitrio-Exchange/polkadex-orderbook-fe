@@ -227,6 +227,19 @@ describe("useDeposit", () => {
     expect(stale(QUERY_KEYS.tradingBalances("5Main"))).toBe(true);
   });
 
+  it.each([{ decimal: 1.5 }, { decimal: -1 }, { decimal: 39 }, { ticker: " " }])(
+    "checks refreshed deposit coin details before signing with %j", async change => {
+      venue.markets.mockResolvedValueOnce({ markets: [], assets: [{ ...VQ, ...change }], lookup: new Map() });
+      const { result } = renderHook(() => useDeposit(), { wrapper });
+      await act(async () => {
+        await expect(result.current.mutateAsync({ asset: { id: VQ.id }, amount: "1", account: funding as never }))
+          .rejects.toThrow(ADD_FUNDS.coinDetails);
+      });
+      expect(venue.calls.deposit).not.toHaveBeenCalled();
+      expect(signedBy).toEqual([]);
+    }
+  );
+
   it.each([
     ["missing wallet", "local:7", "1", "", ADD_FUNDS.connect],
     ["missing coin", "local:9", "1", funding.address, ADD_FUNDS.coinDetails],
