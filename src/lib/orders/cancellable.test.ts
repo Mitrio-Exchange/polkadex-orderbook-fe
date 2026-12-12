@@ -156,3 +156,10 @@ describe("single cancellation recovery", () => {
     expect(result).toMatchObject({ canCancel: false, reason: expect.stringMatching(/number.*check/i) });
   });
 });
+
+it.each([
+  new VenueError({ kind: "malformed", reason: "cancel_unknown", message: "DELETE /v1/orders" }),
+  new VenueError({ kind: "network", reason: "cancel_storage", message: R.storageAfterSend }),
+])("points to the saved stop check after an uncertain dispatch %s", error => {
+  expect(describeCancelError(error)).toMatch(/could not be confirmed.*waiting.*saved stop requests.*simple/i);
+});
