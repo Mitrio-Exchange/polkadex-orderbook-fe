@@ -162,6 +162,25 @@ describe("connecting through a reviewed device setup", () => {
     expect(wallet.connect).toHaveBeenCalledOnce();
   });
 
+  it("prevents a second wallet selection while the provider is switching addresses", async () => {
+    let finish!: () => void;
+    provider.onSelectWallet.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    wallet.accounts = [ACCOUNT, { ...ACCOUNT, name: "Second", address: "other" }];
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    const first = await screen.findByRole("button", { name: /My wallet/ });
+    await userEvent.click(first);
+    expect(first).toBeDisabled();
+    const other = screen.getByRole("button", { name: /Second/ });
+    expect(other).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Choose account/i })).toBeDisabled();
+    await userEvent.click(other);
+    expect(provider.onSelectWallet).toHaveBeenCalledOnce();
+    await act(async () => finish());
+    expect(await screen.findByRole("region", { name: S.title })).toBeVisible();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
   it("gives the wallet chooser Back action a full touch target", async () => {
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
     await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
@@ -670,7 +689,7 @@ describe("when the chosen wallet shares no accounts", () => {
     await openEmpty();
     Object.defineProperty(window, "injectedWeb3", { configurable: true, value: undefined });
     await userEvent.click(retry());
-    expect(await screen.findByRole("button", { name: C.recheck })).toBeVisible();
+    expect(await screen.findByRole("button", { name: C.recheck })).toHaveFocus();
     expect(wallet.connect).not.toHaveBeenCalled();
     expect(screen.getByTestId("where")).toHaveTextContent("/trading/DOTUSDT?view=simple");
   });
@@ -693,7 +712,7 @@ describe("when the chosen wallet shares no accounts", () => {
     expect(screen.queryByText("Other wallet account")).toBeNull();
     expect(screen.getByText("Choose a wallet to see its addresses.")).toBeVisible();
     expect(screen.queryByText("Check wallet again")).toBeNull();
-    expect(screen.getByRole("button", { name: "Choose account" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Choose account" })).toHaveFocus();
   });
 });
 
