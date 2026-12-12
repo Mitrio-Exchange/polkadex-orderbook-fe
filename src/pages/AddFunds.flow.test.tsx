@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Deposit } from "./Deposit";
 import { Transfer } from "./Transfer";
 import { TransferForm } from "@/components/wallet/TransferForm";
-import { TransferResult } from "@/components/wallet/TransferResult";
+import { TransferReference, TransferResult } from "@/components/wallet/TransferResult";
 import { ADD_FUNDS as T } from "@/copy/addFunds";
 import { fundingState } from "@/lib/wallet/fundingDraft";
 import { textUnits } from "@orderbook/core/utils/orderbookService/venue/units";
@@ -790,5 +790,62 @@ describe("Add funds receiving address", () => {
     await act(async () => finish());
     expect(screen.queryByText(T.copied)).toBeNull();
     expect(screen.getByRole("button", { name: T.copyAddress })).toHaveAccessibleDescription("wallet-b");
+  });
+});
+
+describe("transfer reference recovery", () => {
+  const hash = "0x" + "ab".repeat(32);
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("keeps a failed clipboard write distinct from an uncertain transfer and retries only Copy", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
+    mock.deposit.mockResolvedValue({ state: "unknown", hash });
+    open({ path: "/wallet/transfer" });
+    await user.click(screen.getByRole("button", { name: M.confirm }));
+    const copy = screen.getByRole("button", { name: P.copy });
+    copy.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent(P.copyFailed);
+    expect(copy).toHaveAccessibleDescription(expect.stringContaining(P.copyFailed));
+    expect(screen.getByText(P.unknown)).toBeVisible();
+    expect(screen.getByText(P.noRepeat)).toBeVisible();
+    expect(screen.queryByRole("button", { name: P.again })).toBeNull();
+    await user.keyboard("{Enter}");
+    expect(await navigator.clipboard.readText()).toBe(hash);
+    expect(screen.getByText(P.copied)).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText(P.unknown)).toBeVisible();
+    expect(mock.deposit).toHaveBeenCalledOnce();
+  });
+
+  it("identifies the exact reference when two receipts are visible", async () => {
+    const user = userEvent.setup();
+    const other = "0x" + "cd".repeat(32);
+    render(<><TransferReference hash={hash} /><TransferReference hash={other} /></>);
+    const [first, second] = screen.getAllByRole("button", { name: P.copy });
+    expect(first).toHaveAccessibleDescription(hash);
+    expect(second).toHaveAccessibleDescription(other);
+    await user.click(second);
+    expect(await navigator.clipboard.readText()).toBe(other);
+    expect(screen.getAllByText(P.copied)).toHaveLength(1);
+  });
+
+  it("ignores duplicate requests and a late reply for a previous transfer reference", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockImplementationOnce(() =>
+      new Promise<void>(resolve => { finish = resolve; }));
+    const view = render(<TransferReference hash={hash} />);
+    const copy = screen.getByRole("button", { name: P.copy });
+    await user.click(copy);
+    expect(copy).toHaveAttribute("aria-busy", "true");
+    await user.keyboard("{Enter}");
+    expect(write).toHaveBeenCalledOnce();
+    const other = "0x" + "cd".repeat(32);
+    view.rerender(<TransferReference hash={other} />);
+    await act(async () => finish());
+    expect(screen.queryByText(P.copied)).toBeNull();
+    expect(screen.getByRole("button", { name: P.copy })).toHaveAccessibleDescription(other);
   });
 });
