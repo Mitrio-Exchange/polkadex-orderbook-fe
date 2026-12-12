@@ -1,8 +1,21 @@
+import { useState } from "react";
 const mainAddress = "0x" + "ab".repeat(32);
 export const useTrader = () => ({ mainAddress, tradeAddress: mainAddress });
-export const useSigningGate = () => ({ issue: null, unlockFor: null,
-  blocked: new URLSearchParams(location.search).has("blockedCancel") ? "Check this device before cancelling." : null,
-  run: () => { throw Error("Fixture cannot sign"); } });
+const lockedPair = { isLocked: true, unlock: () => { throw Error("Fixture stays locked"); } };
+export const useSigningGate = () => {
+  const [open, setOpen] = useState(false);
+  const params = new URLSearchParams(location.search);
+  return {
+    issue: null, unlockFor: open ? "fixture" : null, pair: lockedPair,
+    blocked: params.has("blockedCancel") ? "Check this device before cancelling." : null,
+    run: () => {
+      if (!params.has("lockedCancel")) throw Error("Fixture cannot sign");
+      setOpen(true);
+    },
+    onDismiss: () => setOpen(false),
+    onUnlocked: () => { throw Error("Fixture cannot sign"); },
+  };
+};
 export const useStopWaitingTrade = () => { throw Error("Fixture cannot stop orders"); };
 export const useCancelRecovery = () => ({ attempts: [] });
 export const useWaitingTrades = () => {
