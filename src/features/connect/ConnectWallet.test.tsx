@@ -311,7 +311,7 @@ describe("connecting through a reviewed device setup", () => {
   it("points to the backup file destination from the unavailable key", async () => {
     provider.proxiesAccounts = ["key-elsewhere"];
     await reachSetup();
-    const key = screen.getByRole("button", { name: /backup file/i });
+    const key = screen.getByRole("button", { description: /backup file/i });
     expect(key).toBeDisabled();
     expect(key).toHaveTextContent(TERMS.funds);
     expect(key).toHaveTextContent(FUNDS.device);
@@ -347,6 +347,34 @@ describe("connecting through a reviewed device setup", () => {
     expect(key).toHaveAccessibleDescription(address + " " + S.keyElsewhere);
     expect(key).toHaveTextContent(address);
     expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
+  });
+
+  it("describes an unregistered key separately from its stored name", async () => {
+    provider.proxiesAccounts = ["other"];
+    provider.localTradingAccounts = [{ address: "local", meta: { name: "Kitchen" } }];
+    await reachSetup();
+    const key = screen.getByRole("button", { name: /Kitchen/ });
+    expect(key).toBeDisabled();
+    expect(key).toHaveAccessibleName("Kitchen");
+    expect(key).toHaveAccessibleDescription("local " + S.keyNotReady);
+  });
+
+  it("shows the beginning of a tall device key on keyboard focus and allows wrapping", async () => {
+    provider.proxiesAccounts = ["first", "second"];
+    provider.localTradingAccounts = provider.proxiesAccounts.map(address => ({
+      address, meta: { name: address.repeat(45) },
+    }));
+    await reachSetup();
+    const second = screen.getByRole("button", { name: /second/ });
+    const scroll = vi.fn();
+    Object.defineProperties(second, {
+      offsetHeight: { value: window.innerHeight + 100 },
+      scrollIntoView: { value: scroll },
+    });
+    await userEvent.keyboard("{Tab}");
+    expect(second).toHaveFocus();
+    expect(scroll).toHaveBeenCalledWith({ block: "start", inline: "nearest" });
+    expect(second).toHaveClass("min-h-[44px]", "min-w-0", "[overflow-wrap:anywhere]");
   });
 
   it("moves device key focus past unavailable keys and selects with Enter", async () => {
