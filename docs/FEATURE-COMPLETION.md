@@ -233,6 +233,8 @@ Iteration 182 checked order duration guidance. Wider copy review remains open.
 
 Iteration 183 checked Advanced sizing access. Device qualification remains open.
 
+Iteration 184 checked small share guidance. Wider copy review remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

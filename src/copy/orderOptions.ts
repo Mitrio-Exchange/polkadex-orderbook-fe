@@ -37,7 +37,7 @@ export const ORDER_OPTIONS = {
   makerEstimate: "Est. maker fee",
   takerEstimate: "Est. taker fee",
   bookEstimate: "Size and cost use current prices. Both may change.",
-  smallShare: "This share is too small for this market.",
+  smallShare: "This share is too small for this market. Check the minimum and enter an amount.",
   tif: "Time in force",
   tifs: {
     gtc: GTC,
