@@ -41,15 +41,18 @@ describe("ConnectionBanner", () => {
     expect(alert.textContent).toContain("No connection");
   });
 
-  it("answers the question a trader will actually have", () => {
+  it("explains the risk to waiting trades and where to check before retrying without a fallback", () => {
+    vi.stubEnv("VITE_VENUE_FALLBACK_RPC_URL", "");
     apiState = { connected: false, connecting: false };
-    render(<ConnectionBanner />);
-
-    const text = screen.getByRole("alert").textContent ?? "";
-    // Their first thought is whether resting orders are at risk.
-    expect(text).toContain("Existing orders are unaffected");
-    // And whether to sit tight or reload.
-    expect(text).toContain("still retrying");
+    const { rerender } = render(<ConnectionBanner />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/waiting trades.*(fill|go through|complete)/i);
+    expect(alert).toHaveTextContent(/check.*History.*before.*try/i);
+    expect(alert).not.toHaveTextContent(/unaffected|still retrying/i);
+    expect(screen.queryByRole("button")).toBeNull();
+    apiState = { connected: true };
+    rerender(<ConnectionBanner />);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("is an alert, not a status", () => {
@@ -95,4 +98,15 @@ it("offers a fresh session after a disconnection only when an alternate RPC is c
   vi.stubEnv("VITE_VENUE_FALLBACK_RPC_URL","wss://backup.invalid");
   render(<ConnectionBanner />);
   expect(screen.getByRole("button",{name:"Check both links again"})).toBeVisible();
+});
+
+it.each(["gateway", "rpc"])("points a %s outage to History before a repeat attempt", async service => {
+  vi.stubEnv("VITE_STATUS_FEED_URL", "https://status.example.invalid/state.json");
+  const state = snapshot();
+  state.services.gateway = "up";
+  if (service === "gateway") state.services.gateway = "down";
+  else state.services.rpc = "down";
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(state)));
+  const status = await screen.findByRole("status");
+  expect(status).toHaveTextContent(/check.*History.*before.*try/i);
 });

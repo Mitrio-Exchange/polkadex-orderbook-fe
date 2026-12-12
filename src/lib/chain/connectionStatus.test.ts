@@ -85,9 +85,10 @@ describe("shouldWarnAboutConnection", () => {
 describe("connectionWarning", () => {
   it("says what it means for the user's money, not what the socket did", () => {
     const text = connectionWarning();
-    // A trader's first question is whether their resting orders are at risk.
-    expect(text).toContain("Existing orders are unaffected");
-    expect(text).toContain("still retrying");
+    // An unavailable connection can also mean a failed identity check.
+    expect(text).toMatch(/prices.*(old|stale|out of date)/i);
+    expect(text).toMatch(/check (your )?(internet|connection|network)/i);
+    expect(text).not.toMatch(/unaffected|still retrying/i);
     // Never the internals.
     expect(text).not.toContain("WebSocket");
     expect(text).not.toContain("RPC");
