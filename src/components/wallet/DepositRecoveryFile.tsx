@@ -9,6 +9,14 @@ import { encodeDepositRecovery, type DepositRecoveryFile as PublicFile } from "@
 import { downloadDepositFile, readDepositFile } from "@/lib/wallet/depositRecoveryIO";
 import { Button } from "@/ui";
 
+// Native errors can include file names and wallet-specific lock keys.
+const previewErrors = [T.fileInvalid, T.fileTooLarge, T.fileNetwork, T.fileWallet, T.fileChanged];
+const restoreErrors = [...previewErrors, T.noLocks, T.otherTab, T.blocked, T.readFailed];
+function fileError(error: unknown, allowed: readonly string[], fallback: string) {
+  if (!(error instanceof Error)) return fallback;
+  return allowed.find(message => message === error.message) ?? fallback;
+}
+
 export function DepositFileDetails({ assetId, units }: { assetId: string; units: string }) {
   return <div className="text-xs text-muted">
     <p>{T.fileDisplay}</p>
@@ -49,12 +57,14 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
     const ticket = ++generation.current;
     setPreview(null); setError(""); setReading(!!file);
     if (!file) return;
+    let allowed: readonly string[] = [T.fileTooLarge];
     try {
       const text = await readDepositFile(file);
       if (generation.current !== ticket || liveBlocked.current) return;
+      allowed = previewErrors;
       setPreview({ text, file: r.previewFile(text) });
     } catch (e) {
-      if (generation.current === ticket) setError(e instanceof Error ? e.message : T.fileReadFailed);
+      if (generation.current === ticket) setError(fileError(e, allowed, T.fileReadFailed));
     } finally { if (generation.current === ticket) setReading(false); }
   };
   const useFile = async () => {
@@ -64,7 +74,7 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
       await r.restore(preview.text);
       if (generation.current === ticket) setPreview(null);
     } catch (e) {
-      if (generation.current === ticket) setError(e instanceof Error ? e.message : T.fileStoreFailed);
+      if (generation.current === ticket) setError(fileError(e, restoreErrors, T.fileStoreFailed));
     } finally {
       if (saving.current === ticket) saving.current = null;
       if (generation.current === ticket) setImporting(false);

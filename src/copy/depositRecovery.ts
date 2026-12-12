@@ -56,7 +56,7 @@ export const DEPOSIT_RECOVERY = {
   fileReadFailed: "We could not read this file. Choose it again.",
   fileWallet: "This file is for a different wallet. Choose that wallet first.",
   fileNetwork: "This file does not match this site's network settings. Open the site it came from.",
-  fileStoreFailed: "We could not save this file here. Check saved details before trying again.",
+  fileStoreFailed: "We could not confirm that the transfer details were saved. Check saved details before trying again.",
   fileChanged: "The wallet or page changed. Open the file again.",
   fileReview: "Use only your own file. A file does not prove that funds moved.",
   fileBlocks: "Using this file pauses new transfers to trading until we find its result.",
