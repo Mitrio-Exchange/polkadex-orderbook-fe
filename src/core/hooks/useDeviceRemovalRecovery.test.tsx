@@ -123,6 +123,35 @@ describe("saved removal access", () => {
     expect(stop).toHaveClass("min-h-[44px]");
   });
 
+  it("focuses the warning again on an immediate failed retry", async () => {
+    state.attempts.set(state.main, pending());
+    state.check.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("offline"));
+    render(<Panel />, { wrapper });
+    const check = await screen.findByRole("button", { name: T.check });
+    await userEvent.click(check);
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    await userEvent.click(check);
+    await waitFor(() => expect(state.check).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
+  });
+
+  it("does not reuse focus from a successful check for an unrelated node failure", async () => {
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByRole("button", { name: T.check }));
+    await waitFor(() => expect(state.check).toHaveBeenCalledOnce());
+    await userEvent.click(screen.getByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    let fail!: (reason: Error) => void;
+    state.nodeCheck.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    const node = screen.getByRole("button", { name: T.nodeCheck });
+    await userEvent.click(node);
+    await waitFor(() => expect(node).toBeDisabled());
+    node.blur();
+    await act(async () => fail(new Error("offline")));
+    expect(await screen.findByRole("alert")).not.toHaveFocus();
+  });
+
   it("focuses a failed keyboard lookup and describes the retry without resubmitting", async () => {
     state.attempts.set(state.main, pending());
     state.check.mockRejectedValueOnce(new Error("offline"));
