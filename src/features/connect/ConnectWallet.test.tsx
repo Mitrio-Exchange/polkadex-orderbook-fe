@@ -661,6 +661,100 @@ describe("adding a key from its secret words", () => {
   };
   const scope = { markets: ["native_local:7"], perOrder: "1000000000", rolling: "5000000000", expiresAt: "649000" };
 
+  it("starts key recovery at the instructions before tabbing to the words", async () => {
+    await reachImport();
+    expect(screen.getByRole("heading", { name: S.importTitle })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByLabelText(S.phrase)).toHaveFocus();
+    expect(screen.getByRole("button", { name: S.checkKey })).toHaveClass("min-h-[44px]");
+  });
+
+  it("returns key recovery focus to invalid words and clears the error on edit", async () => {
+    await reachImport();
+    const field = screen.getByLabelText(S.phrase);
+    await userEvent.type(field, "one two");
+    await userEvent.click(screen.getByRole("button", { name: S.checkKey }));
+    expect(field).toHaveFocus();
+    expect(field).toHaveAccessibleDescription(S.shortPhrase);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    await userEvent.keyboard(" three");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(field).not.toHaveAttribute("aria-invalid", "true");
+    expect(limits.calls).toHaveLength(0);
+  });
+
+  it.each(["unknown", "unlimited"] as const)("gives key recovery consent keyboard focus and touch space for %s limits", async state => {
+    limits.value = state === "unknown" ? { state, why: "read_failed" } : { state };
+    await openImport();
+    const consent = screen.getByRole("checkbox");
+    const use = screen.getByRole("button", { name: S.useKey });
+    expect(consent).toHaveFocus();
+    expect(consent.closest("label")).toHaveClass("min-h-[44px]");
+    expect(use).toHaveClass("min-h-[44px]");
+    expect(use).toBeDisabled();
+    await userEvent.keyboard(" ");
+    await userEvent.tab();
+    expect(use).toHaveFocus();
+    expect(use).toBeEnabled();
+    expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
+  });
+
+  it("reads the key recovery warning and requires fresh consent if limits change", async () => {
+    limits.value = { state: "unknown", why: "read_failed" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("button", { name: S.useKey })).toBeEnabled();
+    limits.value = { state: "unlimited" };
+    act(() => store.bump());
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("checkbox")).toHaveAccessibleDescription(S.unlimited);
+    expect(screen.getByRole("button", { name: S.useKey })).toBeDisabled();
+    expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
+  });
+
+  it("moves key recovery focus from checking to known limits before use", async () => {
+    await openImport();
+    expect(screen.getByRole("status")).toHaveFocus();
+    limits.value = { state: "known", scope };
+    access.data = { main: "main", block: "1000", maxProxies: 3, dailyWindow: "7200", devices: [] };
+    act(() => store.bump());
+    expect(screen.getByText(S.knownLimits)).toHaveFocus();
+    expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
+  });
+
+  it("keeps key recovery focus in the words when a late result arrives", async () => {
+    await openImport();
+    const field = screen.getByLabelText(S.phrase);
+    await userEvent.click(field);
+    limits.value = { state: "unknown", why: "read_failed" };
+    act(() => store.bump());
+    expect(field).toHaveFocus();
+    expect(screen.getByRole("checkbox")).toHaveAccessibleDescription(S.readFailed);
+  });
+
+  it("announces key recovery storage failure without blaming the words", async () => {
+    provider.onImportFromMnemonic.mockRejectedValueOnce(new Error("failed"));
+    limits.value = { state: "unlimited" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    expect(screen.getByLabelText(S.phrase)).not.toHaveAttribute("aria-invalid", "true");
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
+  });
+
+  it("announces a changed key recovery warning while the checkbox has focus", async () => {
+    limits.value = { state: "unknown", why: "read_failed" };
+    await openImport();
+    await userEvent.keyboard(" ");
+    limits.value = { state: "unknown", why: "not_linked" };
+    act(() => store.bump());
+    expect(screen.getByText(S.notLinked)).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByRole("checkbox")).toHaveFocus();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: S.useKey })).toBeDisabled();
+  });
+
   it("shows the key's limits from the chain before storing it", async () => {
     limits.value = { state: "known", scope };
     access.data = { main: "main", block: "1000", maxProxies: 3, dailyWindow: "7200", devices: [] };

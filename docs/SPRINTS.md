@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 149, Key recovery access (#89)
+
+Recovery starts at the instructions. Invalid words get a linked error and focus. Check, consent and use have a minimum height of 44 CSS pixels. Results guide focus without interrupting edits. A changed warning clears consent and has a live region. A failed import focuses the alert.
+
+**Red run.**
+
+With .env.example ran vitest on ConnectWallet.test.tsx filtered by key recovery. At 4403681 four cases failed on entry, invalid words and both consent paths. At b28f7ad four more failures exposed carried consent, missing focus on checking and failure, and a missing description for delayed warnings. At e1c5a4f a changed warning lacked a live region.
+
+**Green run.**
+
+Wallet and copy tests passed 1,906 cases. The full suite passed 6,676 tests in 289 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 88 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Skip heading focus | Recovery entry |
+| Drop invalid focus, description or error clearing separately | Invalid words and editing |
+| Shrink check, use or consent separately | Entry and consent touch checks |
+| Retain a previous tick across warnings | Changed limits |
+| Drop the known result target | Checking to known limits |
+| Force focus on a late result | Editing during a read |
+| Skip alert focus | Failed import |
+| Remove the live region | Changed warning |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main c2ce3b2, #89, #254 focus handling and #255 device guidance. Traced entry, editing, delayed results, failure and confirmation. Found that a previous tick could authorize a changed warning and added a failing test before fixing it. Review also found that a focused checkbox could keep focus while the reason changed silently. Added the live region test first and bound consent to the reason. Rechecked keyboard order, no import before confirmation and focus during late reads.
+
+**Remaining work.**
+
+Keep #89 open. Recovery tests use simulated keys and check markup and focus. Physical devices, zoom, screen readers, mobile keyboards, app switching and performance remain open. Next check recovery navigation and failure wording under #56. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: 4403681 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ImportKey.tsx
+- TDD-red: b28f7ad | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ImportKey.tsx
+- TDD-red: e1c5a4f | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ImportKey.tsx
+
 ## 2026-12-11 - Iteration 148, Device key guidance (#56)
 
 Back to addresses names the destination. New and unnamed keys use Device key. Saved names stay intact. The linked keys page matches This device in navigation. Unavailable keys give checked guidance, including the backup destination in Funds.
