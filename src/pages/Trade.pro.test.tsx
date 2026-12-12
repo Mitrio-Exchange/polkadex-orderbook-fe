@@ -53,7 +53,7 @@ const data = vi.hoisted(() => ({
   tickerLoading: false,
   tickersRead: 2,
   trades: [] as unknown[],
-  tradesLoading: false, tradesFailed: false, tradesFetching: false, refreshTrades: vi.fn(),
+  tradesPaused: false, tradesLoading: false, tradesFailed: false, tradesFetching: false, refreshTrades: vi.fn(),
   orders: [] as unknown[],
 }));
 const reset = () => {
@@ -64,7 +64,7 @@ const reset = () => {
   data.tickerLoading = false;
   data.tickersRead = 2;
   data.trades = [];
-  data.tradesLoading = data.tradesFailed = data.tradesFetching = false;
+  data.tradesPaused = data.tradesLoading = data.tradesFailed = data.tradesFetching = false;
   data.refreshTrades.mockReset();
   data.orders = [ORDER];
 };
@@ -75,7 +75,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useMarkets: () => ({ list: data.markets, loading: false, isError: data.marketsError, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }),
   useOrderbook: () => ({ asks: ASKS, bids: [[0.4, 0.003]] }),
   useRecentTrades: () => ({
-    list: data.trades, loading: data.tradesLoading, isError: data.tradesFailed,
+    list: data.trades, isPaused: data.tradesPaused, loading: data.tradesLoading, isError: data.tradesFailed,
     isFetching: data.tradesFetching, refetch: data.refreshTrades,
   }),
   useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: data.readFailed }),
@@ -604,6 +604,22 @@ describe("Advanced recent trades", () => {
     await renderPro();
     expect(panel().getByRole("status")).toHaveTextContent(/reading recent trades/i);
     expect(panel().queryByText(/no recent trades/i)).toBeNull();
+  });
+
+  it("asks for a connection when the initial read is paused", async () => {
+    data.tradesPaused = true;
+    await renderPro();
+    expect(panel().getByRole("status")).toHaveTextContent(/connection/i);
+    expect(panel().queryByText(/no recent trades/i)).toBeNull();
+  });
+
+  it("keeps a successful background refresh quiet without hiding trades", async () => {
+    data.trades = [{ price: 7.25, qty: 1 }];
+    data.tradesFetching = true;
+    await renderPro();
+    expect(panel().getByText("7.25")).toBeVisible();
+    expect(panel().queryByRole("status")).toBeNull();
+    expect(panel().queryByRole("alert")).toBeNull();
   });
 
   it("offers a keyboard retry after failure without calling it empty", async () => {
