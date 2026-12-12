@@ -307,6 +307,8 @@ Iteration 219 checked Bridge form access. Device qualification remains open.
 
 Iteration 220 checked Bridge balance guidance and transfer scale. Wider copy review remains open.
 
+Iteration 221 checked Bridge fee access. Device qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

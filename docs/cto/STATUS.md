@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 221. Bridge fee access passed local checks. Device qualification remains open (#89). Next check stale and unread EVM balances (#56).
+
 2026-12-12, Iteration 220. Bridge balance guidance and transfer scale passed local checks. Wider copy review remains open (#56). Next check bridge fee accessibility (#89).
 
 2026-12-12, Iteration 219. Bridge form access passed local checks. Device qualification remains open (#89). Next check bridge balance guidance (#56).
