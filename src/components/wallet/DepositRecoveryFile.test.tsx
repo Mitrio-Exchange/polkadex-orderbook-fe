@@ -305,3 +305,87 @@ it("keeps non-error rejections out of file guidance", async () => {
   await choose();
   expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
 });
+
+it("focuses the transfer save warning on each failed keyboard attempt", async () => {
+  r.restore.mockRejectedValue(Error(T.fileStoreFailed));
+  view();
+  await choose();
+  const action = await screen.findByRole("button", { name: T.fileUse });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    action.focus();
+    await userEvent.keyboard("{Enter}");
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveFocus();
+    expect(warning).toHaveAttribute("tabindex", "-1");
+    expect(r.restore).toHaveBeenCalledTimes(attempt);
+    expect(action).toBeEnabled();
+  }
+});
+
+it("leaves focus on the file disclosure if a transfer save fails late", async () => {
+  let reject!: (error: Error) => void;
+  r.restore.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+  view();
+  await choose();
+  const action = await screen.findByRole("button", { name: T.fileUse });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  const disclosure = screen.getByText(T.fileTitle);
+  disclosure.focus();
+  await act(async () => { reject(Error(T.otherTab)); });
+  expect(await screen.findByRole("alert")).toHaveTextContent(T.otherTab);
+  expect(disclosure).toHaveFocus();
+});
+
+it.each(["prepare", "browser"])("focuses the transfer download warning after a %s error", async stage => {
+  r.attempt = file;
+  if (stage === "prepare") r.exportFile.mockImplementationOnce(() => { throw Error("missing"); });
+  else vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("blocked"); });
+  view();
+  const action = screen.getByRole("button", { name: T.fileSave });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  const warning = await screen.findByRole("alert");
+  expect(warning).toHaveFocus();
+  expect(action).toHaveAccessibleDescription(expect.stringContaining(warning.textContent!));
+  expect(r.attempt).toBe(file);
+});
+
+it("recovers keyboard focus dropped while the save button is disabled", async () => {
+  let reject!: (error: Error) => void;
+  r.restore.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+  view();
+  await choose();
+  const action = await screen.findByRole("button", { name: T.fileUse });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(action).toBeDisabled();
+  // jsdom ignores blur() on a disabled control. Remove a focused stand-in
+  // to reproduce the browser dropping focus on the document body.
+  const transient = document.body.appendChild(document.createElement("button"));
+  transient.focus();
+  transient.remove();
+  expect(document.body).toHaveFocus();
+  await act(async () => { reject(Error(T.otherTab)); });
+  expect(await screen.findByRole("alert")).toHaveFocus();
+});
+
+it("focuses the warning for repeated stale exports and leaves a successful retry on the action", async () => {
+  r.attempt = file;
+  const changed = encodeDepositRecovery({ ...file, units: "99" }, config);
+  r.exportFile.mockReturnValueOnce(changed).mockReturnValueOnce(changed);
+  view();
+  const action = screen.getByRole("button", { name: T.fileSave });
+  action.focus();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(action).toHaveFocus();
+  }
+  expect(FileSaver.saveAs).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Enter}");
+  expect(action).toHaveFocus();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(FileSaver.saveAs).toHaveBeenCalledOnce();
+});

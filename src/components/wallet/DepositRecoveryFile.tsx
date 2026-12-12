@@ -37,7 +37,16 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
   const saving = useRef<number | null>(null);
   const [reading, setReading] = useState(false);
   const [preview, setPreview] = useState<{ text: string; file: PublicFile } | null>(null);
-  const [error, setError] = useState("");
+  const warning = useRef<HTMLParagraphElement>(null);
+  const [problem, setProblem] = useState<{ message: string; trigger?: HTMLElement } | null>(null);
+  const error = problem?.message;
+  const setError = (message: string, trigger?: HTMLElement) => setProblem(message ? { message, trigger } : null);
+  useEffect(() => {
+    // A pending save disables the button, so the browser can drop focus on the body.
+    if (problem?.trigger && (document.activeElement === problem.trigger || document.activeElement === document.body)) {
+      warning.current?.focus();
+    }
+  }, [problem]);
   const [downloaded, setDownloaded] = useState(false);
   const [importing, setImporting] = useState(false);
   const blocked = disabled || r.loading || r.failed || r.busy || !!r.attempt;
@@ -67,14 +76,14 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
       if (generation.current === ticket) setError(fileError(e, allowed, T.fileReadFailed));
     } finally { if (generation.current === ticket) setReading(false); }
   };
-  const useFile = async () => {
+  const useFile = async (trigger: HTMLElement) => {
     if (!preview || blocked || reading || saving.current !== null) return;
     const ticket = ++generation.current; saving.current = ticket; setImporting(true); setError("");
     try {
       await r.restore(preview.text);
       if (generation.current === ticket) setPreview(null);
     } catch (e) {
-      if (generation.current === ticket) setError(fileError(e, restoreErrors, T.fileStoreFailed));
+      if (generation.current === ticket) setError(fileError(e, restoreErrors, T.fileStoreFailed), trigger);
     } finally {
       if (saving.current === ticket) saving.current = null;
       if (generation.current === ticket) setImporting(false);
@@ -87,22 +96,23 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
     <p id={`${id}-public`} className="text-xs text-muted">{T.filePublic}</p>
     <Button variant="secondary"
       aria-describedby={`${id}-help ${id}-public${downloaded || error ? ` ${id}-feedback` : ""}`}
-      onClick={() => {
+      onClick={event => {
+        const trigger = event.currentTarget;
         setDownloaded(false); setError("");
         try {
           const attempt = r.attempt;
-          if (!attempt || !venueConfig.ok) return setError(T.filePrepareFailed);
+          if (!attempt || !venueConfig.ok) return setError(T.filePrepareFailed, trigger);
           const current = r.exportFile(attempt.hash);
           // Compare public details only. Search progress can change during export.
-          if (current !== encodeDepositRecovery(attempt, venueConfig.config)) return setError(T.filePrepareFailed);
+          if (current !== encodeDepositRecovery(attempt, venueConfig.config)) return setError(T.filePrepareFailed, trigger);
           if (downloadDepositFile(current) === "requested") setDownloaded(true);
-          else setError(T.fileDownloadFailed);
+          else setError(T.fileDownloadFailed, trigger);
         } catch {
-          setError(T.filePrepareFailed);
+          setError(T.filePrepareFailed, trigger);
         }
       }}>{T.fileSave}</Button>
     {downloaded && <p id={`${id}-feedback`} role="status">{T.fileDownload}</p>}
-    {error && <p id={`${id}-feedback`} role="alert">{error}</p>}
+    {error && <p ref={warning} tabIndex={-1} id={`${id}-feedback`} role="alert">{error}</p>}
   </div>;
   const invalid = !!error && !preview;
   const errorLink = error ? ` ${id}-error` : "";
@@ -125,14 +135,14 @@ export function DepositRecoveryFile({ recovery: r, onReviewChange, disabled = fa
         <p id={`${id}-review`}>{T.fileReview}</p>
         <p id={`${id}-blocks`}>{T.fileBlocks}</p>
         <Button className="min-h-[44px]" aria-describedby={`${id}-review ${id}-blocks${errorLink}`}
-          disabled={blocked || reading || importing} onClick={() => { void useFile(); }}>{importing ? T.fileSaving : T.fileUse}</Button>
+          disabled={blocked || reading || importing} onClick={event => { void useFile(event.currentTarget); }}>{importing ? T.fileSaving : T.fileUse}</Button>
       </>}
       {(preview || reading) && <Button variant="secondary" className="min-h-[44px]" disabled={r.busy || importing} onClick={() => {
         generation.current++; setPreview(null); setError(""); setReading(false);
         if (picker.current?.disabled) disclosure.current?.focus();
         else picker.current?.focus();
       }}>{T.fileCancel}</Button>}
-      {error && <p id={`${id}-error`} role="alert">{error}</p>}
+      {error && <p ref={warning} tabIndex={-1} id={`${id}-error`} role="alert">{error}</p>}
     </div>
   </details>;
 }

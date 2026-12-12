@@ -203,6 +203,8 @@ Iteration 167 checked transfer file review, keyboard cancellation and touch targ
 
 Iteration 168 checked transfer import error privacy and explicit retry. Wider copy review remains open.
 
+Iteration 169 checked keyboard focus after transfer file failures and retry. Device and screen reader qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
