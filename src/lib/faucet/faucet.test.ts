@@ -409,6 +409,7 @@ describe("test coin guidance", () => {
 
 describe("network-specific test coin guidance", () => {
   it("does not accept an incomplete Ethereum paste as a local address", () => {
+    expect(addressProblem("polkadex", "0x" + "a".repeat(64))).toBeNull();
     for (const text of ["0x" + "1".repeat(39), "0x" + "g".repeat(40)]) {
       const error = addressProblem("polkadex", text);
       expect(error).toContain(CHAIN.name);

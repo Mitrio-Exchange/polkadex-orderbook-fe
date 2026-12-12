@@ -161,7 +161,8 @@ export const addressProblem = (
   if (EVM_ADDRESS.test(value)) {
     return FAUCET.wrongEvm(CHAIN.name);
   }
-  if (value.length < MIN_SS58_LENGTH) {
+  // Keep allowing full 32-byte keys. A partial 0x paste is not SS58.
+  if (value.length < MIN_SS58_LENGTH || (/^0x/i.test(value) && !/^0x[0-9a-f]{64}$/i.test(value))) {
     return FAUCET.invalidLocal(CHAIN.name);
   }
   return null;
@@ -227,7 +228,7 @@ export const primaryAction = (state: {
  */
 export const faucetErrorMessage = (
   error: unknown,
-  fallback = FAUCET.noReply
+  fallback: string = FAUCET.noReply
 ): string => {
   const usable = (v: unknown): string | null =>
     typeof v === "string" && v.trim() !== "" ? v.trim() : null;
