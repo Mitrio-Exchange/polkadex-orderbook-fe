@@ -193,6 +193,8 @@ Iteration 162 checked recovery file downloads, changed public details and uncert
 
 Iteration 163 checked keyboard correction and touch targets for alternate removal nodes at 320 CSS pixels. Device and screen reader qualification remains open.
 
+Iteration 164 checked link error guidance in saved transfer and key removal forms. The broader copy audit remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
