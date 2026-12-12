@@ -93,6 +93,20 @@ describe("recovery file access", () => {
     }
   });
 
+  it("keeps focus on the disclosure when a delayed storage error arrives", async () => {
+    let fail!: (reason: Error) => void;
+    vi.spyOn(state.controller, "restore").mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    open(); await choose();
+    await userEvent.click(await screen.findByRole("button", { name: T.fileUse }));
+    await screen.findByText(T.fileSaving);
+    const summary = screen.getByText(T.fileTitle);
+    summary.focus();
+    await act(async () => fail(new Error("quota")));
+    await screen.findByText(T.fileStoreFailed);
+    expect(summary).toHaveFocus();
+    expect(state.read).not.toHaveBeenCalled();
+  });
+
   it("describes storage errors on the review action without marking the file invalid", async () => {
     open(); await choose();
     vi.spyOn(state.records, "set").mockImplementation(() => { throw new Error("quota"); });
