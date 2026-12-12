@@ -2,7 +2,7 @@ import BigNumber from "bignumber.js";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
 import { BridgePrecisionError, fitsScale } from "@/lib/bridge/units";
 import { AMOUNT_INPUT } from "@/copy/amountInput";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   RiArrowLeftRightLine,
   RiInformationLine,
@@ -195,6 +195,13 @@ function BridgeForm({
   const maxReason = !capacity.movable || unknownMax ? reasonId : undefined;
   const amountDetails = [amountProblem && problemId, maxReason].filter(Boolean).join(" ") || undefined;
   const preview = !onSubmit;
+  const returnFocus = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (submitting) return;
+    const button = returnFocus.current;
+    returnFocus.current = null;
+    if (button && document.activeElement === document.body) button.focus();
+  }, [submitting]);
   const assetTicker = display(token.ticker);
   const sourceNativeTicker = display(sourceChain.nativeCurrency.symbol);
   const costs = bridgeCosts({
@@ -342,7 +349,12 @@ function BridgeForm({
           full size="lg" disabled={!canSubmit} aria-busy={submitting}
           aria-describedby={canSubmit ? feeDescription(summaryId, costs)
             : !submitting && (amountProblem || !capacity.movable) ? amountDetails : undefined}
-          onClick={() => { if (canSubmit && exact) onSubmit(exact, token, isDeposit); }}
+          onClick={event => {
+            if (!canSubmit || !exact) return;
+            const button = event.currentTarget;
+            returnFocus.current = document.activeElement === button ? button : null;
+            onSubmit(exact, token, isDeposit);
+          }}
         >
           {submitting ? B.pending : amt > 0 ? B.send(display(token.ticker)) : B.amountNeeded}
         </Button>
