@@ -1,4 +1,4 @@
-// The ticker was read, but it has no daily figures.
+// Only the Markets list fixture supplies daily figures.
 const marketsList = new URLSearchParams(location.search).has("marketsList");
 const market = {
   id: "native-local:7",

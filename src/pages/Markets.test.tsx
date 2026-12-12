@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { HOME } from "@/copy/home";
 import { DAY_FIGURES } from "@/copy/dayFigures";
@@ -16,13 +16,13 @@ import { Markets } from "./Markets";
  * a table of blanks that reads as broken. When no market has either figure, the
  * list drops both columns and says once why.
  */
-const data = vi.hoisted(() => ({ list: [] as unknown[], failed: false, tickerLoading: false, tickersRead: 2 }));
+const data = vi.hoisted(() => ({ toggle: vi.fn(), list: [] as unknown[], failed: false, tickerLoading: false, tickersRead: 2 }));
 const market = (id: string, name: string, extra: object) => ({
   id, name, baseAsset: { id, ticker: name.split("/")[0] }, quoteAsset: { id: "q", ticker: name.split("/")[1] }, last: 0.5, ...extra,
 });
 
 vi.mock("@orderbook/core/hooks", () => ({ useMarkets: () => ({ list: data.list, loading: false, isError: data.failed, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }) }));
-vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ onUserFavoriteMarketPush: vi.fn() }) }));
+vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ onUserFavoriteMarketPush: data.toggle }) }));
 vi.mock("@/lib/onboarding/useTourFacts", () => ({
   useTourFacts: () => ({ isConnected: true, hasTradingAccount: true, hasBalance: true, hasTraded: true }),
 }));
@@ -34,6 +34,7 @@ const open = () => render(<MemoryRouter><Markets /></MemoryRouter>);
 
 beforeEach(() => {
   data.list = [];
+  data.toggle.mockClear();
   data.failed = false;
   data.tickerLoading = false;
   data.tickersRead = 2;
@@ -205,4 +206,24 @@ it.each([false, true])("links the available columns with their pair when daily d
   expect(rows).toHaveLength(2);
   const cells = within(rows[1]).getAllByRole("cell");
   expect(cells.map(el => el.textContent)).toEqual(daily ? ["Unit/VQ", "0.5", "+2.00%", "123"] : ["Unit/VQ", "0.5"]);
+});
+
+it("keeps keyboard favourite changes separate from opening the selected market", async () => {
+  data.list = [market("a", "Unit/VQ", {})];
+  render(<MemoryRouter initialEntries={["/markets"]}>
+    <Routes>
+      <Route path="/markets" element={<Markets />} />
+      <Route path="/trading/a" element={<p>Selected pair</p>} />
+    </Routes>
+  </MemoryRouter>);
+  const star = screen.getByRole("button", { name: "Add Unit/VQ to favourites" });
+  star.focus();
+  await userEvent.keyboard(" ");
+  expect(data.toggle).toHaveBeenCalledWith("a");
+  expect(star).toHaveFocus();
+  await userEvent.tab();
+  expect(screen.getByRole("button", { name: "Unit/VQ" })).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByText("Selected pair")).toBeVisible();
+  expect(data.toggle).toHaveBeenCalledTimes(1);
 });
