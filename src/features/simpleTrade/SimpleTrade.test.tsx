@@ -362,6 +362,27 @@ describe("buying with the Simple view", () => {
     expect(first).not.toHaveAccessibleDescription(/spend up to/i);
   });
 
+  it.each(["buy", "sell"])("keeps %s review Back reachable by touch and keyboard", async side => {
+    const user = userEvent.setup();
+    open();
+    if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+    const amount = screen.getByRole("textbox");
+    await user.type(amount, "30");
+    const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+    const opener = screen.getByRole("button", { name: label });
+    await user.click(opener);
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("button", { name: label })).toHaveFocus();
+    await user.tab({ shift: true });
+    const back = dialog.getByRole("button", { name: T.back });
+    expect(back).toHaveFocus();
+    expect(back).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    await user.keyboard("{Enter}");
+    expect(opener).toHaveFocus();
+    expect(amount).toHaveValue("30");
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+
   it("returns keyboard focus to the opener on review Back without sending", async () => {
     const user = userEvent.setup();
     open();
