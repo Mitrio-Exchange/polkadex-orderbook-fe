@@ -52,11 +52,28 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
   const [mismatch, setMismatch] = useState(false);
   const [retryReview, setRetryReview] = useState(false);
   const inFlight = useRef(false);
+  const selector = useRef<HTMLSelectElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const wasEditing = useRef(false);
+  const retryingFee = useRef(false);
+  useEffect(() => {
+    const changed = editing !== wasEditing.current || (retryingFee.current && !!review);
+    if (review || editing) retryingFee.current = false;
+    wasEditing.current = editing;
+    // An estimate can finish after the user has moved to another control.
+    const destination = editing ? selector.current : heading.current;
+    if (!changed || !destination) return;
+    // DialogPanel may have caught focus when the old button was disabled.
+    const active = document.activeElement;
+    if (active === document.body || active === destination.closest('[role="dialog"]')) destination.focus();
+  }, [editing, review]);
+
   const plan = scopePlan(markets, quote);
   const chosen = quoteOf(markets, quoteId);
   const money = (raw: bigint | string | null | undefined, decimals: number) => deviceAmountText(raw ?? "0", decimals);
   const windowHours = facts.blockTimeMs ? facts.dailyWindow * facts.blockTimeMs / 3_600_000 : null;
-  const inputClass = "w-full rounded-lg border border-border bg-surface-2 p-2 text-sm";
+  const target = "min-h-[44px] min-w-[44px]";
+  const inputClass = `${target} w-full rounded-lg border border-border bg-surface-2 p-2 text-sm`;
 
   const prepare = async (input: { quote: Asset; markets: string[]; perOrder: string; rolling: string; mode: DeviceApproval["mode"] }) => {
     if (inFlight.current) return;
@@ -131,7 +148,7 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
     } finally { inFlight.current = false; setBusy(false); }
   };
 
-  const changeLimits = <button type="button" className="text-sm text-accent-2 font-semibold self-start" disabled={busy}
+  const changeLimits = <button type="button" className={`${target} text-sm text-accent-2 font-semibold self-start`} disabled={busy}
     onClick={() => { setReview(null); setError(null); setFeeFailed(false); setEditing(true); }}>{S.changeLimits}</button>;
   const marketNames = (ids: string[]) => ids.map((id) => markets.find((m) => m.id.replace("-", "_") === id)?.name ?? id).join(", ");
   const planProblem = plan.state === "no_markets" ? S.noMarkets : plan.state === "unknown_quote" ? S.unknownQuote
@@ -142,7 +159,7 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
     {retryReview && <p className="text-sm text-muted">{T.retryHelp}</p>}
     {busy && <p role="status" className="text-sm">{pending ? T.checking : review ? T.working : S.feeChecking}</p>}
     {review ? <section aria-label={S.title} className="flex flex-col gap-2">
-      <h2 className="font-semibold">{S.title}</h2>
+      <h2 ref={heading} tabIndex={-1} className="font-semibold">{S.title}</h2>
       <p className="text-sm text-muted">{S.intro}</p>
       <p className="text-sm">{S.markets(review.quote.ticker)}</p>
       <p className="text-xs text-muted">{S.laterMarkets}</p>
@@ -159,12 +176,12 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
         <p className="text-xs text-muted">{S.twoAsks}</p>
       </>}
       <details className="text-xs text-muted">
-        <summary>{T.details}</summary>
+        <summary className={target}>{T.details}</summary>
         <p>{S.marketList}: {marketNames(review.approval.scope.markets)}</p>
         <p>{T.endHeight}: {amountText(String(review.approval.scope.expires_at), 0)}</p>
         <p>{T.windowSize}: {amountText(String(facts.dailyWindow), 0)}</p>
       </details>
-      <Button full onClick={confirm} disabled={busy || mismatch}>{pending ? T.check : S.confirm}</Button>
+      <Button full className={target} onClick={confirm} disabled={busy || mismatch}>{pending ? T.check : S.confirm}</Button>
       {!pending && !mismatch && changeLimits}
     </section> : editing ? <>
       <h2 className="font-semibold">{T.title}</h2>
@@ -172,7 +189,7 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
       <p className="text-xs text-muted">{T.risk} {T.revoke}</p>
       <p className="text-sm text-muted">{T.intro}</p>
       {!markets.length && <p role="status">{T.noMarkets}</p>}
-      <label className="text-sm">{S.quoteLabel}<select className={inputClass} value={quoteId} disabled={busy} onChange={(e) => setQuoteId(e.target.value)}>
+      <label className="text-sm">{S.quoteLabel}<select ref={selector} className={inputClass} value={quoteId} disabled={busy} onChange={(e) => setQuoteId(e.target.value)}>
         {[...new Map(markets.map((m) => [m.quoteAsset.id, m.quoteAsset])).values()].map((a) => <option key={a.id} value={a.id}>{a.ticker}</option>)}
       </select></label>
       <label className="text-sm">{T.perOrder} ({chosen?.ticker})<input className={inputClass} inputMode="decimal" value={perOrder} disabled={busy} onChange={(e) => setPerOrder(e.target.value)} /></label>
@@ -180,22 +197,22 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
       <p className="text-xs text-muted">{T.rollingHelp}</p>
       <fieldset className="flex flex-col gap-2 text-sm" disabled={busy}>
         <legend>{T.howToPay}</legend>
-        {sponsorEnabled && facts.sponsorEligible ? <label><input type="radio" name="setup-payer" checked={mode === "sponsored"} onChange={() => setMode("sponsored")} /> {T.sponsored}</label>
+        {sponsorEnabled && facts.sponsorEligible ? <label className={`${target} flex items-center gap-2`}><input type="radio" name="setup-payer" checked={mode === "sponsored"} onChange={() => setMode("sponsored")} /> {T.sponsored}</label>
           : <p className="text-xs text-muted">{sponsorEnabled ? T.notEligible : T.sponsorOff}</p>}
-        <label><input type="radio" name="setup-payer" checked={mode === "direct"} onChange={() => setMode("direct")} /> {T.direct}</label>
+        <label className={`${target} flex items-center gap-2`}><input type="radio" name="setup-payer" checked={mode === "direct"} onChange={() => setMode("direct")} /> {T.direct}</label>
       </fieldset>
       {feeFailed && <p role="alert" className="text-sm text-down">{T.feeFailed}</p>}
-      <Button full onClick={prepareForm} disabled={busy || !chosen}>{T.review}</Button>
-      <Button full variant="secondary" onClick={onBack} disabled={busy}>{T.back}</Button>
+      <Button full className={target} onClick={prepareForm} disabled={busy || !chosen}>{T.review}</Button>
+      <Button full className={target} variant="secondary" onClick={onBack} disabled={busy}>{T.back}</Button>
     </> : <section className="flex flex-col gap-3">
       <h2 className="font-semibold">{S.title}</h2>
       {planProblem && <p role="alert" className="text-sm text-down">{planProblem}</p>}
       {!planProblem && feeFailed && <>
         <p role="alert" className="text-sm text-down">{S.feeFailed}</p>
-        <Button full onClick={prepareDefaults} disabled={busy}>{S.tryAgain}</Button>
+        <Button full className={target} onClick={() => { retryingFee.current = true; prepareDefaults(); }} disabled={busy}>{S.tryAgain}</Button>
       </>}
       {markets.length > 0 && changeLimits}
-      <Button full variant="secondary" onClick={onBack} disabled={busy}>{T.back}</Button>
+      <Button full className={target} variant="secondary" onClick={onBack} disabled={busy}>{T.back}</Button>
     </section>}
   </div>;
 }
