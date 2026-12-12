@@ -57,3 +57,9 @@ it("keeps each coin name and the shared favourite flag with the market id", () =
   const result = marketOptions({ list: [A, market], current: A, id: A.id, loading: false, failed: false });
   expect(result.options[1]).toMatchObject({ value: B.id, names: ["Polkadot", "Tether"], favourite: true });
 });
+
+it("keeps both ticker symbols searchable when the displayed pair uses different names", () => {
+  const pair = { ...A, baseAsset: { name: "Coastal Coin", ticker: "SEA" }, quoteAsset: { ticker: "VDL" } };
+  const result = marketOptions({ list: [pair], current: pair, id: A.id, loading: false, failed: false });
+  expect(result.options[0].names).toEqual(expect.arrayContaining(["Coastal Coin", "SEA", "VDL"]));
+});

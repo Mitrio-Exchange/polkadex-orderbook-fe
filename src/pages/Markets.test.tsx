@@ -132,14 +132,14 @@ describe("searching the public market list", () => {
   it("offers the same named search as the trading bar and matches names and symbols", async () => {
     data.list = [
       market("a", "Unit/VQ", {
-        baseAsset: { ticker: "UNIT", name: "Coastal Coin" },
-        quoteAsset: { ticker: "VQ", name: "Venue Dollar" },
+        baseAsset: { ticker: "SEA", name: "Coastal Coin" },
+        quoteAsset: { ticker: "VDL", name: "Venue Dollar" },
       }),
       market("b", "Other/USD", {}),
     ];
     open();
     const search = screen.getByRole("textbox", { name: MARKET_SWITCH.search });
-    for (const query of ["  coASTal ", "venue dollar", " unit/vq ", "vq"]) {
+    for (const query of ["  coASTal ", "venue dollar", " unit/vq ", "vq", " sea ", "VDL"]) {
       await userEvent.clear(search);
       await userEvent.type(search, query);
       expect(screen.getByRole("button", { name: "Unit/VQ" })).toBeVisible();
