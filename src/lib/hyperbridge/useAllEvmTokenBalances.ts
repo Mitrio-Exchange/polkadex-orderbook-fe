@@ -49,10 +49,8 @@ export function useAllEvmTokenBalances(
   const owner = address && isAddress(address) ? address : undefined;
 
   useEffect(() => {
-    if (!owner || !tokens?.length) {
-      setLoaded(undefined);
-      return;
-    }
+    setLoaded(undefined);
+    if (!owner || !tokens?.length) return;
 
     let cancelled = false;
     const balances = new Map<string, number>();
