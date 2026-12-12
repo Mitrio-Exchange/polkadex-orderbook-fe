@@ -12,9 +12,14 @@ export const readRemovalFile = (file: File): Promise<string> => new Promise((res
   reader.readAsText(file);
 });
 
-// The browser accepting a download does not prove that the user kept the file.
-export const downloadRemovalFile = (text: string): void => {
+// A failure before saveAs means the browser never received a download request.
+export const downloadRemovalFile = (text: string): "requested" | "unknown" => {
   const file = parseRemovalRecovery(text);
-  FileSaver.saveAs(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }),
-    `removal-request-${file.hash.slice(2, 14)}.json`);
+  const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+  try {
+    FileSaver.saveAs(blob, `removal-request-${file.hash.slice(2, 14)}.json`);
+    return "requested";
+  } catch {
+    return "unknown";
+  }
 };

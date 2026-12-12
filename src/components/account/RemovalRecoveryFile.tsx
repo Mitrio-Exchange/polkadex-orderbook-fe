@@ -66,11 +66,16 @@ export function RemovalRecoveryFile({ main, recovery: r }: { main: string; recov
       <Button variant="secondary" className="min-h-[44px]"
         aria-describedby={help + (downloaded ? ` ${id}-download` : errorLink)} onClick={() => {
         setDownloaded(false); setError(null);
-        try { downloadRemovalFile(r.exportFile(r.attempt!.hash)); setDownloaded(true); }
-        catch { setError(T.fileDownloadFailed, true); }
+        try {
+          const outcome = downloadRemovalFile(r.exportFile(r.attempt!.hash));
+          if (outcome === "requested") setDownloaded(true);
+          else setError(T.fileDownloadFailed, true);
+        } catch {
+          setError(T.filePrepareFailed, true);
+        }
       }}>{T.fileSave}</Button>
       {downloaded && <p id={`${id}-download`} role="status">{T.fileDownload}</p>}
-      {error === T.fileDownloadFailed && <p ref={warning} tabIndex={-1} id={`${id}-error`} role="alert">{error}</p>}
+      {(error === T.fileDownloadFailed || error === T.filePrepareFailed) && <p ref={warning} tabIndex={-1} id={`${id}-error`} role="alert">{error}</p>}
     </> : <details>
       <summary className="cursor-pointer min-h-[44px] py-3">{T.fileTitle}</summary>
       <div className="flex flex-col gap-3 mt-3">
