@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Modal, Button, Input, Field } from "@/ui";
 import { attemptUnlock } from "@/lib/account/lockState";
@@ -39,7 +39,7 @@ export function UnlockModal({
   onUnlocked: () => void;
 }) {
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string } | null>(null);
 
   const promptId = useId();
   const errorId = useId();
@@ -73,7 +73,19 @@ export function UnlockModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, account]);
 
-  const submit = (form: HTMLFormElement) => {
+  const correction = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const group = correction.current;
+    if (!error || !group) return;
+    const field = group.querySelector("input");
+    field?.focus({ preventScroll: true });
+    // A phone keyboard can leave the focused input below the visible area.
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    const target = group.offsetHeight <= height ? group : field;
+    target?.scrollIntoView?.({ block: "center", inline: "nearest" });
+  }, [error]);
+
+  const submit = () => {
     const result = attemptUnlock(account, password);
     if (result.ok) {
       setPassword("");
@@ -81,8 +93,7 @@ export function UnlockModal({
       onClose();
       return;
     }
-    setError(result.message);
-    form.querySelector("input")?.focus();
+    setError({ message: result.message });
   };
 
   return (
@@ -90,7 +101,7 @@ export function UnlockModal({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          submit(e.currentTarget);
+          submit();
         }}
         className="flex flex-col gap-3"
       >
@@ -109,26 +120,28 @@ export function UnlockModal({
         </p>
         <p id={promptId} className="text-sm max-w-prose">{T.prompt(purpose)}</p>
 
-        <Field label={T.password}>
-          <Input
-            type="password"
-            autoFocus
-            aria-describedby={error ? `${promptId} ${errorId}` : promptId}
-            aria-invalid={error ? true : undefined}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              setError(null);
-            }}
-            placeholder={T.placeholder}
-          />
-        </Field>
+        <div ref={correction}>
+          <Field label={T.password}>
+            <Input
+              type="password"
+              autoFocus
+              aria-describedby={error ? `${promptId} ${errorId}` : promptId}
+              aria-invalid={error ? true : undefined}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError(null);
+              }}
+              placeholder={T.placeholder}
+            />
+          </Field>
 
-        {error && (
-          <p id={errorId} role="alert" className="text-xs text-down">
-            {error}
-          </p>
-        )}
+          {error && (
+            <p id={errorId} role="alert" className="text-xs text-down">
+              {error.message}
+            </p>
+          )}
+        </div>
 
         <div className="flex flex-wrap justify-end gap-2">
           {/*
