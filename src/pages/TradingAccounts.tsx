@@ -160,6 +160,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
   const [problem, setProblem] = useState<{ message: string } | null>(null);
   const error = problem?.message;
   const setError = (message: string | null) => setProblem(message ? { message } : null);
+  const removalTrigger = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const unlockId = useId();
   const unlockFailed = error === R.unlockFailed;
@@ -266,13 +267,15 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() =>
+                  className="min-h-[44px]"
+                  onClick={event => {
+                    removalTrigger.current = event.currentTarget;
                     setRemoving(
                       removing?.address === e.address && removing.kind === "device"
                         ? null
                         : { address: e.address, kind: "device" }
-                    )
-                  }
+                    );
+                  }}
                 >
                   <RiDeleteBinLine className="w-3.5 h-3.5" /> {T.removeHere}
                 </Button>
@@ -302,7 +305,10 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 proxy={e.address}
                 blocked={removing.kind === "chain" && chainBlocked}
                 endsSession={isSelected}
-                onCancel={() => setRemoving(null)}
+                onCancel={() => {
+                  setRemoving(null);
+                  if (removing.kind === "device") removalTrigger.current?.focus();
+                }}
                 onConfirm={async (review) => {
                   setSending(true);
                   try {
@@ -581,13 +587,25 @@ function RemovalConfirm({
   const fee = useRemovalFee(main, proxy, kind === "chain" && !blocked);
   const feeReady = kind !== "chain" || (!needsReview && !fee.isFetching && !fee.isError && fee.fresh);
   const refreshFee = () => { setTyped(""); setError(null); setNeedsReview(false); void fee.refetch(); };
+  const local = kind === "device";
+  const targetClass = local ? "min-h-[44px]" : undefined;
+  const inputId = useId();
+  const consequenceId = useId();
+  const sessionId = useId();
+  const failure = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (local) document.getElementById(inputId)?.focus();
+  }, [local, inputId]);
+  useEffect(() => {
+    if (local && error && !busy) failure.current?.focus();
+  }, [local, error, busy]);
   const needsWord = needsTypedConfirmation(d);
   const ready = !needsWord || typed.trim().toUpperCase() === "REMOVE";
 
   return (
     <div role="group" aria-label={d.label} className="flex flex-col gap-2 border-t border-border pt-3">
       <div className="text-sm font-semibold">{d.label}</div>
-      <p className="text-xs text-muted">{d.consequence}</p>
+      <p id={consequenceId} className="text-xs text-muted">{d.consequence}</p>
       {kind === "chain" && <>
         <p className="text-xs text-muted">{R.orders}</p>
         <dl className="text-xs break-all"><dt>{R.owner}</dt><dd>{main}</dd><dt>{R.target}</dt><dd>{proxy}</dd></dl>
@@ -605,7 +623,7 @@ function RemovalConfirm({
         <Button variant="secondary" size="sm" className="self-start" disabled={busy || fee.isFetching || blocked} onClick={refreshFee}>{R.feeRefresh}</Button>
       </>}
       {endsSession && kind === "device" && (
-        <p className="text-xs text-muted">
+        <p id={sessionId} className="text-xs text-muted">
           {/* Otherwise they remove an account, get logged out, and assume
               something broke. */}
           {T.endLocal}
@@ -613,15 +631,19 @@ function RemovalConfirm({
       )}
       {needsWord && (
         <Field label={R.confirmRemove}>
-          <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="REMOVE" />
+          <Input
+            id={inputId}
+            className={targetClass}
+            aria-describedby={local ? (endsSession ? `${consequenceId} ${sessionId}` : consequenceId) : undefined}
+            value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="REMOVE" />
         </Field>
       )}
-      {error && <p role="alert" className="text-xs text-down">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
+      {error && <p ref={failure} tabIndex={local ? -1 : undefined} role="alert" className="text-xs text-down">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button className={targetClass} variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
           Not now
         </Button>
-        <Button variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
+        <Button className={targetClass} variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
           if (kind === "chain" && !removalFeeFresh(fee.data)) { setNeedsReview(true); setError(R.feeExpired); return; }
           setBusy(true);
           setError(null);
