@@ -348,3 +348,11 @@ it("checks chart messages and the interval group with the other copy decks", () 
   expect(sources["../lib/chart/udf.ts"]).not.toContain("const CHART_COPY =");
   expect(sources["../components/trading/PriceChart.tsx"]).not.toContain('aria-label="Candle interval"');
 });
+
+it("checks device signing guidance in the shared copy suite", () => {
+  const source = import.meta.glob<string>("../lib/account/signingGate.ts", {
+    query: "?raw", import: "default", eager: true,
+  })["../lib/account/signingGate.ts"];
+  expect(source).toMatch(/from ["']@\/copy\//);
+  expect(source).not.toMatch(/["'](?:Choose|Unlock|Connect|Could not|This trading) /);
+});

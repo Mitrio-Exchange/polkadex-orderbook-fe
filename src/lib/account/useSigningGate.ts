@@ -34,7 +34,7 @@ export function useSigningGate() {
   } = useProfile();
 
   const [, refresh] = useState(0);
-  const [blocked, setBlocked] = useState<{ context: string; message: string } | null>(null);
+  const [blockedContext, setBlockedContext] = useState<string | null>(null);
   type Held = { action: () => Promise<void>; context: string; pair: ReturnType<typeof pairOrUndefined>; address: string };
   const pending = useRef<Held | null>(null);
   const mounted = useRef(false);
@@ -49,6 +49,11 @@ export function useSigningGate() {
   const isLocked = route === "local" ? pair?.isLocked : undefined;
   const context = JSON.stringify([mainAddress, tradeAddress]);
   const decision = gateDecision({ route, address, isLocked });
+  // A refusal belongs to the attempt that raised it. Restoring the key or
+  // switching wallets retires that notice without replaying the action.
+  if (blockedContext !== null && (blockedContext !== context || decision.action !== "blocked")) {
+    setBlockedContext(null);
+  }
   const latest = useRef({ context, pair, route, address });
   latest.current = { context, pair, route, address };
   // An approval is tied to this exact key and wallet. Clear it on the first
@@ -58,12 +63,12 @@ export function useSigningGate() {
   const run = useCallback(
     async (action: () => Promise<void>) => {
       if (!mounted.current || pending.current) return;
-      setBlocked(null);
+      setBlockedContext(null);
       const current = latest.current;
       const decision = gateDecision({ route: current.route, address: current.address, isLocked: current.pair?.isLocked });
 
       if (decision.action === "blocked") {
-        setBlocked({ context: current.context, message: decision.message });
+        setBlockedContext(current.context);
         return;
       }
 
@@ -108,7 +113,7 @@ export function useSigningGate() {
     onUnlocked,
     onDismiss,
     /** Set when the write cannot proceed and the user cannot fix it here. */
-    blocked: blocked?.context === context ? blocked.message : null,
+    blocked: blockedContext === context && decision.action === "blocked" ? decision.message : null,
     /** Known local blocker, available before a button is pressed. A locked key
      * is not missing: the normal unlock prompt can still resume that action. */
     issue: decision.action === "blocked" ? decision.reason : null,

@@ -7,6 +7,51 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 208, Device signing guidance (#56)
+
+The trading flow explains when to choose a key, unlock this device or switch wallets. Blank device keys and matching wallet addresses padded with spaces cannot pass as separate keys. Restoring a key or switching wallets clears an old refusal without replaying the action.
+
+**Red run.**
+
+With .env.example at 6b36501, 6 failed and 1,933 passed. At 665e882, 9 failed and 2,080 passed with padded wallet, blank key and locked order checks. At 7d4f749, 3 failed and 2,093 passed after adding restore and wallet round trips.
+
+**Green run.**
+
+All 2,096 focused tests passed. The full suite passed 7,172 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 151 layout, 43 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Twelve mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Accept whitespace | Blank unlocked key |
+| Compare untrimmed wallet | Same wallet |
+| Give write prompt for read | Orders and balances |
+| Give read prompt for write | Distinct purpose |
+| Lose wallet switch advice | Wrong wallet |
+| Give unlock prompt without wallet | Connect guidance |
+| Skip key choice | Connected wallet |
+| Restore inline wording | Shared copy |
+| Retain notice after key recovery | Restored key |
+| Retain notice across wallets | Wallet round trip |
+| Suppress current refusal | Connected wallet |
+| Return generic locked message | Locked order |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main fb242c3, #56, #319, the device and unlock wording, order placement, private reads and cancellation. The first green run still allowed a past refusal to reappear after a wallet switch or persist after key restore. Added failing tests, cleared the notice and reviewed the final diff. Locked orders sent no order or session request. Missing backup, delayed unlock and ambiguous submission handling remain separate.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit and independent review. The service tests used local fixtures. No live wallet or venue qualification. Next check unlock dialog access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 6b36501 | src/lib/account/signingGate.test.ts | src/lib/account/signingGate.ts
+- TDD-red: 6b36501 | src/lib/account/signingGate.test.ts | src/copy/unlock.ts
+- TDD-red: 665e882 | src/lib/account/signingGate.test.ts | src/lib/account/signingGate.ts
+- TDD-red: 665e882 | src/core/utils/orderbookService/venue/service.test.ts | src/copy/unlock.ts
+- TDD-red: 7d4f749 | src/lib/account/useSigningGate.test.tsx | src/lib/account/useSigningGate.ts
+
 ## 2026-12-12 - Iteration 207, Advanced chart access (#89)
 
 Advanced chart intervals and retry controls have 44 px minimum targets. They wrap with large text. Loading, empty periods and paused updates have status roles. If the focused retry button disappears, focus returns to the selected interval.

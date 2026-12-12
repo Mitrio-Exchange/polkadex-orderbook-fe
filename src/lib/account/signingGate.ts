@@ -7,26 +7,25 @@
  * anything is signed, and a locked trading key is unlocked and the held action resumed (see
  * `useSigningGate`).
  *
- * Import-free: no keyring, no React.
+ * No keyring or React dependencies.
  */
 
+import { DEVICE_TRADE } from "@/copy/deviceTrade";
+import { UNLOCK } from "@/copy/unlock";
 import { keyElsewhereMessage } from "./backup";
 import type { LocalDeviceProblem } from "@/lib/trade/deviceProblem";
 
 export type SigningRoute = "extension" | "local" | "none";
 
 // What a venue write needs that a wallet extension alone cannot give it.
-export const tradingKeyMessage = (): string =>
-  "Choose a trading account first. Orders and cancels are signed by your trading account in this browser, not by your wallet.";
+export const tradingKeyMessage = (): string => DEVICE_TRADE.reason.chooseKey;
 
 // The venue reads an account only through a session its trading key signs (venue api.md §4).
-export const unlockToReadMessage = (): string => "Unlock your trading account to see its orders and balances.";
-
-export const unlockToSignMessage = (): string => "Unlock your trading account to sign this.";
+export const unlockToReadMessage = (): string => UNLOCK.read;
+export const unlockToSignMessage = (): string => UNLOCK.write;
 
 // The chain says the trading key belongs to another account than the one connected.
-export const otherAccountMessage = (): string =>
-  "This trading account belongs to another wallet account. Select the wallet account it was created for.";
+export const otherAccountMessage = (): string => UNLOCK.wrongWallet;
 
 /**
  * Which signer this write will use.
@@ -46,7 +45,7 @@ export const signingRoute = ({
   if (!mainAddress || !mainAddress.trim()) return "none";
 
   const trade = tradeAddress?.trim() ?? "";
-  if (trade.length === 0 || trade === mainAddress) return "extension";
+  if (trade.length === 0 || trade === mainAddress.trim()) return "extension";
 
   return "local";
 };
@@ -76,19 +75,13 @@ export const gateDecision = ({
     return {
       action: "blocked",
       reason: "connect",
-      message: "Connect a wallet to do this.",
+      message: UNLOCK.connect,
     };
   }
 
   // The extension signs no venue request, so there is nothing it could sign here.
-  if (route === "extension") return { action: "blocked", reason: "chooseKey", message: tradingKeyMessage() };
-
-  if (!address) {
-    return {
-      action: "blocked",
-      reason: "chooseKey",
-      message: "Could not find your trading account. Try reconnecting.",
-    };
+  if (route === "extension" || !address?.trim()) {
+    return { action: "blocked", reason: "chooseKey", message: tradingKeyMessage() };
   }
 
   if (isLocked === undefined) {

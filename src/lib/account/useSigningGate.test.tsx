@@ -68,3 +68,53 @@ it("does not replace an already held action on a repeated click", async () => {
   await act(async () => { await view.result.current.onUnlocked(); });
   expect(first).toHaveBeenCalledOnce(); expect(second).not.toHaveBeenCalled();
 });
+
+it("guides a connected wallet to choose a device key without starting a write", async () => {
+  state.key = "";
+  const view = renderHook(() => useSigningGate());
+  const action = vi.fn();
+  await act(async () => { await view.result.current.run(action); });
+  expect(view.result.current.blocked).toMatch(/choose.*key/i);
+  expect(view.result.current.blocked).not.toMatch(/reconnect|approve|trading account/i);
+  expect(view.result.current.unlockFor).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+  state.main = "";
+  view.rerender();
+  expect(view.result.current.blocked).toBeNull();
+  await act(async () => { await view.result.current.run(action); });
+  expect(view.result.current.blocked).toMatch(/connect a wallet/i);
+  expect(action).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("retires the missing key remedy on restore without retrying a write, locked: %s", async isLocked => {
+  state.pair = undefined;
+  const view = renderHook(() => useSigningGate());
+  const action = vi.fn();
+  await act(async () => { await view.result.current.run(action); });
+  expect(view.result.current.blocked).toBeTruthy();
+  state.pair = { isLocked };
+  view.rerender();
+  expect(view.result.current.issue).toBeNull();
+  expect(view.result.current.blocked).toBeNull();
+  expect(view.result.current.unlockFor).toBeNull();
+  state.pair = undefined;
+  view.rerender();
+  expect(view.result.current.issue).toBe("missingKey");
+  expect(view.result.current.blocked).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+});
+
+it("does not revive a prior refusal after switching wallets and back", async () => {
+  state.key = "";
+  const view = renderHook(() => useSigningGate());
+  const action = vi.fn();
+  await act(async () => { await view.result.current.run(action); });
+  expect(view.result.current.blocked).toBeTruthy();
+  state.main = "wallet-b";
+  view.rerender();
+  state.main = "wallet-a";
+  view.rerender();
+  expect(view.result.current.issue).toBe("chooseKey");
+  expect(view.result.current.blocked).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+});
