@@ -15,16 +15,16 @@ export function RemovalRecoveryFile({ main, recovery: r }: { main: string; recov
   const [preview, setPreview] = useState<{ text: string; file: RequestFile } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const warning = useRef<HTMLParagraphElement>(null);
-  const [problem, setProblem] = useState<{ message: string } | null>(null);
-  const setError = (message: string | null) => setProblem(message ? { message } : null);
+  const [problem, setProblem] = useState<{ message: string; focus: boolean } | null>(null);
+  const setError = (message: string | null, focus = false) => setProblem(message ? { message, focus } : null);
+  const [downloaded, setDownloaded] = useState(false);
   const error = problem?.message;
   const invalid = !!error && !preview && !r.attempt;
   const help = `${id}-help ${id}-public`;
   const errorLink = error ? ` ${id}-error` : "";
   useEffect(() => {
-    if (problem && !invalid) warning.current?.focus();
-  }, [problem, invalid]);
-  const [downloaded, setDownloaded] = useState(false);
+    if (problem?.focus) warning.current?.focus();
+  }, [problem]);
   useEffect(() => () => { generation.current++; }, [main]);
   useEffect(() => {
     if (r.attempt) { generation.current++; setPreview(null); setReading(false); }
@@ -47,11 +47,15 @@ export function RemovalRecoveryFile({ main, recovery: r }: { main: string; recov
       if (generation.current === ticket) setError(describeRemovalFileError(e, "read"));
     } finally { if (generation.current === ticket) setReading(false); }
   };
-  const useFile = async () => {
+  const useFile = async (trigger: HTMLButtonElement) => {
     if (!preview || blocked || reading) return;
     const ticket = ++generation.current; setError(null);
     try { await r.restore(preview.text); if (generation.current === ticket) setPreview(null); }
-    catch (e) { if (generation.current === ticket) setError(describeRemovalFileError(e, "store")); }
+    catch (e) {
+      if (generation.current !== ticket) return;
+      const focus = document.activeElement === trigger || document.activeElement === document.body;
+      setError(describeRemovalFileError(e, "store"), focus);
+    }
   };
   if (!main) return null;
   return <Card className="p-4 flex flex-col gap-3 text-sm">
@@ -63,7 +67,7 @@ export function RemovalRecoveryFile({ main, recovery: r }: { main: string; recov
         aria-describedby={help + (downloaded ? ` ${id}-download` : errorLink)} onClick={() => {
         setDownloaded(false); setError(null);
         try { downloadRemovalFile(r.exportFile(r.attempt!.hash)); setDownloaded(true); }
-        catch { setError(T.fileDownloadFailed); }
+        catch { setError(T.fileDownloadFailed, true); }
       }}>{T.fileSave}</Button>
       {downloaded && <p id={`${id}-download`} role="status">{T.fileDownload}</p>}
       {error === T.fileDownloadFailed && <p ref={warning} tabIndex={-1} id={`${id}-error`} role="alert">{error}</p>}
@@ -84,7 +88,7 @@ export function RemovalRecoveryFile({ main, recovery: r }: { main: string; recov
           <p id={`${id}-review`}>{T.fileReview}</p>
           <p id={`${id}-blocks`}>{T.fileBlocks}</p>
           <Button className="min-h-[44px]" aria-describedby={`${id}-review ${id}-blocks${errorLink}`}
-            disabled={blocked || reading} onClick={() => { void useFile(); }}>{r.busy ? T.fileSaving : T.fileUse}</Button>
+            disabled={blocked || reading} onClick={event => { void useFile(event.currentTarget); }}>{r.busy ? T.fileSaving : T.fileUse}</Button>
           <Button className="min-h-[44px]" variant="secondary" disabled={r.busy} onClick={() => {
             generation.current++;
             setPreview(null);
