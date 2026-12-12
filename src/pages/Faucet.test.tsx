@@ -1,11 +1,17 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { MemoryRouter } from "react-router-dom";
 import { CHAIN } from "@/config/brand";
 import { WALLET } from "@/lib/routes/wallet";
 import { Faucet } from "./Faucet";
 
 const mode = vi.hoisted(() => ({ enabled: true }));
-vi.mock("@/lib/faucet/api", () => ({ faucetEnabled: () => mode.enabled }));
+vi.mock("@/lib/faucet/api", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/faucet/api")>(),
+  faucetEnabled: () => mode.enabled,
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: {} }) }));
 
 it("says test coins have no value and asks the visitor to choose a coin", () => {
@@ -20,4 +26,79 @@ it("offers a route check when test coins are unavailable", () => {
   render(<MemoryRouter><Faucet /></MemoryRouter>);
   expect(screen.getByText(`Test coins only work on test networks. Check the bridge for routes to ${CHAIN.name}.`)).toBeVisible();
   expect(screen.getByRole("link", { name: "Check bridge routes" })).toHaveAttribute("href", WALLET.bridge);
+});
+
+describe("test coin outcomes", () => {
+  const address = "esqZdrqhgH8zy1wqYh1aLKoRyoRWLFbX9M62eKfaTAoK67pJ5";
+  const registered = { success: true, address, created: true };
+  const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  const send = vi.fn<typeof fetch>();
+  beforeEach(() => {
+    mode.enabled = true;
+    localStorage.removeItem("mm.faucet.network");
+    vi.clearAllMocks();
+    vi.stubGlobal("fetch", send.mockReset());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.removeItem("mm.faucet.network");
+  });
+
+  async function request(sepolia = false) {
+    const user = userEvent.setup();
+    render(<MemoryRouter><Faucet /></MemoryRouter>);
+    const [network, token] = screen.getAllByRole("combobox");
+    if (sepolia) await user.selectOptions(network, "sepolia");
+    await user.selectOptions(token, "USDC");
+    await user.type(screen.getByRole("textbox"), sepolia ? "0x" + "a".repeat(40) : address);
+    await user.click(screen.getByRole("button", { name: /request (tokens|coins|test coins)/i }));
+    return user;
+  }
+
+  it("stops before the coin request when registration was refused", async () => {
+    send.mockResolvedValueOnce(response({ success: false, error: "internal detail" }));
+    await request();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(/address/i);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("does not claim coins were sent on a negative reply, Sepolia: %s", async sepolia => {
+    if (!sepolia) send.mockResolvedValueOnce(response(registered));
+    send.mockResolvedValueOnce(response({ success: false, amount: "99", error: "internal detail" }));
+    await request(sepolia);
+    expect(send).toHaveBeenCalledTimes(sepolia ? 1 : 2);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/check|try/i);
+    expect(document.body).not.toHaveTextContent(/internal detail|99 USDC|tokens sent|sent to Sepolia/i);
+  });
+
+  it("leaves a lost coin reply unknown and asks the user to check before retrying", async () => {
+    send.mockResolvedValueOnce(response(registered)).mockRejectedValueOnce(new TypeError("raw transport detail"));
+    await request();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("alert")).toHaveTextContent(/check.*(wallet|balance)/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/cannot tell|could not confirm|do not know/i);
+    expect(JSON.stringify(vi.mocked(toast.error).mock.calls)).not.toContain("raw transport detail");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("gives a wait remedy for a rate limit and clears it on a changed address", async () => {
+    send.mockResolvedValueOnce(response(registered)).mockResolvedValueOnce(response({ error: "upstream detail" }, 429));
+    const user = await request();
+    expect(screen.getByRole("alert")).toHaveTextContent(/wait|later/i);
+    expect(document.body).not.toHaveTextContent("upstream detail");
+    await user.clear(screen.getByRole("textbox"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("retires a confirmed result when another coin is chosen", async () => {
+    send.mockResolvedValueOnce(response(registered)).mockResolvedValueOnce(response({
+      success: true, amount: "7", asset: "USDC", remainingToday: 1, dailyLimit: 2, usedToday: 1,
+    }));
+    const user = await request();
+    expect(screen.getByText(/7 USDC/)).toBeVisible();
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "USDT");
+    expect(screen.queryByText(/7 USDC/)).toBeNull();
+  });
 });

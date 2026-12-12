@@ -42,3 +42,13 @@ describe("faucet client", () => {
     await expect(faucetDrip("5Grw...", "PDEX")).rejects.toThrow("Daily limit reached");
   });
 });
+
+it.each([{ success: false }, {}, { success: "true" }, null])("rejects an unconfirmed coin reply %j", async body => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply(body));
+  await expect(faucetDrip("5Grw...", "USDC")).rejects.toBeInstanceOf(Error);
+});
+
+it("preserves the rate limit status for user guidance even with an opaque response", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({}, 429));
+  await expect(faucetDrip("5Grw...", "USDC")).rejects.toMatchObject({ status: 429 });
+});

@@ -365,3 +365,9 @@ it("includes the MetaMask Polkadot Snap remedy in the checked wallet copy", () =
   })["../lib/connect/extensionList.ts"];
   expect(source).not.toMatch(/reason:\s*["'`]/);
 });
+
+it("checks test coin guidance for a lost reply and a rate limit", () => {
+  const messages = allStrings(DECKS["./faucet.ts"]);
+  expect(messages.some(text => /check.*(wallet|balance)/i.test(text))).toBe(true);
+  expect(messages.some(text => /wait|later/i.test(text))).toBe(true);
+});
