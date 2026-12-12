@@ -1,3 +1,4 @@
+import { Deposit } from "../../src/pages/Deposit";
 import { RpcUnavailable } from "../../src/components/common/RpcUnavailable";
 import { Faucet } from "../../src/pages/Faucet";
 import { PriceChart } from "../../src/components/trading/PriceChart";
@@ -57,7 +58,7 @@ function historySource(kind: "trades" | "orders", date: Date) {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <MemoryRouter initialEntries={[params.has("funds") ? "/wallet" : "/trading/UnitVQ?view=simple"]}>
+  <MemoryRouter initialEntries={[params.has("addFunds") ? "/wallet/deposit" : params.has("funds") ? "/wallet" : "/trading/UnitVQ?view=simple"]}>
     {params.has("startupFailure") ? <RpcUnavailable /> : <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
@@ -161,6 +162,7 @@ createRoot(document.getElementById("root")!).render(
           <div style={{ height: 3000 }} />
         ) : (
           <Routes>
+            <Route path="/wallet/deposit" element={<Deposit />} />
             <Route path="/wallet" element={<Wallet />} />
             <Route path="/trading/:id" element={<Trade />} />
           </Routes>

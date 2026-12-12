@@ -16,7 +16,7 @@ export const useMarkets = () => new URLSearchParams(location.search).has("loadin
 export const useOrderHistory = () => ({ orderHistory: [] });
 export const useProfile = () => ({
   selectedAddresses: {
-    mainAddress: new URLSearchParams(location.search).has("connected") ? "fixture-wallet-address" : "",
+    mainAddress: new URLSearchParams(location.search).has("addFunds") ? "5" + "A".repeat(47) : new URLSearchParams(location.search).has("connected") ? "fixture-wallet-address" : "",
     tradeAddress: new URLSearchParams(location.search).has("funds") ? "fixture-trader" : "",
   },
 });
@@ -53,3 +53,5 @@ export const useCancelOrder = () => ({
 export const useCancelAllOrders = useCreateOrder;
 export const useSimpleOrder = () => ({ mutateAsync: refused });
 export const useProxyAccounts = () => [];
+
+export const useOrderbookService = () => ({ assets: [] });

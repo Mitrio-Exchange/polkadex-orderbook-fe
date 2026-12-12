@@ -7,6 +7,7 @@ import appConfig from "../../vite.config";
 export default defineConfig((env) => {
   const config = appConfig(env);
   const mocks = new Map([
+    ["@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", "providers"],
     ["@/lib/chart/datafeed", "chart-provider"],
     ["@orderbook/core/hooks", "providers"],
     ["@orderbook/core/hooks/useOrderReadiness", "providers"],
