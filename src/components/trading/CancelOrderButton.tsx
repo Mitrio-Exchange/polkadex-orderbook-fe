@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { TERMINAL } from "@/copy/terminal";
 import { useCancelOrder } from "@orderbook/core/hooks";
 
 import {
@@ -45,7 +46,7 @@ export function CancelOrderButton({ order }: { order: CancellableOrder }) {
         // The tooltip carries the REASON. "Already filled" and "we cannot
         // identify this market" call for different responses from the user, so
         // a single disabled state that explains nothing is not enough.
-        title={eligible.canCancel ? "Cancel this order" : eligible.reason}
+        title={eligible.canCancel ? TERMINAL.cancelOne : eligible.reason}
         onClick={async () => {
           if (!eligible.canCancel) return;
           setError(null);
@@ -60,16 +61,13 @@ export function CancelOrderButton({ order }: { order: CancellableOrder }) {
                 quote: eligible.quote,
               });
             } catch (e) {
-              // Never swallowed, and never replaced with a generic apology: the
-              // engine's own words are the only thing that tells a user whether
-              // the order is still live.
               setError(describeCancelError(e));
             }
           });
         }}
         className="text-muted hover:text-down disabled:opacity-40 disabled:hover:text-muted underline underline-offset-2 text-xs"
       >
-        {cancel.isPending ? "Cancelling…" : "Cancel"}
+        {cancel.isPending ? TERMINAL.cancellingOne : TERMINAL.cancel}
       </button>
       {(error || gate.blocked) && (
         <span role="alert" className="block text-[11px] text-down mt-1">
@@ -81,7 +79,7 @@ export function CancelOrderButton({ order }: { order: CancellableOrder }) {
         account={gate.pair}
         // Names the action, so a password box appearing mid-cancel does not
         // read as a phishing prompt.
-        purpose="cancel this order"
+        purpose={TERMINAL.cancelOnePurpose}
         onClose={gate.onDismiss}
         onUnlocked={gate.onUnlocked}
       />

@@ -1,5 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 
+import { TERMINAL } from "@/copy/terminal";
+import { describeCancelError } from "@/lib/orders/cancellable";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useSettingsProvider } from "../providers/public/settings";
 
@@ -19,11 +21,11 @@ export const useCancelOrder = () => {
 
   return useMutation({
     mutationFn: async ({ orderId }: CancelOrderArgs) => {
-      onHandleInfo?.("Cancelling order...");
+      onHandleInfo?.(TERMINAL.cancellingOne);
       await venueService().account(trader).cancel(orderId);
       return orderId;
     },
-    onError: (error: Error) => onHandleError?.(error.message),
-    onSuccess: (e) => onHandleAlert(`Order cancelled: ${e}`),
+    onError: (error: Error) => onHandleError?.(describeCancelError(error)),
+    onSuccess: id => onHandleAlert(TERMINAL.cancelledOne(id)),
   });
 };
