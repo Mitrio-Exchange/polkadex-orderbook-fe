@@ -13,12 +13,12 @@ import { encodeRegistration, type ScopeInput } from "@/venue/codec";
 
 const h = vi.hoisted(() => ({
   main: `0x${"11".repeat(32)}`, proxy: `0x${"22".repeat(32)}`, hash: `0x${"55".repeat(32)}`,
-  service: {} as any, selected: vi.fn(), notification: vi.fn(), success: vi.fn(), added: vi.fn(), queued: vi.fn(),
+  missing: "", service: {} as any, selected: vi.fn(), notification: vi.fn(), success: vi.fn(), added: vi.fn(), queued: vi.fn(),
 }));
 vi.mock("../utils/orderbookService/venue/service", () => ({ venueService: () => h.service }));
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: h.hash, venueId: 1, pallet: "settlement" } } }));
 vi.mock("@aksumite/react-providers", () => ({
-  useUserAccounts: () => ({ wallet: { getPair: () => ({ address: h.proxy }), addFromMnemonic: h.added } }),
+  useUserAccounts: () => ({ wallet: h.missing === "store" ? undefined : { getPair: () => h.missing === "key" ? undefined : ({ address: h.proxy }), addFromMnemonic: h.added } }),
   useTransactionManager: () => ({ addToTxQueue: h.queued }),
 }));
 vi.mock("@orderbook/core/helpers", () => ({ getAddressFromMnemonic: () => h.proxy, enabledFeatures: {} }));
@@ -37,7 +37,7 @@ function Harness({ resume }: { resume?: PendingDevice | null }) {
   return <DeviceSetup markets={markets as never} facts={facts} sponsorEnabled={false} quote="local:7"
     native={{ symbol: "PDEX", decimals: 12 }} onBack={vi.fn()} resume={resume?.approval}
     onEstimate={async () => "1000"} onConfirm={approval => hook.mutateAsync({ mnemonic: "test", name: "device",
-      selectedWallet: { address: h.main, signer: {} } as never, deviceApproval: approval,
+      selectedWallet: (h.missing === "wallet" ? undefined : { address: h.missing === "address" ? " " : h.main, signer: h.missing === "signer" ? undefined : {} }) as never, deviceApproval: approval,
       resumeProxy: approval.checkOnly ? resume?.proxy : undefined })} />;
 }
 const open = (resume?: PendingDevice | null) => render(<QueryClientProvider client={new QueryClient()}><Harness resume={resume} /></QueryClientProvider>);
@@ -46,6 +46,7 @@ const reviewAndConfirm = async () => {
   await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
 };
 beforeEach(() => {
+  h.missing = "";
   localStorage.clear(); vi.clearAllMocks();
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.stubGlobal("navigator", { ...navigator, locks: { request: async (_key: string, _options: unknown, action: (lock: unknown) => unknown) => action({}) } });
@@ -88,6 +89,78 @@ function fixture(reason = "TooManyProxies") {
   return { send, signed, api, owner, events, at, transaction, setHead: (n: number) => { head = n; },
     setSuccess: () => { succeed = true; }, loseResponse: () => { loseResponse = true; } };
 }
+
+describe("device setup before a signature", () => {
+  it("uses checked wallet guidance when the setup message is declined", async () => {
+    const f = fixture();
+    let refusal: unknown;
+    h.service.deviceSetup = {
+      register: async (_request: unknown, options: { main: { sign: (message: Uint8Array) => Promise<unknown> } }) => {
+        try { await options.main.sign(new Uint8Array([1])); }
+        catch (error) { refusal = error; throw error; }
+      },
+    };
+    open();
+    await reviewAndConfirm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.errors.wallet_declined);
+    expect(refusal).toMatchObject({ reason: "wallet_declined", message: T.errors.wallet_declined });
+    expect(store().read()).toBeNull();
+    expect(f.send).not.toHaveBeenCalled();
+  });
+
+  it("can still check an existing receipt without a signer", async () => {
+    const f = fixture();
+    f.loseResponse();
+    const view = open();
+    await reviewAndConfirm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.pending);
+    view.unmount();
+    h.missing = "signer";
+    open(store().read());
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    expect(await screen.findByRole("button", { name: T.review })).toBeEnabled();
+    expect(f.signed.signAsync).toHaveBeenCalledOnce();
+    expect(f.send).toHaveBeenCalledOnce();
+  });
+
+  it.each(["store", "wallet", "key"])("keeps a saved receipt check-only with missing %s", async missing => {
+    const f = fixture();
+    f.loseResponse();
+    const view = open();
+    await reviewAndConfirm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.pending);
+    const saved = store().read();
+    expect(saved?.transaction?.hash).toBe(txHash);
+    view.unmount();
+    h.missing = missing;
+    open(saved);
+    await userEvent.click(screen.getByRole("button", { name: T.check }));
+    const guidance = missing === "key" ? T.restoreKey : missing === "store" ? T.keyStoreUnavailable : T.walletMissing;
+    expect(screen.getByRole("alert")).toHaveTextContent(guidance);
+    expect(screen.getByRole("button", { name: T.check })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: S.confirm })).toBeNull();
+    expect(store().read()).toEqual(saved);
+    expect(f.signed.signAsync).toHaveBeenCalledOnce();
+    expect(f.send).toHaveBeenCalledOnce();
+    expect(h.added).not.toHaveBeenCalled();
+  });
+
+  it.each(["store", "wallet", "address", "signer"])("explains a missing %s without inventing a pending request", async missing => {
+    const f = fixture();
+    h.missing = missing;
+    open();
+    await reviewAndConfirm();
+    const alert = await screen.findByRole("alert");
+    expect(alert).not.toHaveTextContent(T.pending);
+    expect(alert).toHaveTextContent(missing === "store" ? T.keyStoreUnavailable : T.walletMissing);
+    expect(screen.queryByRole("button", { name: T.check })).toBeNull();
+    expect(screen.getByRole("button", { name: S.confirm })).toBeEnabled();
+    expect(store().read()).toBeNull();
+    expect(f.signed.signAsync).not.toHaveBeenCalled();
+    expect(f.send).not.toHaveBeenCalled();
+    expect(h.added).not.toHaveBeenCalled();
+  });
+});
 
 describe("direct setup failure recovery", () => {
   it.each([["TooManyProxies", T.errors.too_many_keys], ["DepositNotAvailable", T.errors.setup_deposit], ["FutureRefusal", T.errors.setup_rejected]])(

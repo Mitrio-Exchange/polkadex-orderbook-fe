@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 142. Local prerequisites no longer turn a fresh device setup into a pending check. The wording audit remains open (#56). Next check setup keyboard access (#89).
+
 2026-12-11, Iteration 141. Simple review actions and long amounts fit the local phone fixtures. Device qualification remains open (#89). Next check wallet setup errors (#56).
 
 2026-12-11, Iteration 140. Device setup distinguishes timing, market data and editable limits. The copy audit remains open (#56). Next check Simple review reflow (#89).

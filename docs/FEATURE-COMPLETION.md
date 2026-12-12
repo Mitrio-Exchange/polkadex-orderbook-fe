@@ -149,6 +149,8 @@ Iteration 140 checked device setup guidance and exact limit correction locally. 
 
 Iteration 141 checked Simple review keyboard access and reflow at 320, 390 and 640 CSS pixels. Physical device evidence remains open (#89).
 
+Iteration 142 checked missing device setup prerequisites and recovery of saved requests locally. Live wallet evidence remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

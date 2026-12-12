@@ -1,3 +1,4 @@
+import { DEVICE_SETUP as SETUP } from "@/copy/deviceSetup";
 import { ADD_FUNDS } from "@/copy/addFunds";
 import { venueConfig } from "@/config/venue";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -347,11 +348,22 @@ describe("trading accounts on the settlement pallet", () => {
     only) were deleted with it; deviceRegistration.test.ts covers both shapes for
     the reviewed path.
   */
+  it("explains why saved setup cannot be submitted as a new approval", async () => {
+    const { result } = renderHook(() => useAddProxyAccount(hooks()), { wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync({ mnemonic: "", name: "device", selectedWallet: funding as never,
+        resumeProxy: "5NewKey", deviceApproval: { mode: "direct", scope: { markets: ["native_local:7"] } } }))
+        .rejects.toMatchObject({ message: SETUP.checkSaved });
+    });
+    expect(venue.deviceSetup.register).not.toHaveBeenCalled();
+    expect(wallet.addFromMnemonic).not.toHaveBeenCalled();
+  });
+
   it("refuses to set up a key without reviewed limits, and sends or keeps nothing", async () => {
     const { result } = renderHook(() => useAddProxyAccount(hooks()), { wrapper });
     await act(async () => {
       await expect(result.current.mutateAsync({ mnemonic: MNEMONIC, name: "n", password: "", selectedWallet: funding as never }))
-        .rejects.toThrow();
+        .rejects.toMatchObject({ kind: "invalid", message: SETUP.reviewFirst });
     });
     expect(sent).toEqual([]);
     expect(venue.calls.addProxy).not.toHaveBeenCalled();

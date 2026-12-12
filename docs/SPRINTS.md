@@ -7,6 +7,51 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-11 - Iteration 142, Wallet setup guidance (#56)
+
+A missing browser key store, wallet, address or signer stops a new device setup before signing. The review gives a local remedy. A saved request stays in check mode, with guidance to restore a missing key. Checking a saved receipt still works without a signer.
+
+**Red run.**
+
+With .env.example ran vitest on useAddProxyAccount.test.tsx. At e69d873 both missing prerequisites showed a pending request. Adding venueFunds.test.tsx, DeviceSetup.test.tsx and copy.test.ts exposed eight failures at f8e78e0 and nine at 3bbeb94 including inconsistent wallet refusal wording. Copy checks rejected jargon and a hard to read sentence. At 4defd05 a missing signer still reached the mock transaction. At 7527b81 the positive receipt check failed when signer checks were applied to reads.
+
+**Green run.**
+
+All 1,909 focused tests passed. The full suite passed 6,603 tests in 289 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 85 layout, 33 hosted, 17 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each probe failed and was restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Replace local store or missing key reason with pending | Saved receipt checks for each |
+| Accept a blank address or missing signer | New setup with each missing prerequisite |
+| Require signer on reads | Saved receipt without signer |
+| Replace approval or resume guidance | Missing limits and saved setup guards |
+| Give a pending message for a declined signature | Setup message refusal |
+| Clear pending on local failure | Saved request remains check-only |
+| Replace wallet guidance with pending | Missing wallet during a check |
+| Restore jargon | Device copy check |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main f06f367, #56, the reviewed limits flow in 6c291f3 and guidance in #247. Traced new setup, a lost reply and reopening the saved receipt through DeviceSetup and useAddProxyAccount. Review found missing address and signer checks, inconsistent refusal wording and the need to preserve read-only checks. Added tests before fixes. Rechecked no new signature or send, saved receipt identity, and unchanged uncertain write handling.
+
+**Remaining work.**
+
+Keep #56 open for the wider wording audit. Next check device review keyboard access and touch targets (#89). Wallet behavior uses test doubles. Live qualification remains open. Used repository UX learnings because the maintained Mitrio file was absent. Obtain the latest file before release.
+
+- TDD-red: e69d873 | src/core/hooks/useAddProxyAccount.test.tsx | src/core/hooks/useAddProxyAccount.ts
+- TDD-red: e69d873 | src/core/hooks/useAddProxyAccount.test.tsx | src/features/connect/DeviceSetup.tsx
+- TDD-red: e69d873 | src/core/hooks/useAddProxyAccount.test.tsx | src/copy/deviceSetup.ts
+- TDD-red: f8e78e0 | src/core/hooks/venueFunds.test.tsx | src/core/hooks/useAddProxyAccount.ts
+- TDD-red: f8e78e0 | src/core/hooks/useAddProxyAccount.test.tsx | src/copy/deviceSetup.ts
+- TDD-red: f8e78e0 | src/core/hooks/useAddProxyAccount.test.tsx | src/core/hooks/useAddProxyAccount.ts
+- TDD-red: 3bbeb94 | src/core/hooks/useAddProxyAccount.test.tsx | src/core/hooks/useAddProxyAccount.ts
+- TDD-red: 4defd05 | src/core/hooks/useAddProxyAccount.test.tsx | src/core/hooks/useAddProxyAccount.ts
+- TDD-red: 7527b81 | src/core/hooks/useAddProxyAccount.test.tsx | src/core/hooks/useAddProxyAccount.ts
+
 ## 2026-12-11 - Iteration 141, Simple review reflow (#89)
 
 Simple buy and sale reviews keep the funding notice, amounts and controls in one scrollable area. Long amounts wrap and Back and Check again have minimum 44 CSS pixel targets.

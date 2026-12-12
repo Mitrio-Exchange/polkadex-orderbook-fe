@@ -51,24 +51,25 @@ export function useAddProxyAccount({
 
   const { mutateAsync, status, error } = useMutation({
     mutationFn: async (addProxyArgs: AddProxyAccountArgs) => {
-      if (!wallet) throw new Error("This browser's key store is not ready yet");
+      if (!wallet) throw new VenueError({ kind: "locked", reason: "setup_store_unavailable", message: T.keyStoreUnavailable });
 
       const { selectedWallet, mnemonic, name, password, deviceApproval, resumeProxy } = addProxyArgs;
-      if (!selectedWallet) throw new Error("Funding account not selected");
+      if (!selectedWallet?.address?.trim() || (!deviceApproval?.checkOnly && !selectedWallet.signer))
+        throw new VenueError({ kind: "invalid", reason: "setup_wallet_missing", message: T.walletMissing });
 
       // Every key is added with the limits the user reviewed. The path that called addProxy with
       // no scope, an unlimited key, is gone (review of sprint 4).
-      if (!deviceApproval) throw new VenueError({ kind: "invalid", message: "Review this device's limits before setup." });
+      if (!deviceApproval) throw new VenueError({ kind: "invalid", message: T.reviewFirst });
       const venue = venueService();
 
-      if (resumeProxy && !deviceApproval.checkOnly) throw new Error("A saved setup can only be checked.");
+      if (resumeProxy && !deviceApproval.checkOnly) throw new VenueError({ kind: "invalid", reason: "setup_pending", message: T.checkSaved });
       const pendingStore = deviceSetupStore(selectedWallet.address);
       const proxy = (deviceApproval.checkOnly ? pendingStore.read()?.proxy : undefined) ?? resumeProxy ?? getAddressFromMnemonic(mnemonic);
       let pair = pairOrUndefined(wallet, proxy);
       const saved = pendingStore;
       {
         if (!pair) {
-          if (resumeProxy || deviceApproval.checkOnly) throw new VenueError({ kind: "locked", message: "Restore this device's key before checking setup." });
+          if (resumeProxy || deviceApproval.checkOnly) throw new VenueError({ kind: "locked", reason: "setup_restore_key", message: T.restoreKey });
           pair = wallet.addFromMnemonic(mnemonic, name, password).pair;
         }
         await saved.lock(async () => {
@@ -102,7 +103,7 @@ export function useAddProxyAccount({
             await venue.deviceSetup.register({ main: selectedWallet.address, proxy, scope: deviceApproval.scope }, {
               main: { ...key, sign: async (message) => {
                 try { return await key.sign(message); }
-                catch { throw new VenueError({ kind: "invalid", reason: "wallet_declined", message: "The wallet did not confirm setup." }); }
+                catch { throw new VenueError({ kind: "invalid", reason: "wallet_declined", message: T.errors.wallet_declined }); }
               } },
               mode: deviceApproval.mode, send: async (call, beforeBlock) => {
                 const signed = await call.signAsync(selectedWallet.address, { signer: selectedWallet.signer })
