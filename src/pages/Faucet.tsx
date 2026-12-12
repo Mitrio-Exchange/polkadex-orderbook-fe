@@ -1,12 +1,12 @@
 import { FAUCET } from "@/copy/faucet";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { RiExternalLinkLine } from "@remixicon/react";
 import { toast } from "sonner";
 
 import { Page, PageTitle } from "./_shared";
-import { Card, Button, Input, Field, Select, Spinner, EmptyState } from "@/ui";
+import { Card, Button, Input, Field, Select, EmptyState } from "@/ui";
 import { sameAddress } from "@/lib/account/sameAddress";
 import { WALLET } from "@/lib/routes/wallet";
 import { CHAIN } from "@/config/brand";
@@ -179,7 +179,14 @@ function FaucetForm() {
     setResult(null);
   }, [network.id, token, address]);
 
+  const networkHintId = useId();
+  const walletHintId = useId();
+  const addressErrorId = useId();
+  const problemId = useId();
+  const showWalletHint = !!connectedAddress && !addressEdited;
   const addressError = addressProblem(network.id, address);
+  const showError = !!address.trim() && !!addressError;
+  const description = [showWalletHint && walletHintId, showError && addressErrorId].filter(Boolean).join(" ");
   const action = primaryAction({ token, address, addressError, submitting });
 
   const request = async () => {
@@ -246,16 +253,17 @@ function FaucetForm() {
   const perform = () => {
     const id = action.kind === "open-token" ? TOKEN_FIELD_ID : ADDRESS_FIELD_ID;
     const el = document.getElementById(id);
-    el?.scrollIntoView({ block: "center", behavior: "smooth" });
-    el?.focus();
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "center", behavior: "instant" });
   };
 
   return (
     <div className="flex flex-col gap-4">
       <Card className="p-5">
-        <Field label="Network" hint={network.purpose}>
+        <Field label="Network">
           <Select
             disabled={submitting}
+            aria-describedby={networkHintId}
             value={network.id}
             onChange={(e) => {
               const next = findFaucetNetwork(e.target.value);
@@ -269,6 +277,8 @@ function FaucetForm() {
             ))}
           </Select>
         </Field>
+
+        <p id={networkHintId} className="text-xs text-muted -mt-1 mb-3.5">{network.purpose}</p>
 
         <Field label="Token">
           <Select
@@ -300,17 +310,12 @@ function FaucetForm() {
           </p>
         )}
 
-        <Field
-          label={`${network.name} wallet address`}
-          hint={
-            connectedAddress && !addressEdited
-              ? FAUCET.walletHint
-              : undefined
-          }
-        >
+        <Field label={`${network.name} wallet address`}>
           <Input
             disabled={submitting}
             id={ADDRESS_FIELD_ID}
+            aria-invalid={showError || undefined}
+            aria-describedby={description || undefined}
             value={address}
             autoComplete="off"
             spellCheck={false}
@@ -326,11 +331,12 @@ function FaucetForm() {
           />
         </Field>
 
+        {showWalletHint && <p id={walletHintId} className="text-xs text-muted">{FAUCET.walletHint}</p>}
         {/* Shown only once there is something in the box. Validating an empty
             field while someone is still typing reads as though the form is
             broken (learnings 2.1). */}
-        {address.trim() !== "" && addressError && (
-          <p className="text-xs text-down">{addressError}</p>
+        {showError && (
+          <p id={addressErrorId} className="text-xs text-down">{addressError}</p>
         )}
       </Card>
 
@@ -338,48 +344,54 @@ function FaucetForm() {
         full
         size="lg"
         type="button"
-        disabled={action.kind === "blocked"}
-        onClick={action.kind === "submit" ? request : perform}
+        disabled={!submitting && action.kind === "blocked"}
+        aria-busy={submitting || undefined}
+        aria-disabled={submitting || undefined}
+        aria-describedby={problem ? problemId : undefined}
+        onClick={submitting ? undefined : action.kind === "submit" ? request : perform}
       >
-        {submitting && <Spinner className="w-4 h-4" />}
+        {submitting && <span aria-hidden="true" className="spinner w-4 h-4" />}
         {action.label}
       </Button>
 
-      {problem && <p role="alert" className="text-sm text-down">{problem}</p>}
-      {result && (
-        <Card className="p-5 flex flex-col gap-2">
-          <div className="font-semibold text-sm">{result.title}</div>
-          <p className="text-sm text-muted">{result.body}</p>
-          {result.remaining && (
-            <p className="text-xs text-muted">{result.remaining}</p>
-          )}
-          {result.explorerUrl && (
-            <a
-              href={result.explorerUrl}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="text-xs text-accent-2 inline-flex items-center gap-1 self-start hover:underline"
-            >
-              {FAUCET.details}
-              <RiExternalLinkLine className="w-3.5 h-3.5" />
-            </a>
-          )}
-          {/* The next step, named. A success screen that stops at "sent" leaves
-              the user to work out that funding and trading are two balances -
-              which section 6 of the learnings calls the hardest thing here to
-              explain. */}
-          {network.id === "polkadex" && (
-            <Link to={WALLET.transfer} className="text-xs text-accent-2 self-start hover:underline">
-              {FAUCET.addToTrade}
-            </Link>
-          )}
-          {network.id === "sepolia" && (
-            <Link to={WALLET.bridge} className="text-xs text-accent-2 self-start hover:underline">
-              {FAUCET.bridgeTo(CHAIN.name)}
-            </Link>
-          )}
-        </Card>
-      )}
+      {problem && <p id={problemId} role="alert" className="text-sm text-down">{problem}</p>}
+      <div role="status" className={result ? undefined : "sr-only"}>
+        {submitting && action.label}
+        {result && (
+          <Card className="p-5 flex flex-col gap-2">
+            <div className="font-semibold text-sm">{result.title}</div>
+            <p className="text-sm text-muted">{result.body}</p>
+            {result.remaining && (
+              <p className="text-xs text-muted">{result.remaining}</p>
+            )}
+            {result.explorerUrl && (
+              <a
+                href={result.explorerUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="min-h-[44px] min-w-[44px] text-xs text-accent-2 inline-flex items-center gap-1 self-start hover:underline"
+              >
+                {FAUCET.details}
+                <RiExternalLinkLine className="w-3.5 h-3.5" />
+              </a>
+            )}
+            {/* The next step, named. A success screen that stops at "sent" leaves
+                the user to work out that funding and trading are two balances -
+                which section 6 of the learnings calls the hardest thing here to
+                explain. */}
+            {network.id === "polkadex" && (
+              <Link to={WALLET.transfer} className="inline-flex items-center min-h-[44px] min-w-[44px] text-xs text-accent-2 self-start hover:underline">
+                {FAUCET.addToTrade}
+              </Link>
+            )}
+            {network.id === "sepolia" && (
+              <Link to={WALLET.bridge} className="inline-flex items-center min-h-[44px] min-w-[44px] text-xs text-accent-2 self-start hover:underline">
+                {FAUCET.bridgeTo(CHAIN.name)}
+              </Link>
+            )}
+          </Card>
+        )}
+      </div>
     </div>
   );
 }
