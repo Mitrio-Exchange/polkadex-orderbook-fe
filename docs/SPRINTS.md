@@ -7,6 +7,49 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 180, Advanced shortcut guidance (#56)
+
+Advanced keyboard help explains that Enter opens review by default and sends after checks when review is disabled. It follows Settings and storage changes, hides that shortcut on disconnect and explains price selection separately.
+
+**Red run.**
+
+With .env.example, Vitest Trade.drafts.test.tsx at 477c86f reported 3 failed and 59 passed. The old help said "Enter submits" for review, direct placement and focused book prices. At 0074913, 4 failed and 59 passed including same-tab changes and focus. At 383a3b6 one failed and 63 passed for disconnect and order wording. Chrome with .env.ipfs.example showed "Enter opens a review" while signed out.
+
+**Green run.**
+
+All 1,958 focused draft, Advanced, Settings and copy tests passed after simplifying the text to meet the reading and vocabulary checks. The full suite passed 6,965 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 89 layout, 36 hosted, 22 static-site and one maintenance case. Signed-out help fit at 320px and 200% text.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Read once per render without subscription | Settings change while typing |
+| Freeze the initial value | Storage change after skipping |
+| Remove connection check | Wallet disconnect |
+| Reverse preference | Default review |
+| Omit focus scope | Amount field |
+| Restore unconditional submission wording | Default review |
+| Promise review when skipped | Direct placement |
+| Drop price instructions | Enter on focused ask |
+
+**Pre-submission review.**
+
+Checked the full diff against main aca82cc, #56, #291 keyboard access and #290 price notices. Followed Enter from the active side through the review preference, readiness checks and focused controls. Review caught a signed-out shortcut with no corresponding button. Added failing disconnect and browser tests before fixing it. Rechecked conditional help, copy checks and changes from another tab. No order handling changed.
+
+**Remaining work.**
+
+Keep #56 open for the wider vocabulary and remedy audit and independent review. The browser used a local market. Placement used test doubles. Next check Advanced order option touch targets and reflow (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 477c86f | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+- TDD-red: 477c86f | src/pages/Trade.drafts.test.tsx | src/copy/terminal.ts
+- TDD-red: 0074913 | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+- TDD-red: 0074913 | src/pages/Trade.drafts.test.tsx | src/copy/terminal.ts
+- TDD-red: 383a3b6 | src/pages/Trade.drafts.test.tsx | src/pages/Trade.tsx
+- TDD-red: 383a3b6 | src/pages/Trade.drafts.test.tsx | src/copy/terminal.ts
+- TDD-red: 383a3b6 | e2e/tests/13-wallet-draft.spec.ts | src/pages/Trade.tsx
+
 ## 2026-12-12 - Iteration 179, Book row access (#89)
 
 Advanced book prices and the tick selector have at least 44px touch targets. Keyboard focus stays visible. Long numbers wrap in separate columns. Each side scrolls from the best price while preserving the row order and exact selection.

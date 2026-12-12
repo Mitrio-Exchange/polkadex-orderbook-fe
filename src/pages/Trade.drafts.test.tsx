@@ -1,3 +1,4 @@
+import { saveSkipAdvancedReview } from "@/lib/trade/orderReviewPreference";
 import { scopedKey } from "@/config/activeNetwork";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,7 +52,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useCreateOrder: () => ({ mutateAsync: state.place, isPending: false }),
   useCancelAllOrders: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => true }));
+vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => !!state.main }));
 vi.mock("@/lib/account/useSigningGate", async () => {
   const { useRef, useState } = await import("react");
   return { useSigningGate: () => {
@@ -696,6 +697,66 @@ it("consumes one approval once even if two unlock callbacks resume together", as
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Place order" }));
   await userEvent.click(screen.getByRole("button", { name: "Unlock test key" }));
   expect(state.place).toHaveBeenCalledTimes(1);
+});
+
+const shortcutHelp = () => screen.getByText(/B selects Buy/);
+
+it("updates shortcut help when Settings changes with an amount focused", async () => {
+  open(); await toPro(); await enterPro();
+  const amount = screen.getByRole("textbox", { name: /Amount/ });
+  act(() => { saveSkipAdvancedReview(true); });
+  expect(amount).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect(state.place).not.toHaveBeenCalled();
+  expect(shortcutHelp()).toHaveTextContent(/outside .*controls/i);
+  expect(shortcutHelp()).toHaveTextContent(/Enter sends .*without review/i);
+  act(() => { saveSkipAdvancedReview(false); });
+  expect(shortcutHelp()).toHaveTextContent(/Enter opens .*review/i);
+  expect(amount).toHaveValue("12.3");
+});
+
+it("retires Enter placement guidance when the wallet disconnects", async () => {
+  const view = openQuick(); await toPro();
+  expect(shortcutHelp()).toHaveTextContent(/Enter sends the order without review/i);
+  state.main = ""; state.key = ""; view.redraw();
+  expect(shortcutHelp()).not.toHaveTextContent(/Enter (sends|opens)/i);
+  expect(shortcutHelp()).toHaveTextContent(/on a book price/i);
+});
+
+it("explains that Enter opens review by default", async () => {
+  open(); await toPro(); await enterPro();
+  (document.activeElement as HTMLElement).blur();
+  const help = shortcutHelp();
+  fireEvent.keyDown(document.body, { key: "Enter" });
+  expect(screen.getByRole("dialog", { name: "Check your order" })).toBeVisible();
+  expect(state.place).not.toHaveBeenCalled();
+  expect(help).toHaveTextContent(/Enter opens .*review/i);
+  expect(help).not.toHaveTextContent(/Enter (submits|sends)/i);
+});
+
+it("warns that Enter sends without review only while skipping is enabled", async () => {
+  openQuick(); await toPro(); await enterPro();
+  (document.activeElement as HTMLElement).blur();
+  const help = shortcutHelp();
+  await act(async () => { fireEvent.keyDown(document.body, { key: "Enter" }); });
+  expect(state.place).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog", { name: "Check your order" })).toBeNull();
+  expect(help).toHaveTextContent(/Enter sends .*without review/i);
+  localStorage.removeItem(skipKey);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  expect(shortcutHelp()).toHaveTextContent(/Enter opens .*review/i);
+  expect(shortcutHelp()).not.toHaveTextContent(/without review/i);
+});
+
+it("distinguishes Enter on a book price from the send shortcut", async () => {
+  openQuick(); await toPro(); await enterPro();
+  const row = screen.getByRole("button", { name: "Use ask price 0.8 USDT" });
+  fireEvent.change(screen.getByRole("textbox", { name: /Price/ }), { target: { value: "0.7" } });
+  row.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("0.8");
+  expect(state.place).not.toHaveBeenCalled();
+  expect(shortcutHelp()).toHaveTextContent(/on a book price, Enter .*price/i);
 });
 
 it("routes Advanced shortcuts through the active draft and review, yielding to typing, controls and dialogs", async () => {

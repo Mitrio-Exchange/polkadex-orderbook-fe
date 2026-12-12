@@ -38,7 +38,7 @@ import { fillIntent, type BookRow, type OrderType } from "@/lib/trading/clickToF
 import { OrderbookSide } from "@/components/trading/OrderbookSide";
 import { OrderOptions } from "@/components/trading/OrderOptions";
 import { captureOrder, reviewMatches, reviewMarketKey, REVIEW_MAX_AGE_MS, type AdvancedReview } from "@/lib/trade/advancedReview";
-import { skipAdvancedReview } from "@/lib/trade/orderReviewPreference";
+import { skipAdvancedReview, useSkipAdvancedReview } from "@/lib/trade/orderReviewPreference";
 import { AdvancedOrderReview } from "@/components/trading/AdvancedOrderReview";
 import { DEFAULT_OPTIONS, settleOptions } from "@/lib/trade/orderOptions";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
@@ -238,6 +238,8 @@ type AdvancedFormProps = { draft: AdvancedDraft; setDraft: Dispatch<SetStateActi
   selectSide: (side: Side) => void; wide: boolean; onBusyChange: (busy: boolean) => void; focusAmount?: boolean };
 
 function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyChange, focusAmount }: { market: Market; id: string } & TerminalProps) {
+  const connected = useIsConnected();
+  const skipReview = useSkipAdvancedReview();
   const [wide, setWide] = useState(() => window.matchMedia?.("(min-width: 1280px)").matches ?? false);
   useEffect(() => {
     const media = window.matchMedia?.("(min-width: 1280px)");
@@ -339,7 +341,9 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
             </fieldset>
           ))}
         </div>
-        <p className="mt-2 text-xs text-muted">{TERMINAL.shortcuts}</p>
+        <p className="mt-2 text-xs text-muted">
+          {TERMINAL.shortcuts} {connected && (skipReview ? TERMINAL.sendShortcut : TERMINAL.reviewShortcut)} {TERMINAL.priceShortcut}
+        </p>
       </div>
       <span aria-live="polite" className="sr-only">
         {announcedDraft && TERMINAL.switchedToLimit(
