@@ -125,7 +125,7 @@ export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
 
   const lines: FeeLine[] = [
     {
-      label: "Network fee on " + input.sourceNativeTicker.toUpperCase(),
+      label: BRIDGE.sourceFee(input.sourceNativeTicker.toUpperCase()),
       token: input.sourceNativeTicker,
       // NOT zero. The wallet quotes this at signing time and we genuinely do
       // not know it here; showing 0 would be a number the user could act on,
@@ -133,10 +133,10 @@ export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
       amount: null,
       certainty: "quoted-at-signing",
       payer: "source-wallet",
-      note: "Your wallet shows this before you approve.",
+      note: BRIDGE.feeReview,
     },
     {
-      label: `Bridge fee (${(rate * 100).toFixed(2)}%)`,
+      label: BRIDGE.bridgeFee((rate * 100).toFixed(2)),
       token: input.assetTicker,
       amount: relayerFee,
       certainty: "known",
@@ -149,17 +149,17 @@ export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
   // problem they do not have.
   if (gas.state === "needs-gas" || gas.state === "will-auto-convert") {
     lines.push({
-      label: `${CHAIN.name} network fee`,
+      label: BRIDGE.networkFee(CHAIN.name),
       token: CHAIN.nativeSymbol,
       amount: gas.needed,
       certainty: "known",
       payer: "polkadex-account",
       note:
         gas.state === "will-auto-convert"
-          ? `Taken from this deposit automatically - you do not need ${CHAIN.nativeSymbol} first.`
+          ? BRIDGE.convertedFee
           : gas.hasSome
             ? BRIDGE.partialFee(CHAIN.nativeSymbol)
-            : `${CHAIN.name} charges this in ${CHAIN.nativeSymbol}, and you do not hold any yet.`,
+            : BRIDGE.emptyFeeWallet(CHAIN.name, CHAIN.nativeSymbol),
     });
   }
 
@@ -186,19 +186,12 @@ export const gasExplanation = (gas: GasReadiness, assetTicker: string): string |
       return null;
 
     case "will-auto-convert":
-      return `${CHAIN.name} charges network fees in ${CHAIN.nativeSymbol}. You do not hold any yet, so a small slice of this deposit (about ${gas.needed} ${CHAIN.nativeSymbol} worth) is converted for you on arrival. Nothing to do.`;
+      return BRIDGE.conversion(CHAIN.name, CHAIN.nativeSymbol, gas.needed);
 
     case "needs-gas":
       if (gas.hasSome) return BRIDGE.topUp(CHAIN.nativeSymbol, CHAIN.name);
-      // NO FAUCET ON MAINNET. MM launches straight to mainnet with real tokens
-      // only, so the remedy this used to name will not exist. Pointing a user
-      // at a facility that is not there is worse than admitting the problem.
-      //
-      // And without the auto-swap this is a CLOSED LOOP, not an inconvenience:
-      // you need PDEX to receive a bridged token, you cannot get PDEX without
-      // bridging, and there is no third way in. The honest sentence says so and
-      // names the only real exit - arrive holding some PDEX already.
-      return `${CHAIN.name} charges network fees in ${CHAIN.nativeSymbol}, and you hold none. You need about ${gas.needed} ${CHAIN.nativeSymbol} before this ${assetTicker} can reach you - and bridging ${assetTicker} will not produce it. Bridge ${CHAIN.nativeSymbol} first, or send some to your ${CHAIN.name} address from an account that already holds it.`;
+      // A bridge that requires the fee coin cannot supply it for this transfer.
+      return BRIDGE.needFeeCoin(CHAIN.name, CHAIN.nativeSymbol, gas.needed, assetTicker);
   }
 };
 
@@ -207,9 +200,9 @@ export const groupByPayer = (
   lines: FeeLine[]
 ): { payer: FeeLine["payer"]; heading: string; lines: FeeLine[] }[] => {
   const headings: Record<FeeLine["payer"], string> = {
-    "source-wallet": "Paid from your wallet",
-    "from-the-amount": "Taken from the amount",
-    "polkadex-account": `Paid on ${CHAIN.name}`,
+    "source-wallet": BRIDGE.walletPayer,
+    "from-the-amount": BRIDGE.amountPayer,
+    "polkadex-account": BRIDGE.networkPayer(CHAIN.name),
   };
 
   const order: FeeLine["payer"][] = [

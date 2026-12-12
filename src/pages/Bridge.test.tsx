@@ -10,6 +10,7 @@ import { Bridge } from "./Bridge";
 
 const wallet = vi.hoisted(() => ({
   live: true,
+  nativeBalance: 2 as number | null,
   chainId: 0,
   main: "trader",
   evm: "0x1234567890123456789012345678901234567890",
@@ -43,7 +44,7 @@ vi.mock("wagmi", () => ({
 }));
 vi.mock("@web3modal/wagmi/react", () => ({ useWeb3Modal: () => ({ open: wallet.open }) }));
 vi.mock("@/lib/hyperbridge/useSubstrateNativeBalance", () => ({
-  useSubstrateNativeBalance: () => ({ balance: 2 }),
+  useSubstrateNativeBalance: () => ({ balance: wallet.nativeBalance }),
 }));
 vi.mock("@/lib/hyperbridge/ethereumToSubstrate", () => ({ transferTokens: wallet.inbound }));
 vi.mock("@/lib/hyperbridge/substrateToEthereum", () => ({ transferSubstrateToEvm: wallet.outbound }));
@@ -60,6 +61,7 @@ const send = () => fireEvent.click(screen.getByRole("button", { name: /^(Bridge|
 beforeEach(() => {
   vi.resetAllMocks();
   wallet.live = true;
+  wallet.nativeBalance = 2;
   activeNetwork.network = "testnet";
   wallet.chainId = sepolia.id;
   wallet.main = "trader";
@@ -250,4 +252,57 @@ it("shows a decimal example on a bad bridge amount and clears it on correction",
   expect(warning).not.toBeInTheDocument();
   expect(wallet.inbound).not.toHaveBeenCalled();
   expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it("describes the source fee before confirmation in both preview directions", () => {
+  wallet.live = false;
+  render(<Bridge />);
+  enterAmount();
+  for (const coin of ["ETH", CHAIN.nativeSymbol]) {
+    expect(screen.getByText("Network fee in " + coin)).toBeVisible();
+    expect(screen.getByText(/before you confirm/i)).toBeVisible();
+    expect(screen.queryByText(/before you approve/i)).toBeNull();
+    expect(screen.getByText("Your wallet shows this fee.")).toBeVisible();
+    swap();
+  }
+  expect(wallet.inbound).not.toHaveBeenCalled();
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it("explains how to fund a wallet with no fee coin without another bridge attempt", () => {
+  wallet.nativeBalance = 0;
+  render(<Bridge />);
+  enterAmount();
+  const warning = screen.getByRole("alert");
+  expect(warning).toHaveTextContent("1.5 " + CHAIN.nativeSymbol);
+  expect(warning).toHaveTextContent("ETH");
+  expect(warning).toHaveTextContent(/from another wallet/i);
+  expect(warning).not.toHaveTextContent(/bridge .*first|faucet|nothing to do/i);
+  expect(wallet.inbound).not.toHaveBeenCalled();
+});
+
+it.each([[0.5, "1"], [0.49999999, "1.00000001"], [1.49999999, "less than 0.000001"]] as const)(
+  "distinguishes the extra fee coin needed from the total when the balance is %s", (held, extra) => {
+    wallet.nativeBalance = held;
+    render(<Bridge />);
+    enterAmount();
+    expect(screen.getByText("1.5 " + CHAIN.nativeSymbol)).toBeVisible();
+    expect(screen.getByText("You need " + extra + " " + CHAIN.nativeSymbol + " more.")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("Move more");
+  },
+);
+
+it("never rounds a small positive bridge fee or receipt down to zero", () => {
+  wallet.live = false;
+  render(<Bridge />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "0.0000001" } });
+  expect(screen.getAllByText("less than 0.000001 ETH")).toHaveLength(2);
+  expect(screen.queryByText("0 ETH")).toBeNull();
+});
+
+it("keeps a true zero separate from a fee below display precision", () => {
+  wallet.live = false;
+  render(<Bridge />);
+  expect(screen.queryByText(/less than 0.000001/)).toBeNull();
+  expect(screen.getAllByText("0 ETH")).toHaveLength(2);
 });
