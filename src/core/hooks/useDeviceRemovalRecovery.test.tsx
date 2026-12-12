@@ -71,6 +71,22 @@ describe("recovery node access", () => {
     for (const control of [summary, input, check]) expect(control).toHaveClass("min-h-[44px]");
   });
 
+  it("keeps each recovery node field and check description local to its panel", async () => {
+    state.attempts.set(state.main, pending());
+    render(<><Panel /><Panel /></>, { wrapper });
+    for (const summary of await screen.findAllByText(T.nodeTitle)) await userEvent.click(summary);
+    const inputs = screen.getAllByLabelText(T.nodeLabel);
+    expect(inputs).toHaveLength(2);
+    expect(inputs[0].id).not.toBe(inputs[1].id);
+    const actions = screen.getAllByRole("button", { name: T.nodeCheck });
+    expect(actions).toHaveLength(2);
+    for (const action of actions) {
+      const ids = action.getAttribute("aria-describedby")!.split(" ");
+      expect(ids).toHaveLength(3);
+      for (const id of ids) expect(action.closest("form")).toContainElement(document.getElementById(id));
+    }
+  });
+
   it("describes trust and scope on the check action before contacting a node", async () => {
     const { check } = await begin();
     expect(check).toHaveAccessibleDescription(expect.stringContaining(T.nodeTrust));
