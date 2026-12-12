@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
-import { faucetEnabled, faucetDrip, faucetRegister } from "./api";
+import { faucetEnabled, faucetDrip, faucetDripSepolia, faucetRegister } from "./api";
 
 /*
  * What leaves the browser. The faucet key is the service's only protection, so
@@ -51,4 +51,23 @@ it.each([{ success: false }, {}, { success: "true" }, null])("rejects an unconfi
 it("preserves the rate limit status for user guidance even with an opaque response", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({}, 429));
   await expect(faucetDrip("5Grw...", "USDC")).rejects.toMatchObject({ status: 429 });
+});
+
+it("does not confirm a different coin or destination", async () => {
+  const address = "0x" + "a".repeat(40);
+  vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(reply({ success: true, asset: "USDT" }))
+    .mockResolvedValueOnce(reply({ success: true, address: "0x" + "b".repeat(40), token: "USDC" }))
+    .mockResolvedValueOnce(reply({ success: true, token: "USDT", address }));
+  await expect(faucetDrip("5Grw...", "USDC")).rejects.toBeInstanceOf(Error);
+  await expect(faucetDripSepolia(address, "USDC")).rejects.toBeInstanceOf(Error);
+  await expect(faucetDripSepolia(address, "USDC")).rejects.toBeInstanceOf(Error);
+});
+
+it("accepts a matching Sepolia reply with checksum casing", async () => {
+  const address = "0x" + "a".repeat(40);
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({
+    success: true, address: "0x" + "A".repeat(40), token: "USDC", amount: "1",
+  }));
+  await expect(faucetDripSepolia(address, "USDC")).resolves.toMatchObject({ success: true });
 });

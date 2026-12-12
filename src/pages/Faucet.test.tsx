@@ -101,4 +101,33 @@ describe("test coin outcomes", () => {
     await user.selectOptions(screen.getAllByRole("combobox")[1], "USDT");
     expect(screen.queryByText(/7 USDC/)).toBeNull();
   });
+
+  it("keeps the chosen destination fixed during registration and the request", async () => {
+    let finish!: (r: Response) => void;
+    send.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce(response({ success: true, asset: "USDC", amount: "7" }));
+    await request();
+    for (const field of [...screen.getAllByRole("combobox"), screen.getByRole("textbox")]) {
+      expect(field).toBeDisabled();
+    }
+    finish(response(registered));
+    expect(await screen.findByText(/7 USDC/)).toBeVisible();
+    expect(screen.getByRole("textbox")).toBeEnabled();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows an unknown outcome for a gateway error after a request", async () => {
+    send.mockResolvedValueOnce(response({ error: "proxy trace" }, 502));
+    await request(true);
+    expect(screen.getByRole("alert")).toHaveTextContent(/check.*wallet/i);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/failed|proxy trace/i);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a correction for a rejected test coin request", async () => {
+    send.mockResolvedValueOnce(response({ error: "wire detail" }, 400));
+    await request(true);
+    expect(screen.getByRole("alert")).toHaveTextContent(/check.*address/i);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/wire detail/i);
+  });
 });
