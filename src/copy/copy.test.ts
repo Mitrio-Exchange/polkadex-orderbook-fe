@@ -389,5 +389,5 @@ it("keeps connection labels and guidance in checked copy", () => {
   });
   const helper = sources["../lib/chain/connectionStatus.ts"];
   expect(helper).toMatch(/from ["']@\/copy\//);
-  expect(helper).not.toMatch(/return "(Connected|Connecting|No connection)"|`No connection to/);
+  expect(helper).not.toMatch(/(?:return|=>)\s*["'`](Connected|Connecting|No connection)["'`]|`No connection to/);
 });

@@ -111,3 +111,8 @@ it("asks people to wait before placing a new trade and to avoid a duplicate", ()
   expect(connectionWarning()).toMatch(/wait.*new trade/i);
   expect(connectionWarning()).toMatch(/do not try again.*(unsure|not sure)/i);
 });
+
+it("distinguishes a ready connection from an attempt in progress", () => {
+  expect(apiConnectionLabel("connected")).toBe("Connected");
+  expect(apiConnectionLabel("connecting")).toBe("Connecting");
+});
