@@ -336,7 +336,9 @@ describe("buying with the Simple view", () => {
     await user.keyboard("{Enter}");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
     const edit = await screen.findByRole("button", { name: T.tryAgain });
-    edit.focus();
+    expect(screen.getByRole("button", { name: T.done })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(edit).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.queryByRole("dialog")).toBeNull();
     const amount = screen.getByRole("textbox");
@@ -345,6 +347,16 @@ describe("buying with the Simple view", () => {
     await user.keyboard("{Control>}a{/Control}20");
     expect(amount).toHaveValue("20");
     expect(state.mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the editable amount description with its own form", async () => {
+    const user = userEvent.setup();
+    open();
+    open();
+    const [first, second] = screen.getAllByRole("textbox");
+    await user.type(second, "9999");
+    expect(second).toHaveAccessibleDescription(/spend up to/i);
+    expect(first).not.toHaveAccessibleDescription(/spend up to/i);
   });
 
   it("returns keyboard focus to the opener on review Back without sending", async () => {
