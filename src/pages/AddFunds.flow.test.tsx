@@ -839,6 +839,7 @@ describe("transfer reference recovery", () => {
     const view = render(<TransferReference hash={hash} />);
     const copy = screen.getByRole("button", { name: P.copy });
     await user.click(copy);
+    expect(copy).toHaveAttribute("aria-disabled", "true");
     expect(copy).toHaveAttribute("aria-busy", "true");
     await user.keyboard("{Enter}");
     expect(write).toHaveBeenCalledOnce();
