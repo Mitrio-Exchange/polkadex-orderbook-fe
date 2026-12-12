@@ -35,7 +35,7 @@ export const SHELL = {
     `Browse pairs on ${exchange}. You hold the keys to your wallet on ${network}.`,
   /** The logo link, for screen readers. The name comes from BRAND. */
   home: (name: string) => `${name} home`,
-  testTokens: "Test tokens",
+  testTokens: TERMS.testCoins,
   addFunds: TERMS.addFunds,
   /** The account menu button, for screen readers: on a phone it shows no address. */
   wallet: (address: string) => `Your wallet ${address}`,

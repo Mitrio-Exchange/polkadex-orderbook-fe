@@ -213,4 +213,23 @@ describe("test coin outcomes", () => {
     await request(true);
     expect(screen.getByRole("button", { name: /request/i })).toHaveAccessibleDescription(/wait|later/i);
   });
+
+  it("uses the same coin wording from selection through the confirmed result", async () => {
+    send.mockResolvedValueOnce(response(registered)).mockResolvedValueOnce(response({
+      success: true, amount: "7", asset: "USDC", remainingToday: -1, dailyLimit: 5,
+    }));
+    const user = userEvent.setup();
+    render(<MemoryRouter><Faucet /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "Test coins" })).toBeVisible();
+    const coin = screen.getByRole("combobox", { name: "Coin" });
+    expect(screen.getByRole("button", { name: "Choose a coin" })).toBeEnabled();
+    await user.selectOptions(coin, "USDC");
+    await user.type(screen.getByRole("textbox"), address);
+    await user.click(screen.getByRole("button", { name: "Request test coins" }));
+    const result = screen.getByRole("status");
+    expect(result).toHaveTextContent("7 USDC");
+    expect(result).toHaveTextContent(CHAIN.name);
+    expect(result).not.toHaveTextContent(/tomorrow|daily limit/i);
+    expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toEqual({ address, asset: "USDC" });
+  });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 
+import { copyProblems } from "@/copy/check";
 import { CHAIN } from "@/config/brand";
 import {
   FAUCET_NETWORKS,
@@ -169,7 +170,7 @@ describe("primaryAction", () => {
       it. Learnings 5.8 row two: show it enabled, and make it PERFORM the step.
     */
     const action = primaryAction(base);
-    expect(action.label).toBe("Select a token");
+    expect(action.label).toBe("Choose a coin");
     expect(action.kind).toBe("open-token");
   });
 
@@ -205,7 +206,7 @@ describe("primaryAction", () => {
   it("submits when everything is answered", () => {
     const action = primaryAction({ ...base, token: token("USDT"), address: SS58 });
     expect(action.kind).toBe("submit");
-    expect(action.label).toBe("Request tokens");
+    expect(action.label).toBe("Request test coins");
   });
 
   it("is never disabled while a step remains that the button could perform", () => {
@@ -376,5 +377,52 @@ describe("remainingCopy", () => {
     const out = remainingCopy({ remainingToday: 2 });
     expect(out).toContain("2 more requests today");
     expect(out).not.toContain("out of");
+  });
+});
+
+describe("test coin guidance", () => {
+  it("uses the same words for the destination and the fee reserve as the form", () => {
+    expect(DEFAULT_FAUCET_NETWORK.purpose).toMatch(/wallet/i);
+    expect(DEFAULT_FAUCET_NETWORK.purpose).toMatch(/funds|balance/i);
+    expect(nativeTokenNote()).toMatch(/wallet/i);
+    for (const text of [...FAUCET_NETWORKS.map(network => network.purpose), nativeTokenNote()]) {
+      expect(text).not.toMatch(/funding account|trading account/i);
+    }
+  });
+
+  it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1, 6])("does not show a misleading remaining count of %s against a limit of five", remainingToday => {
+    expect(remainingCopy({ remainingToday, dailyLimit: 5 })).toBeNull();
+  });
+
+  it.each([-1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1])("omits a malformed daily limit of %s", dailyLimit => {
+    expect(remainingCopy({ remainingToday: 2, dailyLimit })).toBe("2 more requests today.");
+  });
+
+  it("identifies the destination network on both confirmations", () => {
+    const coin = token("USDC");
+    const local = dripSummary({ amount: "7", token: coin, network: "polkadex" });
+    expect(local.title).toContain(CHAIN.name);
+    expect(local.title).not.toMatch(/tokens/i);
+    expect(dripSummary({ amount: "7", token: coin, network: "sepolia" }).title).toMatch(/Sepolia/);
+  });
+});
+
+describe("network-specific test coin guidance", () => {
+  it("does not accept an incomplete Ethereum paste as a local address", () => {
+    expect(addressProblem("polkadex", "0x" + "a".repeat(64))).toBeNull();
+    for (const text of ["0x" + "1".repeat(39), "0x" + "g".repeat(40)]) {
+      const error = addressProblem("polkadex", text);
+      expect(error).toContain(CHAIN.name);
+      expect(error).not.toMatch(/switch.*Sepolia/i);
+    }
+  });
+  it("explains which letters are valid in a Sepolia address", () => {
+    expect(addressProblem("sepolia", "0x" + "z".repeat(40))).toMatch(/a to f|a-f/i);
+  });
+  it.each(FAUCET_NETWORKS)("checks readable network guidance for $id using the displayed name", network => {
+    const summary = dripSummary({ amount: "1", token: token("USDC"), network: network.id });
+    const messages = [summary.title, summary.body, network.purpose, nativeTokenNote(),
+      addressProblem(network.id, network.id === "sepolia" ? SS58 : EVM)!];
+    for (const text of messages) expect(copyProblems(text), text).toEqual([]);
   });
 });

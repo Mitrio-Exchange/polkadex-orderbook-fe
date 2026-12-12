@@ -58,7 +58,7 @@ export function Faucet() {
   return (
     <Page className="max-w-lg !px-[16px] min-w-0 [overflow-wrap:anywhere]">
       <PageTitle
-        title="Test tokens"
+        title={FAUCET.title}
         subtitle={FAUCET.intro}
       />
       <FaucetForm />
@@ -78,7 +78,7 @@ export function Faucet() {
 function FaucetUnavailable() {
   return (
     <Page className="max-w-lg">
-      <PageTitle title="Test tokens" />
+      <PageTitle title={FAUCET.title} />
       <EmptyState
         title={FAUCET.unavailable}
         desc={FAUCET.routes(CHAIN.name)}
@@ -260,7 +260,7 @@ function FaucetForm() {
   return (
     <div className="flex flex-col gap-4">
       <Card className="p-[16px]">
-        <Field label="Network">
+        <Field label={FAUCET.network}>
           <Select
             className="!px-[12px] min-w-0"
             disabled={submitting}
@@ -281,7 +281,7 @@ function FaucetForm() {
 
         <p id={networkHintId} className="text-xs text-muted -mt-1 mb-3.5">{network.purpose}</p>
 
-        <Field label="Token">
+        <Field label={FAUCET.coin}>
           <Select
             className="!px-[12px] min-w-0"
             disabled={submitting}
@@ -312,7 +312,7 @@ function FaucetForm() {
           </p>
         )}
 
-        <Field label={`${network.name} wallet address`}>
+        <Field label={FAUCET.address(network.name)}>
           <Input
             className="!px-[12px] min-w-0"
             disabled={submitting}

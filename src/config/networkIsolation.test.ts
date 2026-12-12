@@ -32,7 +32,7 @@ it("mainnet removes Test tokens on both navs and disables faucet requests", () =
   profile.network = "mainnet";
   expect(faucetEnabled()).toBe(false);
   for (const items of [mobileNav(), desktopNav()]) {
-    expect(items.some(item => item.to === "/faucet" || item.label === "Test tokens")).toBe(false);
+    expect(items.some(item => item.to === "/faucet" || item.label === "Test tokens" || item.label === "Test coins")).toBe(false);
   }
 });
 
@@ -44,4 +44,11 @@ it("separates the history database by venue on the same genesis", async () => {
   profile.venueId = "2";
   await openIndexedDbStorage(factory);
   expect(open.mock.calls[0]).not.toEqual(open.mock.calls[1]);
+});
+
+it("names the enabled test coin route consistently on both navigation menus", () => {
+  expect(faucetEnabled()).toBe(true);
+  for (const items of [mobileNav(), desktopNav()]) {
+    expect(items.find(item => item.to === "/faucet")?.label).toBe("Test coins");
+  }
 });
