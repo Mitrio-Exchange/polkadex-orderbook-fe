@@ -656,7 +656,8 @@ function RemovalConfirm({
           try { await onConfirm(kind === "chain" ? fee.data : undefined); }
           catch (err) {
             setError(err instanceof Error ? err.message : R.removeFailed);
-            if (kind === "chain") { setNeedsReview(true); setTyped(""); }
+            setTyped("");
+            if (kind === "chain") setNeedsReview(true);
           } finally { setBusy(false); }
         }}>
           {busy ? (local ? R.removingHere : R.busy) : d.label}
