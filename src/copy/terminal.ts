@@ -1,3 +1,4 @@
+import { TERMS, inSentence } from "./terms";
 import { HISTORY } from "./history";
 
 function quoted(price: string, ticker?: string | null) {
@@ -20,6 +21,11 @@ export const TERMINAL = {
   tradeHistory: HISTORY.tradeList,
   coverage: "Only the most recent orders and trades are shown.",
   waitingTrades: "Waiting trades",
+  marketCancel: (market: string) => `Cancel all on ${market}`,
+  marketCount: (count: number, market: string) =>
+    `You have ${count} ${inSentence(TERMS.waiting)} ${count === 1 ? "order" : "orders"} on ${market}.`,
+  marketScope: `This stops all orders still ${inSentence(TERMS.waiting)} on this market when your request arrives.`,
+  marketPurpose: (market: string) => `cancel all orders on ${market}`,
   bulk: (count: number) => `Cancel all on all markets (${count})`,
   waiting: (count: number) => count === 1 ? "Across all markets, 1 order still waits." : `Across all markets, ${count} orders still wait.`,
   scope: "This stops all orders still waiting when your request gets there.",

@@ -1,3 +1,4 @@
+import { TERMINAL } from "@/copy/terminal";
 import { cancelEligibility, type CancellableOrder } from "./cancellable";
 
 /**
@@ -18,8 +19,6 @@ import { cancelEligibility, type CancellableOrder } from "./cancellable";
  * subset in one market. They agree only when the list is already single-market,
  * which is true on the trading page and false in Activity - and Activity is
  * exactly where someone would press it expecting the wider meaning.
- *
- * Import-free.
  */
 
 export type CancelAllScope =
@@ -73,10 +72,7 @@ export const cancelAllScope = (
  */
 export const cancelAllConfirm = (scope: CancelAllScope, marketLabel?: string): string | null => {
   if (scope.kind !== "ready") return null;
-  const where = marketLabel && marketLabel.length > 0 ? marketLabel : scope.market;
-  return scope.count === 1
-    ? `Cancel your 1 open order on ${where}?`
-    : `Cancel all ${scope.count} of your open orders on ${where}?`;
+  return TERMINAL.marketCount(scope.count, marketLabel?.trim() || scope.market);
 };
 
 /**
@@ -87,6 +83,5 @@ export const cancelAllConfirm = (scope: CancelAllScope, marketLabel?: string): s
  */
 export const cancelAllLabel = (scope: CancelAllScope, marketLabel?: string): string | null => {
   if (scope.kind !== "ready") return null;
-  const where = marketLabel && marketLabel.length > 0 ? marketLabel : scope.market;
-  return `Cancel all on ${where}`;
+  return TERMINAL.marketCancel(marketLabel?.trim() || scope.market);
 };
