@@ -94,6 +94,20 @@ describe("saved removal access", () => {
     expect(screen.getByRole("button", { name: T.check })).toHaveAccessibleDescription(expect.stringContaining(replacement.proxy));
   });
 
+  it("does not attribute a previous node to a new saved request", async () => {
+    state.attempts.set(state.main, pending());
+    render(<Panel />, { wrapper });
+    await userEvent.click(await screen.findByText(T.nodeTitle));
+    await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test");
+    await userEvent.click(screen.getByRole("button", { name: T.nodeCheck }));
+    await waitFor(() => expect(state.nodeClose).toHaveBeenCalledOnce());
+    await screen.findByText("archive.test");
+    state.attempts.set(state.main, { ...pending(), hash: "0x" + "34".repeat(32), proxy: "0x" + "56".repeat(32) });
+    act(() => { window.dispatchEvent(new Event("storage")); });
+    await screen.findByText("0x" + "56".repeat(32));
+    expect(screen.queryByText("archive.test")).toBeNull();
+  });
+
   it("keeps focus on network details when a delayed lookup fails", async () => {
     let fail!: (reason: Error) => void;
     state.check.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
