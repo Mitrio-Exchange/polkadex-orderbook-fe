@@ -20,6 +20,7 @@ export const TERMINAL = {
   grouping: "Group prices by tick",
   size: "Size",
   recentTrades: "Recent trades",
+  tradeColumn: (label: string, ticker?: string | null) => ticker?.trim() ? `${label} (${ticker.trim()})` : label,
   tradesLoading: "Reading recent trades...",
   tradesEmpty: "No recent trades for this pair.",
   tradesFailed: "We could not read recent trades. Try again.",
