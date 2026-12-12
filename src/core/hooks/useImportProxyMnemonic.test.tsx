@@ -1,3 +1,4 @@
+import { KeyWalletMismatch } from "@/lib/account/importedKey";
 import { encodeAddress } from "@polkadot/util-crypto";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -26,7 +27,7 @@ function setup() {
 it.each([null, "other"])("leaves existing keys alone for an unlinked or different wallet (%s)", async owner => {
   const result = setup();
   wallet.owner.mockResolvedValueOnce(owner);
-  await act(async () => { await expect(result.current.mutateAsync(input)).rejects.toThrow(); });
+  await act(async () => { await expect(result.current.mutateAsync(input)).rejects.toThrow(KeyWalletMismatch); });
   expect(wallet.remove).not.toHaveBeenCalled();
   expect(wallet.addFromMnemonic).not.toHaveBeenCalled();
   expect(wallet.select).not.toHaveBeenCalled();

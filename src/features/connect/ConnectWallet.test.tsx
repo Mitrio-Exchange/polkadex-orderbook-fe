@@ -1,3 +1,4 @@
+import { KeyWalletMismatch } from "@/lib/account/importedKey";
 import { FUNDS } from "@/copy/funds";
 import { TERMS } from "@/copy/terms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,7 +60,9 @@ vi.mock("@orderbook/core/hooks/useDeviceSetup", () => ({ useDeviceSetup: () => s
 vi.mock("@orderbook/core/hooks/useDeviceAccess", () => ({ useDeviceAccess: () => access }));
 vi.mock("@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", () => ({ useOrderbookService: () => ({ assets: [] }) }));
 // Account bytes are compared in the node environment (importedKey.test.ts); jsdom's typed arrays defeat the decoder.
-vi.mock("@/lib/account/importedKey", () => ({ importedKeyLimits: (input: unknown) => { limits.calls.push(input); return limits.value; } }));
+vi.mock("@/lib/account/importedKey", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/account/importedKey")>(),
+  importedKeyLimits: (input: unknown) => { limits.calls.push(input); return limits.value; } }));
 /*
   Account bytes cannot be decoded under jsdom (see above), so sameAddress is a
   stand-in here that treats letter case as spelling: enough to show that a
@@ -689,6 +692,18 @@ describe("adding a key from its secret words", () => {
     expect(message).toHaveTextContent(/try again|retry/i);
     expect(message).toHaveTextContent(FUNDS.device);
     expect(message).toHaveTextContent(/could not confirm/i);
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
+  });
+
+  it("directs recovery to the matching wallet when the key is not linked", async () => {
+    provider.onImportFromMnemonic.mockRejectedValueOnce(new KeyWalletMismatch());
+    limits.value = { state: "unknown", why: "not_linked" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/choose.*wallet/i);
+    expect(alert).toHaveTextContent(S.wrongWallet);
     expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
   });
 
