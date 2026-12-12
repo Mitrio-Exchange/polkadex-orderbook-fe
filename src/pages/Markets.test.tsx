@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
+import { HOME } from "@/copy/home";
 import { DAY_FIGURES } from "@/copy/dayFigures";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 
@@ -14,7 +16,7 @@ import { Markets } from "./Markets";
  * a table of blanks that reads as broken. When no market has either figure, the
  * list drops both columns and says once why.
  */
-const data = vi.hoisted(() => ({ list: [] as unknown[], tickerLoading: false, tickersRead: 2 }));
+const data = vi.hoisted(() => ({ list: [] as unknown[], failed: false, tickerLoading: false, tickersRead: 2 }));
 const market = (id: string, name: string, extra: object) => ({
   id, name, baseAsset: { id, ticker: name.split("/")[0] }, quoteAsset: { id: "q", ticker: "VQ" }, last: 0.5, ...extra,
 });
@@ -32,6 +34,7 @@ const open = () => render(<MemoryRouter><Markets /></MemoryRouter>);
 
 beforeEach(() => {
   data.list = [];
+  data.failed = false;
   data.tickerLoading = false;
   data.tickersRead = 2;
 });
@@ -123,4 +126,53 @@ it("preserves a small last price on the way to the trading screen", () => {
   data.list = [market("a", "Unit/VQ", { last: "0.000000000001" })];
   open();
   expect(screen.getByText("0.000000000001")).toBeVisible();
+});
+
+describe("searching the public market list", () => {
+  it("offers the same named search as the trading bar and matches names and symbols", async () => {
+    data.list = [
+      market("a", "Unit/VQ", {
+        baseAsset: { ticker: "UNIT", name: "Coastal Coin" },
+        quoteAsset: { ticker: "VQ", name: "Venue Dollar" },
+      }),
+      market("b", "Other/USD", {}),
+    ];
+    open();
+    const search = screen.getByRole("textbox", { name: MARKET_SWITCH.search });
+    for (const query of ["  coASTal ", "venue dollar", " unit/vq ", "vq"]) {
+      await userEvent.clear(search);
+      await userEvent.type(search, query);
+      expect(screen.getByRole("button", { name: "Unit/VQ" })).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Other/USD" })).toBeNull();
+    }
+  });
+
+  it("treats whitespace as no filter and distinguishes an unmatched search", async () => {
+    data.list = [market("a", "Unit/VQ", {})];
+    open();
+    const search = screen.getByRole("textbox");
+    await userEvent.type(search, "   ");
+    expect(screen.getByRole("button", { name: "Unit/VQ" })).toBeVisible();
+    await userEvent.type(search, "absent");
+    expect(screen.getByText(MARKET_SWITCH.noMatch)).toBeVisible();
+    expect(screen.queryByText(HOME.noMarkets)).toBeNull();
+    await userEvent.clear(search);
+    expect(screen.getByRole("button", { name: "Unit/VQ" })).toBeVisible();
+  });
+
+  it("keeps a genuinely empty venue distinct from a search miss", async () => {
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "Unit");
+    expect(screen.getByText(HOME.noMarkets)).toBeVisible();
+    expect(screen.queryByText(MARKET_SWITCH.noMatch)).toBeNull();
+  });
+
+  it("keeps the connection remedy when a search follows a failed read", async () => {
+    data.failed = true;
+    open();
+    await userEvent.type(screen.getByRole("textbox"), "Unit");
+    expect(screen.getByRole("alert")).toHaveTextContent(/check your connection and try again/i);
+    expect(screen.queryByText(MARKET_SWITCH.noMatch)).toBeNull();
+    expect(screen.queryByText(HOME.noMarkets)).toBeNull();
+  });
 });

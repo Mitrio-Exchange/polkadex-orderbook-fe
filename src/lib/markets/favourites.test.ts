@@ -88,3 +88,8 @@ describe("favouriteLabel", () => {
     expect(favouriteLabel(true, "PDEX-2")).toBe("Remove PDEX-2 from favourites");
   });
 });
+
+it("keeps favourite action wording in the copy decks", () => {
+  const sources = import.meta.glob<string>("./favourites.ts", { query: "?raw", import: "default", eager: true });
+  expect(sources["./favourites.ts"]).not.toMatch(/(?:from|to) favourites`/);
+});

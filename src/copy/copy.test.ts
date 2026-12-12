@@ -332,3 +332,10 @@ it("shares the market summary labels across the market list and trade screen", (
     expect(page).not.toMatch(/(?:label="|>)(?:Last|24h|Volume|24h Volume)(?:"|<)/);
   }
 });
+
+it("takes the Markets title, search, pair heading and empty messages from shared copy", () => {
+  const pages = import.meta.glob<string>("../pages/Markets.tsx", { query: "?raw", import: "default", eager: true });
+  const page = pages["../pages/Markets.tsx"];
+  expect(page).toContain("TERMS.markets");
+  expect(page).not.toMatch(/title="Markets"|placeholder="Search pair|>Pair<|No pair matches|No markets are listed/);
+});

@@ -121,3 +121,8 @@ describe("disconnected", () => {
     expect(msg).not.toContain("No open orders");
   });
 });
+
+it("keeps connection instructions in the copy decks", () => {
+  const sources = import.meta.glob<string>("./listState.ts", { query: "?raw", import: "default", eager: true });
+  expect(sources["./listState.ts"]).not.toMatch(/return "(?:Connect a wallet|Could not load)/);
+});
