@@ -4,7 +4,7 @@ import { Button } from "@/ui";
 import { Sheet } from "@/ui/Sheet";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useSigningGate } from "@/lib/account/useSigningGate";
-import { describeCancelError } from "@/lib/orders/cancellable";
+import { bulkCancelError } from "@/lib/orders/bulkCancelError";
 import { TRADE_VIEW } from "@/copy/tradeView";
 import { TERMINAL as T } from "@/copy/terminal";
 
@@ -28,7 +28,7 @@ export function AllMarketsCancel({ count }: { count: number | null }) {
         const actual = await cancel.mutateAsync({ allMarkets: true });
         setResult(actual === null ? T.unchecked : T.cancelled(actual));
       } catch (cause) {
-        setError(describeCancelError(cause));
+        setError(bulkCancelError(cause));
       } finally { running.current = false; }
     });
   };
