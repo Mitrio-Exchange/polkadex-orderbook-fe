@@ -194,6 +194,42 @@ describe("polling", () => {
     expect(setData.mock.calls.at(-1)?.[0]).toHaveLength(2);
   });
 
+  it("frames the first recovered history once and retains the original range on repeated failures", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "error", message: "timeout", status: null })
+      .mockResolvedValueOnce({ kind: "error", message: "offline", status: null })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(3), dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(4), dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+    const recovery = fetchHistory.mock.calls[2][0];
+    expect(recovery.toMs - recovery.fromMs).toBe(INITIAL_BARS * 3_600_000);
+    expect(fitContent).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(setData.mock.lastCall?.[0]).toHaveLength(4);
+    expect(fitContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("respects initial rate limits on return to the tab and backs off repeated refusals", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValue({ kind: "error", message: "busy", status: 429 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(119_999);
+    });
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(fetchHistory).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(179_999); });
+    expect(fetchHistory).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(fetchHistory).toHaveBeenCalledTimes(3);
+  });
+
   it("merges a poll into the chart and does not wipe it when a poll fails", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(3), dropped: 0, status: 200 });
