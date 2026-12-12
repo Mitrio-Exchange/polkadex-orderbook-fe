@@ -639,6 +639,8 @@ describe("Advanced recent trades", () => {
     const retry = panel().getByRole("button", { name: /check trades/i });
     retry.focus();
     await userEvent.keyboard("{Enter}");
+    expect(panel().getByRole("heading", { name: "Recent trades" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
     expect(data.refreshTrades).toHaveBeenCalledTimes(1);
     expect(data.place).not.toHaveBeenCalled();
   });
