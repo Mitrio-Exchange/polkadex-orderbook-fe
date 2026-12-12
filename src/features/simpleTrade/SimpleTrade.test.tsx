@@ -109,6 +109,43 @@ beforeEach(() => {
   state.entryReady = true; state.busy.mockReset();
 });
 
+describe("Simple tab accessibility", () => {
+  it("names the choice and links both tabs to the amount panel labelled by the selected tab", async () => {
+    const user = userEvent.setup();
+    open();
+    const list = screen.getByRole("tablist", { name: /buy or sell/i });
+    const buy = within(list).getByRole("tab", { name: T.buy });
+    const sell = within(list).getByRole("tab", { name: T.sell });
+    const panel = screen.getByRole("tabpanel", { name: T.buy });
+    expect(panel.id).toBeTruthy();
+    expect(buy.id).toBeTruthy();
+    expect(sell.id).toBeTruthy();
+    expect(buy.id).not.toBe(sell.id);
+    for (const tab of [buy, sell]) expect(tab).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).toHaveAttribute("aria-labelledby", buy.id);
+    expect(within(panel).getByRole("textbox")).toHaveAccessibleName(/you pay/i);
+    buy.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("tabpanel", { name: T.sell })).toBe(panel);
+    expect(panel).toHaveAttribute("aria-labelledby", sell.id);
+    expect(within(panel).getByRole("textbox")).toHaveAccessibleName(/you sell/i);
+    await user.click(buy);
+    expect(panel).toHaveAccessibleName(T.buy);
+  });
+
+  it("keeps panel and tab IDs unique across mounted forms", () => {
+    open();
+    open();
+    const panels = screen.getAllByRole("tabpanel");
+    const tabs = screen.getAllByRole("tab");
+    expect(panels).toHaveLength(2);
+    expect(new Set([...panels, ...tabs].map(node => node.id)).size).toBe(6);
+    for (const panel of panels) {
+      expect(tabs.filter(tab => tab.getAttribute("aria-controls") === panel.id)).toHaveLength(2);
+    }
+  });
+});
+
 describe("Simple keyboard navigation", () => {
   it("moves focus and selection together without submitting an order", async () => {
     const user = userEvent.setup();
