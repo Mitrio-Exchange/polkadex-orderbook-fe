@@ -353,3 +353,30 @@ test("signed-out shortcut help describes price selection without offering review
   await expect(help).not.toContainText(/Enter (sends|opens)/i, { timeout: 600 });
   expect(await help.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 320)).toBe(true);
 });
+
+test("Advanced option targets fit at 320px and large text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const tif = page.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+  const expiry = page.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+  const post = page.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
+  const label = page.locator("label").filter({ has: post });
+  await expect(tif).toBeVisible();
+  for (const size of [100, 200]) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, size);
+    for (const target of [tif, expiry, label]) {
+      const box = (await target.boundingBox())!;
+      expect.soft(box.height).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width).toBeGreaterThanOrEqual(44);
+      expect.soft(box.x).toBeGreaterThanOrEqual(0);
+      expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  }
+  await label.click();
+  await expect(post).toBeChecked();
+  await expiry.selectOption("1h");
+  await tif.selectOption("ioc");
+  await expect(post).not.toBeChecked();
+  await expect(expiry).toBeDisabled();
+});
