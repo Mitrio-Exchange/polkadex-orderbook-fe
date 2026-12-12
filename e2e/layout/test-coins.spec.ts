@@ -19,12 +19,20 @@ for (const [width, text] of [[320, 100], [320, 200], [1280, 100]]) {
     const coin = main.getByRole("combobox").last();
     const address = main.getByRole("textbox");
     const action = main.getByRole("button");
+    await page.evaluate(() => {
+      const scroll = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (options) {
+        if (typeof options === "object" && options?.behavior === "smooth") this.setAttribute("data-animated", "yes");
+        scroll.call(this, options);
+      };
+    });
     await action.focus();
     await page.keyboard.press("Enter");
     await expect(coin).toBeFocused();
     await coin.selectOption("USDC");
     await action.press("Enter");
     await expect(address).toBeFocused();
+    await expect.soft(main.locator("[data-animated]")).toHaveCount(0, { timeout: 400 });
     await address.fill("0x" + "a".repeat(40));
     await expect.soft(address).toHaveAccessibleDescription(/Sepolia/i, { timeout: 500 });
     await expect(action).toBeDisabled();
@@ -35,6 +43,9 @@ for (const [width, text] of [[320, 100], [320, 200], [1280, 100]]) {
     await page.keyboard.press("Enter");
     const next = main.getByRole("link", { name: FAUCET.addToTrade });
     await expect(next).toBeVisible();
+    await expect.soft(action).toBeFocused({ timeout: 500 });
+    await page.keyboard.press("Tab");
+    await expect.soft(next).toBeFocused({ timeout: 500 });
     expect(calls).toEqual(["/faucet-api/api/register", "/faucet-api/api/drip"]);
     for (const control of [network, coin, address, action, next]) {
       await control.scrollIntoViewIfNeeded();

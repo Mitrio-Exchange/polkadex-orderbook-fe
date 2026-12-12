@@ -193,4 +193,24 @@ describe("test coin outcomes", () => {
     await request();
     expect(screen.getByRole("status")).toHaveTextContent(/7 USDC/);
   });
+
+  it("announces a pending request and ignores repeated activation", async () => {
+    let finish!: (reply: Response) => void;
+    send.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+    const user = await request(true);
+    const button = screen.getByRole("button", { name: /requesting/i });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveTextContent(/requesting/i);
+    await user.click(button);
+    expect(send).toHaveBeenCalledTimes(1);
+    finish(response({ success: true, token: "USDC", amount: "3" }));
+    expect(await screen.findByText(/3 USDC/)).toBeVisible();
+    expect(button).not.toHaveAttribute("aria-busy", "true");
+  });
+
+  it("describes a failed request on the action that can be retried", async () => {
+    send.mockResolvedValueOnce(response({}, 429));
+    await request(true);
+    expect(screen.getByRole("button", { name: /request/i })).toHaveAccessibleDescription(/wait|later/i);
+  });
 });
