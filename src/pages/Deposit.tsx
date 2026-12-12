@@ -108,6 +108,7 @@ function DepositChoices() {
 
 function ReceivingAddress({ address }: { address: string }) {
   const addressId = useId();
+  const errorId = useId();
   const [result, setResult] = useState<"idle" | "pending" | "copied" | "failed">("idle");
   const busy = result === "pending";
 
@@ -126,7 +127,7 @@ function ReceivingAddress({ address }: { address: string }) {
           onClick={copyAddress}
           className="grid place-items-center min-w-[44px] min-h-[44px] text-muted hover:text-text shrink-0"
           aria-label={T.copyAddress}
-          aria-describedby={addressId}
+          aria-describedby={result === "failed" ? `${addressId} ${errorId}` : addressId}
           aria-busy={busy}
           aria-disabled={busy}
         >
@@ -134,7 +135,7 @@ function ReceivingAddress({ address }: { address: string }) {
         </button>
       </div>
       <p role="status" className="text-xs text-muted">{result === "copied" ? T.copied : null}</p>
-      {result === "failed" && <p role="alert" className="text-xs text-down">{T.copyFailed}</p>}
+      {result === "failed" && <p id={errorId} role="alert" className="text-xs text-down">{T.copyFailed}</p>}
     </div>
   );
 }
