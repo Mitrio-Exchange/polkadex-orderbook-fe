@@ -53,6 +53,13 @@ Record those decisions before expanding this checklist; do not advertise them
 as supported. V5's quote-sized buy can replace the current exact IOC-based
 implementation later, but is not a prerequisite for the existing Simple flow.
 
+**Independent code review, 2026-12-11.** At 5f255d9 the review of #110
+confirmed that FC-06 describes manual collection as a fallback and FC-12
+distinguishes local form errors, untrusted diagnostics and informational
+zero-fill or unknown outcomes. The review also found that FC-11 can miss
+a saved pending send on Home (#61). Live payout and order qualification
+remain open. See the Project 1 review in SPRINTS.md for the other checks.
+
 ## 3. Preserve decentralization in every row
 
 - Users keep their keys. No recovery or convenience feature may upload a seed,
