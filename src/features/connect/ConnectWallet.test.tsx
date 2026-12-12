@@ -1,3 +1,5 @@
+import { FUNDS } from "@/copy/funds";
+import { TERMS } from "@/copy/terms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -301,6 +303,16 @@ describe("connecting through a reviewed device setup", () => {
     await userEvent.click(screen.getByRole("button", { name: S.confirm }));
     expect(provider.onRegisterTradeAccount).toHaveBeenCalledWith(expect.objectContaining({ name: S.deviceKey }));
     expect(S.deviceKey).toMatch(/device key/i);
+  });
+
+  it("points to the backup file destination from the unavailable key", async () => {
+    provider.proxiesAccounts = ["key-elsewhere"];
+    await reachSetup();
+    const key = screen.getByRole("button", { name: /backup file/i });
+    expect(key).toBeDisabled();
+    expect(key).toHaveTextContent(TERMS.funds);
+    expect(key).toHaveTextContent(FUNDS.device);
+    expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
   });
 
   it("moves device key focus past unavailable keys and selects with Enter", async () => {
