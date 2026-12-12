@@ -569,3 +569,30 @@ it("keeps the fee descriptions separate when more than one bridge form is mounte
   expect(actions[1]).toHaveAccessibleDescription(/1[.]9976 ETH/);
   expect(actions[1]).not.toHaveAccessibleDescription(/0[.]9988 ETH/);
 });
+
+it("includes the fee deduction and missing amount at Send until the wallet is funded", () => {
+  wallet.nativeBalance = 0.5;
+  const view = render(<Bridge />);
+  enterAmount();
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  expect(action).toHaveAccessibleDescription(/Bridge fee.*0[.]0012 ETH/);
+  expect(action).toHaveAccessibleDescription(expect.stringContaining("You need 1 " + CHAIN.nativeSymbol + " more."));
+  wallet.nativeBalance = 2;
+  view.rerender(<Bridge />);
+  expect(action).not.toHaveAccessibleDescription(/You need 1|Move more/i);
+  expect(action).toHaveAccessibleDescription(/0[.]9988 ETH/);
+});
+
+it("does not describe a pending wallet request as a Max problem", async () => {
+  let finish!: (id: string) => void;
+  wallet.inbound.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+  render(<Bridge />);
+  enterAmount();
+  send();
+  const pending = screen.getByRole("button", { name: /Waiting for your wallet/ });
+  expect(pending).toBeDisabled();
+  expect(pending).not.toHaveAccessibleDescription(/Max is off/i);
+  await act(async () => finish("fixture"));
+  expect(pending).toHaveAccessibleDescription(/0[.]9988 ETH/);
+  expect(wallet.inbound).toHaveBeenCalledOnce();
+});
