@@ -1267,3 +1267,35 @@ it("keeps a check for the last missing wallet and clears the prior refusal", asy
   expect(screen.queryByRole("alert")).toBeNull();
   expect(wallet.connect).toHaveBeenCalledTimes(1);
 });
+
+it("retains a recheck for a late wallet lost before provider registration catches up", async () => {
+  wallet.status = {};
+  Object.defineProperty(window, "injectedWeb3", { configurable: true, value: undefined });
+  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+  const talisman = { enable: vi.fn() };
+  const subwallet = { enable: vi.fn() };
+  const inject = (value: object) => Object.defineProperty(window, "injectedWeb3", { configurable: true, value });
+  inject({ talisman, "subwallet-js": subwallet });
+  await userEvent.click(screen.getByRole("button", { name: C.recheck }));
+  const late = screen.getByRole("button", { name: /SubWallet/ });
+  inject({ talisman });
+  await userEvent.click(late);
+  expect(screen.getByRole("button", { name: C.checkWallets })).toHaveFocus();
+  inject({ talisman, "subwallet-js": subwallet });
+  await userEvent.click(screen.getByRole("button", { name: C.checkWallets }));
+  expect(screen.getByRole("button", { name: /SubWallet/ })).toHaveFocus();
+  expect(wallet.connect).not.toHaveBeenCalled();
+  expect(subwallet.enable).not.toHaveBeenCalled();
+});
+
+it("does not offer discovery while a wallet access request is pending", async () => {
+  wallet.status = { talisman: "installed", "subwallet-js": "installed" };
+  let finish!: () => void;
+  wallet.connect.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(false); }));
+  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+  await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+  expect(screen.getByRole("button", { name: C.checkWallets })).toBeDisabled();
+  await act(async () => finish());
+  expect(screen.getByRole("button", { name: C.checkWallets })).toBeEnabled();
+  expect(wallet.connect).toHaveBeenCalledTimes(1);
+});
