@@ -2,7 +2,6 @@ import { TransferRangeDetails, transferPageCells, type TransferReportScope } fro
 import { RecentTransferDetails, transferPageHeaders } from "@/components/wallet/RecentTransferDetails";
 import { LastRead } from "@/components/wallet/HistoryLastRead";
 import { TransferRecordLink } from "@/components/wallet/TransferRecordLink";
-import BigNumber from "bignumber.js";
 import { useQuery } from "@tanstack/react-query";
 import { indexerSetting } from "@/config/indexer";
 import { venueConfig } from "@/config/venue";
@@ -18,7 +17,7 @@ import { useState, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
-import { fillAmounts } from "@orderbook/core/helpers/fillReport";
+import { displayHistoryDecimal, historyPrice, remainingAmount, tradeSide } from "@/lib/trading/orderDetails";
 import type { Market, Order, Trade, Transaction } from "@orderbook/core/utils/orderbookService/types";
 import {
   useOpenOrders,
@@ -32,7 +31,7 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
 import { Button, Card } from "@/ui";
 import { ReconciledOrderCsv } from "@/components/wallet/OrderCsv";
-import { executedAmount, historyPrice, tradeSide, type IndexRangeRead } from "@/components/wallet/TradeCsv";
+import { executedAmount, type IndexRangeRead } from "@/components/wallet/TradeCsv";
 import { depositHash } from "@/lib/wallet/depositHistory";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { amountText } from "@/lib/trade/display";
@@ -287,9 +286,9 @@ function OpenOrders() {
     const market: Partial<Market> = order.market;
     return {
       order, market, id: order.orderId ?? order.id, pair: marketLabel(order.market, order.symbol),
-      side: order.side === "Bid" ? T.buy : order.side === "Ask" ? T.sell : undefined,
+      side: tradeSide(order.side) ?? undefined,
       price: historyPrice(order),
-      remaining: order.remainingQuantity === undefined ? fillAmounts(order).remainder : balanceText(order.remainingQuantity),
+      remaining: remainingAmount(order),
       status: orderStatusText(order.status),
     };
   });
@@ -331,13 +330,6 @@ function OpenOrders() {
       ))}
     </Table>
   );
-}
-
-function displayHistoryDecimal(value: string | null, places?: number): string {
-  if (value === null) return UNKNOWN_FIGURE;
-  const decimal = new BigNumber(value);
-  const minimum = places !== undefined && Number.isInteger(places) && places >= 0 && places <= 38 ? places : 0;
-  return decimal.toFormat(Math.max(minimum, decimal.decimalPlaces() ?? 0));
 }
 
 function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {

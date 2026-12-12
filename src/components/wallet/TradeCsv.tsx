@@ -1,6 +1,6 @@
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
-import { canonicalAmountText } from "@/lib/amount/amountFormat";
+import { historyPrice, tradeSide } from "@/lib/trading/orderDetails";
 import { fromAppTrade, type MergedTrade } from "@/lib/indexer/merge";
 import type { IndexedTrade } from "@/lib/indexer/types";
 import { hasTradeFile, snapshotKey, type SnapshotReads } from "@/lib/indexer/tradeFile";
@@ -10,9 +10,7 @@ import { balanceText } from "@/lib/wallet/exactCapacity";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
 
-export function historyPrice(row: { priceText?: string | null; price: number }) {
-  return row.priceText === undefined ? numberText(row.price) : canonicalAmountText(row.priceText);
-}
+export { historyPrice, tradeSide };
 
 export function executedAmount(trade: { base_qty?: string; qty: number }) {
   return trade.base_qty === undefined ? numberText(trade.qty) : balanceText(trade.base_qty);
@@ -87,8 +85,6 @@ export function tradeCsvCells(leg: WalletTradeLeg, reads?: SnapshotReads) {
   const record = indexRecord(leg, reads);
   return tradeHeaders.map(header => record[header] ?? "");
 }
-
-export const tradeSide = (side: Trade["side"]) => side === "Bid" ? H.buy : side === "Ask" ? H.sell : null;
 
 function exchangeRecord(trade: Trade & { symbol?: string }): CsvRecord {
   const role = trade.execution?.role;
