@@ -41,13 +41,14 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
   const fee = (text: string | null) => text === null ? O.unknown : amountText(text, receive.decimal) + " " + receive.ticker;
   return <>
     <Figure label={O.available} value={available === null ? O.unknown : amountText(available, pay.decimal) + " " + pay.ticker} />
-    <div className="grid grid-cols-4 gap-1">
+    <div role="group" aria-label={O.share} className="grid grid-cols-4 gap-1">
       {[25, 50, 75, 100].map(p => <button type="button" key={p} disabled={sizing.quantityFor(p) === null} onClick={() => pick(p)}
-        className="rounded border border-border py-1 text-xs hover:border-accent disabled:opacity-40">{p}%</button>)}
+        className="min-h-[44px] rounded border border-border py-1 text-xs hover:border-accent disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-accent-2">{p}%</button>)}
     </div>
     <input type="range" min={0} max={100} step={1} aria-label={O.share} aria-valuetext={(current?.percent ?? sizing.percent) + "%"}
       value={current?.percent ?? sizing.percent} disabled={sizing.quantityFor(100) === null}
-      onChange={e => pick(e.currentTarget.valueAsNumber)} className="w-full accent-accent" />
+      onChange={e => pick(e.currentTarget.valueAsNumber)}
+      className="min-h-[44px] w-full accent-accent focus-visible:ring-2 focus-visible:ring-accent-2" />
     {current && current.percent > 0 && !current.amount && <p className="text-xs text-muted">{O.smallShare}</p>}
     <Figure label="Total" value={total === null ? "-" : amountText(total, 38) + " " + market.quoteAsset.ticker} />
     {!limit && <p className="text-xs text-muted">{O.bookEstimate}</p>}
