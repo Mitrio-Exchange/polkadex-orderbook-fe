@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 211, Wallet choice access (#89)
+
+Wallet buttons expose a name and a separate readiness description. Address choices show the full wallet address so people can distinguish matching names and address ends. Long labels wrap. Keyboard focus shows the start of a choice taller than the viewport.
+
+**Red run.**
+
+With .env.example at 487a933, 2 failed and 98 passed in the component suite. Four hosted Chrome tests failed and one passed. At fcede04 the fixture used the displayed Polkadex address format with the same results. At d8657cf one Chrome case failed and four passed when tabbing to the next address at 400% text.
+
+**Green run.**
+
+All 100 component tests and five focused Chrome cases passed. The full suite passed 7,191 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 155 layout, 47 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Ten mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop wallet label | Wallet name |
+| Drop wallet description | Readiness |
+| Claim unavailable wallet ready | Disabled remedy |
+| Enable unavailable wallet | Disabled action |
+| Truncate address | Matching ends |
+| Drop address label | Matching names |
+| Reuse first address description | Second address |
+| Choose first address | Keyboard selection |
+| Prevent wrapping | Narrow layout |
+| Skip focus scroll | Second large choice |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 0fb0560, #89, #322 discovery and the previous address and key focus flows. Checked unavailable wallets, duplicate names, selection, retry and Escape. The first keyboard check passed on entry but Tab placed the second label 240 px above the viewport at 400% text. Added a failing test, aligned oversized keyboard choices at the top and reviewed the final diff.
+
+**Remaining work.**
+
+Keep #89 open. Hosted Chrome used a simulated wallet. Text scaling does not qualify physical devices, screen readers, 400% browser zoom or performance. Next check test coin request outcomes (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 487a933 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: 487a933 | e2e/tests/14-wallet-accounts.spec.ts | src/features/connect/ConnectWallet.tsx
+- TDD-red: d8657cf | e2e/tests/14-wallet-accounts.spec.ts | src/features/connect/ConnectWallet.tsx
+
 ## 2026-12-12 - Iteration 210, Wallet discovery guidance (#56)
 
 When a wallet is ready but another needs time, users can check again without reloading or granting access. Focus moves to the newly ready wallet. Shared guidance names the MetaMask Polkadot Snap without assuming why it is missing.
