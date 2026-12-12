@@ -1,3 +1,4 @@
+import { TRADE_VIEW } from "../../src/copy/tradeView";
 import { expect, test } from "@playwright/test";
 import { CHART_COPY } from "../../src/copy/chart";
 
@@ -29,3 +30,22 @@ for (const [width, text] of [[320, 100], [320, 200], [1280, 100]]) {
     await expect(group.getByRole("button", { pressed: true })).toBeFocused({ timeout: 1500 });
   });
 }
+
+test("automatic recovery preserves focus and leaves room for price gaps at double text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.clock.install();
+  await page.goto("/e2e/layout/index.html?priceChart&recoverChart&connected&text=200");
+  await page.getByRole("button", { name: CHART_COPY.retry }).focus();
+  await page.clock.fastForward(61_000);
+  const group = page.getByRole("group", { name: CHART_COPY.interval });
+  await expect(group.getByRole("button", { pressed: true })).toBeFocused({ timeout: 2000 });
+  await page.clock.fastForward(61_000);
+  const chart = page.getByRole("img", { name: /PDEX/ });
+  await expect(chart).toBeVisible();
+  expect((await chart.boundingBox())!.height).toBeGreaterThanOrEqual(180);
+  for (const label of [CHART_COPY.stale, TRADE_VIEW.firstPrice, TRADE_VIEW.gaps]) {
+    const message = page.getByText(label, { exact: true });
+    await message.scrollIntoViewIfNeeded();
+    await expect(message).toBeInViewport({ ratio: 1 });
+  }
+});
