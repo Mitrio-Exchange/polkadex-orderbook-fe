@@ -230,6 +230,31 @@ describe("polling", () => {
     expect(fetchHistory).toHaveBeenCalledTimes(3);
   });
 
+  it("rechecks full history after a gap wider than a poll window", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValue({ kind: "empty", status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    const start = Date.now();
+    vi.setSystemTime(start + 3 * 3_600_000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    const recovery = fetchHistory.mock.calls[1][0];
+    expect(recovery.toMs - recovery.fromMs).toBe(INITIAL_BARS * 3_600_000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    const normal = fetchHistory.mock.calls[2][0];
+    expect(normal.toMs - normal.fromMs).toBe(2 * 3_600_000);
+  });
+
+  it("offers another market instead of an impossible longer interval on daily history", async () => {
+    fetchHistory.mockResolvedValue({ kind: "empty", status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await userEvent.click(screen.getByRole("button", { name: "1D" }));
+    await flush();
+    expect(screen.queryByText(/longer interval/i)).toBeNull();
+    expect(screen.getByText(/another market/i)).toBeVisible();
+  });
+
   it("merges a poll into the chart and does not wipe it when a poll fails", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(3), dropped: 0, status: 200 });
