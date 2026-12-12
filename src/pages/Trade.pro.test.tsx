@@ -334,6 +334,7 @@ describe("the market switcher", () => {
     expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([MARKET.name, OTHER.name]);
     await userEvent.selectOptions(select, OTHER.id);
     expect(screen.getByTestId("where")).toHaveTextContent(TRADE.trading(OTHER.id));
+    expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveFocus();
   });
 
   it("keeps the current market and says so when the list fails", async () => {
@@ -447,6 +448,7 @@ describe("Advanced market discovery and book edits", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/trading/UnitVQ");
     await userEvent.click(results.getByRole("button", { name: OTHER.name, exact: true }));
     expect(screen.getByTestId("where")).toHaveTextContent(TRADE.trading(OTHER.id));
+    expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveFocus();
   });
   it("picks the best exact book price without changing size or sending", async () => {
     await renderPro();
@@ -457,6 +459,19 @@ describe("Advanced market discovery and book edits", () => {
     expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("");
     expect(data.place).not.toHaveBeenCalled();
   });
+});
+
+it("closes the market finder when Tab leaves its last favourite without taking focus back", async () => {
+  await renderPro();
+  const trigger = screen.getByRole("button", { name: MARKET_SWITCH.find });
+  await userEvent.click(trigger);
+  const results = within(screen.getByRole("group", { name: MARKET_SWITCH.find }));
+  const buttons = results.getAllByRole("button");
+  buttons[buttons.length - 1].focus();
+  await userEvent.tab();
+  expect(screen.getByRole("button", { name: "Simple", exact: true })).toHaveFocus();
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("searchbox")).toBeNull();
 });
 
 it("closes market search with Escape and restores focus to the trigger", async () => {
