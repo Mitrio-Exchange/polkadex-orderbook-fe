@@ -32,6 +32,6 @@ export const TERMINAL = {
   active: "Keys act on this side.",
   shortcuts: "Outside form controls, B selects Buy and S selects Sell. Esc clears the draft.",
   reviewShortcut: "Enter opens a review so you can check the price and amount.",
-  sendShortcut: "Enter sends the trade without review once the checks pass.",
+  sendShortcut: "Enter sends the order without review once the checks pass.",
   priceShortcut: "Use the up and down arrows to move through prices. On a book price, Enter sets the price.",
 } as const;

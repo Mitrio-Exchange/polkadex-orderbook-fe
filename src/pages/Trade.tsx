@@ -238,6 +238,7 @@ type AdvancedFormProps = { draft: AdvancedDraft; setDraft: Dispatch<SetStateActi
   selectSide: (side: Side) => void; wide: boolean; onBusyChange: (busy: boolean) => void; focusAmount?: boolean };
 
 function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyChange, focusAmount }: { market: Market; id: string } & TerminalProps) {
+  const connected = useIsConnected();
   const skipReview = useSkipAdvancedReview();
   const [wide, setWide] = useState(() => window.matchMedia?.("(min-width: 1280px)").matches ?? false);
   useEffect(() => {
@@ -341,7 +342,7 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
           ))}
         </div>
         <p className="mt-2 text-xs text-muted">
-          {TERMINAL.shortcuts} {skipReview ? TERMINAL.sendShortcut : TERMINAL.reviewShortcut} {TERMINAL.priceShortcut}
+          {TERMINAL.shortcuts} {connected && (skipReview ? TERMINAL.sendShortcut : TERMINAL.reviewShortcut)} {TERMINAL.priceShortcut}
         </p>
       </div>
       <span aria-live="polite" className="sr-only">
