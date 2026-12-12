@@ -36,6 +36,7 @@ describe("the destination named in Help and recovery instructions", () => {
     ["confirmed collection call", COLLECT.checkedCall, TERMS.history],
     ["partial collection", COLLECT.partial, TERMS.history],
     ["uncertain send", SEND_TO_WALLET.pending, TERMS.history],
+    ["accepted send awaiting collection", SEND_TO_WALLET.received, TERMS.history],
     ["unsaved send reply", SEND_TO_WALLET.writeAfter, TERMS.history],
     ["return to saved send", SEND_TO_WALLET.savedHere, TERMS.sendToWallet],
     ["refused send", SEND_TO_WALLET.refused, TERMS.funds],

@@ -349,7 +349,11 @@ it("restores a saved send on entry with its exact units, coin ID and original re
   expect(screen.getByText("Sends saved on this device")).toBeVisible();
   expect(screen.getByText("9007199254.740993 OLD (local:7)")).toBeVisible();
   expect(screen.getByText("Request 17")).toBeVisible();
-  expect(screen.getByText("We have no clear reply. Check History before you send the same coins again.")).toBeVisible();
+  const pending = screen.getByText(SEND_TO_WALLET.pending);
+  expect(pending).toBeVisible();
+  expect(pending).toHaveTextContent(/no clear reply/i);
+  expect(pending).toHaveTextContent(TERMS.history);
+  expect(pending).toHaveTextContent(/do not send.*again/i);
   const saved = within(screen.getByRole("region", { name: SEND_TO_WALLET.saved }));
   const history = saved.getByRole("link", { name: new RegExp(TERMS.history) });
   expect(history).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
@@ -361,7 +365,13 @@ it("distinguishes a received request and a refusal from arrival in the wallet", 
   savedRequests = [{ ...common, nonce: 3, state: "requested", seq: 40 }, { ...common, nonce: 4, state: "refused", seq: null }];
   render("/wallet/transfer?direction=to-funding");
   expect(screen.getByText("Exchange record 40")).toBeVisible();
-  expect(screen.getByText("The exchange got your request. Check your wallet to see if the coins arrived.")).toBeVisible();
+  const received = screen.getByText(SEND_TO_WALLET.received);
+  expect(received).toBeVisible();
+  expect(received).toHaveTextContent(/exchange got your request/i);
+  expect(received).toHaveTextContent(/check your wallet/i);
+  expect(received).toHaveTextContent(TERMS.history);
+  expect(received).toHaveTextContent(/collect/i);
+  expect(withdrawMutate).not.toHaveBeenCalled();
   expect(screen.getByText(`The exchange said no to this request. Check the amount and your balance in ${TERMS.funds}.`)).toBeVisible();
   expect(screen.getByRole("link", { name: TRANSFER_PROGRESS.activity })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
 });
