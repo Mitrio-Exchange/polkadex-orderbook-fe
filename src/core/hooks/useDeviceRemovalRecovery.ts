@@ -92,6 +92,7 @@ export function useDeviceRemovalRecovery(main: string) {
     },
   });
   const current = action.variables?.main === main;
+  const currentRequest = current && action.variables?.hash === query.data?.hash;
   const closeFailed = closeError?.main === main && closeError.hash === query.data?.hash;
   const search = (job: Job) => {
     if (active.current) return Promise.reject(new Error(T.checking));
@@ -103,11 +104,11 @@ export function useDeviceRemovalRecovery(main: string) {
     loading: !!main && query.isPending,
     failed: query.isError,
     busy: current && action.isPending,
-    checkFailed: closeFailed || current && action.isError,
+    checkFailed: closeFailed || currentRequest && action.isError,
     checkError: closeFailed ? T.nodeClose : action.error instanceof VenueError ? action.error.message : T.checkFailed,
     stopped: stopped?.main === main && stopped.hash === query.data?.hash,
     refresh: query.refetch,
-    nodeHost: current && action.variables?.kind === "check" && action.variables.nodeUrl ? new URL(action.variables.nodeUrl).host : null,
+    nodeHost: currentRequest && action.variables?.kind === "check" && action.variables.nodeUrl ? new URL(action.variables.nodeUrl).host : null,
     check: (hash: string) => search({ main, hash, kind: "check", stop: new AbortController() }),
     checkAtNode: (hash: string, url: string) => search({ main, hash, kind: "check", nodeUrl: removalNodeUrl(url), stop: new AbortController() }),
     restore: (text: string) => search({ main, hash: parseRemovalRecovery(text).hash, text, kind: "restore", stop: new AbortController() }),
