@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 219, Bridge form access (#89)
+
+Connect bridge amount errors and disabled Max guidance to their controls. Describe both networks on the swap button, enlarge touch targets, wrap fee rows and keep route names visible. Hide the Max hint when preview has no Max button.
+
+**Red run.**
+
+With .env.example at 9c6d68f, 4 failed and 29 passed on error state, description and targets. At 031ad8e all four new Chrome cases failed. The swap button measured 32px and direction buttons measured 39.5px. Controls extended past 320px and route names were clipped. At 110a741, 6 failed and 29 passed including the empty balance and absent Max. Review at 4be2109 found the focused swap control lacked a route description. 1 failed and 35 passed.
+
+**Green run.**
+
+All 36 focused tests passed. The full suite passed 7,326 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 165 layout, 51 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Thirteen mutations were caught and restored. The minimum height probe needed desktop width because narrow labels already wrapped. Removing inherited wrapping alone did not reproduce clipping. Added card bounds and restored the original network truncation to test that failure directly.
+
+| Change | Failing check |
+| --- | --- |
+| Drop invalid state or amount error link | Bad amount and correction |
+| Remove the Max or amount description or insert zero on Max | Disabled maximum and keyboard reversal |
+| Omit the empty balance reason | Empty source balance |
+| Show Max guidance without Max | Signed-out preview |
+| Shrink swap or Max | Touch targets |
+| Reverse the network descriptions | Current route |
+| Remove the direction minimum | Chrome 1280px |
+| Truncate network names or force a single receipt line | Chrome 320px with 400% text |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 46edbde, #89, #330 fee display, earlier preview behavior and wallet fixtures. Verified tab order, changing direction, correction, empty balance and unknown maximum. Fixed the missing route description test first. Checked both route names after reversal, the final diff and restored files. No change to amount calculations or submission.
+
+**Remaining work.**
+
+Keep #89 open. Chrome measured the signed-out preview. Max and live wallet states used component fixtures. Physical devices, screen readers, browser zoom, keyboard switching and performance remain unverified. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: 9c6d68f | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 031ad8e | e2e/wallet-draft/bridge-preview.spec.ts | src/pages/Bridge.tsx
+- TDD-red: 031ad8e | e2e/wallet-draft/bridge-preview.spec.ts | src/components/bridge/BridgeFees.tsx
+- TDD-red: 110a741 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 4be2109 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+
 ## 2026-12-12 - Iteration 218, Bridge fee guidance (#56)
 
 Use checked copy for bridge fees, name the coin for each fee and direct people with no fee coin to another wallet. Show how much more a partial balance needs. Distinguish tiny positive fees and receipts from zero.
