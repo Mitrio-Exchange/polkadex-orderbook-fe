@@ -1,3 +1,5 @@
+import { WAITING_TRADES } from "@/copy/waitingTrades";
+import { displayHistoryDecimal, historyPrice, remainingAmount, tradeSide } from "@/lib/trading/orderDetails";
 import { TERMINAL } from "@/copy/terminal";
 import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
 import { HISTORY } from "@/copy/history";
@@ -19,7 +21,7 @@ import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
 import { marketId, marketLabel } from "@/lib/trading/marketRef";
-import { dayFiguresState, isAbsent, tickerChange, tickerNumber, tradeToneClass } from "@/lib/trading/tickerDisplay";
+import { dayFiguresState, isAbsent, tickerChange, tickerNumber, tradeToneClass, UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { DAY_FIGURES } from "@/copy/dayFigures";
 import type { DayFiguresState } from "@/lib/trading/tickerDisplay";
 import { TRADE, WALLET } from "@/lib/routes/wallet";
@@ -769,7 +771,10 @@ function OrdersPanel({ market }: { market: any }) {
         {tab === "open" && (
           <>
             <div className="grid grid-cols-6 gap-2 px-3 py-2 text-[11px] text-muted">
-              <span>Pair</span><span>Side</span><span className="text-right">Price</span><span className="text-right">Amount</span><span className="text-right">Status</span><span className="text-right">Action</span>
+              <span>{TERMINAL.pair}</span><span>{HISTORY.side}</span>
+              <span className="text-right">{HISTORY.tradePrice}</span>
+              <span className="text-right">{WAITING_TRADES.remaining}</span>
+              <span className="text-right">{HISTORY.orderStatus}</span><span className="text-right">{TERMINAL.action}</span>
             </div>
             {/*
               This read `!isLoading && length === 0 -> "No open orders"`, which
@@ -797,9 +802,9 @@ function OrdersPanel({ market }: { market: any }) {
                     child" and blanked the app.
                   */}
                   <span>{marketLabel(o.market)}</span>
-                  <span className={o.side === "Bid" ? "text-up" : "text-down"}>{o.side === "Bid" ? "Buy" : "Sell"}</span>
-                  <span className="text-right mono">{stepped(o.price, o.market?.quotePrecision)}</span>
-                  <span className="text-right mono">{stepped(o.quantity, o.market?.basePrecision)}</span>
+                  <span className={o.side === "Bid" ? "text-up" : o.side === "Ask" ? "text-down" : "text-muted"}>{tradeSide(o.side) ?? UNKNOWN_FIGURE}</span>
+                  <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(historyPrice(o), o.market?.quotePrecision)}</span>
+                  <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(remainingAmount(o), o.market?.basePrecision)}</span>
                   <span className="text-right text-muted">{orderStatusText(o.status)}</span>
                   <span className="text-right">
                     <CancelOrderButton

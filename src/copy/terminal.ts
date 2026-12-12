@@ -23,6 +23,8 @@ export const TERMINAL = {
   orderHistory: HISTORY.orderList,
   tradeHistory: HISTORY.tradeList,
   coverage: "Only the most recent orders and trades are shown.",
+  pair: "Pair",
+  action: "Action",
   waitingTrades: "Waiting trades",
   cancel: "Cancel",
   orderNumber: (id: string) => `Order ${id}`,

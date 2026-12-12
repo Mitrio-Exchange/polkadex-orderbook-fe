@@ -1,3 +1,5 @@
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
+import { WAITING_TRADES } from "@/copy/waitingTrades";
 import { HISTORY } from "@/copy/history";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -496,4 +498,55 @@ it("distinguishes the cancellation controls in the Advanced waiting list", async
   expect.soft(buttons[1]).toHaveAccessibleDescription(/order 62/i);
   expect.soft(buttons[2]).toHaveAccessibleDescription(/order 63.*closed/i);
   expect(buttons[2]).toBeDisabled();
+});
+
+describe("Advanced waiting order details", () => {
+  it.each([
+    ["Bid", HISTORY.buy, "text-up"],
+    ["Ask", HISTORY.sell, "text-down"],
+    [undefined, UNKNOWN_FIGURE, "text-muted"],
+    ["unrecognised", UNKNOWN_FIGURE, "text-muted"],
+  ] as const)("shows only a known side for %s", async (side, label, tone) => {
+    data.orders = [{ ...ORDER, side }];
+    await renderPro();
+    const row = screen.getByRole("button", { name: "Cancel" }).closest("div.grid")!;
+    const cell = row.children[1];
+    expect.soft(cell.textContent).toBe(label);
+    expect(cell).toHaveClass(tone);
+  });
+
+  it.each([
+    ["reported remainder", { remainingQuantity: "3.25" }, "3.25"],
+    ["earlier order with a known fill", {}, "4.25"],
+    ["no fill data", { filledQuantity: undefined }, UNKNOWN_FIGURE],
+    ["inconsistent fill", { filledQuantity: "6" }, UNKNOWN_FIGURE],
+    ["unreadable remainder", { remainingQuantity: "bad" }, UNKNOWN_FIGURE],
+    ["explicit zero", { remainingQuantity: "0" }, "0"],
+  ] as const)("shows what is still waiting for %s", async (_, details, expected) => {
+    data.orders = [{ ...ORDER, quantity: "5", filledQuantity: "0.75", ...details }];
+    await renderPro();
+    const row = screen.getByRole("button", { name: "Cancel" }).closest("div.grid")!;
+    expect.soft(row.children[3].textContent).toBe(expected);
+    expect.soft(row.children[3].textContent).not.toBe("5");
+    expect(screen.queryByText(WAITING_TRADES.remaining)).toBeInTheDocument();
+  });
+});
+
+it("keeps exact waiting prices and partial fills beyond the market's display precision", async () => {
+  const market = { ...MARKET, quotePrecision: 3, basePrecision: 2 };
+  data.orders = [
+    { ...ORDER, market, priceText: "9007199254740993.000001", price: 9007199254740992, remainingQuantity: "0.000000000001" },
+    { ...ORDER, market, orderId: "62", price: 1.25, quantity: "9007199254740995.000000000001", filledQuantity: "9007199254740995" },
+    { ...ORDER, market, orderId: "63", priceText: "broken", remainingQuantity: null },
+    { ...ORDER, market, orderId: "64", priceText: null, remainingQuantity: "0" },
+  ];
+  await renderPro();
+  const cells = screen.getAllByRole("button", { name: "Cancel" }).map(button =>
+    Array.from(button.closest("div.grid")!.querySelectorAll(".mono"), cell => cell.textContent));
+  expect(cells).toEqual([
+    ["9,007,199,254,740,993.000001", "0.000000000001"],
+    ["1.250", "0.000000000001"],
+    [UNKNOWN_FIGURE, UNKNOWN_FIGURE],
+    [UNKNOWN_FIGURE, "0.00"],
+  ]);
 });

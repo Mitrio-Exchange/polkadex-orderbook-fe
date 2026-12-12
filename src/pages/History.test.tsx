@@ -1106,6 +1106,14 @@ describe("waiting orders on screen and in CSV", () => {
     ] };
   });
 
+  it("keeps an explicit zero distinct from missing details on a waiting order", async () => {
+    lists = { ...ROWS, openOrders: [{ ...row, market, priceText: null, remainingQuantity: "0" }] };
+    await open("Open Orders");
+    const cells = screen.getByRole("button", { name: "Cancel order 61" }).closest("div.grid")!.querySelectorAll(".mono");
+    expect(cells[0]).toHaveTextContent(UNKNOWN_FIGURE);
+    expect(cells[1]).toHaveTextContent(/^0(\.0+)?$/);
+  });
+
   it("shows the exact resting price and size, preserving the precision of older partial fills", async () => {
     await open("Open Orders");
     expect(screen.getByText("Still waiting")).toBeVisible();
