@@ -192,6 +192,7 @@ export function Tabs({
       {items.map((it) => (
         <button
           key={it.value}
+          aria-pressed={value === it.value}
           onClick={() => onChange(it.value)}
           className={cn(
             "px-3.5 py-2 text-[13px] font-semibold rounded-lg whitespace-nowrap transition",

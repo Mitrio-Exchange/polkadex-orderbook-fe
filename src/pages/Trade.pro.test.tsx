@@ -550,3 +550,36 @@ it("keeps exact waiting prices and partial fills beyond the market's display pre
     [UNKNOWN_FIGURE, "0.00"],
   ]);
 });
+
+it("exposes the selected Advanced order list as the keyboard moves between lists", async () => {
+  await renderPro();
+  const waiting = screen.getByRole("button", { name: "Waiting trades" });
+  const history = screen.getByRole("button", { name: HISTORY.orderList });
+  expect.soft(waiting).toHaveAttribute("aria-pressed", "true");
+  expect.soft(history).toHaveAttribute("aria-pressed", "false");
+  waiting.focus();
+  await userEvent.tab();
+  expect(history).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect.soft(history).toHaveAttribute("aria-pressed", "true");
+  expect.soft(waiting).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  await userEvent.tab({ shift: true });
+  await userEvent.keyboard("{Enter}");
+  expect(waiting).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+});
+
+it("associates the Advanced waiting row with its six column headings", async () => {
+  await renderPro();
+  const table = within(screen.getByRole("table", { name: "Waiting trades" }));
+  expect(table.getAllByRole("columnheader").map(el => el.textContent)).toEqual([
+    "Pair", HISTORY.side, HISTORY.tradePrice, WAITING_TRADES.remaining, HISTORY.orderStatus, "Action",
+  ]);
+  const rows = table.getAllByRole("row");
+  expect(rows).toHaveLength(2);
+  const cells = within(rows[1]).getAllByRole("cell");
+  expect(cells).toHaveLength(6);
+  expect(cells[3]).toHaveTextContent("0.002");
+  expect(within(cells[5]).getByRole("button", { name: "Cancel" })).toBeEnabled();
+});

@@ -255,6 +255,8 @@ Iteration 193 checked single cancellation access. Device qualification remains o
 
 Iteration 194 checked Advanced waiting order details. Wider copy review remains open.
 
+Iteration 195 checked Advanced waiting list access. Device qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

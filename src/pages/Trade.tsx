@@ -738,6 +738,15 @@ function LabeledInput({
   );
 }
 
+const waitingColumns = [
+  TERMINAL.pair,
+  HISTORY.side,
+  HISTORY.tradePrice,
+  WAITING_TRADES.remaining,
+  HISTORY.orderStatus,
+  TERMINAL.action,
+];
+
 function OrdersPanel({ market }: { market: any }) {
   const [tab, setTab] = useState("open");
   // Open orders belong to an account. Without one there is nothing to wait for,
@@ -753,6 +762,7 @@ function OrdersPanel({ market }: { market: any }) {
     <Card className="flex flex-col min-h-[160px]">
       <div className="px-3 py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
         <Tabs
+          className="waiting-lists"
           value={tab}
           onChange={setTab}
           items={[
@@ -770,12 +780,6 @@ function OrdersPanel({ market }: { market: any }) {
       <div className="flex-1 overflow-auto">
         {tab === "open" && (
           <>
-            <div className="grid grid-cols-6 gap-2 px-3 py-2 text-[11px] text-muted">
-              <span>{TERMINAL.pair}</span><span>{HISTORY.side}</span>
-              <span className="text-right">{HISTORY.tradePrice}</span>
-              <span className="text-right">{WAITING_TRADES.remaining}</span>
-              <span className="text-right">{HISTORY.orderStatus}</span><span className="text-right">{TERMINAL.action}</span>
-            </div>
             {/*
               This read `!isLoading && length === 0 -> "No open orders"`, which
               says "you have none" when the truth is "we could not find out".
@@ -793,34 +797,39 @@ function OrdersPanel({ market }: { market: any }) {
               emptyText={HISTORY.noWaiting}
               className="text-center text-sm py-8"
             />
-            {rows.map((o: any, i: number) => {
-              return (
-                <div key={o.orderId ?? o.id ?? i} className="grid grid-cols-6 gap-2 px-3 py-2 text-xs border-t border-border/50 items-center">
-                  {/*
-                    o.market is the market OBJECT, not a string. Rendering it
-                    directly is what threw "Objects are not valid as a React
-                    child" and blanked the app.
-                  */}
-                  <span>{marketLabel(o.market)}</span>
-                  <span className={o.side === "Bid" ? "text-up" : o.side === "Ask" ? "text-down" : "text-muted"}>{tradeSide(o.side) ?? UNKNOWN_FIGURE}</span>
-                  <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(historyPrice(o), o.market?.quotePrecision)}</span>
-                  <span className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(remainingAmount(o), o.market?.basePrecision)}</span>
-                  <span className="text-right text-muted">{orderStatusText(o.status)}</span>
-                  <span className="text-right">
-                    <CancelOrderButton
-                      order={{
-                        orderId: o.orderId ?? o.id,
-                        // Also the object. Passing it straight through left
-                        // cancel permanently disabled: the eligibility check
-                        // could not parse a market from it and said so.
-                        market: marketId(o.market),
-                        status: o.status,
-                      }}
-                    />
-                  </span>
-                </div>
-              );
-            })}
+            <div role="table" aria-label={TERMINAL.waitingTrades} className="waiting-table">
+              <div role="row" className="waiting-head grid gap-2 px-3 py-2 text-xs text-muted">
+                {waitingColumns.map(label => <span key={label} role="columnheader">{label}</span>)}
+              </div>
+              {rows.map((o: any, i: number) => {
+                return (
+                  <div key={o.orderId ?? o.id ?? i} role="row" className="waiting-row grid gap-2 px-3 py-2 text-xs border-t border-border/50 items-center">
+                    {/*
+                      o.market is the market OBJECT, not a string. Rendering it
+                      directly is what threw "Objects are not valid as a React
+                      child" and blanked the app.
+                    */}
+                    <span role="cell" data-label={waitingColumns[0]}>{marketLabel(o.market)}</span>
+                    <span role="cell" data-label={waitingColumns[1]} className={o.side === "Bid" ? "text-up" : o.side === "Ask" ? "text-down" : "text-muted"}>{tradeSide(o.side) ?? UNKNOWN_FIGURE}</span>
+                    <span role="cell" data-label={waitingColumns[2]} className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(historyPrice(o), o.market?.quotePrecision)}</span>
+                    <span role="cell" data-label={waitingColumns[3]} className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(remainingAmount(o), o.market?.basePrecision)}</span>
+                    <span role="cell" data-label={waitingColumns[4]} className="text-right text-muted">{orderStatusText(o.status)}</span>
+                    <span role="cell" data-label={waitingColumns[5]} className="text-right">
+                      <CancelOrderButton
+                        order={{
+                          orderId: o.orderId ?? o.id,
+                          // Also the object. Passing it straight through left
+                          // cancel permanently disabled: the eligibility check
+                          // could not parse a market from it and said so.
+                          market: marketId(o.market),
+                          status: o.status,
+                        }}
+                      />
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </>
         )}
         <Suspense fallback={<Spinner />}>
