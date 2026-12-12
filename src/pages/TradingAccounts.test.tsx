@@ -469,6 +469,42 @@ describe("choosing a key backup to restore", () => {
     expect(state.restoreHere).toHaveBeenCalledOnce();
   });
 
+  it("returns backup restoration focus to the trigger after success", async () => {
+    state.restoreHere = vi.fn();
+    await show();
+    await choose(file("valid.json", async () => data("new")));
+    await userEvent.click(restore());
+    expect(await screen.findByRole("button", { name: R.restore })).toHaveFocus();
+    expect(state.success).toHaveBeenCalledWith(R.restoredHere);
+  });
+
+  it("focuses an uncertain backup restoration result without blaming a field", async () => {
+    state.restoreHere = vi.fn().mockRejectedValue(new Error("unknown"));
+    await show();
+    await choose(file("valid.json", async () => data("new")));
+    await userEvent.click(restore());
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    expect(screen.getByLabelText(/^Backup file/)).not.toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid", "true");
+    await userEvent.type(screen.getByLabelText("Password"), "edit");
+    expect(screen.getByRole("alert")).toHaveTextContent(R.restoreUnknown);
+  });
+
+  it.each(["success", "failure"])("does not move focus away from another task on delayed backup restoration %s", async outcome => {
+    let finish!: () => void;
+    state.restoreHere = vi.fn(() => new Promise<void>((resolve, reject) => {
+      finish = () => outcome === "success" ? resolve() : reject(new Error("Password required to decode encrypted data"));
+    }));
+    await show();
+    await choose(file("valid.json", async () => data("new")));
+    await userEvent.click(restore());
+    const other = await screen.findByRole("button", { name: T.removeExchange });
+    other.focus();
+    await act(async () => finish());
+    expect(other).toHaveFocus();
+    if (outcome === "failure") expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(R.needsFilePassword);
+  });
+
   it("keeps the same local restore form while the chain is loading, then checks access", async () => {
     let finish!: (value: unknown) => void;
     state.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
