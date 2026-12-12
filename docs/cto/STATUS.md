@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-11, Iteration 150. Recovery checks the selected wallet before storage. The copy audit remains open (#56). Next check backup file access (#89).
+
 2026-12-11, Iteration 149. Recovery focus, touch controls and changed consent passed local checks. Physical qualification remains open (#89). Next check recovery guidance (#56).
 
 2026-12-11, Iteration 148. Key names, Back and backup guidance passed local checks. Wider copy review remains open (#56). Next check recovery access (#89).

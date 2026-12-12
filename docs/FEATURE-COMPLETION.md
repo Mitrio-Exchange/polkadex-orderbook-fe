@@ -165,6 +165,8 @@ Iteration 148 checked key names and backup guidance locally. Live onboarding rem
 
 Iteration 149 checked recovery keyboard focus, validation and consent changes locally. Screen reader and physical device evidence remains open.
 
+Iteration 150 checked recovery ownership and failure guidance locally. Live wallet evidence remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
