@@ -583,6 +583,13 @@ describe("buying with the Simple view", () => {
 });
 
 describe("the Simple view's 24-hour change (issue #52)", () => {
+  it("omits a malformed last price and its unit in Simple", () => {
+    const bad = { ...(MARKET as object), last: "73oops" } as never;
+    render(<MemoryRouter><Subject market={bad} /></MemoryRouter>);
+    expect(screen.queryByText("73")).toBeNull();
+    expect(screen.queryByText(UNKNOWN_FIGURE)).toBeNull();
+  });
+
   it("keeps a small last price visible in Simple", () => {
     const tiny = { ...(MARKET as object), last: "0.000000000001" } as never;
     render(<MemoryRouter><Subject market={tiny} /></MemoryRouter>);

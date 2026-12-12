@@ -175,3 +175,10 @@ it("keeps venue precision unless the caller requests rounding", () => {
 it.each(["1.2oops", "-1", "0x20"])("does not present a bad last price as a trade: %s", value => {
   expect(tickerNumber(value)).toBe(UNKNOWN_FIGURE);
 });
+
+it("rounds capped volume without losing integer precision", () => {
+  expect(tickerNumber("9007199254740993.49", 0)).toBe("9,007,199,254,740,993");
+  expect(tickerNumber("1.005", 2)).toBe("1.01");
+  expect(tickerNumber("1e9999999")).toBe(UNKNOWN_FIGURE);
+  expect(tickerNumber(-1)).toBe(UNKNOWN_FIGURE);
+});
