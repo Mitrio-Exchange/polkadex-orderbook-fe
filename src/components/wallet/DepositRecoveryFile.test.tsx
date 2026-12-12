@@ -6,6 +6,7 @@ import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
 import * as io from "@/lib/wallet/depositRecoveryIO";
 import FileSaver from "file-saver";
 import { venueConfig } from "@/config/venue";
+import type { SavedDeposit } from "@/lib/wallet/depositRecovery";
 import { encodeDepositRecovery } from "@/lib/wallet/depositRecoveryFile";
 vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
 const config = venueConfig.ok ? venueConfig.config : (() => { throw Error("test env required"); })();
@@ -13,7 +14,7 @@ const hash = `0x${"aa".repeat(32)}`;
 const file = { hash, main: `0x${"11".repeat(32)}`, units: "2500001", decimals: 6, ticker: "VQ", assetId: "local:7",
   version: 1, beforeBlock: "1000", beforeHash: hash, createdAt: 1, outcome: { state: "unknown", hash } } as const;
 const encoded = encodeDepositRecovery(file, config);
-const r = { main: String(file.main), attempt: null as typeof file | null, loading: false, failed: false, busy: false,
+const r = { main: String(file.main), attempt: null as SavedDeposit | null, loading: false, failed: false, busy: false,
   previewFile: vi.fn(), restore: vi.fn(), exportFile: vi.fn() };
 beforeEach(() => {
   r.main = file.main; r.attempt = null; r.loading = r.failed = r.busy = false;
@@ -122,3 +123,17 @@ it.each([{ units: "2" }, { ticker: "OTHER" }, { beforeBlock: "999" }, { createdA
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   },
 );
+
+it("keeps feedback across status updates but clears it when the displayed amount changes", async () => {
+  r.attempt = file;
+  const page = view();
+  const action = screen.getByRole("button", { name: T.fileSave });
+  await userEvent.click(action);
+  r.attempt = { ...file, outcome: { state: "failed", hash } };
+  page.rerender(<DepositRecoveryFile recovery={r as never} />);
+  expect(screen.getByRole("status")).toHaveTextContent(T.fileDownload);
+  r.attempt = { ...file, units: "99" };
+  page.rerender(<DepositRecoveryFile recovery={r as never} />);
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(action).not.toHaveAccessibleDescription(expect.stringContaining(T.fileDownload));
+});
