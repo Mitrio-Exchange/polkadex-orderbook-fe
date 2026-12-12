@@ -39,3 +39,28 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [1280, 72
     await expect(trigger).toBeFocused();
   });
 }
+
+test("password correction stays visible after the viewport shrinks and Tab stays inside", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/e2e/layout/index.html?singleCancel&lockedCancel&connected&text=200");
+  const trigger = page.getByRole("main").getByRole("button", { name: TERMINAL.cancel, exact: true }).first();
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: UNLOCK.title });
+  const field = dialog.getByLabel(UNLOCK.password, { exact: true });
+  await field.fill("wrong");
+  await page.setViewportSize({ width: 320, height: 280 });
+  await page.keyboard.press("Enter");
+  const error = dialog.getByRole("alert");
+  await expect(error).toHaveText(UNLOCK.wrongPassword);
+  await expect.soft(field).toBeInViewport({ ratio: 0.99, timeout: 800 });
+  await expect.soft(error).toBeInViewport({ ratio: 0.99, timeout: 800 });
+  await page.keyboard.press("Shift+Tab");
+  const close = dialog.getByRole("button", { name: "Close" });
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: UNLOCK.unlock, exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
