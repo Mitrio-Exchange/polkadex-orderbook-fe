@@ -72,7 +72,10 @@ for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
     const address = "esqZdrqhgH8zy1wqYh1aLKoRyoRWLFbX9M62eKfaTAoK67pJ5";
     const name = "LongWalletLabelWithoutSpaces";
     await page.addInitScript(({ address, name }) => {
-      const shared = [{ address, name, type: "sr25519" }];
+      const shared = [
+        { address, name, type: "sr25519" },
+        { address: "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty", name: "SecondLongLabelWithoutSpaces", type: "sr25519" },
+      ];
       const bridge = { enable: async () => ({ accounts: {
         get: async () => shared,
         subscribe: (cb: (accounts: typeof shared) => void) => { cb(shared); return () => {}; },
@@ -97,8 +100,7 @@ for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
       await expect.soft(choice).toHaveAccessibleDescription(index ? address : CONNECT_WALLET.detected, { timeout: 500 });
       const box = (await choice.boundingBox())!;
       // When the whole choice cannot fit, show the start of the name first.
-      const firstLine = await choice.evaluate(el => {
-        const label = el.querySelector(".font-semibold")!;
+      const firstLine = await choice.getByText(index ? name : "SubWallet", { exact: true }).evaluate(label => {
         const range = document.createRange();
         range.selectNodeContents(label);
         const line = range.getClientRects()[0];
@@ -112,6 +114,12 @@ for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
       expect.soft(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       if (!index) await page.keyboard.press("Enter");
     }
+    await page.keyboard.press("Tab");
+    const second = dialog.getByRole("button", { name: /SecondLongLabel/ });
+    await expect(second).toBeFocused();
+    const secondName = await second.getByText("SecondLongLabelWithoutSpaces").boundingBox();
+    expect.soft(secondName!.y).toBeGreaterThanOrEqual(0);
+    expect.soft(secondName!.y).toBeLessThan(720);
     await page.keyboard.press("Escape");
     await expect(opener).toBeFocused();
   });
