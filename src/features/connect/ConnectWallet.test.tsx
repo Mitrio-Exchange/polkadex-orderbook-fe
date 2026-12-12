@@ -699,6 +699,50 @@ describe("adding a key from its secret words", () => {
     expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
   });
 
+  it("reads the key recovery warning and requires fresh consent if limits change", async () => {
+    limits.value = { state: "unknown", why: "read_failed" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("button", { name: S.useKey })).toBeEnabled();
+    limits.value = { state: "unlimited" };
+    act(() => store.bump());
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("checkbox")).toHaveAccessibleDescription(S.unlimited);
+    expect(screen.getByRole("button", { name: S.useKey })).toBeDisabled();
+    expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
+  });
+
+  it("moves key recovery focus from checking to known limits before use", async () => {
+    await openImport();
+    expect(screen.getByRole("status")).toHaveFocus();
+    limits.value = { state: "known", scope };
+    access.data = { main: "main", block: "1000", maxProxies: 3, dailyWindow: "7200", devices: [] };
+    act(() => store.bump());
+    expect(screen.getByText(S.knownLimits)).toHaveFocus();
+    expect(provider.onImportFromMnemonic).not.toHaveBeenCalled();
+  });
+
+  it("keeps key recovery focus in the words when a late result arrives", async () => {
+    await openImport();
+    const field = screen.getByLabelText(S.phrase);
+    await userEvent.click(field);
+    limits.value = { state: "unknown", why: "read_failed" };
+    act(() => store.bump());
+    expect(field).toHaveFocus();
+    expect(screen.getByRole("checkbox")).toHaveAccessibleDescription(S.readFailed);
+  });
+
+  it("announces key recovery storage failure without blaming the words", async () => {
+    provider.onImportFromMnemonic.mockRejectedValueOnce(new Error("failed"));
+    limits.value = { state: "unlimited" };
+    await openImport();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: S.useKey }));
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    expect(screen.getByLabelText(S.phrase)).not.toHaveAttribute("aria-invalid", "true");
+    expect(provider.onImportFromMnemonic).toHaveBeenCalledOnce();
+  });
+
   it("shows the key's limits from the chain before storing it", async () => {
     limits.value = { state: "known", scope };
     access.data = { main: "main", block: "1000", maxProxies: 3, dailyWindow: "7200", devices: [] };
