@@ -310,8 +310,15 @@ test("reviews a transfer file import and cancels by keyboard at 320 CSS pixels",
   await expect(use).toBeEnabled();
   expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBeNull();
 
+  const warning = page.getByText(transfer.fileStoreFailed, { exact: true });
+  await expect(warning).toBeFocused({ timeout: 1000 });
+  await expect(warning).toBeInViewport();
+  await page.keyboard.press("Shift+Tab");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(use).toBeFocused();
   await page.evaluate(() => Reflect.deleteProperty(navigator.locks, "request"));
-  await use.press("Enter");
+  await page.keyboard.press("Enter");
   await expect(page.getByText(transfer.pending, { exact: true })).toBeVisible();
   await expect(page.getByText(transfer.fileStoreFailed, { exact: true })).toHaveCount(0);
   const restored = await page.evaluate(key => localStorage.getItem(key), journal);
