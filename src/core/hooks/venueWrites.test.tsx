@@ -8,7 +8,7 @@ import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ADVANCED_ORDER } from "@/copy/advancedOrder";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
-import { rejection } from "@/venue/errors";
+import { refusal, rejection } from "@/venue/errors";
 
 import { QUERY_KEYS } from "../constants";
 
@@ -251,5 +251,27 @@ it("distinguishes a confirmed bulk refusal and gives a next step", async () => {
   expect(toast.onHandleError).toHaveBeenCalledWith(expect.stringMatching(/refused.*check/i));
   expect(toast.onHandleError).not.toHaveBeenCalledWith(denied.message);
   expect(toast.onHandleAlert).not.toHaveBeenCalled();
+  expect(cancelAll).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  [refusal(403, { reason: "out_of_scope_market" }, "DELETE /v1/orders"), /refused.*check.*markets/i],
+  [refusal(502, { error: "lost" }, "DELETE /v1/orders"), /count is unknown/i],
+] as const)("uses the typed bulk outcome for %s", async (error, expected) => {
+  cancelAll.mockRejectedValueOnce(error);
+  const { result } = renderHook(() => useCancelAllOrders(), { wrapper });
+  await act(async () => { await expect(result.current.mutateAsync({ allMarkets: true })).rejects.toBe(error); });
+  expect(toast.onHandleError).toHaveBeenCalledWith(expect.stringMatching(expected));
+});
+
+it("reports invalid counts without an information toast and preserves local market validation", async () => {
+  infoAvailable = false;
+  cancelAll.mockResolvedValueOnce({ ...reply, outcome: [{ bulk_cancelled: -1, market: null }] });
+  const { result } = renderHook(() => useCancelAllOrders(), { wrapper });
+  await act(async () => { expect(await result.current.mutateAsync({ allMarkets: true })).toBeNull(); });
+  expect(toast.onHandleError).toHaveBeenCalledWith(TERMINAL.unchecked);
+  expect(toast.onHandleAlert).not.toHaveBeenCalled();
+  await act(async () => { await expect(result.current.mutateAsync({ market: " " })).rejects.toThrow(); });
+  expect(toast.onHandleError).toHaveBeenLastCalledWith(TERMINAL.chooseMarket);
   expect(cancelAll).toHaveBeenCalledTimes(1);
 });
