@@ -95,6 +95,22 @@ describe("recovery download guidance", () => {
     expect(saveAs).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    { proxy: "0x" + "44".repeat(32) },
+    { beforeBlock: "900" },
+    { createdAt: 42 },
+  ])("refuses a changed saved request even when the hash is unchanged (%#)", async change => {
+    await state.controller.restore(text());
+    open();
+    const save = await screen.findByRole("button", { name: T.fileSave });
+    const [key, record] = [...state.records.entries()][0];
+    state.records.set(key, JSON.stringify({ ...JSON.parse(record), ...change }));
+    await userEvent.click(save);
+    expect(saveAs).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.filePrepareFailed);
+    expect(state.prepare).not.toHaveBeenCalled();
+  });
+
   it("distinguishes a missing saved request before browser handoff", async () => {
     await state.controller.restore(text());
     open();
