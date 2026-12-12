@@ -116,7 +116,9 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     readyBeforeCheck.current = new Set(extensions.filter(ext => ext.usable).map(ext => ext.id));
     setWalletProblem(null);
     const injected = injectedWallets();
-    const next: Record<string, string> = {};
+    // Retain names while the provider catches up. Usability is always
+    // determined from the current injected wallet, including on selection.
+    const next: Record<string, string> = { ...found };
     for (const id of ["talisman", "subwallet-js", "polkadot-js"]) {
       if (canEnableWallet(injected?.[id])) {
         next[id] = extensionsStatus[id] ?? "installed";
@@ -192,7 +194,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     if (!previous || !list || step !== "extensions") return;
     readyBeforeCheck.current = null;
     const buttons = list.querySelectorAll<HTMLButtonElement>("[data-extension]:enabled");
-    const added = Array.from(buttons).find(button => !previous.has(button.dataset.extension!));
+    const added = Array.from(buttons).find(button => !previous.has(button.dataset.extension ?? ""));
     const retry = list.querySelector<HTMLButtonElement>("[data-wallet-check]");
     (added ?? retry ?? buttons[0])?.focus();
   }, [found, step]);
