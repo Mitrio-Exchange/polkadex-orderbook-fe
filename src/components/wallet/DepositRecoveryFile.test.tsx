@@ -137,3 +137,41 @@ it("keeps feedback across status updates but clears it when the displayed amount
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(action).not.toHaveAccessibleDescription(expect.stringContaining(T.fileDownload));
 });
+
+it("gives transfer file controls a touch target and explains the file before use", async () => {
+  view();
+  await choose();
+  const use = await screen.findByRole("button", { name: T.fileUse });
+  const picker = screen.getByLabelText(T.fileChoose);
+  for (const element of [screen.getByText(T.fileTitle), picker, use, screen.getByRole("button", { name: T.fileCancel })]) {
+    expect(element).toHaveClass("min-h-[44px]");
+  }
+  expect(picker).toHaveAccessibleDescription(`${T.fileOpenHelp} ${T.filePublic}`);
+  expect(use).toHaveAccessibleDescription(`${T.fileReview} ${T.fileBlocks}`);
+});
+
+it("returns to the transfer file picker after keyboard cancellation without saving", async () => {
+  view();
+  await choose();
+  const close = await screen.findByRole("button", { name: T.fileCancel });
+  close.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByLabelText(T.fileChoose)).toHaveFocus();
+  expect(screen.queryByRole("button", { name: T.fileUse })).not.toBeInTheDocument();
+  expect(r.restore).not.toHaveBeenCalled();
+});
+
+it("links a rejected transfer file to the picker and clears the error on correction", async () => {
+  r.previewFile.mockImplementationOnce(() => { throw Error(T.fileWallet); });
+  view();
+  await choose();
+  await screen.findByRole("alert");
+  const picker = screen.getByLabelText(T.fileChoose);
+  expect(picker).toHaveAttribute("aria-invalid", "true");
+  expect(picker).toHaveAccessibleDescription(expect.stringContaining(T.fileWallet));
+  await userEvent.upload(picker, new File(["public file"], "transfer.json"));
+  await screen.findByRole("button", { name: T.fileUse });
+  expect(picker).not.toHaveAttribute("aria-invalid", "true");
+  expect(picker).not.toHaveAccessibleDescription(expect.stringContaining(T.fileWallet));
+  expect(r.restore).not.toHaveBeenCalled();
+});
