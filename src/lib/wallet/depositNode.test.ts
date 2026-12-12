@@ -25,3 +25,9 @@ it("explains how to correct a rejected node link without repeating private detai
   expect(message).toMatch(/2,?048 characters/i);
   expect(message).not.toMatch(/fragment|private-user|secret|archive\.test|private-key/i);
 });
+
+it("accepts the full link limit and explains how to fix longer links", () => {
+  const link = "wss://node.test/".padEnd(2048, "a");
+  expect(depositNodeUrl(link)).toBe(link);
+  expect(() => depositNodeUrl(link + "a")).toThrow(/2,?048 characters/i);
+});

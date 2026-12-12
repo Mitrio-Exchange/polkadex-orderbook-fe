@@ -101,6 +101,7 @@ describe("recovery node access", () => {
     await userEvent.keyboard("{Enter}");
     await screen.findByText(T.nodeUrl);
     expect(input).toHaveFocus();
+    expect(input).toHaveAccessibleDescription(/wss:\/\/.*backslash.*#/i);
     expect(input).toHaveAccessibleDescription(expect.stringContaining(T.nodeUrl));
     expect(state.nodeOpen).not.toHaveBeenCalled();
     expect(state.check).not.toHaveBeenCalled();
