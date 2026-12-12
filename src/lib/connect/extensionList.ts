@@ -70,7 +70,7 @@ export const listExtensions = (
         id,
         title,
         usable: false,
-        // Names the missing piece. "Unavailable" would send someone off to
+        // Names the part to check. "Unavailable" would send someone off to
         // reinstall MetaMask, which is not the problem.
         //
         // THE SNAP NAME IS A THIRD-PARTY ARTIFACT AND DOES NOT FOLLOW OUR
@@ -80,7 +80,7 @@ export const listExtensions = (
         // turned this into "Needs the Aksum Network snap", which sends someone
         // searching MetaMask's directory for a snap that does not exist under
         // any name. Same class as the POLKADEX_* env keys: not ours to rename.
-        reason: "Needs the MetaMask Polkadot Snap installed.",
+        reason: CONNECT_WALLET.snap,
       };
     }
 

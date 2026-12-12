@@ -1211,7 +1211,7 @@ describe("wallet discovery with mixed availability", () => {
     expect(screen.getByRole("button", { name: /Talisman/ })).toBeEnabled();
     const retry = screen.getByRole("button", { name: /^check.*wallet/i });
     await userEvent.click(retry);
-    expect(screen.getByRole("status")).toHaveTextContent(/wallet/i);
+    expect(screen.getByText(C.someMissing)).toHaveAttribute("role", "status");
     expect(screen.queryByText(C.notFound)).toBeNull();
     injected["subwallet-js"].enable = enable;
     await userEvent.click(retry);
