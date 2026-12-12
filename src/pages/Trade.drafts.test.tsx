@@ -607,6 +607,23 @@ describe("taking a Simple draft into a wallet browser", () => {
 });
 
 describe("Advanced order form essentials", () => {
+  it("groups share choices and supports keyboard sizing without sending", async () => {
+    openQuick(); await toPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    const choices = within(screen.getByRole("group", { name: O.share }));
+    for (const name of ["25%", "50%", "75%", "100%"]) {
+      const button = choices.getByRole("button", { name });
+      expect(button).toBeEnabled();
+      expect(button.className).toMatch(/focus-visible:(ring|outline)/);
+    }
+    const half = choices.getByRole("button", { name: "50%" });
+    half.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("30");
+    expect(screen.getByRole("slider", { name: O.share })).toHaveAttribute("aria-valuetext", "50%");
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("sizes a draft with each chip and slider and sends exact text only on explicit submit", async () => {
     state.freeQuote = "18014398509481987.400001";
     openQuick(); await toPro();

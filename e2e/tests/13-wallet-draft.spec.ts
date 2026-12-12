@@ -402,3 +402,23 @@ test("Advanced option help follows each side independently at 1280px", async ({ 
   await expiry.selectOption("never");
   await expect(expiry).not.toHaveAttribute("aria-describedby");
 });
+
+test("Advanced sizing targets fit a narrow screen at both text sizes", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const slider = page.getByRole("slider", { name: ORDER_OPTIONS.share });
+  const buttons = ["25%", "50%", "75%", "100%"].map(name => page.getByRole("button", { name, exact: true }));
+  await expect(slider).toBeVisible();
+  for (const size of [100, 200]) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, size);
+    for (const target of [...buttons, slider]) {
+      const box = (await target.boundingBox())!;
+      expect.soft(box.height).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width).toBeGreaterThanOrEqual(44);
+      expect.soft(box.x).toBeGreaterThanOrEqual(0);
+      expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
+      expect.soft(await target.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+  }
+});
