@@ -596,3 +596,12 @@ it("does not describe a pending wallet request as a Max problem", async () => {
   expect(pending).toHaveAccessibleDescription(/0[.]9988 ETH/);
   expect(wallet.inbound).toHaveBeenCalledOnce();
 });
+
+it("blocks inbound Send with balance guidance when the wallet read fails", () => {
+  wallet.assetBalance = undefined;
+  render(<Bridge />);
+  enterAmount();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent(/check.*balance/i);
+  expect(wallet.inbound).not.toHaveBeenCalled();
+});

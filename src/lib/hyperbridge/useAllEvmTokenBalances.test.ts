@@ -58,3 +58,14 @@ it.each([{ decimals: 8 }, { tokenAddress: address("4") }])(
     expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ address: next.tokenAddress }));
   },
 );
+
+it("invalidates an earlier read on refetch even for the same wallet", async () => {
+  let resolve!: (value: bigint) => void;
+  const pending = new Promise<bigint>(done => { resolve = done; });
+  read.mockReturnValueOnce(pending).mockResolvedValueOnce(0n);
+  const { result } = renderHook(() => wallet(address("1")));
+  act(() => { void result.current.refetch(); });
+  await waitFor(() => expect(result.current.balances.get("USDC")).toBe(0));
+  await act(async () => { resolve(3000000n); await pending; });
+  expect(result.current.balances.get("USDC")).toBe(0);
+});
