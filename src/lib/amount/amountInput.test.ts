@@ -3,6 +3,19 @@ import { describe, expect, it } from "vitest";
 import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "./amountInput";
 
 describe("describeAmountProblem", () => {
+  it("explains the decimal format with a valid example", () => {
+    const message = describeAmountProblem("1..2");
+    expect(message).toContain("digits");
+    expect(message).toMatch(/0[.]5/);
+  });
+
+  it("gives an over-balance amount a correction without inventing a ticker", () => {
+    const message = describeAmountProblem("3", { balance: 2 });
+    expect(message).toContain("2");
+    expect(message).toMatch(/smaller|reduce|lower/i);
+    expect(message).not.toMatch(/undefined|null/);
+  });
+
   it("says nothing about a field the user has not filled in", () => {
     // Flashing a complaint mid-keystroke reads as though the field is broken.
     expect(describeAmountProblem("")).toBeNull();

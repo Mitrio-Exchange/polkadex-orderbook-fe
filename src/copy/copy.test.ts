@@ -287,3 +287,13 @@ describe("the checks catch what they exist to catch", () => {
     expect(syllables("available")).toBeGreaterThan(3);
   });
 });
+
+it("includes amount and price corrections in the automatic copy checks", () => {
+  const deck = DECKS["./amountInput.ts"];
+  expect(deck).toBeDefined();
+  const messages = allStrings(deck);
+  expect(messages.some(text => /price/i.test(text) && /digits/i.test(text))).toBe(true);
+  expect(messages.some(text => /amount/i.test(text) && /digits/i.test(text))).toBe(true);
+  expect(messages.some(text => /smallest/i.test(text))).toBe(true);
+  expect(messages.some(text => /smaller|reduce|lower/i.test(text))).toBe(true);
+});

@@ -112,6 +112,19 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it.each(["0", "1..2"])("names the price in the limit price correction for %s", async raw => {
+    await renderPro();
+    const price = screen.getByRole("textbox", { name: /Price/ });
+    await userEvent.type(price, raw);
+    const warning = screen.getByText(/greater than zero|digits/i);
+    expect(warning).toHaveTextContent(/price/i);
+    expect(warning).not.toHaveTextContent(/amount/i);
+    await userEvent.clear(price);
+    await userEvent.type(price, ".12");
+    expect(warning).not.toBeInTheDocument();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it("shows the twelve best asks, the best one next to the mid price", async () => {
     await renderPro();
     expect(screen.getByTestId("trade-recovery")).toBeInTheDocument();
