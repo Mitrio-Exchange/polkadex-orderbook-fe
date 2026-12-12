@@ -151,3 +151,20 @@ it.each([true, false])("retains focus during a transfer read and respects naviga
     expect(retry).not.toHaveAttribute("aria-disabled", "true");
   }
 });
+
+it("moves focus to the context remedy when the wallet changes on the retry", async () => {
+  const view = render(progressResult(target), { wrapper });
+  await screen.findByText(P.waiting);
+  screen.getByRole("button", { name: P.check }).focus();
+  mock.main = "wallet-b";
+  view.rerender(progressResult(target));
+  expect(screen.getByText(P.checkContext)).toHaveFocus();
+  expect(mock.read).toHaveBeenCalledOnce();
+});
+
+it("does not move focus to an initial report or an unrelated result", async () => {
+  mock.read.mockResolvedValue("applied");
+  render(progressResult(target), { wrapper });
+  await screen.findByText(P.applied);
+  expect(document.body).toHaveFocus();
+});
