@@ -1,3 +1,4 @@
+import { saveSkipAdvancedReview } from "@/lib/trade/orderReviewPreference";
 import { scopedKey } from "@/config/activeNetwork";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -699,6 +700,20 @@ it("consumes one approval once even if two unlock callbacks resume together", as
 });
 
 const shortcutHelp = () => screen.getByText(/B selects Buy/);
+
+it("updates shortcut help when Settings changes with an amount focused", async () => {
+  open(); await toPro(); await enterPro();
+  const amount = screen.getByRole("textbox", { name: /Amount/ });
+  act(() => { saveSkipAdvancedReview(true); });
+  expect(amount).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect(state.place).not.toHaveBeenCalled();
+  expect(shortcutHelp()).toHaveTextContent(/outside .*controls/i);
+  expect(shortcutHelp()).toHaveTextContent(/Enter sends .*without review/i);
+  act(() => { saveSkipAdvancedReview(false); });
+  expect(shortcutHelp()).toHaveTextContent(/Enter opens .*review/i);
+  expect(amount).toHaveValue("12.3");
+});
 
 it("explains that Enter opens review by default", async () => {
   open(); await toPro(); await enterPro();
