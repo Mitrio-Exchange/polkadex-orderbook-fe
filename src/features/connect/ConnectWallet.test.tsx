@@ -141,6 +141,27 @@ describe("connecting through a reviewed device setup", () => {
     expect(wallet.connect).toHaveBeenCalledOnce();
   });
 
+  it("preserves focus on Close during a delayed wallet reply", async () => {
+    let finish!: (allowed: boolean) => void;
+    wallet.connect.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+    await act(async () => finish(true));
+    expect(await screen.findByRole("button", { name: /My wallet/ })).toBeVisible();
+    expect(close).toHaveFocus();
+  });
+
+  it("returns focus to a refused wallet without another request", async () => {
+    wallet.connect.mockResolvedValueOnce(false);
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.walletRefused);
+    expect(screen.getByRole("button", { name: /Talisman/ })).toHaveFocus();
+    expect(wallet.connect).toHaveBeenCalledOnce();
+  });
+
   it("gives the wallet chooser Back action a full touch target", async () => {
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
     await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
@@ -600,6 +621,15 @@ describe("when the chosen wallet shares no accounts", () => {
     render(<MemoryRouter initialEntries={["/trading/DOTUSDT?view=simple"]}><ConnectWallet /><Where /></MemoryRouter>);
     await userEvent.click(screen.getByRole("button", { name: /Talisman/ }));
   }
+
+  it("focuses the empty wallet action and then the newly shared address", async () => {
+    await openEmpty();
+    expect(retry()).toHaveFocus();
+    expect(retry()).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    await act(async () => { wallet.accounts = [ACCOUNT]; store.bump(); });
+    expect(await screen.findByRole("button", { name: /My wallet/ })).toHaveFocus();
+    expect(provider.onSelectWallet).not.toHaveBeenCalled();
+  });
 
   it("asks the user to share an account, then retries only that wallet on request", async () => {
     await openEmpty();

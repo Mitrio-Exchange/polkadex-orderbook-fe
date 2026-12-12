@@ -37,11 +37,24 @@ test("a SubWallet account retry keeps the entered sell draft on the same page", 
   await page.getByRole("button", { name: /SubWallet/ }).click();
   const retry = page.getByRole("button", { name: "Check wallet again" });
   await expect(retry).toBeVisible();
+  await expect.soft(retry).toBeFocused({ timeout: 600 });
+  const back = page.getByRole("button", { name: "Choose account" });
+  for (const target of [back, retry]) {
+    const box = (await target.boundingBox())!;
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+  }
   expect(requests).toBe(1);
   await retry.click();
   await expect(page.getByRole("alert").filter({ hasText: DEVICE_SETUP.walletRefused })).toBeVisible();
+  await expect.soft(retry).toBeFocused({ timeout: 600 });
   await retry.click();
   await expect(page.getByRole("button", { name: /Shared after retry/ })).toBeVisible();
+  await expect.soft(page.getByRole("button", { name: /Shared after retry/ })).toBeFocused({ timeout: 600 });
+  await page.keyboard.press("Shift+Tab");
+  await expect.soft(back).toBeFocused({ timeout: 600 });
+  await back.press("Enter");
+  await expect.soft(page.getByRole("button", { name: /SubWallet/ })).toBeFocused({ timeout: 600 });
   expect(requests).toBe(3);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page).toHaveURL(route);
