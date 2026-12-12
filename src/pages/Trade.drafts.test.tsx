@@ -467,6 +467,31 @@ describe("connecting from a market", () => {
 });
 
 describe("an Advanced limit order's options", () => {
+  it("describes the selected time in force as it changes", async () => {
+    open(); await toPro();
+    const tif = screen.getByRole("combobox", { name: O.tif });
+    for (const choice of ["gtc", "ioc", "fok"] as const) {
+      await userEvent.selectOptions(tif, choice);
+      expect(tif).toHaveAccessibleDescription(O.tifHelp[choice]);
+    }
+  });
+
+  it("links post only and expiry help until a non-resting choice clears both", async () => {
+    open(); await toPro();
+    const post = screen.getByRole("checkbox", { name: O.postOnly });
+    const expiry = screen.getByRole("combobox", { name: O.expires });
+    await userEvent.click(post);
+    await userEvent.selectOptions(expiry, "1h");
+    expect(post).toHaveAccessibleDescription(O.postOnlyHelp);
+    expect(expiry).toHaveAccessibleDescription(O.expiresHelp);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: O.tif }), "ioc");
+    for (const control of [post, expiry]) {
+      expect(control).toBeDisabled();
+      expect(control).not.toHaveAttribute("aria-describedby");
+    }
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("sends the time in force and post only chosen, and offers post only only to an order that rests", async () => {
     openQuick(); await toPro(); await enterPro();
     const postOnly = screen.getByRole("checkbox", { name: O.postOnly });
