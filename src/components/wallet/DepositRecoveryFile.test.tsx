@@ -210,3 +210,38 @@ it("returns to the file disclosure if a refresh disables the picker during revie
   expect(screen.getByText(T.fileTitle)).toHaveFocus();
   expect(r.restore).not.toHaveBeenCalled();
 });
+
+it("keeps unexpected preview errors out of transfer file guidance", async () => {
+  r.previewFile.mockImplementationOnce(() => { throw Error("private-file.json: wallet-a"); });
+  view();
+  await choose();
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(T.fileReadFailed);
+  expect(alert).not.toHaveTextContent(/private-file|wallet-a/);
+  expect(screen.getByLabelText(T.fileChoose)).toHaveAccessibleDescription(expect.stringContaining(T.fileReadFailed));
+  expect(r.restore).not.toHaveBeenCalled();
+});
+
+it("keeps browser read failures private even if they resemble a save error", async () => {
+  const read = vi.spyOn(io, "readDepositFile").mockRejectedValueOnce(Error(T.fileStoreFailed));
+  try {
+    view();
+    await choose();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.fileReadFailed);
+    expect(r.previewFile).not.toHaveBeenCalled();
+  } finally { read.mockRestore(); }
+});
+
+it("keeps unexpected restore failures private and leaves the transfer preview available", async () => {
+  r.restore.mockRejectedValueOnce(Error("lock failed for wallet-a: private-path"));
+  view();
+  await choose();
+  const action = await screen.findByRole("button", { name: T.fileUse });
+  await userEvent.click(action);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/check.*saved details before/i);
+  expect(alert).not.toHaveTextContent(/private-path|wallet-a|lock failed/i);
+  expect(action).toHaveAccessibleDescription(expect.stringContaining(T.fileStoreFailed));
+  expect(action).toBeEnabled();
+  expect(r.restore).toHaveBeenCalledOnce();
+});
