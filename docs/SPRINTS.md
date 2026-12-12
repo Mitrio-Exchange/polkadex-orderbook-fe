@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 226, Transfer reference recovery (#89, #56)
+
+Keep clipboard results beside the transfer reference. Connect each Copy button to its exact reference and manual recovery guidance. A retry copies only the reference. Keep an uncertain transfer unresolved and ignore duplicate clicks or replies for an earlier receipt.
+
+**Red run.**
+
+With .env.example at 6ef9954, 3 failed and 68 passed. The failure alert, exact reference description and busy state were absent. At 4a67b20 a restored transfer lacked a persistent named status (1 failed, 87 passed). Removing aria-disabled initially passed. The new assertion at 8a13f04 failed on that mutation (1 failed, 87 passed).
+
+**Green run.**
+
+71 focused tests passed before review and 88 after the restored transfer and disabled checks. The full suite passed 7,431 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 167 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All ten changes failed the indicated tests and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Replace the alert or remove its description link | Failed clipboard write and uncertain transfer |
+| Remove the reference ID or write another value | Two distinct receipts |
+| Remove busy, disabled, repeat guard or reference key | Duplicate activation and late reply |
+| Remove the status label or success text | Restored reference announcement |
+
+**Pre-submission review.**
+
+Reviewed the diff against 036615f, #56, #89 and the #337 address flow. Traced TransferResult, DepositRecovery and RestoredFundingTracker. Review found success feedback was mounted only after completion, so a restored transfer now has a dedicated status before activation. Strengthened the test after a missed disabled-state mutation. Rechecked keyboard focus, independent receipts, refusal, retries and unchanged transfer state. No copy path checks, acknowledges or submits a transfer.
+
+**Remaining work.**
+
+Keep #56 and #89 open. The copy audit, device testing and physical screen reader qualification remain outstanding. Tests simulate clipboard permissions and transfer outcomes. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: 6ef9954 | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferResult.tsx
+- TDD-red: 4a67b20 | src/pages/Transfer.recovery.test.tsx | src/components/wallet/TransferResult.tsx
+
 ## 2026-12-12 - Iteration 225, Add funds receiving address (#89, #56)
 
 Give Copy wallet address a 44px target and link it to the full receiving address. Keep focus and show the result beside the address. When the clipboard refuses, explain manual copying and make the whole address selectable with one click. Reset feedback when wallets change.
