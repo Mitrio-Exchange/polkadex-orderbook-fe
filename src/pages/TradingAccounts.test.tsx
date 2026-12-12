@@ -612,6 +612,10 @@ describe("local removal", () => {
       expect(alert).not.toHaveTextContent(/private storage detail|unrecognized rejection/);
       expect(alert).toHaveTextContent(/could not confirm|cannot confirm|couldn't confirm/i);
       expect(alert).toHaveTextContent(/reload.*check.*key/i);
+      expect(input).toHaveValue("");
+      expect(confirm).toBeDisabled();
+      await userEvent.click(confirm);
+      expect(state.removeHere).toHaveBeenCalledOnce();
       expect(alert).toHaveFocus();
       expect(state.success).not.toHaveBeenCalled();
       expect(state.remove).not.toHaveBeenCalled();
