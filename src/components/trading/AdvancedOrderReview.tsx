@@ -29,7 +29,7 @@ export function AdvancedOrderReview({ review, stale, busy, blocked, readiness, o
         {!order.postOnly && <><dt>{O.takerEstimate}</dt><dd>{figure(review.takerFee, feeCoin)}</dd></>}
         <dt>{O.tif}</dt><dd>{O.tifs[order.tif ?? "ioc"]}</dd>
         {order.postOnly && <><dt>{O.postOnly}</dt><dd>{O.on}</dd></>}
-        {limit && <><dt>{O.expires}</dt><dd>{order.expiresAtMs ? new Date(order.expiresAtMs).toLocaleString() : O.expiries.never}</dd></>}
+        {limit && order.tif === "gtc" && <><dt>{O.expires}</dt><dd>{order.expiresAtMs ? new Date(order.expiresAtMs).toLocaleString() : O.expiries.never}</dd></>}
       </dl>
       {!limit && <p className="text-sm text-muted">{O.marketRisk}</p>}
       <OrderReadinessStatus readiness={readiness} />
