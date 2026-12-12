@@ -26,7 +26,7 @@ import { TRADE, WALLET } from "@/lib/routes/wallet";
 import { marketOptions, type MarketOptions } from "@/lib/trading/marketOptions";
 import { orderStatusText } from "@/lib/trading/orderStatus";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
-import { canSubmitAmount, describeAmountProblem } from "@/lib/amount/amountInput";
+import { canSubmitAmount, describeAmountProblem, describePriceProblem } from "@/lib/amount/amountInput";
 import { OrderSizingControls } from "@/components/trading/OrderSizingControls";
 import { bestLevels, groupLevels } from "@/lib/trade/advancedSizing";
 import { MarketFinder } from "@/components/trading/MarketFinder";
@@ -575,10 +575,7 @@ function PlaceOrder({
   });
   // A limit order needs a price; a market order does not, so only complain
   // about the price field when it is actually in use.
-  const priceProblem =
-    type === "MARKET"
-      ? null
-      : describeAmountProblem(price, { ticker: market?.quoteAsset?.ticker });
+  const priceProblem = type === "MARKET" ? null : describePriceProblem(price);
 
   function closeReview() {
     active.current = null;

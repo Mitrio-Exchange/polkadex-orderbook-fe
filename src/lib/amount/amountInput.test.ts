@@ -3,6 +3,32 @@ import { describe, expect, it } from "vitest";
 import { amountForDisplay, canSubmitAmount, describeAmountProblem } from "./amountInput";
 
 describe("describeAmountProblem", () => {
+  it("does not suggest a smaller positive amount when the balance is zero", () => {
+    const message = describeAmountProblem("1", { balance: 0, ticker: "Unit" });
+    expect(message).toContain("0 Unit");
+    expect(message).toMatch(/check.*balance/i);
+    expect(message).not.toMatch(/smaller|reduce|lower/i);
+  });
+
+  it("names the minimum and the coin and explains how to correct it", () => {
+    const message = describeAmountProblem(".1", { min: 0.25, ticker: "Unit" });
+    expect(message).toContain("0.25 Unit");
+    expect(message).toMatch(/at least|larger|raise/i);
+  });
+
+  it("explains the decimal format with a valid example", () => {
+    const message = describeAmountProblem("1..2");
+    expect(message).toContain("digits");
+    expect(message).toMatch(/0[.]5/);
+  });
+
+  it("gives an over-balance amount a correction without inventing a ticker", () => {
+    const message = describeAmountProblem("3", { balance: 2 });
+    expect(message).toContain("2");
+    expect(message).toMatch(/smaller|reduce|lower/i);
+    expect(message).not.toMatch(/undefined|null/);
+  });
+
   it("says nothing about a field the user has not filled in", () => {
     // Flashing a complaint mid-keystroke reads as though the field is broken.
     expect(describeAmountProblem("")).toBeNull();

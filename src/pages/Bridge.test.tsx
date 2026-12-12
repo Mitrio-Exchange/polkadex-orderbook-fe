@@ -240,3 +240,14 @@ it.each([null, "0.0000001"])("shows just the requested coin when its shortfall i
   expect(screen.getByText("Your trade needs USDT.")).toBeVisible();
   expect(screen.getByRole("textbox")).toHaveValue("");
 });
+
+it("shows a decimal example on a bad bridge amount and clears it on correction", () => {
+  render(<Bridge />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "1..2" } });
+  const warning = screen.getByText(/digits/i);
+  expect(warning).toHaveTextContent(/amount.*0[.]5/i);
+  enterAmount();
+  expect(warning).not.toBeInTheDocument();
+  expect(wallet.inbound).not.toHaveBeenCalled();
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});

@@ -1,3 +1,4 @@
+import { AMOUNT_INPUT as T } from "@/copy/amountInput";
 import { amountValue, isAmountLike } from "./amountFormat";
 
 /**
@@ -21,8 +22,6 @@ import { amountValue, isAmountLike } from "./amountFormat";
  * A field the user has not filled in yet is not a mistake, and flashing a
  * complaint at someone mid-keystroke reads as though the field is broken. The
  * submit button stays disabled; that is what says "not yet".
- *
- * Import-free.
  */
 
 export type AmountLimits = {
@@ -38,10 +37,11 @@ export type AmountLimits = {
  * `null` means "nothing to say" - either it is fine, or it is too early to
  * complain.
  */
-export const describeAmountProblem = (
+function entryProblem(
   raw: string,
-  { min, balance, ticker }: AmountLimits = {}
-): string | null => {
+  copy: typeof T.amount | typeof T.price,
+  { min, balance, ticker }: AmountLimits = {},
+): string | null {
   const trimmedIsEmpty = raw.trim() === "";
   // Not yet filled in. Not a mistake.
   if (trimmedIsEmpty) return null;
@@ -56,25 +56,28 @@ export const describeAmountProblem = (
     // change. Deliberately not "Must be a number": for `.12` that was true of
     // the input and false as a diagnosis, and it cost a tester two reports
     // eleven minutes apart.
-    return "Enter an amount using digits and a single decimal point.";
+    return copy.format;
   }
 
   const value = amountValue(raw);
-
-  if (value === 0) return "Enter an amount greater than zero.";
+  if (value === 0) return copy.zero;
 
   if (typeof min === "number" && Number.isFinite(min) && value < min) {
-    return `The smallest amount is ${min}${ticker ? ` ${ticker}` : ""}.`;
+    return T.minimum(String(min), ticker);
   }
 
   if (typeof balance === "number" && Number.isFinite(balance) && value > balance) {
     // States the number they have, because "insufficient balance" makes the
     // user go and look it up on another screen.
-    return `You have ${balance}${ticker ? ` ${ticker}` : ""}.`;
+    return balance > 0 ? T.balance(String(balance), ticker) : T.empty(String(balance), ticker);
   }
 
   return null;
-};
+}
+
+export const describePriceProblem = (raw: string) => entryProblem(raw, T.price);
+
+export const describeAmountProblem = (raw: string, limits?: AmountLimits) => entryProblem(raw, T.amount, limits);
 
 /**
  * Can this be submitted?

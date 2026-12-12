@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 176, Amount and price guidance (#56)
+
+Advanced limit orders name the price when the price needs correction. Amount and price messages show a decimal example. Minimum and balance errors include a next step, with separate advice for zero balances. Transfer, bridge and trading use shared wording covered by the automatic copy checks.
+
+**Red run.**
+
+With .env.example at 83dbde0, Vitest Trade.pro, amountInput and copy reported 5 failed and 1,873 passed. The deck was missing, the price warning named the amount, and amount errors lacked an example and a remedy. At ff578fb adding Bridge and edge cases gave 9 failed and 1,894 passed. The first implementation exposed a missing readCurrent in the book fixture and the zero message failed the reading check at 1.67 syllables per word. Corrected the fixture and simplified the sentence.
+
+**Green run.**
+
+All 2,046 focused copy, amount, trade, bridge, transfer and funding tests passed. The full suite passed 6,936 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 88 layout, 33 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Twelve mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Use amount advice in the price field or helper | Limit price corrections |
+| Misname the price in format or zero advice | Limit price corrections |
+| Misname a zero amount | Switch to Market |
+| Remove the example | Bridge correction |
+| Drop the smaller amount remedy | Over balance |
+| Treat zero as positive or drop the balance check | Empty balance |
+| Drop the coin or next step | Minimum amount |
+| Treat a lone dot as an error | Half typed amount |
+
+**Pre-submission review.**
+
+Compared the diff with main e61230a, #56, #287 transfer corrections and #286 error guidance. Traced price and amount through Advanced, bridge and wallet transfers. Review found that a smaller positive amount cannot help with zero funds. Added failing checks for this case, minimums, bridge correction and switching to Market. Rechecked the final diff for leading dots, incomplete typing, optional tickers, amount checks and unchanged submission rules.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Local checks do not establish live order or bridge execution. Next check Advanced price and amount label and error access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 83dbde0 | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 83dbde0 | src/copy/copy.test.ts | src/copy/amountInput.ts
+- TDD-red: 83dbde0 | src/lib/amount/amountInput.test.ts | src/lib/amount/amountInput.ts
+- TDD-red: ff578fb | src/pages/Bridge.test.tsx | src/lib/amount/amountInput.ts
+- TDD-red: ff578fb | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: ff578fb | src/lib/amount/amountInput.test.ts | src/copy/amountInput.ts
+
 ## 2026-12-12 - Iteration 175, Transfer form access (#89)
 
 The transfer amount has a label separate from Max. The field describes the available balance and current amount errors. Correcting the amount clears the invalid state. History, network transfer and device setup links have a minimum height of 44 CSS pixels.

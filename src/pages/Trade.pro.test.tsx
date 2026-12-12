@@ -73,7 +73,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: data.readFailed }),
   useCreateOrder: () => ({ mutateAsync: data.place, isPending: false }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useBookLevels: () => ({ asks: [...ASKS.map(r => r.map(String)), ["9007199254740993.01", "1"]], bids: [["9007199254740993.01", "1"], ["9007199254740993.02", "2"]] }),
+  useBookLevels: () => ({ readCurrent: () => undefined, asks: [...ASKS.map(r => r.map(String)), ["9007199254740993.01", "1"]], bids: [["9007199254740993.01", "1"], ["9007199254740993.02", "2"]] }),
   useDepthBook: () => ({ data: { asks: [["1","4"],["3","2"]], bids: [["23","1"]] }, isError: data.deepError, isPending: data.deepLoading }),
   useOrderHistory: () => ({orderHistory: [], isLoading: false, isError: false}),
   useTradeHistory: () => ({trades: [], isLoading: false, isError: false}),
@@ -112,6 +112,30 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it("keeps amount advice when switching away from a bad limit price", async () => {
+    await renderPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "1..2");
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "0");
+    expect(screen.getByText(/price.*digits/i)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Market" }));
+    expect(screen.queryByText(/price.*digits/i)).toBeNull();
+    expect(screen.getByText(/amount.*greater than zero/i)).toBeVisible();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
+  it.each(["0", "1..2"])("names the price in the limit price correction for %s", async raw => {
+    await renderPro();
+    const price = screen.getByRole("textbox", { name: /Price/ });
+    await userEvent.type(price, raw);
+    const warning = screen.getByText(/greater than zero|digits/i);
+    expect(warning).toHaveTextContent(/price/i);
+    expect(warning).not.toHaveTextContent(/amount/i);
+    await userEvent.clear(price);
+    await userEvent.type(price, ".12");
+    expect(warning).not.toBeInTheDocument();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it("shows the twelve best asks, the best one next to the mid price", async () => {
     await renderPro();
     expect(screen.getByTestId("trade-recovery")).toBeInTheDocument();
