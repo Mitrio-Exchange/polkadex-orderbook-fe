@@ -1,3 +1,4 @@
+import { bridgeUnits } from "@/lib/bridge/units";
 import {
   IsmpClient,
   EvmChain,
@@ -14,7 +15,6 @@ import {
   createPublicClient,
   getContract,
   parseEventLogs,
-  parseUnits,
   toHex,
   maxUint256,
   type Address,
@@ -139,7 +139,7 @@ export function encodePolkaAddress(polkaAddress?: string): string {
 }
 
 export type BridgeTransferParams = {
-  amount: number;
+  amount: string;
   recipient: string;
   token: BridgeTokenConfig;
   walletClient: WalletClient;
@@ -180,6 +180,7 @@ export async function transferTokens(params: BridgeTransferParams) {
     address: sourceAddress,
   } = params;
 
+  const amountWei = bridgeUnits(amount, token.decimals);
   const hftAddress = (token.chains.sepolia?.hftAddress ?? "") as Address;
   if (!hftAddress) {
     throw new Error(
@@ -194,7 +195,6 @@ export async function transferTokens(params: BridgeTransferParams) {
   const tokenAddress = (token.chains.sepolia?.address ?? "") as Address;
 
   const to: HexString = u8aToHex(decodeAddress(recipient, false));
-  const amountWei = parseUnits(String(amount), token.decimals);
   const destBytes = toHex(Destination.chainId);
 
   // ── Step 1: Check if contract uses native ETH (isWeth mode) ──────────────

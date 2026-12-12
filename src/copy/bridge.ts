@@ -1,6 +1,22 @@
 import { TERMS } from "./terms";
 
 export const BRIDGE = {
+  title: "Bridge",
+  coin: "Coin",
+  amount: "Amount",
+  from: "From",
+  to: "To",
+  swap: "Swap direction",
+  balance: "Balance",
+  max: "Max",
+  tiny: "This balance is too small for Max. Enter the amount by hand.",
+  missingRoute: "We could not check this coin on the source network. Choose another coin or check again later.",
+  precision: (places: number) => `Use at most ${places} decimal places for this coin.`,
+  empty: (coin: string) => `You have no ${coin} here. Choose another coin or add more to your wallet.`,
+  feeShort: (fee: string, held: string) =>
+    `The network fee is about ${fee}. You have ${held}. Add more to your wallet for the fee.`,
+  noSpare: (fee: string, held: string) =>
+    `The network fee comes from this same balance. You have ${held} and need about ${fee} for fees. Add more to your wallet.`,
   receive: "You receive",
   below: (limit: string) => `less than ${limit}`,
   extraNeeded: (amount: string, coin: string) => `You need ${amount} ${coin} more.`,

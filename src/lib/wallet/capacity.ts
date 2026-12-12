@@ -30,8 +30,11 @@
  * account's native token. If that is wrong for the trading -> funding leg,
  * this module is the only place to change.
  *
- * Import-free.
+ * Bridge amounts use decimal arithmetic when limiting Max.
  */
+
+import BigNumber from "bignumber.js";
+import { BRIDGE } from "@/copy/bridge";
 
 export type CapacityInput = {
   /** The asset being moved. */
@@ -249,11 +252,15 @@ export const maxMovable = (input: CapacityInput): number | null => {
  * screens it must not reuse this - see `remainingAfter` below.
  */
 export const bridgeCapacity = ({
+  coin = "coins",
+  places = 8,
   assetIsGasCurrency,
   assetBalance,
   gasBalance,
   gas,
 }: {
+  coin?: string;
+  places?: number;
   /** True when bridging the chain's native token, e.g. ETH on Ethereum. */
   assetIsGasCurrency: boolean;
   assetBalance: number | null;
@@ -264,60 +271,20 @@ export const bridgeCapacity = ({
 }): Capacity => {
   if (assetBalance === null) return { movable: true, max: null };
 
-  if (gas === null) {
-    /*
-      No gas quote. What is safe to do depends entirely on whether gas comes out
-      of THIS balance, and my first version got that wrong in the dangerous
-      direction.
-
-      NOT the gas currency: gas leaves a different balance, so the whole of this
-      one can go. The wallet will refuse an underfunded transaction with its own
-      accurate message.
-
-      IS the gas currency: filling the whole balance is KNOWN to fail - there
-      would be nothing left to pay with. We cannot compute the right maximum, so
-      the honest answer is to say so rather than offer a figure we know is wrong.
-      This app already takes that position elsewhere: `gasReadiness` in
-      feeBreakdown.ts reports source gas as unquotable rather than as zero.
-    */
-    if (assetIsGasCurrency) {
-      return assetBalance > 0
-        ? {
-            movable: true,
-            // Movable, but no maximum can be offered. The caller disables Max
-            // rather than filling it with the balance.
-            max: null,
-          }
-        : { movable: false, reason: "You have none of this asset to bridge." };
-    }
-
-    return assetBalance > 0
-      ? { movable: true, max: round(assetBalance) }
-      : { movable: false, reason: "You have none of this asset to bridge." };
+  if (assetBalance <= 0) return { movable: false, reason: BRIDGE.empty(coin) };
+  // Gas cannot be reserved safely without a quote for the native coin.
+  if (assetIsGasCurrency && gas === null) return { movable: true, max: null };
+  if (!assetIsGasCurrency && gas !== null && gasBalance !== null && gasBalance < gas) {
+    return { movable: false, reason: BRIDGE.feeShort(new BigNumber(gas).toFixed(), new BigNumber(gasBalance).toFixed()) };
   }
 
-  if (!assetIsGasCurrency) {
-    if (gasBalance !== null && gasBalance < gas) {
-      return {
-        movable: false,
-        reason: `You need about ${gas} for gas on the source chain, and you have ${gasBalance}.`,
-      };
-    }
-    // Gas comes from a different balance, so all of this asset can go.
-    return assetBalance > 0
-      ? { movable: true, max: round(assetBalance) }
-      : { movable: false, reason: "You have none of this asset to bridge." };
+  const reserve = assetIsGasCurrency ? gas ?? 0 : 0;
+  const available = new BigNumber(assetBalance).minus(reserve);
+  if (available.lte(0)) {
+    return { movable: false, reason: BRIDGE.noSpare(new BigNumber(reserve).toFixed(), new BigNumber(assetBalance).toFixed()) };
   }
-
-  // Native: the amount and the gas come out of the same balance.
-  const max = round(assetBalance - gas);
-  if (max <= 0) {
-    return {
-      movable: false,
-      reason: `Gas costs about ${gas} and comes out of this same balance. You have ${assetBalance}, so there is nothing left to bridge.`,
-    };
-  }
-  return { movable: true, max };
+  const max = available.decimalPlaces(Math.min(8, places), BigNumber.ROUND_DOWN).toNumber();
+  return { movable: true, max: max > 0 ? max : null };
 };
 
 /**

@@ -1,3 +1,7 @@
+import BigNumber from "bignumber.js";
+import { canonicalAmountText } from "@/lib/amount/amountFormat";
+import { BridgePrecisionError, fitsScale } from "@/lib/bridge/units";
+import { AMOUNT_INPUT } from "@/copy/amountInput";
 import { useEffect, useId, useState } from "react";
 import {
   RiArrowLeftRightLine,
@@ -87,7 +91,8 @@ interface FormProps {
   pdexBalance?: number | null;
   submitting?: boolean;
   onConnectEvm?: () => void;
-  onSubmit?: (amount: number, token: BridgeTokenConfig, isDeposit: boolean) => void;
+  outboundId?: number;
+  onSubmit?: (amount: string, token: BridgeTokenConfig, isDeposit: boolean) => void;
 }
 
 function TradeNeed({ draft }: { draft: FundingDraft }) {
@@ -103,7 +108,7 @@ function TradeNeed({ draft }: { draft: FundingDraft }) {
 
 function BridgeForm({
   state, evmReady, evmActionLabel, evmLabel, balance, pdexBalance = null,
-  submitting, onConnectEvm, onSubmit,
+  submitting, onConnectEvm, onSubmit, outboundId,
 }: FormProps) {
   const { dir, setDir, tokenId, setTokenId, amount, setAmount, token } = state;
   const { selectedAddresses } = useProfile();
@@ -126,10 +131,15 @@ function BridgeForm({
     message; it is the same dead end with less information.
   */
   const amt = amountForDisplay(amount);
+  const exact = canonicalAmountText(amount);
   const amountProblem = describeAmountProblem(amount, {
     balance: typeof balance === "number" ? balance : null,
     ticker: display(token.ticker),
-  });
+  }) ?? (exact && isDeposit && !fitsScale(exact, token.decimals)
+    ? B.precision(token.decimals)
+    : exact && typeof balance === "number" && new BigNumber(exact).gt(balance)
+      ? AMOUNT_INPUT.balance(new BigNumber(balance).toFixed(), display(token.ticker))
+      : null);
   const relayerRate = ROUTE?.relayerFeeRate ?? 0.0012;
 
   /*
@@ -143,7 +153,10 @@ function BridgeForm({
     ETH. `token.ticker === "ETH"` is therefore the native case for this leg.
   */
   const assetIsGasCurrency = isDeposit && display(token.ticker) === "ETH";
-  const capacity = bridgeCapacity({
+  const unavailable = !!onSubmit && !isDeposit && outboundId === undefined;
+  const capacity = unavailable ? { movable: false as const, reason: B.missingRoute } : bridgeCapacity({
+    coin: display(token.ticker),
+    places: isDeposit ? token.decimals : 8,
     assetIsGasCurrency,
     assetBalance: typeof balance === "number" ? balance : null,
     gasBalance: typeof balance === "number" && assetIsGasCurrency ? balance : null,
@@ -171,12 +184,12 @@ function BridgeForm({
   const toId = useId();
   const problemId = useId();
   const reasonId = useId();
-  const unknownMax = typeof balance === "number" && capacity.movable && capacity.max === null && assetIsGasCurrency;
+  const unknownMax = typeof balance === "number" && capacity.movable && capacity.max === null;
   const maxReason = !capacity.movable || unknownMax ? reasonId : undefined;
   const amountDetails = [amountProblem && problemId, maxReason].filter(Boolean).join(" ") || undefined;
   const preview = !onSubmit;
   const canSubmit =
-    capacity.movable &&
+    !!exact && !amountProblem && capacity.movable &&
     canSubmitAmount(amount, {
       balance: typeof balance === "number" ? balance : null,
     }) &&
@@ -198,16 +211,16 @@ function BridgeForm({
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-[8px]">
-        <ChainBox id={fromId} role="From" name={sourceChain.name} />
+        <ChainBox id={fromId} role={B.from} name={sourceChain.name} />
         <button
           onClick={() => setDir(isDeposit ? "out" : "in")}
           className="grid place-items-center justify-self-center w-[44px] h-[44px] rounded-lg bg-surface-2 border border-border text-muted hover:text-text transition"
-          aria-label="Swap direction"
+          aria-label={B.swap}
           aria-describedby={`${fromId} ${toId}`}
         >
           <RiArrowLeftRightLine className="w-[16px] h-[16px]" />
         </button>
-        <ChainBox id={toId} role="To" name={destChain.name} />
+        <ChainBox id={toId} role={B.to} name={destChain.name} />
       </div>
 
       {preview ? (
@@ -223,7 +236,7 @@ function BridgeForm({
         </Button>
       )}
 
-      <Field label="Token">
+      <Field label={B.coin}>
         <Select className="min-h-[44px] px-[12px]" value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
           {TOKENS.map((t) => (
             <option key={t.id} value={t.id}>
@@ -233,7 +246,7 @@ function BridgeForm({
         </Select>
       </Field>
 
-      <Field label="Amount">
+      <Field label={B.amount}>
         <Input
           className="min-h-[44px] px-[12px]"
           aria-invalid={amountProblem ? true : undefined}
@@ -253,7 +266,7 @@ function BridgeForm({
         <p id={reasonId} className="text-[11px] text-muted mt-1">
           {/* Says why Max is unavailable. A disabled control with no reason
               is the defect 5.8 is about. */}
-          {B.maxUnknown(display(token.ticker), sourceChain.name)}
+          {assetIsGasCurrency ? B.maxUnknown(display(token.ticker), sourceChain.name) : B.tiny}
         </p>
       )}
       {amountProblem && (
@@ -264,7 +277,7 @@ function BridgeForm({
       {typeof balance === "number" && (
         <div className="flex flex-wrap items-center justify-between text-xs text-muted -mt-1">
           <span>
-            Balance: <span className="mono">{balance.toFixed(4)}</span> {display(token.ticker)}
+            {B.balance}: <span className="mono">{new BigNumber(balance).toFixed()}</span> {display(token.ticker)}
           </span>
           {/*
             Fills the CAPACITY, not the balance. Disabled when no maximum
@@ -278,10 +291,10 @@ function BridgeForm({
             onClick={() =>
               capacity.movable &&
               capacity.max !== null &&
-              setAmount(String(capacity.max))
+              setAmount(new BigNumber(capacity.max).toFixed())
             }
           >
-            Max
+            {B.max}
           </button>
         </div>
       )}
@@ -313,7 +326,7 @@ function BridgeForm({
       />
 
       {onSubmit && (
-        <Button full size="lg" disabled={!canSubmit} onClick={() => onSubmit(amt, token, isDeposit)}>
+        <Button full size="lg" disabled={!canSubmit} onClick={() => { if (canSubmit && exact) onSubmit(exact, token, isDeposit); }}>
           {submitting ? B.pending : amt > 0 ? B.send(display(token.ticker)) : B.amountNeeded}
         </Button>
       )}
@@ -384,7 +397,13 @@ function BridgeLiveInner() {
   const needsNetworkSwitch = state.dir === "in" && isConnected && !!evmAddress && chainId !== EVM.chainId;
   const evmReady = isConnected && !!evmAddress && (state.dir === "out" || (!!walletClient && !needsNetworkSwitch));
 
-  const onSubmit = async (amt: number, token: BridgeTokenConfig, isDeposit: boolean) => {
+  // A symbol alone is not enough to select an outbound asset.
+  const configured = state.token.chains.polkadex?.assetId;
+  const discovered = bridge.substrateAssetIds.get(state.token.ticker.toUpperCase());
+  const outboundId = configured && configured === discovered && /^(0|[1-9]\d*)$/.test(configured)
+    && Number.isSafeInteger(Number(configured)) ? Number(configured) : undefined;
+
+  const onSubmit = async (amt: string, token: BridgeTokenConfig, isDeposit: boolean) => {
     if (!polkadexAddress || !evmAddress || !evmReady) return;
     try {
       setSubmitting(true);
@@ -399,17 +418,19 @@ function BridgeLiveInner() {
         });
         toast.info(B.sent(EVM.name), { description: B.inbound(SUBSTRATE.name) });
       } else {
+        if (outboundId === undefined) return;
         await transferSubstrateToEvm({
           amount: amt,
           recipient: evmAddress,
           senderAddress: polkadexAddress,
-          decimals: token.decimals,
-          assetId: token.chains.polkadex?.assetId ? Number(token.chains.polkadex.assetId) : undefined,
+          assetId: outboundId,
         });
         toast.info(B.sent(SUBSTRATE.name), { description: B.outbound(EVM.name) });
       }
     } catch (e) {
-      if (walletDeclined(e)) {
+      if (e instanceof BridgePrecisionError) {
+        toast.error(B.precision(e.places));
+      } else if (walletDeclined(e)) {
         toast.error(B.declined, { description: B.afterDecline });
       } else {
         toast.error(B.unknown, { description: B.afterUnknown });
@@ -425,6 +446,7 @@ function BridgeLiveInner() {
       evmReady={evmReady}
       evmActionLabel={needsNetworkSwitch ? B.switchNetwork(EVM.name) : B.connectOther(EVM.name)}
       evmLabel={evmAddress ? `${evmAddress.slice(0, 6)}…${evmAddress.slice(-4)}` : undefined}
+      outboundId={outboundId}
       balance={bridge.selectedAssetBalance}
       // The gas question turns entirely on this number: Polkadex charges its
       // fee in PDEX, and a first-time bridger holds none.
@@ -439,7 +461,7 @@ function BridgeLiveInner() {
 export function Bridge() {
   return (
     <Page className="max-w-md px-[12px] sm:px-4">
-      <PageTitle title="Bridge" subtitle={B.subtitle} />
+      <PageTitle title={B.title} subtitle={B.subtitle} />
       {activeNetwork.network === "mainnet" ? <p role="status">{B.mainnetUnavailable}</p> : bridgeExecutionEnabled ? (
         <ConnectGate label={B.connectMain(CHAIN.name)}>
           <BridgeWalletProvider>
