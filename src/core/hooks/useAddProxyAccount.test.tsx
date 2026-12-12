@@ -91,6 +91,23 @@ function fixture(reason = "TooManyProxies") {
 }
 
 describe("device setup before a signature", () => {
+  it("uses checked wallet guidance when the setup message is declined", async () => {
+    const f = fixture();
+    let refusal: unknown;
+    h.service.deviceSetup = {
+      register: async (_request: unknown, options: { main: { sign: (message: Uint8Array) => Promise<unknown> } }) => {
+        try { await options.main.sign(new Uint8Array([1])); }
+        catch (error) { refusal = error; throw error; }
+      },
+    };
+    open();
+    await reviewAndConfirm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.errors.wallet_declined);
+    expect(refusal).toMatchObject({ reason: "wallet_declined", message: T.errors.wallet_declined });
+    expect(store().read()).toBeNull();
+    expect(f.send).not.toHaveBeenCalled();
+  });
+
   it.each(["store", "wallet", "key"])("keeps a saved receipt check-only with missing %s", async missing => {
     const f = fixture();
     f.loseResponse();
