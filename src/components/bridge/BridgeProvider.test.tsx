@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { BridgeProvider, useBridgeProvider } from "./BridgeProvider";
 
 const fixture = vi.hoisted(() => ({
-  evm: "0x" + "1".repeat(40), native: vi.fn(), tokens: vi.fn(), address: "first", account: vi.fn(), metadata: vi.fn(),
+  evm: "0x" + "1".repeat(40), offline: false, native: vi.fn(), tokens: vi.fn(), address: "first", account: vi.fn(), metadata: vi.fn(),
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress: fixture.address } }),
@@ -16,7 +16,7 @@ vi.mock("@/lib/hyperbridge/useAllEvmTokenBalances", () => ({
   useAllEvmTokenBalances: fixture.tokens,
 }));
 vi.mock("@/lib/hyperbridge/substrateApiSingleton", () => ({
-  getSubstrateApi: async () => ({ query: { assets: {
+  getSubstrateApi: async () => fixture.offline ? Promise.reject(new Error("offline")) : ({ query: { assets: {
     metadata: { entries: fixture.metadata }, account: fixture.account,
   } } }),
 }));
@@ -25,6 +25,7 @@ beforeEach(() => {
   fixture.evm = "0x" + "1".repeat(40);
   fixture.native.mockReset().mockReturnValue({});
   fixture.tokens.mockReset().mockReturnValue({ balances: new Map() });
+  fixture.offline = false;
   fixture.address = "first";
   fixture.metadata.mockResolvedValue([[{ args: [3] }, { toJSON: () => ({ symbol: "WETH", decimals: 12 }) }]]);
   fixture.account.mockResolvedValue({ toJSON: () => ({ balance: "1500000000000" }) });
@@ -125,4 +126,26 @@ it("reports an outbound wallet change as loading before effects run", async () =
   rerender();
   expect(snapshots[0]).toBe(true);
   await waitFor(() => expect(result.current.sourceBalancesLoading).toBe(false));
+});
+
+it("finishes an offline lookup without keeping the previous wallet metadata", async () => {
+  const { result, rerender } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  act(() => result.current.onSwitchChain());
+  await waitFor(() => expect(result.current.selectedAssetBalance).toBe(1.5));
+  fixture.offline = true;
+  fixture.address = "offline";
+  rerender();
+  await waitFor(() => expect(result.current.sourceBalancesLoading).toBe(false));
+  expect(result.current.substrateAssetIds.size).toBe(0);
+  expect(result.current.selectedAssetBalance).toBeUndefined();
+});
+
+it("ends the loading state on disconnect even when the old read never resolves", () => {
+  fixture.metadata.mockReturnValueOnce(new Promise(() => {}));
+  const { result, rerender } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  act(() => result.current.onSwitchChain());
+  expect(result.current.sourceBalancesLoading).toBe(true);
+  fixture.address = "";
+  rerender();
+  expect(result.current.sourceBalancesLoading).toBe(false);
 });
