@@ -134,6 +134,15 @@ beforeEach(() => {
 });
 
 describe("useDeposit", () => {
+  it("returns a structured minimum without relying on a wallet error string", async () => {
+    vi.mocked(readLocalDepositLimit).mockResolvedValue({ balance: 1n, minimum: 1_250_000n, max: 0n, blocked: "minimum" });
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync({ asset: { id: "local:7" }, amount: "2", account: funding as never }))
+        .rejects.toMatchObject({ minimum: "1.25", ticker: "VQ", message: L.keep("1.25", "VQ") });
+    });
+  });
+
   it("never signs after a timed-out limit read answers late", async () => {
     vi.useFakeTimers();
     let finish!: (value: Awaited<ReturnType<typeof readLocalDepositLimit>>) => void;

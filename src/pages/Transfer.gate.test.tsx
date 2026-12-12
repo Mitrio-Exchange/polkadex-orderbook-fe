@@ -486,6 +486,31 @@ it("never displays arbitrary storage details even with a known reason", async ()
   expect(transferError).toHaveBeenCalledWith(TRANSFER_PROGRESS.notSent);
 });
 
+it("retains a broadcast reference even without a progress callback", async () => {
+  const hash = "0x" + "ab".repeat(32);
+  depositMutate.mockImplementationOnce(({ onBroadcast }) => {
+    onBroadcast(hash);
+    throw new Error("private-network-detail");
+  });
+  render("/wallet/transfer?direction=to-trading");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByText(TRANSFER_PROGRESS.unknown)).toBeVisible();
+  expect(screen.getByText(hash)).toBeVisible();
+  expect(transferError).not.toHaveBeenCalled();
+});
+
+it("reads a wallet error message only once before rendering approved copy", async () => {
+  const error = new Error();
+  Object.defineProperty(error, "message", { get: vi.fn().mockReturnValueOnce(SEND_TO_WALLET.coinDetails).mockReturnValue("private-detail") });
+  withdrawMutate.mockRejectedValueOnce(error);
+  render("/wallet/send");
+  await typeAmount("2");
+  await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(screen.getByRole("alert")).toHaveTextContent(SEND_TO_WALLET.coinDetails);
+  expect(transferError).toHaveBeenCalledWith(SEND_TO_WALLET.coinDetails);
+});
+
 it.each(["request", "network"])("keeps a thrown error after %s progress uncertain", async phase => {
   const sending = phase === "request";
   const mutate = sending ? withdrawMutate : depositMutate;
