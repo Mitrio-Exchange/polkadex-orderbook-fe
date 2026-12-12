@@ -423,7 +423,7 @@ describe("choosing a key backup to restore", () => {
     state.local = [{ address: state.proxy }];
     await show();
     await userEvent.click(await screen.findByRole("button", { name: /back up/i }));
-    const existing = screen.getByLabelText(/password for the backup file/i);
+    const existing = screen.getByLabelText(/password for the file you saved/i);
     const fresh = screen.getByLabelText(R.backupPassword);
     expect(existing).not.toBe(fresh);
     await userEvent.type(existing, "existing");
