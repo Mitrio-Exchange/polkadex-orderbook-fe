@@ -18,7 +18,8 @@ import { useWeb3Modal } from "@web3modal/wagmi/react";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
-import { BridgeFees } from "@/components/bridge/BridgeFees";
+import { bridgeCosts } from "@/lib/bridge/feeBreakdown";
+import { BridgeFees, feeDescription } from "@/components/bridge/BridgeFees";
 import { useSubstrateNativeBalance } from "@/lib/hyperbridge/useSubstrateNativeBalance";
 import { Card, Button, Select, Input, Field, Segmented } from "@/ui";
 import {
@@ -185,6 +186,7 @@ function BridgeForm({
 
   // An EVM wallet is needed on both sides: the funding source (deposit) or the
   // receiving address (withdraw).
+  const summaryId = useId();
   const fromId = useId();
   const toId = useId();
   const problemId = useId();
@@ -193,6 +195,18 @@ function BridgeForm({
   const maxReason = !capacity.movable || unknownMax ? reasonId : undefined;
   const amountDetails = [amountProblem && problemId, maxReason].filter(Boolean).join(" ") || undefined;
   const preview = !onSubmit;
+  const assetTicker = display(token.ticker);
+  const sourceNativeTicker = display(sourceChain.nativeCurrency.symbol);
+  const costs = bridgeCosts({
+    amount: amt,
+    assetTicker,
+    sourceNativeTicker,
+    relayerFeeRate: relayerRate,
+    minPdexForGas: AUTOSWAP_PDEX,
+    pdexBalance,
+    // E12-S16: do not promise conversion until that route actually exists.
+    autoGasEnabled: false,
+  });
   const canSubmit =
     !!exact && !amountProblem && capacity.movable &&
     canSubmitAmount(amount, {
@@ -314,24 +328,19 @@ function BridgeForm({
         problem and no number of decimal places fixes it.
       */}
       <BridgeFees
-        amount={amt}
-        assetTicker={display(token.ticker)}
-        sourceNativeTicker={display(sourceChain.nativeCurrency.symbol)}
-        relayerFeeRate={relayerRate}
-        minPdexForGas={AUTOSWAP_PDEX}
-        pdexBalance={pdexBalance}
-        // FALSE until the conversion exists (E12-S16). Wiring this to
-        // `isDeposit` made the panel promise every first-time depositor
-        // that a slice of their deposit becomes PDEX for gas - and nothing
-        // implements that. The panel now tells them the truth instead: they
-        // hold no PDEX, and here is what to do about it.
-        //
-        // One prop flips back the day the swap ships.
-        autoGasEnabled={false}
+        summaryId={summaryId}
+        costs={costs}
+        assetTicker={assetTicker}
+        sourceNativeTicker={sourceNativeTicker}
       />
 
       {onSubmit && (
-        <Button full size="lg" disabled={!canSubmit} onClick={() => { if (canSubmit && exact) onSubmit(exact, token, isDeposit); }}>
+        <Button
+          full size="lg" disabled={!canSubmit}
+          aria-describedby={canSubmit ? feeDescription(summaryId, costs)
+            : !submitting && (amountProblem || !capacity.movable) ? amountDetails : undefined}
+          onClick={() => { if (canSubmit && exact) onSubmit(exact, token, isDeposit); }}
+        >
           {submitting ? B.pending : amt > 0 ? B.send(display(token.ticker)) : B.amountNeeded}
         </Button>
       )}

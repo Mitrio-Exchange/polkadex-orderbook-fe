@@ -2,6 +2,7 @@ import { TERMS } from "./terms";
 
 export const BRIDGE = {
   title: "Bridge",
+  fees: "Bridge fees",
   coin: "Coin",
   amount: "Amount",
   from: "From",

@@ -1,14 +1,22 @@
 import { BRIDGE } from "@/copy/bridge";
 import {
-  bridgeCosts,
+  type BridgeCosts,
   gasExplanation,
   groupByPayer,
-  type BridgeCostInput,
 } from "@/lib/bridge/feeBreakdown";
 import { num } from "@/lib/format";
 
 const displayAmount = (value: number, places = 6) =>
   value > 0 && value < 0.000001 ? BRIDGE.below("0.000001") : num(value, places);
+
+export function feeDescription(id: string, { gas }: BridgeCosts) {
+  return [
+    `${id}-deduction`,
+    id,
+    gas.state === "needs-gas" && gas.hasSome && `${id}-shortfall`,
+    gas.state !== "has-gas" && `${id}-guidance`,
+  ].filter(Boolean).join(" ");
+}
 
 /**
  * The fee panel for a bridge.
@@ -25,21 +33,27 @@ const displayAmount = (value: number, places = 6) =>
  * to be scanned; it is the sentence that decides whether someone completes
  * their first bridge or closes the tab.
  */
-export function BridgeFees(props: BridgeCostInput) {
-  const costs = bridgeCosts(props);
+export function BridgeFees({ summaryId, costs, assetTicker, sourceNativeTicker }: {
+  summaryId: string;
+  costs: BridgeCosts;
+  assetTicker: string;
+  sourceNativeTicker: string;
+}) {
   const groups = groupByPayer(costs.lines);
-  const explanation = gasExplanation(costs.gas, props.assetTicker);
+  const explanation = gasExplanation(costs.gas, assetTicker);
 
   return (
-    <div className="flex flex-col gap-3">
+    <section aria-label={BRIDGE.fees} className="flex flex-col gap-3">
       <div className="bg-surface-2 border border-border rounded-xl p-[12px] text-xs flex flex-col gap-3">
         {groups.map((group) => (
-          <div key={group.payer} className="flex flex-col gap-1.5">
-            <p className="text-[11px] uppercase tracking-wide text-muted/70">
+          <div key={group.payer} role="group" aria-labelledby={`${summaryId}-${group.payer}`}
+            className="flex flex-col gap-1.5">
+            <p id={`${summaryId}-${group.payer}`} className="text-[11px] uppercase tracking-wide text-muted/70">
               {group.heading}
             </p>
             {group.lines.map((line) => (
-              <div key={line.label} className="flex flex-col gap-0.5">
+              <div key={line.label} className="flex flex-col gap-0.5"
+                id={line.payer === "from-the-amount" ? `${summaryId}-deduction` : undefined}>
                 <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
                   <span className="text-muted">{line.label}</span>
                   <span className="mono">
@@ -53,7 +67,7 @@ export function BridgeFees(props: BridgeCostInput) {
                   </span>
                 </div>
                 {line.payer === "polkadex-account" && costs.gas.state === "needs-gas" && costs.gas.hasSome && (
-                  <p className="text-xs text-muted">
+                  <p id={`${summaryId}-shortfall`} className="text-xs text-muted">
                     {BRIDGE.extraNeeded(displayAmount(costs.gas.shortfall, 12), line.token)}
                   </p>
                 )}
@@ -65,23 +79,25 @@ export function BridgeFees(props: BridgeCostInput) {
           </div>
         ))}
 
-        <div className="border-t border-border pt-2 flex flex-wrap justify-between gap-x-3 gap-y-1">
-          <span className="font-semibold">{BRIDGE.receive}</span>
-          <span className="mono font-semibold">
-            {displayAmount(costs.youReceive)} {props.assetTicker}
-          </span>
-        </div>
+        <div id={summaryId} className="flex flex-col gap-3">
+          <div className="border-t border-border pt-2 flex flex-wrap justify-between gap-x-3 gap-y-1">
+            <span className="font-semibold">{BRIDGE.receive}</span>
+            <span className="mono font-semibold">
+              {displayAmount(costs.youReceive)} {assetTicker}
+            </span>
+          </div>
 
-        {costs.hasUnquotedCost && (
-          // Says the total is partial rather than letting it look complete.
-          <p className="text-[11px] text-muted/80">
-            {BRIDGE.extraFee(props.sourceNativeTicker)}
-          </p>
-        )}
+          {costs.hasUnquotedCost && (
+            // Says the total is partial rather than letting it look complete.
+            <p className="text-[11px] text-muted/80">
+              {BRIDGE.extraFee(sourceNativeTicker)}
+            </p>
+          )}
+        </div>
       </div>
 
       {explanation && (
-        <p
+        <p id={`${summaryId}-guidance`}
           className={`text-xs max-w-prose ${
             costs.gas.state === "needs-gas" ? "text-down" : "text-muted"
           }`}
@@ -91,6 +107,6 @@ export function BridgeFees(props: BridgeCostInput) {
           {explanation}
         </p>
       )}
-    </div>
+    </section>
   );
 }

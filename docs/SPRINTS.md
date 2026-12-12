@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 221, Bridge fee access (#89)
+
+Group bridge fees by payer within a named region. Link Send to the current deduction, estimated receipt, source network fee and any missing fee balance. Present the correction when the amount is invalid.
+
+**Red run.**
+
+With .env.example at 0a061f8, 3 failed and 51 passed. The fee region, payer groups and Send description were missing. At 63f6c74, 5 failed and 51 passed including invalid amounts and separate forms. Chrome could not find the region in the new keyboard test, with 1 failure and 5 passes. Review at 171336c found the deduction missing and the Max hint attached to a pending request. 2 failed and 56 passed.
+
+**Green run.**
+
+All 58 focused tests passed. The full suite passed 7,387 tests in 296 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 165 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Twelve mutations were caught and restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Rename the region, remove the group role or break its heading link | Preview groups |
+| Freeze the source coin or amount, or unlink the receipt | Current receipt and fee |
+| Share an id across forms | Separate descriptions |
+| Remove the funding remedy | Missing fee balance |
+| Omit the amount correction | Invalid amount |
+| Attach Max guidance during submission | Pending wallet |
+| Remove the shortfall or deduction | Fee update after funding |
+
+**Pre-submission review.**
+
+Checked the full diff against 66b79a1, #89, #330 fee breakdown, #331 keyboard flow and #332 amount handling. Tested both directions and multiple forms. Review found incomplete fee details at Send and unrelated advice while waiting. Fixed both test first. The panel and button share a single cost calculation. Rechecked labels, changing balances, invalid amounts, preview isolation and submission guards on the final diff.
+
+**Remaining work.**
+
+Keep #89 open. Local semantic checks and a Chrome preview cannot establish physical screen reader behavior, device zoom, app switching or performance. No live transfers. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest version before release.
+
+- TDD-red: 0a061f8 | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 0a061f8 | src/pages/Bridge.test.tsx | src/components/bridge/BridgeFees.tsx
+- TDD-red: 0a061f8 | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+- TDD-red: 63f6c74 | e2e/wallet-draft/bridge-preview.spec.ts | src/components/bridge/BridgeFees.tsx
+- TDD-red: 171336c | src/pages/Bridge.test.tsx | src/pages/Bridge.tsx
+- TDD-red: 171336c | src/pages/Bridge.test.tsx | src/components/bridge/BridgeFees.tsx
+
 ## 2026-12-12 - Iteration 220, Bridge balance guidance and transfer scale (#56)
 
 Name the selected coin in balance guidance, floor Max to the available precision and preserve decimal text through both transfer paths. Require a configured outbound asset matching the selected wallet network data. Verify its scale again before wallet access.

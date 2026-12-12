@@ -55,3 +55,22 @@ for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
     expect(overflow).toEqual([]);
   });
 }
+
+test("bridge fees keep both payer groups through keyboard reversal", async ({ page }) => {
+  await page.goto("/wallet/bridge");
+  const main = page.getByRole("main");
+  const amount = main.getByRole("textbox", { name: "Amount" });
+  await amount.fill("1");
+  const fees = main.getByRole("region", { name: "Bridge fees" });
+  await expect(fees).toBeVisible({ timeout: 1500 });
+  const wallet = fees.getByRole("group", { name: "Paid from your wallet" });
+  const deducted = fees.getByRole("group", { name: "Taken from the amount" });
+  await expect(wallet).toContainText("Network fee in ETH");
+  await expect(deducted).toContainText("0.0012 ETH");
+  await expect(fees).toContainText("0.9988 ETH");
+  await main.getByRole("button", { name: "Swap direction" }).press("Enter");
+  await expect(wallet).not.toContainText("Network fee in ETH");
+  await expect(wallet).toContainText("Network fee in ");
+  await expect(deducted).toContainText("0.0012 ETH");
+  await expect(main.getByRole("button", { name: "Send ETH" })).toHaveCount(0);
+});

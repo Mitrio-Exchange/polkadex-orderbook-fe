@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import userEvent from "@testing-library/user-event";
-import { act, fireEvent, render as renderPage, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as renderPage, screen, waitFor, within } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { mainnet, sepolia } from "viem/chains";
@@ -502,4 +502,97 @@ it("does not offer to send from an unread balance", () => {
   enterAmount();
   expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
   expect(screen.getByRole("alert")).toHaveTextContent(/check.*balance/i);
+});
+
+it("groups the preview costs by payer and keeps the receipt separate", () => {
+  wallet.live = false;
+  render(<Bridge />);
+  enterAmount();
+  const fees = screen.getByRole("region", { name: /bridge fees/i });
+  const source = within(fees).getByRole("group", { name: "Paid from your wallet" });
+  expect(source).toHaveTextContent("Network fee in ETH");
+  expect(source).toHaveTextContent("Your wallet shows this fee.");
+  const taken = within(fees).getByRole("group", { name: "Taken from the amount" });
+  expect(taken).toHaveTextContent("0.0012 ETH");
+  expect(taken).not.toHaveTextContent("You receive");
+  expect(fees).toHaveTextContent("0.9988 ETH");
+  swap();
+  expect(source).toHaveTextContent("Network fee in " + CHAIN.nativeSymbol);
+  expect(screen.queryByRole("button", { name: "Send ETH" })).toBeNull();
+});
+
+it("describes the current receipt and unquoted source fee at the send button", () => {
+  render(<Bridge />);
+  enterAmount();
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  expect(action).toHaveAccessibleDescription(/You receive.*0[.]9988 ETH.*network fee in ETH/i);
+  swap();
+  expect(action).toHaveAccessibleDescription(expect.stringContaining("network fee in " + CHAIN.nativeSymbol));
+  expect(action).not.toHaveAccessibleDescription(/network fee in ETH/i);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "2" } });
+  expect(action).toHaveAccessibleDescription(/1[.]9976 ETH/);
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
+it("keeps the missing fee balance with its network and announces it at Send", () => {
+  wallet.nativeBalance = 0.5;
+  render(<Bridge />);
+  enterAmount();
+  const network = screen.getByRole("group", { name: "Paid on " + CHAIN.name });
+  expect(network).toHaveTextContent("You need 1 " + CHAIN.nativeSymbol + " more.");
+  expect(screen.getByRole("button", { name: "Send ETH" })).toHaveAccessibleDescription(/Move more/i);
+  expect(wallet.inbound).not.toHaveBeenCalled();
+});
+
+it("replaces the receipt with a remedy at Send when the amount becomes invalid", () => {
+  render(<Bridge />);
+  enterAmount();
+  const amount = screen.getByRole("textbox", { name: "Amount" });
+  fireEvent.change(amount, { target: { value: "1..2" } });
+  const action = screen.getByRole("button", { name: "Enter an amount" });
+  expect(action).toBeDisabled();
+  expect(action).toHaveAccessibleDescription(/digits/i);
+  expect(action).not.toHaveAccessibleDescription(/You receive/i);
+  enterAmount();
+  expect(action).toHaveAccessibleDescription(/You receive/i);
+  expect(action).not.toHaveAccessibleDescription(/digits/i);
+});
+
+it("keeps the fee descriptions separate when more than one bridge form is mounted", () => {
+  render(<Bridge />);
+  render(<Bridge />);
+  const amounts = screen.getAllByRole("textbox", { name: "Amount" });
+  fireEvent.change(amounts[0], { target: { value: "1" } });
+  fireEvent.change(amounts[1], { target: { value: "2" } });
+  const actions = screen.getAllByRole("button", { name: "Send ETH" });
+  expect(actions[0]).toHaveAccessibleDescription(/0[.]9988 ETH/);
+  expect(actions[1]).toHaveAccessibleDescription(/1[.]9976 ETH/);
+  expect(actions[1]).not.toHaveAccessibleDescription(/0[.]9988 ETH/);
+});
+
+it("includes the fee deduction and missing amount at Send until the wallet is funded", () => {
+  wallet.nativeBalance = 0.5;
+  const view = render(<Bridge />);
+  enterAmount();
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  expect(action).toHaveAccessibleDescription(/Bridge fee.*0[.]0012 ETH/);
+  expect(action).toHaveAccessibleDescription(expect.stringContaining("You need 1 " + CHAIN.nativeSymbol + " more."));
+  wallet.nativeBalance = 2;
+  view.rerender(<Bridge />);
+  expect(action).not.toHaveAccessibleDescription(/You need 1|Move more/i);
+  expect(action).toHaveAccessibleDescription(/0[.]9988 ETH/);
+});
+
+it("does not describe a pending wallet request as a Max problem", async () => {
+  let finish!: (id: string) => void;
+  wallet.inbound.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+  render(<Bridge />);
+  enterAmount();
+  send();
+  const pending = screen.getByRole("button", { name: /Waiting for your wallet/ });
+  expect(pending).toBeDisabled();
+  expect(pending).not.toHaveAccessibleDescription(/Max is off/i);
+  await act(async () => finish("fixture"));
+  expect(pending).toHaveAccessibleDescription(/0[.]9988 ETH/);
+  expect(wallet.inbound).toHaveBeenCalledOnce();
 });
