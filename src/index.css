@@ -236,3 +236,45 @@ button.history-csv {
     font-size: clamp(16px, calc(12.11px + 0.2315vw), 21px);
   }
 }
+
+/* The Advanced orders panel can narrow when the book and forms move beside it. */
+.waiting-lists {
+  flex-wrap: wrap;
+  max-width: 100%;
+  overflow: visible;
+}
+.waiting-lists > button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  font-size: 0.8125rem;
+}
+.waiting-table {
+  container-type: inline-size;
+}
+.waiting-head, .waiting-row {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  overflow-wrap: anywhere;
+}
+.waiting-head > :nth-child(n+3) {
+  text-align: right;
+}
+@container (max-width: 36rem) {
+  .waiting-head {
+    @apply sr-only;
+  }
+  .waiting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .waiting-row > [role="cell"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 0.5rem;
+    text-align: right;
+  }
+  .waiting-row > [role="cell"]::before {
+    content: attr(data-label);
+    @apply text-muted text-left font-sans;
+  }
+}
