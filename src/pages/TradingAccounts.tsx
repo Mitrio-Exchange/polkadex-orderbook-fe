@@ -286,13 +286,16 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 variant="ghost"
                 disabled={chainBlocked || sending}
                 title={chainBlocked ? R.blocked : undefined}
-                onClick={() =>
+                className="min-h-[44px]"
+                aria-expanded={removing?.address === e.address && removing.kind === "chain"}
+                onClick={event => {
+                  removalTrigger.current = event.currentTarget;
                   setRemoving(
                     removing?.address === e.address && removing.kind === "chain"
                       ? null
                       : { address: e.address, kind: "chain" }
-                  )
-                }
+                  );
+                }}
               >
                 {T.removeExchange}
               </Button>}
@@ -308,7 +311,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 endsSession={isSelected}
                 onCancel={() => {
                   setRemoving(null);
-                  if (removing.kind === "device") removalTrigger.current?.focus();
+                  removalTrigger.current?.focus();
                 }}
                 onConfirm={async (review) => {
                   setSending(true);
@@ -594,39 +597,45 @@ function RemovalConfirm({
   const feeReady = kind !== "chain" || (!needsReview && !fee.isFetching && !fee.isError && fee.fresh);
   const refreshFee = () => { setTyped(""); setError(null); setNeedsReview(false); void fee.refetch(); };
   const local = kind === "device";
-  const targetClass = local ? "min-h-[44px]" : undefined;
+  const review = useRef<HTMLDivElement>(null);
+  const ordersId = useId();
+  const feeId = useId();
   const inputId = useId();
   const consequenceId = useId();
   const sessionId = useId();
+  const description = local
+    ? (endsSession ? `${consequenceId} ${sessionId}` : consequenceId)
+    : `${consequenceId} ${ordersId} ${feeId}`;
   const failure = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (local) document.getElementById(inputId)?.focus();
+    else review.current?.focus();
   }, [local, inputId]);
   useEffect(() => {
-    if (local && error && !busy) failure.current?.focus();
-  }, [local, error, busy]);
+    if (error && !busy) failure.current?.focus();
+  }, [error, busy]);
   const needsWord = needsTypedConfirmation(d);
   const ready = !needsWord || typed.trim().toUpperCase() === "REMOVE";
 
   return (
-    <div role="group" aria-label={d.label} className="flex flex-col gap-2 border-t border-border pt-3">
+    <div ref={review} tabIndex={local ? undefined : -1} role="group" aria-label={d.label} className="flex flex-col gap-2 border-t border-border pt-3">
       <div className="text-sm font-semibold">{d.label}</div>
       <p id={consequenceId} className="text-xs text-muted">{d.consequence}</p>
       {kind === "chain" && <>
-        <p className="text-xs text-muted">{R.orders}</p>
+        <p id={ordersId} className="text-xs text-muted">{R.orders}</p>
         <dl className="text-xs break-all"><dt>{R.owner}</dt><dd>{main}</dd><dt>{R.target}</dt><dd>{proxy}</dd></dl>
-        {blocked ? <p className="text-xs">{R.blocked}</p>
+        {blocked ? <p id={feeId} className="text-xs">{R.blocked}</p>
           : needsReview ? null
-          : fee.isFetching || !fee.data && !fee.isError ? <p role="status" className="text-xs">{R.feeLoading}</p>
-          : fee.isError ? <p role="alert" className="text-xs text-down">{fee.error instanceof VenueError ? fee.error.message : R.feeFailed}</p>
-          : !fee.fresh ? <p role="alert" className="text-xs text-down">{R.feeExpired}</p>
+          : fee.isFetching || !fee.data && !fee.isError ? <p id={feeId} role="status" className="text-xs">{R.feeLoading}</p>
+          : fee.isError ? <p id={feeId} role="alert" className="text-xs text-down">{fee.error instanceof VenueError ? fee.error.message : R.feeFailed}</p>
+          : !fee.fresh ? <p id={feeId} role="alert" className="text-xs text-down">{R.feeExpired}</p>
           : fee.data && <>
-            <dl className="text-sm"><dt>{R.fee}</dt><dd className="font-semibold break-all">{deviceAmountText(fee.data.fee, fee.data.decimals)} {fee.data.symbol}</dd></dl>
+            <dl id={feeId} className="text-sm"><dt>{R.fee}</dt><dd className="font-semibold break-all">{deviceAmountText(fee.data.fee, fee.data.decimals)} {fee.data.symbol}</dd></dl>
             <p className="text-xs text-muted">{R.feeHelp}</p>
             <p className="text-xs text-muted">{fee.data.tokenSource === "node" ? R.feeNode : R.feeSettings}</p>
           </>}
         <p className="text-xs text-muted">{R.feeDeposit}</p>
-        <Button variant="secondary" size="sm" className="self-start" disabled={busy || fee.isFetching || blocked} onClick={refreshFee}>{R.feeRefresh}</Button>
+        <Button variant="secondary" size="sm" className="self-start min-h-[44px]" disabled={busy || fee.isFetching || blocked} onClick={refreshFee}>{R.feeRefresh}</Button>
       </>}
       {endsSession && kind === "device" && (
         <p id={sessionId} className="text-xs text-muted">
@@ -639,17 +648,17 @@ function RemovalConfirm({
         <Field label={R.confirmRemove}>
           <Input
             id={inputId}
-            className={targetClass}
-            aria-describedby={local ? (endsSession ? `${consequenceId} ${sessionId}` : consequenceId) : undefined}
+            className="min-h-[44px]"
+            aria-describedby={description}
             value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="REMOVE" />
         </Field>
       )}
-      {error && <p ref={failure} tabIndex={local ? -1 : undefined} role="alert" className="text-xs text-down">{error}</p>}
+      {error && <p ref={failure} id={needsReview && !blocked ? feeId : undefined} tabIndex={-1} role="alert" className="text-xs text-down">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button className={targetClass} variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
+        <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
           Not now
         </Button>
-        <Button className={targetClass} variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
+        <Button className="min-h-[44px]" variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
           if (kind === "chain" && !removalFeeFresh(fee.data)) { setNeedsReview(true); setError(R.feeExpired); return; }
           setBusy(true);
           setError(null);
