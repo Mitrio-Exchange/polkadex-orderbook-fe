@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type FocusEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
@@ -94,6 +94,7 @@ function SetupStep({ main, proxy, from, onBack, onConfirm }: {
 function ConnectFlow({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const choiceId = useId();
   const [step, setStep] = useState<Step>("extensions");
   const [mnemonic, setMnemonic] = useState("");
   // The new key's address, kept for the backup offer once the phrase is gone (review 3.2 S3).
@@ -306,28 +307,31 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         )}
         {busy && <p role="status" className="text-sm text-muted">{T.walletAsking}</p>}
         {walletProblem && <p role="alert" className="text-sm text-down">{walletProblem}</p>}
-        {extensions.map((ext) => (
+        {extensions.map((ext, index) => (
           <button
             key={ext.id}
+            onFocus={showChoiceStart}
+            aria-labelledby={`${choiceId}-wallet-${index}`}
+            aria-describedby={`${choiceId}-wallet-detail-${index}`}
             data-extension={ext.id}
             disabled={!ext.usable || busy}
             onClick={() => {
               if (ext.usable && !busy) void chooseExtension(ext);
             }}
-            className="flex items-center gap-3 p-3.5 border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left disabled:opacity-50"
+            className="flex items-center min-h-[44px] min-w-0 gap-[10px] p-[12px] border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left disabled:opacity-50"
           >
-            <div className="grid place-items-center w-9 h-9 rounded-lg bg-surface-2">
-              <RiWallet3Line className="w-5 h-5 text-accent-2" />
+            <div className="grid place-items-center w-[36px] h-[36px] shrink-0 rounded-lg bg-surface-2">
+              <RiWallet3Line className="w-[20px] h-[20px] text-accent-2" />
             </div>
-            <div className="flex-1">
+            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {/* The wallet's name, not its slug. Nobody installed
                   "metamask-polkadot-snap". */}
-              <div className="font-semibold text-sm">{ext.title}</div>
-              <div className="text-xs text-muted">
+              <div id={`${choiceId}-wallet-${index}`} className="font-semibold text-sm">{ext.title}</div>
+              <div id={`${choiceId}-wallet-detail-${index}`} className="text-xs text-muted">
                 {ext.usable ? C.detected : ext.reason}
               </div>
             </div>
-            {ext.usable && <span className="text-muted">›</span>}
+            {ext.usable && <span aria-hidden="true" className="text-muted">›</span>}
           </button>
         ))}
         {importNext ? <p className="text-xs text-muted mt-1">{S.importAfterWallet}</p> : <button
@@ -353,9 +357,12 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
               setStep("extensions");
             }} />
         )}
-        {fundingAccounts.map((a) => (
+        {fundingAccounts.map((a, index) => (
           <button
             key={a.address}
+            onFocus={showChoiceStart}
+            aria-labelledby={`${choiceId}-address-${index}`}
+            aria-describedby={`${choiceId}-address-detail-${index}`}
             data-wallet-choice
             data-chosen-address={a.address === chosen || undefined}
             disabled={busy}
@@ -377,14 +384,14 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
                 setBusy(false);
               }
             }}
-            className="flex items-center gap-3 p-3.5 border border-border rounded-xl hover:border-accent hover:bg-surface-2 transition text-left"
+            className="flex items-center min-h-[44px] min-w-0 gap-[10px] p-[12px] border border-border rounded-xl hover:border-accent hover:bg-surface-2 transition text-left"
           >
-            <div className="grid place-items-center w-9 h-9 rounded-full bg-accent" />
-            <div className="flex-1">
-              <div className="font-semibold text-sm">{typeof a.name === "string" && a.name.trim() ? a.name : C.walletAddress}</div>
-              <div className="text-xs text-muted mono">{trunc(a.address)}</div>
+            <div className="grid place-items-center w-[36px] h-[36px] shrink-0 rounded-full bg-accent" />
+            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <div id={`${choiceId}-address-${index}`} className="font-semibold text-sm">{typeof a.name === "string" && a.name.trim() ? a.name : C.walletAddress}</div>
+              <div id={`${choiceId}-address-detail-${index}`} className="text-xs text-muted mono">{a.address}</div>
             </div>
-            <span className="text-muted">›</span>
+            <span aria-hidden="true" className="text-muted">›</span>
           </button>
         ))}
       </div>
@@ -507,6 +514,16 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
       <ImportKey main={selectedWallet?.address ?? ""} onImport={importKey} />
     </div>
   );
+}
+
+// With large text the browser may center a tall button on its address,
+// leaving the wallet name above the viewport. Do not move a pointer target.
+function showChoiceStart({ currentTarget }: FocusEvent<HTMLButtonElement>) {
+  if (!currentTarget.matches(":focus-visible")) return;
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  if (currentTarget.offsetHeight > height) {
+    currentTarget.scrollIntoView({ block: "start", inline: "nearest" });
+  }
 }
 
 // The modal catches focus when a control disappears or becomes disabled.
