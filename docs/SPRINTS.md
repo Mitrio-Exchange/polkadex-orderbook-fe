@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 218, Bridge fee guidance (#56)
+
+Use checked copy for bridge fees, name the coin for each fee and direct people with no fee coin to another wallet. Show how much more a partial balance needs. Distinguish tiny positive fees and receipts from zero.
+
+**Red run.**
+
+With .env.example at 094a7df, 10 failed and 2,003 passed. The preview said Network fee on ETH. The helper used approve, pointed back to the blocked bridge and claimed a partial wallet held nothing. At f6de906, 12 failed and 2,003 passed including the rendered remedy and labels. Review tests at 1113520 found no missing amount and 0 ETH for a positive value. 3 failed and 2,027 passed.
+
+**Green run.**
+
+All 2,034 focused tests passed. The full suite passed 7,319 tests in 293 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 165 layout, 47 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Fifteen changes failed the named checks and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Revert coin wording or confirmation hint | Both preview directions |
+| Change the percentage or payer | Fee labels and wallet grouping |
+| Suggest the blocked bridge or omit another wallet | Empty wallet helper and rendered recovery |
+| Claim no balance or restore jargon | Partial conversion and plain language |
+| Inline advice or receipt label | Checked copy |
+| Substitute total for missing amount or reduce precision | Partial balance examples |
+| Round tiny fee or receipt to zero separately | Small positive bridge amounts |
+| Treat zero as a small positive number | True zero preview |
+
+**Pre-submission review.**
+
+Reviewed the full diff against eff9118, #56, 2f11813 preview and readiness, and 858902a fee recovery. Traced both directions, unquoted costs, empty, unread and partial wallets, and the disabled conversion path. Review found the missing top-up amount and rounding to zero. Fixed both test first. Verified the final diff leaves fee arithmetic, transaction submission, payer grouping and the conversion switch unchanged.
+
+**Remaining work.**
+
+Keep #56 open for broader vocabulary and independent review. Wallet fixtures do not qualify a live bridge. The existing fee threshold is a fixed estimate. Automatic conversion remains disabled. Next check bridge access (#89). Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the current copy before release.
+
+- TDD-red: 094a7df | src/lib/bridge/feeBreakdown.test.ts | src/lib/bridge/feeBreakdown.ts
+- TDD-red: 094a7df | src/copy/copy.test.ts | src/components/bridge/BridgeFees.tsx
+- TDD-red: 094a7df | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+- TDD-red: f6de906 | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+- TDD-red: 1113520 | src/pages/Bridge.test.tsx | src/components/bridge/BridgeFees.tsx
+- TDD-red: 1113520 | src/pages/Bridge.test.tsx | src/copy/bridge.ts
+
 ## 2026-12-12 - Iteration 217, Startup recovery access (#89)
 
 The startup network warning keeps its alert and a level-one heading. The heading names the main region. The retry button describes the reload and History check. Recovery and Help links have larger targets and long words can wrap.
