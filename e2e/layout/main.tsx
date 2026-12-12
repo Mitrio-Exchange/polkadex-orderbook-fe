@@ -1,3 +1,4 @@
+import { RpcUnavailable } from "../../src/components/common/RpcUnavailable";
 import { Faucet } from "../../src/pages/Faucet";
 import { PriceChart } from "../../src/components/trading/PriceChart";
 import { CancelOrderButton } from "../../src/components/trading/CancelOrderButton";
@@ -57,7 +58,7 @@ function historySource(kind: "trades" | "orders", date: Date) {
 
 createRoot(document.getElementById("root")!).render(
   <MemoryRouter initialEntries={[params.has("funds") ? "/wallet" : "/trading/UnitVQ?view=simple"]}>
-    <div className="flex flex-col min-h-screen">
+    {params.has("startupFailure") ? <RpcUnavailable /> : <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
         {params.has("testCoins") ? <Faucet /> : params.has("priceChart") ? <div className="p-3"><PriceChart marketName="PDEX/USDT" /></div> : params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (
@@ -165,6 +166,6 @@ createRoot(document.getElementById("root")!).render(
           </Routes>
         )}
       </main>
-    </div>
+    </div>}
   </MemoryRouter>,
 );
