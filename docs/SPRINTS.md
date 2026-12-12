@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 191, Account-wide cancellation access (#89)
+
+The account-wide cancellation trigger and both review actions have a minimum height of 44px. The trigger uses scalable text. This review opts into a scrollable sheet so the heading and consequences remain reachable when text grows or the window is short.
+
+**Red run.**
+
+At 5f8753b with .env.example, 1 component test failed and 3 passed. Chrome failed all 4 cases. Buttons measured 37.5 to 42px and the trigger stayed at 13px with double text. At f3f7570 all 6 browser cases failed. The heading could be entirely off screen near the 640px breakpoint.
+
+**Green run.**
+
+All 58 focused component and Advanced tests and 6 focused Chrome cases passed. The full suite passed 7,013 tests in 292 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 108 layout, 43 hosted, 22 static-site and one maintenance case. Tested 320 by 568, 639 and 640 by 360 and 1280 by 720, including double text and reduced motion.
+
+**Mutation probes.**
+
+Six mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove minimum height from each action separately | Touch sizes and focus return |
+| Restore fixed small trigger text | 320px with double text |
+| Remove sheet height limit | 639px review bounds |
+| Drop the scrollable option on this review | 640px review bounds |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main b40e474, #89, #302 bulk outcomes and #301 market cancellation controls. Traced the Advanced waiting orders header, account-wide trigger, review, dismissal and signing gate. Review added failing heading and dialog bounds checks around the breakpoint. Rechecked Tab and reverse Tab containment, Escape, Keep them and focus return. Other sheets keep their existing layout. No changes to order scope or submission.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, screen readers, physical devices, mobile keyboards, switching apps, actual zoom and phone performance budgets. Chrome used a fixture without signing. Next check single cancellation outcomes (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 5f8753b | src/components/trading/AllMarketsCancel.test.tsx | src/components/trading/AllMarketsCancel.tsx
+- TDD-red: 5f8753b | e2e/layout/all-markets-cancel.spec.ts | src/components/trading/AllMarketsCancel.tsx
+- TDD-red: f3f7570 | e2e/layout/all-markets-cancel.spec.ts | src/ui/Sheet.tsx
+- TDD-red: f3f7570 | e2e/layout/all-markets-cancel.spec.ts | src/components/trading/AllMarketsCancel.tsx
+
 ## 2026-12-12 - Iteration 190, Bulk cancellation outcomes (#56)
 
 Market and account-wide cancellation now share plain guidance in alerts and notifications. Confirmed refusals give a next step. Lost replies and invalid counts direct people to check their waiting orders. An unavailable information notification falls back to the error channel.

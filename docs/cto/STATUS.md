@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 191. Account-wide cancellation access passed local checks. Device qualification remains open (#89). Next check single cancellation outcomes (#56).
+
 2026-12-12, Iteration 190. Bulk cancellation outcomes passed local checks. Wider copy review remains open (#56). Next check account-wide cancellation access (#89).
 
 2026-12-12, Iteration 189. Market cancellation access passed local checks. Device qualification remains open (#89). Next check bulk cancellation outcomes (#56).
