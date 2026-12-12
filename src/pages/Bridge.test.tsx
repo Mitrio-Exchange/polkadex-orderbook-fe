@@ -636,3 +636,22 @@ it.each(["in", "out"])("announces a pending %s request in a persistent status an
   expect(status).toBeEmptyDOMElement();
   expect(action).not.toHaveAttribute("aria-busy", "true");
 });
+
+it.each(["lost", "moved"])("handles %s keyboard focus after a wallet refusal", async focus => {
+  let decline!: (reason: unknown) => void;
+  wallet.inbound.mockImplementationOnce(() => new Promise((_, reject) => { decline = reject; }));
+  render(<Bridge />);
+  enterAmount();
+  const amount = screen.getByRole("textbox", { name: "Amount" });
+  const action = screen.getByRole("button", { name: "Send ETH" });
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(action).toBeDisabled();
+  if (focus === "lost") action.blur();
+  else amount.focus();
+  await act(async () => decline({ code: 4001 }));
+  expect(action).toBeEnabled();
+  expect(focus === "lost" ? action : amount).toHaveFocus();
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  expect(wallet.inbound).toHaveBeenCalledOnce();
+});
