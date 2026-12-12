@@ -355,3 +355,45 @@ describe("reported candle coverage", () => {
     expect(rows[1]).toEqual({ time: T + 86400 });
   });
 });
+
+describe("chart access", () => {
+  it("announces loading with price history context", async () => {
+    fetchHistory.mockResolvedValue({ kind: "empty", status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    expect(screen.getByRole("status")).toHaveTextContent(CHART_COPY.loading);
+    await flush();
+  });
+
+  it("announces an empty period", async () => {
+    fetchHistory.mockResolvedValue({ kind: "empty", status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    expect(screen.getByRole("status")).toHaveTextContent(CHART_COPY.empty);
+  });
+
+  it("announces a paused chart alongside the last good prices", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "error", message: "offline", status: null });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.getByRole("img")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(CHART_COPY.stale);
+  });
+
+  it("returns keyboard focus to the selected interval on retry", async () => {
+    fetchHistory.mockResolvedValue({ kind: "error", message: "offline", status: null });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    const daily = screen.getByRole("button", { name: "1D" });
+    await userEvent.click(daily);
+    await flush();
+    fetchHistory.mockResolvedValue({ kind: "empty", status: 200 });
+    screen.getByRole("button", { name: CHART_COPY.retry }).focus();
+    await userEvent.keyboard("{Enter}");
+    await flush();
+    expect(screen.getByText(CHART_COPY.emptyDaily)).toBeVisible();
+    expect(daily).toHaveFocus();
+  });
+});
