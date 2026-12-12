@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 185, Advanced fee access (#89)
+
+Each Advanced maker and taker rate now shows its explanation without a mouse. Each rate has a named group and its own description, including when Buy and Sell appear together.
+
+**Red run.**
+
+With .env.example, Trade.drafts.test.tsx at 7d7fd3b reported 2 failed and 80 passed. Neither rate had a named group. Chrome with .env.ipfs.example could not find visible help at 320px. At 73e72fd both browser tests failed, including the missing desktop rate description.
+
+**Green run.**
+
+All 1,980 focused draft, Advanced, sizing and copy tests passed. The full suite passed 6,983 tests in 291 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 89 layout, 42 hosted, 22 static-site and one maintenance case. Help fit at 320px at normal and double text size. The four descriptions had separate IDs at 1280 by 720.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove the group role or name | Maker group lookup |
+| Drop the description ID or reference | Maker description |
+| Restore a hover title | Visible maker label |
+| Swap either explanation | Respective maker or taker guidance |
+| Derive IDs from labels shared by Buy and Sell | Four distinct desktop descriptions |
+
+**Pre-submission review.**
+
+Reviewed the full diff against main 12d7a71, #89, #296 share warnings and #295 sizing controls. Traced both fee labels through Advanced Buy and Sell. Review identified the risk of repeated description IDs and added a failing desktop check before implementation. Rechecked wrapping, rate values, entered amounts and unchanged order handling. Estimates, balances and totals still use the plain figure component.
+
+**Remaining work.**
+
+Keep #89 open for full journeys, physical devices, screen readers, actual zoom, mobile keyboards, app switching, reduced motion and performance budgets. Chrome used a local fixture. Next check Advanced draft and review value labels (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Obtain the latest copy before release.
+
+- TDD-red: 7d7fd3b | src/pages/Trade.drafts.test.tsx | src/components/trading/OrderSizingControls.tsx
+- TDD-red: 7d7fd3b | e2e/tests/13-wallet-draft.spec.ts | src/components/trading/OrderSizingControls.tsx
+- TDD-red: 73e72fd | e2e/tests/13-wallet-draft.spec.ts | src/components/trading/OrderSizingControls.tsx
+
 ## 2026-12-12 - Iteration 184, Small share guidance (#56)
 
 When a share is below the market minimum, Advanced explains how to correct the amount. The slider references the status message only while relevant. Clearing a manual edit or recovering lost prices no longer brings back a rejected choice.

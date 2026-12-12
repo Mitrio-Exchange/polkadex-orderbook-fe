@@ -723,6 +723,20 @@ describe("Advanced order form essentials", () => {
     await userEvent.click(screen.getByRole("button", { name: "Buy PDEX" }));
     expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ amount: "900719925474099.3", price: "2" }));
   });
+  it.each([
+    [O.maker, O.makerHelp, "0.1%"],
+    [O.taker, O.takerHelp, "0.2%"],
+  ])("explains %s beside the rate without relying on hover", async (label, explanation, rate) => {
+    open(); await toPro(); await enterPro();
+    const group = screen.getByRole("group", { name: label });
+    expect(group).toHaveAccessibleDescription(explanation);
+    expect(within(group).getByText(rate)).toBeVisible();
+    expect(within(group).getByText(explanation)).toBeVisible();
+    expect(within(group).getByText(label)).not.toHaveAttribute("title");
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("12.3");
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("shows both rates and the applicable fee estimates, switching the paying and received coins", async () => {
     open(); await toPro(); await enterPro();
     const line = (name: string) => screen.getByText(name, { exact: true }).parentElement!;
