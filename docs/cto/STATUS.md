@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 199. Advanced order choice access passed local checks. Device qualification remains open (#89). Next check Advanced order labels (#56).
+
 2026-12-12, Iteration 198. Exact recent trade figures passed local checks. Wider copy review remains open (#56). Next check Advanced form access (#89).
 
 2026-12-12, Iteration 197. Advanced recent trade access passed local checks. Device qualification remains open (#89). Next check exact recent trade figures in Advanced (#56).

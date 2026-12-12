@@ -5,7 +5,7 @@ import { displayHistoryDecimal, historyPrice, remainingAmount, tradeSide } from 
 import { TERMINAL } from "@/copy/terminal";
 import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
 import { HISTORY } from "@/copy/history";
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useMarkets, useBookLevels, useDepthBook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
@@ -258,6 +258,13 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
   const book = useBookLevels(market.id);
   const root = useRef<HTMLDivElement>(null);
   const draft = drafts[side] ?? emptyDraft(side);
+  // Changing side remounts the keyed form. Only explicit side controls should reclaim focus.
+  const focusSide = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusSide.current) return;
+    focusSide.current = false;
+    root.current?.querySelector<HTMLButtonElement>(".advanced-side button[aria-pressed=true]")?.focus();
+  }, [side]);
 
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
@@ -338,7 +345,11 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
               className={cn("min-w-0 rounded-xl", wide && side === formSide && "ring-1 ring-accent-2")} disabled={busy && busySide !== formSide}
               onFocusCapture={() => { if (wide && !busy) chooseSide(formSide, false); }}>
               <PlaceOrder book={book} market={market} id={id} draft={drafts[formSide] ?? emptyDraft(formSide)}
-                setDraft={update => editDraft(formSide, update)} selectSide={next => chooseSide(next, true)} wide={wide}
+                setDraft={update => editDraft(formSide, update)} wide={wide}
+                selectSide={next => {
+                  focusSide.current = next !== side;
+                  chooseSide(next, true);
+                }}
                 onBusyChange={value => setBusySide(current => value ? formSide : current === formSide ? null : current)}
                 focusAmount={focusAmount && side === formSide} />
               {wide && side === formSide && <p className="px-2 text-xs text-muted">{TERMINAL.active}</p>}
@@ -674,6 +685,7 @@ function PlaceOrder({
     <Card className="flex flex-col p-3 gap-3 h-fit">
       <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0">
       {wide ? <h2 className="text-sm font-semibold">{side === "Bid" ? TERMINAL.buyForm : TERMINAL.sellForm}</h2> : <Segmented
+        className="advanced-choices advanced-side"
         value={side}
         onChange={v => selectSide(v as Side)}
         items={[
@@ -682,6 +694,7 @@ function PlaceOrder({
         ]}
       />}
       <Tabs
+        className="advanced-choices"
         value={type}
         onChange={(v) => patch({ type: v as OrderType })}
         items={[
@@ -800,7 +813,7 @@ function OrdersPanel({ market }: { market: any }) {
     <Card className="flex flex-col min-h-[160px]">
       <div className="px-3 py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
         <Tabs
-          className="waiting-lists"
+          className="advanced-choices"
           value={tab}
           onChange={setTab}
           items={[
