@@ -93,7 +93,11 @@ function AccountList({ mainAddress }: { mainAddress: string }) {
     </Card>
     <LoadedAccounts key={mainAddress} snapshot={null} chainBlocked={chainBlocked} />
   </div>;
-  if (!access.data) return <>{removalStatus}<p role="status">{T.loading}</p></>;
+  if (!access.data) return <div className="flex flex-col gap-3">
+    {removalStatus}
+    <p role="status">{T.loading}</p>
+    <LoadedAccounts key={mainAddress} snapshot={null} chainBlocked loading />
+  </div>;
   return <div className="flex flex-col gap-3">
     {removalStatus}
     <div className="text-xs text-muted flex flex-col gap-2">
@@ -111,7 +115,7 @@ const matches = (a: string, b: string | undefined) => {
   try { return !!b && sameAccount(a, b); } catch { return false; }
 };
 
-function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnapshot | null; chainBlocked: boolean }) {
+function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot: DeviceAccessSnapshot | null; chainBlocked: boolean; loading?: boolean }) {
   const { wallet } = useUserAccounts();
   const { assets } = useOrderbookService();
   const { onToogleConnectExtension } = useSettingsProvider();
@@ -153,7 +157,30 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
   const [password, setPassword] = useState("");
   const [backupPassword, setBackupPassword] = useState("");
   const [backupConfirm, setBackupConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ message: string } | null>(null);
+  const error = problem?.message;
+  const setError = (message: string | null) => setProblem(message ? { message } : null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const passwordId = useId();
+  const confirmId = useId();
+  const helpId = useId();
+  const alertId = useId();
+  const weak = error === R.backupPasswordHelp;
+  const mismatch = error === R.backupMismatch;
+
+  useEffect(() => {
+    if (!problem) return;
+    document.getElementById(weak ? passwordId : mismatch ? confirmId : alertId)?.focus();
+  }, [problem, weak, mismatch, passwordId, confirmId, alertId]);
+
+  const closeExport = () => {
+    setExporting(null);
+    setPassword("");
+    setBackupPassword("");
+    setBackupConfirm("");
+    setError(null);
+    trigger.current?.focus();
+  };
 
   const doExport = (address: string) => {
     setError(null);
@@ -167,10 +194,7 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
     if (!onExportTradeAccount) { setError(R.backupUnavailable); return; }
     try {
       onExportTradeAccount({ account: pair, password, backupPassword });
-      setExporting(null);
-      setPassword("");
-      setBackupPassword("");
-      setBackupConfirm("");
+      closeExport();
       toast.success(R.backupStarted);
     } catch {
       setError(R.backupFailed);
@@ -210,13 +234,16 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
                   )}
                 </div>
                 <div className="text-xs text-muted mono">{trunc(e.address, 10, 8)}</div>
-                <div className="text-xs text-muted mt-1">{!snapshot ? T.chainUnknown : !installed ? T.notLinked : local ? T.here : T.elsewhere}</div>
+                <div className="text-xs text-muted mt-1">{loading ? T.here : !snapshot ? T.chainUnknown : !installed ? T.notLinked : local ? T.here : T.elsewhere}</div>
               </div>
               {canExport(local) && (
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => {
+                  aria-expanded={exporting === e.address}
+                  className="min-h-[44px]"
+                  onClick={event => {
+                    trigger.current = event.currentTarget;
                     setExporting(exporting === e.address ? null : e.address);
                     setPassword("");
                     setBackupPassword("");
@@ -232,7 +259,7 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
             {installed && snapshot && <DevicePermissions scope={installed.scope} block={snapshot.block}
               dailyWindow={snapshot.dailyWindow} assets={assets} />}
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-              {local && (
+              {local && !loading && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -303,6 +330,7 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
                 <Field label={R.unlockPassword}>
                   <Input
                     type="password"
+                    className="min-h-[44px]"
                     autoFocus
                     value={password}
                     onChange={(ev) => setPassword(ev.target.value)}
@@ -310,24 +338,26 @@ function LoadedAccounts({ snapshot, chainBlocked }: { snapshot: DeviceAccessSnap
                   />
                 </Field>
                 <Field label={R.backupPassword}>
-                  <Input type="password" autoComplete="new-password" value={backupPassword}
-                    onChange={(ev) => setBackupPassword(ev.target.value)} />
+                  <Input id={passwordId} className="min-h-[44px]" type="password" autoComplete="new-password"
+                    aria-invalid={weak} aria-describedby={helpId} value={backupPassword}
+                    onChange={(ev) => { setBackupPassword(ev.target.value); setError(null); }} />
                 </Field>
-                <p className="text-xs text-muted">{R.backupPasswordHelp}</p>
+                <p id={helpId} role={weak ? "alert" : undefined} className={weak ? "text-xs text-down" : "text-xs text-muted"}>{R.backupPasswordHelp}</p>
                 <Field label={R.backupConfirm}>
-                  <Input type="password" autoComplete="new-password" value={backupConfirm}
-                    onChange={(ev) => setBackupConfirm(ev.target.value)} />
+                  <Input id={confirmId} className="min-h-[44px]" type="password" autoComplete="new-password"
+                    aria-invalid={mismatch} aria-describedby={mismatch ? alertId : undefined} value={backupConfirm}
+                    onChange={(ev) => { setBackupConfirm(ev.target.value); if (!weak) setError(null); }} />
                 </Field>
-                {error && (
-                  <p role="alert" className="text-xs text-down">
+                {error && !weak && (
+                  <p id={alertId} tabIndex={-1} role="alert" className="text-xs text-down">
                     {error}
                   </p>
                 )}
-                <div className="flex justify-end gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => setExporting(null)}>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={closeExport}>
                     Not now
                   </Button>
-                  <Button size="sm" onClick={() => doExport(e.address)}>
+                  <Button className="min-h-[44px]" size="sm" onClick={() => doExport(e.address)}>
                     Download backup
                   </Button>
                 </div>
