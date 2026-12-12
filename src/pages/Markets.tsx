@@ -1,3 +1,4 @@
+import { marketLabel } from "@/lib/trading/marketRef";
 import { HOME } from "@/copy/home";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { TERMS } from "@/copy/terms";
@@ -55,8 +56,8 @@ export function Markets() {
   const needle = q.trim().toLowerCase();
   const rows = useMemo(() => {
     if (!needle) return all;
-    return all.filter(m => [m.name, ...marketSearchTerms(m)]
-      .some(term => term?.toLowerCase().includes(needle)));
+    return all.filter(m => [marketLabel(m), ...marketSearchTerms(m)]
+      .some(term => term.toLowerCase().includes(needle)));
   }, [all, needle]);
 
   /*
@@ -135,7 +136,8 @@ export function Markets() {
           emptyText={emptyText}
           className="text-center py-12 text-sm"
         />
-        {rows.map((m: any) => {
+        {rows.map(m => {
+          const label = marketLabel(m);
           const change = tickerChange(m.price_change_percent_num);
           return (
             /*
@@ -160,8 +162,8 @@ export function Markets() {
                   aria-pressed={!!m.isFavourite}
                   // Names the ACTION, not the state. "Favourite" is a state; a
                   // button has to say what pressing it does.
-                  aria-label={favouriteLabel(!!m.isFavourite, m.name ?? m.id)}
-                  title={favouriteLabel(!!m.isFavourite, m.name ?? m.id)}
+                  aria-label={favouriteLabel(!!m.isFavourite, label)}
+                  title={favouriteLabel(!!m.isFavourite, label)}
                   className="shrink-0 text-muted hover:text-accent-2 transition"
                 >
                   {m.isFavourite ? (
@@ -175,7 +177,7 @@ export function Markets() {
                   onClick={() => navigate(`/trading/${m.id}`)}
                   className="text-left hover:text-accent-2 transition"
                 >
-                  {m.name}
+                  {label}
                 </button>
               </span>
               <span className="text-right font-semibold mono [overflow-wrap:anywhere]">{tickerNumber(m.last)}</span>
