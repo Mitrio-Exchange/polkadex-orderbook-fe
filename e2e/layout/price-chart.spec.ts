@@ -49,3 +49,20 @@ test("automatic recovery preserves focus and leaves room for price gaps at doubl
     await expect(message).toBeInViewport({ ratio: 1 });
   }
 });
+
+test("a busy feed keeps its delay across keyboard interval changes at double text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.clock.install();
+  await page.goto("/e2e/layout/index.html?priceChart&busyChart&connected&text=200");
+  const warning = page.getByRole("alert");
+  await expect(warning).toContainText(/price.*busy/i);
+  await page.getByRole("button", { name: "1D", exact: true }).press("Enter");
+  await page.clock.fastForward(60_000);
+  await expect(warning).toBeVisible({ timeout: 1000 });
+  await page.clock.fastForward(61_000);
+  const chart = page.getByRole("img", { name: /PDEX/ });
+  await expect(chart).toBeVisible();
+  await page.clock.fastForward(61_000);
+  await expect(chart).toHaveAccessibleDescription(/paused.*busy/i, { timeout: 1000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
