@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
@@ -286,4 +287,33 @@ it("explains an aging wallet read and withholds Add Max and the wallet remainder
   expect(within(panel).getByText("Your wallet balance is out of date.")).toBeVisible();
   expect(within(panel).getAllByText(W.unknown)).toHaveLength(2);
   expect(screen.getByRole("button", { name: "Max" })).toBeDisabled();
+});
+
+it.each(["fee", "limit"])("describes the failed %s check and provides a full retry target", async kind => {
+  if (kind === "fee") mock.price.mockRejectedValue(new Error("offline"));
+  else mock.read.mockRejectedValue(new Error("offline"));
+  open();
+  type("2");
+  const retry = await screen.findByRole("button", { name: kind === "fee" ? T.retryFee : L.retry });
+  expect(retry).toHaveAccessibleDescription(kind === "fee" ? T.feeUnknown : L.failed);
+  expect(retry).toHaveClass("min-h-[44px]");
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it.each(["fee", "limit"])("returns keyboard focus to the amount after a successful %s retry", async kind => {
+  const user = userEvent.setup();
+  if (kind === "fee") mock.price.mockRejectedValue(new Error("offline"));
+  else mock.read.mockRejectedValue(new Error("offline"));
+  open();
+  type("2");
+  const retry = await screen.findByRole("button", { name: kind === "fee" ? T.retryFee : L.retry });
+  mock.price.mockResolvedValue(response());
+  mock.read.mockResolvedValue("0xfinal");
+  retry.focus();
+  await user.keyboard("{Enter}");
+  await screen.findByText(T.feeEstimate("0.0128", "Unit"));
+  await waitFor(() => expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled());
+  expect(screen.getByPlaceholderText("0.00")).toHaveFocus();
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("2");
+  expect(mock.deposit).not.toHaveBeenCalled();
 });
