@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 234, Collection error guidance (#56)
+
+Manual collection uses existing copy for fee read failures, changed terms, wallet failures, finalized refusals, uncertain receipts and partial collection. Raw node and wallet messages stay out of initial fee errors, History, alerts and withdrawal error state.
+
+**Red run.**
+
+With .env.example at 805fb16, 2 failed and 56 passed. Both read and wallet alerts contained the private fixture message. Review tests at 13b899b found private node details on the first fee rejection and missing changed send guidance in History (2 failed, 27 passed).
+
+**Green run.**
+
+All 58 provider file tests passed after the first fix. All 29 focused provider and History tests passed after review. The full suite passed 7,498 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 168 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Twelve mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Swap read fallback or skip wallet fallback | Private read and wallet cases |
+| Use raw text in alerts or state | Wallet alert and read state checks |
+| Lose changed terms | Changed fee before signing |
+| Treat unknown as refused or refused as unknown | Missing receipt and finalized refusal |
+| Drop partial handling | Later fee rise after first send |
+| Expose initial error or flatten its reason | Initial private read and changed send |
+| Hide changed send or render raw error in History | Changed send then failed retry |
+
+**Pre-submission review.**
+
+Reviewed the full diff against a634da6, #56, prior fee review and focus changes, the receipt helper and the History retry path. Followed up on the initial read and lost changed send explanation with failing tests before correcting both. Rechecked no send on refusal before signing, distinct unknown and partial results, retry state and existing copy. Signing and submission behavior is unchanged.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Provider and wallet responses are fixtures. No live release qualification. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: 805fb16 | src/core/hooks/venueFunds.test.tsx | src/core/providers/user/withdrawsProvider/provider.tsx
+- TDD-red: 13b899b | src/core/hooks/venueFunds.test.tsx | src/core/providers/user/withdrawsProvider/provider.tsx
+- TDD-red: 13b899b | src/pages/History.test.tsx | src/components/wallet/ReadyToClaim.tsx
+
 ## 2026-12-12 - Iteration 233, Manual collection access (#89)
 
 In History, manual collection and retry controls describe the amounts and fee for their own group and have a minimum height of 44 CSS pixels. Keyboard users can follow the fee check, collection outcome and expiry warning, then tab to the available action.

@@ -4178,6 +4178,18 @@ describe("manual collection fee review", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("explains a changed send before retry without exposing other errors", async () => {
+    collectReview.quote.mockRejectedValueOnce(Error(COLLECT.quoteChanged)).mockRejectedValue(Error("private node details"));
+    await open("Withdrawals");
+    const retry = await screen.findByRole("button", { name: COLLECT.retryFee });
+    expect(screen.getByText(COLLECT.quoteChanged)).toBeVisible();
+    await userEvent.click(retry);
+    expect(await screen.findByText(COLLECT.quoteFailed)).toBeVisible();
+    expect(screen.queryByText(COLLECT.quoteChanged)).toBeNull();
+    expect(screen.queryByText(/private node details/)).toBeNull();
+    expect(collectReview.submit).not.toHaveBeenCalled();
+  });
+
   it("allows a failed estimate to be checked again without opening the wallet", async () => {
     collectReview.quote.mockRejectedValueOnce(Error("offline")).mockResolvedValue(quote);
     await open("Withdrawals");
