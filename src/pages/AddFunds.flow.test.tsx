@@ -897,7 +897,7 @@ it.each(["unknown", "finalized"] as const)("follows a saved %s transfer after ke
   const user = userEvent.setup();
   const hash = "0x" + "be".repeat(32);
   mock.deposit.mockImplementationOnce(async () => {
-    const outcome = state === "unknown" ? { state, hash } : { ...fundedReceipt, state, hash };
+    const outcome = state === "unknown" ? { state, hash } as const : { ...fundedReceipt, state, hash } as const;
     mock.saved = { hash, outcome, units: "17700000", decimals: 6, ticker: "USDT" };
     return outcome;
   });

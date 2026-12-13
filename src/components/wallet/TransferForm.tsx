@@ -193,12 +193,15 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const amountId = useId();
   const stageId = useId();
   const outcomeRef = useRef<HTMLParagraphElement>(null);
-  const followResult = useRef(false);
+  const followResult = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
-    if (busy || !result) return;
-    if (followResult.current && document.activeElement === document.body) outcomeRef.current?.focus();
-    followResult.current = false;
-  }, [busy, result]);
+    if (busy || (!result && !failure)) return;
+    const button = followResult.current;
+    followResult.current = null;
+    if (button && (document.activeElement === document.body || document.activeElement === button)) {
+      outcomeRef.current?.focus();
+    }
+  }, [busy, result, failure]);
   const amountErrors = [
     amountProblem && amountId + "-format",
     imprecise && amountId + "-precision",
@@ -246,7 +249,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   // A result and its late callbacks belong to the wallet/page that submitted it.
   const submit = async (button: HTMLButtonElement) => {
     if (submitting.current || !canSubmit || !readiness.ok || !row) return;
-    followResult.current = document.activeElement === button;
+    followResult.current = document.activeElement === button ? button : null;
     const canSend = () => mounted.current && liveIdentity.current === identity;
     const config = venueConfig.ok ? venueConfig.config : null;
     const context = fundingContext(mainAddress, config);
@@ -297,7 +300,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       textUnits(result.amount, saved.decimals)?.toString() === saved.units &&
       (result.outcome.state === "unknown" || (result.outcome.state === "finalized" &&
         result.outcome.ingressNonce === saved.outcome.ingressNonce && result.outcome.blockHash === saved.outcome.blockHash));
-    const details = <DepositRecovery recovery={recovery} afterApplied={sameReceipt ? afterApplied : undefined}
+    const details = <DepositRecovery outcomeRef={outcomeRef} recovery={recovery} afterApplied={sameReceipt ? afterApplied : undefined}
       onDone={() => { setResult(null); setFailure(null); }} />;
     if (inTrade && saved && !sameSend) {
       return <details><summary className="cursor-pointer font-semibold">
@@ -466,7 +469,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         {S.collectFallback}{" "}
         {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="flex items-center min-h-[44px] text-accent-2 font-semibold">{TERMS.history}</Link>}
       </p>}
-      {failure && !showRetry && <p role="alert" className="text-xs text-down">{failure}</p>}
+      {failure && !showRetry && <p ref={outcomeRef} tabIndex={-1} role="alert" className="text-xs text-down">{failure}</p>}
       <p id={stageId} role="status" className={busy ? "text-sm" : "sr-only"}>{busy ? P[phase] : null}</p>
       {direction === "to-trading" && fileReview && <p role="status" className="text-sm">{R.filePause}</p>}
 

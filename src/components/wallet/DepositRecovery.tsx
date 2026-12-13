@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { Card, Button } from "@/ui";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
@@ -13,10 +13,11 @@ import { TransferReference, TransferResult } from "./TransferResult";
 import { DepositFileDetails, DepositRecoveryFile } from "./DepositRecoveryFile";
 import { DepositNodeChoice } from "./DepositNodeChoice";
 
-export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recovery: ReturnType<typeof useDepositRecovery>; onDone?: () => void; afterApplied?: ReactNode }) {
+export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied }: { outcomeRef?: RefObject<HTMLParagraphElement>; recovery: ReturnType<typeof useDepositRecovery>; onDone?: () => void; afterApplied?: ReactNode }) {
   const id = useId();
   const focused = useRef<"search" | "stop" | null>(null);
-  const outcome = useRef<HTMLParagraphElement>(null);
+  const localOutcome = useRef<HTMLParagraphElement>(null);
+  const outcome = outcomeRef ?? localOutcome;
   const resolved = !!r.attempt && r.attempt.outcome.state !== "unknown";
   useLayoutEffect(() => {
     if (r.busy && !resolved) return;
@@ -25,7 +26,7 @@ export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recover
       else if (focused.current === "stop") document.getElementById(`${id}-search`)?.focus();
     }
     if (resolved || focused.current === "stop") focused.current = null;
-  }, [r.busy, resolved, id]);
+  }, [r.busy, resolved, id, outcome]);
 
   const withdraw = <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
   const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p>
@@ -55,7 +56,7 @@ export function DepositRecovery({ recovery: r, onDone, afterApplied }: { recover
   return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={T.title}>
     <h2 className="text-lg font-bold">{T.title}</h2>
     <p>{P.summary(unitsText(BigInt(a.units), a.decimals), a.ticker)}</p>
-    <p id={id} role="status">{r.busy ? T.checking : T.pending}</p>{scope}
+    <p ref={outcome} tabIndex={-1} id={id} role="status">{r.busy ? T.checking : T.pending}</p>{scope}
     {a.history && <div className="text-xs text-muted">
       <p>{T.progress(deviceAmountText(BigInt(a.history.headBlock) - BigInt(a.history.nextBlock), 0), deviceAmountText(BigInt(a.history.headBlock) - BigInt(a.history.floorBlock), 0))}</p>
       {!more && <p>{T.searched}</p>}
