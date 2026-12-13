@@ -21,6 +21,6 @@ export function RestoredFundingTracker({ mainAddress, assetId, hash }: {
   return <div className="flex flex-col gap-3">
     <p role="status">{P.unknown}</p>
     <TransferReference hash={hash} />
-    <Link className="text-accent-2 font-semibold" to={historyLink(HISTORY_TAB.deposits)}>{P.activity}</Link>
+    <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={historyLink(HISTORY_TAB.deposits)}>{P.activity}</Link>
   </div>;
 }
