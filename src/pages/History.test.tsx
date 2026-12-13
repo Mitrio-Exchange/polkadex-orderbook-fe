@@ -4098,6 +4098,46 @@ describe("manual collection fee review", () => {
     expect(collectReview.submit).toHaveBeenCalledWith(expect.objectContaining({ sid: 38, review: quote }));
   });
 
+  it("describes each collection control with only its own amount and fee", async () => {
+    const first = lists.allWithdrawals[0];
+    lists = { ...lists, allWithdrawals: [first, { ...first, snapshot_id: 39, amountText: "0.75" }] };
+    collectReview.quote.mockImplementation(async ({ sid }) => ({ ...quote, snapshotId: sid,
+      fee: sid === 38 ? "100000000000" : "200000000000" }));
+    await open("Withdrawals");
+    await screen.findByText(COLLECT.estimatedFee("0.1", "UNIT"));
+    await screen.findByText(COLLECT.estimatedFee("0.2", "UNIT"));
+    const buttons = screen.getAllByRole("button", { name: COLLECT.collectYourself });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      const a = !!within(button.parentElement!).queryByText("0.25");
+      expect(button).toHaveAccessibleDescription(a ? /0\.25 VQ.*0\.1 UNIT/ : /0\.75 VQ.*0\.2 UNIT/);
+      expect(button).not.toHaveAccessibleDescription(a ? /0\.75|0\.2 UNIT/ : /0\.25|0\.1 UNIT/);
+      expect(button).toHaveClass("min-h-[44px]");
+    }
+  });
+
+  it("describes the collection retry and gives it a full touch target", async () => {
+    collectReview.quote.mockRejectedValue(Error("offline"));
+    await open("Withdrawals");
+    const retry = await screen.findByRole("button", { name: COLLECT.retryFee });
+    expect(retry).toHaveAccessibleDescription(/0\.25 VQ.*We could not check the fee/);
+    expect(retry).toHaveClass("min-h-[44px]");
+  });
+
+  it("keeps keyboard focus on the refreshed collection fee without submitting", async () => {
+    const user = userEvent.setup();
+    collectReview.quote.mockRejectedValueOnce(Error("offline")).mockResolvedValue(quote);
+    await open("Withdrawals");
+    const retry = await screen.findByRole("button", { name: COLLECT.retryFee });
+    retry.focus();
+    await user.keyboard("{Enter}");
+    const fee = await screen.findByText(COLLECT.estimatedFee("9007.199254740993", "UNIT"));
+    expect(fee).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: COLLECT.collectYourself })).toHaveFocus();
+    expect(collectReview.submit).not.toHaveBeenCalled();
+  });
+
   it("allows a failed estimate to be checked again without opening the wallet", async () => {
     collectReview.quote.mockRejectedValueOnce(Error("offline")).mockResolvedValue(quote);
     await open("Withdrawals");
