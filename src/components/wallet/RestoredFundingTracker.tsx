@@ -14,7 +14,7 @@ export function RestoredFundingTracker({ mainAddress, assetId, hash }: {
   if (recovery.loading || recovery.failed) return details;
   const saved = recovery.attempt;
   if (saved?.hash.toLowerCase() === hash.toLowerCase() && saved.assetId === assetId) {
-    return <details><summary className="cursor-pointer font-semibold">
+    return <details><summary className="cursor-pointer font-semibold min-h-[44px] py-3">
       {saved.outcome.state === "unknown" ? R.pending : R.title}
     </summary>{details}</details>;
   }

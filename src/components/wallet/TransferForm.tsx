@@ -309,7 +309,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     const details = <DepositRecovery outcomeRef={outcomeRef} recovery={recovery} afterApplied={sameReceipt ? afterApplied : undefined}
       onDone={() => { setResult(null); setFailure(null); }} />;
     if (inTrade && saved && !sameSend) {
-      return <details><summary className="cursor-pointer font-semibold">
+      return <details><summary className="cursor-pointer font-semibold min-h-[44px] py-3">
         {saved.outcome.state === "unknown" ? R.pending : R.title}
       </summary>{details}</details>;
     }
