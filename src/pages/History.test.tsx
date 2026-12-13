@@ -4159,6 +4159,23 @@ describe("manual collection fee review", () => {
     expect(await screen.findByText(COLLECT.estimatedFee("9007.199254740993", "UNIT"))).not.toHaveFocus();
   });
 
+  it("moves focus to the fee warning when the focused collection expires", async () => {
+    let release!: (q: typeof quote) => void;
+    collectReview.quote.mockImplementation(() => new Promise(resolve => { release = resolve; }));
+    await open("Withdrawals");
+    await waitFor(() => expect(collectReview.quote).toHaveBeenCalled());
+    vi.useFakeTimers();
+    try {
+      await act(async () => release({ ...quote, quotedAt: Date.now() }));
+      const collect = screen.getByRole("button", { name: COLLECT.collectYourself });
+      collect.focus();
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_001); });
+      expect(collect).toBeDisabled();
+      expect(screen.getByText(COLLECT.quoteFailed)).toHaveFocus();
+      expect(collectReview.submit).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("allows a failed estimate to be checked again without opening the wallet", async () => {
     collectReview.quote.mockRejectedValueOnce(Error("offline")).mockResolvedValue(quote);
     await open("Withdrawals");
