@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 232, Max fee recovery (#56)
+
+Add funds now offers Check fee again when the Max estimate fails before an amount is entered. Retry is available only for a failed read that can run. A typed retry preserves a valid Max estimate and recovers both when both failed.
+
+**Red run.**
+
+With .env.example at 72089a7, 3 failed and 35 passed. Native and local Max lacked Check fee again and a disconnected typed quote showed an unusable retry. At 1ef8a75 the hook returned undefined instead of false (4 failed, 45 passed). Review at e7286f8 found two fee calls instead of one (1 failed, 49 passed).
+
+**Green run.**
+
+All 52 focused tests passed. The full suite passed 7,484 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 168 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eight mutations failed tests and were restored before the full suite. The two additional regression checks at d333c28 ran red against the idle and simultaneous failure mutations.
+
+| Change | Failing check |
+| --- | --- |
+| Only check the typed quote | Native Max before typing |
+| Only check Max | Typed failure with a valid Max |
+| Ignore availability or error state separately | Hook retry eligibility |
+| Ignore idle state | Background refresh after failure |
+| Skip the failed Max refresh | Both estimates failed |
+| Refresh a valid Max | Single typed retry call |
+| Remove displayed quote refresh | Local Max retry |
+
+**Pre-submission review.**
+
+Compared the full diff with 1fbbc2c, #56, prior retry focus, fee query keys and Max capacity. Review exposed an unnecessary second read that could invalidate a working Max. Added a failing call count test before fixing it. Rechecked failure combinations, background reads, keyboard focus, disconnected state, native reserve and local minimum, and no signing or deposit on retry.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Fee reads use fixtures. No release network or physical device was qualified. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: 72089a7 | src/pages/Transfer.fees.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 1ef8a75 | src/core/hooks/useTransactionFee.test.tsx | src/core/hooks/useTransactionFee.tsx
+- TDD-red: e7286f8 | src/pages/Transfer.fees.test.tsx | src/components/wallet/TransferForm.tsx
+
 ## 2026-12-12 - Iteration 231, Transfer retry access (#89)
 
 Fee and local limit retry buttons on Add funds describe the failure and have a minimum height of 44 CSS pixels. Keyboard activation returns focus to the amount before the button disappears. Pointer activation leaves the amount unfocused.

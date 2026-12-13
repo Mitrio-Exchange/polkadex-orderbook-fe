@@ -36,7 +36,7 @@ export function useTransactionFee({ extrinsicFn, sender }: TransactionFeeProps) 
   }, [extrinsicFn, runtime]);
   const config = venueConfig.ok ? venueConfig.config : null;
   const enabled = !!(connected && api && api.isConnected !== false && config && sender.trim() && built);
-  const { data, isFetching, isSuccess, refetch } = useQuery({
+  const { data, isFetching, isSuccess, isError, fetchStatus, refetch } = useQuery({
     enabled,
     // Factory source text is identical across amounts, coins and closures.
     // Price the encoded call, on this runtime, for this sender instead.
@@ -63,5 +63,6 @@ export function useTransactionFee({ extrinsicFn, sender }: TransactionFeeProps) 
   });
   const success = enabled && isSuccess && !isFetching;
   return { ...(success ? data! : initialData), success, loading: enabled && isFetching,
+    canRetry: enabled && isError && fetchStatus === "idle",
     refresh: () => enabled ? refetch({ cancelRefetch: false }) : Promise.resolve(null) };
 }
