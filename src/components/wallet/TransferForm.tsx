@@ -450,7 +450,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       )}
       {direction === "to-trading" && row?.id === venueNative?.id && existential === null &&
         <p role="status" className="text-xs text-muted">{T.reserveUnknown}</p>}
-      {direction === "to-trading" && quoteAmount && fee === null && !shownQuote.loading && !limitReason &&
+      {direction === "to-trading" && shownQuote.canRetry && !limitReason &&
         <Button variant="secondary" className="min-h-[44px]" aria-describedby={amountId + "-fee"}
           disabled={busy} onClick={event => {
             focusAmountOnRetry(event);
