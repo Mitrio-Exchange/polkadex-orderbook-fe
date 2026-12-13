@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 228, Saved result guidance (#56)
+
+Show a storage remedy and a warning against resending when Done cannot clear a saved result. Preserve the four specific recovery messages only on exact matches. Keep browser diagnostics out of the page and prevent obsolete callbacks or pending states from returning with a wallet.
+
+**Red run.**
+
+With .env.example at c12086c, 5 failed and 45 passed. Done showed raw diagnostics or unrelated save guidance. Review at 0294f92 found an old error, stuck busy state and an earlier dismissal clearing newer activity when returning to the same wallet (3 failed, 50 passed). Removing the no-resend warning at a031ff7 failed the strengthened page check (1 failed, 52 passed).
+
+**Green run.**
+
+Focused tests passed at 50 and then 53. The full suite passed 7,453 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 167 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All twelve changes failed the indicated tests and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Expose raw messages or allow prefix matches | Safe acknowledgement guidance |
+| Drop other-tab, lock, read or blocked remedies | Specific recovery messages |
+| Drop storage advice or no-resend warning | Failed Done and safe retry |
+| Reuse the earlier identity or accept obsolete callbacks | Previous error and old Done |
+| Ignore the current wallet visit for busy state | Unfinished dismissal |
+| Allow earlier completion to update the current visit | Newer dismissal remains busy |
+
+**Pre-submission review.**
+
+Checked the full diff against db06da4, #56, the #339 search controls, journal storage and locking failures, and the Done action. Review found state and callbacks could revive after switching away and back. Fixed this test first by separating the stable query key from the current visit. Rechecked scoped reads, error matching, pending work, retry, unchanged results and no repeated transfer.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Storage and wallet failures were simulated. No live transfers. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: c12086c | src/core/hooks/useDepositRecovery.test.tsx | src/core/hooks/useDepositRecovery.ts
+- TDD-red: c12086c | src/core/hooks/useDepositRecovery.test.tsx | src/copy/depositRecovery.ts
+- TDD-red: 0294f92 | src/core/hooks/useDepositRecovery.test.tsx | src/core/hooks/useDepositRecovery.ts
+
 ## 2026-12-12 - Iteration 227, Saved transfer search access (#89)
 
 Make saved transfer checks, Stop, Retry, details and navigation easier to reach. Describe the unresolved state, failed check or stopped search at the controls. Keep keyboard focus on Search during reads, return from Stop and focus a resolved result when it replaces those controls.
