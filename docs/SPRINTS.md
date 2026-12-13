@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 229, Transfer progress announcements (#89)
+
+Keep the transfer confirmation named and describe the current wallet or network stage while it is busy. Follow keyboard confirmation to its result or error, including a saved transfer. Leave focus alone when the user moved elsewhere.
+
+**Red run.**
+
+With .env.example at 7c7b52b, 3 failed and 71 passed. Both directions lost the confirmation name and keyboard focus was lost on refusal. At b26224e, 3 failed and 76 passed for saved pending and finalized results and early errors. At 7b1592c, 2 failed and 79 passed for saved read failures in both directions.
+
+**Green run.**
+
+Focused tests passed at 74, 79 and 81. The full suite passed 7,463 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 167 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All twelve changes failed the indicated tests and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Drop the name, busy state or stage link, or freeze the stage | Add and withdraw announcements |
+| Remove direct result focus | Keyboard transfer refusal |
+| Drop the shared result reference or pending target | Saved finalized and unresolved transfers |
+| Remove either read failure target | Saved add and withdrawal warnings |
+| Ignore early errors | Pre-send failure |
+| Force focus from elsewhere or from an unfocused confirmation | Deliberate focus movement and pointer submission |
+
+**Pre-submission review.**
+
+Checked the full diff against 601496c, #89, #339 recovery focus and #340 saved result handling. Followed both directions through wallet approval, network or exchange wait and outcome. Review found separate saved result and read error branches missed the initial focus fix. Covered each test first. Rechecked repeat prevention, active focus elsewhere, pre-send failure, saved results and unknown outcome guidance.
+
+**Remaining work.**
+
+Keep #89 open. Wallet progress and saved reads were simulated. Physical screen readers, device switching and performance budgets require further testing. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: 7c7b52b | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: b26224e | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: b26224e | src/pages/AddFunds.flow.test.tsx | src/components/wallet/DepositRecovery.tsx
+- TDD-red: 7b1592c | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 7b1592c | src/pages/AddFunds.flow.test.tsx | src/components/wallet/DepositRecovery.tsx
+
 ## 2026-12-12 - Iteration 228, Saved result guidance (#56)
 
 Show a storage remedy and a warning against resending when Done cannot clear a saved result. Preserve the four specific recovery messages only on exact matches. Keep browser diagnostics out of the page and prevent obsolete callbacks or pending states from returning with a wallet.
