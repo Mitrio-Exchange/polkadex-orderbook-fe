@@ -191,6 +191,14 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const overCapacity = readiness.ok && capacity && capacity.max !== null &&
     fundingShortfall(readiness.text, capacity.max) !== null;
   const amountId = useId();
+  const stageId = useId();
+  const outcomeRef = useRef<HTMLParagraphElement>(null);
+  const followResult = useRef(false);
+  useLayoutEffect(() => {
+    if (busy || !result) return;
+    if (followResult.current && document.activeElement === document.body) outcomeRef.current?.focus();
+    followResult.current = false;
+  }, [busy, result]);
   const amountErrors = [
     amountProblem && amountId + "-format",
     imprecise && amountId + "-precision",
@@ -236,8 +244,9 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   };
 
   // A result and its late callbacks belong to the wallet/page that submitted it.
-  const submit = async () => {
+  const submit = async (button: HTMLButtonElement) => {
     if (submitting.current || !canSubmit || !readiness.ok || !row) return;
+    followResult.current = document.activeElement === button;
     const canSend = () => mounted.current && liveIdentity.current === identity;
     const config = venueConfig.ok ? venueConfig.config : null;
     const context = fundingContext(mainAddress, config);
@@ -297,7 +306,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     }
     return details;
   }
-  if (result) return <TransferResult scope={withdrawal ? <p className="text-xs text-muted">{S.savedHere}</p> : inTrade && "hash" in result.outcome && result.outcome.hash
+  if (result) return <TransferResult outcomeRef={outcomeRef} scope={withdrawal ? <p className="text-xs text-muted">{S.savedHere}</p> : inTrade && "hash" in result.outcome && result.outcome.hash
     ? <p className="text-xs text-muted">{P.afterReload}</p> : undefined} afterApplied={afterApplied} result={result} back={() => { setResult(null); setFailure(null); }}
     tab={direction === "to-funding" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits} />;
 
@@ -458,13 +467,16 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="flex items-center min-h-[44px] text-accent-2 font-semibold">{TERMS.history}</Link>}
       </p>}
       {failure && !showRetry && <p role="alert" className="text-xs text-down">{failure}</p>}
-      {busy && <p role="status" className="text-sm">{P[phase]}</p>}
+      <p id={stageId} role="status" className={busy ? "text-sm" : "sr-only"}>{busy ? P[phase] : null}</p>
       {direction === "to-trading" && fileReview && <p role="status" className="text-sm">{R.filePause}</p>}
 
       <Button
         full
         size="lg"
-        onClick={submit}
+        aria-busy={busy}
+        aria-label={copy.action}
+        aria-describedby={busy ? stageId : undefined}
+        onClick={event => { void submit(event.currentTarget); }}
         disabled={!canSubmit}
       >
         {busy ? <Spinner className="w-4 h-4" /> : copy.action}
