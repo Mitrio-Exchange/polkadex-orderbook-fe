@@ -1,3 +1,4 @@
+import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { TERMS } from "@/copy/terms";
 import { WALLET } from "@/lib/routes/wallet";
 import { WALLET_REMAINDER } from "@/copy/walletRemainder";
@@ -941,4 +942,23 @@ it("does not autofocus an outcome when confirmation started without focus", asyn
   open({ path: "/wallet/transfer" });
   fireEvent.click(screen.getByRole("button", { name: M.confirm }));
   expect(await screen.findByText(P.refused)).not.toHaveFocus();
+});
+
+it.each(["add", "withdraw"])("directs keyboard users to a failed saved %s read", async flow => {
+  mock.funds = assets.map(asset => ({ asset, free: 20, freeText: "20", onChainBalance: "100" }));
+  const user = userEvent.setup();
+  open({ path: "/wallet/transfer" });
+  if (flow === "withdraw") {
+    await user.click(screen.getByRole("button", { name: M.toWallet }));
+    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
+    mock.withdraw.mockRejectedValueOnce(new Error(SEND_TO_WALLET.readFailed));
+  } else {
+    mock.deposit.mockImplementationOnce(async () => {
+      mock.recoveryFailed = true;
+      return { state: "unknown" };
+    });
+  }
+  screen.getByRole("button", { name: M.confirm }).focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText(flow === "add" ? R.readFailed : SEND_TO_WALLET.readFailed)).toHaveFocus();
 });
