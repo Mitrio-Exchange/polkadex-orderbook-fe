@@ -423,7 +423,7 @@ describe("price feed recovery guidance", () => {
     await flush();
     const warning = screen.getByRole("alert");
     expect(warning).toHaveTextContent(/price.*busy/i);
-    expect(warning).toHaveTextContent(/try again automatically/i);
+    expect(warning).toHaveTextContent(/we will try again for you/i);
     expect(warning).not.toHaveTextContent(/connection|private diagnostic/i);
     expect(screen.queryByRole("button", { name: CHART_COPY.retry })).toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(119_999); });
@@ -446,7 +446,7 @@ describe("price feed recovery guidance", () => {
     expect(notice).toHaveTextContent(/busy/i);
     expect(notice).toHaveTextContent(/paused/i);
     expect(screen.getByRole("img")).toHaveAccessibleDescription(/paused.*busy/i);
-    expect(notice).toHaveTextContent(/try again automatically/i);
+    expect(notice).toHaveTextContent(/we will try again for you/i);
     await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
     expect(notice).not.toBeInTheDocument();
     expect(setData.mock.lastCall?.[0]).toHaveLength(3);
