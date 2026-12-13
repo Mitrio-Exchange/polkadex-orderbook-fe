@@ -4099,7 +4099,7 @@ describe("manual collection fee review", () => {
   });
 
   it("describes each collection control with only its own amount and fee", async () => {
-    const first = lists.allWithdrawals[0];
+    const first = { ...ROWS.allWithdrawals[0], asset: { id: "local:7", ticker: "VQ", decimal: 6 }, amountText: "0.25" };
     lists = { ...lists, allWithdrawals: [first, { ...first, snapshot_id: 39, amountText: "0.75" }] };
     collectReview.quote.mockImplementation(async ({ sid }) => ({ ...quote, snapshotId: sid,
       fee: sid === 38 ? "100000000000" : "200000000000" }));
