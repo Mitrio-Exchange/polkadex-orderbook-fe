@@ -332,3 +332,36 @@ it.each(["fee", "limit"])("does not reopen the amount keyboard after a pointer %
   expect(screen.getByPlaceholderText("0.00")).not.toHaveFocus();
   expect(mock.deposit).not.toHaveBeenCalled();
 });
+
+it.each(["native", "local:7"])("retries the %s Max fee before any amount is entered", async asset => {
+  const user = userEvent.setup();
+  mock.price.mockRejectedValue(new Error("offline"));
+  open("to-trading", asset);
+  await waitFor(() => expect(mock.price).toHaveBeenCalled());
+  await screen.findByText(T.feeUnknown);
+  const max = screen.getByRole("button", { name: "Max" });
+  if (asset === "native") expect(max).toBeDisabled();
+  const retry = screen.getByRole("button", { name: T.retryFee });
+  expect(retry).toHaveAccessibleDescription(T.feeUnknown);
+  mock.price.mockClear().mockResolvedValue(response());
+  retry.focus();
+  await user.keyboard("{Enter}");
+  await screen.findByText(T.feeEstimate("0.0128", "Unit"));
+  expect(mock.price).toHaveBeenCalledTimes(1);
+  const amount = screen.getByPlaceholderText("0.00");
+  expect(amount).toHaveFocus();
+  expect(amount).toHaveValue("");
+  expect(max).toBeEnabled();
+  await user.click(max);
+  expect(amount).toHaveValue(asset === "native" ? "9.986201" : "10");
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it("offers no fee retry without a connected quote source", async () => {
+  mock.connected = false;
+  open("to-trading", "native");
+  type("2");
+  expect(await screen.findByText(T.feeUnknown)).toBeVisible();
+  expect(screen.queryByRole("button", { name: T.retryFee })).not.toBeInTheDocument();
+  expect(mock.price).not.toHaveBeenCalled();
+});
