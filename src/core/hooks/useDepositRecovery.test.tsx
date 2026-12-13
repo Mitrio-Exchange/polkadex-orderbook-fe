@@ -183,3 +183,26 @@ it("submits a corrected link by keyboard for the same saved transfer only", asyn
   expect(mock.nodeCheck).toHaveBeenCalledOnce();
   expect(mock.check).not.toHaveBeenCalled();
 });
+
+it.each([new Error("private diagnostic"), "internal", new Error(T.storageAfter), new Error(T.otherTab + " secret")])(
+  "gives safe saved result guidance for an acknowledgement failure %s", async failure => {
+    mock.read.mockReturnValue({ ...saved, outcome: { state: "failed", hash: saved.hash } });
+    mock.acknowledge.mockRejectedValueOnce(failure);
+    const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+    await waitFor(() => expect(result.current.attempt?.hash).toBe(saved.hash));
+    await act(async () => { await result.current.acknowledge(saved.hash); });
+    expect(result.current.error).toMatch(/could not.*saved result/i);
+    expect(result.current.error).toMatch(/try again/i);
+    expect(result.current.error).not.toMatch(/private|diagnostic|secret/);
+    expect(result.current.busy).toBe(false);
+  },
+);
+
+it.each([T.otherTab, T.noLocks, T.readFailed, T.blocked])("retains the specific recovery remedy %s", async message => {
+  mock.read.mockReturnValue({ ...saved, outcome: { state: "failed", hash: saved.hash } });
+  mock.acknowledge.mockRejectedValueOnce(new Error(message));
+  const { result } = renderHook(() => useDepositRecovery("wallet-a"), { wrapper });
+  await waitFor(() => expect(result.current.attempt?.hash).toBe(saved.hash));
+  await act(async () => { await result.current.acknowledge(saved.hash); });
+  expect(result.current.error).toBe(message);
+});
