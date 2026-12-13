@@ -7,6 +7,11 @@ import { depositNodeError, depositNodeUrl } from "@/lib/wallet/depositNode";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
 import { venueService } from "../utils/orderbookService/venue/service";
 
+function dismissalError(error: unknown): string {
+  const remedies = [T.otherTab, T.noLocks, T.readFailed, T.blocked];
+  return remedies.find(text => error instanceof Error && error.message === text) ?? T.dismissFailed;
+}
+
 export function useDepositRecovery(main: string) {
   const client = useQueryClient();
   const config = venueConfig.ok ? venueConfig.config : null;
@@ -71,7 +76,7 @@ export function useDepositRecovery(main: string) {
     } catch (error) {
       if (current() && !job.stop.signal.aborted) setState(s => ({ ...s, error: kind === "check"
         ? url !== undefined ? depositNodeError(error) : T.checkFailed
-        : error instanceof Error ? error.message : T.storageAfter }));
+        : dismissalError(error) }));
     } finally {
       try { await node?.close(); }
       catch { if (current()) setState(s => ({ ...s, closeError: T.nodeClose })); }
