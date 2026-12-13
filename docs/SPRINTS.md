@@ -7,6 +7,43 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 233, Manual collection access (#89)
+
+In History, manual collection and retry controls describe the amounts and fee for their own group and have a minimum height of 44 CSS pixels. Keyboard users can follow the fee check, collection outcome and expiry warning, then tab to the available action.
+
+**Red run.**
+
+With .env.example at d6c8559 and b07f39f, 3 failed and 5 passed. Both descriptions failed toHaveAccessibleDescription and the refreshed fee failed toHaveFocus. Review at 38989ca showed the outcome failed toHaveFocus (1 failed, 9 passed). At 83a1135 the expiry warning also failed toHaveFocus (2 failed, 9 passed).
+
+**Green run.**
+
+All 12 manual collection fee tests passed. The full suite passed 7,491 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 168 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Nine mutations failed tests and were restored before the full suite. The additional regression check at e4f2a64 ran red against unconditional expiry focus.
+
+| Change | Failing check |
+| --- | --- |
+| Share one description ID across groups | Group amount and fee isolation |
+| Remove retry description | Failed fee description |
+| Drop each minimum height separately | Collection and retry touch targets |
+| Skip retry or collection focus separately | Keyboard refreshed fee and outcome |
+| Remove pointer guard | Pointer retry |
+| Skip expiry focus or always take focus | Focused and unrelated expiry cases |
+
+**Pre-submission review.**
+
+Compared the full diff with cc45c19, #89, prior collection fee review and transfer retry behavior. Review found focus could be lost on submission or timer expiry. Reproduced both before fixing. Rechecked independent group descriptions, Tab order, pointer activation, no extra submission, quote expiration and timer cleanup. No changes to signing or transfer logic.
+
+**Remaining work.**
+
+Keep #89 open for physical device, assistive technology and performance qualification. Collection reads and wallet actions use fixtures. Review also found raw provider errors can reach collection messages (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: d6c8559 | src/pages/History.test.tsx | src/components/wallet/ReadyToClaim.tsx
+- TDD-red: 38989ca | src/pages/History.test.tsx | src/components/wallet/ReadyToClaim.tsx
+- TDD-red: 83a1135 | src/pages/History.test.tsx | src/components/wallet/ReadyToClaim.tsx
+
 ## 2026-12-12 - Iteration 232, Max fee recovery (#56)
 
 Add funds now offers Check fee again when the Max estimate fails before an amount is entered. Retry is available only for a failed read that can run. A typed retry preserves a valid Max estimate and recovers both when both failed.
