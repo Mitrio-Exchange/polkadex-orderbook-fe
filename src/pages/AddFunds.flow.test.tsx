@@ -154,6 +154,7 @@ it("shows the saved transfer on reopening in one expandable status and prevents 
   mock.saved = { hash: "0x" + "ab".repeat(32), outcome: { state: "unknown" }, units: "30000000", decimals: 6, ticker: "USDT" };
   const { form } = await openFunding();
   const summary = form.getByText(R.pending, { selector: "summary" });
+  expect(summary).toHaveClass("min-h-[44px]");
   expect(summary.closest("details")).not.toHaveAttribute("open");
   expect(form.queryByRole("button", { name: M.confirm })).toBeNull();
   await userEvent.click(summary);
@@ -301,7 +302,9 @@ it.each([true, false])("offers a trade handoff from a saved receipt only when it
   view.redraw();
   if (same) expect(await screen.findByRole("dialog", { name: S.reviewBuy("PDEX") })).toBeVisible();
   else {
-    await userEvent.click(form.getByText(R.title, { selector: "summary" }));
+    const summary = form.getByText(R.title, { selector: "summary" });
+    expect(summary).toHaveClass("min-h-[44px]");
+    await userEvent.click(summary);
     expect(form.getByText(P.applied)).toBeVisible();
     expect(mock.readTrading).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog", { name: S.reviewBuy("PDEX") })).toBeNull();
@@ -332,7 +335,12 @@ describe("reloading the Simple funding tracker", () => {
       mock.saved = { hash, assetId: "local:7", outcome: { state: "unknown" }, units: "30000000", decimals: 6, ticker: "USDT" };
     });
     const tracker = await screen.findByRole("dialog", { name: S.addFunds });
-    expect(await within(tracker).findByText(R.pending, { selector: "summary" })).toBeVisible();
+    const summary = await within(tracker).findByText(R.pending, { selector: "summary" });
+    expect(summary).toBeVisible();
+    expect(summary).toHaveClass("min-h-[44px]");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(summary);
+    expect(within(tracker).getByRole("button", { name: R.check })).toBeVisible();
     expect(within(tracker).queryByRole("button", { name: M.confirm })).toBeNull();
     expect(screen.getByDisplayValue("30")).toBeInTheDocument();
     expect(window.location.hash).toBe("#/trading");
@@ -364,6 +372,7 @@ describe("reloading the Simple funding tracker", () => {
     const form = within(await screen.findByRole("dialog", { name: S.addFunds }));
     expect(await form.findByText(P.unknown)).toBeVisible();
     expect(form.getByText(hash)).toBeVisible();
+    expect(form.getByRole("link", { name: P.activity })).toHaveClass("min-h-[44px]");
     expect(form.getByRole("link", { name: P.activity })).toHaveAttribute("href", `#${historyLink(HISTORY_TAB.deposits)}`);
     expect(form.queryByText(P.applied)).toBeNull();
     expect(form.queryByRole("button", { name: M.confirm })).toBeNull();
@@ -389,7 +398,9 @@ describe("reloading the Simple funding tracker", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     mock.owner = mock.signer = "wallet-a"; resumed.rerender(ui());
     const tracker = within(await screen.findByRole("dialog", { name: S.addFunds }));
-    await userEvent.click(await tracker.findByText(R.title, { selector: "summary" }));
+    const summary = await tracker.findByText(R.title, { selector: "summary" });
+    expect(summary).toHaveClass("min-h-[44px]");
+    await userEvent.click(summary);
     expect(tracker.getByText(P.applied)).toBeVisible();
     expect(tracker.queryByRole("button", { name: R.done })).toBeNull();
     expect(screen.getByRole("tab", { name: S.sell })).toHaveAttribute("aria-selected", "true");

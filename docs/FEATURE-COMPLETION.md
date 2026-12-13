@@ -335,6 +335,8 @@ Iteration 233 checked manual collection access. Device qualification remains ope
 
 Iteration 234 checked collection error guidance. The wider copy audit remains open.
 
+Iteration 235 checked saved funding touch targets. Device qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
