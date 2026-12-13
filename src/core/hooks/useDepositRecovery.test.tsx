@@ -206,3 +206,47 @@ it.each([T.otherTab, T.noLocks, T.readFailed, T.blocked])("retains the specific 
   await act(async () => { await result.current.acknowledge(saved.hash); });
   expect(result.current.error).toBe(message);
 });
+
+it("does not revive a dismissal error or an obsolete Done callback after switching back", async () => {
+  mock.read.mockReturnValue({ ...saved, outcome: { state: "failed", hash: saved.hash } });
+  mock.acknowledge.mockRejectedValueOnce(new Error(T.otherTab));
+  const { result, rerender } = renderHook((main: string) => useDepositRecovery(main), { wrapper, initialProps: "wallet-a" });
+  await waitFor(() => expect(result.current.attempt?.hash).toBe(saved.hash));
+  const oldDone = result.current.acknowledge;
+  await act(async () => { await oldDone(saved.hash); });
+  expect(result.current.error).toBe(T.otherTab);
+  rerender("wallet-b");
+  rerender("wallet-a");
+  await waitFor(() => expect(result.current.attempt?.hash).toBe(saved.hash));
+  expect(result.current.error).toBe("");
+  await act(async () => { await oldDone(saved.hash); });
+  expect(mock.acknowledge).toHaveBeenCalledOnce();
+});
+
+it("drops old busy state when returning to a wallet with an unfinished dismissal", async () => {
+  mock.acknowledge.mockReturnValueOnce(new Promise(() => {}));
+  const { result, rerender } = renderHook((main: string) => useDepositRecovery(main), { wrapper, initialProps: "wallet-a" });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  act(() => { void result.current.acknowledge(saved.hash); });
+  expect(result.current.busy).toBe(true);
+  rerender("wallet-b");
+  rerender("wallet-a");
+  expect(result.current.busy).toBe(false);
+});
+
+it("ignores a previous dismissal completing during a newer wallet visit", async () => {
+  let finish!: () => void;
+  mock.acknowledge.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }))
+    .mockReturnValueOnce(new Promise(() => {}));
+  const { result, rerender } = renderHook((main: string) => useDepositRecovery(main), { wrapper, initialProps: "wallet-a" });
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  let first!: Promise<void>;
+  act(() => { first = result.current.acknowledge(saved.hash); });
+  rerender("wallet-b");
+  rerender("wallet-a");
+  await waitFor(() => expect(result.current.attempt).toEqual(saved));
+  act(() => { void result.current.acknowledge(saved.hash); });
+  await act(async () => { finish(); await first; });
+  expect(mock.acknowledge).toHaveBeenCalledTimes(2);
+  expect(result.current.busy).toBe(true);
+});
