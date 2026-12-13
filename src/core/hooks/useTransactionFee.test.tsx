@@ -98,3 +98,21 @@ it("honors the live connection when the provider retains its ready state during 
   expect(hook.current.success).toBe(false);
   expect(hook.current.feeText).toBeNull();
 });
+
+it("allows retry only for a failed fee read with a usable call and sender", async () => {
+  const price = vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValue(result("12800000000"));
+  const extrinsic = call("0x04", price);
+  const { result: hook, rerender } = renderHook(({ sender }) =>
+    useTransactionFee({ sender, extrinsicFn: () => extrinsic as never }), { wrapper, initialProps: { sender: "alice" } });
+  expect(hook.current.canRetry).toBe(false);
+  await waitFor(() => expect(hook.current.canRetry).toBe(true));
+  mock.online = false;
+  rerender({ sender: "alice" });
+  expect(hook.current.canRetry).toBe(false);
+  mock.online = true;
+  rerender({ sender: "" });
+  expect(hook.current.canRetry).toBe(false);
+  rerender({ sender: "alice" });
+  await waitFor(() => expect(hook.current.success).toBe(true));
+  expect(hook.current.canRetry).toBe(false);
+});
