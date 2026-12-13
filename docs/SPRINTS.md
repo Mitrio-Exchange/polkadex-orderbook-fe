@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 227, Saved transfer search access (#89)
+
+Make saved transfer checks, Stop, Retry, details and navigation easier to reach. Describe the unresolved state, failed check or stopped search at the controls. Keep keyboard focus on Search during reads, return from Stop and focus a resolved result when it replaces those controls.
+
+**Red run.**
+
+With .env.example at db9bb16, 4 failed and 17 passed. Search and Retry lacked descriptions, Search lacked busy state and controls lacked minimum height. Review at da20d62 reproduced lost focus after a confirmed refusal replaced Search or Stop (2 failed, 23 passed). The TDD guard could not trace the page through the form to the panel. Added direct panel coverage at d1a8611. Removing the busy guard called check once instead of zero times (1 failed, 25 passed).
+
+**Green run.**
+
+Focused tests passed at 21, 25 and finally 26. The full suite passed 7,440 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 167 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 17 changes failed the indicated tests and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Omit pending or failed descriptions | Saved search warning and failure |
+| Remove busy or disabled state, Stop focus tracking or return | Keyboard Stop and search return |
+| Drop stopped description or disabled state | Warning at Stop |
+| Remove minimum height from details, Funds or withdrawal | Touch targets |
+| Disconnect Retry from the failure | Saved read failure |
+| Drop Search tracking, outcome reference or focusability | Result replacing search controls |
+| Allow repeat checks or stops | Direct recovery panel keyboard repeats |
+
+**Pre-submission review.**
+
+Compared the full diff with 600d0f6, #89, the #338 reference controls and existing progress focus behavior. Followed normal recovery through failed reads, check, cancellation and resolved outcomes. Review found lost focus when results replaced the controls. Fixed it test first. Verified deliberate focus elsewhere is preserved, repeated keys are ignored and a search never resubmits funds. Rechecked both changed modules after adding panel coverage.
+
+**Remaining work.**
+
+Keep #89 open. Saved transfer tests use simulated reads. Browser regression checks do not qualify a physical screen reader, mobile switching or performance budgets. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: db9bb16 | src/pages/Transfer.recovery.test.tsx | src/components/wallet/DepositRecovery.tsx
+- TDD-red: da20d62 | src/pages/Transfer.recovery.test.tsx | src/components/wallet/DepositRecovery.tsx
+- TDD-red: da20d62 | src/pages/Transfer.recovery.test.tsx | src/components/wallet/TransferResult.tsx
+
 ## 2026-12-12 - Iteration 226, Transfer reference recovery (#89, #56)
 
 Keep clipboard results beside the transfer reference. Connect each Copy button to its exact reference and manual recovery guidance. A retry copies only the reference. Keep an uncertain transfer unresolved and ignore duplicate clicks or replies for an earlier receipt.

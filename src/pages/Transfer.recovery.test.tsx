@@ -1,3 +1,5 @@
+import { DepositRecovery } from "@/components/wallet/DepositRecovery";
+import { useDepositRecovery } from "@orderbook/core/hooks/useDepositRecovery";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -271,4 +273,131 @@ it("announces a restored reference copy separately from the pending transfer", a
   expect(mock.check).not.toHaveBeenCalled();
   expect(mock.deposit).not.toHaveBeenCalled();
   expect(mock.acknowledge).not.toHaveBeenCalled();
+});
+
+it("links the saved search to its warning and failed check without another send", async () => {
+  mock.saved = saved;
+  mock.check.mockRejectedValueOnce(new Error("offline"));
+  const user = userEvent.setup();
+  open();
+  const search = await screen.findByRole("button", { name: T.more });
+  expect(search).toHaveAccessibleDescription(expect.stringContaining(T.pending));
+  search.focus();
+  await user.keyboard("{Enter}");
+  await screen.findByText(T.checkFailed);
+  expect(search).toHaveFocus();
+  expect(search).toHaveAccessibleDescription(expect.stringContaining(T.checkFailed));
+  expect(mock.check).toHaveBeenCalledOnce();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it("keeps Stop reachable by keyboard and returns to search when the read stops", async () => {
+  mock.saved = saved;
+  let finish!: (value: typeof saved) => void;
+  mock.check.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const user = userEvent.setup();
+  open();
+  const search = await screen.findByRole("button", { name: T.more });
+  search.focus();
+  await user.keyboard("{Enter}");
+  const stop = await screen.findByRole("button", { name: T.stop });
+  expect(search).toHaveFocus();
+  expect(search).toHaveAttribute("aria-busy", "true");
+  expect(search).toHaveAttribute("aria-disabled", "true");
+  await user.keyboard("{Enter}");
+  expect(mock.check).toHaveBeenCalledOnce();
+  await user.tab();
+  expect(stop).toHaveFocus();
+  expect(stop).toHaveClass("min-h-[44px]");
+  await user.keyboard("{Enter}");
+  await screen.findByText(T.stopped);
+  await act(async () => finish(saved));
+  await waitFor(() => expect(screen.queryByRole("button", { name: T.stop })).toBeNull());
+  expect(search).toHaveFocus();
+  expect(search).toHaveAccessibleDescription(expect.stringContaining(T.stopped));
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it("provides full touch targets for saved transfer search, details and navigation", async () => {
+  mock.saved = saved;
+  open();
+  const search = await screen.findByRole("button", { name: T.more });
+  for (const target of [search, screen.getByText(T.details), screen.getByRole("link", { name: P.funds }),
+    screen.getByRole("link", { name: T.withdraw })]) {
+    expect(target).toHaveClass("min-h-[44px]");
+  }
+});
+
+it("describes the saved transfer read failure at Retry", async () => {
+  mock.read.mockImplementation(() => { throw new Error("offline"); });
+  open();
+  const retry = await screen.findByRole("button", { name: T.retry });
+  expect(retry).toHaveAccessibleDescription(T.readFailed);
+  expect(retry).toHaveClass("min-h-[44px]");
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it.each(["search", "stop", "other"])("preserves keyboard context when a saved result replaces %s", async source => {
+  mock.saved = saved;
+  const result = { ...saved, outcome: { state: "failed", hash } };
+  let finish!: (value: typeof result) => void;
+  mock.check.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const user = userEvent.setup();
+  open();
+  const search = await screen.findByRole("button", { name: T.more });
+  search.focus();
+  await user.keyboard("{Enter}");
+  const stop = await screen.findByRole("button", { name: T.stop });
+  if (source === "stop") stop.focus();
+  if (source === "other") {
+    const external = document.createElement("button");
+    document.body.appendChild(external);
+    try {
+      external.focus();
+      mock.saved = result;
+      await act(async () => finish(result));
+      await screen.findByText(P.failed);
+      expect(external).toHaveFocus();
+    } finally { external.remove(); }
+  } else {
+    mock.saved = result;
+    await act(async () => finish(result));
+    expect(await screen.findByText(P.failed)).toHaveFocus();
+  }
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it("keeps the warning with Stop and explains when the search has been stopped", async () => {
+  mock.saved = saved;
+  let finish!: (value: typeof saved) => void;
+  mock.check.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const user = userEvent.setup();
+  open();
+  await user.click(await screen.findByRole("button", { name: T.more }));
+  const stop = screen.getByRole("button", { name: T.stop });
+  expect(stop).toHaveAccessibleDescription(expect.stringContaining(T.checking));
+  await user.click(stop);
+  expect(stop).toHaveAttribute("aria-disabled", "true");
+  expect(stop).toHaveAccessibleDescription(expect.stringContaining(T.stopped));
+  await act(async () => finish(saved));
+});
+
+it("prevents keyboard repeats at the saved search and Stop controls", async () => {
+  mock.saved = saved;
+  const check = vi.fn();
+  const stop = vi.fn();
+  function PendingSearch() {
+    const recovery = useDepositRecovery(mock.main);
+    return <DepositRecovery recovery={{ ...recovery, busy: true, stopped: true, check, stop }} />;
+  }
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PendingSearch /></MemoryRouter></QueryClientProvider>);
+  const search = await screen.findByRole("button", { name: T.checking });
+  search.focus();
+  await user.keyboard("{Enter}");
+  await user.tab();
+  expect(screen.getByRole("button", { name: T.stop })).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(check).not.toHaveBeenCalled();
+  expect(stop).not.toHaveBeenCalled();
 });
