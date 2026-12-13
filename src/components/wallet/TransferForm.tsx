@@ -191,6 +191,10 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const overCapacity = readiness.ok && capacity && capacity.max !== null &&
     fundingShortfall(readiness.text, capacity.max) !== null;
   const amountId = useId();
+  // The retry button disappears while reading. Move focus before it unmounts.
+  function focusAmountOnRetry(button: HTMLButtonElement) {
+    if (document.activeElement === button) document.getElementById(amountId)?.focus();
+  }
   const stageId = useId();
   const outcomeRef = useRef<HTMLParagraphElement>(null);
   const followResult = useRef<HTMLButtonElement | null>(null);
@@ -372,11 +376,15 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
           {limitReason}
         </p>
       )}
-      {needsLocalLimit && !localLimit && <p role="status" className="text-xs text-muted">
+      {needsLocalLimit && !localLimit && <p id={amountId + "-local"} role="status" className="text-xs text-muted">
         {!hasDecimals ? T.coinDetails : localCheck.loading ? L.checking : L.failed}
       </p>}
       {needsLocalLimit && localCheck.failed && !localCheck.loading &&
-        <Button variant="secondary" disabled={busy || !localCheck.canRefresh} onClick={() => { void localCheck.refresh(); }}>{L.retry}</Button>}
+        <Button variant="secondary" className="min-h-[44px]" aria-describedby={amountId + "-local"}
+          disabled={busy || !localCheck.canRefresh} onClick={event => {
+            focusAmountOnRetry(event.currentTarget);
+            void localCheck.refresh();
+          }}>{L.retry}</Button>}
       {localLimit && !localLimit.blocked && row && <p className="text-xs text-muted">
         {L.keep(amountText(localMinimum, 38, "up"), row.ticker)}
       </p>}
@@ -433,7 +441,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
 
       {row && available === null && !needsLocalLimit && <p role="status" className="text-xs text-muted">{T.balanceUnknown}</p>}
       {direction === "to-trading" && row && !limitReason && (
-        <p role="status" className="text-xs text-muted">
+        <p id={amountId + "-fee"} role="status" className="text-xs text-muted">
           {shownQuote.loading ? T.feePending : fee === null ? T.feeUnknown
             : T.feeEstimate(amountText(fee, 38, "up"), nativeSymbol)}
         </p>
@@ -441,7 +449,11 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       {direction === "to-trading" && row?.id === venueNative?.id && existential === null &&
         <p role="status" className="text-xs text-muted">{T.reserveUnknown}</p>}
       {direction === "to-trading" && quoteAmount && fee === null && !shownQuote.loading && !limitReason &&
-        <Button variant="secondary" disabled={busy} onClick={() => { void quote.refresh(); void maxQuote.refresh(); }}>{T.retryFee}</Button>}
+        <Button variant="secondary" className="min-h-[44px]" aria-describedby={amountId + "-fee"}
+          disabled={busy} onClick={event => {
+            focusAmountOnRetry(event.currentTarget);
+            void quote.refresh(); void maxQuote.refresh();
+          }}>{T.retryFee}</Button>}
 
       {remainder && row && <WalletRemainder estimate={remainder} coin={row.ticker} nativeCoin={nativeSymbol}
         isNative={row.id === venueNative?.id} walletState={walletBalanceState} />}
