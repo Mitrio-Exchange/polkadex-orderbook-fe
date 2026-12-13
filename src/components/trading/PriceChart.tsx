@@ -50,6 +50,8 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [error, setError] = useState<"busy" | "failed" | null>(null);
   const errorId = useId();
+  // A new interval needs its own bars but shares the feed's retry deadline.
+  const rateLimit = useRef({ until: 0, backoffMs: 0 });
   const [reloadKey, setReloadKey] = useState(0);
 
   const view = chartView({ configured, marketName, loading, error, bars, loadedOnce });
@@ -62,15 +64,16 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
     let inFlight = false;
-    let backoffMs = 0;
+    const remaining = rateLimit.current.until - Date.now();
+    let backoffMs = remaining > 0 ? rateLimit.current.backoffMs : 0;
     let stopped = false;
     // A short update cannot establish whether the full history was empty.
     let coveredUntil: number | null = null;
 
     setBars([]);
-    setError(null);
+    setError(remaining > 0 ? "busy" : null);
     setLoadedOnce(false);
-    setLoading(true);
+    setLoading(remaining <= 0);
 
     const schedule = (delay: number) => {
       if (stopped) return;
@@ -111,6 +114,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       }
       const next = nextPollDelay({ resolution, previousBackoffMs: backoffMs, status: result.status });
       backoffMs = next.backoffMs;
+      rateLimit.current = { until: backoffMs ? Date.now() + next.delayMs : 0, backoffMs };
       schedule(next.delayMs);
     };
 
@@ -123,7 +127,8 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     };
     document.addEventListener("visibilitychange", onVisible);
 
-    void tick(true);
+    if (remaining > 0) schedule(remaining);
+    else void tick(true);
 
     return () => {
       stopped = true;
@@ -249,7 +254,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
         </div>
         {/* Quiet, because the chart is still right up to its last good bar. */}
         {view.state === "ready" && error && (
-          <span role="status" className="text-[11px] text-muted">{error === "busy" ? CHART_COPY.paused : CHART_COPY.stale}</span>
+          <span id={errorId} role="status" className="text-[11px] text-muted">{error === "busy" ? CHART_COPY.paused : CHART_COPY.stale}</span>
         )}
       </div>
 
@@ -264,6 +269,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
         <div
           ref={containerRef}
           role="img"
+          aria-describedby={view.state === "ready" && error ? errorId : undefined}
           aria-label={TRADE_VIEW.chart(marketName ?? TRADE_VIEW.thisMarket, label)}
           className={cn("absolute inset-0", view.state !== "ready" && "invisible")}
         />
