@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { COLLECTION_FEE_AGE, type CollectionReview, type CollectionLeaf } from "@orderbook/core/utils/orderbookService/venue/collectionFee";
 import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { depositInteger } from "@/lib/wallet/depositHistory";
@@ -30,6 +30,10 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
   const address = selectedWallet?.address;
   const descriptionId = useId();
   const feeStatus = useRef<HTMLParagraphElement>(null);
+  const collectId = useId();
+  function focusFee(event: MouseEvent<HTMLButtonElement>) {
+    if (event.detail === 0 && document.activeElement === event.currentTarget) feeStatus.current?.focus();
+  }
   const [attempt, setAttempt] = useState(0);
   const [quote, setQuote] = useState<CollectionReview | null>(null);
   const [failed, setFailed] = useState(false);
@@ -58,11 +62,15 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
       const left = q.quotedAt + COLLECTION_FEE_AGE - Date.now();
       if (!(left > 0 && left <= COLLECTION_FEE_AGE)) throw Error();
       setQuote(q);
-      timer = setTimeout(() => { if (live) { setQuote(null); setFailed(true); } }, left);
+      timer = setTimeout(() => {
+        if (!live) return;
+        if (document.activeElement?.id === collectId) feeStatus.current?.focus();
+        setQuote(null); setFailed(true);
+      }, left);
     };
     void read().catch(() => { if (live) setFailed(true); });
     return () => { live = false; clearTimeout(timer); };
-  }, [address, sid, leaves, onQuoteClaimFee, attempt, submitted]);
+  }, [address, sid, leaves, onQuoteClaimFee, attempt, submitted, collectId]);
   const short = quote ? BigInt(quote.fee) - BigInt(quote.available) : 0n;
   const busy = working || claimsInLoading.includes(group.sid);
   const submit = async () => {
@@ -97,13 +105,13 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
       {address && (submitted || failed || short > 0n) && <Button size="sm" variant="secondary"
         aria-describedby={descriptionId} className="min-h-[44px]"
         onClick={event => {
-          if (event.detail === 0 && document.activeElement === event.currentTarget) feeStatus.current?.focus();
+          focusFee(event);
           setSubmitted(false); setQuote(null); setAttempt(a => a + 1);
         }}>{T.retryFee}</Button>}
     </div>
-    <Button size="sm" variant="secondary" disabled={busy || (!!address && (!quote || short > 0n))}
+    <Button id={collectId} size="sm" variant="secondary" disabled={busy || (!!address && (!quote || short > 0n))}
       aria-describedby={descriptionId} className="min-h-[44px]"
-      onClick={() => { void submit(); }}>{busy ? T.collecting : !address ? T.connectToCollect : T.collectYourself}</Button>
+      onClick={event => { focusFee(event); void submit(); }}>{busy ? T.collecting : !address ? T.connectToCollect : T.collectYourself}</Button>
   </div>;
 }
 
