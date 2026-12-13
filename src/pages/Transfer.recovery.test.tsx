@@ -401,3 +401,25 @@ it("prevents keyboard repeats at the saved search and Stop controls", async () =
   expect(check).not.toHaveBeenCalled();
   expect(stop).not.toHaveBeenCalled();
 });
+
+it("explains an unsuccessful Done action without exposing browser details or repeating the transfer", async () => {
+  mock.saved = { ...saved, outcome: { state: "failed", hash } };
+  mock.acknowledge.mockRejectedValueOnce(new Error("private storage diagnostic"));
+  const user = userEvent.setup();
+  open();
+  const done = await screen.findByRole("button", { name: T.done });
+  await user.click(done);
+  const warning = await screen.findByRole("alert");
+  expect(warning).toHaveTextContent(/could not.*saved result/i);
+  expect(warning).toHaveTextContent(/site storage.*try again/i);
+  expect(warning).toHaveTextContent(/do not send the transfer again/i);
+  expect(screen.queryByText(/private storage diagnostic/)).toBeNull();
+  expect(screen.getByText(P.failed)).toBeVisible();
+  expect(screen.getByText(hash)).toBeVisible();
+  expect(screen.queryByPlaceholderText("0.00")).toBeNull();
+  await user.click(done);
+  await screen.findByPlaceholderText("0.00");
+  expect(mock.acknowledge).toHaveBeenCalledTimes(2);
+  expect(mock.deposit).not.toHaveBeenCalled();
+  expect(mock.check).not.toHaveBeenCalled();
+});

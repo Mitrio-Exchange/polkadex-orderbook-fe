@@ -25,6 +25,7 @@ export const DEPOSIT_RECOVERY = {
   network: "This node does not match the network settings. Nothing was sent.",
   readNetwork: "This node does not match your saved network. Your transfer details are still here.",
   done: "Done with this result",
+  dismissFailed: "We could not clear the saved result. Check this browser's site storage and try again. Do not send the transfer again.",
   wallet: "Wallet used to send these funds",
   details: "More details",
   withdraw: "Move trading funds to your wallet",
