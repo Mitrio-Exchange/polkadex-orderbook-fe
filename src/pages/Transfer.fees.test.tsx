@@ -365,3 +365,17 @@ it("offers no fee retry without a connected quote source", async () => {
   expect(screen.queryByRole("button", { name: T.retryFee })).not.toBeInTheDocument();
   expect(mock.price).not.toHaveBeenCalled();
 });
+
+it("retries only the displayed typed fee when Max already has a valid estimate", async () => {
+  open("to-trading", "native");
+  await screen.findByText(T.feeEstimate("0.0128", "Unit"));
+  mock.price.mockRejectedValueOnce(Error("offline"));
+  type("2");
+  const retry = await screen.findByRole("button", { name: T.retryFee });
+  mock.price.mockClear();
+  fireEvent.click(retry);
+  await screen.findByText(T.feeEstimate("0.0128", "Unit"));
+  expect(mock.price).toHaveBeenCalledTimes(1);
+  expect(mock.price).toHaveBeenCalledWith(expect.anything(), "2000000000000", "wallet-a");
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
