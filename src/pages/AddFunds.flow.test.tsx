@@ -892,3 +892,53 @@ it("moves keyboard focus to the result after a transfer refusal", async () => {
   expect(await screen.findByText(P.refused)).toHaveFocus();
   expect(mock.deposit).toHaveBeenCalledOnce();
 });
+
+it.each(["unknown", "finalized"] as const)("follows a saved %s transfer after keyboard confirmation", async state => {
+  const user = userEvent.setup();
+  const hash = "0x" + "be".repeat(32);
+  mock.deposit.mockImplementationOnce(async () => {
+    const outcome = state === "unknown" ? { state, hash } : { ...fundedReceipt, state, hash };
+    mock.saved = { hash, outcome, units: "17700000", decimals: 6, ticker: "USDT" };
+    return outcome;
+  });
+  open({ path: "/wallet/transfer" });
+  screen.getByRole("button", { name: M.confirm }).focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText(state === "unknown" ? R.pending : P.finalized)).toHaveFocus();
+  expect(mock.deposit).toHaveBeenCalledOnce();
+});
+
+it("focuses a pre-send error and clears busy guidance after keyboard confirmation", async () => {
+  mock.deposit.mockRejectedValueOnce(new Error("offline"));
+  const user = userEvent.setup();
+  open({ path: "/wallet/transfer" });
+  const confirm = screen.getByRole("button", { name: M.confirm });
+  confirm.focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText(P.notSent)).toHaveFocus();
+  expect(confirm).not.toHaveAttribute("aria-busy", "true");
+  expect(confirm).not.toHaveAccessibleDescription(P.preparing);
+  expect(mock.deposit).toHaveBeenCalledOnce();
+});
+
+it("leaves focus elsewhere if the user moved away during transfer confirmation", async () => {
+  const user = userEvent.setup();
+  let finish!: (value: unknown) => void;
+  mock.deposit.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const view = open({ path: "/wallet/transfer" });
+  screen.getByRole("button", { name: M.confirm }).focus();
+  await user.keyboard("{Enter}");
+  const other = document.createElement("button");
+  view.container.append(other);
+  other.focus();
+  await act(async () => finish({ state: "unknown" }));
+  expect(screen.getByText(P.unknown)).toBeVisible();
+  expect(other).toHaveFocus();
+});
+
+it("does not autofocus an outcome when confirmation started without focus", async () => {
+  mock.deposit.mockResolvedValueOnce({ state: "refused" });
+  open({ path: "/wallet/transfer" });
+  fireEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(await screen.findByText(P.refused)).not.toHaveFocus();
+});
