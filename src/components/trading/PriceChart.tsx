@@ -1,5 +1,5 @@
 import { TRADE_VIEW } from "@/copy/tradeView";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   createChart,
   type CandlestickData,
@@ -48,7 +48,8 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   const [bars, setBars] = useState<Bar[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadedOnce, setLoadedOnce] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"busy" | "failed" | null>(null);
+  const errorId = useId();
   const [reloadKey, setReloadKey] = useState(0);
 
   const view = chartView({ configured, marketName, loading, error, bars, loadedOnce });
@@ -102,7 +103,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       if (result.kind === "error") {
         // chartView keeps any existing bars visible while the warning is shown.
         console.warn(result.message);
-        setError(result.message || CHART_COPY.failed);
+        setError(result.status === 429 ? "busy" : "failed");
       } else {
         coveredUntil = range.toMs;
         setError(null);
@@ -248,7 +249,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
         </div>
         {/* Quiet, because the chart is still right up to its last good bar. */}
         {view.state === "ready" && error && (
-          <span role="status" className="text-[11px] text-muted">{CHART_COPY.stale}</span>
+          <span role="status" className="text-[11px] text-muted">{error === "busy" ? CHART_COPY.paused : CHART_COPY.stale}</span>
         )}
       </div>
 
@@ -273,10 +274,12 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
                 <div aria-hidden="true"><Spinner className="w-4 h-4" /></div>
                 {CHART_COPY.loading}
               </div>
+            ) : view.state === "failed" && error === "busy" ? (
+              <p key="busy" role="alert" className="text-sm text-muted">{CHART_COPY.busy}</p>
             ) : view.state === "failed" ? (
               <div key="retry" ref={trackRetry} className="flex flex-col items-center gap-3">
-                <p role="alert" className="text-sm text-muted">{CHART_COPY.failed}</p>
-                <Button className="min-h-[44px] min-w-[44px]" variant="secondary" size="sm" onClick={() => {
+                <p id={errorId} role="alert" className="text-sm text-muted">{CHART_COPY.failed}</p>
+                <Button aria-describedby={errorId} className="min-h-[44px] min-w-[44px]" variant="secondary" size="sm" onClick={() => {
                   selectedInterval.current?.focus();
                   setReloadKey((k) => k + 1);
                 }}>
