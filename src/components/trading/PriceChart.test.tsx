@@ -413,3 +413,48 @@ describe("automatic retry focus", () => {
     expect(focused ? screen.getByRole("button", { name: "1h" }) : other).toHaveFocus();
   });
 });
+
+describe("price feed recovery guidance", () => {
+  it("explains a busy feed and waits for automatic retry without blaming the connection", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "error", message: "private diagnostic", status: 429 })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    const warning = screen.getByRole("alert");
+    expect(warning).toHaveTextContent(/price.*busy/i);
+    expect(warning).toHaveTextContent(/try again automatically/i);
+    expect(warning).not.toHaveTextContent(/connection|private diagnostic/i);
+    expect(screen.queryByRole("button", { name: CHART_COPY.retry })).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(119_999); });
+    expect(fetchHistory).toHaveBeenCalledOnce();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(screen.getByRole("img")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps earlier prices visible with a busy update warning until prices return", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "error", message: "slow down", status: 429 })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(3), dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.getByRole("img")).toBeVisible();
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent(/busy/i);
+    expect(notice).toHaveTextContent(/paused/i);
+    expect(notice).toHaveTextContent(/try again automatically/i);
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+    expect(notice).not.toBeInTheDocument();
+    expect(setData.mock.lastCall?.[0]).toHaveLength(3);
+  });
+
+  it("describes an ordinary connection failure at the retry button", async () => {
+    fetchHistory.mockResolvedValue({ kind: "error", message: "offline", status: null });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    expect(screen.getByRole("button", { name: CHART_COPY.retry })).toHaveAccessibleDescription(CHART_COPY.failed);
+  });
+});
