@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 232. Max fee recovery passed local checks. The wider copy audit remains open (#56). Next check manual collection controls (#89).
+
 2026-12-12, Iteration 231. Transfer retry access passed local checks. Device checks remain open (#89). Next check fee recovery before entering an amount (#56).
 
 2026-12-12, Iteration 230. Price feed recovery guidance passed local checks. The wider copy audit remains open (#56). Next check transfer fee and limit retries (#89).
