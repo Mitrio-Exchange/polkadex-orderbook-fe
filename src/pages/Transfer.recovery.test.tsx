@@ -411,7 +411,8 @@ it("explains an unsuccessful Done action without exposing browser details or rep
   await user.click(done);
   const warning = await screen.findByRole("alert");
   expect(warning).toHaveTextContent(/could not.*saved result/i);
-  expect(warning).toHaveTextContent(/try again/i);
+  expect(warning).toHaveTextContent(/site storage.*try again/i);
+  expect(warning).toHaveTextContent(/do not send the transfer again/i);
   expect(screen.queryByText(/private storage diagnostic/)).toBeNull();
   expect(screen.getByText(P.failed)).toBeVisible();
   expect(screen.getByText(hash)).toBeVisible();
