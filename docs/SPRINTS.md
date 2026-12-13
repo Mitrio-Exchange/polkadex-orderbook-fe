@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 230, Price feed recovery guidance (#56, #89)
+
+Explain when the price feed is busy and will retry on its own. Keep earlier prices visible with a pause notice. Link chart and retry controls to their guidance. Preserve the retry deadline when the user changes intervals.
+
+**Red run.**
+
+With .env.example at 1273f1d, 3 failed and 25 passed. Busy and paused guidance and the retry description were missing. At 5f59302 switching intervals issued two requests instead of one (1 failed, 29 passed). Chrome at 9096d02 lost the busy warning too early (1 failed, 4 passed). Mutations at 0ed8e42 lost the chart description and cumulative delay (2 failed, 29 passed). The copy suite rejected a long word in both notices. At 1c27696 both plain language checks failed before shortening the text.
+
+**Green run.**
+
+Focused tests passed at 28, 30 and finally 31, plus five chart cases in Chrome. The full suite passed 7,471 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 168 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All twelve changes failed the indicated tests and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Ignore 429, show manual retry or drop retry advice | Busy feed on first read |
+| Drop retry description | Ordinary connection failure |
+| Drop paused state, chart description, busy text or recovery reset | Earlier prices through recovery |
+| Fetch immediately, shorten the deadline or remove the warning | Interval change during the wait |
+| Reset accumulated backoff | Repeated refusal across intervals |
+
+**Pre-submission review.**
+
+Compared the full diff with 415f05f, #56, #89 and existing retry focus, visibility and polling behavior. Review found interval changes could bypass a feed refusal. Reproduced in unit tests and Chrome before carrying the remaining delay into the new interval. Verified ordinary retry, automatic recovery, keyboard focus, double text at 320px and copy readability after fixes.
+
+**Remaining work.**
+
+Keep #56 and #89 open for the wider copy audit and device qualification. Delays are scoped to a mounted chart. Tests simulate feed responses and time. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: 1273f1d | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+- TDD-red: 1273f1d | src/components/trading/PriceChart.test.tsx | src/copy/chart.ts
+- TDD-red: 5f59302 | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+- TDD-red: 9096d02 | e2e/layout/price-chart.spec.ts | src/components/trading/PriceChart.tsx
+- TDD-red: 1c27696 | src/components/trading/PriceChart.test.tsx | src/copy/chart.ts
+
 ## 2026-12-12 - Iteration 229, Transfer progress announcements (#89)
 
 Keep the transfer confirmation named and describe the current wallet or network stage while it is busy. Follow keyboard confirmation to its result or error, including a saved transfer. Leave focus alone when the user moved elsewhere.
