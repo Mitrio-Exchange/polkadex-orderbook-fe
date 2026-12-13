@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { COLLECTION_FEE_AGE, type CollectionReview, type CollectionLeaf } from "@orderbook/core/utils/orderbookService/venue/collectionFee";
 import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { depositInteger } from "@/lib/wallet/depositHistory";
@@ -28,6 +28,12 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
   const { selectedWallet } = useConnectWalletProvider();
   const { onToogleConnectExtension } = useSettingsProvider();
   const address = selectedWallet?.address;
+  const descriptionId = useId();
+  const feeStatus = useRef<HTMLParagraphElement>(null);
+  const collectId = useId();
+  function focusFee(event: MouseEvent<HTMLButtonElement>) {
+    if (event.detail === 0 && document.activeElement === event.currentTarget) feeStatus.current?.focus();
+  }
   const [attempt, setAttempt] = useState(0);
   const [quote, setQuote] = useState<CollectionReview | null>(null);
   const [failed, setFailed] = useState(false);
@@ -56,11 +62,15 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
       const left = q.quotedAt + COLLECTION_FEE_AGE - Date.now();
       if (!(left > 0 && left <= COLLECTION_FEE_AGE)) throw Error();
       setQuote(q);
-      timer = setTimeout(() => { if (live) { setQuote(null); setFailed(true); } }, left);
+      timer = setTimeout(() => {
+        if (!live) return;
+        if (document.activeElement?.id === collectId) feeStatus.current?.focus();
+        setQuote(null); setFailed(true);
+      }, left);
     };
     void read().catch(() => { if (live) setFailed(true); });
     return () => { live = false; clearTimeout(timer); };
-  }, [address, sid, leaves, onQuoteClaimFee, attempt, submitted]);
+  }, [address, sid, leaves, onQuoteClaimFee, attempt, submitted, collectId]);
   const short = quote ? BigInt(quote.fee) - BigInt(quote.available) : 0n;
   const busy = working || claimsInLoading.includes(group.sid);
   const submit = async () => {
@@ -79,20 +89,29 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
   };
   return <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-3">
     <div className="text-sm min-w-0">
-      {group.items.map((item, i) => <span key={i} className="mr-3 break-all">
-        <span className="font-semibold">{item.amountText ?? UNKNOWN_FIGURE}</span>{" "}
-        <span className="text-muted">{displaySymbol(item.asset?.ticker ?? item.asset?.symbol ?? item.asset?.id)}</span>
-      </span>)}
-      <p className="text-xs text-muted">{claimHint(group.items.length, venueNative?.symbol ?? "")}</p>
-      {address && (submitted ? <p role="status">{T.afterReview}</p> : failed ? <p role="status">{T.quoteFailed}</p> : quote
-        ? <p>{T.estimatedFee(unitsText(quote.fee, quote.decimals), quote.symbol)}</p>
-        : <p role="status">{T.readingFee}</p>)}
-      {short > 0n && quote && <p role="status">{T.feeShort(unitsText(short, quote.decimals), quote.symbol)}</p>}
+      <div id={descriptionId}>
+        {group.items.map((item, i) => <span key={i} className="mr-3 break-all">
+          <span className="font-semibold">{item.amountText ?? UNKNOWN_FIGURE}</span>{" "}
+          <span className="text-muted">{displaySymbol(item.asset?.ticker ?? item.asset?.symbol ?? item.asset?.id)}</span>
+        </span>)}
+        <p className="text-xs text-muted">{claimHint(group.items.length, venueNative?.symbol ?? "")}</p>
+        {address && <p ref={feeStatus} role="status" tabIndex={-1}>
+          {submitted ? T.afterReview : failed ? T.quoteFailed : quote
+            ? T.estimatedFee(unitsText(quote.fee, quote.decimals), quote.symbol)
+            : T.readingFee}
+        </p>}
+        {short > 0n && quote && <p role="status">{T.feeShort(unitsText(short, quote.decimals), quote.symbol)}</p>}
+      </div>
       {address && (submitted || failed || short > 0n) && <Button size="sm" variant="secondary"
-        onClick={() => { setSubmitted(false); setQuote(null); setAttempt(a => a + 1); }}>{T.retryFee}</Button>}
+        aria-describedby={descriptionId} className="min-h-[44px]"
+        onClick={event => {
+          focusFee(event);
+          setSubmitted(false); setQuote(null); setAttempt(a => a + 1);
+        }}>{T.retryFee}</Button>}
     </div>
-    <Button size="sm" variant="secondary" disabled={busy || (!!address && (!quote || short > 0n))}
-      onClick={() => { void submit(); }}>{busy ? T.collecting : !address ? T.connectToCollect : T.collectYourself}</Button>
+    <Button id={collectId} size="sm" variant="secondary" disabled={busy || (!!address && (!quote || short > 0n))}
+      aria-describedby={descriptionId} className="min-h-[44px]"
+      onClick={event => { focusFee(event); void submit(); }}>{busy ? T.collecting : !address ? T.connectToCollect : T.collectYourself}</Button>
   </div>;
 }
 
