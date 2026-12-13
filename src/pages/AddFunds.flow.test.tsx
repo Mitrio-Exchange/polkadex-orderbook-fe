@@ -1,3 +1,4 @@
+import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { TERMS } from "@/copy/terms";
 import { WALLET } from "@/lib/routes/wallet";
 import { WALLET_REMAINDER } from "@/copy/walletRemainder";
@@ -849,4 +850,115 @@ describe("transfer reference recovery", () => {
     expect(screen.queryByText(P.copied)).toBeNull();
     expect(screen.getByRole("button", { name: P.copy })).toHaveAccessibleDescription(other);
   });
+});
+
+it.each(["add", "withdraw"])("keeps the %s confirmation named while announcing each wallet stage", async flow => {
+  const user = userEvent.setup();
+  const write = flow === "add" ? mock.deposit : mock.withdraw;
+  let finish!: (value: unknown) => void;
+  write.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  mock.funds = assets.map(asset => ({ asset, free: 20, freeText: "20", onChainBalance: "100" }));
+  open({ path: "/wallet/transfer" });
+  if (flow === "withdraw") {
+    await user.click(screen.getByRole("button", { name: M.toWallet }));
+    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
+  }
+  const confirm = screen.getByRole("button", { name: M.confirm });
+  expect(confirm).toBeEnabled();
+  confirm.focus();
+  await user.keyboard("{Enter}");
+  expect(write).toHaveBeenCalledOnce();
+  expect(confirm).toHaveAccessibleName(M.confirm);
+  expect(confirm).toHaveAttribute("aria-busy", "true");
+  expect(confirm).toHaveAccessibleDescription(P.preparing);
+  const controls = write.mock.calls[0][0];
+  act(() => controls.onProgress("wallet"));
+  expect(confirm).toHaveAccessibleDescription(P.wallet);
+  const stage = flow === "add" ? "network" : "request";
+  act(() => controls.onProgress(stage));
+  expect(confirm).toHaveAccessibleDescription(P[stage]);
+  await user.keyboard("{Enter}");
+  expect(write).toHaveBeenCalledOnce();
+  await act(async () => finish({ state: "unknown" }));
+  expect(screen.getByText(P.unknown)).toHaveFocus();
+  expect(screen.getByText(P.noRepeat)).toBeVisible();
+});
+
+it("moves keyboard focus to the result after a transfer refusal", async () => {
+  const user = userEvent.setup();
+  mock.deposit.mockResolvedValueOnce({ state: "refused" });
+  open({ path: "/wallet/transfer" });
+  screen.getByRole("button", { name: M.confirm }).focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText(P.refused)).toHaveFocus();
+  expect(mock.deposit).toHaveBeenCalledOnce();
+});
+
+it.each(["unknown", "finalized"] as const)("follows a saved %s transfer after keyboard confirmation", async state => {
+  const user = userEvent.setup();
+  const hash = "0x" + "be".repeat(32);
+  mock.deposit.mockImplementationOnce(async () => {
+    const outcome = state === "unknown" ? { state, hash } as const : { ...fundedReceipt, state, hash } as const;
+    mock.saved = { hash, outcome, units: "17700000", decimals: 6, ticker: "USDT" };
+    return outcome;
+  });
+  open({ path: "/wallet/transfer" });
+  screen.getByRole("button", { name: M.confirm }).focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText(state === "unknown" ? R.pending : P.finalized)).toHaveFocus();
+  expect(mock.deposit).toHaveBeenCalledOnce();
+});
+
+it("focuses a pre-send error and clears busy guidance after keyboard confirmation", async () => {
+  mock.deposit.mockRejectedValueOnce(new Error("offline"));
+  const user = userEvent.setup();
+  open({ path: "/wallet/transfer" });
+  const confirm = screen.getByRole("button", { name: M.confirm });
+  confirm.focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText(P.notSent)).toHaveFocus();
+  expect(confirm).not.toHaveAttribute("aria-busy", "true");
+  expect(confirm).not.toHaveAccessibleDescription(P.preparing);
+  expect(mock.deposit).toHaveBeenCalledOnce();
+});
+
+it("leaves focus elsewhere if the user moved away during transfer confirmation", async () => {
+  const user = userEvent.setup();
+  let finish!: (value: unknown) => void;
+  mock.deposit.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const view = open({ path: "/wallet/transfer" });
+  screen.getByRole("button", { name: M.confirm }).focus();
+  await user.keyboard("{Enter}");
+  const other = document.createElement("button");
+  view.container.append(other);
+  other.focus();
+  await act(async () => finish({ state: "unknown" }));
+  expect(screen.getByText(P.unknown)).toBeVisible();
+  expect(other).toHaveFocus();
+});
+
+it("does not autofocus an outcome when confirmation started without focus", async () => {
+  mock.deposit.mockResolvedValueOnce({ state: "refused" });
+  open({ path: "/wallet/transfer" });
+  fireEvent.click(screen.getByRole("button", { name: M.confirm }));
+  expect(await screen.findByText(P.refused)).not.toHaveFocus();
+});
+
+it.each(["add", "withdraw"])("directs keyboard users to a failed saved %s read", async flow => {
+  mock.funds = assets.map(asset => ({ asset, free: 20, freeText: "20", onChainBalance: "100" }));
+  const user = userEvent.setup();
+  open({ path: "/wallet/transfer" });
+  if (flow === "withdraw") {
+    await user.click(screen.getByRole("button", { name: M.toWallet }));
+    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
+    mock.withdraw.mockRejectedValueOnce(new Error(SEND_TO_WALLET.readFailed));
+  } else {
+    mock.deposit.mockImplementationOnce(async () => {
+      mock.recoveryFailed = true;
+      return { state: "unknown" };
+    });
+  }
+  screen.getByRole("button", { name: M.confirm }).focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText(flow === "add" ? R.readFailed : SEND_TO_WALLET.readFailed)).toHaveFocus();
 });
