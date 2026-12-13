@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 231, Transfer retry access (#89)
+
+Fee and local limit retry buttons on Add funds describe the failure and have a minimum height of 44 CSS pixels. Keyboard activation returns focus to the amount before the button disappears. Pointer activation leaves the amount unfocused.
+
+**Red run.**
+
+With .env.example at a3ac8df, 4 failed and 29 passed. Both retry buttons failed toHaveAccessibleDescription and both Enter paths failed toHaveFocus. Review tests at 067d73d showed both pointer paths failed not.toHaveFocus (2 failed, 33 passed).
+
+**Green run.**
+
+All 35 focused tests passed. The full suite passed 7,477 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 168 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Six mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove fee or limit description separately | Corresponding failed check description |
+| Drop fee or limit minimum height separately | Corresponding full retry target |
+| Remove focus transfer | Keyboard return to amount |
+| Remove click detail guard | Pointer retry leaves amount unfocused |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 6d6071b, #89, earlier result and saved record focus changes and both read hooks. Initial focus handling also focused the amount on pointer clicks, risking a mobile keyboard opening. Reproduced both cases before limiting focus transfer to focused buttons activated with zero click detail. Rechecked amount preservation, confirmation readiness, no submission and no delayed focus callback.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, assistive technology and performance qualification. Retry tests use simulated reads and focus. The empty amount Max quote failure still needs a retry path (#56). Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: a3ac8df | src/pages/Transfer.fees.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: 067d73d | src/pages/Transfer.fees.test.tsx | src/components/wallet/TransferForm.tsx
+
 ## 2026-12-12 - Iteration 230, Price feed recovery guidance (#56, #89)
 
 Explain when the price feed is busy and will retry on its own. Keep earlier prices visible with a pause notice. Link chart and retry controls to their guidance. Preserve the retry deadline when the user changes intervals.
