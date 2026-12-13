@@ -317,7 +317,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
       {direction === "to-trading" && <DepositRecoveryFile recovery={recovery} disabled={busy} onReviewChange={setFileReview} />}
       {showRetry && <div>
-        <p role="alert" id={savedId}>{S.readFailed}</p>
+        <p ref={outcomeRef} tabIndex={-1} role="alert" id={savedId}>{S.readFailed}</p>
         <Button variant="secondary" className="min-h-[44px] max-w-full" aria-describedby={savedId}
           onFocus={() => setRetryFocused(true)} onBlur={() => setRetryFocused(false)}
           aria-disabled={withdraw.reading} onClick={async () => {

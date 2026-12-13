@@ -33,7 +33,7 @@ export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied 
     {r.nodeHost && <div><p>{T.nodeSelected}</p><code className="break-all">{r.nodeHost}</code><p>{T.nodeUnverified}</p></div>}
     {r.attempt?.imported && <DepositFileDetails {...r.attempt} />}</div>;
   if (r.loading || r.failed) return <Card className="p-5 flex flex-col gap-4">
-    <p id={id} role={r.failed ? "alert" : "status"}>{r.failed ? T.readFailed : T.loading}</p>
+    <p ref={outcome} tabIndex={-1} id={id} role={r.failed ? "alert" : "status"}>{r.failed ? T.readFailed : T.loading}</p>
     {r.failed && <Button variant="secondary" className="min-h-[44px]" aria-describedby={id} onClick={r.refresh}>{T.retry}</Button>}{withdraw}
   </Card>;
   const a = r.attempt; if (!a) return null;
