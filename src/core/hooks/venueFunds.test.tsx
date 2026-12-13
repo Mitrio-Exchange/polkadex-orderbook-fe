@@ -507,6 +507,29 @@ describe("reviewed collection calls", () => {
     expect(sent).toEqual([]);
   });
 
+  it("removes private node details from the initial collection fee rejection", async () => {
+    account.withdrawals.mockRejectedValueOnce(Error("private node details"));
+    const { result } = panel();
+    await expect(result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1)] }))
+      .rejects.toEqual(Error(COLLECT.quoteFailed));
+    expect(signedBy).toEqual([]);
+  });
+  it("preserves the changed send remedy on the initial collection read", async () => {
+    account.withdrawals.mockResolvedValue([ready(2, 1, "DISPUTED: held")]);
+    const { result } = panel();
+    await expect(result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1)] }))
+      .rejects.toEqual(Error(COLLECT.quoteChanged));
+  });
+  it("reports a finalized refusal separately from an uncertain collection", async () => {
+    finalEvents = [{ event: { section: "system", method: "ExtrinsicFailed" } }];
+    account.withdrawals.mockResolvedValue([ready(2, 1)]);
+    const { result } = panel();
+    const review = await result.current.onQuoteClaimFee({ main, sid: 2, leaves: [leaf(1)] });
+    await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review }));
+    expect(sent).toEqual(["claim-1"]);
+    expect(toast.onHandleError).toHaveBeenCalledWith(COLLECT.failed);
+    expect(result.current.error).toBe(COLLECT.failed);
+  });
   it("sends only the same call bytes that were priced and reviewed", async () => {
     account.withdrawals.mockResolvedValue([ready(2, 1)]);
     const { result } = panel();
@@ -546,7 +569,8 @@ describe("reviewed collection calls", () => {
     });
     await act(() => result.current.onFetchClaimWithdraw({ selectedWallet: payer as never, sid: 2, review }));
     expect(sent).toEqual(["claim-0"]);
-    expect(toast.onHandleError).toHaveBeenCalled();
+    expect(toast.onHandleError).toHaveBeenCalledWith(COLLECT.partial);
+    expect(result.current.error).toBe(COLLECT.partial);
   });
 });
 
