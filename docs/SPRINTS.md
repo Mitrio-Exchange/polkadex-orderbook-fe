@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-12 - Iteration 235, Saved funding touch targets (#89)
+
+Simple funding gives the saved transfer disclosure a minimum height of 44 CSS pixels when reopened or restored. The History link for an unmatched transfer has the same minimum height.
+
+**Red run.**
+
+With .env.example at ac33752, 4 failed and 77 passed. The pending and finalized summaries in both paths failed toHaveClass("min-h-[44px]"). At 4900455, 3 failed and 78 passed. The History link failed the same check for absent, wrong reference and wrong coin records.
+
+**Green run.**
+
+All 81 funding flow tests passed. The full suite passed 7,498 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 168 layout, 52 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Five probes failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove form summary sizing | Reopening a saved transfer and unrelated receipt handoff |
+| Remove restored summary sizing | Reloading an uncertain transfer and reconnecting a sell |
+| Remove History minimum height | Unmatched journal cases |
+
+**Pre-submission review.**
+
+Compared the full diff with 2b56a1a, #89, restored tracker 6f015a8 and transfer result controls. Review found the History fallback also lacked the target height. Added failing tests before matching the other result links. Rechecked native details behavior, pending and finalized records, original amounts, History destination and no repeat submission.
+
+**Remaining work.**
+
+Keep #89 open for physical device, assistive technology and performance qualification. Flow tests exercise fixture records and CSS classes. Chrome regression coverage does not measure these saved record states on a phone. Used tracked UX learnings because the maintained Mitrio file was absent. Please supply the latest copy before release.
+
+- TDD-red: ac33752 | src/pages/AddFunds.flow.test.tsx | src/components/wallet/TransferForm.tsx
+- TDD-red: ac33752 | src/pages/AddFunds.flow.test.tsx | src/components/wallet/RestoredFundingTracker.tsx
+- TDD-red: 4900455 | src/pages/AddFunds.flow.test.tsx | src/components/wallet/RestoredFundingTracker.tsx
+
 ## 2026-12-12 - Iteration 234, Collection error guidance (#56)
 
 Manual collection uses existing copy for fee read failures, changed terms, wallet failures, finalized refusals, uncertain receipts and partial collection. Raw node and wallet messages stay out of initial fee errors, History, alerts and withdrawal error state.

@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 235. Saved funding touch targets passed local checks. Device checks remain open (#89). Next check faucet reply guidance (#56).
+
 2026-12-12, Iteration 234. Collection error guidance passed local checks. The wider copy audit remains open (#56). Next check saved funding disclosures (#89).
 
 2026-12-12, Iteration 233. Manual collection access passed local checks. Device qualification remains open (#89). Next review collection errors (#56).
