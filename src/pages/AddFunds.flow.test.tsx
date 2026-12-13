@@ -850,3 +850,45 @@ describe("transfer reference recovery", () => {
     expect(screen.getByRole("button", { name: P.copy })).toHaveAccessibleDescription(other);
   });
 });
+
+it.each(["add", "withdraw"])("keeps the %s confirmation named while announcing each wallet stage", async flow => {
+  const user = userEvent.setup();
+  const write = flow === "add" ? mock.deposit : mock.withdraw;
+  let finish!: (value: unknown) => void;
+  write.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  mock.funds = assets.map(asset => ({ asset, free: 20, freeText: "20", onChainBalance: "100" }));
+  open({ path: "/wallet/transfer" });
+  if (flow === "withdraw") {
+    await user.click(screen.getByRole("button", { name: M.toWallet }));
+    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "1" } });
+  }
+  const confirm = screen.getByRole("button", { name: M.confirm });
+  expect(confirm).toBeEnabled();
+  confirm.focus();
+  await user.keyboard("{Enter}");
+  expect(write).toHaveBeenCalledOnce();
+  expect(confirm).toHaveAccessibleName(M.confirm);
+  expect(confirm).toHaveAttribute("aria-busy", "true");
+  expect(confirm).toHaveAccessibleDescription(P.preparing);
+  const controls = write.mock.calls[0][0];
+  act(() => controls.onProgress("wallet"));
+  expect(confirm).toHaveAccessibleDescription(P.wallet);
+  const stage = flow === "add" ? "network" : "request";
+  act(() => controls.onProgress(stage));
+  expect(confirm).toHaveAccessibleDescription(P[stage]);
+  await user.keyboard("{Enter}");
+  expect(write).toHaveBeenCalledOnce();
+  await act(async () => finish({ state: "unknown" }));
+  expect(screen.getByText(P.unknown)).toHaveFocus();
+  expect(screen.getByText(P.noRepeat)).toBeVisible();
+});
+
+it("moves keyboard focus to the result after a transfer refusal", async () => {
+  const user = userEvent.setup();
+  mock.deposit.mockResolvedValueOnce({ state: "refused" });
+  open({ path: "/wallet/transfer" });
+  screen.getByRole("button", { name: M.confirm }).focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText(P.refused)).toHaveFocus();
+  expect(mock.deposit).toHaveBeenCalledOnce();
+});
