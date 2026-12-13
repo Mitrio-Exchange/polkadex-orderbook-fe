@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-12, Iteration 230. Price feed recovery guidance passed local checks. The wider copy audit remains open (#56). Next check transfer fee and limit retries (#89).
+
 2026-12-12, Iteration 229. Transfer progress announcements passed local checks. Device checks remain open (#89). Next check price feed error guidance (#56).
 
 2026-12-12, Iteration 228. Saved result guidance passed local checks. The wider copy audit remains open (#56). Next check transfer progress announcements (#89).
