@@ -445,6 +445,7 @@ describe("price feed recovery guidance", () => {
     const notice = screen.getByRole("status");
     expect(notice).toHaveTextContent(/busy/i);
     expect(notice).toHaveTextContent(/paused/i);
+    expect(screen.getByRole("img")).toHaveAccessibleDescription(/paused.*busy/i);
     expect(notice).toHaveTextContent(/try again automatically/i);
     await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
     expect(notice).not.toBeInTheDocument();
@@ -493,4 +494,16 @@ it("moves focus off manual retry when a background poll becomes rate limited", a
   expect(screen.queryByRole("button", { name: CHART_COPY.retry })).toBeNull();
   await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
   expect(screen.getByRole("button", { name: CHART_COPY.retry })).toHaveAccessibleDescription(CHART_COPY.failed);
+});
+
+it("preserves repeated refusal backoff across interval changes", async () => {
+  vi.useFakeTimers();
+  fetchHistory.mockResolvedValue({ kind: "error", message: "limited", status: 429 });
+  render(<PriceChart marketName="WETH/USDT" />);
+  await flush();
+  act(() => screen.getByRole("button", { name: "1D" }).click());
+  await act(async () => { await vi.advanceTimersByTimeAsync(299_999); });
+  expect(fetchHistory).toHaveBeenCalledTimes(2);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(fetchHistory).toHaveBeenCalledTimes(3);
 });
