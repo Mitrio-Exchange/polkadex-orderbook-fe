@@ -379,3 +379,17 @@ it("retries only the displayed typed fee when Max already has a valid estimate",
   expect(mock.price).toHaveBeenCalledWith(expect.anything(), "2000000000000", "wallet-a");
   expect(mock.deposit).not.toHaveBeenCalled();
 });
+
+it("restores Max alongside the typed fee if both reads failed", async () => {
+  mock.price.mockRejectedValue(Error("offline"));
+  open("to-trading", "native");
+  await screen.findByRole("button", { name: T.retryFee });
+  type("2");
+  await waitFor(() => expect(mock.price).toHaveBeenCalledTimes(2));
+  const retry = await screen.findByRole("button", { name: T.retryFee });
+  mock.price.mockResolvedValue(response());
+  fireEvent.click(retry);
+  await screen.findByText(T.feeEstimate("0.0128", "Unit"));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Max" })).toBeEnabled());
+  expect(mock.deposit).not.toHaveBeenCalled();
+});

@@ -116,3 +116,16 @@ it("allows retry only for a failed fee read with a usable call and sender", asyn
   await waitFor(() => expect(hook.current.success).toBe(true));
   expect(hook.current.canRetry).toBe(false);
 });
+
+it("hides retry while refreshing after a failed background read", async () => {
+  const price = vi.fn().mockResolvedValueOnce(result("1")).mockRejectedValueOnce(Error("offline"))
+    .mockImplementationOnce(() => new Promise(() => undefined));
+  const extrinsic = call("0x05", price);
+  const { result: hook } = renderHook(() => useTransactionFee({ sender: "alice", extrinsicFn: () => extrinsic as never }), { wrapper });
+  await waitFor(() => expect(hook.current.success).toBe(true));
+  await act(async () => { await hook.current.refresh(); });
+  await waitFor(() => expect(hook.current.canRetry).toBe(true));
+  act(() => { void hook.current.refresh(); });
+  await waitFor(() => expect(hook.current.loading).toBe(true));
+  expect(hook.current.canRetry).toBe(false);
+});
