@@ -4159,7 +4159,7 @@ describe("manual collection fee review", () => {
     expect(await screen.findByText(COLLECT.estimatedFee("9007.199254740993", "UNIT"))).not.toHaveFocus();
   });
 
-  it("moves focus to the fee warning when the focused collection expires", async () => {
+  it.each([true, false])("follows fee expiry only for focused collection: %s", async focused => {
     let release!: (q: typeof quote) => void;
     collectReview.quote.mockImplementation(() => new Promise(resolve => { release = resolve; }));
     await open("Withdrawals");
@@ -4168,10 +4168,12 @@ describe("manual collection fee review", () => {
     try {
       await act(async () => release({ ...quote, quotedAt: Date.now() }));
       const collect = screen.getByRole("button", { name: COLLECT.collectYourself });
-      collect.focus();
+      if (focused) collect.focus();
+      const previous = document.activeElement;
       await act(async () => { await vi.advanceTimersByTimeAsync(60_001); });
       expect(collect).toBeDisabled();
-      expect(screen.getByText(COLLECT.quoteFailed)).toHaveFocus();
+      if (focused) expect(screen.getByText(COLLECT.quoteFailed)).toHaveFocus();
+      else expect(document.activeElement).toBe(previous);
       expect(collectReview.submit).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
   });
