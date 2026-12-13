@@ -1,3 +1,4 @@
+import { FAUCET } from "@/copy/faucet";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
@@ -71,6 +72,18 @@ describe("test coin outcomes", () => {
     expect(toast.success).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/check|try/i);
     expect(document.body).not.toHaveTextContent(/internal detail|99 USDC|tokens sent|sent to Sepolia/i);
+  });
+
+  it.each(["another address", "", null, 17])("keeps a contradictory local coin destination unknown (%j)", async destination => {
+    send.mockResolvedValueOnce(response(registered)).mockResolvedValueOnce(response({
+      success: true, amount: "99", asset: "USDC", address: destination,
+    }));
+    await request();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(FAUCET.unknown);
+    expect(toast.error).toHaveBeenCalledWith(FAUCET.unknown);
+    expect(document.body).not.toHaveTextContent(/99 USDC|another address/);
   });
 
   it("leaves a lost coin reply unknown and asks the user to check before retrying", async () => {

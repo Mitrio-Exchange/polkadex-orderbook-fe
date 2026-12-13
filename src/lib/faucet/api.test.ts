@@ -1,3 +1,4 @@
+import { FAUCET } from "@/copy/faucet";
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { faucetEnabled, faucetDrip, faucetDripSepolia, faucetRegister } from "./api";
@@ -70,4 +71,9 @@ it("accepts a matching Sepolia reply with checksum casing", async () => {
     success: true, address: "0x" + "A".repeat(40), token: "USDC", amount: "1",
   }));
   await expect(faucetDripSepolia(address, "USDC")).resolves.toMatchObject({ success: true });
+});
+
+it("rejects a different local recipient with wallet check guidance", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, asset: "USDC", address: "different" }));
+  await expect(faucetDrip("5Grw...", "USDC")).rejects.toThrow(FAUCET.unknown);
 });
