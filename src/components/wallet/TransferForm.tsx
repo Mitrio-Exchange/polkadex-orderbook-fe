@@ -8,7 +8,7 @@ import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/ven
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import { DepositMinimumError, type TransferOutcome, type TransferPhase } from "@/lib/wallet/transferProgress";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
@@ -192,8 +192,10 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     fundingShortfall(readiness.text, capacity.max) !== null;
   const amountId = useId();
   // The retry button disappears while reading. Move focus before it unmounts.
-  function focusAmountOnRetry(button: HTMLButtonElement) {
-    if (document.activeElement === button) document.getElementById(amountId)?.focus();
+  function focusAmountOnRetry(event: MouseEvent<HTMLButtonElement>) {
+    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+      document.getElementById(amountId)?.focus();
+    }
   }
   const stageId = useId();
   const outcomeRef = useRef<HTMLParagraphElement>(null);
@@ -382,7 +384,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       {needsLocalLimit && localCheck.failed && !localCheck.loading &&
         <Button variant="secondary" className="min-h-[44px]" aria-describedby={amountId + "-local"}
           disabled={busy || !localCheck.canRefresh} onClick={event => {
-            focusAmountOnRetry(event.currentTarget);
+            focusAmountOnRetry(event);
             void localCheck.refresh();
           }}>{L.retry}</Button>}
       {localLimit && !localLimit.blocked && row && <p className="text-xs text-muted">
@@ -451,7 +453,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       {direction === "to-trading" && quoteAmount && fee === null && !shownQuote.loading && !limitReason &&
         <Button variant="secondary" className="min-h-[44px]" aria-describedby={amountId + "-fee"}
           disabled={busy} onClick={event => {
-            focusAmountOnRetry(event.currentTarget);
+            focusAmountOnRetry(event);
             void quote.refresh(); void maxQuote.refresh();
           }}>{T.retryFee}</Button>}
 
