@@ -317,3 +317,18 @@ it.each(["fee", "limit"])("returns keyboard focus to the amount after a successf
   expect(screen.getByPlaceholderText("0.00")).toHaveValue("2");
   expect(mock.deposit).not.toHaveBeenCalled();
 });
+
+it.each(["fee", "limit"])("does not reopen the amount keyboard after a pointer %s retry", async kind => {
+  const user = userEvent.setup();
+  if (kind === "fee") mock.price.mockRejectedValue(new Error("offline"));
+  else mock.read.mockRejectedValue(new Error("offline"));
+  open();
+  type("2");
+  const retry = await screen.findByRole("button", { name: kind === "fee" ? T.retryFee : L.retry });
+  mock.price.mockResolvedValue(response());
+  mock.read.mockResolvedValue("0xfinal");
+  await user.click(retry);
+  await screen.findByText(T.feeEstimate("0.0128", "Unit"));
+  expect(screen.getByPlaceholderText("0.00")).not.toHaveFocus();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
