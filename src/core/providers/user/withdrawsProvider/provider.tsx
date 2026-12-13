@@ -48,6 +48,7 @@ export const WithdrawsProvider: T.WithdrawsComponent = ({ children }) => {
     if (active.current.has(key)) return;
     active.current.add(key);
     let completed = 0;
+    let fallback: string = COLLECT.quoteFailed;
     const checkWallet = () => {
       if (!selectedWallet?.address || !review || sid !== review.snapshotId ||
         !sameAccount(selectedWallet.address, review.main) || !sameAccount(current.current.mainAddress, review.main) ||
@@ -64,20 +65,25 @@ export const WithdrawsProvider: T.WithdrawsComponent = ({ children }) => {
         const batch = i === 0 ? first : await prepare({ ...target, leaves: [target.leaves[i]] });
         checkWallet();
         assertCollectionReview(review, batch.review, Date.now(), i === 0 ? undefined : i);
+        fallback = COLLECT.failed;
         const signed = await transferDeadline(() => batch.calls[0].signAsync(selectedWallet.address,
           { signer: selectedWallet.signer, tip: 0 }), Math.max(1, review.quotedAt + COLLECTION_FEE_AGE - Date.now()));
         checkWallet();
         assertCollectionReview(review, batch.review, Date.now(), i === 0 ? undefined : i);
         if (signed.method.toHex() !== batch.review.methods[0]) throw Error(COLLECT.quoteChanged);
+        fallback = COLLECT.uncertain;
         const receipt = await sendFinalizedCall(signed);
-        if (receipt !== "finalized") throw Error(receipt === "failed" ? COLLECT.failed : COLLECT.uncertain);
+        if (receipt === "failed") fallback = COLLECT.failed;
+        if (receipt !== "finalized") throw Error(fallback);
         completed++;
       }
       dispatch(A.withdrawsClaimData({ sid }));
       settingsState.onHandleAlert(COLLECT.checkedCall);
     } catch (error) {
       dispatch(A.withdrawClaimCancel(sid));
-      const message = completed ? COLLECT.partial : (error instanceof Error ? error.message : COLLECT.failed);
+      // Wallet and node errors may include private details. Only show known copy.
+      const message = completed ? COLLECT.partial
+        : error instanceof Error && error.message === COLLECT.quoteChanged ? COLLECT.quoteChanged : fallback;
       settingsState.onHandleError(message);
       dispatch(A.withdrawsError(message));
     } finally {
