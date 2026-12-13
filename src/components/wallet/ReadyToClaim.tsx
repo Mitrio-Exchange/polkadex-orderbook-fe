@@ -36,7 +36,7 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
   }
   const [attempt, setAttempt] = useState(0);
   const [quote, setQuote] = useState<CollectionReview | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const mounted = useRef(false);
   const sending = useRef(false);
@@ -50,7 +50,7 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    setQuote(null); setFailed(false);
+    setQuote(null); setFailure(null);
     const read = async () => {
       if (!address || submitted) return;
       if (!leaves.every((leaf): leaf is CollectionLeaf => leaf !== null)) throw Error();
@@ -65,10 +65,12 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
       timer = setTimeout(() => {
         if (!live) return;
         if (document.activeElement?.id === collectId) feeStatus.current?.focus();
-        setQuote(null); setFailed(true);
+        setQuote(null); setFailure(T.quoteFailed);
       }, left);
     };
-    void read().catch(() => { if (live) setFailed(true); });
+    void read().catch(error => {
+      if (live) setFailure(error instanceof Error && error.message === T.quoteChanged ? T.quoteChanged : T.quoteFailed);
+    });
     return () => { live = false; clearTimeout(timer); };
   }, [address, sid, leaves, onQuoteClaimFee, attempt, submitted, collectId]);
   const short = quote ? BigInt(quote.fee) - BigInt(quote.available) : 0n;
@@ -77,7 +79,7 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
     if (!selectedWallet || !address) { onToogleConnectExtension(true); return; }
     if (sending.current || busy || !quote || short > 0n) return;
     const age = Date.now() - quote.quotedAt;
-    if (age < 0 || age >= COLLECTION_FEE_AGE) { setQuote(null); setFailed(true); return; }
+    if (age < 0 || age >= COLLECTION_FEE_AGE) { setQuote(null); setFailure(T.quoteFailed); return; }
     sending.current = true; setWorking(true);
     try {
       await onFetchClaimWithdraw({ selectedWallet, sid: group.sid, review: quote,
@@ -96,13 +98,13 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
         </span>)}
         <p className="text-xs text-muted">{claimHint(group.items.length, venueNative?.symbol ?? "")}</p>
         {address && <p ref={feeStatus} role="status" tabIndex={-1}>
-          {submitted ? T.afterReview : failed ? T.quoteFailed : quote
+          {submitted ? T.afterReview : failure ?? (quote
             ? T.estimatedFee(unitsText(quote.fee, quote.decimals), quote.symbol)
-            : T.readingFee}
+            : T.readingFee)}
         </p>}
         {short > 0n && quote && <p role="status">{T.feeShort(unitsText(short, quote.decimals), quote.symbol)}</p>}
       </div>
-      {address && (submitted || failed || short > 0n) && <Button size="sm" variant="secondary"
+      {address && (submitted || failure || short > 0n) && <Button size="sm" variant="secondary"
         aria-describedby={descriptionId} className="min-h-[44px]"
         onClick={event => {
           focusFee(event);
