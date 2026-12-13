@@ -458,3 +458,39 @@ describe("price feed recovery guidance", () => {
     expect(screen.getByRole("button", { name: CHART_COPY.retry })).toHaveAccessibleDescription(CHART_COPY.failed);
   });
 });
+
+it("keeps the remaining busy delay when switching candle intervals", async () => {
+  vi.useFakeTimers();
+  fetchHistory.mockResolvedValueOnce({ kind: "error", message: "busy", status: 429 })
+    .mockResolvedValue({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+  render(<PriceChart marketName="WETH/USDT" />);
+  await flush();
+  await act(async () => { await vi.advanceTimersByTimeAsync(45_000); });
+  act(() => screen.getByRole("button", { name: "1D" }).click());
+  await flush();
+  expect(fetchHistory).toHaveBeenCalledOnce();
+  expect(screen.getByRole("alert")).toHaveTextContent(/busy/i);
+  await act(async () => { await vi.advanceTimersByTimeAsync(74_999); });
+  expect(fetchHistory).toHaveBeenCalledOnce();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(fetchHistory).toHaveBeenCalledTimes(2);
+  expect(fetchHistory.mock.lastCall?.[0].resolution).toBe("1D");
+  expect(screen.getByRole("img")).toBeVisible();
+  act(() => screen.getByRole("button", { name: "1m" }).click());
+  expect(fetchHistory).toHaveBeenCalledTimes(3);
+});
+
+it("moves focus off manual retry when a background poll becomes rate limited", async () => {
+  vi.useFakeTimers();
+  fetchHistory.mockResolvedValueOnce({ kind: "error", message: "offline", status: null })
+    .mockResolvedValueOnce({ kind: "error", message: "limited", status: 429 })
+    .mockResolvedValueOnce({ kind: "error", message: "offline", status: null });
+  render(<PriceChart marketName="WETH/USDT" />);
+  await flush();
+  screen.getByRole("button", { name: CHART_COPY.retry }).focus();
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(screen.getByRole("button", { name: "1h" })).toHaveFocus();
+  expect(screen.queryByRole("button", { name: CHART_COPY.retry })).toBeNull();
+  await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+  expect(screen.getByRole("button", { name: CHART_COPY.retry })).toHaveAccessibleDescription(CHART_COPY.failed);
+});
