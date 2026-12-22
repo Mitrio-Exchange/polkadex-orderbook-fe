@@ -4,6 +4,7 @@ import { Button } from "@/ui";
 import { Sheet } from "@/ui/Sheet";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useSigningGate } from "@/lib/account/useSigningGate";
+import { useBulkCancelFocus } from "./useBulkCancelFocus";
 import { bulkCancelError } from "@/lib/orders/bulkCancelError";
 import { TRADE_VIEW } from "@/copy/tradeView";
 import { TERMINAL as T } from "@/copy/terminal";
@@ -13,9 +14,12 @@ export function AllMarketsCancel({ count }: { count: number | null }) {
   const outcomeId = useId();
   const cancel = useCancelAllOrders();
   const gate = useSigningGate();
+  const busy = cancel.isPending || gate.unlockFor !== null;
+  const trigger = useBulkCancelFocus(busy);
   const [review, setReview] = useState(false);
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
+  const problem = gate.blocked || error;
   const running = useRef(false);
   const latest = useRef(count);
   latest.current = count;
@@ -23,11 +27,11 @@ export function AllMarketsCancel({ count }: { count: number | null }) {
   if (review && !eligible) setReview(false);
   const confirm = async () => {
     setReview(false);
-    setResult("");
-    setError("");
     await gate.run(async () => {
       if (running.current || !latest.current) return;
       running.current = true;
+      setResult("");
+      setError("");
       try {
         const actual = await cancel.mutateAsync({ allMarkets: true });
         setResult(actual === null ? T.unchecked : T.cancelled(actual));
@@ -37,9 +41,9 @@ export function AllMarketsCancel({ count }: { count: number | null }) {
     });
   };
   return <>
-    {eligible && <Button className="min-h-[44px] max-w-full [overflow-wrap:anywhere]" variant="secondary" disabled={cancel.isPending || gate.unlockFor !== null}
-      aria-describedby={result || error || gate.blocked ? outcomeId : undefined}
-      onClick={() => setReview(true)}>{T.bulk(count)}</Button>}
+    {eligible && <Button className="min-h-[44px] max-w-full [overflow-wrap:anywhere]" variant="secondary" disabled={busy}
+      aria-describedby={result || problem ? outcomeId : undefined}
+      onClick={event => { trigger.current = event.currentTarget; setReview(true); }}>{T.bulk(count)}</Button>}
     {eligible && <Sheet scrollable open={review} onClose={() => setReview(false)} label={TRADE_VIEW.cancelWaiting}>
       <h2 className="font-semibold">{TRADE_VIEW.cancelWaiting}</h2>
       <div id={detailsId}>
@@ -50,8 +54,8 @@ export function AllMarketsCancel({ count }: { count: number | null }) {
         <Button className="min-h-[44px] max-w-full [overflow-wrap:anywhere]" aria-describedby={detailsId} onClick={confirm}>{T.bulk(count)}</Button>
       </div>
     </Sheet>}
-    {result && <p id={outcomeId} role="status">{result}</p>}
-    {(error || gate.blocked) && <p id={outcomeId} role="alert">{error || gate.blocked}</p>}
+    {!problem && result && <p id={outcomeId} role="status">{result}</p>}
+    {problem && <p id={outcomeId} role="alert">{problem}</p>}
     <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose={T.cancelPurpose}
       onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
   </>;
