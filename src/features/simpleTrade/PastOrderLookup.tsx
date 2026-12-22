@@ -107,6 +107,10 @@ function Lookup({ url, genesis, account, market, choice }: Props) {
   const problemId = field + "-problem";
   const [result, setResult] = useState<Found | "loading" | "failed" | "changed">();
   const found = typeof result === "object" ? result : undefined;
+  const pending = result === "loading";
+  const statusId = field + "-status";
+  const status = pending ? W.pastReading : result === "changed" ? W.pastChanged :
+    result === "failed" ? W.pastFailed : found && !found.order ? W.pastMissing : undefined;
   const { network } = useSnapshotWithdrawals(url, genesis, found?.source);
   const client = useQueryClient();
   // Keep each observed order's position while this wallet and market are open.
@@ -161,14 +165,14 @@ function Lookup({ url, genesis, account, market, choice }: Props) {
             setResult(undefined); setId(event.target.value);
           }} />
       </label>
-      <Button type="submit" variant="secondary" size="sm" disabled={!historyHeight(id) || result === "loading"}>{W.checkPast}</Button>
+      <Button type="submit" variant="secondary" size="sm" disabled={!historyHeight(id)}
+        aria-disabled={pending || undefined} aria-describedby={status ? statusId : undefined}
+        className={pending ? "cursor-wait opacity-50" : undefined}>{W.checkPast}</Button>
     </form>
     {problem && <p id={problemId} role="alert">{problem}</p>}
-    {result === "loading" && <p role="status">{W.pastReading}</p>}
-    {result === "changed" && <p role="status">{W.pastChanged}</p>}
-    {result === "failed" && <p role="status">{W.pastFailed}</p>}
+    {status && <p id={statusId} role="status">{status}</p>}
     <TradeSnapshotReads network={venueConfig.ok ? network : undefined}>{scope => found && <>
-      {!found.order && <><p role="status">{W.pastMissing}</p><IndexCoverage source={found.source} /></>}
+      {!found.order && <IndexCoverage source={found.source} />}
       {found.order && <OrderResult order={found.order} source={found.source} scope={scope}
         withdrawn={network.withdrawn} />}
     </>}</TradeSnapshotReads>
