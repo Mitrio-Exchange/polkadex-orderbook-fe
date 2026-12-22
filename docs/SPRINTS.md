@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 263, Uncertain fill evidence (#56)
+
+Simple and Advanced keep a trade pending when its execution evidence conflicts. Duplicate, invalid or out-of-sequence makers, invalid prices, oversized maker fees and contradictory closing effects cannot clear the saved request. A second placement stays blocked after reopening.
+
+**Red run.**
+
+With .env.example, vitest run src/core/utils/orderbookService/venue/service.test.ts at 035171ef reported six failures and 228 passed. A pending trade resolved as order 31. Including src/venue/orderJournal.test.ts at 59aa8578 gave 13 failures and 261 passed. After 274 passed, review added tick and companion effect cases at 0aa306e1. Of five failures, one was a string ID in the positive control. Corrected the control at b62a1969 and observed four failures and 275 passed before changing production code.
+
+**Green run.**
+
+All 281 focused cases passed after restoring mutations. The full suite passed 7,815 tests across 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 192 layout, 58 hosted, 22 static-site and one maintenance case with extra server startup time.
+
+**Mutation probes.**
+
+Caught and restored 18 changes. The positive sequence probe initially survived because the close check also rejected zero. Added independent resting order cases at c867ab82 and saw both sequence probes fail as intended.
+
+| Change | Failing check |
+| --- | --- |
+| Allow a zero price, zero maker, same maker or later maker individually | Simple pending status on reopening |
+| Remove maker tracking or swap the fee asset | Repeated execution and buy/sell fee boundaries |
+| Drop the safe integer or positive sequence check | Resting orders with invalid entry numbers |
+| Allow duplicate closes or count earlier closes against the taker | Reopened trade and independent maker close |
+| Trust Filled, allow a full remainder or allow unknown reasons | Closing reason against quantity |
+| Accept zero or later close IDs or ignore foreign resting effects | Impossible companion effects |
+| Omit tick validation or stop forwarding the market tick | Off-tick price with matching quote total |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 7c7360e0 and #56, including #369, #371 and #373. Traced Simple trade and Advanced place through the shared journal, storage reload and the pending check. Review found that a price between ticks and impossible companion effects could still yield a result. Added failing tests before fixing both. Rechecked distinct makers, legitimate prior maker closes, full and partial fills, valid price improvement, resting orders, refusals and the single submission count.
+
+**Remaining work.**
+
+Keep #56 open for the wider navigation and copy audit. This changes new replies only. It does not reclassify saved acknowledgements. Venue files src/venue/orderJournal.ts and its test rely on the existing indexer identity of one execution per maker/taker pair per entry and known close reasons. New incoming close reasons remain pending. No live orders or runtime qualification. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 035171ef | src/core/utils/orderbookService/venue/service.test.ts | src/venue/orderJournal.ts
+- TDD-red: 59aa8578 | src/venue/orderJournal.test.ts | src/venue/orderJournal.ts
+- TDD-red: 0aa306e1 | src/venue/orderJournal.test.ts | src/venue/orderJournal.ts
+- TDD-red: 0aa306e1 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: b62a1969 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+
 ## 2026-12-22 - Iteration 262, Saved stop unlock (#89)
 
 When a saved stop changes during unlock, Simple dismisses the obsolete prompt and returns focus to the current action. A replacement requires a new check. Reordering unchanged rows preserves the original request. The service rechecks the pending request before signing the read challenge, after opening the session and on receiving the order history.
