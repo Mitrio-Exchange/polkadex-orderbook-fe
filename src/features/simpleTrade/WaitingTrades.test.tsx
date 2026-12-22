@@ -477,9 +477,27 @@ describe("waiting trades inside Simple", () => {
       sessionStorage.setItem(sessionStorage.key(0)!, "014");
       mount();
       expect(screen.getByLabelText("Order ID")).toHaveValue("");
-      expect(screen.getByText("Could not read the saved order ID.")).toBeVisible();
+      expect(screen.getByText(/could not read the saved order ID/i)).toHaveTextContent(/enter.*order ID.*check past order/i);
       fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "14" } });
       expect(screen.getByRole("button", { name: "Check past order" })).toBeEnabled();
+    });
+
+    it("points to the available file route when storage and manual lookup are unavailable", () => {
+      const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw Error("private storage error"); });
+      index.state = "none";
+      try {
+        mount();
+        const notice = screen.getByText(/could not read the saved order ID/i);
+        expect(notice).toHaveTextContent(/file/i);
+        expect(notice).toHaveTextContent(T.history);
+        expect(notice).not.toHaveTextContent(/private storage error|check past order|enter.*order ID/i);
+        expect(screen.queryByLabelText("Order ID")).toBeNull();
+        expect(screen.getByRole("link", { name: T.history })).toHaveAttribute("href", "/wallet/activity?tab=orders");
+        expect(mock.cancel).not.toHaveBeenCalled();
+      } finally {
+        read.mockRestore();
+        index.state = "ready";
+      }
     });
 
     it("can forget damaged storage without clearing another manual order ID", async () => {
@@ -489,7 +507,7 @@ describe("waiting trades inside Simple", () => {
       fireEvent.click(screen.getByRole("button", { name: "Forget order" }));
       expect(sessionStorage.length).toBe(0);
       expect(screen.getByLabelText("Order ID")).toHaveValue("13");
-      expect(screen.queryByText("Could not read the saved order ID.")).toBeNull();
+      expect(screen.queryByText(/could not read the saved order ID/i)).toBeNull();
     });
 
     it("forgetting a followed order preserves another manual result and the separate stop journal", async () => {
