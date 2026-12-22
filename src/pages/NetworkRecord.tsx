@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { venueConfig } from "@/config/venue";
 import { HISTORY as T } from "@/copy/history";
 import { readTransferRecord } from "@/lib/indexer/transferRecord";
@@ -9,6 +9,11 @@ import { recordTarget } from "@/lib/routes/transferRecord";
 import { Button, Card } from "@/ui";
 
 export function NetworkRecord() {
+  // A link to a different transfer starts with its own retry and focus state.
+  return <TransferRecord key={useLocation().pathname} />;
+}
+
+function TransferRecord() {
   const { genesis, venue, pallet, kind, height, id } = useParams();
   const config = venueConfig.ok ? venueConfig.config : null;
   const target = config && config.genesisHash.toLowerCase() === genesis?.toLowerCase() &&
