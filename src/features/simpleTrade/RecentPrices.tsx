@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useRecentPrices } from "@orderbook/core/hooks/useRecentPrices";
+import { CHART_COPY } from "@/copy/chart";
 import { RECENT_PRICES as T } from "@/copy/recentPrices";
 import { recentPricePlot } from "@/lib/chart/recentPrices";
 import { amountText } from "@/lib/trade/display";
@@ -7,7 +8,7 @@ import { amountText } from "@/lib/trade/display";
 const timeText = (at: number) => new Date(at).toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
 
 export function RecentPrices({ marketId, base, quote }: { marketId: string; base: string; quote: string }) {
-  const { state, data, stale, checking, refresh } = useRecentPrices(marketId);
+  const { state, data, busy, stale, checking, refresh } = useRecentPrices(marketId);
   const id = useId();
   const points = state === "ready" ? data!.points : [];
   const plot = recentPricePlot(points);
@@ -20,13 +21,13 @@ export function RecentPrices({ marketId, base, quote }: { marketId: string; base
     <div className="flex items-center justify-between gap-2">
       <h2 id={`${id}-title`} className="font-semibold text-sm">{T.title}</h2>
       <button type="button" className="text-muted underline underline-offset-4 min-h-[44px] py-1 aria-disabled:opacity-60"
-        aria-disabled={checking} onClick={refresh}>{checking ? T.checking : T.refresh}</button>
+        aria-disabled={checking || busy} onClick={refresh}>{checking ? T.checking : T.refresh}</button>
     </div>
     <div role="status">
       {state === "loading" && <p>{T.loading}</p>}
-      {state === "failed" && <p>{T.failed}</p>}
+      {state === "failed" && <p>{busy ? CHART_COPY.busy : T.failed}</p>}
       {state === "empty" && <p>{T.empty}</p>}
-      {state === "ready" && stale && <p className="font-semibold">{T.stale}</p>}
+      {state === "ready" && stale && <p className="font-semibold">{busy ? CHART_COPY.paused : T.stale}</p>}
     </div>
     {points.length > 0 && <>
       <div className="flex justify-between gap-3 text-muted">
