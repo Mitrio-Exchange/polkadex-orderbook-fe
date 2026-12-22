@@ -32,6 +32,36 @@ beforeEach(() => {
 });
 afterEach(() => { client.clear(); });
 
+it.each([0, 1, 2])("moves focus to the next saved stop or the previous one after closing row %i", async index => {
+  const rows = [13, 14, 15].map(orderId => ({ ...a, orderId, id: String(orderId),
+    state: orderId === 13 + index ? "stopped" : "pending" }));
+  mock.read.mockReturnValue(rows);
+  mock.acknowledge.mockImplementationOnce(async () => {
+    mock.read.mockReturnValue(rows.filter((_, i) => i !== index));
+  });
+  render(tree());
+  const close = await screen.findByRole("button", { name: T.done });
+  close.focus();
+  fireEvent.click(close);
+  await waitFor(() => expect(close).not.toBeInTheDocument());
+  const target = screen.getAllByRole("button", { name: T.check })[Math.min(index, 1)];
+  await waitFor(() => expect(target).toHaveFocus());
+  expect(mock.acknowledge).toHaveBeenCalledWith(mock.trader, rows[index].id);
+  expect(mock.check).not.toHaveBeenCalled();
+});
+
+it("moves focus from a successful saved stop retry to the first available action", async () => {
+  mock.read.mockImplementation(() => { throw Error("denied"); });
+  render(tree());
+  const retry = await screen.findByRole("button", { name: T.refresh });
+  retry.focus();
+  mock.read.mockReturnValue([a]);
+  fireEvent.click(retry);
+  const check = await screen.findByRole("button", { name: T.check });
+  expect(check).toHaveFocus();
+  expect(mock.check).not.toHaveBeenCalled();
+});
+
 it("describes each pending action with its own trade, uncertainty and read-only scope", async () => {
   mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14 }]);
   mock.check.mockRejectedValueOnce(Error("offline"));
