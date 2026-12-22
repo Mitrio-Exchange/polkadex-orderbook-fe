@@ -182,6 +182,47 @@ describe("Simple recent prices with a real query lifecycle", () => {
     view.unmount();
   });
 
+  it("describes the busy control and cached chart until a retry succeeds", async () => {
+    vi.useFakeTimers(); focusManager.setFocused(true);
+    let finish!: (prices: Prices) => void;
+    read.mockResolvedValueOnce(sample())
+      .mockRejectedValueOnce(new VenueError({ kind: "rate_limited", status: 429, message: "wait" }))
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const view = render(tree());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const retry = screen.getByRole("button", { name: T.refresh });
+    fireEvent.click(retry);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const chart = screen.getByRole("img");
+    expect(retry).toHaveAccessibleDescription(/busy/i);
+    expect(chart).toHaveAccessibleDescription(/paused.*busy/i);
+    expect(chart).toHaveAccessibleDescription(expect.stringContaining(T.spacing));
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(chart).toHaveAccessibleDescription(/paused/i);
+    await act(async () => { finish(sample()); await vi.advanceTimersByTimeAsync(2); });
+    expect(chart).not.toHaveAccessibleDescription(/paused/i);
+    expect(retry).not.toHaveAttribute("aria-disabled", "true");
+    view.unmount();
+  });
+
+  it("holds reconnect during the delay and resumes on focus after hidden polling was skipped", async () => {
+    vi.useFakeTimers(); focusManager.setFocused(false);
+    read.mockRejectedValueOnce(new VenueError({ kind: "rate_limited", status: 429, message: "wait" }))
+      .mockResolvedValue(sample());
+    const view = render(tree());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    await act(async () => {
+      onlineManager.setOnline(false); onlineManager.setOnline(true);
+      await vi.advanceTimersByTimeAsync(61_000);
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => { focusManager.setFocused(true); await vi.advanceTimersByTimeAsync(2); });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("img")).toBeVisible();
+    view.unmount();
+  });
+
   it("waits longer after a rate limit and polls again while visible", async () => {
     vi.useFakeTimers(); focusManager.setFocused(true);
     read.mockRejectedValue(new VenueError({ kind: "rate_limited", status: 429, message: "wait" }));
