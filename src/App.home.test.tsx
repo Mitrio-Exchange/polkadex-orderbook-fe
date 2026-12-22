@@ -197,6 +197,28 @@ describe("network record links", () => {
     if (mode === "tab away") expect(back).toHaveFocus();
   });
 
+  it("does not announce a fresh failure as a pending check succeeds", async () => {
+    const { chain, block } = networkFixture();
+    let finish!: () => void;
+    chain.getBlock.mockRejectedValueOnce(Error("offline")).mockImplementationOnce(() =>
+      new Promise(resolve => { finish = () => resolve({ block }); }));
+    openRecord(recordPath("deposit", "4790-0"));
+    const retry = await screen.findByRole("button", { name: "Check again" });
+    retry.focus();
+    fireEvent.click(retry, { detail: 0 });
+    const notice = await screen.findByText("Looking up this transfer...");
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver(records => changes.push(...records));
+    observer.observe(notice, { attributes: true, attributeFilter: ["role"] });
+    try {
+      fireEvent.click(retry, { detail: 1 });
+      finish();
+      await screen.findByText(blockHash);
+      expect(changes).toHaveLength(0);
+      expect(screen.getByRole("heading", { name: "Network record" })).toHaveFocus();
+    } finally { observer.disconnect(); }
+  });
+
   it.each(["network", "venue", "pallet", "height", "event", "oversize"])("rejects a mismatched or invalid %s link before connecting", async kind => {
     const path = recordPath("deposit", "4790-0");
     const invalid = { network: path.replace(network, headHash), venue: path.replace("/0/", "/1/"),
